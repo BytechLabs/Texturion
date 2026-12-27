@@ -228,7 +228,8 @@ private struct LeadWords {
         amount.replacingOccurrences(of: " ", with: "\u{00A0}")
     }
 
-    private func step(of id: String) -> NextStep? { money.lines.first { $0.id == id }?.main }
+    private func line(of id: String) -> MoneyLine? { money.lines.first { $0.id == id } }
+    private func step(of id: String) -> NextStep? { line(of: id)?.main }
 
     /// The text itself says that it failed and offers to send it again, so while it can be seen nothing else does.
     private func canSee(_ messageId: String) -> Bool {
@@ -314,9 +315,10 @@ private struct LeadWords {
             return undelivered(row.id, title: t(failed.quoteTitle, said), detail: row.description, failed)
         }
         if kind.isQuiet {
+            // Where it stands says whether to chase them. The work is one press away.
             return LeadLine(
                 id: row.id, isQuiet: true, tone: .plain,
-                title: t("quotes.lineFor", said), detail: row.description
+                title: t("quotes.lineFor", said), detail: line(of: row.id)?.state ?? row.description
             )
         }
         let title: String

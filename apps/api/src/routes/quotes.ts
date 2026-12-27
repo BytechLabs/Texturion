@@ -956,7 +956,8 @@ quotesRoutes.post("/quotes/:id/reminders", requireCapability("conversations.send
   const { db, companyId, id } = await requireQuoteTextAccess(c);
   const { on } = await parseJsonBody(c, remindersSchema);
   const [saved] = unwrap<unknown>(
-    await db.from("quotes").update({ auto_remind: on, next_reminder_at: null })
+    // Stopped for this customer only: the next quote still starts the way this one did.
+    await db.from("quotes").update({ next_reminder_at: null, ...(on ? { auto_remind: true } : {}) })
       .eq("company_id", companyId).eq("id", id).in("status", ["sent", "viewed"])
       .select(QUOTE_COLUMNS),
     "quote reminders",

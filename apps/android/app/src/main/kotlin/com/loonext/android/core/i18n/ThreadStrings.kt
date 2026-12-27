@@ -49,7 +49,7 @@ object ThreadStrings : AppStrings.Section {
         "quotes.statusExpired" to
             "Expired",
         "quotes.outstandingTitle" to
-            "Quotes with no answer",
+            "Quotes to follow up",
         "quotes.showAll" to "Show all {count}",
         "quotes.remind" to "Send a reminder",
         "quotes.reminded" to "Reminded",
@@ -883,7 +883,7 @@ object ThreadStrings : AppStrings.Section {
         "quotes.statusExpired" to
             "Expiré",
         "quotes.outstandingTitle" to
-            "Devis sans réponse",
+            "Devis à relancer",
         "quotes.showAll" to "Tout afficher ({count})",
         "quotes.remind" to "Envoyer un rappel",
         "quotes.reminded" to "Rappel envoyé",

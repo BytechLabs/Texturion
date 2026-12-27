@@ -303,6 +303,15 @@ final class ConversationPicturesTests: XCTestCase {
         ) { open in self.behindTheLine(open) }
     }
 
+    func testAQuoteThatRemindsThemByItself() async throws {
+        let reminds = quoted.replacingOccurrences(
+            of: #""task":null"#, with: #""task":null,"auto_remind":true,"next_reminder_at":"\#(from(hours: 48))""#
+        )
+        let answers = customer(tasks: [task("t2", "Order the filters")], owesMoney: false, quotes: [reminds])
+        try await keepConversation("conversation quote reminds", answers)
+        try await keepBehind("conversation quote reminds behind the line", answers) { open in self.behindTheLine(open) }
+    }
+
     private func behindTheLine(_ open: OpenConversation) -> some View {
         ScrollView {
             WorkPanel(

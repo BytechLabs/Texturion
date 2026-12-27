@@ -75,7 +75,7 @@ export const quotesEn = {
   /* #287 — the queue an owner opens every morning. "Waiting on an answer",
      not "outstanding": the second is an accountant's word for the same thing
      and says nothing about what to do next. */
-  outstandingTitle: "Quotes with no answer",
+  outstandingTitle: "Quotes to follow up",
   showAll: "Show all {count}",
   /* D223 — the customer gets a text, so the button says so. */
   remind: "Send a reminder",
@@ -155,7 +155,7 @@ export const quotesFr: Translated<typeof quotesEn> = {
   priceHolds: "Ce prix tient jusqu'au {date}.",
   acceptFailed: "Cela n'a pas fonctionné. Le devis vient peut-être d'expirer ou d'être retiré. Écrivez à {business} et ils pourront arranger cela.",
   noLongerOpen: "Ce devis n'est plus ouvert. Écrivez à {business} si vous souhaitez toujours faire réaliser les travaux.",
-  outstandingTitle: "Devis sans réponse",
+  outstandingTitle: "Devis à relancer",
   showAll: "Tout afficher ({count})",
   remind: "Envoyer un rappel",
   reminded: "Rappel envoyé",

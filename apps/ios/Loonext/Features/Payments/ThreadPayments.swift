@@ -313,7 +313,8 @@ func paymentLine(_ request: PaymentRequest, changer: PaymentChanger?, locale: St
         symbol: wasReminded(request) ? "paperplane" : paymentSymbol(state),
         tone: isLate(request) ? .late : paymentTone(state),
         title: title,
-        detail: paymentNote(request, locale: locale) + request.description
+        state: paymentNote(request, locale: locale),
+        detail: request.description
     )
     if failed != nil {
         line.symbol = "exclamationmark.circle"
@@ -374,21 +375,21 @@ private func wasReminded(_ request: PaymentRequest) -> Bool {
 }
 
 /// What the title leaves out: how it was paid, what went back, that they were reminded.
-private func paymentNote(_ request: PaymentRequest, locale: String?) -> String {
+private func paymentNote(_ request: PaymentRequest, locale: String?) -> String? {
     switch request.resolvedState {
     case .paid:
-        guard let way = paidByKey(request.paid_by) else { return "" }
-        return AppStrings.translate(locale, way) + ", "
+        guard let way = paidByKey(request.paid_by) else { return nil }
+        return AppStrings.translate(locale, way)
     case .refunded:
-        guard let refunded = request.amount_refunded_cents else { return "" }
+        guard let refunded = request.amount_refunded_cents else { return nil }
         let money = request.billingCurrency
         let amount = formatMoneyIn(refunded, money, audience: money, locale: locale)
-        return AppStrings.translate(locale, "payments.refundedBack", ["amount": amount]) + " "
+        return AppStrings.translate(locale, "payments.refundedBack", ["amount": amount])
     case .disputed:
-        return AppStrings.translate(locale, "payments.disputedNote") + " "
+        return AppStrings.translate(locale, "payments.disputedNote")
     default:
-        guard wasReminded(request) else { return "" }
-        return AppStrings.translate(locale, "quotes.reminded") + ", "
+        guard wasReminded(request) else { return nil }
+        return AppStrings.translate(locale, "quotes.reminded")
     }
 }
 

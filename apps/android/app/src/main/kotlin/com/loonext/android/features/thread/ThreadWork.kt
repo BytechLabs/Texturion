@@ -321,7 +321,9 @@ private class LeadWords(
         return tasks.firstOrNull { it.task.id == lead.id }?.let { task(lead, it) }
     }
 
-    private fun stepOf(lineId: String): NextStep? = money.lines.firstOrNull { it.id == lineId }?.main
+    private fun lineOf(lineId: String): MoneyLine? = money.lines.firstOrNull { it.id == lineId }
+
+    private fun stepOf(lineId: String): NextStep? = lineOf(lineId)?.main
 
     private fun undelivered(id: String, title: String, detail: String, failed: FailedText) = LeadLine(
         id = id,
@@ -376,7 +378,9 @@ private class LeadWords(
         val said = "amount" to amount(row.amount_cents, row.money)
         if (kind == LeadKind.UNDELIVERED) row.failed_text?.let { return undelivered(row.id, t(it.quoteTitle, said), row.description, it) }
         if (kind.quiet) {
-            return LeadLine(row.id, quiet = true, tone = LeadTone.PLAIN, title = t("quotes.lineFor", said), detail = row.description)
+            // Where it stands says whether to chase them. The work is one press away.
+            val stands = lineOf(row.id)?.state ?: row.description
+            return LeadLine(row.id, quiet = true, tone = LeadTone.PLAIN, title = t("quotes.lineFor", said), detail = stands)
         }
         val toBook = kind == LeadKind.TO_BOOK
         return LeadLine(

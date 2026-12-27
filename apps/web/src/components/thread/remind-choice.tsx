@@ -13,7 +13,7 @@ export function RemindChoice({ id, checked, onCheckedChange }: {
   const t = useT();
   const [first, last] = QUOTE_REMINDER_DAYS;
   return (
-    <div className="flex items-start gap-2.5">
+    <div className="flex items-start gap-2.5 py-1.5">
       <Checkbox
         id={id}
         checked={checked}

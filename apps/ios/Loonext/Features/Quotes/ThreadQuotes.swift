@@ -519,21 +519,25 @@ func quoteLine(
     var rest: [LineAction] = []
     // It reminds them by itself, so doing it now is no longer the next step.
     if let remind, nextReminder != nil { rest.append(remind) }
-    if canAct, nextReminder != nil { rest.append(action("stop", t("quotes.stopReminders"), .stopReminders)) }
     if allowed("revise"), isOpen { rest.append(action("revise", t("quotes.change"), .revise)) }
     if allowed("edit") { rest.append(action("edit", t("quotes.change"), .edit)) }
     if allowed("accept") { rest.append(action("accept", t("quotes.markAccepted"), .saidYes)) }
     if allowed("decline") { rest.append(action("decline", t("quotes.markDeclined"), .decline)) }
+    // Away from "Send a reminder", which a slip would text the customer with.
+    if canAct, nextReminder != nil { rest.append(action("stop", t("quotes.stopReminders"), .stopReminders)) }
     if allowed("withdraw") { rest.append(action("withdraw", t("quotes.withdraw"), .withdraw)) }
     if canUndo { rest.append(action("undo", t("quotes.undoAcceptance"), .undo)) }
     if allowed("delete") { rest.append(action("delete", t("quotes.deleteDraft"), .delete, isDestructive: true)) }
 
     let isReminded = isOpen && failed == nil && quote.reminded_at != nil && !allowed("remind")
+        && nextReminder == nil
     var state = isOpen && failed == nil ? QuoteStatus.keys[status] : nil
     if isBooked { state = "quotes.booked" }
     if isReminded { state = "quotes.reminded" }
 
-    let reminderDay = isReminded ? nil : nextReminder.map { TimestampFormat.shortWeekday($0, locale: locale) }
+    let reminderDay = nextReminder.map { TimestampFormat.shortWeekday($0, locale: locale) }
+
+    let stands = [state.map { t($0) }, reminderDay.map { t("quotes.reminderOn", ["day": $0]) }].compactMap { $0 }
 
     var rank = toBook != nil ? 1 : quoteRank(status, isOpen: isOpen)
     var symbol = isReminded ? "paperplane" : (isBooked ? "calendar.badge.checkmark" : quoteSymbol(status))
@@ -550,8 +554,8 @@ func quoteLine(
         symbol: symbol,
         tone: tone,
         title: t(failed?.quoteTitle ?? quoteTitle(status), ["amount": money]),
-        detail: [state.map { t($0) }, reminderDay.map { t("quotes.reminderOn", ["day": $0]) }, quote.description]
-            .compactMap { $0 }.joined(separator: ", "),
+        state: stands.isEmpty ? nil : stands.joined(separator: ", "),
+        detail: quote.description,
         main: next.first.map { first in
             NextStep(label: isSending ? t("quotes.sending") : first.label, actions: [first], isBusy: isSending)
         },
