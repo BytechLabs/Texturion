@@ -1,0 +1,11 @@
+# scripts/amazon/build.sh runs a scripts/ops command with this: the same way in as
+# migrate.buildspec.yml, then one script. OPS is its name and arguments, as JSON.
+version: 0.2
+phases:
+  install:
+    commands:
+      - dnf install -y -q postgresql17
+      - curl -fsS -o /tmp/rds.pem https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem
+  build:
+    commands:
+      - bash scripts/amazon/with-database.sh node scripts/amazon/ops.mjs

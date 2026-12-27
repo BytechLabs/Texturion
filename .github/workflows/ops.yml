@@ -16,6 +16,9 @@ name: Ops
 # fails when the newest one is missing, failed or old. GitHub emails a failed
 # scheduled run to whoever last changed the schedule (docs/MONITORING.md).
 #
+# BOTH DATABASES, WHILE THE MOVE LASTS (#1501): the backup check and set-flag ask Supabase
+# and Amazon alike, so a kill switch works whichever of the two is in use.
+#
 # NO set-agent-diag-password ACTION. The agent_diag password is set by
 # scripts/ops/set-agent-diag-password.mjs on the machine that uses it, which
 # sends the database only a SCRAM verifier. Run here, the password would be
@@ -116,11 +119,31 @@ jobs:
           host="${SUPABASE_URL#*://}"
           SUPABASE_PROJECT_REF="${host%%.*}" node scripts/ops/verify-backup-posture.mjs --newest
 
+  amazon-backups:
+    name: The database can go back in time
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    environment: production-ops
+    permissions:
+      contents: read
+      id-token: write
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Check it
+        run: bash scripts/amazon/check-backups.sh
+
   set-flag:
     name: Set a feature flag
     if: github.event_name == 'workflow_dispatch' && inputs.action == 'set-flag'
     runs-on: ubuntu-latest
     environment: production-ops
+    permissions:
+      contents: read
+      id-token: write
     timeout-minutes: 10
     steps:
       # Before every other step, so nothing prints the address ahead of the mask.
@@ -208,4 +231,5 @@ jobs:
           set -- --key "$FLAG_KEY" "--$FLAG_STATE" --withhold-notes
           if [ -n "$FLAG_NOTE" ]; then set -- "$@" --note "$FLAG_NOTE"; fi
           if [ "$FLAG_APPLY" = "true" ]; then set -- "$@" --apply; fi
+          bash scripts/amazon/build.sh "$GITHUB_SHA" set-flag "$@"
           node scripts/ops/set-flag.mjs "$@"

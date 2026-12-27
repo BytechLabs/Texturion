@@ -81,6 +81,9 @@ jobs:
     # Deployable from main only. An environment secret overrides the repo-level
     # one of the same name, so the deploy secrets can move in one at a time.
     environment: production
+    permissions:
+      contents: read
+      id-token: write
     outputs:
       api_maps: ${{ steps.api_maps.outcome == 'success' }}
       web_maps: ${{ steps.web_maps.outcome == 'success' }}
@@ -163,6 +166,10 @@ jobs:
         run: |
           supabase link --project-ref "${{ secrets.SUPABASE_PROJECT_REF }}"
           supabase db push
+
+      # The same migrations, on the database at Amazon that is taking over (#1501).
+      - name: Migrate the database at Amazon
+        run: bash scripts/amazon/build.sh "$GITHUB_SHA"
 
       - name: Verify the database is asked without a cache
         env:

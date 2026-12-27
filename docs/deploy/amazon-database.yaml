@@ -11,6 +11,10 @@ Parameters:
   Repository:
     Type: String
     Default: BytechLabs/Texturion
+  RepositoryId:
+    Type: String
+    Default: "1289520398"
+    Description: GitHub's number for it, which a new repository of the same name wouldn't have.
   AlertEmail:
     Type: String
     NoEcho: true
@@ -242,6 +246,48 @@ Resources:
         CloudWatchLogs: { Status: ENABLED, GroupName: !Ref MigrateLogs }
       ConcurrentBuildLimit: 1
       TimeoutInMinutes: 60
+
+  # GitHub signs in here with a token of its own, so there is no key to keep there.
+  # Only jobs in the two environments that main alone may use can do it
+  # (scripts/amazon/sign-in.sh).
+  GitHub:
+    Type: AWS::IAM::OIDCProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+
+  ReleaseRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: loonext-release
+      Description: Starts the build that migrates the database, and sees whether backups work
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Federated: !Ref GitHub }
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:repository_id: !Ref RepositoryId
+                token.actions.githubusercontent.com:sub:
+                  - !Sub "repo:${Repository}:environment:production"
+                  - !Sub "repo:${Repository}:environment:production-ops"
+      Policies:
+        - PolicyName: release
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [codebuild:StartBuild, codebuild:BatchGetBuilds]
+                Resource: !GetAtt Migrate.Arn
+              - Effect: Allow
+                Action: logs:GetLogEvents
+                Resource: !Sub "${MigrateLogs.Arn}:*"
+              - Effect: Allow
+                Action: rds:DescribeDBInstances
+                Resource: !Sub "arn:${AWS::Partition}:rds:${AWS::Region}:${AWS::AccountId}:db:${Database}"
 
 Outputs:
   Host:
