@@ -33,7 +33,7 @@ export const LOU_QUERY_CONDITIONS = 8;
  */
 export const LOU_TABLE_WORDS: Readonly<Record<string, string>> = {
   attachments: "files on a conversation, a task or a contact",
-  calls: "phone calls, with who called, the outcome and when",
+  calls: "phone calls, with who called, the outcome and when; a voicemail is a call that has a voicemail_transcript",
   company_members: "the crew: one row for each person, with their role",
   contact_addresses: "the addresses of a contact",
   contact_phones: "the extra phone numbers of a contact",
@@ -94,6 +94,14 @@ function columnsOf(table: unknown): { table: string; columns: Readonly<Record<st
     return refuse(`There is no such table. The tables are: ${Object.keys(LOU_READABLE).join(", ")}.`);
   }
   return { table, columns };
+}
+
+/**
+ * A column's name as a model sometimes writes it in a list, with a stray bracket at
+ * either end. What is left still has to be a name on the list.
+ */
+function tidy(column: unknown): unknown {
+  return typeof column === "string" ? column.replaceAll(/^[\s[]+|[\s\]]+$/g, "") : column;
 }
 
 function known(columns: Readonly<Record<string, string>>, column: unknown): string {
@@ -197,7 +205,7 @@ export function louQuerySql(input: Record<string, unknown>): { query: LouQuery; 
     return refuse(`Name one to ${LOU_QUERY_COLUMNS} columns. This table has: ${Object.keys(columns).join(", ")}.`);
   }
   const select = joined(
-    [...new Set(asked.map((column) => known(columns, column)))].map((column) => louSql`${louName(column)}`),
+    [...new Set(asked.map((column) => known(columns, tidy(column))))].map((column) => louSql`${louName(column)}`),
     louSql`, `,
   );
 
@@ -227,14 +235,14 @@ export const louQueryTool: LouTool<{ readonly reader: LouReader }> = {
     name: "query",
     description:
       "Look up rows in one table of this workspace. You see only what the person you work for may see. " +
-      "Times are ISO 8601. To count, set count or count_by and leave columns out.",
+      "Always name the columns you want. Times are ISO 8601. To count, set count or count_by and leave columns out.",
     parameters: {
       type: "object",
       properties: {
         table: { type: "string", enum: Object.keys(LOU_READABLE) },
         columns: {
           type: "array",
-          description: `The columns to return, at most ${LOU_QUERY_COLUMNS}.`,
+          description: `The columns to return, at most ${LOU_QUERY_COLUMNS}. Needed unless you count.`,
           items: { type: "string" },
         },
         where: {

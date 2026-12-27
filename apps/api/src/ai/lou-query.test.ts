@@ -116,6 +116,20 @@ describe("the select Lou's query tool writes", () => {
     expect(query.values[0]).toBe(hostile);
   });
 
+  it("reads a column's name through a stray bracket, and still only a name on the list", () => {
+    // The way a model sometimes writes a list: ["[title", "number]"].
+    expect(louQuerySql({ table: "tasks", columns: ["[title", "number]"] }).query.text).toBe('select "title", "number" from "tasks" limit $1');
+    expect(louQuerySql({ table: "tasks", columns: [" title ", "[ number ]"] }).query.text).toBe('select "title", "number" from "tasks" limit $1');
+    expect(louQuerySql({ table: "tasks", columns: ["[title", "title]"] }).query.text).toBe('select "title" from "tasks" limit $1');
+    const noColumn = /^There is no such column\./;
+    for (const column of ['[title", (select 1)]', "[title]; drop table tasks", "title, number", "[[deleted_at]]", "[]", '"title"', "'title'", 7, null]) {
+      expect(refusal({ table: "tasks", columns: [column] })).toMatch(noColumn);
+    }
+    // Only in the list of columns: a condition and an order take the name as written.
+    expect(refusal({ table: "tasks", columns: ["title"], where: [{ column: "[title", op: "=", value: "x" }] })).toMatch(noColumn);
+    expect(refusal({ table: "tasks", columns: ["title"], order: [{ column: "title]" }] })).toMatch(noColumn);
+  });
+
   it("counts, and counts by a column", () => {
     expect(louQuerySql({ table: "tasks", count: true, where: [{ column: "done_at", op: "empty", value: false }] }).query.text).toBe(
       'select count(*)::int as count from "tasks" where "done_at" is not null',
