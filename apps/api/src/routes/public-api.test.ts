@@ -15,10 +15,11 @@ import { join } from "node:path";
 
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { API_KEY_PREFIX, PUBLIC_API_VERSION_HEADER } from "@loonext/shared";
+import { API_KEY_PREFIX, API_KEY_REQUESTS_PER_MINUTE, PUBLIC_API_VERSION_HEADER } from "@loonext/shared";
 
 import { Hono } from "hono";
 
+import { API_KEY_LIMIT_WINDOW_SECONDS } from "../auth/api-key";
 import type { AppEnv } from "../context";
 import { ApiError, errorResponse } from "../http/errors";
 import { decodeCursor } from "../http/pagination";
@@ -1394,5 +1395,64 @@ describe("#581 replaying a contact preserves its attribution", () => {
       created_by_user_id: CREATOR,
       deleted_at: null,
     });
+  });
+});
+
+describe("the request counter", () => {
+  const counter = (success: boolean) => ({ limit: vi.fn(async () => ({ success })) });
+  const production = { ...env, DEPLOY_ENV: "production", POSTHOG_API_KEY: "phc_production_test_key" };
+  const request = (bindings: Record<string, unknown>) =>
+    app.request(
+      "http://localhost/public/v1/me",
+      { headers: { Authorization: `Bearer ${TOKEN}` } },
+      bindings,
+    );
+  const wrangler = () => readFileSync(new URL("../../wrangler.jsonc", import.meta.url), "utf8");
+
+  it("is asked about the key, and a yes lets the request on", async () => {
+    stubFetch(jwksRoute(auth), stubWithKey(["contacts:read"]).route);
+    const limiter = counter(true);
+
+    const res = await request({ ...production, PUBLIC_API_RATE_LIMITER: limiter });
+    expect(res.status).toBe(200);
+    expect(limiter.limit).toHaveBeenCalledWith({ key: KEY_ID });
+  });
+
+  it("tells a refused client how long to wait", async () => {
+    const sb = stubWithKey(["contacts:read"]);
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const res = await request({ ...env, PUBLIC_API_RATE_LIMITER: counter(false) });
+    expect(res.status).toBe(429);
+    expect(res.headers.get("Retry-After")).toBe(String(API_KEY_LIMIT_WINDOW_SECONDS));
+    expect(sb.find("POST", "/rest/v1/rpc/api_authorize_request")).toHaveLength(0);
+  });
+
+  it("does not answer in production when it cannot count", async () => {
+    const sb = stubWithKey(["contacts:read"]);
+    stubFetch(jwksRoute(auth), sb.route);
+
+    await expect(request(production)).rejects.toThrow(/PUBLIC_API_RATE_LIMITER/);
+    expect(sb.find("POST", "/rest/v1/rpc/api_authorize_request")).toHaveLength(0);
+  });
+
+  it("is deployed with the limit and the minute the refusal names", () => {
+    const binding = /"name":\s*"PUBLIC_API_RATE_LIMITER"[\s\S]*?"simple":\s*\{\s*"limit":\s*(\d+),\s*"period":\s*(\d+)/.exec(
+      wrangler(),
+    );
+    expect(binding?.slice(1).map(Number)).toEqual([
+      API_KEY_REQUESTS_PER_MINUTE,
+      API_KEY_LIMIT_WINDOW_SECONDS,
+    ]);
+  });
+
+  it("every counter the Worker reads is bound in the deployment", () => {
+    // Each is optional in the schema so a laptop can run without it. The
+    // deployment is where a missing one would go unnoticed.
+    const schema = readFileSync(new URL("../env.ts", import.meta.url), "utf8");
+    const read = [...schema.matchAll(/^\s*(\w+_RATE_LIMITER): rateLimiterSchema/gm)].map((match) => match[1]);
+    const bound = [...wrangler().matchAll(/"name":\s*"(\w+_RATE_LIMITER)"/g)].map((match) => match[1]);
+    expect(read.length).toBeGreaterThan(0);
+    expect(bound.toSorted()).toEqual(read.toSorted());
   });
 });

@@ -16,6 +16,9 @@ const auth = vi.hoisted(() => ({
 const router = vi.hoisted(() => ({ replace: vi.fn(), refresh: vi.fn() }));
 
 vi.mock("@/env", () => ({ publicEnv: { NEXT_PUBLIC_TURNSTILE_SITE_KEY: "test-key" } }));
+vi.mock("@/lib/auth/use-link-invite", () => ({
+  useLinkInvite: (token: string | null) => ({ data: token ? { name: "Jake" } : undefined }),
+}));
 vi.mock("@/lib/supabase/browser", () => ({ getSupabaseBrowser: () => ({ auth }) }));
 vi.mock("@/components/auth/oauth-buttons", () => ({ OAuthButtons: () => null }));
 vi.mock("@/lib/analytics/events", () => ({
@@ -160,4 +163,24 @@ it("goes back to the form as it was filled in", async () => {
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Use a different email" })); });
   expect(screen.getByLabelText<HTMLInputElement>(/name/i).value).toBe("Ana");
   expect(screen.getByLabelText<HTMLInputElement>(/email/i).value).toBe("ana@example.test");
+});
+
+it("goes back to the invitation instead of setting up a business", async () => {
+  const link = `/invite/${"A".repeat(43)}`;
+  window.history.replaceState(null, "", `/signup?next=${encodeURIComponent(link)}`);
+  await signUp();
+  expect(auth.signUp.mock.calls[0][0].options.emailRedirectTo).toBe(`${window.location.origin}${link}`);
+  auth.verifyOtp.mockResolvedValueOnce({ data: { session: { user: {} } }, error: null });
+  await type("12345678");
+  expect(router.replace).toHaveBeenLastCalledWith(link);
+});
+
+it("fills in the name somebody was invited by, and leaves it alone without an invite", async () => {
+  await act(async () => { render(<SignupPage />); });
+  expect(screen.getByLabelText<HTMLInputElement>(/name/i).value).toBe("");
+  cleanup();
+
+  window.history.replaceState(null, "", `/signup?next=${encodeURIComponent(`/invite/${"A".repeat(43)}`)}`);
+  await act(async () => { render(<SignupPage />); });
+  expect(screen.getByLabelText<HTMLInputElement>(/name/i).value).toBe("Jake");
 });
