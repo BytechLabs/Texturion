@@ -4,7 +4,7 @@ version: 0.2
 phases:
   install:
     commands:
-      - dnf install -y -q postgresql17
+      - dnf install -y -q postgresql17 >/dev/null
       - curl -fsS -o /tmp/rds.pem https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem
   build:
     commands:
