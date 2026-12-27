@@ -81,10 +81,7 @@ internal fun TaskVisits(
     }
     FieldRow(Icons.Outlined.EditCalendar, late = !task.done, action = if (task.done) marks else bookAgain) {
         FieldButton(
-            text = t(
-                if (task.done) "contactsTasks.bookedWhen" else "thread.leadWasBooked",
-                "when" to visitWords(last, now),
-            ),
+            text = t("thread.leadWasBooked", "when" to visitWords(last, now)),
             onClick = null,
             color = if (task.done) MaterialTheme.colorScheme.onSurface else LeadTone.LATE.colors().ink,
         )

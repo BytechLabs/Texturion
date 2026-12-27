@@ -67,6 +67,7 @@ class TaskListTest {
     ) = Task(
         id = id, company_id = "c1", title = "Task $id", due_on = daysAway?.let { now.toLocalDate().plusDays(it).toString() },
         addr_street = street, contact = customer?.let { TaskContact(id = "p1", name = it) }, done = done,
+        done_at = "2020-01-15T18:10:00Z".takeIf { done }, done_by_user_id = "u7".takeIf { done },
         assignee_ids = people, assignees = people.map { TaskProfile(it, "Sam Okafor") },
         created_by_user_id = "u1", created_at = "2026-01-01T00:00:00Z", updated_at = "2026-01-01T00:00:00Z",
     )
@@ -103,7 +104,7 @@ class TaskListTest {
                         onRetry = {},
                         actions = TaskRowActions(
                             showPeople = showPeople,
-                            memberName = { null },
+                            memberName = { id -> "Dana Brightside".takeIf { id == "u7" } },
                             onOpen = { happened += "open ${it.id}" },
                             onToggleDone = { task, isDone -> happened += "done ${task.id} $isDone" },
                             onToggleSelected = { happened += "pick ${it.id}" },
@@ -198,10 +199,14 @@ class TaskListTest {
 
     @Test
     fun `finished tasks come on request`() {
-        show(task("a"), done = listOf(task("z", done = true)))
+        show(task("a"), done = listOf(task("z", daysAway = 3, done = true, people = listOf("usr_2"))))
         compose.onAllNodesWithText("Task z").assertCountEquals(0)
         compose.onNodeWithText("Show done").performClick()
-        compose.onNodeWithText("Task z").assertExists()
+        // The day it was done, and not the one it was due.
+        compose.onNode(hasText("Task z") and hasContentDescription("Done ", substring = true) and hasContentDescription("2020", substring = true)).assertExists()
+        // Who finished it, and not who it was given to.
+        compose.onAllNodes(hasContentDescription("Done by Dana Brightside", substring = true)).assertCountEquals(1)
+        compose.onAllNodes(hasContentDescription("Sam Okafor", substring = true)).assertCountEquals(0)
         compose.onNodeWithText("Hide done").performClick()
         compose.onAllNodesWithText("Task z").assertCountEquals(0)
     }

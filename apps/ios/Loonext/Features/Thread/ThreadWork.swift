@@ -137,7 +137,9 @@ extension ThreadWork {
         } else {
             lead = nil
         }
-        let finished = all.filter(\.done).map { words.task($0, when: taskWhen($0, clock: clock), isLate: false) }
+        let finished = all.filter(\.done)
+            .sorted { ($0.done_at ?? "") > ($1.done_at ?? "") }
+            .map { WorkTask(task: $0, when: nil, isLate: false, line: DatedTask($0, clock: clock).whenWords(clock: clock, locale: locale) ?? "") }
         tasks = open + finished
         let toBook = Set(money.lines.compactMap(\.toBook))
         sold = toBook.intersection(open.filter { $0.when == nil }.map(\.id))
@@ -179,7 +181,7 @@ private func linesSince(_ at: String, _ messages: [Message]) -> Int {
         .reduce(0) { $0 + linesOf($1.body, hasMedia: !$1.attachments.isEmpty) }
 }
 
-private func isoTimestamp(_ date: Date) -> String { ISO8601DateFormatter().string(from: date) }
+func isoTimestamp(_ date: Date) -> String { ISO8601DateFormatter().string(from: date) }
 
 private func noteRank(_ note: Message) -> Int {
     if note.done_at != nil { return 2 }

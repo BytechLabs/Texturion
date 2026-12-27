@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.NotificationAdd
@@ -46,14 +47,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.loonext.android.AppGraph
@@ -89,9 +89,9 @@ import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.PaperIconButton
 import com.loonext.android.ui.common.RecordHeader
 import com.loonext.android.ui.common.RecordMenu
+import com.loonext.android.ui.common.RecordSign
 import com.loonext.android.ui.common.ResyncOnResume
 import com.loonext.android.ui.common.SkeletonBlock
-import com.loonext.android.ui.common.RecordSign
 import com.loonext.android.ui.common.TaskActionId
 import com.loonext.android.ui.common.TaskActionsInput
 import com.loonext.android.ui.common.announcesChanges
@@ -376,7 +376,7 @@ private fun TaskDetailContent(
 
     fun toggleDone() {
         if (task.done) haptics.tap() else haptics.confirm()
-        editor.toggleDone()
+        editor.toggleDone(me.user_id)
     }
 
     val calls = remember(graph) { CallsRepository(graph.api) }
@@ -650,8 +650,7 @@ private fun TaskTitle(
     val alerts = if (noAccess) null else alertSign(task, meUserId)
     val style = MaterialTheme.typography.titleLarge.copy(
         fontWeight = FontWeight.SemiBold,
-        color = if (task.done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-        textDecoration = if (task.done) TextDecoration.LineThrough else null,
+        color = MaterialTheme.colorScheme.onSurface,
     )
     RecordHeader(
         // Its circle and words line up with the icons and values under it.
@@ -690,6 +689,26 @@ private fun TaskTitle(
             }
         },
     )
+}
+
+/** "Done Dec 24, 1:10 PM by Sam Rivera". Working alone, there is no need to say who. */
+@Composable
+private fun DoneLine(task: TaskDetail, by: String?, now: ZonedDateTime) {
+    val time = doneWhen(task.done_at, now) ?: return
+    val day = "when" to formatWhen(time, now, LocalAppLocale.current)
+    FieldRow(Icons.Outlined.CalendarToday) {
+        FieldButton(
+            text = if (by == null) t("contactsTasks.doneWhen", day) else t("contactsTasks.doneWhenBy", day, "name" to by),
+            onClick = null,
+        )
+    }
+}
+
+/** Who finished it, when that says something. */
+@Composable
+private fun TaskChoices.finisherOf(task: TaskDetail): String? {
+    val id = task.done_by_user_id?.takeIf { hasCrew && task.done } ?: return null
+    return if (id == meUserId) t("thread.you") else people?.firstOrNull { it.user_id == id }?.display_name?.ifBlank { null }
 }
 
 /** The text or call it was made from decides who the customer is. */
@@ -746,6 +765,7 @@ private fun TaskDetailFields(
     }
     // What was read on another day says nothing about this one.
     val today = task.on_my_way?.takeIf { visits.any { visit -> visit.at.toLocalDate() == now.toLocalDate() } }
+    val finisher = choices.finisherOf(task)
     TaskFields(
         values = TaskFieldValues(
             due = due,
@@ -774,12 +794,13 @@ private fun TaskDetailFields(
         choices = choices,
         now = now,
         saved = true,
-        done = task.done,
+        finished = if (task.done) ({ DoneLine(task, finisher, now) }) else null,
         onAddChecklist = onAddChecklist,
         onBook = onBook?.takeUnless { noAccess || task.done || (bookedAt != null && visits.isEmpty()) }?.let { { it(null, visits.lastOrNull()) } },
         blockers = blockers,
         booking = if (noAccess || bookedAt == null) null else ({ TaskVisits(task, visits, now, marks, crewText, onBook?.let { book -> { book(it, null) } }) }),
-        peopleAreOnVisits = crewText != null && crewsNameEverybody(task.assigneeIdList, visits),
+        peopleAreNamed = (crewText != null && crewsNameEverybody(task.assigneeIdList, visits)) ||
+            (finisher != null && task.assigneeIdList == listOf(task.done_by_user_id)),
         bookedDay = bookedAt?.atZone(now.zone)?.toLocalDate(),
         dueMarks = marks.takeIf { bookedAt == null },
         onOpenCustomer = task.contact?.let { contact -> onOpenContact?.let { open -> { open(contact.id) } } },

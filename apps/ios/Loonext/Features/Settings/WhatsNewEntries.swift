@@ -3,6 +3,11 @@
 let whatsNewGeneratedEntries: [WhatsNewEntry] = [
     WhatsNewEntry(
         date: "2026-12-27",
+        title: "whatsNew.doneSaysWhenTitle",
+        body: "whatsNew.doneSaysWhenBody"
+    ),
+    WhatsNewEntry(
+        date: "2026-12-27",
         title: "whatsNew.deletedTasksComeBackTitle",
         body: "whatsNew.deletedTasksComeBackBody"
     ),
@@ -23,21 +28,6 @@ let whatsNewGeneratedEntries: [WhatsNewEntry] = [
     ),
     WhatsNewEntry(
         date: "2026-12-27",
-        title: "whatsNew.clocksThatStoppedTitle",
-        body: "whatsNew.clocksThatStoppedBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-12-27",
-        title: "whatsNew.addADayTitle",
-        body: "whatsNew.addADayBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-12-27",
-        title: "whatsNew.reminderLostTitle",
-        body: "whatsNew.reminderLostBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-12-27",
         title: "whatsNew.chaseFromForYouTitle",
         body: "whatsNew.chaseFromForYouBody"
     ),
@@ -53,12 +43,22 @@ let whatsNewGeneratedEntries: [WhatsNewEntry] = [
     ),
     WhatsNewEntry(
         date: "2026-12-27",
-        title: "whatsNew.visitSaysWhereTitle",
-        body: "whatsNew.visitSaysWhereBody"
+        title: "whatsNew.plannerOpensAheadTitle",
+        body: "whatsNew.plannerOpensAheadBody"
     ),
     WhatsNewEntry(
         date: "2026-12-27",
-        title: "whatsNew.plannerOpensAheadTitle",
-        body: "whatsNew.plannerOpensAheadBody"
+        title: "whatsNew.quotesFollowUpTitle",
+        body: "whatsNew.quotesFollowUpBody"
+    ),
+    WhatsNewEntry(
+        date: "2026-12-27",
+        title: "whatsNew.forYouInOneListTitle",
+        body: "whatsNew.forYouInOneListBody"
+    ),
+    WhatsNewEntry(
+        date: "2026-12-27",
+        title: "whatsNew.inviteWithALinkTitle",
+        body: "whatsNew.inviteWithALinkBody"
     ),
 ]

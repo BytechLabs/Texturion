@@ -139,6 +139,5 @@ private struct ContactTaskRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityHint(AppStrings.translate(appLocale, "thread.openTask"))
-        .accessibilityValue(row.task.done ? AppStrings.translate(appLocale, "taskRefs.stateDone") : "")
     }
 }

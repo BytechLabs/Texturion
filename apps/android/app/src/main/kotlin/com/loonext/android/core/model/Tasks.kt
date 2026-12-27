@@ -49,6 +49,9 @@ data class Task(
      * done/status rather than trusting these defaults.
      */
     val done: Boolean = false,
+    /** When it was finished, and by whom. */
+    val done_at: String? = null,
+    val done_by_user_id: String? = null,
     val status: String = "open",
     /**
      * #237: whether this job texts its customer before it happens, and whether
@@ -413,6 +416,9 @@ data class TaskDetail(
      * done/status rather than trusting these defaults.
      */
     val done: Boolean = false,
+    /** When it was finished, and by whom. */
+    val done_at: String? = null,
+    val done_by_user_id: String? = null,
     val status: String = "open",
     /**
      * #237: whether this job texts its customer before it happens, and whether

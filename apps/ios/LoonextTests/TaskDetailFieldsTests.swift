@@ -97,6 +97,21 @@ final class TaskDetailFieldsTests: XCTestCase {
         XCTAssertTrue(nobody.visits.crewsDiffer(from: nobody.people))
     }
 
+    func testAFinishedTaskSaysWhenItWasDoneAndByWhomInsteadOfWhenItWasDue() throws {
+        func done(by person: String) -> String {
+            #""due_on":"2026-12-30","done_at":"\#(encodeDueAt(at(22, 13)))","done_by_user_id":"\#(person)""#
+        }
+        let shown = rows(try task(done(by: "u2"), done: true))
+        XCTAssertEqual(shown.finished, TaskWhen(day: "2026-12-22", at: at(22, 13), booked: false))
+        XCTAssertEqual(shown.finishedBy, AssigneeFace(id: "u2", name: "Ben"))
+        XCTAssertNil(shown.due)
+        XCTAssertNil(rows(try task(done(by: "u9"), done: true)).finishedBy?.name)
+
+        let open = rows(try task("\"due_on\":\"2026-12-30\""))
+        XCTAssertNil(open.finished)
+        XCTAssertEqual(open.due, TaskDue(day: "2026-12-30"))
+    }
+
     func testAFinishedTaskSaysWhenTheNextOneIs() throws {
         let next = #""next_task":{"id":"t2","due_on":"2027-12-23","due_at":null,"scheduled_at":null}"#
         XCTAssertEqual(

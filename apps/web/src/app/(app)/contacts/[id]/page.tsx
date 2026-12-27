@@ -198,7 +198,7 @@ function ContactBody({ contact }: { contact: ContactDetail }) {
       </div>
 
       <div className="min-w-0 space-y-6">
-        <ContactTasks contactId={contact.id} />
+        <ContactTasks key={contact.id} contactId={contact.id} />
         <ContactFolds contact={contact} />
       </div>
 
