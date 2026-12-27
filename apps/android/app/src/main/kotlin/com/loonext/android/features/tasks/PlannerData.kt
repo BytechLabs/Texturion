@@ -94,6 +94,10 @@ internal data class PlannerTask(
     val due: String? = null,
     val done: Boolean = false,
     val booked: Boolean = false,
+    /** It ran for days the week before, so it may need days in these weeks too. */
+    val goes_on: Boolean = false,
+    /** The last day it was or is booked, once it has had one. */
+    val last_day: String? = null,
     /** It is booked again by itself each time it comes round. */
     val repeats: Boolean = false,
     /** How it repeats. */
@@ -212,6 +216,25 @@ internal data class MovedVisit(
     val warning: PlannerWarning? = null,
 )
 
+/** One visit "Book all" proposes. */
+@Serializable
+internal data class FilledVisit(
+    val task_id: String,
+    val title: String,
+    val date: String,
+    val start: String,
+    val end: String,
+    val assignee_ids: List<String> = emptyList(),
+    /** The same weekday, hours and people as the week before. */
+    val carried: Boolean = false,
+)
+
+/** The first and the last day of each run of days in a row. */
+internal fun dayRuns(dates: List<LocalDate>): List<ClosedRange<LocalDate>> = dates.fold(emptyList()) { runs, date ->
+    val run = runs.lastOrNull()
+    if (run?.endInclusive?.plusDays(1) == date) runs.dropLast(1) + listOf(run.start..date) else runs + listOf(date..date)
+}
+
 /** Where a day's visits land when the day is moved, worked out by the server. */
 @Serializable
 internal data class DayMove(
@@ -240,13 +263,16 @@ internal data class DayMoveAsk(val from: String, val to: String? = null, val per
 internal data class FilledWeek(
     /** Who the tasks nobody is on went to. Null when every task already has somebody. */
     val people: List<String>? = null,
-    val visits: List<MovedVisit> = emptyList(),
+    val visits: List<FilledVisit> = emptyList(),
     val save: List<PlannerBooking> = emptyList(),
     /** Tasks whose customer is told they are booked. */
     val texts: List<String> = emptyList(),
     /** How many tasks there was no room for. */
     val left: Int = 0,
 ) {
+    /** How many visits only fit in the week after the one on screen. */
+    fun later(week: PlannerWeek): Int = visits.count { it.date > week.lastDayShown }
+
     fun without(tasks: Set<String>) = copy(
         visits = visits.filter { it.task_id !in tasks },
         save = save.filter { it.task_id !in tasks },
@@ -319,7 +345,7 @@ internal class PlannerApi(
 
     /** Without [people], the server picks who the tasks nobody is on go to. */
     suspend fun filledWeek(from: String, people: List<String>?): FilledWeek =
-        api.get("/v1/planner/fill", mapOf("from" to from, "people" to people?.joinToString(",")), companyId)
+        api.get("/v1/planner/fill", mapOf("from" to from, "people" to people?.joinToString(","), "carry" to "true"), companyId)
 
     /** With [undo], nobody is told: they were not told it was gone either. */
     suspend fun addTimeOff(monday: LocalDate, assigneeId: String, from: String, to: String, undo: Boolean = false): SavedTimeOff =
@@ -398,15 +424,18 @@ internal fun PlannerWeek.needsLook(date: String): Boolean =
 internal fun List<PlannerPerson>.areAllOff(date: String): Boolean =
     isNotEmpty() && all { it.days[date]?.off == true }
 
+/** The Sunday of the week on screen. The one after it is loaded too. */
+internal val PlannerWeek.lastDayShown: String get() = days.take(WEEK_DAYS).last()
+
 /** Whether any of these people has something that day, or anybody when nobody is named. The task's own visits always count. */
 internal fun PlannerWeek.hasWork(people: Collection<String>, date: String, taskId: String? = null): Boolean =
     bookings.any { it.date == date && (people.isEmpty() || it.task_id == taskId || it.assignee_id in people) }
 
 internal fun PlannerTask.isOverdue(today: String): Boolean = due != null && due < today
 
-/** Open tasks nobody is booked on, the ones due first at the top. */
+/** Open tasks waiting for a day, the ones due first at the top. */
 internal fun PlannerWeek.toBook(): List<PlannerTask> =
-    tasks.filter { !it.done && !it.booked }.sortedWith(compareBy(nullsLast()) { it.due })
+    tasks.filter { !it.done && (!it.booked || it.goes_on) }.sortedWith(compareBy(nullsLast()) { it.due })
 
 /** Who a booking starts with: the only person there is, else whoever it was made for, else the people on the task. */
 internal fun PlannerWeek.likelyPeople(start: BookingStart): List<String> {
@@ -601,7 +630,7 @@ internal fun PlannerWeek.applying(change: BookingChange): PlannerWeek {
     val replaced = change.remove.toSet() + change.save.map { it.id }
     val booked = change.save.map { it.task_id }.toSet()
     return copy(
-        tasks = tasks.map { if (it.id in booked) it.copy(booked = true) else it },
+        tasks = tasks.map { if (it.id in booked) it.copy(booked = true, goes_on = false) else it },
         bookings = (bookings.filter { it.id !in replaced } + change.save).sortedWith(compareBy({ it.date }, { it.start })),
     )
 }

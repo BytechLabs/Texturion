@@ -160,6 +160,11 @@ begin
   if (select (t ->> 'next_visit_starts')::timestamptz from jsonb_array_elements(
       public.api_dispatch_read(company, owner_id, current_date, 14, null) -> 'tasks') t where t ->> 'id' = shed::text)
     is distinct from arrived + interval '1 day' then raise exception 'The booking form cannot tell what they hear about'; end if;
+  -- The three days of it are what the Planner offers again a week later, and not the week after that.
+  if (select string_agg(t ->> 'days_before', ' ' order by day) from generate_series(0, 14, 7) as days(day),
+      jsonb_array_elements(public.api_dispatch_read(company, owner_id, (arrived - interval '1 day')::date + day, 14, null) -> 'tasks') t
+      where t ->> 'id' = shed::text)
+    is distinct from '0 3 0' then raise exception 'The Planner cannot tell which jobs go on'; end if;
 
   if (select t -> 'customer_text' ->> 'customer' from jsonb_array_elements(
       public.api_dispatch_read(company, owner_id, monday::date, 14, null) -> 'tasks') t where t ->> 'id' = hall::text)
