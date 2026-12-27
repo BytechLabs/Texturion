@@ -152,7 +152,8 @@ grant execute on function public.lou_company_id() to lou_reader;
 -- only when it is written here, so one added later is not read until a
 -- migration says so. The rule for a column: every member who may open the inbox
 -- already sees it in the app. Settings, who is kept off which line, what a
--- provider sent back, and anything about a sign-in are not on the list.
+-- provider sent back, anything about a sign-in, and which teammate a rating
+-- was for are not on the list.
 do $$
 declare
   r record;
@@ -189,8 +190,8 @@ begin
       'assigned_user_id last_message_at awaiting_reply_since closed_at pinned_at '
       'emergency_at lead_source_id last_outbound_failed_at created_at updated_at'),
     ('job_ratings',
-      'id company_id task_id conversation_id contact_id rated_user_id score '
-      'asked_at answered_at created_at'),
+      'id company_id task_id conversation_id contact_id score asked_at answered_at '
+      'created_at'),
     ('lead_sources',
       'id company_id name archived_at created_at'),
     ('member_time_off',
