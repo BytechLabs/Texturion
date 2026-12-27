@@ -1,0 +1,172 @@
+/**
+ * Lou's search: find things by what they mean.
+ *
+ * The question is turned into numbers and compared with the index as the
+ * database role `lou_reader`, under the pass of the person Lou works for. The
+ * index shows an entry only while the row it stands for is visible to that
+ * person, and the words come from the row itself in the same select, under the
+ * same rules. So a search can return nothing a lookup could not.
+ *
+ * The model chooses what to ask for, which kinds and how many. The statement is
+ * written here.
+ */
+import { LOU_EMBED_DIMENSIONS, LOU_EMBED_QUESTION_CHARS, LouEmbedError } from "./lou-embed";
+import { LouToolRefusalError } from "./lou-loop";
+import type { LouTool } from "./lou-loop";
+import { LouReadError, louSql } from "./lou-reader";
+import type { LouQuery, LouReader } from "./lou-reader";
+
+/** What the index holds, and the words each is known by in a tool call. */
+export const LOU_SEARCH_KINDS = ["message", "task", "contact", "call", "task_comment"] as const;
+export type LouSearchKind = (typeof LOU_SEARCH_KINDS)[number];
+
+export const LOU_SEARCH_HITS = 20;
+export const LOU_SEARCH_DEFAULT_HITS = 8;
+
+/** How much of a found row's words go back. The lookup tool reads the rest. */
+export const LOU_SEARCH_WORDS_CHARS = 300;
+
+export interface LouSearchContext {
+  readonly reader: LouReader;
+  /** The question as numbers. Throws when there are none to be had. */
+  readonly embed: (question: string) => Promise<readonly number[]>;
+}
+
+function refuse(words: string): never {
+  throw new LouToolRefusalError(words);
+}
+
+export interface LouSearchInput {
+  readonly about: string;
+  readonly kinds: readonly LouSearchKind[];
+  readonly limit: number;
+}
+
+/** What the model asked for, checked. Throws a refusal in plain words. */
+export function louSearchInput(input: Record<string, unknown>): LouSearchInput {
+  const { about, kinds, limit } = input;
+  if (typeof about !== "string" || about.trim().length < 3) {
+    return refuse("about is what to look for, in a few words.");
+  }
+  let wanted: readonly LouSearchKind[] = LOU_SEARCH_KINDS;
+  if (kinds !== undefined) {
+    if (!Array.isArray(kinds) || kinds.length === 0) return refuse(`kinds is a list from: ${LOU_SEARCH_KINDS.join(", ")}.`);
+    const known = kinds.filter((kind): kind is LouSearchKind => (LOU_SEARCH_KINDS as readonly unknown[]).includes(kind));
+    if (known.length !== kinds.length) return refuse(`kinds is a list from: ${LOU_SEARCH_KINDS.join(", ")}.`);
+    wanted = [...new Set(known)];
+  }
+  let most = LOU_SEARCH_DEFAULT_HITS;
+  if (limit !== undefined) {
+    if (typeof limit !== "number" || !Number.isInteger(limit) || limit < 1) {
+      return refuse(`limit is a whole number from 1 to ${LOU_SEARCH_HITS}.`);
+    }
+    most = Math.min(limit, LOU_SEARCH_HITS);
+  }
+  return { about: about.trim().slice(0, LOU_EMBED_QUESTION_CHARS), kinds: wanted, limit: most };
+}
+
+/**
+ * The one select. Nearest first. Each found entry is joined to its own row for
+ * its words, which are the same columns the index was made from.
+ */
+export function louSearchSql(numbers: readonly number[], kinds: readonly LouSearchKind[], limit: number): LouQuery {
+  if (numbers.length !== LOU_EMBED_DIMENSIONS || !numbers.every((n) => Number.isFinite(n))) {
+    throw new Error("louSearchSql needs the question as numbers");
+  }
+  const question = `[${numbers.join(",")}]`;
+  return louSql`
+    with hits as (
+      select e.kind, e.source_id,
+             e.embedding operator(lou_search.<=>) ${question}::lou_search.halfvec(256) as distance
+        from lou_search.entries e
+       where e.kind = any(${[...kinds]}::text[])
+       order by distance
+       limit ${limit}
+    )
+    select h.kind, h.source_id as id,
+           coalesce(m.created_at, t.created_at, c.created_at, v.started_at, n.created_at) as at,
+           left(case h.kind
+             when 'message' then m.body
+             when 'task' then concat_ws(chr(10), nullif(btrim(t.title), ''), nullif(btrim(t.description), ''))
+             when 'contact' then concat_ws(chr(10), nullif(btrim(c.name), ''), nullif(btrim(c.business_name), ''), nullif(btrim(c.notes), ''))
+             when 'call' then v.voicemail_transcript
+             when 'task_comment' then n.body
+           end, ${LOU_SEARCH_WORDS_CHARS}) as words,
+           coalesce(m.conversation_id, t.conversation_id, v.conversation_id) as conversation_id,
+           coalesce(t.contact_id, v.contact_id) as contact_id,
+           n.task_id as task_id,
+           t.number as task_number
+      from hits h
+      left join messages m on h.kind = 'message' and m.id = h.source_id
+      left join tasks t on h.kind = 'task' and t.id = h.source_id
+      left join contacts c on h.kind = 'contact' and c.id = h.source_id
+      left join calls v on h.kind = 'call' and v.id = h.source_id
+      left join task_comments n on h.kind = 'task_comment' and n.id = h.source_id
+     order by h.distance`;
+}
+
+/** The tables the select reads, by the short name it gives each. A test holds them to Lou's column list. */
+export const LOU_SEARCH_TABLES: Readonly<Record<string, string>> = {
+  m: "messages",
+  t: "tasks",
+  c: "contacts",
+  v: "calls",
+  n: "task_comments",
+};
+
+const FIELDS = ["kind", "id", "at", "words", "conversation_id", "contact_id", "task_id", "task_number"] as const;
+
+function found(row: Record<string, unknown>): Record<string, unknown> | null {
+  // An entry whose row could not be read has no words. It is left out.
+  if (typeof row.words !== "string" || row.words.length === 0) return null;
+  const out: Record<string, unknown> = {};
+  for (const field of FIELDS) {
+    const value = row[field];
+    if (value === null || value === undefined) continue;
+    out[field] = value instanceof Date ? value.toISOString() : value;
+  }
+  return out;
+}
+
+export const louSearchTool: LouTool<LouSearchContext> = {
+  spec: {
+    name: "search",
+    description:
+      "Find texts, tasks, customers, voicemails and task comments by what they mean, in any wording or language. " +
+      "You see only what the person you work for may see. Nearest first, with the start of each one's words. " +
+      "For an exact word, name or number, use query with contains.",
+    parameters: {
+      type: "object",
+      properties: {
+        about: { type: "string", description: "What to look for, in a few words." },
+        kinds: {
+          type: "array",
+          description: "Only these kinds. Leave out for all.",
+          items: { type: "string", enum: [...LOU_SEARCH_KINDS] },
+        },
+        limit: { type: "integer", description: `How many to return, at most ${LOU_SEARCH_HITS}.` },
+      },
+      required: ["about"],
+    },
+  },
+  async run(input, { reader, embed }) {
+    const { about, kinds, limit } = louSearchInput(input);
+    let numbers: readonly number[];
+    try {
+      numbers = await embed(about);
+    } catch (error) {
+      if (!(error instanceof LouEmbedError)) throw error;
+      return refuse("Search by meaning is not working right now. Use query with contains.");
+    }
+    let rows;
+    try {
+      rows = await reader.read(louSearchSql(numbers, kinds, limit));
+    } catch (error) {
+      if (error instanceof LouReadError && error.code === "57014") {
+        return refuse("That took too long. Ask for fewer, or name the kinds.");
+      }
+      throw error;
+    }
+    return { found: rows.map((row) => found(row)).filter((row) => row !== null) };
+  },
+};

@@ -123,6 +123,15 @@ export const WORKERS_AI_AUDIO_PRICES: Readonly<Record<string, number>> = {
 };
 
 /**
+ * Per-million-token rates for the models that turn text into numbers. They are
+ * billed on what they read and write nothing, so they have one rate and not two.
+ */
+export const WORKERS_AI_EMBEDDING_PRICES: Readonly<Record<string, number>> = {
+  /** Lou's search (D264). Not released, so nothing is spent on it yet. Read 2026-12-27. */
+  "@cf/google/embeddinggemma-2": 0.0017,
+};
+
+/**
  * Models this product can call that nothing here prices, with the reason.
  *
  * An admitted gap, never a zero — a zero is a claim that a call is free. The
@@ -156,6 +165,18 @@ export function workersAiAudioPrice(model: string): number {
   if (found === undefined) {
     throw new Error(
       `no Workers AI audio price recorded for ${model} — add it to ` +
+        `workers-ai-prices.ts with its source, or a cost centre is unpriced`,
+    );
+  }
+  return found;
+}
+
+/** The per-million-token rate for an embedding `model`, or a throw. */
+export function workersAiEmbeddingPrice(model: string): number {
+  const found = WORKERS_AI_EMBEDDING_PRICES[model];
+  if (found === undefined) {
+    throw new Error(
+      `no Workers AI embedding price recorded for ${model} — add it to ` +
         `workers-ai-prices.ts with its source, or a cost centre is unpriced`,
     );
   }

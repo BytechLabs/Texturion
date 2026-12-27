@@ -123,6 +123,7 @@ Cloudflare Workers AI published rates, fetched 2026‑12‑26
 | `@cf/google/gemma-4-26b-a4b-it` | task enrichment, fallback for the 8B Llama | $0.1/M in · $0.3/M out |
 | `@cf/meta/llama-3.1-8b-instruct-fast` | reply drafting, voicemail intake, catch-up | $0.045/M in · $0.384/M out |
 | `@cf/openai/whisper-large-v3-turbo` | voicemail transcripts | $0.0005 / audio minute |
+| `@cf/google/embeddinggemma-2` | Lou's search (D264), not released, read 2026‑12‑27 | $0.0017/M in, writes nothing |
 
 Lou as an agent (D264) is not released and costs nothing yet. Its model prices are in
 `apps/api/src/ai/lou-model.ts`. Telnyx default tier, fetched 2026‑12‑27

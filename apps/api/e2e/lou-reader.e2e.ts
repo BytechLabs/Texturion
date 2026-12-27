@@ -24,7 +24,10 @@ import {
   louSteppedBack,
   louTransaction,
 } from "../src/ai/lou-reader";
+import { LOU_EMBED_DIMENSIONS } from "../src/ai/lou-embed";
+import { louIndexOnce } from "../src/ai/lou-index";
 import { LOU_QUERY_COLUMNS, LOU_READABLE, louQueryTool } from "../src/ai/lou-query";
+import { LOU_SEARCH_HITS, louSearchTool } from "../src/ai/lou-search";
 import { databasePressure, markDatabaseUnreachable } from "../src/db-pressure";
 import type { Env } from "../src/env";
 import { deleteCompaniesSql } from "./company-cleanup";
@@ -714,5 +717,244 @@ describe("Lou's query tool, on the real database", () => {
     await expect(
       ask({ table: "tasks", columns: ["title"], where: [{ column: "due_at", op: ">", value: "next week" }] }),
     ).rejects.toThrow("A value did not fit its column.");
+  });
+});
+
+/**
+ * Stands in for the embedding model: each word adds to one of 256 places, so
+ * texts that share words land near each other. Enough to tell what a search
+ * finds from what it must never find.
+ */
+function sampleNumbers(text: string): number[] {
+  const out: number[] = Array.from({ length: LOU_EMBED_DIMENSIONS }, () => 0);
+  const said = text.toLowerCase().match(/[a-z]+/g) ?? [];
+  for (const word of said) {
+    let place = 0;
+    for (const letter of word) place = (place * 31 + (letter.codePointAt(0) ?? 0)) % LOU_EMBED_DIMENSIONS;
+    out[place] = (out[place] ?? 0) + 1;
+  }
+  if (said.length === 0) out[0] = 1;
+  return out;
+}
+
+describe("Lou's search, on the real index", () => {
+  const embedTexts = async (_env: Env, texts: readonly string[]) => ({
+    results: texts.map((text) => sampleNumbers(text)),
+    tokens: 0,
+    cents: 0,
+    stopped: null,
+  });
+
+  /** Runs the job until the queue is empty, and says how many rows it took in all. */
+  async function fill(): Promise<number> {
+    let taken = 0;
+    for (let run = 0; run < 10; run += 1) {
+      const done = await louIndexOnce(env, h.db, { embed: embedTexts });
+      expect(done.problem).toBeNull();
+      if (done.taken === 0) return taken;
+      taken += done.taken;
+    }
+    throw new Error("the queue never emptied");
+  }
+
+  interface Found {
+    kind: string;
+    id: string;
+    words: string;
+  }
+
+  async function search(
+    about: string,
+    who: "owner" | "member" = "owner",
+    company: string = OURS,
+    more: Record<string, unknown> = {},
+  ): Promise<Found[]> {
+    const reader = await louReaderFor(env, h.db, {
+      companyId: company,
+      userId: who === "owner" ? OWNER_ID : MEMBER_ID,
+      role: who,
+    });
+    const answer = (await louSearchTool.run(
+      { about, limit: LOU_SEARCH_HITS, ...more },
+      { reader, embed: async (question) => sampleNumbers(question) },
+    )) as { found: Found[] };
+    return answer.found;
+  }
+
+  const words = (found: Found[]) => found.map((hit) => hit.words).toSorted();
+
+  let filled = 0;
+  beforeAll(async () => {
+    h.sql(`
+      select public.api_lou_search_start('${OURS}');
+      select public.api_lou_search_start('${THEIRS}');
+    `);
+    filled = await fill();
+  }, 60_000);
+
+  it("reads every row that was there when Lou was switched on", () => {
+    expect(filled).toBeGreaterThan(10);
+  });
+
+  it("finds, for the owner, everything with words and nothing from the Trash", async () => {
+    expect(words(await search("a note on the closed line"))).toEqual(
+      [
+        "Fix the tap",
+        "Quote the bathroom",
+        "Sample Customer Four",
+        "Sample Customer One",
+        "Sample Customer Three",
+        "Task on the closed line",
+        "a comment on the closed line",
+        "a kept voicemail",
+        "a note on the closed line",
+        "a note on the open line",
+      ].toSorted(),
+    );
+  });
+
+  it("puts the nearest first", async () => {
+    expect((await search("a note on the closed line"))[0]?.words).toBe("a note on the closed line");
+    expect((await search("quote for the bathroom"))[0]?.words).toBe("Quote the bathroom");
+    expect((await search("voicemail kept"))[0]).toMatchObject({ kind: "call", id: KEPT_VOICEMAIL });
+    // Cut to one, it is the nearest that stays.
+    await expect(search("a note on the closed line", "owner", OURS, { limit: 1 })).resolves.toMatchObject([
+      { kind: "message", words: "a note on the closed line", conversation_id: CLOSED_TALK },
+    ]);
+  });
+
+  it("shows a member kept off a line nothing of that line", async () => {
+    const found = await search("a note on the closed line", "member");
+    expect(found.some((hit) => hit.words === "a note on the open line")).toBe(true);
+    expect(found.filter((hit) => hit.words.includes("closed"))).toEqual([]);
+    expect(found.some((hit) => hit.id === CLOSED_TASK)).toBe(false);
+  });
+
+  it("shows a member kept off a line fewer entries of the index itself", async () => {
+    const entries = async (who: "owner" | "member") => {
+      const reader = await louReaderFor(env, h.db, {
+        companyId: OURS,
+        userId: who === "owner" ? OWNER_ID : MEMBER_ID,
+        role: who,
+      });
+      const rows = await reader.read(louSql`select source_id::text as id from lou_search.entries`);
+      return rows.map((row) => row.id);
+    };
+    const owner = await entries("owner");
+    const member = await entries("member");
+    expect(owner).toHaveLength(10);
+    expect(owner).toContain(CLOSED_TASK);
+    expect(member).not.toContain(CLOSED_TASK);
+    // The task, the text and the comment on the closed line.
+    expect(owner.filter((id) => !member.includes(id))).toHaveLength(3);
+    expect(member.filter((id) => !owner.includes(id))).toEqual([]);
+  });
+
+  it("returns nothing a lookup by the same person could not", async () => {
+    const tables: Record<string, string> = {
+      message: "messages",
+      task: "tasks",
+      contact: "contacts",
+      call: "calls",
+      task_comment: "task_comments",
+    };
+    for (const who of ["owner", "member"] as const) {
+      const reader = await louReaderFor(env, h.db, {
+        companyId: OURS,
+        userId: who === "owner" ? OWNER_ID : MEMBER_ID,
+        role: who,
+      });
+      const found = await search("sample customer note task voicemail", who);
+      expect(found.length).toBeGreaterThan(3);
+      for (const [kind, table] of Object.entries(tables)) {
+        const rows = await reader.read(louSql`select id::text as id from ${louName(table)}`);
+        const ids = new Set(rows.map((row) => row.id));
+        const outside = found.filter((hit) => hit.kind === kind && !ids.has(hit.id));
+        expect(outside, `${who} ${kind}`).toEqual([]);
+      }
+    }
+  });
+
+  it("finds nothing of the other workspace, and the other workspace nothing of ours", async () => {
+    const ours = await search("replace the flashing");
+    expect(ours.filter((hit) => /flashing|Customer Two/.test(hit.words))).toEqual([]);
+    const theirs = await search("replace the flashing", "owner", THEIRS);
+    expect(words(theirs)).toEqual(["Replace the flashing", "Sample Customer Two"]);
+  });
+
+  it("keeps to the kinds and the number asked for", async () => {
+    const tasks = await search("the closed line", "owner", OURS, { kinds: ["task"] });
+    expect(new Set(tasks.map((hit) => hit.kind))).toEqual(new Set(["task"]));
+    expect(tasks).toHaveLength(3);
+    await expect(search("the closed line", "owner", OURS, { limit: 2 })).resolves.toHaveLength(2);
+  });
+
+  it("gives a connection of Lou's own nothing without a pass, and no way to write", async () => {
+    const seen = await asLou(async (client) => {
+      const { rows } = await client.query<{ n: number }>("select count(*)::int as n from lou_search.entries");
+      return rows[0]?.n;
+    });
+    expect(seen).toBe(0);
+    for (const statement of [
+      "select 1 from lou_search.todo",
+      "select 1 from lou_search.workspaces",
+      "select model from lou_search.entries",
+      `delete from lou_search.entries where company_id = '${OURS}'`,
+      `update lou_search.entries set kind = 'task' where company_id = '${OURS}'`,
+      `select public.api_lou_search_stop('${OURS}')`,
+      "select * from public.api_lou_search_next(5)",
+      `select lou_search.words_of('${OURS}', 'task', '${CLOSED_TASK}')`,
+    ]) {
+      const refused = await asLou(async (client) => {
+        await client.query(statement);
+        return "ran";
+      }).catch((error: { code?: string }) => error.code);
+      expect(refused, statement).toBe("42501");
+    }
+  });
+
+  it("shows a pass for one workspace only that workspace's entries", async () => {
+    const pass = signed({ c: THEIRS, h: [], exp: soon() });
+    const companies = await asLou(async (client) => {
+      await client.query("begin");
+      await client.query("select set_config('lou.pass', $1, true)", [pass]);
+      const { rows } = await client.query<{ company_id: string }>(
+        "select distinct company_id::text as company_id from lou_search.entries",
+      );
+      await client.query("commit");
+      return rows.map((row) => row.company_id);
+    });
+    expect(companies).toEqual([THEIRS]);
+  });
+
+  it("forgets a task the moment it goes to the Trash, before the job runs again", async () => {
+    h.sql(`update public.tasks set deleted_at = now() where company_id = '${OURS}' and title = 'Fix the tap';`);
+    expect((await search("fix the tap")).some((hit) => hit.words === "Fix the tap")).toBe(false);
+  });
+
+  it("finds a task by its new words once the job has read them", async () => {
+    h.sql(`update public.tasks set title = 'Regrout the shower' where company_id = '${OURS}' and title = 'Quote the bathroom';`);
+    await expect(fill()).resolves.toBeGreaterThan(0);
+    const found = await search("regrout the shower");
+    expect(found[0]?.words).toBe("Regrout the shower");
+    expect(found.some((hit) => hit.words === "Quote the bathroom")).toBe(false);
+  });
+
+  it("indexes a new text, and nothing for a workspace where Lou is off", async () => {
+    h.sql(`select public.api_lou_search_stop('${THEIRS}');`);
+    h.sql(`
+      insert into public.messages (company_id, conversation_id, direction, body)
+      values ('${OURS}', '${OPEN_TALK}', 'note', 'the boiler pressure keeps dropping');
+      insert into public.tasks (company_id, title, created_by_user_id)
+      values ('${THEIRS}', 'Sweep the gutters', '${OWNER_ID}');
+    `);
+    await expect(fill()).resolves.toBe(1);
+    expect((await search("boiler pressure"))[0]?.words).toBe("the boiler pressure keeps dropping");
+    await expect(search("sweep the gutters", "owner", THEIRS)).resolves.toEqual([]);
+  });
+
+  it("finds nothing once the workspace switches Lou off", async () => {
+    h.sql(`select public.api_lou_search_stop('${OURS}');`);
+    await expect(search("a note on the open line")).resolves.toEqual([]);
   });
 });

@@ -1,0 +1,238 @@
+import { describe, expect, it, vi } from "vitest";
+
+import { LOU_EMBED_DIMENSIONS, LOU_EMBED_QUESTION_CHARS, LouEmbedError } from "./lou-embed";
+import { LouToolRefusalError } from "./lou-loop";
+import { LOU_READABLE } from "./lou-query";
+import { LouReadError, louScoped } from "./lou-reader";
+import type { LouQuery, LouReader, LouRow } from "./lou-reader";
+import {
+  LOU_SEARCH_DEFAULT_HITS,
+  LOU_SEARCH_HITS,
+  LOU_SEARCH_KINDS,
+  LOU_SEARCH_TABLES,
+  LOU_SEARCH_WORDS_CHARS,
+  louSearchInput,
+  louSearchSql,
+  louSearchTool,
+} from "./lou-search";
+
+const NUMBERS = Array.from({ length: LOU_EMBED_DIMENSIONS }, (_, index) => (index % 7) / 10);
+
+function refusal(input: Record<string, unknown>): string {
+  try {
+    louSearchInput(input);
+  } catch (error) {
+    return error instanceof LouToolRefusalError ? error.message : `threw ${String(error)}`;
+  }
+  return "was not refused";
+}
+
+/** A reader that answers with `rows` and remembers what it was asked. */
+function answering(rows: LouRow[] | Error) {
+  const asked: LouQuery[] = [];
+  const reader: LouReader = {
+    async read(query) {
+      asked.push(query);
+      if (rows instanceof Error) throw rows;
+      return rows;
+    },
+  };
+  return { reader, asked };
+}
+
+const embed = async () => NUMBERS;
+
+describe("what the model may ask for", () => {
+  it("takes a question and fills in the rest", () => {
+    expect(louSearchInput({ about: "  a leak under the sink " })).toEqual({
+      about: "a leak under the sink",
+      kinds: LOU_SEARCH_KINDS,
+      limit: LOU_SEARCH_DEFAULT_HITS,
+    });
+  });
+
+  it("cuts a long question and holds the limit to its ceiling", () => {
+    const asked = louSearchInput({ about: "w".repeat(LOU_EMBED_QUESTION_CHARS + 9), limit: 5000, kinds: ["task", "task", "call"] });
+    expect(asked.about).toHaveLength(LOU_EMBED_QUESTION_CHARS);
+    expect(asked.limit).toBe(LOU_SEARCH_HITS);
+    expect(asked.kinds).toEqual(["task", "call"]);
+  });
+
+  it.each([
+    [{}, "about is"],
+    [{ about: 7 }, "about is"],
+    [{ about: "  a " }, "about is"],
+    [{ about: "a leak", kinds: [] }, "kinds is"],
+    [{ about: "a leak", kinds: "task" }, "kinds is"],
+    [{ about: "a leak", kinds: ["task", "invoice"] }, "kinds is"],
+    [{ about: "a leak", kinds: ["task", 3] }, "kinds is"],
+    [{ about: "a leak", limit: 0 }, "limit is"],
+    [{ about: "a leak", limit: -3 }, "limit is"],
+    [{ about: "a leak", limit: 2.5 }, "limit is"],
+    [{ about: "a leak", limit: "8" }, "limit is"],
+  ])("refuses %j in its own words", (input, start) => {
+    expect(refusal(input).startsWith(start)).toBe(true);
+  });
+});
+
+describe("the one select", () => {
+  const query = louSearchSql(NUMBERS, ["message", "task"], 8);
+
+  it("carries the question, the kinds and the limit as values, never as text", () => {
+    expect(query.values).toEqual([`[${NUMBERS.join(",")}]`, ["message", "task"], 8, LOU_SEARCH_WORDS_CHARS]);
+    expect(query.text).not.toContain("0.1");
+    expect(query.text).not.toContain("'task',");
+    expect(query.text).toContain("$1::lou_search.halfvec(256)");
+    expect(query.text).toContain("limit $3");
+  });
+
+  it("reads the index and the five tables it stands for, and nothing else", () => {
+    const read = [...query.text.matchAll(/\b(?:from|join)\s+([a-z_.]+)/g)].map((match) => match[1]);
+    expect(read.toSorted()).toEqual(
+      ["hits", "lou_search.entries", ...Object.values(LOU_SEARCH_TABLES)].toSorted(),
+    );
+  });
+
+  it("reads only columns that are on Lou's list", () => {
+    const columns = [...query.text.matchAll(/\b([mtcvn])\.([a-z_]+)/g)].map((match) => ({
+      table: LOU_SEARCH_TABLES[match[1] ?? ""] ?? "",
+      column: match[2] ?? "",
+    }));
+    expect(columns.length).toBeGreaterThan(15);
+    const unlisted = columns.filter(({ table, column }) => !Object.hasOwn(LOU_READABLE[table] ?? {}, column));
+    expect(unlisted).toEqual([]);
+    // From the index itself, only what the role was granted.
+    const indexed = [...query.text.matchAll(/\be\.([a-z_]+)/g)].map((match) => match[1]);
+    expect(new Set(indexed)).toEqual(new Set(["kind", "source_id", "embedding"]));
+  });
+
+  it("is one statement that only reads", () => {
+    expect(query.text).not.toContain(";");
+    expect(query.text).not.toMatch(/\b(insert|update|delete|set_config|pg_sleep|copy)\b/i);
+  });
+
+  it("orders by nearness before it cuts, and again for the answer", () => {
+    expect(query.text).toMatch(/order by distance\s+limit \$3/);
+    expect(query.text.trimEnd().endsWith("order by h.distance")).toBe(true);
+  });
+
+  it("travels under the person's pass like every other read", () => {
+    const scoped = louScoped(query, "v1.claims.signature");
+    expect(scoped.text.trimStart().startsWith("with lou_scope(pass) as (select $5::text), hits as (")).toBe(true);
+    expect(scoped.values.at(-1)).toBe("signature");
+  });
+
+  it.each([
+    ["too few numbers", NUMBERS.slice(1)],
+    ["too many numbers", [...NUMBERS, 0.5]],
+    ["something that is not a number", [...NUMBERS.slice(1), Number.NaN]],
+    ["a piece of a query", [...NUMBERS.slice(1), "1]'::text; select 1" as unknown as number]],
+  ])("will not be written with %s", (_, numbers) => {
+    expect(() => louSearchSql(numbers, ["message"], 8)).toThrow("needs the question as numbers");
+  });
+});
+
+describe("the search tool", () => {
+  const AT = "2026-11-03T15:00:00.000Z";
+  const rows: LouRow[] = [
+    {
+      kind: "message",
+      id: "20000000-0000-4000-8000-000000000001",
+      at: new Date(AT),
+      words: "Water is coming through the ceiling",
+      conversation_id: "30000000-0000-4000-8000-000000000001",
+      contact_id: null,
+      task_id: null,
+      task_number: null,
+    },
+    {
+      kind: "task",
+      id: "20000000-0000-4000-8000-000000000002",
+      at: AT,
+      words: "Fix the tap",
+      conversation_id: null,
+      contact_id: null,
+      task_id: null,
+      task_number: 14,
+    },
+  ];
+
+  it("names itself and what it takes", () => {
+    expect(louSearchTool.spec.name).toBe("search");
+    expect(louSearchTool.spec.parameters).toMatchObject({ required: ["about"] });
+  });
+
+  it("returns what was found, nearest first, without the empty fields", async () => {
+    const { reader, asked } = answering(rows);
+    const result = await louSearchTool.run({ about: "a leak", limit: 2 }, { reader, embed });
+    expect(result).toEqual({
+      found: [
+        {
+          kind: "message",
+          id: "20000000-0000-4000-8000-000000000001",
+          at: AT,
+          words: "Water is coming through the ceiling",
+          conversation_id: "30000000-0000-4000-8000-000000000001",
+        },
+        { kind: "task", id: "20000000-0000-4000-8000-000000000002", at: AT, words: "Fix the tap", task_number: 14 },
+      ],
+    });
+    expect(asked).toHaveLength(1);
+    expect(asked[0]?.values.slice(1, 3)).toEqual([[...LOU_SEARCH_KINDS], 2]);
+  });
+
+  it("embeds the question that was checked, not the one that was sent", async () => {
+    const { reader } = answering([]);
+    const asked = vi.fn(async (_question: string) => NUMBERS);
+    await louSearchTool.run({ about: `  ${"w".repeat(LOU_EMBED_QUESTION_CHARS + 30)}` }, { reader, embed: asked });
+    expect(asked).toHaveBeenCalledWith("w".repeat(LOU_EMBED_QUESTION_CHARS));
+  });
+
+  it("leaves out an entry whose own row gave no words", async () => {
+    const { reader } = answering([{ kind: "message", id: "20000000-0000-4000-8000-000000000003", at: null, words: null }, ...rows]);
+    const result = (await louSearchTool.run({ about: "a leak" }, { reader, embed })) as { found: unknown[] };
+    expect(result.found).toHaveLength(2);
+  });
+
+  it("finds nothing without failing", async () => {
+    const { reader } = answering([]);
+    await expect(louSearchTool.run({ about: "a leak" }, { reader, embed })).resolves.toEqual({ found: [] });
+  });
+
+  it("refuses before anything is read or spent when the ask is wrong", async () => {
+    const { reader, asked } = answering(rows);
+    const embedder = vi.fn(embed);
+    await expect(louSearchTool.run({ about: "a leak", kinds: ["invoice"] }, { reader, embed: embedder })).rejects.toBeInstanceOf(
+      LouToolRefusalError,
+    );
+    expect(embedder).not.toHaveBeenCalled();
+    expect(asked).toHaveLength(0);
+  });
+
+  it("points at the lookup tool when the question cannot be turned into numbers", async () => {
+    const { reader, asked } = answering(rows);
+    const down = async () => {
+      throw new LouEmbedError("failed", 0);
+    };
+    await expect(louSearchTool.run({ about: "a leak" }, { reader, embed: down })).rejects.toThrow(
+      "Search by meaning is not working right now. Use query with contains.",
+    );
+    expect(asked).toHaveLength(0);
+  });
+
+  it("says so in its own words when the database ends a slow search", async () => {
+    const { reader } = answering(new LouReadError("57014"));
+    await expect(louSearchTool.run({ about: "a leak" }, { reader, embed })).rejects.toBeInstanceOf(LouToolRefusalError);
+  });
+
+  it("lets any other failure through to the loop, which says nothing of it to the model", async () => {
+    const denied = answering(new LouReadError("42501"));
+    await expect(louSearchTool.run({ about: "a leak" }, { reader: denied.reader, embed })).rejects.toBeInstanceOf(LouReadError);
+    const broken = async () => {
+      throw new TypeError("unexpected");
+    };
+    await expect(louSearchTool.run({ about: "a leak" }, { reader: answering([]).reader, embed: broken })).rejects.toBeInstanceOf(
+      TypeError,
+    );
+  });
+});
