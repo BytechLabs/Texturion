@@ -219,10 +219,7 @@ struct MfaGateView: View {
             .padding(.horizontal, 15)
             .padding(.vertical, 13)
             .background(BrandColor.paper, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .strokeBorder(BrandColor.insetDeep, lineWidth: 1.5)
-            )
+            .edge(RoundedRectangle(cornerRadius: 16, style: .continuous), BrandColor.insetDeep, lineWidth: 1.5)
         }
     }
 

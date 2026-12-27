@@ -4,7 +4,7 @@ import type { ComponentProps } from "react"
 import { Popover as PopoverPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/utils"
-import { keepOpenForCallBar } from "@/components/ui/call-bar-outside"
+import { keepOpenForCallBar } from "@/components/ui/outside-press"
 
 function Popover({
   ...props

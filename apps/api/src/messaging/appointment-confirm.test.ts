@@ -18,6 +18,8 @@ import { confirmAppointmentFromReply } from "./appointment-reminders";
 const COMPANY = "11111111-1111-4111-8111-111111111111";
 const CONVERSATION = "22222222-2222-4222-8222-222222222222";
 const TASK = "33333333-3333-4333-8333-333333333333";
+const REPLY = "44444444-4444-4444-8444-444444444444";
+const REPLIED_AT = "2026-08-05T15:04:05.123456+00:00";
 
 /**
  * The two reads and one write this handler makes, as a chainable double.
@@ -43,6 +45,7 @@ function db(options: {
    * one query from another cannot test a query.
    */
   const filters: [string, unknown][] = [];
+  const updates: { values: unknown; filters: [string, unknown][] }[] = [];
   const builder = () => {
     const chain: Record<string, unknown> = {};
     for (const method of ["select", "not", "order"]) {
@@ -62,6 +65,22 @@ function db(options: {
               : [{ task_id: options.remindedTask }]),
         error: null,
       });
+    chain.maybeSingle = () => Promise.resolve({ data: { created_at: REPLIED_AT }, error: null });
+    chain.update = (values: unknown) => {
+      const update = { values, filters: [] as [string, unknown][] };
+      updates.push(update);
+      const where = {
+        eq: (column: string, value: unknown) => {
+          update.filters.push([column, value]);
+          return where;
+        },
+        in: (column: string, value: unknown) => {
+          update.filters.push([column, value]);
+          return Promise.resolve({ error: null });
+        },
+      };
+      return where;
+    };
     chain.insert = (row: Record<string, unknown>) => {
       events.push(row);
       return Promise.resolve({
@@ -85,6 +104,7 @@ function db(options: {
     rpcCalls,
     events,
     filters,
+    updates,
   };
 }
 
@@ -94,6 +114,7 @@ describe("#237 confirmAppointmentFromReply", () => {
     const taskId = await confirmAppointmentFromReply(client, {
       companyId: COMPANY,
       conversationId: CONVERSATION,
+      messageId: REPLY,
       body: "C",
     });
 
@@ -117,6 +138,27 @@ describe("#237 confirmAppointmentFromReply", () => {
     expect(filters).toContainEqual(["conversation_id", CONVERSATION]);
   });
 
+  it.each(["confirmed", "already"])("lets the visit's next reminder go when the answer is %s", async (confirmOutcome) => {
+    const { client, updates } = db({ confirmOutcome });
+    await confirmAppointmentFromReply(client, {
+      companyId: COMPANY,
+      conversationId: CONVERSATION,
+      messageId: REPLY,
+      body: "C",
+    });
+
+    // Moved to the yes itself, so a later "actually, can we do Friday?" still holds it.
+    expect(updates).toEqual([{
+      values: { inbound_watermark: REPLIED_AT },
+      filters: [
+        ["company_id", COMPANY],
+        ["task_id", TASK],
+        ["origin", "reminder"],
+        ["status", ["pending", "held"]],
+      ],
+    }]);
+  });
+
   it("does nothing when no reminder for this thread has been sent", async () => {
     // THE ONE THAT MATTERS. Without this, "ok" in an unrelated exchange marks a
     // job confirmed and a dispatcher trusts it. The question has to have been
@@ -125,6 +167,7 @@ describe("#237 confirmAppointmentFromReply", () => {
     const taskId = await confirmAppointmentFromReply(client, {
       companyId: COMPANY,
       conversationId: CONVERSATION,
+      messageId: REPLY,
       body: "yes",
     });
 
@@ -139,6 +182,7 @@ describe("#237 confirmAppointmentFromReply", () => {
       await expect(confirmAppointmentFromReply(client, {
           companyId: COMPANY,
           conversationId: CONVERSATION,
+          messageId: REPLY,
           body,
         })).resolves.toBeNull();
     }
@@ -153,6 +197,7 @@ describe("#237 confirmAppointmentFromReply", () => {
     const taskId = await confirmAppointmentFromReply(client, {
       companyId: COMPANY,
       conversationId: CONVERSATION,
+      messageId: REPLY,
       body: "C",
     });
 
@@ -169,6 +214,7 @@ describe("#237 confirmAppointmentFromReply", () => {
       confirmAppointmentFromReply(client, {
         companyId: COMPANY,
         conversationId: CONVERSATION,
+        messageId: REPLY,
         body: "C",
       }),
     ).rejects.toThrow(/insert exploded/);
@@ -183,6 +229,7 @@ describe("#237 confirmAppointmentFromReply", () => {
     await confirmAppointmentFromReply(client, {
       companyId: COMPANY,
       conversationId: CONVERSATION,
+      messageId: REPLY,
       body: "the boiler is making a noise again",
     });
     expect(spy).not.toHaveBeenCalled();
