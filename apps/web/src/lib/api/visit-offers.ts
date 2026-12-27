@@ -81,12 +81,17 @@ export function useSendOffer() {
   });
 }
 
+export interface BookedOffer {
+  /** When they get the text that says so. Null when the visit is too soon for one. */
+  text: { recipient: string | null; send_at: string } | null;
+}
+
 /** Books the time they answered with. */
 export function useBookPicked() {
   const companyId = useCompanyId();
   const onSettled = useOfferChanged();
   return useMutation({
-    mutationFn: (id: string) => apiFetch<{ starts_at: string }>(`/v1/visit-offers/${id}/book`, { companyId, method: "POST" }),
+    mutationFn: (id: string) => apiFetch<BookedOffer>(`/v1/visit-offers/${id}/book`, { companyId, method: "POST" }),
     onSettled,
   });
 }

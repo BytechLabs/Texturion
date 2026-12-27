@@ -29,7 +29,7 @@ declare
   texts integer;
   n integer;
   second uuid := gen_random_uuid();
-
+  newer uuid;
 begin
   times := jsonb_build_array(
     jsonb_build_object('starts_at', now() + interval '90 minutes', 'ends_at', now() + interval '3 hours', 'booked_text', 'Booked: the first'),
@@ -87,6 +87,7 @@ begin
   update public.visit_offers set created_at = now() - interval '1 minute' where id = second;
   if (select array_agg(o.id) from public.api_visit_offers(company) o) is distinct from array[offer]
   then raise exception 'The same number stands for two times'; end if;
+  delete from public.visit_offers where id = second;
 
   if pg_temp.pick(other, conversation, answer, 2) ->> 'outcome' is distinct from 'not_asked' then raise exception 'Another workspace answered'; end if;
   if pg_temp.pick(company, conversation, asked, 2) ->> 'outcome' is distinct from 'not_asked' then raise exception 'Our own text answered'; end if;
@@ -125,16 +126,46 @@ begin
   end loop;
   if exists (select 1 from public.task_schedule_blocks where company_id = company) then raise exception 'Something was booked already'; end if;
 
+  -- A number that is read late, after they wrote something else.
+  update public.messages set created_at = now() - interval '2 minutes' where id = answer;
+  insert into public.messages(company_id, conversation_id, direction, body, status, segments, created_at)
+  values (company, conversation, 'inbound', 'Sorry, neither works', 'received', 1, now() - interval '1 minute');
+  if pg_temp.pick(company, conversation, answer, 2) ->> 'outcome' is distinct from 'look' then raise exception 'It was booked over a changed mind'; end if;
+  update public.visit_offers set closed_at = null, picked = null, picked_message_id = null where id = offer;
+  delete from public.messages where conversation_id = conversation and body = 'Sorry, neither works';
+
+  -- A number they wrote before they got newer times is about the ones they had.
+  second := gen_random_uuid();
+  insert into public.messages(company_id, conversation_id, direction, body, status, segments, sent_by_user_id, created_at, idempotency_key)
+  values (company, conversation, 'outbound', 'Reply 1 or 2', 'sent', 1, owner_id, now() - interval '1 minute', 'visit-offer:' || second) returning id into newer;
+  if public.api_open_visit_offer(second, company, owner_id, elsewhere, times, array[]::uuid[], '{}', now() + interval '3 days') <> 'ok'
+    or not public.api_send_visit_offer(company, second, newer) then raise exception 'Newer times could not be offered'; end if;
+  result := public.api_pick_visit_time(company, conversation, answer, 2, now() - interval '2 minutes', true, now(), 'America/Toronto', 'company');
+  if (result ->> 'outcome', result ->> 'offer_id') is distinct from ('look', offer::text) then raise exception 'The number went to times they had not read: %', result; end if;
+  delete from public.visit_offers where id = second;
+  delete from public.messages where id = newer;
+  update public.visit_offers set closed_at = null, picked = null, picked_message_id = null where id = offer;
+
+  -- The work was started yesterday, and reminders are off. This is still an appointment of its own, and they hear about it.
+  insert into public.task_schedule_blocks(id, company_id, task_id, assignee_id, starts_at, ends_at)
+  values (gen_random_uuid(), company, task, sam, now() - interval '5 hours', now() - interval '3 hours');
+  perform public.refresh_task_visits(company, array[task], owner_id);
+  update public.tasks set reminders_off = true where id = task;
+  insert into public.member_time_off(company_id, user_id, starts_on, ends_on, created_by_user_id) values (company, sam, current_date, current_date + 10, owner_id);
+
   -- Whoever left in the meantime isn't sent, and nobody has to have stayed for it to work.
   update public.visit_offers set assignee_ids = array[gone, sam], created_by = gone where id = offer;
   result := pg_temp.pick(company, conversation, answer, 2);
-  if (result ->> 'outcome', result ->> 'task_id', result ->> 'clash') is distinct from ('booked', task::text, 'false')
+  if (result ->> 'outcome', result ->> 'task_id', result ->> 'clash') is distinct from ('booked', task::text, 'true')
   then raise exception 'It was not booked: %', result; end if;
   if (select array_agg(b.assignee_id) from public.task_schedule_blocks b where b.task_id = task and b.starts_at = later) is distinct from array[sam]
   then raise exception 'The wrong people go'; end if;
   if exists (select 1 from public.task_schedule_blocks where task_id = elsewhere) then raise exception 'Another task was booked'; end if;
   if (select (t.confirmed_by, t.visit_at) from public.tasks t where t.id = task) is distinct from ('customer'::text, later)
   then raise exception 'The task does not say that the customer agreed'; end if;
+  if not (select t.reminders_off from public.tasks t where t.id = task) then raise exception 'Reminders the crew switched off are on again'; end if;
+  if result ->> 'told' is distinct from 'false' or result ->> 'nobody' is distinct from 'false' then raise exception 'The crew is not told: %', result; end if;
+  if public.api_end_visit_offer(company, offer) then raise exception 'A booked offer was ended'; end if;
   if exists (select 1 from public.task_events e where e.task_id = task and e.kind <> 'created' and e.actor_user_id is not null)
   then raise exception 'The history says somebody on the crew did it'; end if;
 
@@ -144,12 +175,15 @@ begin
   if texts <> 1 or (select count(*) from public.scheduled_messages s where s.task_id = task) <> 1 then raise exception 'The customer hears % times', texts; end if;
   insert into public.messages(company_id, conversation_id, direction, body, status, segments)
   values (company, conversation, 'inbound', '1', 'received', 1) returning id into answer;
-  if pg_temp.pick(company, conversation, answer, 1) ->> 'outcome' is distinct from 'already' or (select count(*) from public.task_schedule_blocks where task_id = task) <> 1
+  if pg_temp.pick(company, conversation, answer, 1) ->> 'outcome' is distinct from 'already' or (select count(*) from public.task_schedule_blocks where task_id = task and starts_at > now()) <> 1
   then raise exception 'A second answer moved the visit'; end if;
+  insert into public.messages(company_id, conversation_id, direction, body, status, segments, sent_by_user_id)
+  values (company, conversation, 'outbound', 'How many bathrooms?', 'sent', 1, owner_id);
+  if pg_temp.pick(company, conversation, answer, 1) ->> 'outcome' is distinct from 'not_offered' then raise exception 'A number about something else was read as a time'; end if;
 
   -- They were told, so they hear about a change.
   update public.scheduled_messages set status = 'sent' where task_id = task;
-  update public.task_schedule_blocks set starts_at = later + interval '1 day', ends_at = later + interval '26 hours' where task_id = task;
+  update public.task_schedule_blocks set starts_at = later + interval '1 day', ends_at = later + interval '26 hours' where task_id = task and starts_at = later;
   perform public.refresh_task_visits(company, array[task], owner_id);
   if (select count(*) from public.scheduled_messages s where s.task_id = task and s.status = 'pending' and s.origin = 'correction') <> 1
   then raise exception 'The customer is not told that the visit moved'; end if;
@@ -158,19 +192,24 @@ begin
   update public.visit_offers set message_id = refused where id = offer;
   if public.claim_message_retry(company, refused, 60) ->> 'error' <> 'times_offered' then raise exception 'An old offer was sent again'; end if;
 
+  insert into public.messages(company_id, conversation_id, direction, body, status, segments, sent_by_user_id, idempotency_key)
+  values (company, conversation, 'outbound', 'Reply 1 or 2', 'failed', 1, owner_id, 'visit-offer:' || gen_random_uuid()) returning id into refused;
+  if public.claim_message_retry(company, refused, 60) ->> 'error' <> 'times_offered' then raise exception 'Times without an offer were sent'; end if;
+
   -- Booked by hand while the offer was open, and picked where somebody has to look.
   insert into public.messages(company_id, conversation_id, direction, body, status, segments, sent_by_user_id)
   values (company, conversation, 'outbound', 'Reply 1 or 2', 'sent', 1, owner_id) returning id into asked;
+  update public.messages set created_at = now() - interval '1 minute' where conversation_id = conversation and direction = 'outbound' and id <> asked;
   offer := gen_random_uuid();
   if public.api_open_visit_offer(offer, company, owner_id, elsewhere, times, array[]::uuid[], '{}', now() + interval '3 days') <> 'ok'
     or not public.api_send_visit_offer(company, offer, asked) then raise exception 'The other task could not be offered'; end if;
-  update public.visit_offers set created_at = now() + interval '1 second' where id = offer;
   result := public.api_pick_visit_time(company, conversation, answer, 2, now(), false, now(), 'America/Toronto', 'company');
   if result ->> 'outcome' is distinct from 'look' then raise exception 'It was not kept: %', result; end if;
   if public.api_book_picked_time(other, owner_id, offer, now(), 'America/Toronto', 'company') ->> 'outcome' is distinct from 'over'
   then raise exception 'Another workspace booked it'; end if;
-  result := public.api_book_picked_time(company, owner_id, offer, now(), 'America/Toronto', 'company');
-  if result ->> 'outcome' is distinct from 'booked' or not exists (select 1 from public.task_schedule_blocks where task_id = elsewhere and starts_at = later and assignee_id is null)
+  -- The text can't go out before the visit, so whoever books it is told that they have to say so.
+  result := public.api_book_picked_time(company, owner_id, offer, later, 'America/Toronto', 'company');
+  if (result ->> 'outcome', result -> 'text', result ->> 'nobody') is distinct from ('booked', 'null'::jsonb, 'true') or not exists (select 1 from public.task_schedule_blocks where task_id = elsewhere and starts_at = later and assignee_id is null)
   then raise exception 'The crew could not book it: %', result; end if;
   if exists (select 1 from public.api_visit_offers(company)) then raise exception 'A booked task still waits for its customer'; end if;
   if public.api_book_picked_time(company, owner_id, offer, now(), 'America/Toronto', 'company') ->> 'outcome' is distinct from 'over'
@@ -180,7 +219,7 @@ begin
   if has_table_privilege('authenticated', 'public.visit_offers', 'select') or has_table_privilege('anon', 'public.visit_offers', 'select')
     or exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where n.nspname = 'public' and p.proname in ('task_waits_for_a_time', 'api_busy_times', 'api_open_visit_offer', 'visit_offer_changed',
-        'api_send_visit_offer', 'book_offered_time', 'api_pick_visit_time', 'api_book_picked_time', 'api_end_visit_offer', 'api_visit_offers')
+        'api_send_visit_offer', 'visit_answer', 'book_offered_time', 'api_pick_visit_time', 'api_book_picked_time', 'api_end_visit_offer', 'api_visit_offers')
         and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute')))
   then raise exception 'Offers can be reached from outside'; end if;
 end $$;

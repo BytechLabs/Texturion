@@ -46,7 +46,7 @@ describe("a text that is a number", () => {
     expect(parsePickedNumber(body)).toBe(number);
   });
 
-  it.each(["2 bathrooms", "1 pm?", "1pm", "2?", "12", "1 or 2", "0", "6", "yes", "", "2/5", "1\n2"])("leaves %s to a person", (body) => {
+  it.each(["2 bathrooms", "No 2", "no. 2", "1 pm?", "1pm", "2?", "12", "1 or 2", "0", "6", "yes", "", "2/5", "1\n2"])("leaves %s to a person", (body) => {
     expect(parsePickedNumber(body)).toBeNull();
   });
 });

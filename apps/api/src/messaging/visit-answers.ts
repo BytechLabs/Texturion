@@ -9,6 +9,20 @@ import { unwrap } from "../routes/core/http";
 import { tellBooked, upcomingBookings } from "../tasks/booking-alerts";
 import { resolveDestinationClock } from "./destination-clock";
 
+export interface VisitAnswer {
+  isBooked: boolean;
+  /** What the crew's alert says in place of the text itself. */
+  alert: string;
+  /** Set when the crew has to hear about it now, whatever else they were alerted about. */
+  tell?: {
+    /** Whoever offered the times hears too. */
+    userId: string | null;
+    /** The first time it is said, by email too. */
+    byEmail: boolean;
+    done: () => Promise<void>;
+  };
+}
+
 type Answer =
   /** `not_asked`: no offer was waiting for this number, so it may answer something else. */
   | { outcome: "not_asked" }
@@ -17,24 +31,33 @@ type Answer =
   | {
       /** `look`: for the crew to book. `already`: a time was booked before this. */
       outcome: "booked" | "look" | "already";
+      offer_id: string;
       task_id: string;
+      title: string;
       starts_at: string;
+      offered_by: string | null;
+      /** The crew was alerted about this time before. */
+      told: boolean;
+      /** Somebody who goes isn't free then. */
+      clash: boolean;
+      /** Nobody goes yet. */
+      nobody: boolean;
       again?: boolean;
-      title?: string;
-      clash?: boolean;
     };
 
 /** What the crew's alert says after the time. Alerts are cut at 80 characters, so these are short. */
-const ALERT_ENDS: Record<Locale, Record<"booked" | "clash" | "look" | "already", string>> = {
+const ALERT_ENDS: Record<Locale, Record<"booked" | "clash" | "nobody" | "look" | "already", string>> = {
   en: {
     booked: ". Booked.",
-    clash: ". Booked, but it overlaps another visit.",
+    clash: ". Booked, but somebody isn't free then.",
+    nobody: ". Booked, but nobody is going yet.",
     look: "? Not booked yet.",
     already: "? Another time is booked.",
   },
   "fr-CA": {
     booked: ". Planifié.",
-    clash: ". Planifié, mais une autre visite tombe en même temps.",
+    clash: ". Planifié, mais quelqu'un n'est pas libre.",
+    nobody: ". Planifié, mais personne n'y va encore.",
     look: "? Pas encore planifié.",
     already: "? Un autre moment est planifié.",
   },
@@ -51,8 +74,10 @@ export async function answerVisitOffer(env: Env, db: SupabaseClient, input: {
   fromE164: string;
   body: string;
   saidAt: string | null;
+  /** False when this text was delivered to us before. */
+  isNew: boolean;
   company: { timezone?: string | null; locale?: string | null } | null;
-}): Promise<{ isBooked: boolean; alert: string } | null> {
+}): Promise<VisitAnswer | null> {
   const number = parsePickedNumber(input.body);
   if (number === null) return null;
   const { companyId, conversationId } = input;
@@ -71,11 +96,12 @@ export async function answerVisitOffer(env: Env, db: SupabaseClient, input: {
   if (answer.outcome === "not_offered") return { isBooked: false, alert: input.body };
 
   const timezone = input.company?.timezone ?? clock.timezone;
-  if (answer.outcome === "booked" && !answer.again) {
+  // Again when the first try stopped half way. It replaces the same alert then.
+  if (answer.outcome === "booked" && !answer.told) {
     try {
       await tellBooked(env, db, {
         companyId, actorId: null, timezone, before: [],
-        tasks: [{ id: answer.task_id, title: answer.title ?? "", conversation_id: conversationId }],
+        tasks: [{ id: answer.task_id, title: answer.title, conversation_id: conversationId }],
         after: await upcomingBookings(db, companyId, [answer.task_id]),
       });
     } catch (error) {
@@ -86,8 +112,22 @@ export async function answerVisitOffer(env: Env, db: SupabaseClient, input: {
   const when = new Intl.DateTimeFormat(locale === "fr-CA" ? "fr-CA" : "en-US", {
     timeZone: timezone, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
   }).format(new Date(answer.starts_at));
+  let end: keyof (typeof ALERT_ENDS)["en"] = answer.outcome;
+  if (answer.nobody) end = "nobody";
+  else if (answer.clash) end = "clash";
+  // What they say once it is booked is news once. The rest until the crew has heard it.
+  const isNews = answer.outcome === "already" ? input.isNew : !answer.told;
   return {
     isBooked: answer.outcome === "booked",
-    alert: `${number}: ${when}${ALERT_ENDS[locale][answer.outcome === "booked" && answer.clash ? "clash" : answer.outcome]}`,
+    alert: `${number}: ${when}${ALERT_ENDS[locale][end]}`,
+    tell: isNews ? {
+      userId: answer.offered_by,
+      byEmail: answer.outcome !== "already",
+      done: async () => {
+        if (answer.outcome === "already") return;
+        unwrap(await db.from("visit_offers").update({ told_at: new Date().toISOString() })
+          .eq("company_id", companyId).eq("id", answer.offer_id).select("id"), "alert about a visit offer");
+      },
+    } : undefined,
   };
 }

@@ -19,6 +19,8 @@ create table public.visit_offers (
   picked smallint check (picked between 1 and 3),
   picked_message_id uuid references public.messages(id) on delete set null,
   booked_at timestamptz,
+  -- When the crew was alerted about the time in "picked".
+  told_at timestamptz,
   closed_at timestamptz,
   check (picked is null or closed_at is not null),
   check (booked_at is null or picked is not null)
@@ -39,6 +41,29 @@ alter table public.visit_offers enable row level security;
 revoke all on public.visit_offers from public, anon, authenticated;
 grant select, insert, update, delete on public.visit_offers to service_role;
 
+-- What was over when a customer picked a time is an earlier appointment, however
+-- recent. Without that, "come back tomorrow" would count as more of today's visit.
+create or replace function public.task_visit_start(p_company_id uuid, p_task_id uuid) returns timestamptz
+language sql stable set search_path = '' as $$
+  with picked as (
+    select max(o.booked_at) as at from public.visit_offers o where o.company_id = p_company_id and o.task_id = p_task_id
+  ), booked as (
+    select b.starts_at, b.ends_at, coalesce(b.ends_at <= picked.at, false) as is_earlier
+    from public.task_schedule_blocks b cross join picked
+    where b.company_id = p_company_id and b.task_id = p_task_id
+  ), spaced as (
+    select *, starts_at >= lag(starts_at) over (partition by is_earlier order by starts_at) + interval '4 days' as after_gap from booked
+  ), numbered as (
+    select *, count(*) filter (where after_gap) over (partition by is_earlier order by starts_at) as visit from spaced
+  ), visits as (
+    select is_earlier, min(starts_at) as starts_at, max(ends_at) as ends_at from numbered group by is_earlier, visit
+  )
+  select coalesce(
+    min(starts_at) filter (where not is_earlier and greatest(ends_at, starts_at + interval '12 hours') > now()),
+    max(starts_at)
+  ) from visits;
+$$;
+
 -- Whether a task can still be given a time by its customer.
 create function public.task_waits_for_a_time(t public.tasks) returns boolean
 language sql stable set search_path = '' as $$
@@ -49,7 +74,7 @@ $$;
 revoke execute on function public.task_waits_for_a_time(public.tasks) from public, anon, authenticated;
 grant execute on function public.task_waits_for_a_time(public.tasks) to service_role;
 
--- When people are taken, by visits and by times offered to other customers.
+-- When people can't come: visits, days off, and times offered to other customers.
 -- It says nothing about what for, so it can count work on lines the reader can't open.
 create function public.api_busy_times(p_company_id uuid, p_from timestamptz, p_to timestamptz, p_task_id uuid)
 returns table (assignee_id uuid, starts_at timestamptz, ends_at timestamptz)
@@ -59,6 +84,12 @@ language sql stable set search_path = '' as $$
    where b.company_id = p_company_id and b.assignee_id is not null and b.task_id <> p_task_id
      and b.starts_at < p_to and b.ends_at > p_from
      and t.deleted_at is null and public.task_done_at(t) is null
+  union all
+  select off.user_id, days.starts_at, days.ends_at
+    from public.member_time_off off join public.companies co on co.id = off.company_id
+    cross join lateral (select off.starts_on::timestamp at time zone co.timezone as starts_at,
+      (off.ends_on + 1)::timestamp at time zone co.timezone as ends_at) days
+   where off.company_id = p_company_id and days.starts_at < p_to and days.ends_at > p_from
   union all
   select going.id, offered.starts_at, offered.ends_at
     from public.visit_offers o join public.tasks t on t.id = o.task_id and t.company_id = o.company_id
@@ -137,7 +168,7 @@ begin
       and m.conversation_id = v_offer.conversation_id and m.direction = 'outbound')
   then
     -- A text whose answer wouldn't count must not go out by itself later.
-    update public.messages m set status = 'failed', error_code = 'send_interrupted'
+    update public.messages m set status = 'failed', error_code = 'send_interrupted', error_reason = null
      where m.company_id = p_company_id and m.id = p_message_id and m.status = 'queued' and m.telnyx_message_id is null
        and m.idempotency_key = 'visit-offer:' || p_id;
     return false;
@@ -158,7 +189,26 @@ grant execute on function public.api_send_visit_offer(uuid, uuid, uuid) to servi
 -- isn't held for something else they wrote after it.
 alter table public.scheduled_messages add column is_answer boolean not null default false;
 
+-- What happened to an answer, in what the crew has to hear about it.
+create function public.visit_answer(p_id uuid, p_outcome text, p_number integer) returns jsonb
+language sql stable set search_path = '' as $$
+  select jsonb_build_object('outcome', p_outcome, 'offer_id', o.id, 'task_id', o.task_id, 'title', t.title,
+      'conversation_id', o.conversation_id, 'starts_at', picked.starts_at, 'offered_by', o.created_by, 'told', o.told_at is not null,
+      'nobody', p_outcome = 'booked' and not exists (select 1 from public.task_schedule_blocks b
+        where b.company_id = o.company_id and b.task_id = o.task_id and b.assignee_id is not null and b.ends_at > now()),
+      'clash', p_outcome = 'booked' and exists (select 1 from public.api_busy_times(o.company_id, picked.starts_at, picked.ends_at, o.task_id) busy
+        join public.task_schedule_blocks b on b.company_id = o.company_id and b.task_id = o.task_id
+          and b.assignee_id = busy.assignee_id and b.starts_at = picked.starts_at))
+    from public.visit_offers o join public.tasks t on t.id = o.task_id and t.company_id = o.company_id
+    cross join lateral (select (o.times -> (p_number - 1) ->> 'starts_at')::timestamptz as starts_at,
+      (o.times -> (p_number - 1) ->> 'ends_at')::timestamptz as ends_at) picked
+   where o.id = p_id;
+$$;
+revoke execute on function public.visit_answer(uuid, text, integer) from public, anon, authenticated;
+grant execute on function public.visit_answer(uuid, text, integer) to service_role;
+
 -- Books an offered time: the visit, the people, and the text saying so, all or nothing.
+-- Null when the task or the customer can't have it any more.
 create function public.book_offered_time(
   p_offer public.visit_offers, p_number integer, p_actor_id uuid,
   p_send_at timestamptz, p_clock_timezone text, p_clock_source text
@@ -170,8 +220,8 @@ declare
   v_starts timestamptz := (v_time ->> 'starts_at')::timestamptz;
   v_ends timestamptz := (v_time ->> 'ends_at')::timestamptz;
   v_going uuid[];
-  v_clash boolean;
   v_blocks jsonb;
+  v_text public.scheduled_messages;
 begin
   select * into v_task from public.tasks t
    where t.company_id = p_offer.company_id and t.id = p_offer.task_id for update;
@@ -187,20 +237,18 @@ begin
     where cm.company_id = p_offer.company_id and cm.user_id = any(p_offer.assignee_ids) and cm.deactivated_at is null
       and (v_line is null or public.member_number_level(cm.user_id, v_line) <> 'none')
     order by array_position(p_offer.assignee_ids, cm.user_id));
-  v_clash := exists (select 1 from public.api_busy_times(p_offer.company_id, v_starts, v_ends, v_task.id) busy
-    where busy.assignee_id = any(v_going));
   v_blocks := (select jsonb_agg(jsonb_build_object('id', gen_random_uuid(), 'task_id', v_task.id, 'remove', false,
       'assignee_id', going.id, 'starts_at', v_starts, 'ends_at', v_ends))
     from unnest(case when cardinality(v_going) = 0 then array[null::uuid] else v_going end) going(id));
 
-  perform public.dispatch_assign_booked(p_offer.company_id, p_actor_id, v_blocks);
+  if not public.dispatch_assign_booked(p_offer.company_id, p_actor_id, v_blocks) then return null; end if;
+  -- First, because it is what makes this an appointment of its own.
+  update public.visit_offers o set picked = p_number, booked_at = now(), closed_at = coalesce(o.closed_at, now())
+   where o.id = p_offer.id;
   insert into public.task_schedule_blocks (id, company_id, task_id, assignee_id, starts_at, ends_at, locked, address_key)
   select b.id, p_offer.company_id, v_task.id, b.assignee_id, v_starts, v_ends, false, md5(public.dispatch_address(v_task))
     from jsonb_to_recordset(v_blocks) b(id uuid, assignee_id uuid);
   update public.companies set dispatch_revision = dispatch_revision + 1 where id = p_offer.company_id;
-  if v_task.reminders_off then
-    perform public.set_task_reminders_off(p_offer.company_id, v_task.id, false, p_actor_id);
-  end if;
   perform public.refresh_task_visits(p_offer.company_id, array[v_task.id], p_actor_id);
   perform public.api_confirm_task(p_offer.company_id, v_task.id, 'customer');
 
@@ -212,13 +260,19 @@ begin
     coalesce(p_actor_id, p_offer.created_by, (select co.owner_user_id from public.companies co where co.id = p_offer.company_id)),
     p_send_at, p_clock_timezone, p_clock_source);
   update public.scheduled_messages s set body = v_time ->> 'booked_text', is_answer = p_actor_id is null
-   where s.company_id = p_offer.company_id and s.task_id = v_task.id and s.origin = 'correction' and s.status = 'pending';
+   where s.company_id = p_offer.company_id and s.task_id = v_task.id and s.origin = 'correction' and s.status = 'pending'
+     and v_task.visit_at = v_starts
+  returning * into v_text;
+  -- Nobody is there to tell the customer another way, so without the text it isn't booked.
+  if v_text.id is null and p_actor_id is null then
+    raise exception 'the customer would not hear that it is booked' using errcode = 'VO001';
+  end if;
 
-  update public.visit_offers o set picked = p_number, booked_at = now(), closed_at = coalesce(o.closed_at, now())
-   where o.id = p_offer.id;
   perform public.visit_offer_changed(p_offer);
-  return jsonb_build_object('outcome', 'booked', 'task_id', v_task.id, 'title', v_task.title,
-    'conversation_id', v_task.conversation_id, 'starts_at', v_starts, 'clash', v_clash);
+  return public.visit_answer(p_offer.id, 'booked', p_number) || jsonb_build_object('text', case when v_text.id is not null then
+    (select jsonb_build_object('recipient', c.name, 'send_at', v_text.send_at) from public.conversations cv
+      left join public.contacts c on c.id = cv.contact_id and c.company_id = cv.company_id
+     where cv.company_id = p_offer.company_id and cv.id = p_offer.conversation_id) end);
 end;
 $$;
 revoke execute on function public.book_offered_time(public.visit_offers, integer, uuid, timestamptz, text, text)
@@ -235,29 +289,34 @@ create function public.api_pick_visit_time(
 declare
   v_offer public.visit_offers;
   v_asked public.messages;
+  v_answer public.messages;
+  v_task public.tasks;
   v_starts timestamptz;
   v_result jsonb;
 begin
   if not exists (select 1 from public.visit_offers o where o.company_id = p_company_id and o.conversation_id = p_conversation_id)
   then return jsonb_build_object('outcome', 'not_asked'); end if;
   perform pg_advisory_xact_lock(hashtextextended(p_company_id::text, 876));
-  select * into v_offer from public.visit_offers o
-   where o.company_id = p_company_id and o.conversation_id = p_conversation_id
-     and o.message_id is not null and o.created_at > now() - interval '14 days'
-   order by o.created_at desc limit 1 for update;
-  if v_offer.id is null then return jsonb_build_object('outcome', 'not_asked'); end if;
+  select * into v_answer from public.messages m where m.id = p_message_id and m.company_id = p_company_id
+    and m.conversation_id = p_conversation_id and m.direction = 'inbound' and m.source = 'carrier';
+  if v_answer.id is null then return jsonb_build_object('outcome', 'not_asked'); end if;
 
   -- The same text, read again.
-  if v_offer.picked_message_id = p_message_id then
-    return jsonb_build_object('outcome', case when v_offer.booked_at is null then 'look' else 'booked' end, 'again', true,
-      'task_id', v_offer.task_id, 'starts_at', v_offer.times -> (v_offer.picked - 1) -> 'starts_at');
+  select * into v_offer from public.visit_offers o
+   where o.company_id = p_company_id and o.conversation_id = p_conversation_id and o.picked_message_id = p_message_id for update;
+  if v_offer.id is not null then
+    return public.visit_answer(v_offer.id, case when v_offer.booked_at is null then 'look' else 'booked' end, v_offer.picked)
+      || jsonb_build_object('again', true);
   end if;
 
+  -- The newest times they can have read when they wrote it.
+  select o.* into v_offer from public.visit_offers o join public.messages m on m.id = o.message_id
+   where o.company_id = p_company_id and o.conversation_id = p_conversation_id
+     and m.created_at > now() - interval '14 days' and m.created_at <= p_said_at and m.status is distinct from 'failed'
+   order by m.created_at desc limit 1 for update of o;
+  if v_offer.id is null then return jsonb_build_object('outcome', 'not_asked'); end if;
   select * into v_asked from public.messages m where m.id = v_offer.message_id;
-  if v_asked.status = 'failed' or p_said_at < v_asked.created_at
-    or not exists (select 1 from public.messages m where m.id = p_message_id and m.company_id = p_company_id
-      and m.conversation_id = p_conversation_id and m.direction = 'inbound' and m.source = 'carrier')
-    or exists (select 1 from public.conversations c where c.id = p_conversation_id and (c.is_spam
+  if exists (select 1 from public.conversations c where c.id = p_conversation_id and (c.is_spam
       or exists (select 1 from public.blocked_senders s where s.company_id = p_company_id and s.phone_e164 = c.contact_phone_e164)
       -- Opting in again later doesn't bring an offer back.
       or exists (select 1 from public.opt_outs x where x.company_id = p_company_id and x.phone_e164 = c.contact_phone_e164
@@ -269,23 +328,36 @@ begin
 
   v_starts := (v_offer.times -> (p_number - 1) ->> 'starts_at')::timestamptz;
   if p_number < 1 or v_starts is null then return jsonb_build_object('outcome', 'not_offered'); end if;
-  if v_offer.booked_at is not null then
-    return jsonb_build_object('outcome', 'already', 'task_id', v_offer.task_id, 'starts_at', v_starts);
+  select * into v_task from public.tasks t where t.company_id = p_company_id and t.id = v_offer.task_id;
+  if v_offer.booked_at is not null or not public.task_waits_for_a_time(v_task) then
+    -- Once we have texted about something else, a number is about that.
+    if exists (select 1 from public.messages m where m.conversation_id = p_conversation_id and m.direction = 'outbound'
+      and m.id <> v_asked.id and m.created_at >= v_asked.created_at and m.status is distinct from 'failed'
+      and coalesce(m.automation, '') not in ('away_reply', 'help_reply', 'reminder'))
+    then return jsonb_build_object('outcome', 'not_offered'); end if;
+    return public.visit_answer(v_offer.id, 'already', p_number);
   end if;
 
-  update public.visit_offers o set picked = p_number, picked_message_id = p_message_id, closed_at = coalesce(o.closed_at, now())
+  update public.visit_offers o set picked = p_number, picked_message_id = p_message_id, closed_at = coalesce(o.closed_at, now()),
+      told_at = case when o.picked = p_number then o.told_at end
    where o.id = v_offer.id;
   if p_book and v_offer.closed_at is null and v_offer.expires_at > now() and v_starts > now() + interval '2 hours'
     -- Anything we said since may have asked for a number of its own. An away reply never does.
     and not exists (select 1 from public.messages m where m.conversation_id = p_conversation_id and m.direction = 'outbound'
       and m.id <> v_asked.id and m.created_at >= v_asked.created_at and m.status is distinct from 'failed'
       and coalesce(m.automation, '') not in ('away_reply', 'help_reply'))
+    -- Whatever they wrote after the number may take it back.
+    and not exists (select 1 from public.messages m where m.conversation_id = p_conversation_id and m.direction = 'inbound'
+      and m.id <> p_message_id and m.reaction_to_message_id is null and m.created_at > least(p_said_at, v_answer.created_at))
   then
-    v_result := public.book_offered_time(v_offer, p_number, null, p_send_at, p_clock_timezone, p_clock_source);
+    begin
+      v_result := public.book_offered_time(v_offer, p_number, null, p_send_at, p_clock_timezone, p_clock_source);
+    exception when sqlstate 'VO001' then v_result := null;
+    end;
     if v_result is not null then return v_result; end if;
   end if;
   perform public.visit_offer_changed(v_offer);
-  return jsonb_build_object('outcome', 'look', 'task_id', v_offer.task_id, 'starts_at', v_starts);
+  return public.visit_answer(v_offer.id, 'look', p_number);
 end;
 $$;
 revoke execute on function public.api_pick_visit_time(uuid, uuid, uuid, integer, timestamptz, boolean, timestamptz, text, text)
@@ -312,7 +384,8 @@ revoke execute on function public.api_book_picked_time(uuid, uuid, uuid, timesta
 grant execute on function public.api_book_picked_time(uuid, uuid, uuid, timestamptz, text, text) to service_role;
 
 -- The offer is over. The customer isn't told, and a number they text after this waits for the crew.
-create function public.api_end_visit_offer(p_company_id uuid, p_id uuid) returns void
+-- False when the customer was faster and it is booked.
+create function public.api_end_visit_offer(p_company_id uuid, p_id uuid) returns boolean
 language plpgsql set search_path = '' as $$
 declare
   v_offer public.visit_offers;
@@ -321,6 +394,7 @@ begin
    where o.company_id = p_company_id and o.id = p_id and o.booked_at is null
   returning * into v_offer;
   if v_offer.id is not null then perform public.visit_offer_changed(v_offer); end if;
+  return not exists (select 1 from public.visit_offers o where o.company_id = p_company_id and o.id = p_id and o.booked_at is not null);
 end;
 $$;
 revoke execute on function public.api_end_visit_offer(uuid, uuid) from public, anon, authenticated;
@@ -343,7 +417,8 @@ language sql stable set search_path = '' as $$
      and o.booked_at is null and t.conversation_id = o.conversation_id and public.task_waits_for_a_time(t)
      and case when o.picked is null then o.closed_at is null and o.expires_at > now() and m.status is distinct from 'failed'
        else (o.times -> (o.picked - 1) ->> 'starts_at')::timestamptz > now() end
-   order by o.created_at desc limit 200;
+   -- An answer comes before newer times that are still out.
+   order by o.picked is null, o.created_at desc limit 200;
 $$;
 revoke execute on function public.api_visit_offers(uuid, uuid, uuid) from public, anon, authenticated;
 grant execute on function public.api_visit_offers(uuid, uuid, uuid) to service_role;
@@ -759,9 +834,11 @@ begin
     return jsonb_build_object('error', 'conflict');
   end if;
 
-  -- Offered times go out again from the task, where they are checked first.
-  if exists (select 1 from public.visit_offers o where o.message_id = v_message.id
-      and (o.closed_at is not null or o.created_at < now() - interval '15 minutes')) then
+  -- Offered times go out again from the task, where they are checked first. The
+  -- key says what the text is, also when it was never tied to its offer.
+  if (v_message.idempotency_key like 'visit-offer:%' or exists (select 1 from public.visit_offers o where o.message_id = v_message.id))
+    and not exists (select 1 from public.visit_offers o where o.company_id = p_company_id and o.message_id = v_message.id
+      and o.closed_at is null and o.created_at >= now() - interval '15 minutes') then
     return jsonb_build_object('error', 'times_offered');
   end if;
 

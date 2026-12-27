@@ -73,9 +73,10 @@ export function visitOfferTexts(args: {
 
 /**
  * The number in a text that is nothing else: "2", "#2", "2." or "Option 2".
- * "2 bathrooms" and "1 pm?" are for a person to read.
+ * "2 bathrooms" and "1 pm?" are for a person to read, and so is "No 2", which
+ * is a number in French and can be a no in English.
  */
 export function parsePickedNumber(body: string): number | null {
-  const match = /^(?:(?:option|choix|number|numéro|no\.?)\s*|#\s*)?([1-5])[\uFE0F\u20E3]*\s*[.!)]*$/iu.exec(body.trim());
+  const match = /^(?:(?:option|choix|number|numéro)\s*|#\s*)?([1-5])[\uFE0F\u20E3]*\s*[.!)]*$/iu.exec(body.trim());
   return match ? Number(match[1]) : null;
 }

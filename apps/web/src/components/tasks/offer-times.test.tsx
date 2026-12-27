@@ -14,11 +14,11 @@ import type { BookingStart } from "./booking-form";
 import type { PlannerTask, PlannerWeek } from "./planner-data";
 import { TaskOffer } from "./task-offer";
 
-const { apiFetch, toastError } = vi.hoisted(() => ({ apiFetch: vi.fn(), toastError: vi.fn() }));
+const { apiFetch, toast, toastError } = vi.hoisted(() => ({ apiFetch: vi.fn(), toast: vi.fn(), toastError: vi.fn() }));
 vi.mock("@/lib/api/companies", () => ({ useCompany: () => ({ data: { timezone: "UTC" } }) }));
 vi.mock("@/lib/api/client", () => ({ apiFetch }));
 vi.mock("@/lib/company/provider", () => ({ useActiveCompany: () => ({ companyId: "co_1" }), useCompanyId: () => "co_1" }));
-vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { error: toastError }) }));
+vi.mock("sonner", () => ({ toast: Object.assign(toast, { error: toastError }) }));
 
 const DAYS = ["2027-01-04", "2027-01-05", "2027-01-06", "2027-01-07", "2027-01-08"];
 const open = Object.fromEntries(DAYS.map((date) => [date, { off: false, start: "08:00", end: "17:00", free: "08:00" }]));
@@ -52,7 +52,8 @@ afterEach(() => {
   toastError.mockReset();
 });
 
-function show(start: BookingStart = { taskId: "t1" }, changes: Partial<PlannerTask> = {}) {
+function show(changes: Partial<PlannerTask> = {}, date?: string) {
+  const start: BookingStart = { taskId: "t1", date };
   const onClose = vi.fn();
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -71,7 +72,7 @@ it("shows the text with three times, and sends it as it was read", async () => {
   press("Let them pick");
   await canSend();
   expect(screen.getByText("Brightside: when can we come by?")).toBeInstanceOf(Element);
-  expect(screen.getByRole("button", { name: /^2: 2027-01-06 at 08:00/ }).textContent).toContain("Something else is booked then");
+  expect(screen.getByRole("button", { name: /^2: 2027-01-06 at 08:00/ }).textContent).toContain("Not free then");
   press("Text Maria");
   await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
   expect(sent()).toMatchObject([{ task_id: "t1", ...preview(suggested) }]);
@@ -108,7 +109,7 @@ it("can't be sent with a time that isn't filled in", async () => {
 });
 
 it("offers the days that were already chosen", async () => {
-  show({ taskId: "t1", date: "2027-01-05" });
+  show({}, "2027-01-05");
   press(/January 8|Jan 8/);
   press("Let them pick");
   await canSend();
@@ -132,10 +133,10 @@ it("looks at the times again when one was just taken, and sends a new offer", as
 });
 
 it("isn't there without a customer to text, for a visit already booked, or once it repeats", () => {
-  show({ taskId: "t1" }, { customer_text: null });
+  show({ customer_text: null });
   expect(screen.queryByRole("button", { name: "Let them pick" })).toBeNull();
   cleanup();
-  show({ taskId: "t1" }, { booked: true });
+  show({ booked: true });
   expect(screen.queryByRole("button", { name: "Let them pick" })).toBeNull();
 });
 
@@ -160,10 +161,13 @@ it("says on the task which times are out, and stops waiting once that is confirm
 });
 
 it("books the time they picked when that couldn't happen by itself", async () => {
+  sending = () => Promise.resolve({ text: null });
   showOffer(2);
   expect(screen.getByText("They picked Wed 1 PM")).toBeInstanceOf(Element);
   press("Book it");
   await waitFor(() => expect(apiFetch).toHaveBeenCalledWith("/v1/visit-offers/o1/book", { companyId: "co_1", method: "POST" }));
+  // Tomorrow at eight can be too soon for a text, and then somebody has to say so.
+  await waitFor(() => expect(toast).toHaveBeenCalledWith("Booked. Call them, it’s too soon for a text."));
   cleanup();
   showOffer(2, false);
   expect(screen.queryByRole("button")).toBeNull();

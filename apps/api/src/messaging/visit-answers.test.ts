@@ -12,6 +12,12 @@ const MESSAGE = "99999999-0000-4000-8000-000000000099";
 const CONVERSATION = "bbbbbbbb-0000-4000-8000-00000000000b";
 const TASK = "66666666-0000-4000-8000-000000000066";
 const STARTS = "2027-01-06T18:00:00Z";
+const OWNER = "10000000-aaaa-4000-8000-000000000001";
+const SAM = "10000000-aaaa-4000-8000-000000000002";
+const answered = (outcome: string, more: Record<string, unknown> = {}) => ({
+  outcome, offer_id: "88888888-0000-4000-8000-000000000088", task_id: TASK, title: "Water heater", starts_at: STARTS,
+  offered_by: OWNER, told: false, clash: false, nobody: false, ...more,
+});
 
 beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -29,6 +35,7 @@ function harness(options: {
   fails?: boolean;
   isOff?: boolean;
   threaded?: Record<string, unknown>;
+  assigned?: string;
 } = {}) {
   let state = "pending";
   const rpc = (name: string, answer: () => unknown) => stubRoute(rpcMatch(env, name), answer);
@@ -36,9 +43,10 @@ function harness(options: {
     ? Response.json({ message: "database trouble" }, { status: 500 })
     : options.answer ?? { outcome: "not_asked" });
   const rating = rpc("api_record_job_rating", () => ({ outcome: "nothing_asked" }));
-  const emails = stubRoute((url, request) => request.method === "POST" && url.href === "https://api.resend.com/emails", () => ({ id: "email" }));
+  const emails = stubRoute((url, request) => request.method === "POST" && url.href.startsWith("https://api.resend.com/emails"), () => ({ id: "email", data: [{ id: "email" }, { id: "email" }] }));
   const away = stubRoute(restMatch(env, "GET", "conversations", (url) =>
     url.searchParams.get("select")?.includes("phone_numbers(number_e164") ?? false), () => []);
+  const told = stubRoute(restMatch(env, "PATCH", "visit_offers"), () => [{ id: "offer" }]);
   const stubs: Stub[] = [
     pick, rating, emails, away,
     stubRoute(restMatch(env, "GET", "phone_numbers"), () => [{
@@ -57,16 +65,18 @@ function harness(options: {
     rpc("api_evaluate_flags", () => ({ "kill:visit-answers": !options.isOff })),
     rpc("qualify_referral", () => ({ outcome: "noop" })),
     stubRoute(restMatch(env, "GET", "conversations"), () => [{
-      id: CONVERSATION, assigned_user_id: null, is_spam: false, contacts: { name: "Maria", phone_e164: "+16135551000" },
+      id: CONVERSATION, assigned_user_id: options.assigned ?? null, is_spam: false, contacts: { name: "Maria", phone_e164: "+16135551000" },
     }]),
-    stubRoute(restMatch(env, "GET", "company_members"), () => [{ user_id: "10000000-aaaa-4000-8000-000000000001", role: "owner" }]),
-    stubRoute((url) => url.pathname.startsWith("/auth/v1/admin/users/"), () => ({ id: "10000000-aaaa-4000-8000-000000000001", email: "owner@team.example" })),
+    stubRoute(restMatch(env, "GET", "company_members"), () => [{ user_id: OWNER, role: "owner" }, { user_id: SAM, role: "owner" }]),
+    stubRoute((url) => url.pathname.endsWith(`/auth/v1/admin/users/${OWNER}`), () => ({ id: OWNER, email: "owner@team.example" })),
+    stubRoute((url) => url.pathname.endsWith(`/auth/v1/admin/users/${SAM}`), () => ({ id: SAM, email: "sam@team.example" })),
+    told,
     stubRoute((url, request) => request.method === "GET" && url.pathname.startsWith("/rest/v1/"), () => []),
     stubRoute((url, request) => request.method !== "GET" && url.pathname.startsWith("/rest/v1/"), () => []),
   ];
   stubFetch(...stubs.map((stub) => stub.route));
   return {
-    pick, rating, away,
+    pick, rating, away, told,
     receive: (text: string, extra: Parameters<typeof messageReceivedEvent>[0] = {}) =>
       handleInboundMessage(env, messageReceivedEvent({ text, ...extra })),
     alerts: () => JSON.stringify(emails.calls.map((call) => call.body)),
@@ -75,7 +85,7 @@ function harness(options: {
 
 describe("a customer answers with a number", () => {
   it("books the time, tells the crew what it stands for and sends no away reply", async () => {
-    const { pick, rating, away, receive, alerts } = harness({ answer: { outcome: "booked", task_id: TASK, title: "Water heater", starts_at: STARTS, clash: false } });
+    const { pick, rating, away, receive, alerts } = harness({ answer: answered("booked") });
     await receive(" 2 ");
     expect(pick.calls[0].body).toMatchObject({
       p_company_id: COMPANY, p_conversation_id: CONVERSATION, p_message_id: MESSAGE, p_number: 2, p_book: true,
@@ -84,17 +94,38 @@ describe("a customer answers with a number", () => {
     expect([rating.calls, away.calls]).toEqual([[], []]);
   });
 
-  it("says when somebody going has Booked, but it overlaps another visit.", async () => {
-    const { receive, alerts } = harness({ answer: { outcome: "booked", task_id: TASK, title: "Water heater", starts_at: STARTS, clash: true } });
+  it.each([
+    ["somebody who goes isn't free", { clash: true }, "Booked, but somebody isn't free then."],
+    ["nobody goes yet", { nobody: true }, "Booked, but nobody is going yet."],
+  ])("says when %s", async (_, more, words) => {
+    const { receive, alerts } = harness({ answer: answered("booked", more) });
     await receive("2");
-    expect(alerts()).toContain("Booked, but it overlaps another visit.");
+    expect(alerts()).toContain(words);
+  });
+
+  it("alerts right after another alert too, once, and whoever offered the times", async () => {
+    const quiet = { notify: false, crew_notify_state: "none", crew_notify_verdict: null };
+    const first = harness({ answer: answered("look"), threaded: quiet, assigned: SAM });
+    await first.receive("2");
+    expect(first.alerts()).toContain("Not booked yet.");
+    expect(first.alerts()).toContain("owner@team.example");
+    expect(first.alerts()).toContain("sam@team.example");
+    expect(first.told.calls).toHaveLength(1);
+    const later = harness({ answer: answered("look", { told: true, again: true }), threaded: { ...quiet, created: false } });
+    await later.receive("2");
+    expect(later.alerts()).toBe("[]");
+    expect(later.told.calls).toEqual([]);
+    // It stopped before the crew heard.
+    const replayed = harness({ answer: answered("booked", { again: true }), threaded: { ...quiet, created: false } });
+    await replayed.receive("2");
+    expect(replayed.alerts()).toContain("Booked.");
   });
 
   it.each([
     ["look", "2: Wed, Jan 6, 1:00 PM? Not booked yet."],
     ["already", "2: Wed, Jan 6, 1:00 PM? Another time is booked."],
   ])("leaves it to the crew: %s", async (outcome, words) => {
-    const { rating, away, receive, alerts } = harness({ answer: { outcome, task_id: TASK, starts_at: STARTS } });
+    const { rating, away, receive, alerts } = harness({ answer: answered(outcome) });
     await receive("2");
     expect(alerts()).toContain(words);
     expect(rating.calls).toEqual([]);
@@ -122,13 +153,13 @@ describe("a customer answers with a number", () => {
   });
 
   it("reads it again when a delivery is replayed", async () => {
-    const { pick, receive } = harness({ threaded: { created: false }, answer: { outcome: "booked", again: true, task_id: TASK, starts_at: STARTS } });
+    const { pick, receive } = harness({ threaded: { created: false }, answer: answered("booked", { again: true, told: true }) });
     await receive("2");
     expect(pick.calls).toHaveLength(1);
   });
 
   it("books nothing by itself while that is switched off", async () => {
-    const { pick, receive } = harness({ isOff: true, answer: { outcome: "look", task_id: TASK, starts_at: STARTS } });
+    const { pick, receive } = harness({ isOff: true, answer: answered("look") });
     await receive("2");
     expect(pick.calls[0].body).toMatchObject({ p_book: false });
   });

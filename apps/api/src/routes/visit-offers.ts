@@ -50,6 +50,9 @@ export const sendOffer = z.object({
 const listQuery = z.object({ task_id: id.optional(), conversation_id: id.optional() })
   .refine((query) => query.task_id !== undefined || query.conversation_id !== undefined);
 
+/** Longer than sending one text takes. */
+const SENDING_MS = 60_000;
+
 interface VisitOffer {
   id: string;
   task_id: string;
@@ -182,7 +185,10 @@ visitOfferRoutes.post("/visit-offers", requireCapability("conversations.send"), 
   if (!unwrap<boolean>(await db.rpc("api_send_visit_offer", {
     p_company_id: companyId, p_id: body.id, p_message_id: message.id,
   }), "send visit offer")) throw refuse.notSent();
-  // Pressed twice: the first press is sending it.
+  // Pressed twice: the first press is sending it, unless it stopped half way.
+  if (existing && !message.telnyx_message_id && (message.status === "failed" || now - Date.parse(message.created_at) > SENDING_MS)) {
+    throw refuse.notSent();
+  }
   if (existing) return c.json({ id: body.id, message_id: message.id }, 200);
   const sent = await dispatchOutbound(env, db, message, {
     from: fromNumber, to: view.contact_phone_e164, text, mediaUrls: [], clearance,
@@ -206,7 +212,10 @@ async function offerOf(c: Context<AppEnv>) {
   return { db, companyId, offer };
 }
 
-/** Books the time a customer answered with, when that couldn't happen by itself. */
+/**
+ * Books the time a customer answered with, when that couldn't happen by itself.
+ * `text` is null when it is too late to tell them by text, so somebody has to.
+ */
 visitOfferRoutes.post("/visit-offers/:id/book", requireCapability("conversations.send"), requireCapability("conversations.note"), async (c) => {
   const env = getEnv(c.env);
   const { db, companyId, offer } = await offerOf(c);
@@ -214,7 +223,7 @@ visitOfferRoutes.post("/visit-offers/:id/book", requireCapability("conversations
   const { timezone, source, region } = await resolveDestinationClock(db, {
     companyId, phoneE164: view.contact_phone_e164, contactTimezone: view.contacts?.timezone ?? null,
   });
-  const result = unwrap<{ outcome: string; task_id: string; title: string; conversation_id: string; starts_at: string; clash: boolean }>(
+  const result = unwrap<{ outcome: string; task_id: string; title: string; conversation_id: string; starts_at: string; clash: boolean; text: { recipient: string | null; send_at: string } | null }>(
     await db.rpc("api_book_picked_time", {
       p_company_id: companyId, p_actor_id: c.get("userId"), p_id: offer.id,
       p_send_at: visitTextSendAt(Date.now(), timezone, region).toISOString(), p_clock_timezone: timezone, p_clock_source: source,
@@ -226,13 +235,13 @@ visitOfferRoutes.post("/visit-offers/:id/book", requireCapability("conversations
     tasks: [{ id: result.task_id, title: result.title, conversation_id: result.conversation_id }],
     after: await upcomingBookings(db, companyId, [result.task_id]),
   }).catch((error: unknown) => reportHandledFailure(env, "booking-alert", error));
-  return c.json({ task_id: result.task_id, starts_at: result.starts_at, clash: result.clash });
+  return c.json({ task_id: result.task_id, starts_at: result.starts_at, clash: result.clash, text: result.text });
 });
 
 /** Ends an offer. The customer isn't told, and what they answer after this waits for somebody to read it. */
 visitOfferRoutes.delete("/visit-offers/:id", requireCapability("conversations.send"), requireCapability("conversations.note"), async (c) => {
   const { db, companyId, offer } = await offerOf(c);
-  const ended = await db.rpc("api_end_visit_offer", { p_company_id: companyId, p_id: offer.id });
-  if (ended.error) throw new Error(`end visit offer: ${ended.error.message}`);
+  const isOver = unwrap<boolean>(await db.rpc("api_end_visit_offer", { p_company_id: companyId, p_id: offer.id }), "end visit offer");
+  if (!isOver) throw refuse.booked();
   return c.body(null, 204);
 });

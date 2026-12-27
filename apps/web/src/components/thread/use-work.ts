@@ -8,6 +8,7 @@ import { assigneeNames, isAssignedTo, taskAssigneeIds } from "@/components/tasks
 import { useTaskClock } from "@/components/tasks/task-clock";
 import type { TaskClock } from "@/components/tasks/task-clock";
 import { formatTaskClock, formatWhen, groupTasks, taskGroup, taskWhen, upperFirst, visitWhen } from "@/components/tasks/task-when";
+import { useBookPickedTime } from "@/components/tasks/use-book-picked";
 import { useMemberNames } from "@/components/inbox/member-avatar";
 import type { LeadTone } from "@/components/thread/lead-tone";
 import { useOnMyWay } from "@/components/thread/on-my-way";
@@ -24,7 +25,7 @@ import { usePaymentRequests } from "@/lib/api/payments";
 import { nextReminder, useQuotes } from "@/lib/api/quotes";
 import { useConversationTasks, useToggleTaskDone } from "@/lib/api/tasks";
 import type { ChecklistTask, ConversationDetail, Message } from "@/lib/api/types";
-import { pickedTime, useBookPicked, useVisitOffers } from "@/lib/api/visit-offers";
+import { pickedTime, useVisitOffers } from "@/lib/api/visit-offers";
 import type { VisitOffer } from "@/lib/api/visit-offers";
 import { useActiveCompany } from "@/lib/company/provider";
 import { useNow } from "@/lib/use-now";
@@ -121,8 +122,9 @@ export function useWork({
   const names = useMemberNames();
   const payments = usePaymentRequests(id).data?.payment_requests ?? [];
   const quotes = useQuotes(id).data?.data ?? [];
-  const offers = new Map(useVisitOffers({ conversationId: id }).map((offer) => [offer.task_id, offer]));
-  const bookPicked = useBookPicked();
+  // An answer is listed before newer times for the same task, so it is the one that stays.
+  const offers = new Map(useVisitOffers({ conversationId: id }).toReversed().map((offer) => [offer.task_id, offer]));
+  const { book, isBooking } = useBookPickedTime();
   const checklist = useConversationTasks(id);
   const everyNote = useConversationNotes(id).notes;
   const newest = useMessages(id).data?.pages[0]?.data ?? [];
@@ -256,8 +258,8 @@ export function useWork({
         action: canWrite && canText
           ? {
               label: t("tasks.offerBook"),
-              busy: bookPicked.isPending,
-              actions: [{ id: "book", label: t("tasks.offerBook"), onSelect: () => bookPicked.mutate(offer.id, { onError: (error) => toast.error(error.message) }) }],
+              busy: isBooking,
+              actions: [{ id: "book", label: t("tasks.offerBook"), onSelect: () => book(offer.id) }],
             }
           : undefined,
       };

@@ -7,27 +7,27 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useT } from "@/i18n/provider";
-import { pickedTime, useBookPicked, useEndOffer } from "@/lib/api/visit-offers";
+import { pickedTime, useEndOffer } from "@/lib/api/visit-offers";
 import type { VisitOffer } from "@/lib/api/visit-offers";
 
 import { FieldRow } from "./field-row";
 import type { TaskClock } from "./task-clock";
 import { formatWhen, upperFirst, visitWhen } from "./task-when";
+import { useBookPickedTime } from "./use-book-picked";
 
 /** Where the visit goes on a task: the times its customer can pick from, or the one they picked (D277). */
 export function TaskOffer({ offer, clock, canBook }: { offer: VisitOffer; clock: TaskClock; canBook: boolean }) {
   const t = useT();
   const [stopping, setStopping] = useState(false);
-  const book = useBookPicked();
+  const { book, isBooking } = useBookPickedTime();
   const end = useEndOffer();
   const picked = pickedTime(offer);
   const when = (at: string) => formatWhen(visitWhen(at, clock), clock, t);
-  const failed = (error: Error) => toast.error(error.message);
 
   if (picked) {
     return (
       <FieldRow icon={CalendarClock} action={canBook && (
-        <Button type="button" size="sm" disabled={book.isPending} onClick={() => book.mutate(offer.id, { onError: failed })}>{t("tasks.offerBook")}</Button>
+        <Button type="button" size="sm" disabled={isBooking} onClick={() => book(offer.id)}>{t("tasks.offerBook")}</Button>
       )}>
         <p className="px-2 py-2 text-base md:text-sm">{t("tasks.offerPicked", { when: when(picked.starts_at) })}</p>
       </FieldRow>
@@ -50,7 +50,7 @@ export function TaskOffer({ offer, clock, canBook }: { offer: VisitOffer; clock:
         description={t("tasks.offerStopDetail")}
         confirmLabel={t("tasks.offerStop")}
         pending={end.isPending}
-        onConfirm={() => end.mutate(offer.id, { onSuccess: () => setStopping(false), onError: failed })}
+        onConfirm={() => end.mutate(offer.id, { onSuccess: () => setStopping(false), onError: (error) => toast.error(error.message) })}
       />
     </FieldRow>
   );

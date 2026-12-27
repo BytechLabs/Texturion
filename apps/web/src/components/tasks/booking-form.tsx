@@ -204,12 +204,12 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
               {task.repeat ? repeatSummary(task.repeat, t) : t("tasks.repeats")}
               <ChevronRight className="size-4" strokeWidth={1.75} aria-hidden />
             </button>
-          : choosesRepeat ? <div className="space-y-1.5">
+          : (choosesRepeat ? <div className="space-y-1.5">
               <Label htmlFor="booking-repeat">{t("tasks.repeat")}</Label>
               <SimpleSelect id="booking-repeat" value={repeatKey} onValueChange={setRepeatKey} options={[
                 { value: NEVER, label: t("tasks.repeatEndsNever") }, ...USUAL_REPEATS.map(({ label }) => ({ value: label, label: t(label) })),
               ]} />
-            </div> : <AddButton icon={Repeat} className="-ml-2 px-2 text-app-muted" onClick={() => setChoosesRepeat(true)}>{t("tasks.repeat")}</AddButton>}
+            </div> : <AddButton icon={Repeat} className="-ml-2 px-2 text-app-muted" onClick={() => setChoosesRepeat(true)}>{t("tasks.repeat")}</AddButton>)}
         <DialogFooter isPinned className="flex-row flex-wrap items-center gap-2 sm:justify-between">
           {customer && (
             <label className="flex min-h-9 w-full items-center gap-2 text-sm">

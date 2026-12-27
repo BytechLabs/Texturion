@@ -35,6 +35,7 @@ import { captureEvent, errorLogText, reportHandledFailure } from "../observabili
 import { phoneCountry } from "./delivery-by-country";
 import { classifyInbound } from "./spam-flag";
 import { answerVisitOffer } from "./visit-answers";
+import type { VisitAnswer } from "./visit-answers";
 import { stripImageLocation } from "../attachments/location";
 import { qualifyReferral } from "../referrals/referrals";
 import { scanAttachment } from "../attachments/scan";
@@ -456,14 +457,14 @@ export async function finishThreadedInbound(
   // believes somebody is coming, so a failure here is tried again, and reading
   // the same text twice books once. Before the rating below, which takes a bare
   // number for anything.
-  let answered: Awaited<ReturnType<typeof answerVisitOffer>> = null;
+  let answered: VisitAnswer | null = null;
   let answerFailure: { error: unknown } | undefined;
   const isJustText = (input.receivedMediaCount ?? mediaCount) === 0;
   if (carrier && isJustText && !keywordFailure && !carrierOwnedIt && !threaded.opted_out) {
     try {
       answered = await answerVisitOffer(env, db, {
         companyId, conversationId: threaded.conversation_id, messageId: threaded.message_id, fromE164, body,
-        saidAt: input.saidAt ?? null, company,
+        saidAt: input.saidAt ?? null, isNew: threaded.created, company,
       });
     } catch (error) {
       answerFailure = { error };
@@ -568,7 +569,17 @@ export async function finishThreadedInbound(
 
   let notificationFailure: { error: unknown } | undefined;
   try {
-    if (pendingAlert && threaded.crew_notify_verdict) {
+    if (answered?.tell && !spamSilences) {
+      // Somebody expects us at a time, or has to be called back about one. That
+      // is said even right after another alert, and when the day's are used up.
+      await notifyInboundMessage(env, {
+        companyId, conversationId: threaded.conversation_id, messageId: threaded.message_id,
+        optedOut: threaded.opted_out, body: answered.alert, mediaCount: 0,
+        allowEmail: answered.tell.byEmail || (threaded.crew_notify_verdict?.allow_email ?? allowEmail), allowPush: true, lead: true, alsoTell: answered.tell.userId,
+      }, db);
+      await answered.tell.done();
+      if (pendingAlert) await clearSavedInboundAlert(db, companyId, threaded.message_id);
+    } else if (pendingAlert && threaded.crew_notify_verdict) {
       await (spamSilences
         ? clearSavedInboundAlert(db, companyId, threaded.message_id)
         : deliverSavedInboundAlert(env, db, {

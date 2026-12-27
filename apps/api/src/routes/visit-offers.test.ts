@@ -32,6 +32,7 @@ interface Options {
   role?: "owner" | "bookkeeper";
   opened?: string;
   isSent?: boolean;
+  isEnded?: boolean;
   gate?: Record<string, unknown>;
   carrierDown?: boolean;
   busy?: { assignee_id: string; starts_at: string; ends_at: string }[];
@@ -78,7 +79,7 @@ function harness(options: Options = {}) {
   rpc("api_open_visit_offer", () => options.opened ?? "ok");
   rpc("api_send_visit_offer", () => options.isSent ?? true);
   rpc("api_book_picked_time", () => options.booked ?? { outcome: "over" });
-  rpc("api_end_visit_offer", () => null);
+  rpc("api_end_visit_offer", () => options.isEnded ?? true);
   rpc("api_send_gates", () => ({ subscription_active: true, aup_enforcement: "none", paused: false, registration_status: "approved" }));
   rpc("api_evaluate_flags", () => ({}));
   rpc("gate_outbound_send", (args) => options.gate ?? {
@@ -230,6 +231,20 @@ describe("POST /visit-offers", () => {
     expect(texts).toEqual([]);
   });
 
+  it("says whether it went when it is pressed twice", async () => {
+    const message = { id: MESSAGE, company_id: COMPANY, conversation_id: CONVERSATION, direction: "outbound", segments: 1, body: TEXT };
+    const again = async (row: Record<string, unknown>) => {
+      const { send, texts } = harness({ gate: { message: { ...message, ...row }, existing: true } });
+      const { status } = await send();
+      expect(texts).toEqual([]);
+      return status;
+    };
+    await expect(again({ status: "sent", telnyx_message_id: "t-1", created_at: at(DATES[0], 0) })).resolves.toBe(200);
+    await expect(again({ status: "queued", telnyx_message_id: null, created_at: NOW.toISOString() })).resolves.toBe(200);
+    await expect(again({ status: "queued", telnyx_message_id: null, created_at: at(DATES[0], 0) })).resolves.toBe(409);
+    await expect(again({ status: "failed", telnyx_message_id: null, created_at: NOW.toISOString() })).resolves.toBe(409);
+  });
+
   it("says so when the carrier refuses it", async () => {
     expect((await harness({ carrierDown: true }).send()).status).toBe(409);
   });
@@ -251,9 +266,9 @@ describe("what became of an offer", () => {
   });
 
   it("books what the customer answered, with one press", async () => {
-    const booked = { outcome: "booked", task_id: TASK, title: "Water heater", conversation_id: CONVERSATION, starts_at: at(DATES[1], 8), clash: false };
+    const booked = { outcome: "booked", task_id: TASK, title: "Water heater", conversation_id: CONVERSATION, starts_at: at(DATES[1], 8), clash: false, text: null };
     const { request, calls } = harness({ booked });
-    await expect(request("POST", `/${OFFER}/book`)).resolves.toEqual({ status: 200, json: { task_id: TASK, starts_at: at(DATES[1], 8), clash: false } });
+    await expect(request("POST", `/${OFFER}/book`)).resolves.toEqual({ status: 200, json: { task_id: TASK, starts_at: at(DATES[1], 8), clash: false, text: null } });
     expect(calls.api_book_picked_time[0]).toMatchObject({ p_company_id: COMPANY, p_actor_id: OWNER, p_id: OFFER });
     expect((await harness().request("POST", `/${OFFER}/book`)).status).toBe(409);
   });
@@ -263,5 +278,7 @@ describe("what became of an offer", () => {
     expect((await request("DELETE", `/${OFFER}`)).status).toBe(204);
     expect(calls.api_end_visit_offer).toEqual([{ p_company_id: COMPANY, p_id: OFFER }]);
     expect((await request("DELETE", `/${TASK}`)).status).toBe(404);
+    // The customer was faster.
+    expect((await harness({ isEnded: false }).request("DELETE", `/${OFFER}`)).status).toBe(409);
   });
 });
