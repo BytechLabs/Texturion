@@ -102,6 +102,11 @@ describe("the Planner week", () => {
     expect(opensOn("2026-12-26T02:00:00Z")).toBe("2026-12-28");
     expect(opensOn("2026-12-27T20:00:00Z")).toBe("2026-12-28");
     expect(opensOn("2026-12-26T02:00:00Z", [block("b", "a", "2026-12-26T18:00:00Z", "2026-12-26T19:00:00Z")])).toBe("2026-12-26");
+    // A form for a visit offers those days only when asked, unless somebody's own hours say they work then.
+    const saturday = { "2026-12-26": { start: "2026-12-26T16:00:00Z", end: "2026-12-26T20:00:00Z", breaks: [] } };
+    const members = [{ id: "sam", name: "Sam" }, { id: "ana", name: "Ana", availability: saturday }];
+    const { people } = plannerWeek({ ...plan([], [], members), days }, MORNING);
+    expect(people.map((person) => days.map(({ date }) => person.days[date].rest))).toEqual([[false, true, true, false], [false, false, true, false]]);
   });
 
   it("offers the next free time after what's already booked", () => {

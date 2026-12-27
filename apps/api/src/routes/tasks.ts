@@ -98,6 +98,8 @@ import { mayHoldReference, syncReferences } from "../tasks/references";
 import { assigneeIdsSchema, MAX_ASSIGNEES, requestedAssignees } from "../tasks/assignees";
 import { afterTaskCreated, afterTasksCompleted, notifyAssignedTask, notifyBulkAssignees, syncRemindersAfterWrite } from "../tasks/follow-ups";
 import type { TaskCompletion } from "../tasks/follow-ups";
+import { VISITS_EMBED, visitsOf } from "../tasks/visits-ahead";
+import type { TaskBooking } from "../tasks/visits-ahead";
 import { notifyTaskChangeSafely } from '../tasks/notify';
 import type { TaskChange } from '../tasks/notify';
 import { PRIORITY_RANK, prioritySchema, repeatSchema, scopeSchema, withLabelsAndRepeat, withLabelsAndRepeatOne } from '../tasks/repeat';
@@ -2549,6 +2551,7 @@ tasksRoutes.get("/tasks/:id", requireCapability("conversations.read"), async (c)
     linked_contact: { id: string; name: string | null } | null;
     thread?: { contact: { id: string; name: string | null; deleted_at?: string | null } | null } | null;
     calendar_hold?: { link_state: string }[];
+    booked?: TaskBooking[];
     // Null for a call-anchored task (D64).
     messages: { id: string; body: string; done_at: string | null } | null;
     [key: string]: unknown;
@@ -2557,10 +2560,11 @@ tasksRoutes.get("/tasks/:id", requireCapability("conversations.read"), async (c)
     .from("tasks")
     .select(
       `${TASK_COLUMNS},scheduled_at:task_scheduled_start,${TASK_DONE_SELECT},done_by:task_done_by,reminders:task_reminder_state,${SOURCE_CALL_EMBED},${LINKED_CONTACT_EMBED},${THREAD_CONTACT_EMBED},` +
-        `${CALENDAR_HOLD_EMBED},messages!message_id(id,body,done_at,done_by_user_id,created_at,direction)`,
+        `${CALENDAR_HOLD_EMBED},${VISITS_EMBED},messages!message_id(id,body,done_at,done_by_user_id,created_at,direction)`,
     )
     .eq("company_id", companyId)
     .eq("id", id)
+    .gt("booked.ends_at", new Date().toISOString())
     .is("deleted_at", null);
   const rows = unwrap<unknown>(
     await filterCalendarHoldLinks(query, companyId).limit(1),
@@ -2579,7 +2583,7 @@ tasksRoutes.get("/tasks/:id", requireCapability("conversations.read"), async (c)
   const profilesRead = loadProfiles(db, userIds, "profiles lookup");
   const itsCustomer = linkedContact(row.linked_contact);
 
-  const { messages, done_state, done_by, source_call, linked_contact: _linked, thread, reminders, calendar_hold, ...task } = row;
+  const { messages, done_state, done_by, source_call, linked_contact: _linked, thread, reminders, calendar_hold, booked, ...task } = row;
   // Conversation-derived reads run beside the access check and are dropped at 'none'.
   const [profiles, subscriptionRes, labelled, viewerLevel, attachmentUnions, activity, photoShare, theirTexts] =
     await Promise.all([
@@ -2662,6 +2666,7 @@ tasksRoutes.get("/tasks/:id", requireCapability("conversations.read"), async (c)
   return c.json({
     ...identity,
     viewer_level: viewerLevel,
+    visits: visitsOf(booked ?? []),
     reminders,
     source_message: messages,
     source_call: publicSourceCall(source_call),

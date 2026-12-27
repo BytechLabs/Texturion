@@ -119,7 +119,8 @@ internal fun FieldRow(
 @Composable
 internal fun FieldButton(
     text: String,
-    onClick: () -> Unit,
+    /** Null for what can only be read. */
+    onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     /** Offers something the task doesn't have yet. */
     empty: Boolean = false,
@@ -137,7 +138,7 @@ internal fun FieldButton(
         modifier = modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.small)
-            .clickable(role = Role.Button, onClick = onClick)
+            .then(if (onClick == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick))
             .then(if (name == null) Modifier else Modifier.semantics { contentDescription = name })
             .heightIn(min = TASK_TOUCH)
             .padding(vertical = fieldLinePadding(style)),
