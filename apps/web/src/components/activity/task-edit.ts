@@ -49,11 +49,12 @@ export function taskEditSentence(field: string, from: unknown, to: unknown, t: T
 /**
  * A task's log says how each thing stands, not every turn it took: ticked, reopened and
  * ticked again is one line. Takes the newest first and keeps the first about each thing.
+ * A customer's log also holds what happened on their tasks, so there only their details fold.
  */
-export function latestOfEach(items: readonly ActivityItem[]): ActivityItem[] {
+export function latestOfEach(items: readonly ActivityItem[], record: "task" | "contact" = "task"): ActivityItem[] {
   const seen = new Set<string>();
   return items.filter((item) => {
-    const about = thingChanged(item);
+    const about = record === "task" || item.kind === "edited" ? thingChanged(item) : null;
     if (about === null) return true;
     if (seen.has(about)) return false;
     seen.add(about);
@@ -82,6 +83,8 @@ function thingChanged({ kind, payload }: ActivityItem): string | null {
       return person && `person:${person}`;
     }
     case "edited": {
+      // One of several numbers or addresses, and which one isn't said.
+      if (text(payload.change)) return null;
       const field = text(payload.field) ?? "";
       const link = valuesOf(field === "link_removed" ? payload.from : payload.to);
       return field.startsWith("link_") ? `link:${text(link?.task_id) ?? ""}` : `field:${field}`;

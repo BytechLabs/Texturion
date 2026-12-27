@@ -325,33 +325,7 @@ private struct OtherConversationsSection: View {
                 ) {
                     VStack(alignment: .leading, spacing: 0) {
                         ForEach(rows, id: \.id) { row in
-                            let content = HStack(alignment: .center, spacing: 8) {
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(snippetLabel(row))
-                                        .font(.golos(14))
-                                        .foregroundStyle(.primary)
-                                        .lineLimit(1)
-                                    Text(statusLabel(row.status, locale: appLocale))
-                                        .font(.golos(12))
-                                        .foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                Text(relativeTime(row.last_message_at))
-                                    .exactTime(row.last_message_at)
-                                    .font(.golos(12))
-                                    .foregroundStyle(.secondary)
-                            }
-                            .padding(.vertical, 8)
-                            if let onOpen {
-                                Button {
-                                    onOpen(row.id)
-                                } label: {
-                                    content
-                                }
-                                .buttonStyle(.plain)
-                            } else {
-                                content
-                            }
+                            ConversationLine(row: row, onOpen: onOpen)
                             Divider()
                         }
                     }
@@ -359,20 +333,12 @@ private struct OtherConversationsSection: View {
             }
         }
     }
-
-    private func snippetLabel(_ row: ConversationListItem) -> String {
-        guard let body = row.last_message?.body, !body.isBlank else {
-            return AppStrings.translate(appLocale, "thread.conversationFallback")
-        }
-        return body
-    }
 }
 
 // MARK: - Auto-save field
 
-/// G6 auto-save, the contact detail screen's field verbatim (that one is file-
-/// private to ContactDetailView.swift): writes the field 800ms after the last
-/// keystroke (blank clears — an explicit null on the wire) with a quiet
+/// The Edit form's auto-save (`ContactAutosaveField`) without a label over it: writes the
+/// field 800ms after the last keystroke (blank clears — an explicit null on the wire) with a quiet
 /// status line. A new keystroke during a pending save restarts the clock; the
 /// newest value wins.
 @MainActor

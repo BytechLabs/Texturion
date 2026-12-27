@@ -11,10 +11,10 @@ final class LeadSourceSettingsCardTests: XCTestCase {
 
     func testTheRowInBothThemes() async throws {
         try await picture("lead sources", height: 120, sources: [truck, google, homeShow]) {
-            LeadSourceSettingsCard(sources: $0)
+            RowsCard(AnyView(LeadSourcesRow(sources: $0)))
         }
         try await picture("lead sources empty", height: 120, sources: []) {
-            LeadSourceSettingsCard(sources: $0)
+            RowsCard(AnyView(LeadSourcesRow(sources: $0)))
         }
     }
 

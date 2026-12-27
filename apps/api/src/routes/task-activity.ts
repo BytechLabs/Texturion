@@ -78,7 +78,7 @@ type Db = ReturnType<typeof getDb>;
 
 const COMMENT_BODY_MAX = 4000;
 
-const commentSchema = z.object({
+export const commentSchema = z.object({
   /** Empty when the comment is only its files, which upload after it (POST /v1/attachments). */
   body: z
     .string()

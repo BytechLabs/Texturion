@@ -30,7 +30,7 @@ plugins {
 val loonextVersionCode = providers.gradleProperty("loonextVersionCode")
     .orNull?.toIntOrNull() ?: 1
 val loonextVersionName = providers.gradleProperty("loonextVersionName")
-    .orNull ?: "0.32.0" // x-release-please-version
+    .orNull ?: "0.33.1" // x-release-please-version
 
 /**
  * D146: the PostHog project key, public like the Supabase key below but passed
@@ -115,7 +115,7 @@ android {
         buildConfigField(
             "String",
             "SUPABASE_URL",
-            "\"https://qoruyuxcgkdqpcgclgzs.supabase.co\"",
+            "\"https://api.loonext.com\"",
         )
         buildConfigField(
             "String",
@@ -313,6 +313,7 @@ dependencies {
     // Initialized manually from BuildConfig when the founder provisions
     // Firebase (no google-services plugin) — no-ops gracefully until then.
     implementation(libs.firebase.messaging)
+    implementation(libs.play.app.update)
     implementation(libs.posthog.android)
     debugImplementation(libs.compose.ui.tooling)
     implementation(libs.compose.ui.tooling.preview)

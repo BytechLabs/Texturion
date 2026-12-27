@@ -86,7 +86,7 @@ export function PrivacyPageBody({ locale = "en" }: { locale?: MarketingLocale })
       title={copy.title}
       summary={copy.summary}
       lastUpdated={copy.lastUpdated}
-      lastUpdatedIso="2026-12-25"
+      lastUpdatedIso="2026-12-27"
       breadcrumbLabel={copy.breadcrumbLabel}
       path={french ? PRIVACY_FR_PATH : PRIVACY_EN_PATH}
       sections={sections}
@@ -136,7 +136,7 @@ export function PrivacyPageBody({ locale = "en" }: { locale?: MarketingLocale })
         <p>
           <LegalRichText
             text={copy.whereOne}
-            slots={{ region: <span className="fr-mono-data">us-east-1</span> }}
+            slots={{ region: <span className="fr-mono-data">us-east-2</span> }}
           />
         </p>
         <p>

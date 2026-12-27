@@ -1,12 +1,20 @@
+/** @vitest-environment happy-dom */
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { AddressList } from "./address-list";
 import type { ContactDetail } from "@/lib/api/types";
 
+const { toastError, refuse } = vi.hoisted(() => ({
+  toastError: vi.fn(),
+  refuse: () => Promise.reject(new Error("Failed to fetch")),
+}));
+
+vi.mock("sonner", () => ({ toast: { error: toastError } }));
 vi.mock("@/lib/api/contacts", () => ({
   useAddContactAddress: () => ({ isPending: false, mutateAsync: vi.fn() }),
-  useUpdateContactAddress: () => ({ isPending: false, mutate: vi.fn() }),
-  useRemoveContactAddress: () => ({ isPending: false, mutate: vi.fn() }),
+  useUpdateContactAddress: () => ({ isPending: false, mutateAsync: refuse }),
+  useRemoveContactAddress: () => ({ isPending: false, mutateAsync: refuse }),
 }));
 
 
@@ -14,18 +22,12 @@ function contact(addresses: ContactDetail["addresses"]): ContactDetail {
   return { id: "c1", addresses } as ContactDetail;
 }
 
-describe("#291 the address list", () => {
-  it("AL-1: stays out of the way when there is nothing to say", () => {
-    // Most contacts have one address, which the field above already holds.
-    // An empty "Other addresses" list on every record would be a permanent
-    // question mark to serve the property manager with forty.
-    expect(
-      renderToStaticMarkup(<AddressList contact={contact([])} canAdd={false} />),
-    ).toBe("");
+afterEach(cleanup);
 
-    const adding = renderToStaticMarkup(<AddressList contact={contact([])} canAdd />);
-    expect(adding).toContain("Add another address");
-    expect(adding).not.toContain("<ul");
+describe("#291 the address list", () => {
+  it("AL-1: is one quiet button when there is nothing to say", () => {
+    render(<AddressList contact={contact([])} />);
+    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Add another address"]);
   });
 
   it("AL-2: names the primary rather than relying on its position", () => {
@@ -33,7 +35,6 @@ describe("#291 the address list", () => {
     // answers it only for somebody who knows the ordering means something.
     const html = renderToStaticMarkup(
       <AddressList
-        canAdd={false}
         contact={contact([
           {
             id: "a1",
@@ -53,9 +54,8 @@ describe("#291 the address list", () => {
   });
 
   it("AL-3: offers to promote the others, and only the others", () => {
-    const html = renderToStaticMarkup(
+    render(
       <AddressList
-        canAdd={false}
         contact={contact([
           {
             id: "a1",
@@ -75,7 +75,27 @@ describe("#291 the address list", () => {
       />,
     );
 
-    // One promote affordance, for the one that is not already primary.
-    expect(html.split("Make it the main one")).toHaveLength(2);
+    const menu = (address: string) => {
+      fireEvent.keyDown(screen.getByRole("button", { name: `More actions for ${address}` }), { key: "Enter" });
+      const items = screen.getAllByRole("menuitem").map((item) => item.textContent);
+      fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+      return items;
+    };
+    expect(menu("12 Elm St")).toEqual(["Remove 12 Elm St"]);
+    expect(menu("99 Oak Ave")).toEqual(["Make it the main one", "Remove 99 Oak Ave"]);
+  });
+
+  it.each(["Make it the main one", "Remove 99 Oak Ave"])("AL-4: says so when \"%s\" fails", async (action) => {
+    toastError.mockClear();
+    render(
+      <AddressList
+        contact={contact([
+          { id: "a2", label: null, address: "99 Oak Ave", is_primary: false, created_at: "2026-08-02T00:00:00Z" },
+        ])}
+      />,
+    );
+    fireEvent.keyDown(screen.getByRole("button", { name: "More actions for 99 Oak Ave" }), { key: "Enter" });
+    fireEvent.click(screen.getByRole("menuitem", { name: action }));
+    await waitFor(() => expect(toastError).toHaveBeenCalledExactlyOnceWith("Couldn't save that. Try again."));
   });
 });

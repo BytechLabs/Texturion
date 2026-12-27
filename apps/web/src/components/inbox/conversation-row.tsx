@@ -229,7 +229,7 @@ function ConversationRowView({
         compact ? "py-2" : "py-3",
         active
           ? "border-app-tint-line bg-app-tint"
-          : "border-transparent hover:border-app-line-soft hover:bg-app-hover",
+          : "border-transparent hover:border-app-line-soft hover:bg-app-hover data-[state=open]:border-app-line-soft data-[state=open]:bg-app-hover",
         picked && !active && PICKED_ROW_CLASS,
         cursor && "ring-2 ring-ring",
       )}
@@ -320,7 +320,7 @@ function ConversationRowView({
           className="mt-0.5 flex items-start gap-1 text-[13px] leading-snug text-app-muted"
         >
           {deliveryFailure && (
-            <span className="flex shrink-0 items-center gap-1 font-medium text-destructive">
+            <span className="flex shrink-0 items-center gap-1 font-medium text-app-clay">
               <TriangleAlert className="size-3" aria-hidden />
               {deliveryFailure}
             </span>

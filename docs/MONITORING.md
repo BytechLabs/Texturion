@@ -32,8 +32,8 @@ already do (D8). Alerts only read `environment = 'production'`.
 | `message_sent` | API Worker, at the one send path (`dispatchOutbound`) | `direction` (`outbound`), `status` (`accepted`, `refused`), and when refused `error_code` (Telnyx's code, `rate_limited` for our own limiter, or null for a network failure) and `reason` (the carrier-failure reason); `country`, `segments` (as metered at submit, an MMS as 3), `media_count` | a text was submitted to Telnyx, or our rate limiter stopped it first |
 | `message_received` | API Worker, inbound pipeline | `direction` (`inbound`), `country` (the sender's), `segments` (Telnyx's parts), `media_count` | an inbound text was threaded for the first time; a sweeper replay sends nothing |
 | `message_outcome` | API Worker, Telnyx status webhook | `status` (`delivered`, `failed`), `country` (two letters) | an outbound text reached a final status |
-| `email_sent` | API Worker | none | Resend accepted an email; the denominator of the bounce and complaint rates |
-| `email_bounced` | API Worker, Resend webhook | `kind` (`bounce`, `complaint`) | Resend reported a bounce or a complaint |
+| `email_sent` | API Worker | none | Resend or Amazon accepted an email; the denominator of the bounce and complaint rates |
+| `email_bounced` | API Worker, Resend and Amazon webhooks | `kind` (`bounce`, `complaint`) | Resend or Amazon reported a bounce or a complaint |
 | `team_invite_refused` | API Worker | `reason` (`workspace_rate_limit`, `inviter_rate_limit`, `daily_limit`, `revoke_cooldown`, `resend_limit`, `seat_limit`, `duplicate`, `plan_changed`, `not_found`, `invite_not_found`) | An invite request is refused by the rate limiter or database |
 | `push_attempt` | API Worker and Durable Object | `purpose` (`ring`, `call_end`, `alert`), `channel`, `platform`, `priority`, `response_class` (`accepted`, `gone`, `unauthorized`, `rejected`, `throttled`, `provider_error`, `transport_error`), `http_status`, `latency_ms`, `call_session_id`, `user_id` (not in production), `attempted_at` | every push the server sent, one event per device |
 | `ring_beacon` | API Worker, relaying the apps | `platform`, `app_version`, `stage`, `call_session_id`, `user_id` (not in production), `occurred_at`, and the device state the app reports (`os`, `permissions`, `standby_bucket`, `power_save`, `device_idle`, `screen_locked`) | a device reported a ring stage; a Workers rate limiting binding bounds each member's beacons |
@@ -448,6 +448,10 @@ answered and became Operations tiles (insights 13815253, 13815255 to 13815259).
   2,000 an hour for the project), and an ops notice is an exception like the
   rest, so a flood of ordinary exceptions can drop a notice that arrives in the
   same hour. The limits are there to protect the 100k monthly quota.
+- A read from Telnyx that answers 500, 502, 503 or 504 is asked again after half
+  a second and after two more, so a fault shorter than that never reaches
+  PostHog. One that lasts is reported by the read that gave up. Commands (a
+  text, a dial, a number order) are never repeated this way.
 - A Telnyx webhook pointed at the wrong URL raises nothing until a customer's
   text or call goes missing: Cloudflare sees only the requests that arrive,
   and Telnyx sends no notice for undelivered webhooks.
@@ -588,9 +592,9 @@ its own dashboard.
 - **GitHub.** Actions emails the user who last changed a scheduled workflow
   when its run fails, and the person who triggered any other run (**Settings →
   Notifications → Actions**, "only notify for failed workflows"). `ops.yml`
-  runs `scripts/ops/verify-backup-posture.mjs --newest` every morning, so that
-  email also comes when production's newest database backup failed, is missing,
-  is over 30 hours old or could not be read. Dependabot
+  runs `scripts/amazon/check-backups.sh` every morning, so that email also comes
+  when the database can't go back 14 days, the newest minute it can go back to is
+  over an hour old, or Amazon couldn't be asked. Dependabot
   alerts and security updates are on, and dependency review fails a pull
   request that adds a high-severity advisory.
 - **Crashes.** PostHog error tracking on every client, plus Google Play

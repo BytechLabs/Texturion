@@ -29,11 +29,12 @@ value. Formats are illustrative — real values come from the vendor dashboards.
 | Name | Secret? | Source (dashboard) | Example format |
 |------|:------:|--------------------|----------------|
 | `SUPABASE_URL` | yes | Supabase → Settings → API → Project URL | `https://abcdefghijklmnop.supabase.co` |
-| `SUPABASE_SECRET_KEY` | yes | Supabase → Settings → API → **Secret keys** | `sb_secret_xxxxxxxxxxxxxxxx` |
+| `SUPABASE_SECRET_KEY` | yes | Supabase → Settings → API → **Secret keys**. File links are signed with it too, so it stays long and random when the database is elsewhere | `sb_secret_xxxxxxxxxxxxxxxx` |
 | `SUPABASE_JWKS_URL` | yes | Constructed: `<SUPABASE_URL>/auth/v1/.well-known/jwks.json` | `https://abcdefghijklmnop.supabase.co/auth/v1/.well-known/jwks.json` |
 | `TELNYX_API_KEY` | yes | Telnyx → Account → API Keys (V2) | `KEYxxxxxxxxxxxxxxxxxxxxxxxx` |
 | `TELNYX_PUBLIC_KEY` | yes | Telnyx → Account → Public Key | base64 of 32 raw bytes, e.g. `e3b0c44298fc1c149afbf4c8996fb924...` (44 chars base64) |
 | `TELNYX_VOICE_CONNECTION_ID` | yes | Telnyx → Voice → the **Call-Control application** you create once ([04](./04-telnyx.md) §1) | numeric id, e.g. `2593906985...` |
+| `TELNYX_AI_API_KEY` | no | Telnyx → Account → API Keys (V2): a second key, used only for Lou's model (D264). Unset, Lou's model at Telnyx is not asked. | `KEYxxxxxxxxxxxxxxxxxxxxxxxx` |
 | `STRIPE_SECRET_KEY` | yes | Stripe → Developers → API keys (**restricted** `rk_` for runtime) | `rk_live_xxxxxxxxxxxx` (or `sk_live_...`) |
 | `STRIPE_WEBHOOK_SECRET` | yes | Stripe → Developers → Webhooks → endpoint → Signing secret | `whsec_xxxxxxxxxxxxxxxx` |
 | `STRIPE_OWNER_PORTAL_CONFIG_ID` | no (otherwise resolves the Stripe account default) | Owner Stripe customer portal configuration in [03 Stripe](./03-stripe.md#4-configure-the-customer-portal) | `bpc_...` |
@@ -74,6 +75,10 @@ value. Formats are illustrative — real values come from the vendor dashboards.
 | `FCM_SERVICE_ACCOUNT_JSON` | yes — **required for Android push** | Firebase → Project settings → Service accounts → generate key, pasted as one JSON line. Unset makes an Android push a logged no-op; Web Push is unaffected. | `{"type":"service_account",…}` |
 | `GOOGLE_CALENDAR_CLIENT_ID` | yes — **required for Google two-way calendar (#245)** | Google Cloud Console → OAuth 2.0 client. Unset keeps the Google connector disabled. Register `${API_ORIGIN}/calendar/oauth/google/callback`. Click path in [11-calendar-connectors.md](./11-calendar-connectors.md). | `123456789.apps.googleusercontent.com` |
 | `GOOGLE_CALENDAR_CLIENT_SECRET` | yes — **required for Google two-way calendar (#245)** | The same Google OAuth client. Set and rotate as an encrypted Worker secret. | `GOCSPX-…` |
+| `SIGN_IN_KEYS` | yes — **OPTIONAL**, required with the `AUTH_DB` binding | A JSON list of private P-256 keys as JWKs, each with a `kid`. The first signs access tokens. To replace it, put the new key first and take the old one out after an hour. | `[{"kty":"EC","crv":"P-256","kid":"2027-01",…}]` |
+| `SIGN_IN_SECRET` | yes — **OPTIONAL**, required with the `AUTH_DB` binding | 32 random bytes in hex: `openssl rand -hex 32`. Passwords, refresh tokens and authenticator secrets need it as well as the database. **Never replace it:** nobody's password or authenticator would work after that. Keep a copy in the password manager. | 64 hex characters |
+| `GOOGLE_SIGN_IN_CLIENT_ID` | no — **OPTIONAL** | The OAuth client for "Continue with Google", in the Google project "Loonext sign-in". Its redirect address is `<SUPABASE_URL>/auth/v1/callback`. Only used with the `AUTH_DB` binding. | `….apps.googleusercontent.com` |
+| `GOOGLE_SIGN_IN_CLIENT_SECRET` | yes — **OPTIONAL** | The same client's secret. | `GOCSPX-…` |
 | `MICROSOFT_CALENDAR_CLIENT_ID` | yes — **required for Microsoft two-way calendar (#245)** | Microsoft Entra → App registrations → Application (client) ID. Register `${API_ORIGIN}/calendar/oauth/microsoft/callback`. Click path in [11-calendar-connectors.md](./11-calendar-connectors.md). | UUID |
 | `MICROSOFT_CALENDAR_CLIENT_SECRET` | yes — **required for Microsoft two-way calendar (#245)** | Microsoft Entra → Certificates & secrets. Store the secret VALUE, not its id. | opaque secret |
 | `MICROSOFT_CALENDAR_TENANT` | yes — **optional; defaults to `common` in connector config** | Entra tenant id, or `common` to admit organizational and personal Microsoft accounts. | `common` or UUID |
@@ -82,6 +87,10 @@ value. Formats are illustrative — real values come from the vendor dashboards.
 | `RESEND_WEBHOOK_SECRET` | yes — **OPTIONAL** | The Svix signing secret from the Resend dashboard's webhook page. Without it `/webhooks/resend` returns 503 to every request and NOTHING is suppressed — bounces and spam complaints accumulate against the sending domain unseen, which is the #386 failure in full. The endpoint refuses rather than trusting an unsigned body: an unauthenticated bounce feed would let anybody suppress any address in the product. Resend retries, so events queue up and arrive once this is set. | `whsec_…` |
 | `RESEND_FROM_CRITICAL` | yes — **OPTIONAL** | Operator decision; the sender for mail a customer cannot afford to miss (the number-release ladder). Unset falls back to `RESEND_FROM` and nothing changes. Setting it needs a SECOND authenticated subdomain in DNS, which is what buys the separation: routine notification volume is the stream whose bounces accumulate, and it must not be able to take the critical stream down with it (#252). | `Loonext <billing@send2.loonext.com>` |
 | `RESEND_REPLY_TO` | yes — **OPTIONAL** | Operator decision; the Reply-To stamped on every outbound email. A per-send value overrides it. | `support@loonext.com` |
+| `SES_REGION` | yes — **OPTIONAL, with the two below or not at all** | Amazon SES for email (D266), see [12](./12-amazon-email.md). In the stack's Outputs. With one of the three missing, every email goes through Resend. | `us-east-2` |
+| `SES_ACCESS_KEY_ID` | yes — **OPTIONAL** | AWS → IAM → Users → `loonext-email-sender` → Security credentials. It can send email and nothing else. The rig refuses to start with it set. | *(20 characters)* |
+| `SES_SECRET_ACCESS_KEY` | yes — **OPTIONAL** | Shown once, beside the key id. | *(40 characters)* |
+| `SES_EVENTS_KEY` | yes — **required with the three above** | A password of 32 characters or more, the same one given to `amazon-email.yaml`. Without it `/webhooks/amazon-email` refuses every bounce and complaint, and nobody's dead address is noticed. | `openssl rand -hex 32` |
 | `BILLING_WRITES_DISABLED` | no — **incident switch** | Set only to pause Stripe WRITES during an incident. Reads are never gated; absent is the normal posture and the one to deploy with. | `1` |
 | `STRIPE_API_BASE` | no — **local/e2e only** | Points the Stripe client at a stub (`http://127.0.0.1:8791`). Must be **absent in production**, and a production Worker refuses to start with it set. | *(unset)* |
 | `GEOCODER_PROVIDER` | no — **optional** | Defaults to `none`, the only supported value. Contact and task address lookups are paused. The map continues to use saved coordinates. | `none` |
@@ -258,20 +267,16 @@ The marketing site only ever reports. Reports go to PostHog as
 None of these reach `loonext-api` or `loonext-web`. They are listed so this file
 stays the one inventory.
 
-**GitHub environments.** `guard`, `rig-cloud`, `rig` and `production-ops` hold
-the secrets and variables that `guard.yml`, `rig-cloud.yml`, `rig-secrets.yml`
-and `ops.yml` read. `docs/RIG.md` FA9 lists every name in one table, with the
-founder action that supplies each vendor value. Three of them reach
+**GitHub environments.** `guard`, `rig-cloud` and `rig` hold
+the secrets and variables that `guard.yml`, `rig-cloud.yml` and `rig-secrets.yml` read. `docs/RIG.md` FA9 lists every name in one table, with the
+founder action that supplies each vendor value. Two of them reach
 production's own services: `POSTHOG_PROJECT_KEY` (the public project key, in `guard` and
-`rig-cloud`), `AGENT_DIAG_DATABASE_URL` in `guard` (a read-only production
-database login that sees only the non-personal `ops_diag` views), and the
-`production-ops` secrets below.
+`rig-cloud`) and `AGENT_DIAG_DATABASE_URL` in `guard` (a read-only production
+database login that sees only the non-personal `ops_diag` views). `production-ops` holds nothing: it is
+what lets `ops.yml` in at Amazon.
 
 | Name | Secret? | Where | Read by |
 |------|:------:|-------|---------|
-| `SUPABASE_URL` | yes | environment `production-ops` | `ops.yml`'s `set-flag` job, which runs `scripts/ops/set-flag.mjs` from `main` |
-| `SUPABASE_SECRET_KEY` | yes | environment `production-ops` | the same job |
-| `SUPABASE_ACCESS_TOKEN` | yes | environment `production-ops` | `ops.yml`'s daily `backups` job, which runs `scripts/ops/verify-backup-posture.mjs --newest`. It reads the project from `SUPABASE_URL` |
 | `AGENT_DIAG_DATABASE_URL` | yes | the workstation's `~/.loonext/agent-diag.env`, written by `scripts/ops/set-agent-diag-password.mjs` (`docs/RIG.md` FA13). An agent copies the same login into environment `guard`, and replaces or deletes that copy whenever the script rotates or withdraws it | `guard.yml`'s daily measurements run (`docs/RIG.md` §3.5) |
 
 **Script switches** (shell environment only, never a deploy setting):

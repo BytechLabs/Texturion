@@ -13,10 +13,10 @@ export const SUBPROCESSORS = [
     region: "stripeRegion",
   },
   {
-    name: "Supabase",
-    purpose: "supabasePurpose",
-    data: "supabaseData",
-    region: "supabaseRegion",
+    name: "Amazon Web Services",
+    purpose: "amazonPurpose",
+    data: "amazonData",
+    region: "amazonRegion",
   },
   {
     name: "Cloudflare",
@@ -43,5 +43,15 @@ export const SUBPROCESSORS = [
     purpose: "posthogPurpose",
     data: "posthogData",
     region: "posthogRegion",
+  },
+] as const;
+
+/** Who still has a copy from before we moved. It goes once the copy is deleted (issue 1501). */
+export const FORMER_SUBPROCESSORS = [
+  {
+    name: "Supabase",
+    purpose: "supabasePurpose",
+    data: "supabaseData",
+    region: "supabaseRegion",
   },
 ] as const;

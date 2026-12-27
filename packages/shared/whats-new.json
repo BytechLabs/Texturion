@@ -11,7 +11,7 @@
   "entries": [
     {
       "id": "forYouInOneList",
-      "date": "2026-12-26",
+      "date": "2026-12-27",
       "href": "/for-you",
       "en": {
         "title": "For you is one short list",
@@ -24,7 +24,7 @@
     },
     {
       "id": "inviteWithALink",
-      "date": "2026-12-26",
+      "date": "2026-12-27",
       "href": "/settings/team",
       "en": {
         "title": "Invite somebody with a link",
@@ -33,6 +33,19 @@
       "fr": {
         "title": "Invitez quelqu’un avec un lien",
         "body": "Dans Équipe, entrez un nom et textez-lui le lien, sans courriel. Choisissez son rôle et les numéros qu’il peut utiliser avant son arrivée, et changez-les quand vous voulez en touchant son nom."
+      }
+    },
+    {
+      "id": "olderIphones",
+      "date": "2026-12-27",
+      "href": null,
+      "en": {
+        "title": "Loonext runs on iPhones with iOS 17 and later",
+        "body": "The app used to need iOS 26. Now a crew member with an older iPhone, such as an XS or XR, can install it too."
+      },
+      "fr": {
+        "title": "Loonext marche sur les iPhone dès iOS 17",
+        "body": "L’app exigeait iOS 26. Quelqu’un de l’équipe qui a un iPhone plus ancien, comme un XS ou un XR, peut maintenant l’installer aussi."
       }
     },
     {
@@ -79,12 +92,12 @@
       "date": "2026-12-26",
       "href": "/contacts",
       "en": {
-        "title": "Quote a customer from their page",
-        "body": "Press New quote there, even if you never texted them. All their photos and files are on the page too, from every conversation and task. Paid in cash or by cheque? Mark it as paid."
+        "title": "Read a customer’s page at a glance",
+        "body": "What you know is on top with one Edit button, then their tasks, photos, calls and history. Press New to send a quote, even if you never texted them. Paid in cash or by cheque? Mark it as paid."
       },
       "fr": {
-        "title": "Faites un devis depuis la fiche du client",
-        "body": "Appuyez sur Nouveau devis, même si vous ne lui avez jamais écrit. Ses photos et fichiers y sont tous réunis. Payé comptant ou par chèque? Marquez la demande comme payée."
+        "title": "La fiche d’un client, d’un coup d’œil",
+        "body": "Ce que vous savez est en haut, puis ses tâches, photos, appels et activités. Appuyez sur Nouveau pour un devis, même sans lui avoir jamais écrit. Payé comptant ou par chèque? Marquez-le comme payé."
       }
     },
     {

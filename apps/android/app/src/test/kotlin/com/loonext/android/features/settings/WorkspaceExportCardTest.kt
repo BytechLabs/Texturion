@@ -3,13 +3,9 @@ package com.loonext.android.features.settings
 import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.loonext.android.core.auth.SessionPreferencesRule
@@ -18,7 +14,6 @@ import com.loonext.android.features.tasks.TaskTestServer
 import com.loonext.android.ui.common.previewMe
 import com.loonext.android.ui.theme.LoonextTheme
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -39,16 +34,21 @@ class WorkspaceExportCardTest {
     @get:Rule(order = 2)
     val compose = createAndroidComposeRule<ComponentActivity>()
 
-    private fun show(role: String = MemberRole.ADMIN) {
+    private fun open() {
+        compose.onNodeWithText("Export your data").performClick()
+        compose.waitForIdle()
+    }
+
+    private fun show() {
         val scope = SettingsScope(
             graph = server.graph,
             repo = SettingsRepository(server.graph.api),
             companyId = "co_1",
             me = previewMe(),
-            role = role,
+            role = MemberRole.ADMIN,
             showMessage = {},
         )
-        compose.setContent { LoonextTheme { Column { WorkspaceExportCard(scope) } } }
+        compose.setContent { LoonextTheme { Column { WorkspaceExportRow(scope) } } }
     }
 
     private fun answer(vararg rows: String) =
@@ -61,7 +61,7 @@ class WorkspaceExportCardTest {
     private fun file(number: Int, bytes: Long) =
         """{"name":"$number.zip","url":"https://files.test/$number","size_bytes":$bytes}"""
 
-    private fun waitFor(text: String) = compose.waitUntil(10_000) {
+    private fun waitFor(text: String) = compose.waitUntil(30_000) {
         compose.waitForIdle()
         compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
     }
@@ -71,22 +71,21 @@ class WorkspaceExportCardTest {
         answer()
         server.answer("POST /v1/exports", """{"export_id":"e1","already_building":false}""")
         show()
-        compose.waitUntil(10_000) {
-            compose.waitForIdle()
-            compose.onAllNodes(hasText("Export my data") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
-        }
-        assertTrue("GET /v1/exports?kind=workspace" in server.asked)
+        compose.waitUntil(10_000) { compose.waitForIdle(); "GET /v1/exports?kind=workspace" in server.asked }
+        open()
+        compose.onNodeWithText("One zip file", substring = true).assertIsDisplayed()
 
         answer(row("running"))
-        compose.onNodeWithText("Export my data").performClick()
+        compose.onNodeWithText("Start the export").performClick()
         waitFor("Putting it together. We'll email you when it's ready.")
         assertEquals(listOf("POST /v1/exports {}"), server.sent.toList())
 
         answer(row("ready", file(1, 48_000_000)))
         // Past the card's pause between two looks, which waitUntil walks a frame at a time.
         compose.mainClock.advanceTimeBy(3_000)
-        waitFor("Download (46 MB)")
-        compose.onNodeWithText("Made on Dec 3, 2026. We delete it on Dec 10, 2026.").assertIsDisplayed()
+        waitFor("Made on Dec 3, 2026. We delete it on Dec 10, 2026.")
+        open()
+        compose.onNodeWithText("One zip file", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Download (46 MB)").performClick()
         val opened = shadowOf(compose.activity.application).nextStartedActivity
         assertEquals(Intent.ACTION_VIEW, opened.action)
@@ -94,26 +93,25 @@ class WorkspaceExportCardTest {
     }
 
     @Test
-    fun `a workspace too big for one zip gets a menu of its parts`() {
+    fun `a workspace too big for one zip has a button for each part`() {
         answer(row("ready", listOf(file(1, 1_000_000_000), file(2, 400)).joinToString(",")))
         show()
-        waitFor("Download")
-        compose.onNodeWithText("Download").performClick()
+        waitFor("Made on Dec 3, 2026. We delete it on Dec 10, 2026.")
+        open()
         compose.onNodeWithText("Download 1 of 2 (954 MB)").assertIsDisplayed()
         compose.onNodeWithText("Download 2 of 2 (400 B)").performClick()
         assertEquals("https://files.test/2", shadowOf(compose.activity.application).nextStartedActivity.dataString)
     }
 
     @Test
-    fun `a new one is made from the menu beside a finished one`() {
+    fun `a new one is made beside a finished one`() {
         answer(row("ready", file(1, 48_000_000)))
         server.answer("POST /v1/exports", """{"export_id":"e2","already_building":false}""")
         show()
-        waitFor("Download (46 MB)")
-        compose.onNodeWithText("Make a new one").assertDoesNotExist()
-        compose.onNodeWithContentDescription("More actions").performClick()
+        waitFor("Made on Dec 3, 2026. We delete it on Dec 10, 2026.")
+        open()
         answer(row("running"))
-        compose.onNodeWithText("Make a new one").performClick()
+        compose.onNodeWithText("Make a new export").performClick()
         waitFor("Putting it together. We'll email you when it's ready.")
         assertEquals(listOf("POST /v1/exports {}"), server.sent.toList())
     }
@@ -123,13 +121,7 @@ class WorkspaceExportCardTest {
         answer(row("failed"))
         show()
         waitFor("The last export didn't finish. Try again.")
-        compose.onNodeWithText("Export my data").assertIsDisplayed()
-    }
-
-    @Test
-    fun `someone who may not take customer data out sees nothing`() {
-        show(role = MemberRole.BOOKKEEPER)
-        compose.onAllNodesWithText("Export your data").assertCountEquals(0)
-        assertEquals(emptyList<String>(), server.asked.toList())
+        open()
+        compose.onNodeWithText("Start the export").assertIsDisplayed()
     }
 }

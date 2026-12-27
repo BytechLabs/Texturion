@@ -2,8 +2,8 @@ import Combine
 import Observation
 import SwiftUI
 
-/// Inbox: pinned section + segmented Open|Mine|All|Closed + filter chips
-/// (assignee/tag/unread/spam) + debounced global search (≥2 chars) + cursor
+/// Inbox: one header row + filter chips
+/// (assignee/tag/unread/spam) + pinned section + debounced global search (≥2 chars) + cursor
 /// infinite scroll + realtime re-sort + row swipe actions + pull-to-refresh.
 ///
 /// Structure (#186): a flat list — every open routes UP to the shell's root
@@ -21,7 +21,10 @@ struct InboxTab: View {
     let companyId: String
     let me: Me
     var phoneLineId: String? = nil
-    var onSelectPhoneLine: (@MainActor (String?) -> Void)? = nil
+    /// The workspace's number, when it has just one.
+    var onlyLine: PhoneNumberSummary? = nil
+    /// The texts waiting to go out, in place of the conversations.
+    var showsScheduled = false
 
     @State private var selection: String?
     @State private var composeOpen = false
@@ -33,7 +36,8 @@ struct InboxTab: View {
             companyId: companyId,
             me: me,
             phoneLineId: phoneLineId,
-            onSelectPhoneLine: onSelectPhoneLine,
+            onlyLine: onlyLine,
+            showsScheduled: showsScheduled,
             selection: $selection,
             onOpen: { conversationId, highlightMessageId in
                 // Push the thread onto the shell's root stack. The highlight
@@ -297,36 +301,20 @@ final class InboxController {
     /// swallow all of them.
     var hasSecondaryFilters: Bool { hasSecondaryInboxFilters(filterState) }
 
-    /// #548: put the list back to the home view in ONE reload.
-    ///
-    /// There was no way to do this on iOS at all. Clearing by hand meant up to
-    /// seven taps across two bands, each firing its own reload — seven spinners
-    /// and fourteen requests — and the status segment could not be cleared to
-    /// "everything" at all, because Open is a filter too.
-    func clearFilters() {
-        if !isFiltered { return }
-        tab = .open
-        assignedToMe = false
-        assigneeUserId = nil
-        unassignedOnly = false
-        lineId = nil
-        tagId = nil
-        unreadOnly = false
-        spamOnly = false
-        snoozedOnly = false
-        awaitingOnly = false
-        reload(showLoading: true)
-    }
-
-    /// #711: how many filters BEYOND the status tabs are on, for the Filter button's badge.
-    /// The tabs sit beside it, so counting them would say two things about one control.
+    /// #711: how many filters BEYOND the status are on, for the Filter button's badge. The
+    /// picker beside it names the status, so counting it would say one thing twice.
     var activeFilterCount: Int {
         activeInboxFilters(filterState).filter { $0 != .segment }.count
     }
 
-    /// #711: "Clear all" on the applied-filters line: everything but the tab, in one reload.
+    /// #711: "Clear all" on the applied-filters line: everything but the status, in one reload.
     func clearSecondaryFilters() {
         if activeFilterCount == 0 { return }
+        dropSecondaryFilters()
+        reload(showLoading: true)
+    }
+
+    private func dropSecondaryFilters() {
         assignedToMe = false
         assigneeUserId = nil
         unassignedOnly = false
@@ -336,11 +324,12 @@ final class InboxController {
         spamOnly = false
         snoozedOnly = false
         awaitingOnly = false
-        reload(showLoading: true)
     }
 
-    func selectTab(_ next: InboxStatusTab) {
-        if tab == next { return }
+    /// A status picked over a saved view replaces it, so the view's filters go with it.
+    func selectTab(_ next: InboxStatusTab, leavingView: Bool = false) {
+        if tab == next && !leavingView { return }
+        if leavingView { dropSecondaryFilters() }
         tab = next
         reload(showLoading: true)
     }
@@ -1373,7 +1362,8 @@ private struct InboxList: View {
     let companyId: String
     let me: Me
     var phoneLineId: String? = nil
-    var onSelectPhoneLine: (@MainActor (String?) -> Void)? = nil
+    var onlyLine: PhoneNumberSummary? = nil
+    var showsScheduled = false
     /// List highlight only (the split view is gone in #186); opens route up.
     @Binding var selection: String?
     /// (conversationId, highlightMessageId?) — the highlight rides search hits.
@@ -1387,8 +1377,6 @@ private struct InboxList: View {
     @State private var controller: InboxController?
     @State private var filterSheetOpen = false
     @State private var searchOpen = false
-    /// #233: the workspace's queued texts.
-    @State private var scheduledSheetOpen = false
     @State private var assignFor: ConversationListItem?
     /// #295: the whole notice, not just its text — the old `String?` discarded
     /// the action, so an Undo could never have been shown here.
@@ -1412,7 +1400,11 @@ private struct InboxList: View {
         ZStack(alignment: .bottom) {
             Group {
                 if let controller {
-                    listBody(controller)
+                    if showsScheduled {
+                        scheduledBody(controller)
+                    } else {
+                        listBody(controller)
+                    }
                 } else {
                     ListSkeleton(rows: 7, avatar: true, lines: 2)
                 }
@@ -1430,14 +1422,6 @@ private struct InboxList: View {
             }
         }
         .background(BrandColor.canvas)
-        // #732: New text is the tab's one main action, the shared button;
-        // hidden while global search is showing.
-        .mainAction(
-            systemImage: "pencil",
-            label: AppStrings.translate(appLocale, "inbox.composeAria"),
-            isVisible: controller.map { !$0.searching && !isSelecting($0) } ?? false,
-            action: onCompose
-        )
         .onChange(of: controller?.notice?.id) { _, _ in
             guard let notice = controller?.notice else { return }
             visibleNotice = notice
@@ -1464,6 +1448,9 @@ private struct InboxList: View {
         // be changed while this screen is up.
         .onChange(of: appLocale) { _, next in controller?.locale = next }
         .onChange(of: phoneLineId) { _, next in controller?.selectShellLine(next) }
+        .onChange(of: showsScheduled) { _, shown in
+            if shown { controller?.refreshScheduled() }
+        }
         .task(id: companyId) {
             if controller == nil {
                 let created = InboxController(
@@ -1528,8 +1515,21 @@ private struct InboxList: View {
     }
 
     private func isSelecting(_ controller: InboxController) -> Bool {
-        guard case .ready = controller.state else { return false }
+        guard !showsScheduled, case .ready = controller.state else { return false }
         return !controller.searching && !controller.bulkSelection.isEmpty
+    }
+
+    private func scheduledBody(_ controller: InboxController) -> some View {
+        ScheduledList(
+            rows: controller.scheduled,
+            loadState: controller.scheduledLoad,
+            onRetry: controller.refreshScheduled,
+            onOpenConversation: { id in
+                controller.markLocallyRead(id)
+                onOpen(id, nil)
+            },
+            onCancel: { controller.cancelScheduled($0) }
+        )
     }
 
     @ViewBuilder
@@ -1541,19 +1541,25 @@ private struct InboxList: View {
         let outboxStatuses = Dictionary(grouping: queue, by: \.conversationId)
             .mapValues { rows in rows.contains(where: \.blocked) }
         let searchVisible = searchOpen || !controller.query.isEmpty
+        let views = viewsModel(controller)
         VStack(spacing: 0) {
-            InboxScheduledLink(scheduledCount: controller.scheduled.count) {
-                controller.refreshScheduled()
-                scheduledSheetOpen = true
-            }
-            InboxTitleRow(compact: $compact, searchOpen: searchVisible, isPicking: isSelecting(controller)) {
-                if searchVisible {
-                    searchOpen = false
+            InboxHeader(
+                queue: controller.tab,
+                views: views,
+                onQueue: { queue, leavingView in controller.selectTab(queue, leavingView: leavingView) },
+                searchOpen: searchVisible,
+                onSearch: {
+                    searchOpen = !searchVisible
                     controller.query = ""
-                } else {
-                    searchOpen = true
-                }
-            }
+                },
+                // A saved view's name already says what is filtered.
+                filterCount: views.activeId == nil ? controller.activeFilterCount : 0,
+                onFilter: { filterSheetOpen = true },
+                compact: $compact,
+                onlyLine: onlyLine,
+                isPicking: isSelecting(controller),
+                onCompose: onCompose
+            )
 
             if searchVisible {
                 searchField(controller)
@@ -1574,15 +1580,6 @@ private struct InboxList: View {
                     onTextContact: onTextContact
                 )
             } else {
-                InboxControlsRow(
-                    selected: controller.tab,
-                    onSelect: { controller.selectTab($0) },
-                    filterCount: controller.activeFilterCount,
-                    views: viewsModel(controller),
-                    onFilter: { filterSheetOpen = true }
-                )
-                .padding(.horizontal, 18)
-                .padding(.bottom, 8)
                 ActiveFilterChips(
                     chips: activeFilterChips(controller),
                     onClearAll: { controller.clearSecondaryFilters() }
@@ -1654,23 +1651,6 @@ private struct InboxList: View {
         .sheet(isPresented: $filterSheetOpen) {
             InboxFilterSheet(controller: controller, meUserId: me.user_id, lines: lines)
         }
-        // #233: what the workspace has queued to go out.
-        .sheet(isPresented: $scheduledSheetOpen) {
-            ScheduledSheet(
-                rows: controller.scheduled,
-                loadState: controller.scheduledLoad,
-                onRetry: controller.refreshScheduled,
-                onOpenConversation: { id in
-                    controller.markLocallyRead(id)
-                    onOpen(id, nil)
-                },
-                onCancel: { controller.cancelScheduled($0) },
-                lineMenu: onSelectPhoneLine.map { select in
-                    let available = accessiblePhoneLines(me.company?.numbers ?? [])
-                    return PhoneLineMenu(lines: available, selected: available.first { $0.id == phoneLineId }, onSelect: select)
-                }
-            )
-        }
         // The row swipe's Assign — the thread's picker, the thread's mutation.
         .sheet(
             isPresented: Binding(
@@ -1699,61 +1679,75 @@ private struct InboxList: View {
     }
 }
 
-private struct InboxScheduledLink: View {
-    let scheduledCount: Int
-    let onOpenScheduled: @MainActor () -> Void
-
-    @Environment(\.appLocale) private var appLocale
-
-    var body: some View {
-        Button(action: onOpenScheduled) {
-            HStack(spacing: 8) {
-                Label(AppStrings.translate(appLocale, "inbox.scheduledTitle"), systemImage: "clock")
-                if scheduledCount > 0 { CountPill(scheduledCount) }
-            }
-        }
-        .buttonStyle(.secondary)
-        .controlSize(.small)
-        .accessibilityLabel(AppStrings.translate(appLocale, "inbox.scheduledTitle"))
-        .accessibilityValue(scheduledCount > 0 ? String(scheduledCount) : "")
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 18)
-    }
-}
-
-private struct InboxTitleRow: View {
-    @Binding var compact: Bool
+/// What is shown, then search, filter, the menu and New.
+@MainActor
+private struct InboxHeader: View {
+    let queue: InboxStatusTab
+    let views: ListViewsModel
+    /// The status picked, and whether a saved view was on.
+    let onQueue: @MainActor (InboxStatusTab, Bool) -> Void
     let searchOpen: Bool
+    let onSearch: @MainActor () -> Void
+    let filterCount: Int
+    let onFilter: @MainActor () -> Void
+    @Binding var compact: Bool
+    var onlyLine: PhoneNumberSummary?
     var isPicking = false
-    let onToggleSearch: @MainActor () -> Void
+    let onCompose: @MainActor () -> Void
 
     @Environment(\.appLocale) private var appLocale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        HStack(spacing: 8) {
-            ScreenTitle(text: AppStrings.translate(appLocale, "inbox.title"))
-            Spacer(minLength: 0)
+        let large = dynamicTypeSize.isAccessibilitySize
+        let layout = large
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 4))
+        layout {
+            ListShownPicker(
+                title: t("inbox.title"),
+                queues: InboxStatusTab.allCases.map { SelectOption($0, title: $0.title(appLocale)) },
+                queue: queue,
+                views: views,
+                onQueue: { onQueue($0, views.activeId != nil) }
+            )
+            if !large { Spacer(minLength: 0) }
+            buttons
+                .fixedSize()
+                .stepsAside(isPicking: isPicking)
+        }
+        .padding(.horizontal, 18)
+        .padding(.bottom, 8)
+    }
+
+    private var buttons: some View {
+        HStack(spacing: 4) {
             PaperIconButton(
                 systemImage: "magnifyingglass",
-                label: AppStrings.translate(appLocale, "inbox.searchAria"),
-                foreground: searchOpen ? BrandColor.olive : BrandColor.muted700,
-                action: onToggleSearch
+                label: t("inbox.searchAria"),
+                foreground: searchOpen ? BrandColor.ink : BrandColor.muted700,
+                action: onSearch
             )
-            .stepsAside(isPicking: isPicking)
+            .accessibilityAddTraits(searchOpen ? .isSelected : [])
+            ListFilterButton(count: filterCount, onTap: onFilter)
             SelectField(
                 options: [
-                    SelectOption(false, title: AppStrings.translate(appLocale, "inbox.displayPreview")),
-                    SelectOption(true, title: AppStrings.translate(appLocale, "inbox.displayCompact")),
+                    SelectOption(false, title: t("inbox.displayPreview")),
+                    SelectOption(true, title: t("inbox.displayCompact")),
                 ],
                 selected: compact,
-                label: AppStrings.translate(appLocale, "inbox.displayOptions"),
-                triggerIcon: compact ? "list.bullet" : "rectangle.grid.1x2",
+                label: t("inbox.displayOptions"),
+                showsDetail: false,
+                triggerIcon: "ellipsis",
+                onlyLine: onlyLine,
                 onSelect: { compact = $0 }
             )
-            .stepsAside(isPicking: isPicking)
+            HeaderMainAction(systemImage: "pencil", label: t("inbox.composeAria"), action: onCompose)
         }
-        .padding(.horizontal, 18)
-        .padding(.bottom, 10)
+    }
+
+    private func t(_ key: String) -> String {
+        AppStrings.translate(appLocale, key)
     }
 }
 
@@ -1765,46 +1759,6 @@ private func inboxSearchField(_ query: Binding<String>, locale: String) -> some 
         maxLength: 200,
         clearLabel: AppStrings.translate(locale, "inbox.clearSearchAria")
     )
-}
-
-@MainActor
-private struct InboxControlsRow: View {
-    let selected: InboxStatusTab
-    let onSelect: @MainActor (InboxStatusTab) -> Void
-    let filterCount: Int
-    let views: ListViewsModel
-    let onFilter: @MainActor () -> Void
-
-    @Environment(\.appLocale) private var appLocale
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
-    private var statusOptions: [SelectOption<InboxStatusTab>] {
-        InboxStatusTab.allCases.map { item in
-            SelectOption(item, title: item.title(appLocale))
-        }
-    }
-
-    var body: some View {
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-            : AnyLayout(HStackLayout(spacing: 8))
-        layout {
-            SelectField(
-                options: statusOptions,
-                selected: selected,
-                label: AppStrings.translate(appLocale, "inbox.statusTablistAria"),
-                showsDetail: false,
-                onSelect: onSelect
-            )
-            if !dynamicTypeSize.isAccessibilitySize {
-                Spacer(minLength: 4)
-            }
-            HStack(spacing: 6) {
-                ListViewsMenu(model: views, labelled: !dynamicTypeSize.isAccessibilitySize)
-                ListFilterButton(count: filterCount, onTap: onFilter)
-            }
-        }
-    }
 }
 
 @MainActor
@@ -2052,7 +2006,7 @@ private struct ConversationRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     detailLayout {
                         Text(name)
-                            .font(.golos(14, weight: row.unread ? .semibold : .medium))
+                            .font(.golos(14, weight: row.unread ? .bold : .medium))
                             .foregroundStyle(BrandColor.ink)
                             .lineLimit(largeText ? nil : 1)
                             .phoneNumberCopyOnHold(row.contact.name == nil ? row.contact.phone_e164 : nil)
@@ -2176,19 +2130,15 @@ private struct ConversationRow: View {
                     }
                 }
                 if !largeText { Spacer() }
-                VStack(alignment: largeText ? .leading : .trailing, spacing: 6) {
-                    HStack(spacing: 6) {
-                        Text(relativeTime(row.last_message_at))
-                            .exactTime(row.last_message_at)
-                            .font(.golos(11))
-                            .monospacedDigit()
-                            .foregroundStyle(BrandColor.muted300)
-                        if compact, let assigneeName {
-                            assigneeAvatar(assigneeName)
-                        }
-                    }
-                    if row.unread {
-                        AttentionDot()
+                HStack(spacing: 6) {
+                    if row.unread { AttentionDot() }
+                    Text(relativeTime(row.last_message_at))
+                        .exactTime(row.last_message_at)
+                        .font(.golos(11))
+                        .monospacedDigit()
+                        .foregroundStyle(BrandColor.muted300)
+                    if compact, let assigneeName {
+                        assigneeAvatar(assigneeName)
                     }
                 }
                 .padding(.top, largeText ? 0 : 2)
@@ -2263,7 +2213,7 @@ private func parseHexColor(_ hex: String) -> Color? {
 
 // MARK: - Filter sheet
 
-/// #711: everything that narrows the inbox beyond the status tabs, behind the Filter button.
+/// #711: everything that narrows the inbox beyond the status, behind the Filter button.
 @MainActor
 private struct InboxFilterSheet: View {
     let controller: InboxController
@@ -2311,7 +2261,7 @@ private struct InboxFilterSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section(AppStrings.translate(appLocale, "inbox.filterGroupAssignee")) {
+                Section(heading: AppStrings.translate(appLocale, "inbox.filterGroupAssignee")) {
                     option(
                         AppStrings.translate(appLocale, "inbox.filterAnyone"),
                         selected: !controller.assignedToMe && controller.assigneeUserId == nil && !controller.unassignedOnly
@@ -2336,7 +2286,7 @@ private struct InboxFilterSheet: View {
                     }
                 }
                 if !controller.allTags.isEmpty {
-                    Section(AppStrings.translate(appLocale, "inbox.filterGroupTag")) {
+                    Section(heading: AppStrings.translate(appLocale, "inbox.filterGroupTag")) {
                         option(
                             AppStrings.translate(appLocale, "inbox.filterAnyTag"),
                             selected: controller.tagId == nil
@@ -2800,18 +2750,19 @@ func inboxRowsFixture() -> some View {
     InboxAuditScreen()
 }
 
-/// The inbox as a person sees it, on fixture rows: the real title row, search box and
-/// status tabs, the shared filter row, the list and the compose button.
+/// The inbox as a person sees it, on fixture rows: the header, the list and two saved views.
 @MainActor
 private struct InboxAuditScreen: View {
-    @Environment(\.appLocale) private var appLocale
     @State private var compact = false
 
     private var views: ListViewsModel {
         ListViewsModel(
-            entries: [],
+            entries: [
+                ViewsMenuEntry(id: "v1", name: "Fence quotes", count: 4, shared: true, isDefault: false),
+                ViewsMenuEntry(id: "v2", name: "My week", count: nil, shared: false, isDefault: false),
+            ],
             activeId: nil,
-            canSaveCurrent: false,
+            canSaveCurrent: true,
             canShare: false,
             onApply: { _ in },
             onSaveCurrent: {},
@@ -2824,24 +2775,20 @@ private struct InboxAuditScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            InboxScheduledLink(scheduledCount: 2, onOpenScheduled: {})
-            InboxTitleRow(compact: $compact, searchOpen: false, onToggleSearch: {})
-            InboxControlsRow(
-                selected: .open,
-                onSelect: { _ in },
-                filterCount: 2,
+            InboxHeader(
+                queue: .open,
                 views: views,
-                onFilter: {}
+                onQueue: { _, _ in },
+                searchOpen: false,
+                onSearch: {},
+                filterCount: 2,
+                onFilter: {},
+                compact: $compact,
+                onCompose: {}
             )
-            .padding(.horizontal, 18)
-            .padding(.bottom, 8)
             inboxFixtureList(compact: compact)
         }
         .background(BrandColor.canvas)
-        .mainAction(
-            systemImage: "pencil",
-            label: AppStrings.translate(appLocale, "inbox.composeAria")
-        ) {}
     }
 }
 
@@ -3061,8 +3008,8 @@ private struct BulkSelectionBar: View {
 
 // MARK: - #280 saved views
 
-/// #711: the Views menu's model and the applied-filter chips. The menu itself, and
-/// renaming, sharing, defaulting and deleting, live in the shared `ListViewsMenu`.
+/// #711: the saved views and the applied-filter chips. Picking a view, and renaming,
+/// sharing, defaulting and deleting one, live in the shared `ListShownPicker`.
 extension InboxList {
     fileprivate func viewsModel(_ controller: InboxController) -> ListViewsModel {
         let selection = controller.currentSelection
@@ -3080,7 +3027,7 @@ extension InboxList {
         return ListViewsModel(
             entries: entries,
             activeId: matching?.id,
-            canSaveCurrent: controller.isFiltered && matching == nil,
+            canSaveCurrent: controller.activeFilterCount > 0 && matching == nil,
             canShare: canShareSavedViews,
             onApply: { id in
                 if let view = views.first(where: { $0.id == id }) { controller.applyView(view) }
@@ -3207,7 +3154,7 @@ private struct SaveViewSheet: View {
                         text: $name
                     )
                 } header: {
-                    Text(AppStrings.translate(appLocale, "inbox.viewsSave"))
+                    FormHeading(AppStrings.translate(appLocale, "inbox.viewsSave"))
                 } footer: {
                     Text(AppStrings.translate(appLocale, "inbox.viewSaveDescription"))
                 }

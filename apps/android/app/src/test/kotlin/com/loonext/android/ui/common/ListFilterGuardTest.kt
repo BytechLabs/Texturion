@@ -3,12 +3,11 @@ package com.loonext.android.ui.common
 import org.junit.Test
 
 /**
- * #733: a list's Filter button and Views menu are [ListFilterButton] and
- * [ListViewsMenu]. Fails on a file outside
- * `ListFilterHeader.kt` that draws either by hand: it uses the Tune or Bookmarks
- * icon the pair is built on, or reads the label keys only they carry (the Filter
- * button's "N on" name, the Views menu's name, "Save these filters" and "Manage
- * views"). A segmented control is not this pattern.
+ * #733: a list's Filter button and its picker are [ListFilterButton] and
+ * [ListPicker]. Fails on a file outside
+ * `ListFilterHeader.kt` that draws either by hand: it uses the Tune or a Bookmarks
+ * icon, or reads the label keys only they carry (the Filter button's "N on" name,
+ * "Save these filters" and "Manage views"). A segmented control is not this pattern.
  */
 class ListFilterGuardTest {
     private val icon = "a filter or views icon"
@@ -21,7 +20,7 @@ class ListFilterGuardTest {
             regexRule(icon, Regex("""\bIcons\.\w+\.(?:Tune|Bookmarks?|FilterList|FilterAlt)\b""")),
             regexRule(
                 label,
-                Regex("""\bt\(\s*"inbox\.(?:filterActionCount|viewsMenuAria|viewsSaveCurrent|viewsManage)""""),
+                Regex("""\bt\(\s*"inbox\.(?:filterActionCount|viewsSaveCurrent|viewsManage)""""),
             ),
         ),
         roster = listOf(
@@ -30,7 +29,7 @@ class ListFilterGuardTest {
     )
 
     @Test fun `G-0 the scan walked real source`() = guard.scansRealSource()
-    @Test fun `G-1 no hand-built filter button or views menu outside the component`() = guard.noUnlistedCopies()
+    @Test fun `G-1 no hand-built filter button or list picker outside the component`() = guard.noUnlistedCopies()
     @Test fun `G-2 every named exception still matches`() = guard.rosterIsClosed()
     @Test fun `G-3 every exception gives a reason`() = guard.everyExceptionGivesAReason()
 }

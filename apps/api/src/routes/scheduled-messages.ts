@@ -74,7 +74,7 @@ import { mediaItemSchema } from "./messages";
 
 export const scheduledMessageRoutes = new Hono<AppEnv>();
 
-const scheduleSchema = z.object({
+export const scheduleSchema = z.object({
   conversation_id: z.uuid(),
   body: z.string().trim().max(SCHEDULED_BODY_MAX).default(""),
   send_at: z.iso.datetime(),
@@ -295,7 +295,7 @@ scheduledMessageRoutes.get(
  * second message, and letting the call succeed would tell somebody they had
  * changed something they had not.
  */
-const updateSchema = z.object({
+export const updateSchema = z.object({
   /** Empty only when its files say it all. */
   body: z.string().trim().max(SCHEDULED_BODY_MAX).optional(),
   send_at: z.iso.datetime().optional(),
@@ -510,7 +510,7 @@ scheduledMessageRoutes.delete(
   },
 );
 
-const restoreSchema = z.object({ canceled_at: z.iso.datetime({ offset: true }) });
+export const restoreSchema = z.object({ canceled_at: z.iso.datetime({ offset: true }) });
 
 scheduledMessageRoutes.post(
   "/scheduled-messages/:id/restore",

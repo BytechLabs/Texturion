@@ -5,7 +5,8 @@ import XCTest
 @testable import Loonext
 
 /// Answers each route with its JSON, anything else with a 404, and remembers what was sent.
-/// A route given with its query is the answer to that query alone.
+/// A route given with its query is the answer to that query alone, and one followed by `?*`
+/// and a part of a query the answer to every query that holds the part.
 actor AnsweringServer: HTTPClient {
     struct Sent: Sendable {
         let route: String
@@ -32,12 +33,18 @@ actor AnsweringServer: HTTPClient {
         let body = try request.httpBody.map { try JSONDecoder().decode(JSONValue.self, from: $0) }
         sent.append(Sent(route: "\(method) \(url.path)\(query)", body: body))
         let route = "\(method) \(url.path)"
-        let answer = url.query.flatMap { answers["\(route)?\($0)"] } ?? answers[route]
+        let answer = url.query.flatMap { answered(route, asking: $0) } ?? answers[route]
         let status = answer == nil ? 404 : statuses[route] ?? 200
         let response = try XCTUnwrap(
             HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil)
         )
         return (Data((answer ?? "{}").utf8), response)
+    }
+
+    private func answered(_ route: String, asking query: String) -> String? {
+        if let exact = answers["\(route)?\(query)"] { return exact }
+        let start = "\(route)?*"
+        return answers.first { $0.key.hasPrefix(start) && query.contains($0.key.dropFirst(start.count)) }?.value
     }
 
     func hasAnswered(_ route: String) -> Bool {
@@ -60,17 +67,23 @@ func signedInStore() -> SessionStore {
 }
 
 extension XCTestCase {
-    /// Keeps a light and a dark picture of a screen, taken once the server has answered `lastRequest`.
+    /// Keeps a light and a dark picture of a screen, taken once the server has answered `lastRequest`
+    /// and `settle` has passed.
     @MainActor
     func keepPictures<Screen: View>(
         _ name: String,
+        width: CGFloat = 390,
         height: CGFloat,
         locale: String = "en",
         answers: [String: String] = [:],
         until lastRequest: String? = nil,
+        settle: Duration = .milliseconds(400),
         @ViewBuilder screen: (AnsweringServer) -> Screen
     ) async throws {
         DesignFonts.register()
+        // Times and errors read the app's own setting, not the environment.
+        UiLocaleStore.shared.setUserLocale(locale)
+        defer { UiLocaleStore.shared.setUserLocale(nil) }
         for (theme, scheme, style) in [
             ("light", ColorScheme.light, UIUserInterfaceStyle.light),
             ("dark", ColorScheme.dark, UIUserInterfaceStyle.dark),
@@ -80,9 +93,10 @@ extension XCTestCase {
                 .appFont()
                 .tint(BrandColor.olive)
                 .environment(\.appLocale, locale)
+                .environment(\.locale, UiLocale.platformLocale(locale))
                 .environment(\.colorScheme, scheme)
 
-            let bounds = CGRect(x: 0, y: 0, width: 390, height: height)
+            let bounds = CGRect(x: 0, y: 0, width: width, height: height)
             let window = UIWindow(frame: bounds)
             window.overrideUserInterfaceStyle = style
             let host = UIHostingController(rootView: page)
@@ -101,7 +115,7 @@ extension XCTestCase {
                 }
                 XCTAssertTrue(hasLoaded, "\(name) never asked for \(lastRequest)")
             }
-            try await Task.sleep(for: .milliseconds(400))
+            try await Task.sleep(for: settle)
 
             let image = UIGraphicsImageRenderer(bounds: bounds).image { _ in
                 XCTAssertTrue(host.view.drawHierarchy(in: bounds, afterScreenUpdates: true))

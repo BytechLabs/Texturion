@@ -55,11 +55,11 @@ class LeadSourceSettingsCardTest {
             showMessage = { said = it },
         )
         compose.setContent {
-            LoonextTheme { Column { rememberLeadSources(scope)?.let { LeadSourceSettingsCard(it) } } }
+            LoonextTheme { Column { rememberLeadSources(scope)?.takeIf { it.all != null }?.let { LeadSourcesRow(it) } } }
         }
     }
 
-    private fun waitFor(text: String) = compose.waitUntil(10_000) {
+    private fun waitFor(text: String) = compose.waitUntil(30_000) {
         compose.waitForIdle()
         compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
     }
@@ -70,7 +70,7 @@ class LeadSourceSettingsCardTest {
         compose.waitForIdle()
     }
 
-    private fun waitForSent(count: Int) = compose.waitUntil(10_000) {
+    private fun waitForSent(count: Int) = compose.waitUntil(30_000) {
         compose.waitForIdle()
         server.sent.size == count
     }

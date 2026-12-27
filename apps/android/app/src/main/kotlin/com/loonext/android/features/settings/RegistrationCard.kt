@@ -1,6 +1,6 @@
 package com.loonext.android.features.settings
 
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
 import com.loonext.android.core.model.allows
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.core.time.parseServerTime
@@ -8,10 +8,8 @@ import com.loonext.android.ui.common.InlineError
 import com.loonext.android.ui.common.ConfirmDialog
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.WarningAmber
@@ -27,6 +25,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.AppStrings
@@ -37,63 +39,98 @@ import com.loonext.android.core.model.RejectionDomain
 import com.loonext.android.core.model.readRejection
 import com.loonext.android.ui.common.ItemRow
 import com.loonext.android.ui.common.SecondaryButton
-import com.loonext.android.ui.common.spokenAs
+import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.timedText
 import com.loonext.android.ui.common.userMessage
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import java.time.ZoneId
 
-/**
- * Settings' card for US texting: turning it on in Canada, then the registration itself.
- */
+private const val REGISTRATION_ANCHOR = "us-registration"
+
+/** The registration while carriers have yet to approve it. One line while only their answer is missing. */
 @Composable
-fun RegistrationBlock(
+internal fun RegistrationCard(
     scope: SettingsScope,
     company: CompanyView,
     registration: RegistrationDetailPair,
-    /**
-     * #525 — is this workspace's plan paused, as GET /v1/billing/pause reports
-     * it? Only [EnableUsCard] reads it, and only to change what it SAYS.
-     *
-     * REQUIRED RATHER THAN DEFAULTED, unlike the optional callbacks elsewhere on
-     * this screen. A default of [PauseRead.Unasked] would be honest — it claims
-     * nothing — but it would also let a new caller draw a $29 button on a paused
-     * workspace without ever having thought about the pause, which is the exact
-     * defect this parameter exists to close. One call site; make it decide.
-     */
-    pause: PauseRead,
     onChanged: () -> Unit,
 ) {
-    // CA without US texting has nothing to register yet — but turning it on is
-    // an owner decision we can take right here, the way the web does.
-    if (company.country == "CA" && !company.us_texting_enabled) {
-        EnableUsCard(scope, company, pause, onChanged)
+    if (isInReview(scope, company, registration)) {
+        RowsCard({ RegistrationLine(inReviewLine(registration)) })
         return
     }
-    val isUnfinished = isRegistrationUnfinished(company, registration)
     SettingsCard(
-        title = t("settingsMore.textingRegistration"),
-        description = t("settingsMore.textingRegistrationDesc").takeIf { isUnfinished && !registration.isStopped },
-        anchor = "us-registration",
-    ) {
-        if (isUnfinished) {
-            RegistrationSteps(scope, company, registration, onChanged)
-        } else {
-            val approvedAt = parseServerTime(registration.campaign?.approved_at)
-            ReadOnlyLine(
-                if (approvedAt == null) {
-                    t("settingsMore.regLive")
-                } else {
-                    val day = approvedAt.atZone(ZoneId.systemDefault()).toLocalDate()
-                    t(
-                        "settingsMore.regApprovedOn",
-                        "date" to TimestampFormat.shortDate(day, LocalAppLocale.current, includeYear = true),
-                    )
-                },
-            )
-        }
-    }
+        title = t("settingsMore.regSectionTitle"),
+        description = t("settingsMore.textingRegistrationDesc").takeIf { showsRegistrationIntro(scope, company, registration) },
+        anchor = REGISTRATION_ANCHOR,
+    ) { RegistrationSteps(scope, company, registration, onChanged) }
 }
+
+/** The registration once there is nothing left to do about it: one line (D211). */
+@Composable
+internal fun ApprovedRegistrationRow(registration: RegistrationDetailPair) {
+    val approvedAt = parseServerTime(registration.campaign?.approved_at)
+    val line = if (approvedAt == null) {
+        t("settingsMore.regLive")
+    } else {
+        val day = approvedAt.atZone(ZoneId.systemDefault()).toLocalDate()
+        t(
+            "settingsMore.regApprovedOn",
+            "date" to TimestampFormat.shortDate(day, LocalAppLocale.current, includeYear = true),
+        )
+    }
+    RegistrationLine(line)
+}
+
+@Composable
+private fun RegistrationLine(line: String) = SettingsRowAnchor(REGISTRATION_ANCHOR) {
+    ItemRow(t("settingsMore.regSectionTitle"), detail = plain(line))
+}
+
+/** Since when, and how long carriers usually take. */
+@Composable
+private fun inReviewLine(registration: RegistrationDetailPair): String {
+    val sentAt = parseServerTime(registration.brand?.submitted_at) ?: return t("settingsMore.regInReview")
+    val day = sentAt.atZone(ZoneId.systemDefault()).toLocalDate()
+    return t("settingsMore.regInReviewSince", "date" to TimestampFormat.shortDate(day, LocalAppLocale.current))
+}
+
+/**
+ * Whether a sole proprietor still has to enter the code carriers texted them. It is all the
+ * registration waits for then, so it is all there is to see.
+ */
+internal fun isWaitingForCode(scope: SettingsScope, registration: RegistrationDetailPair): Boolean {
+    val brand = registration.brand ?: return false
+    return SettingsRoleGate.canManageNumbers(scope.role) && brand.sole_proprietor &&
+        (brand.status == RegistrationStatus.SUBMITTED || brand.status == RegistrationStatus.PENDING)
+}
+
+private val SENT = setOf(RegistrationStatus.SUBMITTED, RegistrationStatus.PENDING)
+
+/**
+ * Whether everything is sent and only the carriers' answer is missing. The texts stay a draft
+ * until the business is approved, and then the server sends them by itself.
+ */
+internal fun isInReview(scope: SettingsScope, company: CompanyView, registration: RegistrationDetailPair): Boolean {
+    val brand = registration.brand ?: return false
+    val campaign = registration.campaign ?: return false
+    return !isWaitingForCode(scope, registration) &&
+        brand.status in SENT + RegistrationStatus.APPROVED &&
+        campaign.status in SENT + RegistrationStatus.DRAFT &&
+        campaign.deactivated_at == null &&
+        company.registration?.completion_step == null
+}
+
+/** Why there is a registration at all, for somebody who still has something to send. */
+internal fun showsRegistrationIntro(
+    scope: SettingsScope,
+    company: CompanyView,
+    registration: RegistrationDetailPair,
+): Boolean = !registration.isStopped && !isWaitingForCode(scope, registration) &&
+    !isInReview(scope, company, registration)
 
 /** Where the registration stands, and whatever it needs from the business next. */
 @Composable
@@ -105,6 +142,14 @@ internal fun RegistrationSteps(
     /** Shows the form straight away, instead of a button that opens it. */
     startsOpen: Boolean = false,
 ) {
+    if (isWaitingForCode(scope, registration)) {
+        CodeForm(scope, phone = (registration.brand?.data?.get("mobilePhone") as? JsonPrimitive)?.contentOrNull, onChanged)
+        return
+    }
+    if (isInReview(scope, company, registration)) {
+        Text(inReviewLine(registration), style = MaterialTheme.typography.bodyMedium)
+        return
+    }
     val (brand, campaign) = registration
     val canManage = SettingsRoleGate.canManageNumbers(scope.role)
     var submitting by remember { mutableStateOf(false) }
@@ -116,14 +161,8 @@ internal fun RegistrationSteps(
 
     val wasSent = listOfNotNull(brand, campaign).any { it.status != RegistrationStatus.DRAFT }
     if (wasSent) {
-        RegistrationRow(t("settingsMore.businessIdentity"), brand, draftLine = t("settingsMore.regDraftLine"))
-        // The server sends the texts by itself once the business is approved.
-        val textsWait = brand?.status == RegistrationStatus.SUBMITTED || brand?.status == RegistrationStatus.PENDING
-        RegistrationRow(
-            t("settingsMore.messagingCampaign"),
-            campaign,
-            draftLine = t(if (textsWait) "settingsMore.regWaitsForBusiness" else "settingsMore.regDraftLine"),
-        )
+        RegistrationRow(t("settingsMore.businessIdentity"), brand)
+        RegistrationRow(t("settingsMore.messagingCampaign"), campaign)
     }
 
     val rejected = listOfNotNull(brand, campaign)
@@ -148,17 +187,6 @@ internal fun RegistrationSteps(
         }
     } else if (campaign?.deactivated_at != null) {
         ReadOnlyLine(t("settingsMore.regDeactivated"), Modifier.padding(top = 8.dp))
-    }
-
-    // Sole-proprietor brands verify ownership with an SMS PIN to the
-    // registered mobile — the one in-app unblock the registry needs.
-    if (canManage && brand != null && brand.sole_proprietor &&
-        brand.status != RegistrationStatus.APPROVED &&
-        brand.status != RegistrationStatus.DRAFT &&
-        brand.status != RegistrationStatus.REJECTED
-    ) {
-        Spacer(Modifier.height(10.dp))
-        SolePropOtpRow(scope, onChanged)
     }
 
     if (canManage && (registrationEditable(brand) || registrationEditable(campaign))) {
@@ -229,7 +257,7 @@ internal fun RegistrationSteps(
  * card on the next screen uses.
  */
 @Composable
-private fun EnableUsCard(
+internal fun EnableUsCard(
     scope: SettingsScope,
     company: CompanyView,
     pause: PauseRead,
@@ -434,7 +462,7 @@ fun enableUsCopy(fee: String, paused: Boolean, locale: String? = null): EnableUs
 }
 
 @Composable
-private fun RegistrationRow(label: String, detail: RegistrationDetail?, draftLine: String) {
+private fun RegistrationRow(label: String, detail: RegistrationDetail?) {
     // The status word and the "how long ago" clause are separate keys: the
     // clause is optional on every branch, and a language that puts its time
     // expression somewhere else can move it without rewriting the status words.
@@ -448,7 +476,7 @@ private fun RegistrationRow(label: String, detail: RegistrationDetail?, draftLin
             RegistrationStatus.SUSPENDED -> t("settingsMore.regSuspended")
             RegistrationStatus.SUBMITTED, RegistrationStatus.PENDING ->
                 t("settingsMore.regInReview") + ago("settingsMore.submittedSuffix", detail.submitted_at)
-            else -> draftLine
+            else -> t("settingsMore.regDraftLine")
         }
     }
     val isStopped = detail?.status == RegistrationStatus.SUSPENDED
@@ -459,84 +487,75 @@ private fun RegistrationRow(label: String, detail: RegistrationDetail?, draftLin
     )
 }
 
+/** The code that proves the mobile number is theirs. */
 @Composable
-private fun SolePropOtpRow(scope: SettingsScope, onChanged: () -> Unit) {
+private fun CodeForm(scope: SettingsScope, phone: String?, onChanged: () -> Unit) {
     var code by remember { mutableStateOf("") }
-    var verifying by remember { mutableStateOf(false) }
-    var resending by remember { mutableStateOf(false) }
+    var isVerifying by remember { mutableStateOf(false) }
+    var isResending by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val coroutines = rememberCoroutineScope()
     val locale = LocalAppLocale.current
+    val isBusy = isVerifying || isResending
+    val lead = if (phone.isNullOrBlank()) {
+        t("settingsMore.regOtpCodeInvalid")
+    } else {
+        t("settingsMore.regOtpLead", "phone" to formatPhone(phone).replace(" ", "\u00a0"))
+    }
 
-    Text(
-        t("settingsMore.solePropPin"),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    fun send(setBusy: (Boolean) -> Unit, doneKey: String, ask: suspend () -> Unit) {
+        setBusy(true)
+        error = null
+        coroutines.launch {
+            try {
+                ask()
+                scope.showMessage(AppStrings.translate(locale, doneKey))
+            } catch (cause: CancellationException) {
+                throw cause
+            } catch (cause: Exception) {
+                error = cause.userMessage(locale)
+            } finally {
+                setBusy(false)
+            }
+        }
+    }
+
+    Text(lead, style = MaterialTheme.typography.bodyMedium)
     Row(
-        modifier = Modifier.padding(top = 6.dp),
+        modifier = Modifier.padding(top = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         OutlinedTextField(
             value = code,
-            onValueChange = { next ->
-                if (next.length <= 6 && next.all(Char::isDigit)) code = next
+            onValueChange = { next -> if (next.length <= 6 && next.all(Char::isDigit)) code = next },
+            modifier = Modifier.weight(1f).semantics {
+                contentDescription = lead
+                contentType = ContentType.SmsOtpCode
             },
-            modifier = Modifier.weight(1f),
             singleLine = true,
-            enabled = !verifying && !resending,
-            label = { Text(t("settingsMore.sixDigitPin")) },
+            enabled = !isBusy,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         )
-        Spacer(Modifier.width(8.dp))
         Button(
             onClick = {
-                verifying = true
-                error = null
-                coroutines.launch {
-                    try {
-                        scope.repo.verifyRegistrationOtp(scope.companyId, code)
-                        scope.showMessage(
-                            AppStrings.translate(locale, "settingsMore.otpVerified"),
-                        )
-                        onChanged()
-                    } catch (cause: Exception) {
-                        error = cause.userMessage(locale)
-                    } finally {
-                        verifying = false
-                    }
+                send({ isVerifying = it }, "settingsMore.otpVerified") {
+                    scope.repo.verifyRegistrationOtp(scope.companyId, code)
+                    onChanged()
                 }
             },
-            enabled = !verifying && !resending && code.length == 6,
-        ) {
-            Text(
-                if (verifying) t("settingsMore.checking") else t("settingsMore.verify"),
-            )
-        }
-    }
-    SecondaryButton(
-        onClick = {
-            resending = true
-            error = null
-            coroutines.launch {
-                try {
-                    scope.repo.resendRegistrationOtp(scope.companyId)
-                    scope.showMessage(
-                        AppStrings.translate(locale, "settingsMore.newPinSent"),
-                    )
-                } catch (cause: Exception) {
-                    error = cause.userMessage(locale)
-                } finally {
-                    resending = false
-                }
-            }
-        },
-        enabled = !verifying && !resending,
-        modifier = Modifier.padding(top = 6.dp),
-    ) {
-        Text(
-            if (resending) t("settingsMore.sending") else t("settingsMore.resendPin"),
-        )
+            enabled = !isBusy && code.length == 6,
+        ) { Text(t(if (isVerifying) "settingsMore.checking" else "settingsMore.verify")) }
     }
     InlineError(error)
+    SecondaryButton(
+        onClick = {
+            send({ isResending = it }, "settingsMore.regOtpResent") {
+                scope.repo.resendRegistrationOtp(scope.companyId)
+            }
+        },
+        enabled = !isBusy,
+        compact = true,
+        modifier = Modifier.padding(top = 4.dp),
+    ) { Text(t(if (isResending) "settingsMore.sending" else "settingsMore.regOtpResend")) }
 }

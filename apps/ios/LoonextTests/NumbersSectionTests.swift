@@ -223,6 +223,15 @@ final class NumbersSectionTests: XCTestCase {
     func testTheScreenInBothThemes() async throws {
         try await picture("numbers one", numbers: [number("+14155550100")], height: 900)
         try await picture(
+            "numbers in review",
+            numbers: [number("+14155550100")],
+            registration: #"""
+            {"brand":{"kind":"brand","status":"submitted","submitted_at":"2026-12-24T17:00:00Z"},
+            "campaign":{"kind":"campaign","status":"draft","allowed_actions":["edit","submit"]}}
+            """#,
+            height: 900
+        )
+        try await picture(
             "numbers on their way",
             numbers: [number("+14155550100")],
             ports: """
@@ -247,7 +256,8 @@ final class NumbersSectionTests: XCTestCase {
     }
 
     private func picture(
-        _ name: String, numbers: [String], ports: String = "", landlines: String = "", height: CGFloat
+        _ name: String, numbers: [String], ports: String = "", landlines: String = "",
+        registration: String? = nil, height: CGFloat
     ) async throws {
         func page(_ rows: String) -> String { "{\"data\":[\(rows)],\"next_cursor\":null}" }
         let company: CompanyView = try decode(
@@ -267,8 +277,8 @@ final class NumbersSectionTests: XCTestCase {
                 "GET /v1/numbers": page(numbers.joined(separator: ",")),
                 "GET /v1/port-requests": page(ports),
                 "GET /v1/text-enablements": page(landlines),
-                "GET /v1/registration":
-                    "{\"brand\":{\"kind\":\"brand\",\(approved),\"campaign\":{\"kind\":\"campaign\",\(approved)}",
+                "GET /v1/registration": registration
+                    ?? "{\"brand\":{\"kind\":\"brand\",\(approved),\"campaign\":{\"kind\":\"campaign\",\(approved)}",
                 "GET /v1/lead-sources": page(""),
             ],
             until: "GET /v1/lead-sources"

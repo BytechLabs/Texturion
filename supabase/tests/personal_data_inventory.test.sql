@@ -155,7 +155,7 @@ declare
     'calendar_connections', 'oauth_states', 'calendar_grant_revocations',
     -- §5 operational data with an identifier attached
     'prepayments', 'referrals',
-    'email_events', 'email_suppressions', 'email_ledger', 'public_link_access',
+    'email_events', 'email_suppressions', 'email_ledger', 'email_sends', 'public_link_access',
     'public_links', 'webhook_events',
     -- #243: the outbound half. `webhook_deliveries` is `webhook_events` facing
     -- the other way and carries the same content, so it is classified beside it
@@ -172,15 +172,15 @@ declare
     'data_exports', 'usage_events', 'usage_alerts', 'egress_events',
     'company_ai_usage', 'call_records', 'provider_costs', 'billing_disputes',
     -- §6 no personal data
-    'app_release_policy', 'company_modules', 'conversation_reads',
+    'alert_email_days', 'app_release_policy', 'company_modules', 'conversation_reads',
     'conversation_tags', 'feature_flags', 'feature_flag_overrides',
     'grace_notices', 'high_priority_push_budget', 'high_priority_push_days',
-    'inbound_notification_days', 'message_mentions',
+    'inbound_notification_days', 'live_updates_taken', 'message_mentions',
     'outbound_call_authorizations', 'outbound_dial_leases', 'realtime_topic_seq',
     -- #537: a workspace id, a user id, a step, and a HASH of the emailed code.
     -- A credential rather than personal data, and dead within ten minutes.
     'ownership_confirmations', 'ownership_transfers',
-    'retention_notices',
+    'retention_notices', 'stored_files_month', 'stored_files_total',
     -- #475: a template id, a count and a timestamp. Deliberately carries no
     -- contact and no conversation — "which reply did you send this person"
     -- is a per-contact fact and no feature in scope needs it, so the table

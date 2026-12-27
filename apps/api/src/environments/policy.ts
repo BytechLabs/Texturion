@@ -96,10 +96,21 @@ export function deployPostureRefusals(env: Env): string[] {
     if (isRigOrLoopbackHost(env.SUPABASE_URL)) {
       refusals.push("SUPABASE_URL is a rig or loopback database");
     }
+    const { origin, protocol } = new URL(env.SUPABASE_URL);
+    if (origin !== env.API_ORIGIN && !(protocol === "https:" && hostIsOrUnder(origin, "supabase.co"))) {
+      refusals.push("SUPABASE_URL is neither this server nor a Supabase project");
+    }
+    // The links to files are signed with it.
+    if (env.SUPABASE_SECRET_KEY.length < 24) {
+      refusals.push("SUPABASE_SECRET_KEY is too short to be a secret");
+    }
     // Every error report and event goes through this key, and PostHog's alerts
     // cannot tell a quiet Worker from one that sends nothing.
     if (env.POSTHOG_API_KEY === undefined) {
       refusals.push("POSTHOG_API_KEY is unset, so production would report nothing");
+    }
+    if (env.AUTH_DB !== undefined && env.TURNSTILE_SECRET_KEY === undefined) {
+      refusals.push("TURNSTILE_SECRET_KEY is unset, so anything could sign in or sign up by itself");
     }
   }
 
@@ -127,6 +138,10 @@ export function deployPostureRefusals(env: Env): string[] {
       hostIsOrUnder(env.RESEND_API_BASE, "resend.com")
     ) {
       refusals.push("RESEND_API_BASE must point at the guard, not at Resend");
+    }
+    // Amazon has no guard in front of it, so the rig can't send through it.
+    if (env.SES_ACCESS_KEY_ID !== undefined) {
+      refusals.push("SES_ACCESS_KEY_ID is set, and the rig's email goes through the guard");
     }
     for (const name of ["FCM_API_BASE", "FCM_OAUTH_TOKEN_URL"] as const) {
       const value = env[name];
@@ -158,6 +173,15 @@ export function servesRigRoutes(env: Env): boolean {
 
 /** Receipt lookups run only against the production account's message IDs. */
 export function allowsCarrierReceiptLookup(env: Env): boolean {
+  return deployEnv(env) === "production";
+}
+
+/**
+ * Production answers a public API request only when it can count it. The
+ * counter is a binding from wrangler.jsonc, so a laptop and the test suite run
+ * without one.
+ */
+export function requiresRequestCounters(env: Env): boolean {
   return deployEnv(env) === "production";
 }
 
@@ -281,6 +305,10 @@ export function telnyxRequestRefusal(env: Env, request: { path: string }): strin
   if (deployEnv(env) !== "rig") return null;
   if (/^\/v2\/messages\/[^/?]+(?:\?|$)/.test(request.path)) {
     return "rig mode refuses a Telnyx message receipt lookup";
+  }
+  // Lou's model is paid for by the token and the guard has no policy for it.
+  if (/^\/v2\/ai(?:\/|$)/.test(request.path)) {
+    return "rig mode refuses a Telnyx model request";
   }
   return ACCOUNT_WIDE_TELNYX_PATH.test(request.path)
     ? "rig mode refuses a Telnyx endpoint that acts on the whole account"

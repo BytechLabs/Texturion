@@ -11,12 +11,13 @@ const sharedLabels = new Set([
   "Loonext", "Bytech Labs", "Loonext Pro", "Loonext Starter", "Pro", "Starter",
   "Loonext vs Heymarket", "Loonext vs Quo", "Heymarket Standard", "Quo", "Quo Starter",
   "Canada", "CA, Canada", ", Canada", "Contacts", "HVAC", "Salons",
+  "Notes", "Questions", "(437) Ontario", "Alex B", "Nadia Osei", "Ray Delgado",
   "Alicia G", "Bri L", "Dale K", "Dan R", "Diane Alvarez", "Greg P", "Jordan P",
   "Karen H", "Karen M", "Karen Mullins", "Marcus O", "Marcus T", "Morgan W", "Nadia K",
   "Nguyen family", "Priya R", "Rivera, D.", "The Hendersons", "Theo B",
-  "Firebase Cloud Messaging", "STOP", "us-east-1", "{first_name}",
+  "Firebase Cloud Messaging", "STOP", "us-east-2", "{first_name}",
   "Province", "Alberta", "Saskatchewan", "Manitoba", "Ontario", "PRDKMO",
-  "Telnyx", "Stripe", "Supabase", "Resend", "GoogleFirebase Cloud Messaging", "PostHog",
+  "Telnyx", "Stripe", "Supabase", "Amazon Web Services", "Resend", "GoogleFirebase Cloud Messaging", "PostHog",
   "Authorization: Bearer lnx_…", "Loonext-Signature: t=…,v1=…", "Loonext-Api-Version",
 ]);
 const visibleLabels = "h1,h2,h3,h4,h5,p,li,a,button,label,summary,span,dt,dd,th,td,figcaption,blockquote";

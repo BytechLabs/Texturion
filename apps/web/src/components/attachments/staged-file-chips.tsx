@@ -2,7 +2,6 @@
 
 import { Paperclip, X } from "lucide-react";
 
-import { formatBytes } from "@/components/thread/gallery-grouping";
 import { useT } from "@/i18n/provider";
 import { cn } from "@/lib/utils";
 
@@ -42,7 +41,6 @@ export function StagedFileChips({
     <div className={cn("flex flex-wrap gap-1.5", className)}>
       {files.map(({ id, file }) => {
         const name = file.name || t("thread.stagedFileFallbackName");
-        const size = formatBytes(file.size);
         return (
           <span
             key={id}
@@ -64,11 +62,6 @@ export function StagedFileChips({
               </button>
             ) : (
               <span className="max-w-40 truncate">{name}</span>
-            )}
-            {size && (
-              <span className="shrink-0 tabular-nums text-app-amber-ink/70">
-                {size}
-              </span>
             )}
             <button
               type="button"

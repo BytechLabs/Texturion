@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import androidx.activity.ComponentDialog
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -62,6 +63,7 @@ import com.loonext.android.features.settings.CallingSection
 import com.loonext.android.features.settings.DevicesSection
 import com.loonext.android.features.settings.HelpSection
 import com.loonext.android.features.settings.HoursSection
+import com.loonext.android.features.settings.NumbersSection
 import com.loonext.android.features.settings.OnCallCard
 import com.loonext.android.features.settings.RegistrationDetail
 import com.loonext.android.features.settings.RegistrationDetailPair
@@ -75,8 +77,10 @@ import com.loonext.android.features.settings.SettingsScope
 import com.loonext.android.features.settings.UsageSection
 import com.loonext.android.features.settings.TeamSection
 import com.loonext.android.features.settings.TeamNotificationsCard
+import com.loonext.android.features.settings.TemplatesSection
 import com.loonext.android.features.settings.WHATS_NEW_ENTRIES
 import com.loonext.android.features.settings.WhatsNewSection
+import com.loonext.android.features.settings.WorkspaceSection
 import kotlinx.serialization.json.JsonPrimitive
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -144,7 +148,8 @@ import com.loonext.android.features.tasks.NewTaskSource
 import com.loonext.android.features.tasks.NewTaskStart
 import com.loonext.android.features.tasks.Planner
 import com.loonext.android.features.tasks.TaskDetailScreen
-import com.loonext.android.features.tasks.TaskFilterBar
+import com.loonext.android.features.tasks.TaskFilterMenu
+import com.loonext.android.features.tasks.TaskOwnerPicker
 import com.loonext.android.features.tasks.TaskFilterItems
 import com.loonext.android.features.tasks.TaskListFilters
 import com.loonext.android.features.tasks.TaskMutations
@@ -176,8 +181,6 @@ import org.robolectric.annotation.GraphicsMode
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import com.loonext.android.core.i18n.LocalAppLocale
-import com.loonext.android.core.model.Message
-import com.loonext.android.core.model.MessageDirection
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.longClick
@@ -185,8 +188,16 @@ import androidx.compose.ui.test.performScrollToNode
 import com.loonext.android.core.contacts.ContactImportKind
 import com.loonext.android.core.contacts.ImportColumns
 import com.loonext.android.core.contacts.VCardProperties
+import com.loonext.android.core.model.ContactAddress
+import com.loonext.android.core.model.ContactPhone
 import com.loonext.android.core.model.ContactTag
+import com.loonext.android.features.shell.ShellContent
+import com.loonext.android.features.shell.ShellTab
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Edit
 import com.loonext.android.core.model.ImportResult
+import com.loonext.android.core.model.Message
+import com.loonext.android.core.model.MessageDirection
 import com.loonext.android.core.model.NotificationItem
 import com.loonext.android.core.model.NotificationType
 import com.loonext.android.features.contacts.ImportColumnsSheet
@@ -196,6 +207,7 @@ import com.loonext.android.features.contacts.ImportReportSheet
 import com.loonext.android.features.notifications.NotificationsScreen
 import com.loonext.android.features.shell.LouTab
 import com.loonext.android.core.model.MessageLocale
+import com.loonext.android.core.model.PhoneNumberSummary
 import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
 import java.util.concurrent.TimeUnit
@@ -233,13 +245,16 @@ class IssueEvidenceScreenshotTest {
     private var membersJson = MEMBERS_JSON
     private var callsJson = CALLS_JSON
     private var openTasksJson = "[]"
+    private var customerTasksJson = "[]"
+    private var customerDoneJson = "[]"
+    private var conversationsJson = CONVERSATIONS_JSON
     private var tasksDelaySeconds = 0L
 
     /** Bodies for the paths a test adds, over the ones below. */
-    private val extraJson = mutableMapOf<String, String>()
+    private val extraJson = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     /** The same for a write the server turns down. */
-    private val refusals = mutableMapOf<String, String>()
+    private val refusals = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     @Before
     fun setUp() {
@@ -257,13 +272,18 @@ class IssueEvidenceScreenshotTest {
                     path == "/v1/members" -> MockResponse(body = membersJson)
                     path == "/v1/tags" -> MockResponse(body = TAGS_JSON)
                     path == "/v1/tasks" -> {
-                        val rows = if (request.url.queryParameter("status") == "done") doneTasksJson() else openTasksJson
+                        val isDone = request.url.queryParameter("status") == "done"
+                        val rows = when {
+                            request.url.queryParameter("contact_id") != null -> if (isDone) customerDoneJson else customerTasksJson
+                            isDone -> doneTasksJson()
+                            else -> openTasksJson
+                        }
                         MockResponse.Builder().body("""{"data":$rows,"next_cursor":null}""")
                             .headersDelay(tasksDelaySeconds, TimeUnit.SECONDS).build()
                     }
                     path == "/v1/calls" -> MockResponse(body = callsJson)
-                    path == "/v1/conversations" -> MockResponse(body = CONVERSATIONS_JSON)
-                    path == "/v1/contacts/p1/linked-tasks" -> MockResponse(body = LINKED_TASKS_JSON)
+                    path == "/v1/conversations" ->
+                        MockResponse(body = if (request.url.queryParameter("pinned") == "only") EMPTY_PAGE_JSON else conversationsJson)
                     path == "/v1/invites" -> MockResponse(body = INVITES_JSON)
                     path == "/v1/company/ownership" -> MockResponse(body = OWNERSHIP_JSON)
                     path == "/v1/voicemail-greetings" -> MockResponse(body = """{"data":[],"next_cursor":null}""")
@@ -306,6 +326,103 @@ class IssueEvidenceScreenshotTest {
 
     @Test fun `inbox light`() = shoot("inbox", dark = false) { inbox() }
     @Test fun `inbox dark`() = shoot("inbox", dark = true) { inbox() }
+
+    @Test fun `inbox-page light`() = inboxPage("inbox-page", dark = false)
+    @Test fun `inbox-page dark`() = inboxPage("inbox-page", dark = true)
+    @Test @Config(qualifiers = "fr-rCA-w360dp-h800dp-xhdpi")
+    fun `inbox-page in French`() =
+        inboxPage("inbox-page-fr", dark = false, widthDp = 360, heightDp = 800, locale = MessageLocale.FR_CA)
+    @Test fun `inbox-views light`() = inboxPage("inbox-views", dark = false) { openInboxPicker() }
+
+    @Test fun `inbox-view-on light`() = inboxPage("inbox-view-on", dark = false) {
+        openInboxPicker()
+        compose.onNodeWithText("Needs a reply").performClick()
+    }
+    @Test fun `inbox-manage-views light`() = inboxPage("inbox-manage-views", dark = false) {
+        openInboxPicker()
+        compose.onNodeWithText("Manage views").performClick()
+        waitForText("Shared")
+    }
+
+    @Test fun `inbox-menu light`() = inboxPage("inbox-menu", dark = false) {
+        compose.onNodeWithContentDescription("Display options", substring = true).performClick()
+        waitForText("Copy number")
+    }
+    @Test fun `inbox-numbers light`() = inboxPage("inbox-numbers", dark = false, numbers = twoNumbers())
+    @Test @Config(qualifiers = "fr-rCA-w360dp-h800dp-xhdpi")
+    fun `inbox-numbers in French`() =
+        inboxPage("inbox-numbers-fr", dark = true, widthDp = 360, heightDp = 800, locale = MessageLocale.FR_CA, numbers = twoNumbers())
+
+    private fun twoNumbers() = previewNumbers().map { it.copy(label = "Service") } +
+        previewNumbers().map { it.copy(id = "num_2", number_e164 = "+14155550188", label = "Sales") }
+
+    /** The saved views arrive after the list, so a slow machine can open the menu before them. */
+    private fun openInboxPicker() {
+        compose.onNodeWithContentDescription("Inbox: Open").performClick()
+        waitForText("Needs a reply")
+    }
+
+    private fun inboxPage(
+        name: String,
+        dark: Boolean,
+        widthDp: Int = 390,
+        heightDp: Int = 844,
+        locale: String = MessageLocale.EN,
+        numbers: List<PhoneNumberSummary> = previewNumbers(),
+        afterShow: () -> Unit = {},
+    ) {
+        membersJson = TEAM_MEMBERS_JSON
+        conversationsJson = Json.encodeToString(Page(inboxRows(), null))
+        extraJson["/v1/scheduled-messages"] = """{"scheduled_messages":[{"id":"sm1","conversation_id":"c1","body":"See you at 9",
+            "send_at":"2099-01-05T17:00:00Z","clock_timezone":"America/Los_Angeles","status":"pending"}]}"""
+        extraJson["/v1/saved-views"] = """{"data":[
+            {"id":"v1","surface":"conversations","name":"Needs a reply","filters":{"status":"open","awaiting":"only"}},
+            {"id":"v2","surface":"conversations","name":"Estimates","shared":true,"filters":{"tag_id":"11111111-1111-4111-8111-111111111111"}}]}"""
+        extraJson["/v1/saved-views/counts"] = """{"counts":{"v1":4,"v2":11}}"""
+        shoot(name, dark, heightDp = heightDp, widthDp = widthDp, settle = true, afterShow = {
+            waitForText("Sam Ortiz")
+            afterShow()
+        }) {
+            CompositionLocalProvider(LocalAppLocale provides locale) {
+                Box(Modifier.fillMaxSize()) {
+                    var tab by remember { mutableStateOf(ShellTab.Inbox) }
+                    ShellContent(
+                        tab, graph, previewMe().copy(company = previewCompany().copy(numbers = numbers)), "co_1", Modifier.fillMaxSize(),
+                        onOpenThread = { _, _, _ -> }, onOpenTask = {}, onOpenContact = {}, onOpenNotifications = {},
+                        onComposeNew = {}, onComposeTo = {}, onOpenContacts = {}, onOpenSettings = {}, onOpenLeadSources = {},
+                        onOpenCalls = {}, onOpenUnanswered = {}, inboxDestination = null, onInboxDestinationConsumed = {},
+                        onViewedConversationChanged = {}, selectedLine = numbers.first(),
+                        onSelectConversationsTab = { tab = it },
+                        onSwitchWorkspace = {}, tasksFor = null, onOpenTasks = {}, onTasksShown = {},
+                    )
+                    MainActionButton(
+                        Icons.Outlined.Edit, "New text", onClick = {},
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 24.dp),
+                    )
+                }
+            }
+        }
+    }
+
+    private fun inboxRows(): List<ConversationListItem> {
+        val now = ZonedDateTime.now()
+        fun row(id: String, name: String?, snippet: String, hoursAgo: Long, unread: Boolean = false, by: String? = null) =
+            conversation(id, name, unread, snippet, phone = "+1415555010$id".take(12)).copy(
+                last_message_at = now.minusHours(hoursAgo).toInstant().toString(),
+                assigned_user_id = by,
+                tags = if (id == "2" || id == "5") listOf(Tag(id = "t1", name = "Estimate")) else emptyList(),
+            )
+        return listOf(
+            row("1", "Dana Whitcomb", "Can you come by Tuesday morning?", 0, unread = true),
+            row("2", "Sam Ortiz", "The faucet is leaking again.", 1, unread = true, by = "usr_1"),
+            row("3", "Priya Raman", "Sounds good, see you then.", 3, by = "usr_2"),
+            row("4", null, "Do you do gutters?", 5, unread = true),
+            row("5", "Birch Lane Property Group", "The quote looks fine. When could you start on the third floor?", 26, by = "usr_1"),
+            row("6", "Marcus Bell", "Thanks, the tap works now.", 50),
+            row("7", "Lena Fischer", "Photo", 74),
+            row("8", "Tom Alvarado", "Is Friday still on?", 98, by = "usr_3"),
+        )
+    }
 
     @Composable
     private fun inbox() = InboxAuditBody(
@@ -922,76 +1039,156 @@ class IssueEvidenceScreenshotTest {
 
     // --- 8. contact --------------------------------------------------------------------
 
-    @Test @Config(qualifiers = "w390dp-h1800dp-xhdpi")
-    fun `contact light`() = shoot("contact", dark = false, heightDp = 1800, settle = true) { contactDetail() }
+    @Test @Config(qualifiers = "w390dp-h2000dp-xhdpi")
+    fun `contact light`() = contact("contact", dark = false)
 
-    @Test @Config(qualifiers = "w390dp-h1800dp-xhdpi")
-    fun `contact dark`() = shoot("contact", dark = true, heightDp = 1800, settle = true) { contactDetail() }
+    @Test @Config(qualifiers = "w390dp-h2000dp-xhdpi")
+    fun `contact dark`() = contact("contact", dark = true)
 
-    @Composable
-    private fun contactDetail() {
-        graph.storeCache.flowOf<Contact>(CacheKeys.contact("co_1", "p1")).value = CONTACT
-        ContactDetailScreen(
-            graph = graph,
-            mutations = ContactMutations(graph.api, server.url("/").toString().trimEnd('/')),
-            companyId = "co_1",
-            contactId = "p1",
-            onBack = {},
-            onOpenConversation = {},
-            onComposeNew = {},
-            canDelete = true,
-        )
+    @Test @Config(qualifiers = "fr-rCA-w360dp-h2000dp-xhdpi")
+    fun `contact in French`() = contact("contact-fr", dark = false, widthDp = 360, locale = MessageLocale.FR_CA)
+
+    @Test fun `contact with nothing filled in`() = contact(
+        "contact-empty",
+        dark = false,
+        heightDp = 844,
+        contact = Contact(
+            id = "p1", phone_e164 = "+14155550134", created_at = "2026-06-02T12:00:00Z", updated_at = "2026-06-02T12:00:00Z",
+        ),
+        hasHistory = false,
+    )
+
+    @Test fun `contact opted out and blocked`() {
+        extraJson["/v1/blocked-senders"] = """{"data":[{"id":"b1","phone_e164":"+14155550134"}],"next_cursor":null}"""
+        contact("contact-stopped", dark = false, heightDp = 844, contact = fullContact().copy(opted_out = true, opt_out_source = "manual"))
     }
 
-    // --- 8b. contact-long (#740) -------------------------------------------------------------
-    // The same contact with a long history, on the Activity tab, one pane per shot.
+    @Test fun `contact stopped by their own text`() =
+        contact("contact-stopped-stop", dark = false, heightDp = 844, contact = fullContact().copy(opted_out = true, opt_out_source = "stop_keyword"))
 
-    @Test @Config(qualifiers = "w390dp-h1400dp-xhdpi")
-    fun `contact-long light`() =
-        shoot("contact-long", dark = false, heightDp = 1400, settle = true, afterShow = { openActivityPane("Conversations") }) { longContact() }
+    @Test @Config(qualifiers = "fr-rCA-w360dp-h800dp-xhdpi")
+    fun `contact opted out in French`() = contact(
+        "contact-stopped-fr", dark = true, widthDp = 360, heightDp = 800, locale = MessageLocale.FR_CA,
+        contact = fullContact().copy(opted_out = true, opt_out_source = "manual"),
+    )
 
-    @Test @Config(qualifiers = "w390dp-h1400dp-xhdpi")
-    fun `contact-long dark`() =
-        shoot("contact-long", dark = true, heightDp = 1400, settle = true, afterShow = { openActivityPane("Conversations") }) { longContact() }
+    @Test @Config(qualifiers = "w390dp-h2000dp-xhdpi")
+    fun `contact form`() = contact("contact-edit", dark = false) { press("Edit", "Edit contact") }
 
-    @Test @Config(qualifiers = "w390dp-h1400dp-xhdpi")
-    fun `contact-long-calls light`() =
-        shoot("contact-long-calls", dark = false, heightDp = 1400, settle = true, afterShow = { openActivityPane("Calls") }) { longContact() }
-
-    @Test @Config(qualifiers = "w390dp-h1400dp-xhdpi")
-    fun `contact-long-calls dark`() =
-        shoot("contact-long-calls", dark = true, heightDp = 1400, settle = true, afterShow = { openActivityPane("Calls") }) { longContact() }
-
-    @Test @Config(qualifiers = "w390dp-h1400dp-xhdpi")
-    fun `contact-long-tasks light`() =
-        shoot("contact-long-tasks", dark = false, heightDp = 1400, settle = true, afterShow = { openActivityPane("Tasks") }) { longContact() }
-
-    @Test @Config(qualifiers = "w390dp-h1400dp-xhdpi")
-    fun `contact-long-tasks dark`() =
-        shoot("contact-long-tasks", dark = true, heightDp = 1400, settle = true, afterShow = { openActivityPane("Tasks") }) { longContact() }
-
-    private fun openActivityPane(pane: String) {
-        compose.onAllNodes(hasText("Activity") and isSelectable())[0].performClick()
-        compose.waitForIdle()
-        compose.onAllNodes(hasText(pane) and isSelectable())[0].performClick()
+    @Test @Config(qualifiers = "fr-rCA-w360dp-h2000dp-xhdpi")
+    fun `contact form in French`() = contact("contact-edit-fr", dark = true, widthDp = 360, locale = MessageLocale.FR_CA) {
+        press("Modifier", "Modifier le client")
     }
 
-    @Composable
-    private fun longContact() {
-        callsJson = LONG_CALLS_JSON
-        graph.storeCache.flowOf<Contact>(CacheKeys.contact("co_1", "p1")).value =
-            CONTACT.copy(conversation_count = 9)
-        ContactDetailScreen(
-            graph = graph,
-            mutations = ContactMutations(graph.api, server.url("/").toString().trimEnd('/')),
-            companyId = "co_1",
-            contactId = "p1",
-            onBack = {},
-            onOpenConversation = {},
-            onOpenTask = {},
-            onComposeNew = {},
-            canDelete = true,
-        )
+    @Test @Config(qualifiers = "w390dp-h2000dp-xhdpi")
+    fun `contact calls`() = contact("contact-fold", dark = false) {
+        compose.onNodeWithText("Calls").performClick()
+        compose.onNodeWithText("Conversations").performClick()
+    }
+
+    @Test @Config(qualifiers = "w390dp-h2000dp-xhdpi")
+    fun `contact history`() = contact("contact-history", dark = false) { compose.onNodeWithText("What happened").performClick() }
+
+    @Test fun `contact on a phone`() = contact("contact-phone", dark = false, heightDp = 844)
+
+    private fun contact(
+        name: String,
+        dark: Boolean,
+        widthDp: Int = 390,
+        heightDp: Int = 2000,
+        locale: String = MessageLocale.EN,
+        contact: Contact = fullContact(),
+        /** Tasks, calls, photos and texts, as a customer of two years has. */
+        hasHistory: Boolean = true,
+        afterShow: () -> Unit = {},
+    ) {
+        membersJson = TEAM_MEMBERS_JSON
+        extraJson["/v1/contacts/p1"] = Json.encodeToString(contact)
+        extraJson["/v1/contact-fields"] = """{"data":[
+            {"key":"gate","label":"Gate code","kind":"text","position":0},
+            {"key":"dog","label":"Dog on site","kind":"checkbox","position":1},
+            {"key":"parking","label":"Parking","kind":"select","options":["Driveway","Street"],"position":2}]}"""
+        if (hasHistory) {
+            openTasksJson = openTasksJson()
+            customerTasksJson = customerTasks()
+            customerDoneJson = listOf("Clear the gutters", "Fit the outdoor tap", "Send the invoice for Alder St")
+                .mapIndexed { i, title -> taskJson("cd$i", title, "\"done\":true") }.joinToString(",", "[", "]")
+            callsJson = LONG_CALLS_JSON
+            conversationsJson = Json.encodeToString(Page(customerConversations(), null))
+            extraJson["/v1/contacts/p1/attachments"] = galleryJson()
+        } else {
+            callsJson = EMPTY_PAGE_JSON
+            conversationsJson = EMPTY_PAGE_JSON
+            extraJson["/v1/contacts/p1/activity"] = EMPTY_PAGE_JSON
+            extraJson["/v1/contacts/p1/attachments"] = EMPTY_PAGE_JSON
+        }
+        graph.storeCache.flowOf<Contact>(CacheKeys.contact("co_1", "p1")).value = contact
+        shoot(name, dark, heightDp = heightDp, widthDp = widthDp, settle = true, afterShow = {
+            repeat(10) {
+                Thread.sleep(100)
+                compose.waitForIdle()
+            }
+            afterShow()
+        }) {
+            CompositionLocalProvider(LocalAppLocale provides locale) {
+                ContactDetailScreen(
+                    graph = graph,
+                    mutations = ContactMutations(graph.api, server.url("/").toString().trimEnd('/')),
+                    companyId = "co_1",
+                    contactId = "p1",
+                    onBack = {},
+                    onOpenConversation = {},
+                    onOpenTask = {},
+                    onComposeNew = {},
+                    onComposeNumber = { _, _ -> },
+                    canDelete = true,
+                    role = "owner",
+                )
+            }
+        }
+    }
+
+    private fun fullContact() = CONTACT.copy(
+        business_name = "Birch Lane Property Group",
+        notes = "Prefers texts before 5pm. The side door sticks, so lift it as you push.",
+        phones = listOf(ContactPhone(id = "ph1", phone_e164 = "+14155550177", label = "Office")),
+        addresses = listOf(
+            ContactAddress(id = "ad1", address = "14 Alder St, Oakland CA", is_primary = true),
+            ContactAddress(id = "ad2", label = "Rental", address = "88 Mill Road, Unit 4, Berkeley CA"),
+        ),
+        tags = listOf(ContactTag("tg1", "Repeat customer"), ContactTag("tg2", "Landlord")),
+        custom_fields = mapOf("gate" to "4821", "dog" to "yes"),
+        consent_source = "inbound_sms",
+        consent_at = "2026-06-02T12:00:00Z",
+        timezone_resolved = "America/Los_Angeles",
+        timezone_source = "area_code",
+        locale = "fr-CA",
+        created_by_name = "Jordan Lee",
+        updated_by_name = "Priya Nair",
+    )
+
+    private fun customerTasks(): String {
+        val today = ZonedDateTime.now().truncatedTo(ChronoUnit.HOURS)
+        fun day(offset: Long) = "\"due_on\":\"${today.plusDays(offset).toLocalDate()}\""
+        return listOf(
+            taskJson("ct1", "Send the final invoice", day(-2), "\"assignee_ids\":[\"usr_1\"]"),
+            taskJson("ct2", "Replace the kitchen faucet", "\"scheduled_at\":\"${today.plusDays(1).withHour(9).toInstant()}\"", "\"assignee_ids\":[\"usr_2\"]"),
+            taskJson("ct3", "Quote the water heater swap and measure the closet it has to fit in", day(3)),
+            taskJson("ct4", "Call back about the permit", day(9)),
+            taskJson("ct5", "Inspect the boiler", day(30)),
+            taskJson("ct6", "Re-pipe the laundry room", "\"due_on\":null"),
+            taskJson("ct7", "Collect the old fixtures", "\"due_on\":null"),
+        ).joinToString(",", "[", "]")
+    }
+
+    private fun customerConversations() = listOf(
+        conversation("c1", "Dana Whitcomb", unread = false, snippet = "Can you come by Tuesday morning?"),
+        conversation("c2", "Dana Whitcomb", unread = false, snippet = "Thanks, the tap works now.", closed = true),
+    ).map { it.copy(contact_id = "p1") }
+
+    private fun galleryJson() = (1..5).joinToString(",", """{"data":[""", """],"next_cursor":null}""") {
+        val name = if (it == 5) "\"file_name\":\"Quote.pdf\",\"content_type\":\"application/pdf\"" else "\"content_type\":\"image/png\""
+        """{"id":"g$it","source":"message","kind":"image",$name,"created_at":"2026-07-1${it}T12:00:00Z","url":"${server.url("/photo.png")}"}"""
     }
 
     // --- 9. timestamp ------------------------------------------------------------------
@@ -1143,6 +1340,11 @@ class IssueEvidenceScreenshotTest {
     @Test fun `tasks-selecting light`() = tasks("tasks-selecting", dark = false) { selectTwoTasks() }
     @Test fun `tasks-selecting dark`() = tasks("tasks-selecting", dark = true) { selectTwoTasks() }
 
+    @Test fun `tasks-menu light`() = tasks("tasks-menu", dark = false) {
+        compose.onNodeWithText("Call back about the permit").performTouchInput { longClick() }
+        waitForText("Assign people…")
+    }
+
     @Test fun `tasks-filter light`() = shoot("tasks-filter", dark = false) { taskFilter() }
     @Test fun `tasks-filter dark`() = shoot("tasks-filter", dark = true) { taskFilter() }
 
@@ -1165,8 +1367,10 @@ class IssueEvidenceScreenshotTest {
         shoot("tasks-loading", dark = false, settle = true) { tasksTab() }
     }
 
-    @Test fun `tasks-fr light`() = tasks("tasks-fr", dark = false, locale = MessageLocale.FR_CA)
-    @Test fun `tasks-fr dark`() = tasks("tasks-fr", dark = true, locale = MessageLocale.FR_CA)
+    @Test @Config(qualifiers = "fr-rCA-w360dp-h800dp-xhdpi")
+    fun `tasks-fr light`() = tasks("tasks-fr", dark = false, widthDp = 360, heightDp = 800, locale = MessageLocale.FR_CA)
+    @Test @Config(qualifiers = "fr-rCA-w360dp-h800dp-xhdpi")
+    fun `tasks-fr dark`() = tasks("tasks-fr", dark = true, widthDp = 360, heightDp = 800, locale = MessageLocale.FR_CA)
 
     @Test fun `tasks-fr-selecting light`() =
         tasks("tasks-fr-selecting", dark = false, locale = MessageLocale.FR_CA) {
@@ -1288,8 +1492,11 @@ class IssueEvidenceScreenshotTest {
         waitForText("Use company hours")
     }
 
-    private fun waitForText(text: String) =
-        compose.waitUntil(10_000) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
+    private fun waitForText(text: String) = waitFor(hasText(text))
+
+    /** Long, because the first test of a class also pays for starting everything. */
+    private fun waitFor(matcher: SemanticsMatcher) =
+        compose.waitUntil(30_000) { compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
 
     private fun plannerWeekJson(): String {
         val today = java.time.LocalDate.now(java.time.ZoneOffset.UTC)
@@ -1371,6 +1578,7 @@ class IssueEvidenceScreenshotTest {
     private fun tasks(
         name: String,
         dark: Boolean,
+        widthDp: Int = 390,
         heightDp: Int = 844,
         open: String = openTasksJson(),
         members: String = TEAM_MEMBERS_JSON,
@@ -1385,6 +1593,7 @@ class IssueEvidenceScreenshotTest {
             name,
             dark,
             heightDp = heightDp,
+            widthDp = widthDp,
             settle = true,
             afterShow = {
                 waitForText(waitFor)
@@ -1415,14 +1624,10 @@ class IssueEvidenceScreenshotTest {
         val filters = TaskListFilters(priorities = setOf(TaskPriority.URGENT), tagId = "tg1")
         val tags = listOf("Repeat customer", "Landlord").mapIndexed { index, name -> Tag(id = "tg${index + 1}", name = name) }
         Column(Modifier.padding(horizontal = 18.dp, vertical = 12.dp), horizontalAlignment = Alignment.End) {
-            TaskFilterBar(
-                search = "",
-                onSearch = {},
-                filters = filters,
-                onChange = {},
-                teammates = emptyList(),
-                tags = tags,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.weight(1f)) { TaskOwnerPicker(filters, onChange = {}, teammates = emptyList()) }
+                TaskFilterMenu(filters, onChange = {}, tags)
+            }
             Surface(
                 shape = MaterialTheme.shapes.extraSmall,
                 color = MaterialTheme.colorScheme.surfaceContainer,
@@ -1449,6 +1654,7 @@ class IssueEvidenceScreenshotTest {
 
     private fun searchForNothing() {
         openTasksJson = "[]"
+        compose.onNodeWithContentDescription("Search tasks").performClick()
         compose.onNode(hasSetTextAction()).performTextInput("skylight")
         waitForText("Show all tasks")
     }
@@ -1506,23 +1712,27 @@ class IssueEvidenceScreenshotTest {
         waitForText("Sort by")
     }) { contacts() }
     @Test fun `contacts sorted`() = shoot("contacts-sorted", dark = false, afterShow = {
-        extraJson["/v1/contacts"] = page(contactRows().sortedBy { it.phone_e164 })
         waitForText("Dana Reyes may be here twice")
+        // Only now: a first answer in another order scrolls that line out of sight.
+        extraJson["/v1/contacts"] = page(contactRows().sortedBy { it.phone_e164 })
         compose.onNodeWithContentDescription("Filter").performClick()
         choose("Recently added")
     }) { contacts() }
     @Test fun `contacts filtered`() = shoot("contacts-filtered", dark = false, afterShow = {
+        waitForText("Dana Reyes may be here twice")
         extraJson["/v1/contacts"] = page(
             contactRows().filter { it.id in listOf("p3", "p12") }.map { it.copy(tags = listOf(ContactTag("tg2", "Landlord"))) },
         )
-        waitForText("Dana Reyes may be here twice")
         compose.onNodeWithContentDescription("Filter").performClick()
         choose("Landlord")
     }) { contacts() }
     /** Presses one answer in the Filter sheet and goes back to the list. */
     private fun choose(answer: String) {
         waitForText("Sort by")
-        compose.onNode(hasText(answer) and isSelectable()).performClick()
+        // A tag's name is on the rows behind the sheet too, before its answer is in the sheet.
+        val chip = hasText(answer) and isSelectable()
+        waitFor(chip)
+        compose.onNode(chip).performClick()
         compose.waitForIdle()
         compose.runOnUiThread {
             (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed()
@@ -2480,6 +2690,118 @@ class IssueEvidenceScreenshotTest {
         showMessage = {},
     )
 
+    // --- 20. numbers, templates and the workspace -------------------------------------------------
+
+    @Test @Config(qualifiers = "fr-rCA-w360dp-h800dp-xhdpi")
+    fun `settings in French on a small phone`() = shoot("settings-fr", dark = false, heightDp = 800, widthDp = 360) {
+        CompositionLocalProvider(LocalAppLocale provides MessageLocale.FR_CA) { settings() }
+    }
+
+    @Test @Config(qualifiers = "w390dp-h1000dp-xhdpi")
+    fun `numbers light`() = shootNumbers("numbers", dark = false)
+
+    @Test @Config(qualifiers = "w390dp-h1000dp-xhdpi")
+    fun `numbers dark`() = shootNumbers("numbers", dark = true)
+
+    @Test @Config(qualifiers = "w390dp-h1000dp-xhdpi")
+    fun `numbers waiting for the code light`() =
+        shootNumbers("numbers-code", dark = false, registration = WAITING_FOR_CODE_JSON)
+
+    @Test @Config(qualifiers = "w390dp-h1000dp-xhdpi")
+    fun `numbers waiting for the code dark`() =
+        shootNumbers("numbers-code", dark = true, registration = WAITING_FOR_CODE_JSON)
+
+    @Test @Config(qualifiers = "w390dp-h1000dp-xhdpi")
+    fun `numbers in review light`() =
+        shootNumbers("numbers-review", dark = false, registration = IN_REVIEW_JSON)
+
+    @Test @Config(qualifiers = "w390dp-h1000dp-xhdpi")
+    fun `numbers website button light`() =
+        shootNumbers("numbers-website-button", dark = false) { pressRow("Text us button for your website") }
+
+    @Test @Config(qualifiers = "w390dp-h1500dp-xhdpi")
+    fun `templates light`() = shootTemplates("templates", dark = false)
+
+    @Test @Config(qualifiers = "w390dp-h1500dp-xhdpi")
+    fun `templates dark`() = shootTemplates("templates", dark = true)
+
+    @Test @Config(qualifiers = "w390dp-h1900dp-xhdpi")
+    fun `workspace light`() = shootWorkspace("workspace", dark = false)
+
+    @Test @Config(qualifiers = "w390dp-h1900dp-xhdpi")
+    fun `workspace dark`() = shootWorkspace("workspace", dark = true)
+
+    @Test @Config(qualifiers = "w390dp-h1900dp-xhdpi")
+    fun `workspace with an export ready light`() =
+        shootWorkspace("workspace-export-ready", dark = false, exports = READY_EXPORT_JSON)
+
+    @Test @Config(qualifiers = "w390dp-h1000dp-xhdpi")
+    fun `workspace export opened light`() =
+        shootWorkspace("workspace-export-open", dark = false) { pressRow("Export your data") }
+
+    @Test @Config(qualifiers = "w390dp-h1000dp-xhdpi")
+    fun `workspace export opened with three parts light`() =
+        shootWorkspace("workspace-export-parts-open", dark = false, exports = EXPORT_IN_PARTS_JSON) {
+            pressRow("Export your data")
+        }
+
+    @Test @Config(qualifiers = "w390dp-h1000dp-xhdpi")
+    fun `workspace contact field opened light`() =
+        shootWorkspace("workspace-field-open", dark = false) { pressRow("Property type") }
+
+    private fun shootNumbers(
+        name: String,
+        dark: Boolean,
+        registration: String = APPROVED_REGISTRATION_JSON,
+        press: () -> Unit = {},
+    ) {
+        extraJson["/v1/numbers"] = """{"data":[{"id":"n1","status":"active","country":"US","number_e164":"+14155550100",
+            "source":"provisioned","has_own_settings":false,"created_at":"2026-01-01T00:00:00Z"}],"next_cursor":null}"""
+        extraJson["/v1/registration"] = registration
+        extraJson["/v1/company/widget-key"] = """{"widget_key":"wk_sample_0123456789abcdef"}"""
+        listOf("port-requests", "text-enablements").forEach { extraJson["/v1/$it"] = NOTHING_JSON }
+        extraJson["/v1/lead-sources"] = LEAD_SOURCES_JSON
+        shootSettingsPage(name, dark, heightDp = 1000, waitFor = "Truck, Google", press) {
+            NumbersSection(
+                it, previewCompany(),
+                onRefreshCompany = {}, onOpenPlans = {}, onOpenHelp = {},
+            )
+        }
+    }
+
+    private fun shootTemplates(name: String, dark: Boolean) {
+        extraJson["/v1/templates"] = TEMPLATES_JSON
+        extraJson["/v1/tags/usage"] = TAG_USAGE_JSON
+        shootSettingsPage(name, dark, heightDp = 1500, waitFor = "Warranty") {
+            TemplatesSection(it, previewCompany(), onCompanyUpdated = {})
+        }
+    }
+
+    private fun shootWorkspace(name: String, dark: Boolean, exports: String = NOTHING_JSON, press: () -> Unit = {}) {
+        extraJson["/v1/registration"] = APPROVED_REGISTRATION_JSON
+        extraJson["/v1/contact-fields"] = CONTACT_FIELDS_JSON
+        extraJson["/v1/exports"] = exports
+        shootSettingsPage(name, dark, heightDp = 1900, waitFor = "Gate code", press) {
+            WorkspaceSection(it, previewCompany(), onCompanyUpdated = {}, onOpenNumbers = {}, onClosed = {})
+        }
+    }
+
+    private fun shootSettingsPage(
+        name: String,
+        dark: Boolean,
+        heightDp: Int,
+        waitFor: String,
+        press: () -> Unit = {},
+        page: @Composable (SettingsScope) -> Unit,
+    ) = shoot(name, dark, heightDp = heightDp, settle = true, afterShow = {
+        waitForText(waitFor)
+        press()
+    }) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 12.dp)) {
+            page(remember { settingsScope() })
+        }
+    }
+
     @Test fun ringingCallLight() = ringingCall(dark = false)
 
     @Test fun ringingCallDark() = ringingCall(dark = true)
@@ -2678,6 +3000,56 @@ class IssueEvidenceScreenshotTest {
 
         const val MEMBERS_JSON = """{"data":[{"id":"mem_1","user_id":"usr_1","role":"owner","created_at":"2026-01-01T00:00:00Z","display_name":"Jordan Lee"}],"next_cursor":null}"""
 
+        const val NOTHING_JSON = """{"data":[],"next_cursor":null}"""
+
+        const val LEAD_SOURCES_JSON = """{"data":[
+          {"id":"s1","name":"Truck","created_at":"2026-01-01T00:00:00Z","archived_at":null,"number_ids":[]},
+          {"id":"s2","name":"Google","created_at":"2026-01-01T00:00:00Z","archived_at":null,"number_ids":[]}]}"""
+
+        const val APPROVED_REGISTRATION_JSON = """{
+          "brand":{"kind":"brand","status":"approved","sole_proprietor":false,"data":{"companyName":"Northside Plumbing LLC",
+            "ein":"12-3456789","street":"18 Rosewood Ave","city":"Springfield","state":"IL","postalCode":"62701",
+            "website":"https://northside.example","email":"office@northside.example"}},
+          "campaign":{"kind":"campaign","status":"approved","approved_at":"2026-11-22T12:00:00Z"}}"""
+
+        const val WAITING_FOR_CODE_JSON = """{
+          "brand":{"kind":"brand","status":"submitted","sole_proprietor":true,"submitted_at":"2026-12-01T12:00:00Z",
+            "data":{"firstName":"Dana","lastName":"Reyes","mobilePhone":"+14155550107"}},
+          "campaign":{"kind":"campaign","status":"draft"}}"""
+
+        const val IN_REVIEW_JSON = """{
+          "brand":{"kind":"brand","status":"submitted","sole_proprietor":false,"submitted_at":"2026-12-24T17:00:00Z"},
+          "campaign":{"kind":"campaign","status":"draft","allowed_actions":["edit","submit"]}}"""
+
+        const val TEMPLATES_JSON = """{"data":[
+          {"id":"t1","name":"On my way","body":"Hi {first_name}, it's {my_name} from {business_name}. I'm on my way to {address}.",
+            "created_at":"2026-07-01T09:00:00Z","updated_at":"2026-07-20T09:00:00Z","updated_by_name":"Dana"},
+          {"id":"t2","name":"Quote ready","body":"Hi {first_name}, your quote is ready.","category":"Quoting",
+            "created_at":"2026-07-01T09:00:00Z","updated_at":"2026-07-20T09:00:00Z"},
+          {"id":"t3","name":"Quote follow-up","body":"Did you get a chance to look at the quote?","category":"Quoting",
+            "created_at":"2026-07-01T09:00:00Z","updated_at":"2026-07-20T09:00:00Z"}],"next_cursor":null}"""
+
+        const val TAG_USAGE_JSON = """{"data":[
+          {"tag_id":"g1","name":"Warranty","uses":12,"description":"Free return visits","last_used":"2026-12-20T09:00:00Z"},
+          {"tag_id":"g2","name":"Quote","uses":1,"last_used":"2026-12-01T09:00:00Z"},
+          {"tag_id":"g3","name":"Commercial","uses":0}]}"""
+
+        const val CONTACT_FIELDS_JSON = """{"data":[
+          {"key":"gate_code","label":"Gate code","kind":"text"},
+          {"key":"property","label":"Property type","kind":"select","options":["House","Condo","Rental"]},
+          {"key":"installed","label":"Water heater installed","kind":"date"},
+          {"key":"dog","label":"Dog in the yard","kind":"checkbox"}],"cap":10}"""
+
+        const val READY_EXPORT_JSON = """{"data":[{"id":"e1","status":"ready","requested_at":"2026-12-03T16:00:00Z",
+          "completed_at":"2026-12-03T16:00:09Z","expires_at":"2026-12-10T16:00:09Z",
+          "files":[{"name":"northside.zip","url":"https://files.example/1","size_bytes":48200000}]}],"next_cursor":null}"""
+
+        const val EXPORT_IN_PARTS_JSON = """{"data":[{"id":"e1","status":"ready","requested_at":"2026-12-03T16:00:00Z",
+          "completed_at":"2026-12-03T16:00:09Z","expires_at":"2026-12-10T16:00:09Z",
+          "files":[{"name":"northside-1.zip","url":"https://files.example/1","size_bytes":1200000000},
+            {"name":"northside-2.zip","url":"https://files.example/2","size_bytes":1150000000},
+            {"name":"northside-3.zip","url":"https://files.example/3","size_bytes":310000000}]}],"next_cursor":null}"""
+
         const val REMINDERS_JSON = """{"rules":[
           {"id":"r-1","offset_minutes":1440,"enabled":true,"body":"Hi {first_name}, reminder that {business_name} is booked for {job_day} at {job_time}. Reply C to confirm, or let us know if you need a different time."},
           {"id":"r-2","offset_minutes":120,"enabled":false,"body":"{business_name} here - we're on track for {job_time} today. Reply C to confirm."}
@@ -2714,14 +3086,6 @@ class IssueEvidenceScreenshotTest {
         } + """],"next_cursor":null}"""
 
         const val CONVERSATIONS_JSON = """{"data":[{"id":"c1","company_id":"co_1","contact_id":"p1","phone_number_id":"n1","status":"open","is_spam":false,"last_message_at":"2026-07-15T12:00:00Z","created_at":"2026-06-02T12:00:00Z","updated_at":"2026-07-15T12:00:00Z","contact":{"id":"p1","name":"Dana Whitcomb","phone_e164":"+14155550134"},"tags":[],"unread":false,"last_message":{"id":"m1","direction":"inbound","body":"Can you come by Tuesday morning?","created_at":"2026-07-15T12:00:00Z","has_attachments":false}}],"next_cursor":null}"""
-
-        val LINKED_TASKS_JSON = """{"data":[""" + listOf(
-            "Replace the kitchen faucet", "Quote the water heater swap", "Order shutoff valves",
-            "Call back about the permit", "Inspect the boiler", "Re-pipe the laundry room",
-            "Send the final invoice", "Book the gas line test", "Collect the old fixtures",
-        ).mapIndexed { i, title ->
-            """{"id":"t${i + 1}","number":${101 + i},"title":"$title","done":${i >= 6},"due_at":"2026-07-${20 + i}T15:00:00Z","how":["contact"]}"""
-        }.joinToString(",") + """],"next_cursor":null}"""
 
         val EVERYTHING = listOf(
             "message.received", "message.sent", "message.failed", "call.completed", "voicemail.received",

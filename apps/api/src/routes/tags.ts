@@ -25,7 +25,7 @@ import { parseJsonBody, pathUuid, unwrap } from "./core/http";
 const TAG_COLUMNS =
   "id,name,color,description,pipeline_stage,created_at,updated_at";
 
-const patchSchema = z
+export const patchSchema = z
   .object({
     name: z.string().trim().min(1).max(80).optional(),
     color: z
@@ -50,7 +50,7 @@ const patchSchema = z
     { error: "Provide at least one field to update." },
   );
 
-const mergeSchema = z.object({ into_tag_id: z.uuid() });
+export const mergeSchema = z.object({ into_tag_id: z.uuid() });
 
 export const tagsRoutes = new Hono<AppEnv>();
 

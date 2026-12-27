@@ -469,7 +469,7 @@ private fun NavSlot(
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(icon, contentDescription = contentDescription, modifier = Modifier.size(IconSize.Large))
-            if (attention) AttentionDot(Modifier.align(Alignment.TopEnd).padding(4.dp), size = 8.dp)
+            if (attention) AttentionDot(Modifier.align(Alignment.TopEnd).padding(7.dp), size = 8.dp)
         }
     }
 }
@@ -540,9 +540,17 @@ fun ShellContent(
     onSelectLine: (String?) -> Unit = {},
     onSelectConversationsTab: (ShellTab) -> Unit = {},
 ) {
+    var scheduledOpen by rememberSaveable { mutableStateOf(false) }
     when (tab) {
         ShellTab.Inbox, ShellTab.Calls -> Column(modifier) {
-            ConversationsHeader(me.company?.numbers.orEmpty(), selectedLine, onSelectLine, tab, onSelectConversationsTab)
+            ConversationsHeader(
+                me.company?.numbers.orEmpty(), selectedLine, onSelectLine, tab, onSelectConversationsTab,
+                scheduledOpen = scheduledOpen,
+                onOpenScheduled = {
+                    scheduledOpen = true
+                    onSelectConversationsTab(ShellTab.Inbox)
+                },
+            )
             if (tab == ShellTab.Inbox) {
                 InboxTab(
                     graph, companyId, me,
@@ -555,6 +563,8 @@ fun ShellContent(
                     modifier = Modifier.weight(1f),
                     phoneLineId = selectedLine?.id,
                     onSelectPhoneLine = onSelectLine,
+                    scheduledOpen = scheduledOpen,
+                    onCloseScheduled = { scheduledOpen = false },
                 )
             } else {
                 CallsScreen(

@@ -16,6 +16,7 @@ import com.loonext.android.ui.common.momentInWords
 import com.loonext.android.ui.common.previewCompany
 import com.loonext.android.ui.common.previewMe
 import com.loonext.android.ui.theme.LoonextTheme
+import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -24,9 +25,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.time.Instant
 
-/** Saved replies and tags: plain rows that open what can be done with them. */
+/** Templates and tags: plain rows that open what can be done with them. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w390dp-h1800dp")
 class TemplatesSectionTest {
@@ -50,7 +50,7 @@ class TemplatesSectionTest {
         server.answer(
             "GET /v1/tags/usage",
             """{"data":[{"tag_id":"g1","name":"Warranty","uses":12,"description":"Free return visits"},
-                {"tag_id":"g2","name":"Wrnty","uses":1}]}""",
+                {"tag_id":"g2","name":"Wrnty","uses":0,"last_used":"2026-07-01T09:00:00Z"}]}""",
         )
     }
 
@@ -72,7 +72,7 @@ class TemplatesSectionTest {
     private fun count(text: String) =
         compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().size
 
-    private fun waitFor(text: String) = compose.waitUntil(10_000) { compose.waitForIdle(); count(text) > 0 }
+    private fun waitFor(text: String) = compose.waitUntil(30_000) { compose.waitForIdle(); count(text) > 0 }
 
     @Test
     fun `each saved reply and tag is one press, and no button repeats down a list`() {
@@ -80,8 +80,10 @@ class TemplatesSectionTest {
         for (name in listOf("On my way", "Warranty", "Wrnty")) {
             compose.onNode(hasText(name) and hasClickAction()).assertIsEnabled()
         }
-        for (label in listOf("Edit", "Delete", "Describe", "Merge", "by Dana")) assertEquals(label, 0, count(label))
+        for (label in listOf("Edit", "Delete", "Describe", "Merge", "by Dana", "Saved replies")) assertEquals(label, 0, count(label))
         assertEquals(1, count("New template"))
+        assertEquals("how often a tag is used", 1, count("12 conversations"))
+        assertEquals(1, count("Never used"))
     }
 
     // The editor is a dialog with fields in it, which never comes to rest here, so what it

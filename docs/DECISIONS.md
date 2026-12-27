@@ -11581,6 +11581,14 @@ Both pages explained themselves at length, and what mattered most came last or h
 - Nothing is priced that can't be bought, and nobody is criticised for a price we charge too.
 - The timeline of the first week is for US readers only, and closing lines follow the reader's country.
 
+## D255 - Numbers, Templates and Workspace are rows (amends D211)
+
+- **What is done once a year is a row that opens**: the button for a website, where customers come from, exporting, closing, business identification.
+- **A US registration shows only what it waits on.** Waiting for a code, the code box comes first and nothing else can be pressed but a new code. In review it is one line, with nothing to edit until the carriers answer. Approved it is one line at the foot.
+- Contact fields save one at a time, each in its own window.
+- Templates show [first name] in place of codes. Those without a category have a card of their own.
+- **The phones' settings list starts with plain rows**: who you are, your number, which copies, and handing the phone over. Its groups have the website's names and order.
+
 ## D256 - setting up asks one thing per screen (amends D178, D208)
 
 - **One question per screen, with Back.** The phones ask for the name and the number on two screens, as the website does. Business details for US texting are three short screens in place of one with eleven fields, and what is typed stays when going back.
@@ -11814,3 +11822,104 @@ For you had nine headings, each with its own count and its own list, and a sente
 - **One sign means one thing, here and in a conversation.** A bell is a reminder of your own. A reminder sent to a customer has the sign of a sent text.
 - A line with nothing behind it isn't there. With nothing at all, the page says so once.
 - The rules for what is in the list and in what order are in `packages/shared/src/needs-you.ts`, with one set of examples all three apps run.
+
+## D261 - the iPhone app runs on iOS 17 and later (amends D44)
+
+- **iOS 17 is the oldest iOS we support, not iOS 26.** D44 asked for iOS 26 so that Apple's glass was there everywhere. Only three places used something from iOS 26, and the price was every phone that can't have it.
+- **Glass stays on iOS 26.** Before it, a floating notice sits on the blurred background our other notices have. Whatever only a newer iOS has goes behind `if #available`, and has an answer for iOS 17.
+- **Nothing is missing on iOS 17.** A feature that needs a newer iOS isn't built until there is a way to do it on 17.
+- The compiler checks this on every pull request. The tests also run on an iPhone with iOS 17 when the app changes on main, and before each release.
+- We move the oldest iOS up when a dependency needs it or almost nobody is left on it, not for looks.
+
+
+## D258 - feature, trade and country pages are one short shape (amends COPY-V2, D254)
+
+- **These pages share one shape**: a title, one line, one button with the price, a picture of the product, at most two things worth a picture, a few worth a sentence, and questions. `PageWords` holds what a page may say, in both languages.
+- **Each place has a most.** `public-pages.test.tsx` counts the words.
+- **The shape itself says the price, how soon texting starts and the guarantee**, once, for the reader's country. A page never does.
+- A page says what somebody gets, in the words of their trade. What isn't in the product isn't on the page.
+- Gone from these pages: labels above titles, numbered steps, boxes with a coloured edge, text in typewriter letters, notes inside pictures and the card with both plans.
+- A Canadian sees an area code in the pictures, not whole numbers to pick from, the same as when signing up.
+
+
+## D263 - an Android update installs itself once somebody leaves the app (amends D71)
+
+- **Nobody is asked to restart.** A new version downloads through Google Play while people work, and is installed ten minutes after they left the app. The camera, a file picker and the payment page leave it too, which is why it waits. It never installs during a call.
+- **Google asks for one yes before it downloads**, and an app can't skip that. So only a phone that hasn't updated by itself for a week is asked. A no keeps it quiet for a week.
+- **A version we recommend is offered the same day.** Below the floor of D71 the same button installs it on the spot, without a trip to the store.
+- An app that didn't come from Google Play still gets the link to the store.
+- **It is one line above the tab, where the other notices stand.** It covers nothing, never shows inside a conversation, and waits while the business itself needs something. After the yes the same line says when the new version installs.
+- The iPhone has no such way. The App Store updates apps overnight, and its card keeps the link.
+
+## D266 - email moves from Resend to Amazon
+
+- **Why.** Resend's free plan stops at 100 emails a day for everybody together. One busy business can use that up with alerts about new texts, and then nobody can get a sign-in code. Amazon SES is $0.10 for 1,000 emails.
+- **The bill has a hard limit in dollars.** The AWS account is made with the normal sign-up, because only those can have a monthly spend limit. It covers every service in the project, and Amazon enforces it by pausing the project. Budget alerts only warn, up to a day late, so they don't count as a limit. Nothing of ours goes into an AWS account without one.
+- **Resend goes in the end, and not before Amazon has proved itself.** Until then it is the backup: an email goes through Resend when Amazon answers that it won't take it. Sign-in email follows when sign-in moves to our own server, and Resend is removed after that.
+- **A retry never sends an email twice.** Resend has a key for that and Amazon doesn't, so the database holds it for a day, as a hash. An attempt that never reported back may be repeated after a minute: a bill that comes twice is better than one that never comes.
+- **An alert about a text has no backup but the push.** If Amazon is paused, hundreds of them would use up what sign-in codes and bills need. An emergency does have one, the first time in an hour. It emails the crew whatever the day's limits say, for the first 20 in a day. After that its email counts like any other alert.
+- **Alerts stop at 5,000 a day for everybody together**, about $15 a month. The account that sends sign-in codes and bills has a $20 limit, and a flood of texts must not pause it. The push still goes out.
+- A timeout is never sent a second way, because the first may have arrived.
+- **Bounces and spam reports from both land in one list**, and Amazon's own list is off. People can clear their address in the app, and a second list would go on refusing it. A cleared address stops again when it bounces again. Our own support inbox is never on it.
+- Texts stay with Telnyx. Amazon's price for a text is higher.
+- Without the AWS settings everything goes through Resend, as before.
+- **We keep less.** An email's subject is not saved, because it can hold a code or a name. Whether it arrived is kept for two years.
+- **Amazon's key sends from one address only**, the one in `RESEND_FROM`.
+- **Invites by email need an active plan.** A workspace without one can share a link.
+
+## D264 - one contact is a page to read, and lists start with one row (amends D174, D181, D245)
+
+A contact's page was a form: every field open, two rows of tabs, and four places to add something. The task list and the inbox put two or three rows of controls above the first line anybody came to read.
+
+- **The page says what is known.** Name, number, what is unusual (opted out, blocked) and three buttons: the conversation, Call and New. Then only the details that are filled in, as label and value. An address opens the map, an email the mail app, another number offers to text, call or copy.
+- **One "Edit" changes everything**, in one form: names, numbers, addresses, email, notes, the workspace's own fields, tags, their time zone and language. It saves as it goes, as before. A link that asks for the time zone opens the form there.
+- **No tabs.** Tasks come next, open ones first, with when they are due and no task number. Photos and files, calls, conversations and what happened are one line each, and open in place. A line with nothing behind it isn't there. An old link to a tab opens its line. On a wide screen the tasks and the lines stand beside the details.
+- What time it is where they are shows only when it differs from the reader's. Who added and last edited a contact is in what happened, which keeps one line for each detail and never repeats old notes: an old gate code there would be read as the right one.
+- **The task list has one row under its title**: whose tasks, and search and filter. A task nobody has shows nothing where the initials go: its menu and the task itself assign it, and so does pointing at the row on a computer. Under Today and Tomorrow a row says only the time, and under Overdue only the date. Anywhere without that heading a late task says "Was due", so its colour isn't the only sign.
+- **The inbox starts with what it shows**, such as "All", in the place of a title. Saved views are in that same list, under the built-in ones, with "Save these filters" only while filters are on. The button that held them is gone. While one is on, its name says what is filtered and no second row repeats it.
+- **Unread has one sign**, the bold name with a dot by the time.
+- A row stays shaded while its menu is open, so it is clear which one the menu is for.
+
+## D274 - everything runs on Amazon and Cloudflare, and Supabase goes (amends D266)
+
+One vendor held the database, sign-in, files and live updates, with one ceiling of 500 live connections for all businesses together. They now go to four places we choose one by one.
+
+- **The database is Postgres at Amazon**, in us-east-2, reached only through Cloudflare Hyperdrive. Hyperdrive caches nothing, because somebody who lost access must not get an answer from before. A deploy checks that when its token may read Hyperdrive, and says so when it may not. Amazon keeps 14 days, to any minute, so a disaster costs about 5 minutes of data and not up to a day (amends D74).
+- **Files are in Cloudflare R2.** Sending one out costs nothing there, and photos and voicemails are opened far more often than they are stored. Every file still goes out through our own server with a link that ends.
+- **Live updates go through one room for each business**, a Durable Object named by the business's id. It keeps nothing and sleeps between messages. Devices never reach it: our server holds their connection, asks the database what they may hear, and asks again when their access changes. An update is written with the change it is about, so it is sent if and only if the change was saved.
+- **Sign-in is ours**, at the address the apps already use, with the same calls. We looked at Cognito: it can't ask for a passkey after a password, which D125 needs. The server's own database role for sign-in can run the sign-in functions and nothing else.
+- **A new account is confirmed with the code from the email**, never by opening a link, because mail programs open links by themselves.
+- **The apps don't know any of this.** They talk to api.loonext.com, so the next move needs no app update. An installed version from before has to be updated once.
+- **Both Amazon projects have a spend limit** (D266), email and the database apart, so that a flood of email can't pause the database.
+- **One setting switches everybody at once.** While `SUPABASE_URL` is Supabase's address, the server works as before and passes the new addresses on. When it is our own, everything is answered here. Nothing is written in two places, so no two copies can disagree.
+- Supabase's copy is deleted once the new places have proved themselves. Until then the vendor list says that it exists.
+
+## D297 - a reminder names the right day, and a yes lets the next one go (amends D158)
+
+- **A reminder that falls in the customer's night goes at the first allowed hour of the same day**, when that is still an hour before the visit. "The day before" then stays the day before. Only when it can't does it go the evening before, as D158 says.
+- **When the night moves a text to another day, "today" and "tomorrow" in it become the visit's day**, in the owner's own words too. A text at 7 PM that says "today" about 8 AM the next morning sends a customer home for nothing.
+- **"C" to one reminder doesn't hold the next.** A reminder waits when the customer wrote after it was planned, so it can't talk over them. The yes it asked for is no such thing. Anything they write after that still holds it.
+
+## D275 - one way to connect anything to Loonext
+
+Claude and ChatGPT, Zapier, a company's own bot, today's API keys and webhooks all come in through one door, with one set of permissions, one history and one page in Settings, "Connections".
+
+- **Two kinds of app.** An app for one person, such as Claude or ChatGPT, signs in with OAuth and PKCE and acts as that person. It reads, and it changes nothing except as a draft that the person confirms in Loonext. A bot for the company, such as Zapier or a company's own app, acts under its own name and is held to the phone numbers chosen for it.
+- **Who may connect.** Owners and admins from the start. Crew members once an owner switches it on.
+- **Included in both plans**, with daily ceilings and no charge per text.
+- **Private apps first.** A company makes an app for itself. A public directory of other people's apps is not built.
+- **What differs is data.** Anything that differs from one app, one company or one plan to the next is a row: a company's apps, each connection with its permissions and numbers, a limit set for one company or one app, and our own off switches are rows in the database. The permissions, the apps we register and every limit's starting and highest value are lists in the repository (`packages/shared/data`). Nothing in the code names an app.
+- **The floor is code.** No row can open it: one company's data is kept from another's by the database itself, nothing reaches billing, the team, phone numbers, ownership, sign-in, keys or permanent erasure, no app moves money, an app for one person never sends a text, a permission never gains a new power, and every limit has a highest value. A row above its highest value is cut back to it. Any other row that breaks the floor is ignored. Both are reported.
+- **Every limit is one list**, with what an app is told when it reaches one: 429 with `Retry-After`. A limit that cannot count refuses. A company in its first 14 days starts lower.
+- **Only carriers refusing an app's texts as spam stops its texting by itself.** It is the one automatic stop: the watcher in docs/AUP-ENFORCEMENT.md still only reports. Nothing a stranger can send switches anything off.
+- **Events leave within seconds**, through a queue. The five-minute job stays as the net.
+- **Today's API keys become app tokens.** Keys made before this get 12 months' notice that they lose self-declared consent and the quiet-hours override.
+- **Signs on a connection.** "Sign in again", "Not working" and "Texts stopped" need the owner and show in amber, with a dot on the way into Settings. "Paused" and "Texts back tomorrow" are plain grey words.
+- **Order.** The foundation, then Zapier and reading for Claude and ChatGPT, then drafts, then "Create an app", then the listings. Each step stays off until a reviewer who did not build it has checked it.
+
+## D298 - merging two customers loses nothing either of them had (amends D264)
+
+- **The customer you keep stays as they are.** Their address, email address and business name are not replaced.
+- **What the other one had goes along.** Their address joins the other addresses. A second email address, another business name and other answers in the workspace's own fields join the notes, one to a line, where people read and correct them.
+- **A yes or no that differs is not copied**, because "Dog: No" under a customer who has one is worse than nothing.
+- Undo takes all of it away again.

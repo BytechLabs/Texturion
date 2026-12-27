@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.34.0](https://github.com/BytechLabs/Texturion/compare/ios-v0.33.0...ios-v0.34.0) (2026-12-27)
+
+
+### Features
+
+* **ios:** the app runs on iPhones with iOS 17 and later ([#1488](https://github.com/BytechLabs/Texturion/issues/1488)) ([88ca731](https://github.com/BytechLabs/Texturion/commit/88ca731f0594c107ad04bd0cae84969ddeb9b90a))
+
+
+### Performance
+
+* **api:** room for many more people to be online at once ([#1519](https://github.com/BytechLabs/Texturion/issues/1519)) ([2a335c3](https://github.com/BytechLabs/Texturion/commit/2a335c37fd0a9f0df1c5449ce997bc684445a012))
+
+## [0.33.0](https://github.com/BytechLabs/Texturion/compare/ios-v0.32.0...ios-v0.33.0) (2026-12-27)
+
+
+### Features
+
+* **clients:** automatic texts read the way they are sent ([#1475](https://github.com/BytechLabs/Texturion/issues/1475)) ([968c45c](https://github.com/BytechLabs/Texturion/commit/968c45c0c31b74e034a93d90598fecbd9699ae3b))
+* **clients:** contacts, notifications and Lou as plain lists ([#1480](https://github.com/BytechLabs/Texturion/issues/1480)) ([f056882](https://github.com/BytechLabs/Texturion/commit/f0568828709c27628e4bc47bd60e61d082776723))
+* **clients:** numbers, templates and workspace as plain rows ([#1479](https://github.com/BytechLabs/Texturion/issues/1479)) ([cc06908](https://github.com/BytechLabs/Texturion/commit/cc0690810d39fbb021962cb8333b0cc83add7690))
+* **clients:** one contact to read and one row above each list ([#1495](https://github.com/BytechLabs/Texturion/issues/1495)) ([7540845](https://github.com/BytechLabs/Texturion/commit/7540845d1ed692637d6cc1081a79c0a69afa0923))
+* **clients:** one line says what a customer needs first ([#1484](https://github.com/BytechLabs/Texturion/issues/1484)) ([c30959d](https://github.com/BytechLabs/Texturion/commit/c30959d0649153c34296876109397d5b5e5f2e12))
+* **clients:** press a blocked number, key or device for more ([#1476](https://github.com/BytechLabs/Texturion/issues/1476)) ([4822bbf](https://github.com/BytechLabs/Texturion/commit/4822bbfdfb923707ea78dfb106a40e8a596643f8))
+* **clients:** press a connection to see how it is doing ([#1466](https://github.com/BytechLabs/Texturion/issues/1466)) ([21d4ba4](https://github.com/BytechLabs/Texturion/commit/21d4ba446ca61d169370b140341197b163268030))
+* **clients:** see billing and usage at a glance ([#1474](https://github.com/BytechLabs/Texturion/issues/1474)) ([474a2d9](https://github.com/BytechLabs/Texturion/commit/474a2d98290ed626a29a188e50f1b801ccf265b9))
+* **clients:** set up your business one question at a time ([#1478](https://github.com/BytechLabs/Texturion/issues/1478)) ([48af482](https://github.com/BytechLabs/Texturion/commit/48af482aeb53b62bd2eae1fbcd2efd50b52e6c8a))
+* **clients:** shorter settings, with what needs you on top ([#1472](https://github.com/BytechLabs/Texturion/issues/1472)) ([55d0fed](https://github.com/BytechLabs/Texturion/commit/55d0fed060ff876ec6d8227897fd28d550efb026))
+
 ## [0.32.0](https://github.com/BytechLabs/Texturion/compare/ios-v0.31.0...ios-v0.32.0) (2026-12-26)
 
 

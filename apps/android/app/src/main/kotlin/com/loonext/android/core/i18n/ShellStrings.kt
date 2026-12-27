@@ -206,7 +206,7 @@ object ShellStrings : AppStrings.Section {
          * actually needs.
          */
         "shell.updateReadyTitle" to "A newer version of Loonext is ready",
-        "shell.updateReadyBody" to "Update to pick up the latest fixes.",
+        "shell.updateComing" to "The new version installs once you leave Loonext",
         "shell.updateAction" to "Update",
         "shell.updateDismiss" to "Dismiss update notice",
         "shell.updateBlockTitle" to "Loonext needs an update",
@@ -473,8 +473,7 @@ object ShellStrings : AppStrings.Section {
         // Copied from web's `i18n/sections/shell.ts`, except the verb: web
         // reloads a tab, this updates an app.
         "shell.updateReadyTitle" to "Une nouvelle version de Loonext est prête",
-        "shell.updateReadyBody" to
-            "Mettez à jour pour obtenir les derniers correctifs.",
+        "shell.updateComing" to "La nouvelle version s'installera quand vous quitterez Loonext",
         "shell.updateAction" to "Mettre à jour",
         "shell.updateDismiss" to "Masquer l'avis de mise à jour",
         "shell.updateBlockTitle" to "Loonext a besoin d'une mise à jour",

@@ -50,6 +50,10 @@ export const TELNYX_ENDPOINTS = [
   { method: "POST", path: "/v2/10dlc/campaignBuilder", policy: "refused" },
   { method: "POST", path: "/v2/10dlc/phoneNumberCampaign", policy: "refused" },
 
+  // Lou's model (D264). The rig has no key for it, and a prompt is not a thing
+  // to send through a guard built for calls and texts.
+  { method: "POST", path: "/v2/ai/openai/chat/completions", policy: "refused" },
+
   // A search, but rate-limited and leased like an order, so not a plain read.
   { method: "GET", path: "/v2/available_phone_numbers", policy: "provisioning" },
 

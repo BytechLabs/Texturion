@@ -29,14 +29,14 @@ enum ContactFields {
     /// own support burden and its own way of being wrong.
     static let kinds = ["text", "number", "date", "select", "checkbox"]
 
-    /// What each type is called on screen.
-    static func kindLabel(_ kind: String) -> String {
+    /// The catalogue key for what each type is called on screen.
+    static func kindKey(_ kind: String) -> String {
         switch kind {
-        case "number": return "Number"
-        case "date": return "Date"
-        case "select": return "Dropdown"
-        case "checkbox": return "Yes / no"
-        default: return "Text"
+        case "number": return "settings.contactFieldKindNumber"
+        case "date": return "settings.contactFieldKindDate"
+        case "select": return "settings.contactFieldKindSelect"
+        case "checkbox": return "settings.contactFieldKindCheckbox"
+        default: return "settings.contactFieldKindText"
         }
     }
 
@@ -80,28 +80,32 @@ enum ContactFields {
         kind: String,
         options: [String]?,
         label: String,
-        value: String
+        value: String,
+        locale: String? = nil
     ) -> String? {
+        func reason(_ key: String) -> String {
+            AppStrings.translate(locale, key, ["label": label])
+        }
         // Empty is always allowed, and it is not the same as absent: "we asked
         // and there is no gate code" is a fact worth recording.
         if value.isEmpty { return nil }
-        if value.count > valueMax { return "\(label) is too long" }
+        if value.count > valueMax { return reason("contactsTasks.fieldTooLong") }
 
         switch kind {
         case "number":
-            return Double(value) != nil ? nil : "\(label) should be a number"
+            return Double(value) != nil ? nil : reason("contactsTasks.fieldNotNumber")
         case "date":
             // ISO date only. A crew typing "next Tuesday" into a date field is
             // a value nothing downstream can sort, filter or remind on.
             let iso = "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
             return value.range(of: iso, options: .regularExpression) != nil
-                ? nil : "\(label) should be a date"
+                ? nil : reason("contactsTasks.fieldNotDate")
         case "select":
             return (options ?? []).contains(value)
-                ? nil : "\(label) is not one of the choices"
+                ? nil : reason("contactsTasks.fieldNotChoice")
         case "checkbox":
             return value == "yes" || value == "no"
-                ? nil : "\(label) should be yes or no"
+                ? nil : reason("contactsTasks.fieldNotYesNo")
         default:
             return nil
         }

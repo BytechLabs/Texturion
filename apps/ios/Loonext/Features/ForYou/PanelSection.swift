@@ -4,6 +4,18 @@ private struct PanelLineOpenedKey: EnvironmentKey {
     static let defaultValue: (@MainActor () -> Void)? = nil
 }
 
+private struct OpenPanelLinesKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// For a picture of the page after its lines have been pressed.
+    var openPanelLines: Bool {
+        get { self[OpenPanelLinesKey.self] }
+        set { self[OpenPanelLinesKey.self] = newValue }
+    }
+}
+
 private extension EnvironmentValues {
     /// Inside `PanelLines`, where a panel is one line until it is pressed: what to do once it has been.
     var panelLineOpened: (@MainActor () -> Void)? {
@@ -43,6 +55,7 @@ struct PanelSection<Action: View, Content: View>: View {
     private let content: Content
 
     @Environment(\.panelLineOpened) private var onOpened
+    @Environment(\.openPanelLines) private var startsOpen
     @Environment(\.dynamicTypeSize) private var textSize
     @State private var isOpen = false
 
@@ -74,7 +87,7 @@ struct PanelSection<Action: View, Content: View>: View {
         if !opens {
             if onOpened != nil { plainRow } else { PaperCard { plainRow } }
         } else if onOpened != nil {
-            line
+            line.onAppear { if startsOpen { isOpen = true } }
             if isOpen {
                 RowDivider()
                 VStack(alignment: .leading, spacing: 0) {
@@ -100,7 +113,11 @@ struct PanelSection<Action: View, Content: View>: View {
 
     /// Among the lines it keeps the room their arrow takes, so the figures stay under each other.
     private var plainRow: some View {
-        HStack(spacing: 8) {
+        let isLarge = textSize.isAccessibilitySize
+        let layout = isLarge
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 1))
+            : AnyLayout(HStackLayout(spacing: 8))
+        return layout {
             Text(label)
                 .font(.golos(13.5, weight: .medium))
                 .foregroundStyle(BrandColor.ink)
@@ -111,7 +128,7 @@ struct PanelSection<Action: View, Content: View>: View {
                     .monospacedDigit()
                     .foregroundStyle(BrandColor.muted600)
             }
-            if onOpened != nil {
+            if onOpened != nil, !isLarge {
                 Image(systemName: "chevron.down")
                     .font(.scaled(IconSize.small, weight: .medium))
                     .hidden()
@@ -136,16 +153,11 @@ struct PanelSection<Action: View, Content: View>: View {
                             .font(.golos(12, weight: .semibold))
                             .foregroundStyle(BrandColor.overdueAmber)
                     }
+                    if textSize.isAccessibilitySize { lineFigure }
                 }
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                if let said = figure.map(plainText) ?? glance, figure != nil || !isOpen {
-                    Text(said.visible)
-                        .font(.golos(13.5))
-                        .monospacedDigit()
-                        .lineLimit(1)
-                        .accessibilityLabel(said.spoken)
-                }
+                if !textSize.isAccessibilitySize { lineFigure }
                 Image(systemName: "chevron.down")
                     .font(.scaled(IconSize.small, weight: .medium))
                     .rotationEffect(.degrees(isOpen ? 180 : 0))
@@ -159,6 +171,17 @@ struct PanelSection<Action: View, Content: View>: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(.isHeader)
+    }
+
+    @ViewBuilder
+    private var lineFigure: some View {
+        if let said = figure.map(plainText) ?? glance, figure != nil || !isOpen {
+            Text(said.visible)
+                .font(.golos(13.5))
+                .monospacedDigit()
+                .lineLimit(textSize.isAccessibilitySize ? nil : 1)
+                .accessibilityLabel(said.spoken)
+        }
     }
 
     /// Past large text what stands at the end drops under the name.

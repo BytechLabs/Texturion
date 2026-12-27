@@ -61,6 +61,7 @@ class AppPrefs(private val context: Context) {
          */
         val UI_LOCALE = stringPreferencesKey("ui_locale")
         val WORKSPACE_LOCALE = stringPreferencesKey("workspace_locale")
+        val UPDATE_DISMISSED_AT = longPreferencesKey("update_dismissed_at")
         val OAUTH_STATE = stringPreferencesKey("pending_oauth_state")
         val OAUTH_VERIFIER = stringPreferencesKey("pending_oauth_verifier")
         val OAUTH_CREATED_AT = longPreferencesKey("pending_oauth_created_at")
@@ -71,6 +72,14 @@ class AppPrefs(private val context: Context) {
 
     val theme: Flow<String> =
         context.appPrefs.data.map { it[Keys.THEME] ?: "system" }
+
+    /** D263: when a newer version was last turned down on this phone. */
+    val updateDismissedAt: Flow<Long?> =
+        context.appPrefs.data.map { it[Keys.UPDATE_DISMISSED_AT] }
+
+    suspend fun setUpdateDismissedAt(at: Long) {
+        context.appPrefs.edit { it[Keys.UPDATE_DISMISSED_AT] = at }
+    }
 
     val inboxCompact: Flow<Boolean> =
         context.appPrefs.data.map { it[Keys.INBOX_COMPACT] ?: false }
@@ -189,7 +198,7 @@ class AuthManager(
 ) {
     private val _choosingPassword = MutableStateFlow(false)
 
-    /** Signed in by a reset code, with the new password still to come. */
+    /** Signed in by a code, with the new password still to come. */
     val choosingPassword: StateFlow<Boolean> = _choosingPassword
 
     fun doneChoosingPassword() {
@@ -197,9 +206,9 @@ class AuthManager(
     }
 
     suspend fun verifyEmailCode(type: EmailCodeType, email: String, code: String) {
-        val session = auth.verifyEmailCode(type, email, code).toSession()
-        _choosingPassword.value = type == EmailCodeType.Recovery
-        sessionStore.save(session)
+        val verified = auth.verifyEmailCode(type, email, code)
+        _choosingPassword.value = type == EmailCodeType.Recovery || !verified.user.has_password
+        sessionStore.save(verified.toSession())
     }
 
     suspend fun signIn(email: String, password: String, captchaToken: String? = null) {

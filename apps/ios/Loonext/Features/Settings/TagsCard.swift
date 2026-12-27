@@ -72,11 +72,7 @@ struct TagsCard: View {
         if rows.isEmpty {
             EmptyView()
         } else {
-            SettingsCard(
-                title: AppStrings.translate(appLocale, "settingsMore.tagsTitle"),
-                anchor: "tags",
-                description: AppStrings.translate(appLocale, "settingsMore.tagsDesc")
-            ) {
+            SettingsCard(title: AppStrings.translate(appLocale, "settingsMore.tagsTitle"), anchor: "tags") {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(rows.enumerated()), id: \.element.tag_id) { index, row in
                         if index > 0 { RowDivider() }
@@ -142,13 +138,9 @@ struct TagsCard: View {
 
 /// How much a tag is used, and what it means when somebody has said.
 private func tagDetail(_ row: TagUsage, locale: String?) -> TimedText {
-    // Last used beside the count: a tag with forty uses and nothing since March is a
-    // category the crew has stopped believing in, and the count alone cannot say that.
-    timedText(locale: locale) { time in
-        let usage = usesLabel(row.uses, locale) + lastUsedSuffix(row.last_used, locale, time: time)
-        guard let description = row.description, !description.isEmpty else { return usage }
-        return usage + "\n" + description
-    }
+    let lines = [usesLabel(row.uses, locale), row.description ?? ""].filter { !$0.isEmpty }
+    let text = lines.joined(separator: "\n")
+    return TimedText(visible: text, spoken: text)
 }
 
 /// What can be done with one tag: say what it means, or fold it into another.
@@ -212,7 +204,7 @@ private struct TagSheet: View {
                     }
                     InlineError(error)
                     if canMerge {
-                        Button(t("settingsMore.merge")) { onMerge() }
+                        Button(t("settingsMore.mergeInto")) { onMerge() }
                             .buttonStyle(.secondary)
                             .controlSize(.small)
                             .disabled(saving)
@@ -261,20 +253,7 @@ private struct TagSheet: View {
 /// Mirrors tags_description_len: a sentence, not a policy.
 private let tagDescriptionMax = 200
 
-/// " · last 2d" when it has ever been used; nothing when it has not.
-private func lastUsedSuffix(
-    _ iso: String?,
-    _ locale: String? = nil,
-    time: (String?) -> String
-) -> String {
-    guard let iso, !iso.isEmpty else { return "" }
-    let relative = time(iso)
-    return relative.isEmpty
-        ? ""
-        : AppStrings.translate(locale, "settingsMore.tagLastUsed", ["ago": relative])
-}
-
-/// "never used" reads as a verdict; "0 threads" reads as a loading state.
+/// "Never used" reads as a verdict; "0 threads" reads as a loading state.
 ///
 /// `locale` defaulted to nil — the English table — so the guards that pin these
 /// three answers keep reading English, and the row hands it the reader's.
@@ -323,7 +302,7 @@ private struct MergeTagSheet: View {
                         .font(.golos(12.5))
                         .foregroundStyle(BrandColor.muted600)
                 }
-                Section(t("settingsMore.mergeKeepWhich")) {
+                Section(heading: t("settingsMore.mergeKeepWhich")) {
                     ForEach(others, id: \.tag_id) { tag in
                         Button {
                             into = tag

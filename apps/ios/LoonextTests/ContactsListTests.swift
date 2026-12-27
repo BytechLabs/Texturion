@@ -39,8 +39,8 @@ final class ContactsListTests: XCTestCase {
 
     func testTheListInBothThemes() async throws {
         try await keepPictures("contacts", height: 1300) { _ in contactsListFixture() }
-        try await keepPictures("contacts french", height: 844) { _ in
-            contactsListFixture().environment(\.appLocale, MessageLocale.frCA)
+        try await keepPictures("contacts french", width: 360, height: 800, locale: MessageLocale.frCA) { _ in
+            contactsListFixture()
         }
         try await keepPictures("contacts with a tag", height: 500) { _ in
             contactsListFixture(tag: "Repeat customer")

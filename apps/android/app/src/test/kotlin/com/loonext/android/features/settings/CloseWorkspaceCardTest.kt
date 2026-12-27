@@ -72,7 +72,7 @@ class CloseWorkspaceCardTest {
             showMessage = {},
         )
         compose.setContent {
-            LoonextTheme { Column { CloseWorkspaceCard(scope, "Harbour Painting", onClosed = { closed++ }) } }
+            LoonextTheme { Column { CloseWorkspaceRow(scope, "Harbour Painting", onClosed = { closed++ }) } }
         }
         window.pressOnPage("Close this workspace")
     }

@@ -16,6 +16,7 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -48,6 +49,9 @@ data class SelectOption<T>(
     val copyValue: String? = null,
 )
 
+/** Something to do from the same menu, under the choices. */
+class SelectAction(val label: String, val description: String? = null, val onSelect: () -> Unit)
+
 /**
  * #746: the one simple select, for a short list of single choices. The closed
  * field is an outline button holding the chosen label and a chevron; the open
@@ -76,6 +80,7 @@ fun <T> SelectField(
     fillWidth: Boolean = false,
     triggerIcon: ImageVector? = null,
     quiet: Boolean = false,
+    action: SelectAction? = null,
 ) {
     var open by remember { mutableStateOf(false) }
     val chosen = options.firstOrNull { it.value == selected }
@@ -108,19 +113,11 @@ fun <T> SelectField(
                 }
                 DropdownMenuItem(
                     text = {
-                        Column {
-                            Text(
-                                option.label,
-                                modifier = Modifier.copyPhoneNumberOnHold(option.copyValue?.takeIf { option.enabled }, choose),
-                            )
-                            if (option.description != null) {
-                                Text(
-                                    option.description,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
+                        MenuText(
+                            option.label,
+                            option.description,
+                            Modifier.copyPhoneNumberOnHold(option.copyValue?.takeIf { option.enabled }, choose),
+                        )
                     },
                     trailingIcon = if (option.value == selected) {
                         {
@@ -138,6 +135,27 @@ fun <T> SelectField(
                     onClick = choose,
                 )
             }
+            if (action != null) {
+                HorizontalDivider()
+                DropdownMenuItem(
+                    text = { MenuText(action.label, action.description) },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    onClick = {
+                        open = false
+                        action.onSelect()
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MenuText(label: String, description: String?, labelModifier: Modifier = Modifier) {
+    Column {
+        Text(label, modifier = labelModifier)
+        if (description != null) {
+            Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

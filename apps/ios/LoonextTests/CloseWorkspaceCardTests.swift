@@ -5,8 +5,8 @@ import XCTest
 
 @MainActor
 final class CloseWorkspaceCardTests: XCTestCase {
-    func testTheCardAndWhatClosingDoesInBothThemes() async throws {
-        try await keepPictures("close workspace", height: 420) { server in
+    func testTheRowAndWhatClosingDoesInBothThemes() async throws {
+        try await keepPictures("close workspace", height: 140) { server in
             let store = signedInStore()
             let graph = AppGraph(sessionStore: store, transport: server)
             let scope = SettingsScope(
@@ -18,7 +18,9 @@ final class CloseWorkspaceCardTests: XCTestCase {
                 showMessage: { _ in }
             )
             VStack {
-                CloseWorkspaceCard(scope: scope, workspaceName: "Harbour Painting", onClosed: {})
+                RowsCard(
+                    AnyView(CloseWorkspaceRow(scope: scope, workspaceName: "Harbour Painting", onClosed: {}))
+                )
                 Spacer()
             }
             .padding(16)
