@@ -50,6 +50,8 @@ class NextStep(
     val busy: Boolean = false,
     /** Over the ways to do it, when choosing one of them does it at once. */
     val heading: String? = null,
+    /** Something else to do, under a line of its own. */
+    val instead: LineAction? = null,
 )
 
 enum class LineTone { PLAIN, GOOD, ALERT, LATE, FAILED }
@@ -207,15 +209,23 @@ private fun Line(line: MoneyLine, lead: LeadLine?) {
     }
 }
 
+@Composable
+private fun StepLabel(label: String, opensMenu: Boolean) {
+    Text(label)
+    if (opensMenu) {
+        Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = null, modifier = Modifier.padding(start = 4.dp).size(IconSize.Small))
+    }
+}
+
 /** Filled where what the conversation leads with has a colour, and plain on a plain line. */
 @Composable
 internal fun NextStepButton(step: NextStep, tone: LeadTone) {
     var open by remember { mutableStateOf(false) }
-    val one = step.actions.singleOrNull()
+    val one = step.actions.singleOrNull()?.takeIf { step.instead == null }
     val press = { one?.onSelect?.invoke() ?: run { open = true } }
     Box {
         if (tone == LeadTone.PLAIN) {
-            SecondaryButton(onClick = press, enabled = !step.busy, compact = true) { Text(step.label) }
+            SecondaryButton(onClick = press, enabled = !step.busy, compact = true) { StepLabel(step.label, opensMenu = one == null) }
         } else {
             val colors = tone.colors()
             val inked = tone == LeadTone.TODAY || tone == LeadTone.FAILED
@@ -228,8 +238,8 @@ internal fun NextStepButton(step: NextStep, tone: LeadTone) {
                     contentColor = if (inked) colors.fill else MaterialTheme.colorScheme.onPrimary,
                 ),
                 modifier = Modifier.touchTarget().heightIn(min = 36.dp),
-            ) { Text(step.label) }
+            ) { StepLabel(step.label, opensMenu = one == null) }
         }
-        ActionMenu(open, { open = false }, step.actions, step.heading) { it.short }
+        ActionMenu(open, { open = false }, step.actions, step.heading, step.instead) { it.short }
     }
 }

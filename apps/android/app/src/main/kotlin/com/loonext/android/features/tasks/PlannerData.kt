@@ -121,6 +121,8 @@ internal data class PlannerWeek(
     val more_tasks: Boolean = false,
     /** Today, or the next day with work in it once today has none left. */
     val opens_on: String? = null,
+    /** Whoever has a visit today they can still be late for. */
+    val can_run_late: List<String> = emptyList(),
 )
 
 @Serializable
@@ -138,6 +140,8 @@ internal data class BookingChange(
     val reminders: List<TaskReminder>? = null,
     /** Tasks whose customer is told about the visit. */
     val texts: List<String>? = null,
+    /** They are told that somebody runs late, and at once. */
+    val late: Boolean? = null,
     /** Do the same to the visits after this one, for a task that repeats. */
     val later: Boolean? = null,
     val repeat: BookingRepeat? = null,
@@ -204,11 +208,16 @@ private data class SaveBookings(
     val assignees: List<TaskPeople>?,
     val reminders: List<TaskReminder>?,
     val texts: List<String>?,
+    val late: Boolean?,
     val later: Boolean?,
     val repeat: BookingRepeat?,
     val series: JsonElement?,
     val saved_at: String?,
 )
+
+/** Two times on the clock of the business. */
+@Serializable
+internal data class VisitTimes(val start: String, val end: String)
 
 /** One visit of a day being moved, where it lands. */
 @Serializable
@@ -220,6 +229,8 @@ internal data class MovedVisit(
     val end: String,
     val assignee_ids: List<String> = emptyList(),
     val warning: PlannerWarning? = null,
+    /** The time it had, when it has to change. */
+    val was: VisitTimes? = null,
 )
 
 /** One visit "Book all" proposes. */
@@ -252,6 +263,8 @@ internal data class DayMove(
     val texts: List<String> = emptyList(),
     /** Days with no room for any of the visits. */
     val full: List<String> = emptyList(),
+    /** Customers whose visit moves and who get no text, when somebody runs late. */
+    val untold: List<String> = emptyList(),
 ) {
     fun change(textCustomers: Boolean) = BookingChange(
         save,
@@ -338,7 +351,7 @@ internal class PlannerApi(
         "/v1/planner/bookings",
         SaveBookings(
             monday.toString(), LOADED_DAYS, task, change.save, change.remove, change.assignees, change.reminders,
-            change.texts, change.later, change.repeat, change.series, change.saved_at,
+            change.texts, change.late, change.later, change.repeat, change.series, change.saved_at,
         ),
         companyId,
     )
@@ -348,6 +361,10 @@ internal class PlannerApi(
         mapOf("from" to ask.from, "to" to ask.to, "person" to ask.person, "give_to" to ask.giveTo),
         companyId,
     )
+
+    /** Where today's visits of [person] land when they are [minutes] late. */
+    suspend fun late(person: String, minutes: Int): DayMove =
+        api.get("/v1/planner/late", mapOf("person" to person, "by" to minutes.toString()), companyId)
 
     /** Without [people], the server picks who the tasks nobody is on go to. */
     suspend fun filledWeek(from: String, people: List<String>?): FilledWeek =

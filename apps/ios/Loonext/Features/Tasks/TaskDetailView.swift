@@ -11,6 +11,7 @@ struct TaskDetailView: View {
 
     @State private var model: TaskDetailModel
     @State private var openBooking: OpenBooking?
+    @State private var isLate = false
     @State private var linkingOpen = false
     @State private var linkRelation = TaskRelation.blockedBy
     /// Set when a note is posted, until the list has it and scrolls to it.
@@ -46,6 +47,7 @@ struct TaskDetailView: View {
                     after: open.after, onSaved: booked
                 )
             }
+            .sheet(isPresented: $isLate) { runningLateSheet }
             .referencePickerSheet(
                 isPresented: $linkingOpen,
                 search: referenceSearchClosure(graph: graph, companyId: companyId, includeRecords: false),
@@ -249,6 +251,25 @@ struct TaskDetailView: View {
         .id(model.resets)
     }
 
+    private var runningLateSheet: some View {
+        RunningLateSheet(
+            people: [me.user_id], meUserId: me.user_id, nameOf: { model.name(of: $0) }, load: model.loadLate
+        ) { change, message in
+            isLate = false
+            let today = clock.today
+            Task {
+                do {
+                    let saved = try await model.saveVisits(change, today: today)
+                    booked(saved.news(message, locale: appLocale)) {
+                        _ = try await model.saveVisits(saved.undo, today: today)
+                    }
+                } catch {
+                    AppRouter.shared.say(error.userMessage)
+                }
+            }
+        }
+    }
+
     private func booked(_ news: String, undo: @escaping @MainActor () async throws -> Void) {
         model.refresh()
         AppRouter.shared.notice = Toast.undoable(id: AppRouter.newNoticeId(), text: news, locale: appLocale) {
@@ -281,6 +302,7 @@ struct TaskDetailView: View {
         }
         guard !task.isHidden else { return actions }
         actions.sayOnMyWay = { model.sayOnMyWay($0) }
+        if task.on_my_way?.late == true { actions.runLate = { isLate = true } }
         if !hasChecklist(task) { actions.addChecklist = { startsChecklist = true } }
 
         if canWriteNotes { actions.again = { model.doAgain(months: $0) } }

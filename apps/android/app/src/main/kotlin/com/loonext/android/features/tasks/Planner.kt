@@ -132,6 +132,8 @@ internal fun Planner(
     var booking by remember { mutableStateOf<BookingStart?>(null) }
     /** The day being moved, and whose visits when it was opened from their row. */
     var moving by remember { mutableStateOf<Pair<String, List<String>>?>(null) }
+    /** Who is running late, while that is asked. */
+    var late by remember { mutableStateOf<List<String>>(emptyList()) }
     var filling by remember { mutableStateOf(false) }
     /** Whose days off are open. */
     var offFor by remember { mutableStateOf<String?>(null) }
@@ -396,6 +398,7 @@ internal fun Planner(
                             open(BookingStart(assigneeIds = people.map { it.id }, date = date.toString()))
                         }.takeIf { canBook },
                         onMove = { people: List<PlannerPerson> -> moving = date.toString() to people.map { it.id } }.takeIf { canBook },
+                        onLate = { people: List<PlannerPerson> -> late = people.map { it.id } }.takeIf { canBook },
                         canSetOff = ::canSetOff,
                         onTimeOff = ::openTimeOff,
                         onOpen = { open(BookingStart(taskId = it.task_id, booking = it)) },
@@ -448,6 +451,20 @@ internal fun Planner(
                 },
             )
         }
+    }
+    if (late.isNotEmpty() && week != null) {
+        RunningLateSheet(
+            people = late,
+            meUserId = meUserId,
+            nameOf = { id -> week.people.firstOrNull { it.id == id }?.name },
+            busy = busy,
+            load = planner::late,
+            onDismiss = { late = emptyList() },
+            onMove = { change, message ->
+                late = emptyList()
+                graph.finish { save(change, message) }
+            },
+        )
     }
     if (filling && week != null) {
         FillWeekSheet(
@@ -578,6 +595,7 @@ private fun DayCard(
     /** Null for somebody who can look but not book. */
     onBook: ((List<PlannerPerson>) -> Unit)?,
     onMove: ((List<PlannerPerson>) -> Unit)?,
+    onLate: ((List<PlannerPerson>) -> Unit)?,
     canSetOff: (PlannerPerson) -> Boolean,
     onTimeOff: (PlannerPerson) -> Unit,
     onOpen: (PlannerBooking) -> Unit,
@@ -589,7 +607,7 @@ private fun DayCard(
         !isAlone && person.days[day]?.off == true && person.awayOn(day) == null && week.bookingsOn(person.id, day).isEmpty()
     }
     val row = @Composable { people: List<PlannerPerson>, note: String? ->
-        RowDay(week, people, date, onBook, onMove, canSetOff, onTimeOff, onOpen, note)
+        RowDay(week, people, date, onBook, onMove, onLate, canSetOff, onTimeOff, onOpen, note)
     }
     val nothing = t("contactsTasks.planNothing")
     PaperCard(Modifier.fillMaxWidth()) {
@@ -657,6 +675,7 @@ private fun RowDay(
     date: LocalDate,
     onBook: ((List<PlannerPerson>) -> Unit)?,
     onMove: ((List<PlannerPerson>) -> Unit)?,
+    onLate: ((List<PlannerPerson>) -> Unit)?,
     canSetOff: (PlannerPerson) -> Boolean,
     onTimeOff: (PlannerPerson) -> Unit,
     onOpen: (PlannerBooking) -> Unit,
@@ -669,11 +688,13 @@ private fun RowDay(
     val isFree = bookings.isEmpty() && off == null
     val canBeOff = people.filter(canSetOff)
     val canMove = onMove != null && week.movableOn(date.toString()).any { it.assignee_id == person.id }
+    val canBeLate = onLate != null && date.toString() == week.today && person.id in week.can_run_late
     RowNames(
         people,
         note = note.takeIf { isFree },
         actions = listOf(
             RecordAction(ROW_BOOK, "contactsTasks.planBookTask", ActionGroup.PRIMARY, allowed = onBook != null && off == null),
+            RecordAction(ROW_LATE, "contactsTasks.planLate", ActionGroup.PRIMARY, allowed = canBeLate),
             RecordAction(ROW_MOVE, "contactsTasks.planMoveVisits", ActionGroup.PRIMARY, allowed = canMove),
             RecordAction(
                 ROW_OFF, "contactsTasks.planTimeOff", ActionGroup.PRIMARY,
@@ -686,6 +707,7 @@ private fun RowDay(
     ) { action, whose ->
         when (action) {
             ROW_BOOK -> onBook?.invoke(people)
+            ROW_LATE -> onLate?.invoke(people)
             ROW_MOVE -> onMove?.invoke(people)
             ROW_OFF -> onTimeOff(canBeOff.firstOrNull { it.id == whose } ?: canBeOff.first())
         }
@@ -699,6 +721,7 @@ private fun RowDay(
 }
 
 private const val ROW_BOOK = "plan-book"
+private const val ROW_LATE = "plan-late"
 private const val ROW_MOVE = "plan-move"
 private const val ROW_OFF = "plan-off"
 

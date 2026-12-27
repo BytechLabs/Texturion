@@ -2,6 +2,7 @@ package com.loonext.android.ui.common
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,25 +26,27 @@ fun ActionMenu(
     actions: List<LineAction>,
     /** Over the actions, when choosing one of them does it at once. */
     heading: String? = null,
+    /** Something else to do, which the heading doesn't speak of. */
+    instead: LineAction? = null,
     label: (LineAction) -> String = { it.label },
 ) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         heading?.let {
             Text(it, Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.titleSmall)
         }
-        actions.forEach { action ->
-            DropdownMenuItem(
-                text = {
-                    Text(
-                        label(action),
-                        color = if (action.destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-                    )
-                },
-                onClick = {
-                    onDismiss()
-                    action.onSelect()
-                },
-            )
+        actions.forEach { ActionItem(it, label(it), onDismiss) }
+        if (instead != null) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            ActionItem(instead, instead.label, onDismiss)
         }
     }
 }
+
+@Composable
+private fun ActionItem(action: LineAction, label: String, onDismiss: () -> Unit) = DropdownMenuItem(
+    text = { Text(label, color = if (action.destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface) },
+    onClick = {
+        onDismiss()
+        action.onSelect()
+    },
+)

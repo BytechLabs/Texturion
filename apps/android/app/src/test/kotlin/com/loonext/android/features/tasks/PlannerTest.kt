@@ -25,6 +25,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -131,6 +132,16 @@ class PlannerTest {
         save = listOf(booked.copy(date = days.last())),
         texts = listOf("sink"),
     )
+    private val lateAsks = CopyOnWriteArrayList<String>()
+    @Volatile private var late = DayMove(
+        to = today,
+        visits = listOf(
+            MovedVisit("sink", "Inspect sink leak", today, "13:30", "15:30", listOf("sam"), was = VisitTimes("13:00", "15:00")),
+            MovedVisit("fence", "Mend the fence", today, "16:00", "17:00", listOf("dana", "sam"), was = VisitTimes("15:30", "16:30")),
+        ),
+        save = listOf(booked.copy(start = "13:30", end = "15:30")),
+        texts = listOf("sink"),
+    )
     private val fillAsks = CopyOnWriteArrayList<String>()
     private val carryAsks = CopyOnWriteArrayList<String>()
     @Volatile private var fill = FilledWeek(
@@ -179,6 +190,10 @@ class PlannerTest {
             "GET /v1/planner/move" -> {
                 moveAsks += listOf("to", "person", "give_to").associateWith { request.url.queryParameter(it) }
                 MockResponse(body = json.encodeToString(move))
+            }
+            "GET /v1/planner/late" -> {
+                lateAsks += "${request.url.queryParameter("person")} ${request.url.queryParameter("by")}"
+                MockResponse(body = json.encodeToString(late))
             }
             "GET /v1/planner/fill" -> {
                 fillAsks += request.url.queryParameter("people").orEmpty()
@@ -531,6 +546,50 @@ class PlannerTest {
         assertEquals(2, compose.onAllNodes(hasText(TimestampFormat.fullDay(LocalDate.parse(today), "en"))).fetchSemanticsNodes().size)
         compose.onNodeWithText("Whose visits").assertDoesNotExist()
         compose.waitUntil(10_000) { moveAsks.any { it["person"] == "sam" } }
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `somebody late has the rest of their day pushed back, and the customers told`() {
+        week = week.copy(can_run_late = listOf("sam"))
+        show()
+        fromName("Sam", "Running late")
+        waitFor("Was 1")
+        shootAll("running-late")
+        // Whose visits these are is said once, and who else comes along with their visit.
+        compose.onNodeWithText("Dana, Sam", substring = true).assertExists()
+        inSheet("1 hour").performClick()
+        compose.waitUntil(10_000) { "sam 60" in lateAsks }
+        waitFor("Text the customers")
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Push back visits") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        inSheet("Push back visits").performClick()
+        waitFor("2 visits pushed back. 1 text will be sent.")
+        assertEquals(listOf("sam 30", "sam 60"), lateAsks.toList())
+        assertEquals(late.save, change(0).save)
+        assertEquals(listOf("sink"), change(0).texts)
+        assertEquals(true, change(0).late)
+    }
+
+    @Test
+    fun `without a text to the customers nothing is said to be late`() {
+        week = week.copy(can_run_late = listOf("sam"))
+        show()
+        fromName("Sam", "Running late")
+        waitFor("Text the customers")
+        inSheet("Text the customers").performClick()
+        inSheet("Push back visits").performClick()
+        waitFor("2 visits pushed back.")
+        assertEquals(listOf(TaskReminder("sink", on = false)), change(0).reminders)
+        assertEquals(null, change(0).late)
+    }
+
+    @Test
+    fun `nobody without a visit left today is offered to be late`() {
+        week = week.copy(can_run_late = listOf("dana"))
+        show()
+        name("Sam").performClick()
+        waitFor("Move visits")
+        compose.onNodeWithText("Running late").assertDoesNotExist()
     }
 
     @Test

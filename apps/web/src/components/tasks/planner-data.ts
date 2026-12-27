@@ -88,6 +88,8 @@ export interface PlannerWeek {
   people: PlannerPerson[];
   tasks: PlannerTask[];
   bookings: PlannerBooking[];
+  /** Whoever has a visit today they can still be late for. An older server doesn't say. */
+  can_run_late?: string[];
   more_tasks: boolean;
 }
 
@@ -101,6 +103,8 @@ export interface BookingChange {
   reminders?: { task_id: string; on: boolean }[];
   /** Tasks whose customer is told about the visit. */
   texts?: string[];
+  /** They are told that somebody runs late, and at once. */
+  late?: boolean;
   /** Do the same to the visits after this one, for a task that repeats. */
   later?: boolean;
   /** Make the task repeat from this visit. Without a unit, only in Undo: the task stops and is due when it was before. */
@@ -131,6 +135,8 @@ export interface DayMove {
     date: string;
     start: string;
     end: string;
+    /** The time it had, when it has to change. */
+    was: { start: string; end: string } | null;
     assignee_ids: string[];
     warning: PlannerWarning | null;
   }[];
@@ -140,6 +146,8 @@ export interface DayMove {
   texts: string[];
   /** Days with no room for any of the visits. */
   full?: string[];
+  /** Customers whose visit moves and who get no text, when somebody runs late. */
+  untold?: string[];
 }
 
 /** A day, a time and somebody for every task still to book, worked out by the server. */
@@ -515,6 +523,18 @@ export function useDayMove(ask: { from: string; to?: string; person?: string; gi
     queryFn: ({ signal }) => apiFetch<DayMove>("/v1/planner/move", { companyId, searchParams: ask, signal }),
     placeholderData: keepPreviousData,
     // What it says is about to be saved, so it is always asked again.
+    staleTime: 0,
+    gcTime: 0,
+  });
+}
+
+/** Where today's visits of somebody land when they are this many minutes late. */
+export function useRunningLate(person: string, by: string) {
+  const { companyId } = useActiveCompany();
+  return useQuery({
+    queryKey: [...keys.tasks.plannerWeeks(companyId), "late", person, by],
+    queryFn: ({ signal }) => apiFetch<DayMove>("/v1/planner/late", { companyId, searchParams: { person, by }, signal }),
+    placeholderData: keepPreviousData,
     staleTime: 0,
     gcTime: 0,
   });

@@ -3,6 +3,8 @@ package com.loonext.android.core.i18n
 
 object WhatsNewStrings : AppStrings.Section {
     override val en = mapOf(
+        "whatsNew.runningLateTitle" to "Running late? Tell everyone at once",
+        "whatsNew.runningLateBody" to "Press Running late under On my way, or on a name in the Planner. Pick 30 minutes, 1 hour or 2 hours, see the new times, and the rest of the day moves. Each customer gets a text with their new time right away.",
         "whatsNew.doneSaysWhenTitle" to "See when work was finished",
         "whatsNew.doneSaysWhenBody" to "A finished task says the day and time it was done, and by whom. What was finished last is on top, in Tasks and on the customer’s page. Handy when a customer calls about it, or when you send the bill.",
         "whatsNew.deletedTasksComeBackTitle" to "Bring back a deleted task",
@@ -25,11 +27,11 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.quotesFollowUpBody" to "Tick “Remind them after 3 and 7 days” when you write a quote. The reminders stop when the customer answers. If they say yes in a call, press the quote and choose “They said yes”.",
         "whatsNew.forYouInOneListTitle" to "For you is one short list",
         "whatsNew.forYouInOneListBody" to "What needs you now is on top: a text that didn’t go, today’s visits, a new customer, a late task, somebody who called. Everything else is one line, such as the money you’re owed. Press a line to open it.",
-        "whatsNew.inviteWithALinkTitle" to "Invite somebody with a link",
-        "whatsNew.inviteWithALinkBody" to "On the Team page, type a name and text them the link, no email needed. Choose their role and which numbers they can use before they join, and change it any time by pressing their name.",
     )
 
     override val frCA = mapOf(
+        "whatsNew.runningLateTitle" to "En retard ? Avisez tout le monde d’un coup",
+        "whatsNew.runningLateBody" to "Touchez Signaler un retard sous En route, ou un nom dans le Planificateur. Choisissez 30 minutes, 1 heure ou 2 heures, voyez les nouvelles heures, et le reste suit. Chaque client reçoit sa nouvelle heure par texto.",
         "whatsNew.doneSaysWhenTitle" to "Voyez quand le travail a été terminé",
         "whatsNew.doneSaysWhenBody" to "Une tâche terminée dit le jour, l’heure et par qui. La dernière terminée est en haut, dans Tâches et sur la page du client. Pratique quand un client appelle à ce sujet ou quand vous envoyez la facture.",
         "whatsNew.deletedTasksComeBackTitle" to "Récupérez une tâche supprimée",
@@ -52,7 +54,5 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.quotesFollowUpBody" to "Cochez « Envoyer un rappel après 3 et 7 jours » en écrivant un devis. Les rappels s’arrêtent quand le client répond. S’il dit oui au téléphone, touchez le devis et choisissez « Le client a dit oui ».",
         "whatsNew.forYouInOneListTitle" to "Pour vous tient en une courte liste",
         "whatsNew.forYouInOneListBody" to "Ce qui vous attend est en haut : un texto non envoyé, les visites du jour, un nouveau client, une tâche en retard, un appel manqué. Le reste tient en une ligne, comme l’argent qu’on vous doit. Touchez-la pour l’ouvrir.",
-        "whatsNew.inviteWithALinkTitle" to "Invitez quelqu’un avec un lien",
-        "whatsNew.inviteWithALinkBody" to "Dans Équipe, entrez un nom et textez-lui le lien, sans courriel. Choisissez son rôle et les numéros qu’il peut utiliser avant son arrivée, et changez-les quand vous voulez en touchant son nom.",
     )
 }

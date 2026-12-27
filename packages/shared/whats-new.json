@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "runningLate",
+      "date": "2026-12-27",
+      "href": "/tasks/planner",
+      "en": {
+        "title": "Running late? Tell everyone at once",
+        "body": "Press Running late under On my way, or on a name in the Planner. Pick 30 minutes, 1 hour or 2 hours, see the new times, and the rest of the day moves. Each customer gets a text with their new time right away."
+      },
+      "fr": {
+        "title": "En retard ? Avisez tout le monde d’un coup",
+        "body": "Touchez Signaler un retard sous En route, ou un nom dans le Planificateur. Choisissez 30 minutes, 1 heure ou 2 heures, voyez les nouvelles heures, et le reste suit. Chaque client reçoit sa nouvelle heure par texto."
+      }
+    },
+    {
       "id": "doneSaysWhen",
       "date": "2026-12-27",
       "href": "/tasks",

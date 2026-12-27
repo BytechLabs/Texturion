@@ -270,6 +270,47 @@ private fun TaskDetailContent(
     val noAccess = task.viewer_level == "none"
     val nameOf: (String?) -> String? = { id -> members?.firstOrNull { it.user_id == id }?.display_name?.ifBlank { null } }
 
+    fun sayBooked(news: String, undo: suspend () -> Unit) {
+        editor.refresh()
+        graph.taskNotices.tryEmit(
+            TaskNotice(news) {
+                try {
+                    undo()
+                    editor.refresh()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (cause: Exception) {
+                    editor.report(cause.userMessage(locale))
+                }
+            },
+        )
+    }
+    var isLate by remember { mutableStateOf(false) }
+    if (isLate) {
+        val monday = mondayOf(workspaceNow().toLocalDate())
+        val planner = remember(companyId) { PlannerApi(graph.api, companyId) }
+        RunningLateSheet(
+            people = listOf(me.user_id),
+            meUserId = me.user_id,
+            nameOf = nameOf,
+            busy = false,
+            load = planner::late,
+            onDismiss = { isLate = false },
+            onMove = { change, message ->
+                isLate = false
+                graph.finish {
+                    try {
+                        val saved = planner.save(monday, change)
+                        sayBooked(saved.news(message, locale)) { planner.save(monday, saved.undo) }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (cause: Exception) {
+                        graph.taskNotices.tryEmit(TaskNotice(cause.userMessage(locale)))
+                    }
+                }
+            },
+        )
+    }
     var booking by remember { mutableStateOf<OpenBooking?>(null) }
     booking?.let { chosen ->
         BookTaskSheet(
@@ -282,21 +323,7 @@ private fun TaskDetailContent(
             timezone = me.company?.timezone,
             onClose = { booking = null },
             onOpenTask = null,
-            onSaved = { news, undo ->
-                editor.refresh()
-                graph.taskNotices.tryEmit(
-                    TaskNotice(news) {
-                        try {
-                            undo()
-                            editor.refresh()
-                        } catch (cancelled: CancellationException) {
-                            throw cancelled
-                        } catch (cause: Exception) {
-                            editor.report(cause.userMessage(locale))
-                        }
-                    },
-                )
-            },
+            onSaved = ::sayBooked,
         )
     }
     var linking by remember { mutableStateOf<String?>(null) }
@@ -455,6 +482,7 @@ private fun TaskDetailContent(
                     ),
                     references = references,
                     onBook = if (canWrite) ({ visit, after -> booking = OpenBooking(visit, after) }) else null,
+                    onLate = { isLate = true },
                     onOpenContact = onOpenContact,
                     onOpenConversation = onOpenConversation,
                     onOpenTask = onOpenTask,
@@ -724,6 +752,7 @@ private fun TaskDetailFields(
     references: ReferenceSource,
     /** Null for somebody who can only read. */
     onBook: ((visit: VisitAhead?, after: VisitAhead?) -> Unit)?,
+    onLate: () -> Unit,
     onOpenContact: ((contactId: String) -> Unit)?,
     onOpenConversation: ((conversationId: String, messageId: String?) -> Unit)?,
     onOpenTask: ((taskId: String) -> Unit)?,
@@ -806,7 +835,7 @@ private fun TaskDetailFields(
         onOpenCustomer = task.contact?.let { contact -> onOpenContact?.let { open -> { open(contact.id) } } },
         onOpenConversation = (task.conversation_id ?: task.customer_conversation_id)?.takeUnless { noAccess }
             ?.let { id -> onOpenConversation?.let { open -> { open(id, null) } } },
-        onMyWay = today?.takeIf { it.choices.isNotEmpty() }?.let { offer -> { OnMyWayButton(offer) { editor.sayOnMyWay(offer, it) } } },
+        onMyWay = today?.takeIf { it.choices.isNotEmpty() }?.let { offer -> { OnMyWayButton(offer, onLate) { editor.sayOnMyWay(offer, it) } } },
         told = today?.let { said -> { OnMyWayLine(said, now, choices) } },
         // They have just heard that somebody is coming.
         reminder = if (whoIsComing(today, now) != null) null else ({ CustomerReminder(task, due, now, onChange = editor::setReminders) }),

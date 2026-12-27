@@ -17,6 +17,7 @@ struct Planner: View {
     @State private var saving: [String] = []
     @State private var form: BookingStart?
     @State private var moving: MovingDay?
+    @State private var late: LatePeople?
     @State private var filling = false
     @State private var offFor: PlannerPerson?
     @State private var hoursFor: PlannerPerson?
@@ -59,6 +60,7 @@ struct Planner: View {
         page
             .sheet(item: $form) { bookingSheet($0) }
             .sheet(item: $moving) { moveDaySheet($0) }
+            .sheet(item: $late) { runningLateSheet($0) }
             .sheet(isPresented: $filling) { fillWeekSheet }
             .sheet(item: $correction, onDismiss: showWaitingNotice) { notice in
                 BookingCorrectionSheet(
@@ -153,6 +155,15 @@ struct Planner: View {
                 moving = nil
                 save(change, in: week.days[0], message: message)
             }
+        }
+    }
+
+    private func runningLateSheet(_ who: LatePeople) -> some View {
+        RunningLateSheet(
+            people: who.ids, meUserId: me.user_id, nameOf: { week?.person($0)?.name }, load: loadLate
+        ) { change, message in
+            late = nil
+            if let day = week?.days.first { save(change, in: day, message: message) }
         }
     }
 
@@ -314,6 +325,7 @@ struct Planner: View {
             date: date,
             onBook: canBook ? bookRow : nil,
             onMove: canBook ? moveVisits : nil,
+            onLate: canBook ? runLate : nil,
             canSetOff: canSetOff,
             onTimeOff: openTimeOff,
             onOpen: open
@@ -327,6 +339,8 @@ struct Planner: View {
     private func moveVisits(of people: [PlannerPerson]) {
         moving = MovingDay(id: date, people: people.map(\.id))
     }
+
+    private func runLate(_ people: [PlannerPerson]) { late = LatePeople(ids: people.map(\.id)) }
 
     private func open(_ booking: PlannerBooking) {
         if canBook { form = BookingStart(booking: booking) } else { openTask(booking.task_id) }
@@ -352,6 +366,13 @@ struct Planner: View {
 
     private func loadMove(_ ask: DayMoveAsk) async throws -> DayMove {
         try await graph.api.get("/v1/planner/move", query: ask.query, companyId: companyId)
+    }
+
+    private func loadLate(_ person: String, _ minutes: Int) async throws -> DayMove {
+        try await graph.api.get(
+            "/v1/planner/late", query: RunningLateSheet.query(person: person, minutes: minutes), companyId: companyId,
+            useOfflineFallback: false
+        )
     }
 
     /// Without `people`, the server picks who the tasks nobody is on go to.

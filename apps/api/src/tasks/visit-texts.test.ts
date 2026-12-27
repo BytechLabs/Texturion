@@ -29,6 +29,14 @@ describe("telling a customer they're booked", () => {
     }]);
   });
 
+  it("says at once that somebody runs late, though never at night", async () => {
+    vi.setSystemTime("2027-01-05T17:00:00Z");
+    customer({ contact_phone_e164: "+14165550182", contacts: null });
+    await expect(visitTexts(getDb(env), "company", [HALL], true)).resolves.toMatchObject([{ send_at: "2027-01-05T17:02:00.000Z", late: true }]);
+    vi.setSystemTime("2027-01-06T03:00:00Z");
+    await expect(visitTexts(getDb(env), "company", [HALL], true)).resolves.toMatchObject([{ send_at: "2027-01-06T13:00:00.000Z" }]);
+  });
+
   it("waits for the morning where the customer is", async () => {
     vi.setSystemTime("2027-01-06T03:00:00Z");
     customer({ contact_phone_e164: "+14165550182", contacts: null });

@@ -122,6 +122,13 @@ final class BookingSheetTests: XCTestCase {
                 onMove: { _, _ in }
             )
         }
+        for people in [["Dana"], ["Sam"]] {
+            try await keepPictures(people == ["Dana"] ? "running late" : "teammate running late", height: 844) { _ in
+                RunningLateSheet(
+                    people: people, meUserId: "Dana", nameOf: { $0 }, load: { _, _ in self.lateDay(people[0]) }, onMove: { _, _ in }
+                )
+            }
+        }
         try await keepPictures("book everything", height: 844) { _ in
             FillWeekSheet(
                 week: week,
@@ -441,6 +448,30 @@ final class BookingSheetTests: XCTestCase {
         )
         .padding(18)
         .background(BrandColor.canvas)
+    }
+
+    private func lateDay(_ person: String) -> DayMove {
+        DayMove(
+            to: "2026-12-28",
+            visits: [
+                MovedVisit(
+                    task_id: "t1", title: "Swap the water heater", date: "2026-12-28", start: "13:30", end: "15:00",
+                    assignee_ids: [person], was: VisitTimes(start: "13:00", end: "14:30")
+                ),
+                MovedVisit(
+                    task_id: "t2", title: "Fix the porch light", date: "2026-12-28", start: "15:30", end: "16:30",
+                    assignee_ids: ["Dana", "Sam"], was: VisitTimes(start: "15:00", end: "16:00")
+                ),
+            ],
+            save: [
+                SavedBooking(
+                    id: "b1", task_id: "t1", assignee_id: person, date: "2026-12-28", start: "13:30", end: "15:00"
+                ),
+            ],
+            remove: [],
+            texts: ["t1"],
+            untold: ["Maria Alvarez"]
+        )
     }
 
     private func visitsOfTwoPeople() -> some View {

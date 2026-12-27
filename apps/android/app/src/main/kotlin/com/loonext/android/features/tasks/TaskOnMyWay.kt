@@ -20,14 +20,15 @@ import com.loonext.android.features.thread.onTheWayWords
 import com.loonext.android.ui.common.LineAction
 import java.time.ZonedDateTime
 
-/** Tells the customer somebody is driving there, on the day of the visit (D296). */
+/** Tells the customer somebody is driving there, on the day of the visit (D296), or that it will be later (D309). */
 @Composable
-internal fun OnMyWayButton(offer: TaskOnMyWay, onSay: (OnMyWayChoice) -> Unit) = NextStepButton(
+internal fun OnMyWayButton(offer: TaskOnMyWay, onLate: () -> Unit, onSay: (OnMyWayChoice) -> Unit) = NextStepButton(
     NextStep(
         label = t(OnMyWay.Copy.ACTION),
         // It says that pressing one sends a text, so that is no surprise.
         heading = t(OnMyWay.Copy.PROMPT),
         actions = offer.choices.map { choice -> LineAction(OnMyWay.presetLabel(choice.minutes)) { onSay(choice) } },
+        instead = if (offer.late) LineAction(t("contactsTasks.planLate"), onSelect = onLate) else null,
     ),
     LeadTone.PLAIN,
 )

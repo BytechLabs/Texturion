@@ -887,6 +887,7 @@
     "is_on_legal_hold": [[{"name":"p_company_id","hasDefault":false}]],
     "job_rating_cooldown_days": [[]],
     "lapsed_text_enablement_orders": [[{"name":"p_phone_e164","hasDefault":true},{"name":"p_company_id","hasDefault":true}]],
+    "late_visit_words": [[{"name":"p_business","hasDefault":false},{"name":"p_at","hasDefault":false},{"name":"p_time_zone","hasDefault":false},{"name":"p_french","hasDefault":false}]],
     "live_access_moved": [[{"name":"p_company_id","hasDefault":false},{"name":"p_user_id","hasDefault":true}]],
     "live_contact_id": [[{"name":"p_id","hasDefault":false}]],
     "live_topics_allowed": [[{"name":"p_user_id","hasDefault":false},{"name":"p_session_id","hasDefault":false},{"name":"p_aal","hasDefault":false},{"name":"p_topics","hasDefault":false}]],

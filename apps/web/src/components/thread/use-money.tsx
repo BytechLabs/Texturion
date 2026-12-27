@@ -42,6 +42,8 @@ export interface NextAction {
   /** Over the ways to do it, when choosing one of them does it at once. */
   heading?: string;
   actions: LineAction[];
+  /** Something else to do instead, under a line of its own. */
+  instead?: LineAction;
 }
 
 /** One payment or one quote, in one line with its latest state. */

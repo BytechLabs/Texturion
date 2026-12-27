@@ -1,5 +1,5 @@
 import type { StoredPlan } from "./dispatch";
-import { hearsAbout, hoursOn, instantAt, plannerWeek, USUAL_END, USUAL_START, wallClock, wallTime } from "./planner";
+import { canBeLateFor, firstToldAbout, hearsAbout, hoursOn, instantAt, plannerWeek, USUAL_END, USUAL_START, wallClock, wallTime } from "./planner";
 import type { BookingToSave, PlannerWarning } from "./planner";
 
 type Block = StoredPlan["blocks"][number];
@@ -13,6 +13,8 @@ export interface DayMove {
     date: string;
     start: string;
     end: string;
+    /** The time it had, when it has to change on its own day. */
+    was: { start: string; end: string } | null;
     assignee_ids: string[];
     warning: PlannerWarning | null;
   }[];
@@ -25,8 +27,22 @@ export interface DayMove {
   full: string[];
 }
 
-const QUARTER_HOUR = 15 * 60_000;
+export interface LateDay extends DayMove {
+  /** Customers whose visit moves and who get no text, so that somebody calls them. A nameless one is known by the task. */
+  untold: string[];
+}
+
+const MINUTE = 60_000;
+const QUARTER_HOUR = 15 * MINUTE;
+/** What stays free for the road when a delay takes up the time between two visits. */
+const ROAD = 30 * MINUTE;
 const ms = Date.parse;
+
+type Times = Pick<Block, "starts_at" | "ends_at">;
+
+const lengthOf = ([{ starts_at, ends_at }]: Block[]) => ms(ends_at) - ms(starts_at);
+const timesFrom = (start: number, crew: Block[]): Times =>
+  ({ starts_at: new Date(start).toISOString(), ends_at: new Date(start + lengthOf(crew)).toISOString() });
 
 /** Two parts of the calendar as one. */
 export function joinedPlans(first: StoredPlan, second: StoredPlan): StoredPlan {
@@ -44,6 +60,18 @@ export function joinedPlans(first: StoredPlan, second: StoredPlan): StoredPlan {
   };
 }
 
+/** The visits of a day that can still move, each with everybody who goes to it. */
+function visitsOn(plan: StoredPlan, date: string, person: string | undefined, canMove: (block: Block) => boolean): Block[][] {
+  const open = new Set(plan.tasks.flatMap((task) => (task.done ? [] : [task.id])));
+  const visits = new Map<string, Block[]>();
+  for (const block of plan.blocks) {
+    if (!open.has(block.task_id) || wallClock(ms(block.starts_at), plan.timezone).date !== date || !canMove(block)) continue;
+    const key = block.assignee_id === null ? block.id : `${block.task_id}/${ms(block.starts_at)}/${ms(block.ends_at)}`;
+    visits.set(key, [...visits.get(key) ?? [], block]);
+  }
+  return [...visits.values()].filter((crew) => !person || crew.some((block) => block.assignee_id === person));
+}
+
 /**
  * Where a day's visits land when the day is moved, or one person's day is given to somebody else.
  * A visit keeps its time and its crew. When that time is taken it goes in the next gap, on the next day if it has to.
@@ -57,17 +85,8 @@ export function dayMove(plan: StoredPlan, ask: {
   giveTo?: string;
 }, now: number): DayMove {
   const { from, person, giveTo } = ask;
-  const tasks = new Map(plan.tasks.map((task) => [task.id, task]));
   const dateOf = (block: Block) => wallClock(ms(block.starts_at), plan.timezone).date;
-
-  const visits = new Map<string, Block[]>();
-  for (const block of plan.blocks) {
-    const task = tasks.get(block.task_id);
-    if (!task || task.done || dateOf(block) !== from || ms(block.ends_at) <= now) continue;
-    const key = block.assignee_id === null ? block.id : `${block.task_id}/${ms(block.starts_at)}/${ms(block.ends_at)}`;
-    visits.set(key, [...visits.get(key) ?? [], block]);
-  }
-  const moving = [...visits.values()].filter((crew) => !person || crew.some((block) => block.assignee_id === person));
+  const moving = visitsOn(plan, from, person, (block) => ms(block.ends_at) > now);
   const busy = plan.blocks.filter((block) => block.assignee_id !== null && !moving.flat().includes(block))
     .map((block) => ({ ...block, date: dateOf(block) }));
 
@@ -100,7 +119,6 @@ export function dayMove(plan: StoredPlan, ask: {
     return (asked || !isOff(day, people)) && (day.date === from || !staying.some((block) =>
       block.task_id === crew[0].task_id && block.date === day.date && people.includes(block.assignee_id ?? "")));
   };
-  const lengthOf = ([{ starts_at, ends_at }]: Block[]) => ms(ends_at) - ms(starts_at);
   const sameTime = (date: string, [{ starts_at }]: Block[]) => date === from
     ? ms(starts_at)
     : instantAt(date, wallClock(ms(starts_at), plan.timezone).time, plan.timezone) ?? ms(starts_at);
@@ -131,9 +149,9 @@ export function dayMove(plan: StoredPlan, ask: {
   const full = plan.days.filter((day) => day.date >= today && moving.length > 0
     && moving.every((crew) => (atSameTime(day, crew, true) ?? inNextGap(day, crew, true)) === null)).map(({ date }) => date);
 
-  const placed = new Map<Block[], Pick<Block, "starts_at" | "ends_at">>();
+  const placed = new Map<Block[], Times>();
   const place = (crew: Block[], start: number) => {
-    const times = { starts_at: new Date(start).toISOString(), ends_at: new Date(start + lengthOf(crew)).toISOString() };
+    const times = timesFrom(start, crew);
     placed.set(crew, times);
     for (const id of going(crew)) {
       busy.push({ ...crew[0], ...times, assignee_id: id, date: wallClock(start, plan.timezone).date });
@@ -153,14 +171,54 @@ export function dayMove(plan: StoredPlan, ask: {
     place(crew, start ?? sameTime(to, crew));
   }
 
+  const landed = landing(plan, placed, now, { given: giveTo ? { from: person, to: giveTo } : undefined });
+  // With no day asked for, it is the first one there was room on.
+  const day = ask.to ?? landed.visits.at(0)?.date ?? to;
+  return { ...landed, to: day, full: full.filter((date) => date !== day) };
+}
+
+/**
+ * Where somebody's visits land when they run late. The next one moves by all of it. After that, free time between
+ * two visits takes up the delay, so one far enough away stays where it is. Work that is under way stays too.
+ */
+export function dayLater(plan: StoredPlan, ask: { date: string; person: string; minutes: number }, now: number): LateDay {
+  const visits = visitsOn(plan, ask.date, ask.person, (block) => canBeLateFor(block, now))
+    .toSorted(([a], [b]) => ms(a.starts_at) - ms(b.starts_at));
+  const placed = new Map<Block[], Times>();
+  let delay = ask.minutes * MINUTE;
+  let free: number | null = null;
+  for (const crew of visits) {
+    const start = ms(crew[0].starts_at);
+    if (free !== null) {
+      const left = Math.max(delay - Math.max(start - free - ROAD, 0), 0);
+      delay = Math.min(Math.ceil(left / QUARTER_HOUR) * QUARTER_HOUR, delay);
+    }
+    placed.set(crew, timesFrom(start + delay, crew));
+    free = Math.max(free ?? 0, start + lengthOf(crew));
+  }
+  const { visits: landed, ...change } = landing(plan, placed, now, { isLate: true });
+  // One that keeps its time would only be read as one that moves.
+  const moved = landed.filter((visit) => visit.was);
+  const untold = moved.flatMap(({ task_id }) => {
+    const task = plan.tasks.find(({ id }) => id === task_id);
+    return change.texts.includes(task_id) ? [] : task?.customer ?? (task?.customer_text ? task.title : []);
+  });
+  return { ...change, visits: moved, to: ask.date, full: [], untold: [...new Set(untold)] };
+}
+
+/** What the visits look like where they were placed, and what to send to save it. */
+function landing(
+  plan: StoredPlan, placed: ReadonlyMap<Block[], Times>, now: number,
+  { given, isLate }: { given?: { from?: string; to: string }; isLate?: boolean },
+): Pick<DayMove, "visits" | "save" | "remove" | "texts"> {
   const remove: string[] = [];
   const moved = new Map<string, Block>();
   for (const [crew, times] of placed) {
-    const isThere = crew.some(({ assignee_id }) => assignee_id === giveTo);
+    const isThere = crew.some(({ assignee_id }) => assignee_id === given?.to);
     for (const block of crew) {
-      const isGiven = giveTo !== undefined && block.assignee_id === person;
+      const isGiven = given !== undefined && block.assignee_id === given.from;
       if (isGiven && isThere) remove.push(block.id);
-      else moved.set(block.id, { ...block, ...times, assignee_id: isGiven ? giveTo : block.assignee_id });
+      else moved.set(block.id, { ...block, ...times, assignee_id: isGiven ? given.to : block.assignee_id });
     }
   }
   const week = plannerWeek({
@@ -169,7 +227,8 @@ export function dayMove(plan: StoredPlan, ask: {
       .toSorted((a, b) => ms(a.starts_at) - ms(b.starts_at)),
   }, now);
   const booked = new Map(week.bookings.map((booking) => [booking.id, booking]));
-  const textable = new Map(week.tasks.map(({ id, customer_text }) => [id, customer_text?.on ? customer_text : null]));
+  const from = firstToldAbout(now, plan.timezone, isLate);
+  const textable = new Map(week.tasks.map(({ id, customer_text }) => [id, customer_text?.on ? { ...customer_text, from } : null]));
   const texts = new Set<string>();
   const save = plan.blocks.flatMap((block) => {
     const booking = booked.get(block.id);
@@ -183,16 +242,17 @@ export function dayMove(plan: StoredPlan, ask: {
     const { warning: _, ...rest } = booking;
     return isLater || after.assignee_id !== block.assignee_id ? [rest] : [];
   });
-  const landed = [...placed.keys()].map((crew) => {
+  const titles = new Map(plan.tasks.map(({ id, title }) => [id, title]));
+  const visits = [...placed.keys()].map((crew) => {
     const kept = crew.flatMap(({ id }) => booked.get(id) ?? []);
     const [{ task_id, date, start, end }] = kept;
+    const [was, until] = [crew[0].starts_at, crew[0].ends_at].map((time) => wallClock(ms(time), plan.timezone));
     return {
-      task_id, title: tasks.get(task_id)?.title ?? "", date, start, end,
+      task_id, title: titles.get(task_id) ?? "", date, start, end,
+      was: was.time === start && until.time === end ? null : { start: was.time, end: until.time },
       assignee_ids: kept.flatMap(({ assignee_id }) => assignee_id ?? []),
       warning: kept.find(({ warning }) => warning)?.warning ?? null,
     };
   }).toSorted((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
-  // With no day asked for, it is the first one there was room on.
-  const day = ask.to ?? landed.at(0)?.date ?? to;
-  return { to: day, visits: landed, save, remove, texts: [...texts], full: full.filter((date) => date !== day) };
+  return { visits, save, remove, texts: [...texts] };
 }

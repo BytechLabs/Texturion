@@ -7,6 +7,8 @@ struct NextStep {
     var isBusy = false
     /// Over the ways to do it, when choosing one of them does it at once.
     var heading: String?
+    /// Something else to do, under a line of its own.
+    var instead: LineAction?
 }
 
 /// One payment or one quote, in one line with its latest state.
@@ -202,7 +204,7 @@ struct NextStepButton: View {
 
     @ViewBuilder
     private var content: some View {
-        if step.actions.count == 1, let only = step.actions.first {
+        if step.instead == nil, step.actions.count == 1, let only = step.actions.first {
             Button(step.label) { only.onSelect() }
         } else {
             Menu {
@@ -211,8 +213,14 @@ struct NextStepButton: View {
                 } else {
                     choices
                 }
+                if let instead = step.instead {
+                    Section { LineActionButtons(actions: [instead]) }
+                }
             } label: {
-                Text(step.label)
+                // The arrow takes the colour of the words, which differs from button to button.
+                (Text(verbatim: step.label + "\u{00A0}")
+                    + Text(Image(systemName: "chevron.down")).font(.scaled(IconSize.small, weight: .medium)))
+                    .accessibilityLabel(step.label)
             }
             .menuStyle(.button)
         }

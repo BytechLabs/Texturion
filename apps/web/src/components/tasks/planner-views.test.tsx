@@ -35,7 +35,7 @@ const crew = { ...week, bookings: [visit("b1", "sam", TUE), visit("b2", "ali", T
 
 function actions() {
   return {
-    canBook: true, onBook: vi.fn(), onOpen: vi.fn(), onMoveDay: vi.fn(), canSetOff: () => true, onTimeOff: vi.fn(),
+    canBook: true, onBook: vi.fn(), onOpen: vi.fn(), onMoveDay: vi.fn(), onLate: vi.fn(), canSetOff: () => true, onTimeOff: vi.fn(),
   };
 }
 
@@ -108,6 +108,17 @@ describe("a day on a phone", () => {
     render(<DayList week={crew} date={TUE} {...rest} onTimeOff={onTimeOff} canSetOff={({ id }) => id === "ali"} onDate={vi.fn()} />);
     choose(/^Sam, Ali$/, "Time off");
     expect(onTimeOff).toHaveBeenCalledWith(week.people[2]);
+  });
+
+  it("offers to push back what somebody still has today, and only today", () => {
+    const late = { ...crew, today: TUE, can_run_late: ["sam", "ali"] };
+    const { onLate, ...rest } = actions();
+    render(<DayList week={late} date={TUE} {...rest} onLate={onLate} onDate={vi.fn()} />);
+    choose(/^Sam, Ali$/, "Running late");
+    expect(onLate).toHaveBeenCalledWith(["sam", "ali"]);
+    cleanup();
+    render(<DayList week={{ ...late, today: MON }} date={TUE} {...rest} onLate={onLate} onDate={vi.fn()} />);
+    expect(itemsBehind(/^Sam, Ali$/)).not.toContain("Running late");
   });
 
   it("is only a name to somebody who can't change anything", () => {

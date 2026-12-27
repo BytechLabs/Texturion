@@ -32,7 +32,7 @@ export function FieldRow({ icon: Icon, iconClass = "text-app-muted", action, wra
       <span className="flex h-10 w-5 shrink-0 md:h-9 items-center justify-center">
         <Icon className={cn("size-4", !late && iconClass)} strokeWidth={1.75} aria-hidden />
       </span>
-      <div className={cn("min-w-0 flex-1", wraps && "basis-32")}>{children}</div>
+      <div className={cn("min-w-0 flex-1", wraps && "basis-auto")}>{children}</div>
       {action && <div className="ml-auto flex h-10 shrink-0 items-center md:h-9">{action}</div>}
     </div>
   );

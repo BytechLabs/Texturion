@@ -55,6 +55,7 @@ declare
     at time zone 'America/Toronto';
   saved jsonb;
   told text;
+  late_task uuid;
 begin
   insert into auth.users(id, email) values (owner_id, 'visit-text-owner@example.test');
   insert into public.companies(id, name, owner_user_id, country, requested_area_code, aup_accepted_at, timezone,
@@ -126,6 +127,23 @@ begin
   -- A text that would arrive after the visit started is no use.
   perform pg_temp.save(company, owner_id, porch, porch_visit, monday, p_text => true, p_send_at => monday);
   perform pg_temp.expect('a text too late', pg_temp.waiting(porch), null);
+
+  -- Running late is said in those words, and soon, whether they were told a time before or never.
+  foreach late_task in array array[porch, stairs] loop
+    perform public.api_planner_save(company, owner_id, jsonb_build_array(jsonb_build_object(
+      'id', case when late_task = stairs then stairs_visit else porch_visit end, 'task_id', late_task, 'updated_at', null,
+      'assignee_id', owner_id, 'starts_at', monday + interval '90 minutes', 'ends_at', monday + interval '3 hours', 'remove', false,
+      'locked', false, 'visit', false, 'confirm_address', false, 'reschedule', true)), '[]', '[]',
+      jsonb_build_array(jsonb_build_object('task_id', late_task, 'send_at', now() + interval '2 minutes',
+        'clock_timezone', 'America/Toronto', 'clock_source', 'company', 'late', true)));
+    if (select send_at from public.scheduled_messages where task_id = late_task and status = 'pending')
+      is distinct from now() + interval '2 minutes' then raise exception 'A text about running late waits as long as any other'; end if;
+  end loop;
+  perform pg_temp.expect('running late, never told a time', pg_temp.waiting(porch),
+    'Harbour Painting is running late, sorry. Your appointment is now at about 10:30 AM. Reply here if you need a different time.');
+  perform pg_temp.expect('running late, told another time', pg_temp.waiting(stairs),
+    'Harbour Painting a du retard, toutes nos excuses. Votre rendez-vous est maintenant vers 10 h 30. '
+    || 'Répondez à ce texto si ce moment ne vous convient pas.');
 
   -- Coming back is a visit of its own, however soon. It isn't news about the one they were told of.
   insert into public.task_schedule_blocks(id, company_id, task_id, assignee_id, starts_at, ends_at, booked_at)

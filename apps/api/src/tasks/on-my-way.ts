@@ -7,7 +7,6 @@ import {
   onMyWayText,
   onTheWay,
   resolveLocale,
-  WORK_UNDER_WAY_MINUTES,
 } from "@loonext/shared";
 
 import type { Env } from "../env";
@@ -15,6 +14,7 @@ import { ApiError } from "../http/errors";
 import { runPreSendGates } from "../messaging/send";
 import { unwrap, unwrapOptional } from "../routes/core/http";
 import { localDay } from "./booking-alerts";
+import { canBeLateFor } from "./planner";
 import type { TaskVisit } from "./visits-ahead";
 
 const MINUTE = 60_000;
@@ -31,6 +31,8 @@ export interface OnMyWay {
   failed: boolean;
   /** What this member can tell them now, in the customer's language. Sent as a text in `conversation_id`. */
   choices: { minutes: number; text: string }[];
+  /** They go there themselves, so running late they can push it and what comes after it back (D309). */
+  late: boolean;
   conversation_id: string;
 }
 
@@ -91,11 +93,10 @@ export async function loadOnMyWay(env: Env, db: SupabaseClient, ask: {
   const said = onTheWay(texts, ask.now.toISOString());
   if (said) {
     if (!said.driving) return null;
-    return { coming: { by: said.by, there_at: said.there_at }, failed: false, choices: [], conversation_id: conversationId };
+    return { coming: { by: said.by, there_at: said.there_at }, failed: false, choices: [], late: false, conversation_id: conversationId };
   }
-  const goesNext = today.some((visit) =>
-    now - Date.parse(visit.starts_at) < WORK_UNDER_WAY_MINUTES * MINUTE &&
-    (visit.assignee_ids.length === 0 || visit.assignee_ids.includes(ask.userId)));
+  const ahead = today.filter((visit) => canBeLateFor(visit, now));
+  const goesNext = ahead.some((visit) => visit.assignee_ids.length === 0 || visit.assignee_ids.includes(ask.userId));
   const offers = ask.canText && goesNext && customer !== null && (await canBeTexted(env, companyId, customer.contact_phone_e164));
   const failed = onTheWay(texts.map((text) => ({ ...text, status: null })), ask.now.toISOString())?.driving ?? false;
   if (!offers && !failed) return null;
@@ -105,6 +106,7 @@ export async function loadOnMyWay(env: Env, db: SupabaseClient, ask: {
     coming: null,
     failed,
     choices: offers ? ON_MY_WAY_PRESETS.map((minutes) => ({ minutes, text: onMyWayText(minutes, words) })) : [],
+    late: offers && ahead.some((visit) => visit.assignee_ids.includes(ask.userId)),
     conversation_id: conversationId,
   };
 }

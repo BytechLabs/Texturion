@@ -28,6 +28,8 @@ export interface PlannerActions {
   onOpen: (booking: PlannerBooking) => void;
   /** Moves everything on one of these days, or only what these people have. */
   onMoveDay: (dates: string[], people?: string[]) => void;
+  /** Pushes what these people still have today back. */
+  onLate: (people: string[]) => void;
   /** Whether this person's days off are theirs to change. */
   canSetOff: (person: PlannerPerson) => boolean;
   onTimeOff: (person: PlannerPerson) => void;
@@ -105,7 +107,7 @@ function RowNames({ people, note, actions, menuSide, className }: {
 }
 
 /** What can be done for the people in a row. */
-function useRowActions({ canBook, onBook, onMoveDay, canSetOff, onTimeOff }: PlannerActions) {
+function useRowActions(week: PlannerWeek, { canBook, onBook, onMoveDay, onLate, canSetOff, onTimeOff }: PlannerActions) {
   const t = useT();
   /** `date` is the only day on screen. `booked` are the days with a visit that can still move. */
   return (people: PlannerPerson[], booked: string[], date?: string): RecordAction[] => {
@@ -116,6 +118,10 @@ function useRowActions({ canBook, onBook, onMoveDay, canSetOff, onTimeOff }: Pla
       {
         id: "planBookTask", label: t("tasks.planBookTask"), group: "primary",
         allowed: canBook && !(date && people.some((person) => awayOn(person, date))), onSelect: () => onBook(ids, date),
+      },
+      {
+        id: "planLate", label: t("tasks.planLate"), group: "primary",
+        allowed: canBook && (date ?? week.today) === week.today && (week.can_run_late?.includes(ids[0]) ?? false), onSelect: () => onLate(ids),
       },
       {
         id: "planMoveVisits", label: t("tasks.planMoveVisits"), group: "primary",
@@ -257,7 +263,7 @@ export function WeekGrid({ week, onDropTask, onMove, ...actions }: PlannerAction
 }) {
   const { canBook, onBook, onOpen, canSetOff, onTimeOff, onMoveDay } = actions;
   const t = useT();
-  const actionsFor = useRowActions(actions);
+  const actionsFor = useRowActions(week, actions);
   const [over, setOver] = useState<string | null>(null);
   const days = week.days.slice(0, WEEK_DAYS);
   const tasks = new Map(week.tasks.map((task) => [task.id, task]));
@@ -376,7 +382,7 @@ export function DayList({ week, date, onDate, ...actions }: PlannerActions & {
 }) {
   const { canBook, onOpen, canSetOff, onTimeOff, onMoveDay } = actions;
   const t = useT();
-  const actionsFor = useRowActions(actions);
+  const actionsFor = useRowActions(week, actions);
   const tasks = new Map(week.tasks.map((task) => [task.id, task]));
   const nobodyYet = bookingsOn(week, null, date);
   const isAlone = week.people.length === 1;

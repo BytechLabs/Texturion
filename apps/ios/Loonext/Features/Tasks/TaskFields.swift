@@ -71,6 +71,8 @@ struct TaskFieldActions {
     var openConversation: (@MainActor () -> Void)?
     /// Tells them somebody is driving there.
     var sayOnMyWay: (@MainActor (OnMyWayChoice) -> Void)?
+    /// Pushes back what they still have today. Nil when somebody else goes there.
+    var runLate: (@MainActor () -> Void)?
     var setReminder: (@MainActor (Bool) -> Void)?
     /// Left out once there is a checklist, and before the task exists.
     var addChecklist: (@MainActor () -> Void)?
@@ -295,7 +297,10 @@ struct TaskFields: View {
                 customerName(customer)
             } actions: {
                 if let say = actions.sayOnMyWay, !values.onMyWay.isEmpty {
-                    NextStepButton(step: onMyWayStep(values.onMyWay, locale: appLocale, onChoose: say), tone: .plain)
+                    NextStepButton(
+                        step: onMyWayStep(values.onMyWay, locale: appLocale, onLate: actions.runLate, onChoose: say),
+                        tone: .plain
+                    )
                 }
                 if let openConversation = actions.openConversation {
                     TaskRowIconButton(

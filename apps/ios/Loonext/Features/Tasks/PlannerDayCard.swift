@@ -9,6 +9,7 @@ struct PlannerDayCard: View {
     /// Nil for somebody who can look but not book.
     let onBook: (@MainActor ([PlannerPerson]) -> Void)?
     let onMove: (@MainActor ([PlannerPerson]) -> Void)?
+    var onLate: (@MainActor ([PlannerPerson]) -> Void)?
     let canSetOff: @MainActor (PlannerPerson) -> Bool
     let onTimeOff: @MainActor (PlannerPerson) -> Void
     let onOpen: @MainActor (PlannerBooking) -> Void
@@ -150,10 +151,15 @@ struct PlannerDayCard: View {
         let whose = canBeOff.count < 2 ? [] : canBeOff.map {
             RecordSubAction(id: $0.id, label: $0.shownName(locale: appLocale))
         }
+        let canBeLate = date == week.today && week.can_run_late?.contains(row.people[0].id) == true
         return [
             RecordAction(
                 id: "plan-book", labelKey: "contactsTasks.planBookTask", group: .primary,
                 allowed: onBook != nil && !isOff
+            ),
+            RecordAction(
+                id: "plan-late", labelKey: "contactsTasks.planLate", group: .primary,
+                allowed: onLate != nil && canBeLate
             ),
             RecordAction(
                 id: "plan-move", labelKey: "contactsTasks.planMoveVisits", group: .primary,
@@ -169,6 +175,7 @@ struct PlannerDayCard: View {
     private func choose(_ action: String, _ whose: String?, for row: PlannerRow) {
         switch action {
         case "plan-book": onBook?(row.people)
+        case "plan-late": onLate?(row.people)
         case "plan-move": onMove?(row.people)
         default:
             let canBeOff = row.people.filter(canSetOff)

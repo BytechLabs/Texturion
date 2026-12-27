@@ -108,6 +108,21 @@ describe("the Planner week", () => {
     expect(opensOn("2026-12-22T02:00:00Z", [], [{ id: "sam", name: "Sam", availability: off }, { id: "ana", name: "Ana" }])).toBe("2026-12-22");
   });
 
+  it("says who can still run late today", () => {
+    const day1 = (id: string, task_id: string, from: string, to: string, fields: Partial<DispatchBlock> = {}) =>
+      block(id, task_id, `2026-12-${from}:00Z`, `2026-12-${to}:00Z`, fields);
+    const canRunLate = (now: string, ...blocks: DispatchBlock[]) =>
+      plannerWeek(plan([task("a"), task("over", { done: true })], blocks), Date.parse(now)).can_run_late;
+    // Noon to 2:00 PM.
+    const visit = day1("b", "a", "21T20:00", "21T22:00");
+    expect(canRunLate("2026-12-21T14:00:00Z", visit, { ...visit, id: "c" })).toEqual(["sam"]);
+    // Ten minutes in they may still be driving there. After half an hour they are at work.
+    expect(canRunLate("2026-12-21T20:10:00Z", visit)).toEqual(["sam"]);
+    expect(canRunLate("2026-12-21T20:30:00Z", visit)).toEqual([]);
+    expect(canRunLate("2026-12-21T14:00:00Z", { ...visit, task_id: "over" })).toEqual([]);
+    expect(canRunLate("2026-12-21T14:00:00Z", day1("b", "a", "22T18:00", "22T19:00"))).toEqual([]);
+  });
+
   it("opens on Monday from a weekend, also before anybody set hours", () => {
     const never = (date: string, next: string) => ({ ...day(date, next), opens_at: null, closes_at: null });
     const days = [never("2026-12-25", "2026-12-26"), never("2026-12-26", "2026-12-27"), never("2026-12-27", "2026-12-28"), never("2026-12-28", "2026-12-29")];

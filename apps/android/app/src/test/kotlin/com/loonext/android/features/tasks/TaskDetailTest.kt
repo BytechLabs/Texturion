@@ -44,6 +44,7 @@ import java.io.File
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
 import kotlinx.serialization.encodeToString
@@ -310,6 +311,37 @@ class TaskDetailTest {
             listOf("""POST /v1/messages/send {"conversation_id":"th1","body":"En route - environ 20 minutes."}"""),
             server.sent.toList(),
         )
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `somebody late pushes their day back from the task they were going to`() {
+        val day = LocalDate.now(ZoneOffset.UTC)
+        server.answer(
+            "GET /v1/planner/late",
+            """{"to":"$day","visits":[
+                {"task_id":"t1","title":"Fix the sink","date":"$day","start":"10:30","end":"11:30","was":{"start":"10:00","end":"11:00"},"assignee_ids":["usr_1"]},
+                {"task_id":"t2","title":"Paint the hallway","date":"$day","start":"12:00","end":"14:00","was":{"start":"11:30","end":"13:30"},"assignee_ids":["usr_1","usr_2"]}
+            ],"save":[{"id":"b1","task_id":"t1","assignee_id":"usr_1","date":"$day","start":"10:30","end":"11:30"}],"texts":["t1"]}""",
+        )
+        server.answer(
+            "PUT /v1/planner/bookings",
+            """{"week":{"today":"$day","days":[],"people":[],"tasks":[],"bookings":[]},"undo":{"remove":["b1"]}}""",
+        )
+        show(today("$onMyWayWords,\"late\":true"))
+        press("On my way")
+        waitForText("Running late")
+        compose.keepPicture("on-my-way-or-late")
+        press("Running late")
+        waitForText("Text the customers")
+        compose.keepPicture("running-late-from-task")
+        press("Push back visits")
+        waitForSent(1)
+        waitForText("2 visits pushed back. 1 text will be sent.")
+        compose.keepPicture("pushed-back")
+        val change = server.sent.single()
+        assertTrue(change, change.startsWith("PUT /v1/planner/bookings"))
+        assertTrue(change, "\"late\":true" in change && "\"texts\":[\"t1\"]" in change)
     }
 
     @Test
