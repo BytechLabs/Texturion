@@ -6,6 +6,7 @@ import com.loonext.android.features.tasks.BulkLabelSheet
 import com.loonext.android.ui.common.ActionGroup
 import com.loonext.android.ui.common.AppSnackbarHost
 import com.loonext.android.ui.common.BlockedBadge
+import com.loonext.android.ui.common.OptedOutBadge
 import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.PaperIconButton
 import com.loonext.android.ui.common.SecondaryButton
@@ -2440,7 +2441,7 @@ private fun ConversationRow(
                         ?.let { "$back, $it" } ?: back
                 }
             if ((!compact && (row.tags.isNotEmpty() || assigneeName != null)) || row.is_spam ||
-                snoozeLabel != null || row.muted || blocked
+                snoozeLabel != null || row.muted || blocked || row.opted_out
             ) {
                 FlowRow(
                     Modifier.padding(top = 6.dp),
@@ -2449,6 +2450,7 @@ private fun ConversationRow(
                     itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (blocked) BlockedBadge()
+                    if (row.opted_out) OptedOutBadge()
                     // #694: muted by me. It still counts as unread; it only
                     // stops making noise.
                     if (row.muted) {

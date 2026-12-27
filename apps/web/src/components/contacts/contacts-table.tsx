@@ -11,7 +11,7 @@ import { roleHasCapability } from "@loonext/shared";
 
 import { EmptyState } from "@/components/ui/empty-state";
 import { LoadError } from "@/components/ui/load-error";
-import { Badge } from "@/components/ui/badge";
+import { OptedOutBadge } from "@/components/blocked/blocked-badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { CopyablePhoneNumber } from "@/components/ui/copyable-phone-number";
@@ -238,9 +238,7 @@ function ContactRowView({
               {name}
             </Link>
             {contact.opted_out && (
-              <Badge variant="outline" className="border-destructive text-foreground">
-                {t("contacts.optedOut")}
-              </Badge>
+              <OptedOutBadge />
             )}
             {tags.slice(0, TAGS_ON_ROW).map((tag) => (
               <span

@@ -2099,9 +2099,10 @@ private struct ConversationRow: View {
                             .font(.golos(11, weight: .semibold))
                             .foregroundStyle(outboxBlocked ? BrandColor.destructive : BrandColor.muted600)
                     }
-                    if isBlocked || !shownTags.isEmpty || (!compact && assigneeName != nil) {
+                    if isBlocked || row.opted_out == true || !shownTags.isEmpty || (!compact && assigneeName != nil) {
                         tagsLayout {
                             if isBlocked { BlockedBadge() }
+                            if row.opted_out == true { OptedOutBadge() }
                             ForEach(shownTags.prefix(3), id: \.id) { tag in
                                 TagChip(tag: tag)
                             }

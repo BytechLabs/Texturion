@@ -7,7 +7,7 @@ import { use, useEffect } from "react";
 import { toast } from "sonner";
 
 import { useBlockedNumber } from "@/components/blocked/block-number";
-import { BlockedBadge } from "@/components/blocked/blocked-badge";
+import { BlockedBadge, OptedOutBadge } from "@/components/blocked/blocked-badge";
 import { CallButton } from "@/components/calls/call-button";
 import { ContactDetails, useClockThere } from "@/components/contacts/contact-details";
 import { ContactFolds } from "@/components/contacts/contact-folds";
@@ -16,7 +16,6 @@ import { ContactTasks } from "@/components/contacts/contact-tasks";
 import { CustomerErasureReceipt } from "@/components/contacts/customer-erasure";
 import { MergedFrom } from "@/components/contacts/merged-from";
 import { NewForCustomer } from "@/components/contacts/quote-customer";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CopyablePhoneNumber } from "@/components/ui/copyable-phone-number";
 import { LoadError } from "@/components/ui/load-error";
@@ -118,14 +117,7 @@ function ContactBody({ contact }: { contact: ContactDetail }) {
               ) : (
                 <CopyablePhoneNumber number={contact.phone_e164} className="text-xl font-medium tabular-nums" />
               )}
-              {contact.opted_out && (
-                <Badge
-                  variant="outline"
-                  className="border-destructive text-foreground"
-                >
-                  {t("appShell.contactOptedOutBadge")}
-                </Badge>
-              )}
+              {contact.opted_out && <OptedOutBadge />}
               {blockedNumber.blocked && <BlockedBadge />}
             </div>
           }

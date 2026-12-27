@@ -124,6 +124,7 @@ import com.loonext.android.features.shell.LocalShellPageActive
 import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.CopyablePhoneNumber
 import com.loonext.android.ui.common.selectableRow
+import com.loonext.android.ui.common.OptedOutBadge
 import com.loonext.android.ui.common.PickedMark
 import com.loonext.android.ui.common.pickedRowColor
 import com.loonext.android.ui.common.stepsAside
@@ -1413,13 +1414,7 @@ internal fun ContactRow(
                             }
                         }
                     }
-                    if (contact.opted_out) {
-                        DsChip(
-                            t("contactsTasks.optedOut"),
-                            container = MaterialTheme.colorScheme.errorContainer,
-                            content = MaterialTheme.colorScheme.onErrorContainer,
-                        )
-                    }
+                    if (contact.opted_out) OptedOutBadge()
                 }
                 if (name == phone) LastActive()
             }

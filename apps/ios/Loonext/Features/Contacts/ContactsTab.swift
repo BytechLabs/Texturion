@@ -1076,11 +1076,7 @@ private struct ContactRow: View {
             .foregroundStyle(BrandColor.muted500)
         }
         if contact.opted_out {
-            DsChip(
-                text: AppStrings.translate(appLocale, "contactsTasks.optedOut"),
-                container: BrandColor.destructiveContainer,
-                content: BrandColor.destructive
-            )
+            OptedOutBadge()
         }
     }
 

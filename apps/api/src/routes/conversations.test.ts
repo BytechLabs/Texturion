@@ -58,6 +58,7 @@ function conversationRow(overrides: Record<string, unknown> = {}) {
     status: "open",
     is_spam: false,
     assigned_user_id: null,
+    contact: { id: "dddddddd-1111-4222-8333-444444444444", name: null, phone_e164: "+14155550111" },
     last_message_at: "2026-07-01T10:00:00+00:00",
     closed_at: null,
     created_at: "2026-06-30T10:00:00+00:00",
@@ -256,6 +257,7 @@ describe("GET /v1/conversations (cursor + filter composition)", () => {
       conversationRow({ status: "new", is_spam: true }),
     ]);
     sb.on("GET", "/rest/v1/conversation_member_prefs", () => []);
+    sb.on("GET", "/rest/v1/opt_outs", () => []);
     stubFetch(jwksRoute(auth), sb.route);
 
     const res = await apiRequest(app, env, await auth.token(), "/v1/conversations", {
@@ -268,6 +270,26 @@ describe("GET /v1/conversations (cursor + filter composition)", () => {
     expect(body.data[1].allowed_actions).toEqual(
       expect.arrayContaining(["mark_open", "close", "unmark_spam"]),
     );
+  });
+
+  it("says which customers don't want texts, from one read of this company's opt-outs", async () => {
+    const contact = (phone_e164: string) => ({ id: ASSIGNEE, name: null, phone_e164 });
+    const sb = memberStub();
+    sb.on("POST", "/rest/v1/rpc/api_list_conversations", () => [
+      conversationRow({ contact: contact("+14155550111") }),
+      conversationRow({ contact: contact("+14155550122") }),
+    ]);
+    sb.on("GET", "/rest/v1/conversation_member_prefs", () => []);
+    sb.on("GET", "/rest/v1/opt_outs", () => [{ phone_e164: "+14155550122" }]);
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const res = await apiRequest(app, env, await auth.token(), "/v1/conversations", { companyId: COMPANY_ID });
+    const body = await res.json<{ data: { opted_out: boolean }[] }>();
+    expect(body.data.map((row) => row.opted_out)).toEqual([false, true]);
+    const reads = sb.find("GET", "/rest/v1/opt_outs");
+    expect(reads).toHaveLength(1);
+    expect(reads[0].url.searchParams.get("company_id")).toBe(`eq.${COMPANY_ID}`);
+    expect(reads[0].url.searchParams.get("revoked_at")).toBe("is.null");
   });
 
   it("defaults: limit 25, spam excluded, no filters", async () => {
@@ -453,6 +475,7 @@ describe("GET /v1/conversations (cursor + filter composition)", () => {
     );
     const sb = memberStub();
     sb.on("POST", "/rest/v1/rpc/api_list_conversations", () => rows);
+    sb.on("GET", "/rest/v1/opt_outs", () => []);
     stubFetch(jwksRoute(auth), sb.route);
 
     const res = await apiRequest(
