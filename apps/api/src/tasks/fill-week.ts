@@ -1,6 +1,6 @@
 import { assignedPlan, crewTime } from "./dispatch";
 import type { DispatchDay, DispatchPlan, DispatchTask, StoredPlan } from "./dispatch";
-import { instantAt, loosePlan, plannerWeek, USUAL_END, USUAL_START, wallClock } from "./planner";
+import { instantAt, isWeekend, loosePlan, plannerWeek, USUAL_END, USUAL_START, wallClock } from "./planner";
 import type { BookingToSave } from "./planner";
 
 /** How long a visit is when nobody has said. */
@@ -22,13 +22,13 @@ export interface FilledWeek {
   left: number;
 }
 
-/** A workspace that never set hours works the usual ones here, so nothing is booked at midnight. */
+/** A workspace that never set hours works the usual ones here, so nothing is booked at midnight or on a Sunday. */
 function withUsualHours(plan: DispatchPlan): DispatchPlan {
   const usual = (day: DispatchDay, time: string) => new Date(instantAt(day.date, time, plan.timezone) ?? ms(day.start)).toISOString();
   return {
     ...plan,
-    days: plan.days.map((day) => day.closed ? day : {
-      ...day, opens_at: day.opens_at ?? usual(day, USUAL_START), closes_at: day.closes_at ?? usual(day, USUAL_END),
+    days: plan.days.map((day) => day.closed || day.opens_at ? day : {
+      ...day, closed: isWeekend(day.date), opens_at: usual(day, USUAL_START), closes_at: usual(day, USUAL_END),
     }),
   };
 }

@@ -119,7 +119,9 @@ internal fun Planner(
     val canBook = MemberRole.has(role, Capability.CONVERSATIONS_NOTE)
     val canSetHours = MemberRole.has(role, Capability.SETTINGS_MANAGE)
     val today = LocalDate.now(workspaceZone(timezone))
-    var date by remember(companyId) { mutableStateOf(startDay ?: today) }
+    /** Null until the first answer says which day to open on. */
+    var picked by remember(companyId) { mutableStateOf(startDay ?: today.takeIf { bookTask != null }) }
+    val date = picked ?: today
     val monday = mondayOf(date)
 
     var loaded by remember { mutableStateOf<Pair<LocalDate, PlannerWeek>?>(null) }
@@ -142,6 +144,10 @@ internal fun Planner(
         loadError = null
         try {
             val fresh = planner.week(monday)
+            val first = picked ?: fresh.opens_on?.let(LocalDate::parse) ?: today
+            picked = first
+            // That week is read next, so this one never shows.
+            if (mondayOf(first) != monday) return@LaunchedEffect
             // A save on its way shows its own answer, and this one may be older.
             if (!busy || loaded?.first != monday) loaded = monday to fresh
         } catch (cause: CancellationException) {
@@ -222,7 +228,7 @@ internal fun Planner(
                 }
             }
             booking = null
-            choice.dates.minOrNull()?.let { date = LocalDate.parse(it) }
+            choice.dates.minOrNull()?.let { picked = LocalDate.parse(it) }
             save(current.changeFor(choice.copy(taskId = taskId), editing?.let(current::visitOf).orEmpty()), bookedMessage(choice, current, locale))
         }
     }
@@ -287,7 +293,7 @@ internal fun Planner(
             ).joinToString(" "),
         ) { planner.removeTimeOff(at, saved.id, undo = true) }
         // The visits left behind say so, beside the button that moves them.
-        saved.first_visit?.let { date = LocalDate.parse(it) }
+        saved.first_visit?.let { picked = LocalDate.parse(it) }
     }
 
     fun removeTimeOff(personId: String, off: TimeOff) = sendFromSheet { at ->
@@ -339,10 +345,10 @@ internal fun Planner(
                             onPick = { open(BookingStart(taskId = it.id)) },
                         )
                     }
-                    WeekSwitcher(monday, isToday = date == today, onToday = { date = today }) {
-                        date = date.plusWeeks(it)
+                    WeekSwitcher(monday, isToday = date == today, onToday = { picked = today }) {
+                        picked = date.plusWeeks(it)
                     }
-                    DayStrip(monday, date, today, week) { date = it }
+                    DayStrip(monday, date, today, week) { picked = it }
                 }
             }
             if (week == null) {
@@ -828,6 +834,7 @@ private fun BookingCard(
             fontWeight = FontWeight.Medium,
             textDecoration = TextDecoration.LineThrough.takeIf { task.done },
         )
+        task.placeLine?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         if (!isSaidAbove) booking.warning?.let { WarningRow(it) }
     }
 }
