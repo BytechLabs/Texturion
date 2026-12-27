@@ -105,6 +105,7 @@ export const domainEn = {
    * #244 — who is on call, and the banner that turns 'somebody should call these people' into 'I have this'. Both phones have said these since #228 reached them. The two assembled lines are TEMPLATE keys rather than concatenations: putting the subject first and the clause after is English word order stated as code.
    */
   onCallBannerClaim: "I have this",
+  onCallSomebodyElse: "Somebody else",
   onCallBannerTaken: "has this",
   onCallBannerWaiting: "Nobody has picked this up yet",
   onCallBannerYours: "You have this. The rest of the crew has been told.",
@@ -433,6 +434,7 @@ export const domainFr: Translated<typeof domainEn> = {
 
 
   onCallBannerClaim: "Je m'en occupe",
+  onCallSomebodyElse: "Quelqu'un d'autre",
   onCallBannerTaken: "s'en occupe",
   onCallBannerWaiting: "Personne ne s'en est encore occupé",
   onCallBannerYours: "Vous vous en occupez. Le reste de l'équipe a été prévenu.",
