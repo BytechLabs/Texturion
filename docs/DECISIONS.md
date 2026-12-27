@@ -11966,5 +11966,6 @@ Quotes are won by whoever follows up, and following up meant opening For you eve
 Since D259 a quote or a payment request whose text never arrived says "not delivered". A reminder that never arrived said "Reminded", so the business waited for somebody who had heard nothing.
 
 - **The last text counts.** A reminder that arrived carries the link too, so the quote or the request is no longer "not delivered". One that didn't arrive says "reminder not delivered", in the conversation and in For you, with "Send again" as the next step. When neither arrived, it says "not delivered" as before.
+- **A customer waiting at the top of For you says "Text not delivered"** when the last text to them never arrived, in place of the start of that text.
 - **It says nothing once they opened the quote after it.**
 - **A quote whose text or reminder never arrived stops reminding by itself**, and is back in "Quotes with no answer". Sending it again counts as the reminder, so the next one waits its day.

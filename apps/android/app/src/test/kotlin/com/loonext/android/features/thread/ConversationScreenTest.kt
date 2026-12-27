@@ -551,6 +551,26 @@ class ConversationScreenTest {
         shoot("thread-work-paid-often")
     }
 
+    @Test fun `a reminder that never arrived leads in red, and the list starts with the same one`() {
+        val never = """"failed_text":{"message_id":"m0","send_again":true,"reminder":true},"""
+        val reminded = quote().replaceFirst("{", "{$never")
+        val owes = owed().replaceFirst("{", "{${never.replace("m0", "m00")}")
+        show(Given(sinceThen + firstTexts + quoteText("m0", at(4, "09:00")), payments = listOf(owes), quotes = listOf(reminded)))
+        waitFor("$450 owed, reminder not\u00A0delivered")
+        shoot("thread-reminder-lost")
+        press("$450 owed, reminder")
+        waitFor("What happened")
+        val (first, second) = listOf("$450 owed, reminder", "Quote for $1,850, reminder").map {
+            compose.onNode(hasText(it, substring = true) and hasClickAction()).fetchSemanticsNode().positionInRoot.y
+        }
+        assertTrue(first < second)
+        shoot("thread-work-reminder-lost")
+        press("Quote for $1,850, reminder")
+        waitFor("They said yes")
+        compose.onNode(hasText("Send a reminder")).assertDoesNotExist()
+        shoot("thread-work-reminder-lost-pressed")
+    }
+
     @Test fun `and it goes again from the line`() {
         show(Given(sinceThen + firstTexts + quoteText("m0", at(4, "09:00")), quotes = listOf(lost("m0"))))
         waitFor("Quote for $1,250, not\u00A0delivered")

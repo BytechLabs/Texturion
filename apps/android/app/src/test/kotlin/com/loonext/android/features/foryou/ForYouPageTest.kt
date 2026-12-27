@@ -242,6 +242,18 @@ class ForYouPageTest {
     }
 
     @Test
+    fun `a customer whose last text never arrived says so instead of the text`() {
+        val day = fullDay()
+        val maria = day.forYou.waiting_on_you.first { it.contact?.name == "Maria Alvarez" }
+        val said = maria.last_message!!.copy(direction = "outbound", body = "Your quote is still open", failed = true)
+        open(day.copy(forYou = day.forYou.copy(text_alerts = emptyList(), waiting_on_you = listOf(maria.copy(last_message = said)))))
+        assertShown("Maria Alvarez")
+        assertShown("Text not delivered")
+        assertGone("You: Your quote is still open")
+        compose.keepPicture("for you, last text lost")
+    }
+
+    @Test
     fun `a missed call in the list is left out of the recent calls`() {
         val shown = { day: ForYouContent -> day.callsToShow().map { it.id } }
         assertEquals(listOf("k1", "k2", "k3", "k4"), shown(fullDay()))

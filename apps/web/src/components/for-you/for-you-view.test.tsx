@@ -315,6 +315,14 @@ describe("the list of what needs this member", () => {
     expect(screen.getAllByText("Wendy Lead")).toHaveLength(4);
   });
 
+  it("says when the last text to a waiting customer never arrived", () => {
+    state.forYou = queue({ waiting_on_you: [{ ...waitingItem, last_message: said({ direction: "outbound", body: "On my way", failed: true }) }] });
+    show();
+    const row = screen.getByRole("link", { name: /Wendy Lead/ }).textContent;
+    expect(row).toContain("Text not delivered");
+    expect(row).not.toContain("On my way");
+  });
+
   it("says when somebody waits because nobody took their call, by when they called", () => {
     const at = (hour: number) => new Date(2026, 6, 2, hour).toISOString();
     const texted = { ...waitingItem, last_message_at: at(9), last_message: said() };
