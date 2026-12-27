@@ -133,7 +133,7 @@ final class SendLaterTests: XCTestCase {
 
     func testTheQuietHoursWarningUsesACanadianFrenchHour() {
         let message = quietHoursScheduleMessage(localHour: 21, locale: "fr-CA")
-        XCTAssertTrue(message.hasPrefix("Il sera environ 21 h chez ce client."), message)
+        XCTAssertTrue(message.hasPrefix("Il sera environ 21\u{A0}h chez ce client."), message)
     }
 
     func testAndFallsBackToTheHourlessSentenceWhenTheClockIsUnknown() {

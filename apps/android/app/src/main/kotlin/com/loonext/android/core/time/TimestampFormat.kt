@@ -14,7 +14,6 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import java.time.format.TextStyle
 import java.time.temporal.TemporalAccessor
 import java.util.Locale
@@ -52,10 +51,13 @@ object TimestampFormat {
 
     private fun isFrench(tag: Locale) = tag.language == "fr"
 
-    /** "3:42 PM" in English, the locale's own short time elsewhere ("15 h 42"). */
+    /** "9 h 30" is one time, so it never breaks over two lines. */
+    private fun unbroken(time: String) = time.replace(' ', '\u00A0')
+
+    /** "3:42 PM", or "15 h 42". */
     private fun drawClock(at: ZonedDateTime, tag: Locale): String =
         if (isFrench(tag)) {
-            at.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(tag))
+            unbroken(at.format(DateTimeFormatter.ofPattern("H 'h' mm", tag)))
         } else {
             at.format(DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH))
         }
@@ -73,12 +75,12 @@ object TimestampFormat {
     /** "9 AM", "5:30 PM" or "9 h": the minutes only when there are some. */
     fun shortClock(at: ZonedDateTime, locale: String? = null): String = when {
         at.minute > 0 -> clock(at, locale)
-        isFrench(tagOf(locale)) -> "${at.hour} h"
+        isFrench(tagOf(locale)) -> unbroken("${at.hour} h")
         else -> at.format(DateTimeFormatter.ofPattern("h a", Locale.ENGLISH))
     }
 
     fun compactWallHour(hour: Int, locale: String?): String {
-        if (locale == MessageLocale.FR_CA) return "$hour h"
+        if (locale == MessageLocale.FR_CA) return unbroken("$hour h")
         val twelve = if (hour % 12 == 0) 12 else hour % 12
         val suffix = if (hour < 12) "am" else "pm"
         return "$twelve$suffix"
@@ -158,7 +160,7 @@ object TimestampFormat {
         val tag = tagOf(locale)
         val onTheHour = start.minute == 0 && end.minute == 0
         if (isFrench(tag)) {
-            fun part(at: LocalTime) = if (onTheHour) "${at.hour} h" else clock(at, locale)
+            fun part(at: LocalTime) = if (onTheHour) unbroken("${at.hour} h") else clock(at, locale)
             return "${part(start)} – ${part(end)}"
         }
         val time = if (onTheHour) "h" else "h:mm"

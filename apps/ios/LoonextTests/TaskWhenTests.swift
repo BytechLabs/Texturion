@@ -161,7 +161,7 @@ final class TaskWhenTests: XCTestCase {
         XCTAssertEqual(words(task("a", due: at(23, 8))), "Was due today 8 AM")
         XCTAssertEqual(words(task("a", due: at(23, 8)), underHeading: true), "Today 8 AM")
         XCTAssertNil(words(task("a")))
-        XCTAssertEqual(words(task("a", booked: at(24, 9)), locale: MessageLocale.frCA), "demain 9 h")
+        XCTAssertEqual(words(task("a", booked: at(24, 9)), locale: MessageLocale.frCA), "demain 9\u{A0}h")
     }
 
     func testAtACustomerAVisitSaysThatItIsBooked() {
@@ -193,13 +193,13 @@ final class TaskWhenTests: XCTestCase {
             formatWhen(visit, clock: clock, underHeading: false, locale: locale, phone: TimeZone(identifier: zone)!)
         }
         XCTAssertEqual(said("en", "America/Vancouver"), "tomorrow 9 PM EST")
-        XCTAssertEqual(said("fr-CA", "America/Vancouver"), "demain 21 h HNE")
+        XCTAssertEqual(said("fr-CA", "America/Vancouver"), "demain 21\u{A0}h HNE")
         XCTAssertEqual(said("en", "America/New_York"), "tomorrow 9 PM")
     }
 
     func testFrenchTimesDropTheMinutesOnTheHour() {
-        XCTAssertEqual(said(task("a", booked: at(24, 9)), underHeading: true, locale: MessageLocale.frCA), "9 h")
-        XCTAssertEqual(said(task("a", due: at(23, 17, 30)), underHeading: true, locale: MessageLocale.frCA), "17 h 30")
+        XCTAssertEqual(said(task("a", booked: at(24, 9)), underHeading: true, locale: MessageLocale.frCA), "9\u{A0}h")
+        XCTAssertEqual(said(task("a", due: at(23, 17, 30)), underHeading: true, locale: MessageLocale.frCA), "17\u{A0}h\u{A0}30")
     }
 
     // MARK: days on a clock
