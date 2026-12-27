@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { billingCurrencyOf, formatMoney, roleHasCapability } from "@loonext/shared";
 
-import { firstMenuRows, MenuRow, MenuRowSign } from "@/components/for-you/menu-row";
+import { firstMenuRows, MenuRow, MenuRowSign, undeliveredFirst } from "@/components/for-you/menu-row";
 import { ShowAll } from "@/components/for-you/row";
 import { Section } from "@/components/for-you/section";
 import type { LineAction } from "@/components/thread/use-money";
@@ -19,7 +19,8 @@ import { contactDisplayName } from "@/lib/format/phone";
 
 /**
  * #287: the quotes nobody has answered yet, oldest first: one sent this morning
- * needs nothing, one sent nine days ago is the one going cold. Absent when
+ * needs nothing, one sent nine days ago is the one going cold. One that never
+ * arrived comes before them all. Absent when
  * everything has been answered.
  */
 export function OutstandingQuotesSection() {
@@ -32,13 +33,15 @@ export function OutstandingQuotesSection() {
   const yes = useRecordYes();
   const [showAll, setShowAll] = useState(false);
 
-  const waiting = (quotes.data?.data ?? [])
-    .toSorted((a, b) => (a.sent_at ?? "\uFFFF").localeCompare(b.sent_at ?? "\uFFFF"));
+  const waiting = undeliveredFirst(
+    (quotes.data?.data ?? []).toSorted((a, b) => (a.sent_at ?? "\uFFFF").localeCompare(b.sent_at ?? "\uFFFF")),
+  );
+  const lost = waiting.filter((quote) => quote.failed_text).length;
   const rows = showAll ? waiting : firstMenuRows(waiting);
   if (rows.length === 0) return null;
 
   return (
-    <Section label={t("quotes.outstandingTitle")} figure={waiting.length}>
+    <Section label={t("quotes.outstandingTitle")} figure={waiting.length} failure={lost > 0 ? t("inbox.forYouLost", { count: lost }) : null}>
       {rows.map((quote) => {
         const currency = billingCurrencyOf(quote.currency);
         const name = quote.contact ? contactDisplayName(quote.contact, t) : null;

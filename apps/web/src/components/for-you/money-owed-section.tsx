@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { formatMoney, roleHasCapability } from "@loonext/shared";
 
-import { firstMenuRows, MenuRow, MenuRowSign } from "@/components/for-you/menu-row";
+import { firstMenuRows, MenuRow, MenuRowSign, undeliveredFirst } from "@/components/for-you/menu-row";
 import { ShowAll } from "@/components/for-you/row";
 import { Section } from "@/components/for-you/section";
 import { isLate, paidWays } from "@/components/thread/payment-lines";
@@ -33,7 +33,7 @@ export function MoneyOwedSection() {
   const [showAll, setShowAll] = useState(false);
   const now = useNow();
 
-  const all = owed.data?.data ?? [];
+  const all = undeliveredFirst(owed.data?.data ?? []);
   const rows = showAll ? all : firstMenuRows(all);
   if (rows.length === 0) return null;
 
@@ -41,12 +41,14 @@ export function MoneyOwedSection() {
     .map(({ amount_cents, currency }) => formatMoney(amount_cents, currency, currency, locale))
     .join(" + ");
   const late = all.filter((row) => isLate(row, now)).length;
+  const lost = all.filter((row) => row.failed_text).length;
 
   return (
     <Section
       label={t("payments.owedTitle")}
       figure={total}
       alert={late > 0 ? t("inbox.forYouLate", { count: late }) : null}
+      failure={lost > 0 ? t("inbox.forYouLost", { count: lost }) : null}
     >
       {rows.map((row) => {
         const can = (action: string) => row.allowed_actions?.includes(action) ?? false;

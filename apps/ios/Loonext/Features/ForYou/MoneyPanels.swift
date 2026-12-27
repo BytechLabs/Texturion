@@ -9,7 +9,10 @@ struct MoneyOwedPanel: View {
     @Environment(\.appLocale) private var appLocale
     @State private var showsAll = false
 
-    private var rows: [PaymentRequest] { showsAll ? owed.data : owed.data.firstMenuRows }
+    private var rows: [PaymentRequest] {
+        let all = undeliveredFirst(owed.data) { $0.failed_text != nil }
+        return showsAll ? all : all.firstMenuRows
+    }
 
     private var alert: String? {
         let late = owed.data.filter { isLate($0) }.count
@@ -20,7 +23,8 @@ struct MoneyOwedPanel: View {
         PanelSection(
             AppStrings.translate(appLocale, "payments.owedTitle"),
             figure: owed.totals.map { $0.label(locale: appLocale) }.joined(separator: " + "),
-            alert: alert
+            alert: alert,
+            failure: lostWords(owed.data.filter { $0.failed_text != nil }.count, appLocale)
         ) {
             ForEach(Array(rows.enumerated()), id: \.element.id) { index, request in
                 if index > 0 { RowDivider() }
@@ -87,6 +91,16 @@ struct MoneyOwedPanel: View {
     }
 }
 
+/// What never arrived stands above what only needs time. The rest keeps its order.
+private func undeliveredFirst<Row>(_ rows: [Row], isLost: (Row) -> Bool) -> [Row] {
+    rows.filter(isLost) + rows.filter { !isLost($0) }
+}
+
+/// What never arrived is said on the closed line too.
+private func lostWords(_ count: Int, _ locale: String) -> String? {
+    count > 0 ? AppStrings.translate(locale, "inbox.forYouLost", ["count": String(count)]) : nil
+}
+
 /// The text that carried it never arrived, said the way the conversation says it.
 private func notDelivered(_ failed: FailedText, _ locale: String) -> MenuRowNote {
     MenuRowNote(
@@ -105,12 +119,17 @@ struct OutstandingQuotesPanel: View {
     @State private var showsAll = false
 
     private var rows: [Quote] {
-        let waiting = quotes.sorted { ($0.sent_at ?? "\u{FFFF}") < ($1.sent_at ?? "\u{FFFF}") }
+        let oldestFirst = quotes.sorted { ($0.sent_at ?? "\u{FFFF}") < ($1.sent_at ?? "\u{FFFF}") }
+        let waiting = undeliveredFirst(oldestFirst) { $0.failed_text != nil }
         return showsAll ? waiting : waiting.firstMenuRows
     }
 
     var body: some View {
-        PanelSection(AppStrings.translate(appLocale, "quotes.outstandingTitle"), figure: String(quotes.count)) {
+        PanelSection(
+            AppStrings.translate(appLocale, "quotes.outstandingTitle"),
+            figure: String(quotes.count),
+            failure: lostWords(quotes.filter { $0.failed_text != nil }.count, appLocale)
+        ) {
             ForEach(Array(rows.enumerated()), id: \.element.id) { index, quote in
                 if index > 0 { RowDivider() }
                 row(quote)
