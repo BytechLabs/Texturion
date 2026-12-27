@@ -495,6 +495,16 @@ begin
   end loop;
   -- Told apart without regard to which short hyphen, or which form of a letter.
   perform public.company_app_rename(v_c1, v_other_app, v_owner, 'Profile-finder l.2');
+  perform pg_temp.must_refuse('CO-4 the name of another app in another spelling', format(
+    $q$select public.company_app_rename(%L, %L, %L, %L)$q$, v_c1, v_app, v_owner, E'Profile-finder l.2'));
+  -- An arrow with and without its picture mark, a joined emoji and its two halves.
+  perform public.company_app_rename(v_c1, v_other_app, v_owner, E'Profile-finder l.2 \u2192');
+  perform pg_temp.must_refuse('CO-4 a name that differs by a picture mark only', format(
+    $q$select public.company_app_rename(%L, %L, %L, %L)$q$, v_c1, v_app, v_owner, E'Profile-finder l.2 \u2192\uFE0F'));
+  perform public.company_app_rename(v_c1, v_other_app, v_owner, E'Profile-finder l.2 \U0001F468\U0001F4BB');
+  perform pg_temp.must_refuse('CO-4 a name that differs by a joiner only', format(
+    $q$select public.company_app_rename(%L, %L, %L, %L)$q$, v_c1, v_app, v_owner, E'Profile-finder l.2 \U0001F468\u200D\U0001F4BB'));
+  perform public.company_app_rename(v_c1, v_other_app, v_owner, 'Profile-finder l.2');
   foreach v_try slice 1 in array array[
     [E'Profile\u2010finder l.2'], [E'Profile\u2011finder l.2'], [E'Pro\uFB01le-finder l.2'], [E'Profile-finder l\u20242'],
     [E'PROFILE-FINDER L.2']] loop

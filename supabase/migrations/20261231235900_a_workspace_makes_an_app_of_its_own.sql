@@ -48,15 +48,17 @@ revoke execute on function public.app_name_as_kept(text) from public, anon, auth
 grant execute on function public.app_name_as_kept(text) to service_role;
 
 -- It is told from another without regard to capitals, to the form a letter is
--- drawn in (a ligature, a wide or bold letter, a one-dot leader) or to which
--- short hyphen was typed.
+-- drawn in (a ligature, a wide or bold letter, a one-dot leader), to which
+-- short hyphen was typed, or to a joiner or picture-style mark, which a script
+-- or an emoji may be written with and which is not always seen. Two names this
+-- makes one are refused as too like each other; neither is changed.
 create or replace function public.app_name_as_compared(p_name text)
 returns text
 language sql
 immutable
 set search_path = ''
 as $$
-  select lower(translate(normalize(p_name, NFKC), U&'\2010\2011\2012\2212', '----'));
+  select lower(translate(normalize(p_name, NFKC), U&'\2010\2011\2012\2212\200C\200D\FE0F', '----'));
 $$;
 revoke execute on function public.app_name_as_compared(text) from public, anon, authenticated;
 grant execute on function public.app_name_as_compared(text) to service_role;
