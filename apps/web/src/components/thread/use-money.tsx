@@ -80,7 +80,7 @@ export interface Money {
   /** What a line or an action opened: a form, or a question. */
   panel: ReactNode;
   /** Leaves the form that is open, if one is. */
-  onClose: (() => void) | null;
+  handleClose: (() => void) | null;
   /** What a line opened over the conversation. */
   dialog: ReactNode;
   failed: boolean;
@@ -158,7 +158,7 @@ export function useMoney({
         />
       </>
     ),
-    onClose,
+    handleClose: onClose,
     dialog: quotes.dialog,
     failed: requests.isLoadingError || quoteList.isLoadingError,
     retry: () => {
@@ -242,7 +242,7 @@ function Line({ line, lead }: { line: MoneyLine; lead?: Pressing }) {
   );
   return (
     <li className={cn("flex flex-wrap items-center text-[14px]", tone && LEAD_TONES[tone])}>
-      {!opens ? <div className={look}>{words}</div> : (
+      {opens ? (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button type="button" className={look}>{words}</button>
@@ -266,7 +266,7 @@ function Line({ line, lead }: { line: MoneyLine; lead?: Pressing }) {
             ))}
           </DropdownMenuContent>
         </DropdownMenu>
-      )}
+      ) : <div className={look}>{words}</div>}
       {step && (
         <span className="ml-auto py-2 pr-4">
           <NextStep {...step} tone={tone} />

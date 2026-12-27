@@ -89,7 +89,7 @@ export function WorkPanel({
       <Who lines={who} tags={tags} onOpen={onOpenDetails} />
 
       {hasMoney && (
-        <Section title={t("thread.workMoney")} add={money.actions} onClose={money.onClose}>
+        <Section title={t("thread.workMoney")} add={money.actions} onClose={money.handleClose}>
           {money.failed && <LoadError variant="inline" className="px-4 py-1.5" onRetry={() => money.retry()} />}
           <div className="px-4 pb-3 empty:hidden">{money.panel}</div>
           <MoneyLines lines={money.lines} pressing={lead} />

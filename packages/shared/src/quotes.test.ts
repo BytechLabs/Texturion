@@ -246,7 +246,7 @@ describe("D282 a text with several prices", () => {
     ["fr-CA", "Apex : 3 prix pour Water heater, à partir de 450 $.\nConsultez-les et choisissez ici :\nhttps://x.test/q/1"],
   ] as const)("says how many, and the lowest: %s", (locale, text) => {
     const several = { businessName: "Apex", amountCents: 45_000, currency: "cad", description: "Water heater", url: "https://x.test/q/1", prices: 3, locale } as const;
-    expect(quoteSms(several).replace(/[\u00a0\u202f]/g, " ")).toBe(text);
+    expect(quoteSms(several).replaceAll(/[\u00A0\u202F]/gu, " ")).toBe(text);
     expect(quoteReminderSms(several)).toContain("3");
     expect(quoteSms({ ...several, prices: 1 })).toContain(locale === "en" ? "See the quote" : "Consultez le devis");
   });

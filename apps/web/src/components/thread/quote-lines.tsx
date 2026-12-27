@@ -11,7 +11,7 @@ import {
 import type { QuoteStatus } from "@loonext/shared";
 
 import { BookTaskDialog } from "@/components/tasks/book-task-dialog";
-import { ONE_PRICE, pricesOf, pricesOnOffer, QuotePrices, quotePrice, readPrices } from "@/components/thread/quote-prices";
+import { ONE_PRICE, pricesOf, pricesOnOffer, quotePrice, QuotePrices, readPrices } from "@/components/thread/quote-prices";
 import type { TypedPrice } from "@/components/thread/quote-prices";
 import { RemindChoice } from "@/components/thread/remind-choice";
 import type { LineAction, MoneyLine } from "@/components/thread/use-money";
@@ -311,11 +311,13 @@ export function useQuoteLines({
         openForm(quote);
       });
     }
-    if (allows("accept")) step("accept", t("quotes.markAccepted"), () => {
-      if (!quote.options) return recordYes(quote.id);
-      decision.reset();
-      setChoosing({ quote, option: null });
-    });
+    if (allows("accept")) {
+      step("accept", t("quotes.markAccepted"), () => {
+        if (!quote.options) return recordYes(quote.id);
+        decision.reset();
+        setChoosing({ quote, option: null });
+      });
+    }
     for (const action of ["decline", "withdraw", "undo_acceptance"] as const) {
       // Away from "Send a reminder", which a slip would text the customer with.
       if (action === "withdraw" && reminder && canSend) {

@@ -8,7 +8,7 @@ import { QUOTE_EXPIRY_DAYS, roleHasCapability } from "@loonext/shared";
 
 import { NewTaskButton, openNewTask } from "@/components/tasks/new-task";
 import type { NewTaskContext } from "@/components/tasks/new-task";
-import { ONE_PRICE, QuotePrices, quotePrice, readPrices } from "@/components/thread/quote-prices";
+import { ONE_PRICE, quotePrice, QuotePrices, readPrices } from "@/components/thread/quote-prices";
 import type { TypedPrice } from "@/components/thread/quote-prices";
 import { RemindChoice } from "@/components/thread/remind-choice";
 import { Button } from "@/components/ui/button";
@@ -170,11 +170,11 @@ function QuoteCustomerDialog({
             </Button>
             <Button type="submit" disabled={quote.isPending}>
               {quote.isPending && t("quotes.sending")}
-              {!quote.isPending && (amountCents !== null
-                ? t("quotes.sendFor", {
+              {!quote.isPending && (amountCents === null
+                ? t("quotes.sendQuote")
+                : t("quotes.sendFor", {
                     amount: quotePrice({ amount_cents: amountCents, options, currency: company.data?.billing_currency ?? "" }, t),
-                  })
-                : t("quotes.sendQuote"))}
+                  }))}
             </Button>
           </DialogFooter>
         </form>
