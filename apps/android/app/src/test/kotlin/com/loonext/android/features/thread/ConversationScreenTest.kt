@@ -348,6 +348,7 @@ class ConversationScreenTest {
         press("Stop reminders")
         waitFor("Reminders stopped")
         waitFor("no answer yet")
+        shoot("thread-quote-reminds-stopped")
         assertTrue(server.sent.toString(), server.sent.any { it.startsWith("POST /v1/quotes/q1/reminders") && "false" in it })
     }
 
