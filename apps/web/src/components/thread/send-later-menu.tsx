@@ -29,12 +29,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { formatClock } from "@/components/tasks/task-when";
 import { Input } from "@/components/ui/input";
 import { makeTranslate, useT } from '@/i18n/provider';
 import type { Translate } from '@/i18n/provider';
 import type { DestinationClock } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
-import { formatCompactWallHour, formatTimestamp } from "@/lib/format/time";
+import { formatCompactWallHour } from "@/lib/format/time";
 
 /**
  * #233 — "send this Monday at 8", from the composer.
@@ -317,11 +318,11 @@ export function QuietHoursConfirm({
   );
 }
 
-/** "3:00 PM for you", beside a time on the customer's clock. Nothing when both read the same. */
+/** "3 PM for you", beside a time on the customer's clock. Nothing when both read the same. */
 function yourTime(at: Date, timeZone: string, t: Translate) {
   const here = deviceZone();
   if (sameClock(clockAt(at, here, "en-US"), clockAt(at, timeZone, "en-US"))) return null;
-  const time = formatTimestamp(at.toISOString(), { style: "timeOnly", t });
+  const time = formatClock(at, t);
   return (
     <span className="ml-auto whitespace-nowrap pl-4 text-xs tabular-nums text-muted-foreground">
       {t("thread.sendLaterYours", { time })}

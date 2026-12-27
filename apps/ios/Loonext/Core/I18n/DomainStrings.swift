@@ -428,11 +428,11 @@ enum DomainStrings {
             "domain.clockTheirTimeContact": "their time, set on their contact",
             "domain.clockTheirTimeAreaCode": "their time, from their area code",
             "domain.clockWorkspaceTime": "your workspace's time, because we don't know theirs",
-            "domain.scheduledPresetTomorrow": "Tomorrow, 8:00 AM",
+            "domain.scheduledPresetTomorrow": "Tomorrow, 8 AM",
             // #228 — the relationship line and its months.
             "domain.contactConversationOne": "1 conversation",
             "domain.contactConversationMany": "{count} conversations",
-            "domain.scheduledPresetMonday": "Monday, 8:00 AM",
+            "domain.scheduledPresetMonday": "Monday, 8 AM",
             "domain.scheduledPresetCustom": "Pick a time",
             // ── Recommending us to another business (#288) — ReferralShare.swift ────
             "domain.referralNote":
