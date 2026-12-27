@@ -485,7 +485,6 @@ object ThreadStrings : AppStrings.Section {
         "thread.searchTemplates" to "Search saved replies…",
 
         // --- Send later (#233 / #539) ---------------------------------------------------
-        "thread.scheduledConfirm" to "Sending {when}.",
         "thread.scheduledEditText" to "Edit text",
         "thread.scheduledChangeTime" to "Change time",
         "thread.scheduledUpdateFailed" to "That scheduled text could not be updated. Try again.",
@@ -683,10 +682,10 @@ object ThreadStrings : AppStrings.Section {
 
         // --- The destination clock (#225 / D49 / #539) --------------------------
         "thread.theirTimeSet" to "It's about {time} where they are.",
-        "thread.theirTimeAreaCode" to "It's about {time} where they are, going by their area code.",
         "thread.theirTimeUnknown" to
             "It's about {time} at your business. We don't know their time zone.",
         "thread.setTheirTimezone" to "Set their time zone",
+        "thread.sendAtTime" to "Send at {time}",
 
         // --- The durable outbox (#234) ------------------------------------------
         "thread.outboxStale" to
@@ -1312,7 +1311,6 @@ object ThreadStrings : AppStrings.Section {
         "thread.searchTemplates" to "Rechercher dans les réponses enregistrées…",
 
         // --- Send later (#233 / #539) ---------------------------------------------------
-        "thread.scheduledConfirm" to "Envoi {when}.",
         "thread.scheduledEditText" to "Modifier le texte",
         "thread.scheduledChangeTime" to "Changer l’heure",
         "thread.scheduledUpdateFailed" to "Impossible de modifier ce texto programmé. Réessayez.",
@@ -1533,11 +1531,10 @@ object ThreadStrings : AppStrings.Section {
 
         // --- The destination clock ---------------------------------------------------------
         "thread.theirTimeSet" to "Il est environ {time} là-bas.",
-        "thread.theirTimeAreaCode" to
-            "Il est environ {time} là-bas, d'après son indicatif régional.",
         "thread.theirTimeUnknown" to
             "Il est environ {time} à votre entreprise. Nous ne connaissons pas son fuseau horaire.",
         "thread.setTheirTimezone" to "Régler son fuseau horaire",
+        "thread.sendAtTime" to "Envoyer à {time}",
 
         // --- The durable outbox -----------------------------------------------------------
         "thread.outboxStale" to

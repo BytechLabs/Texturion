@@ -34,31 +34,31 @@ final class DestinationClockCopyTests: XCTestCase {
     func testGivesTheHourInPlainTwelveHourTermsWhenItIsQuiet() {
         let line = theirTimeLine(clock(hour: 21))
         XCTAssertNotNil(line)
-        XCTAssertTrue(line!.contains("9pm"), line!)
+        XCTAssertTrue(line!.contains("9\u{00A0}PM"), line!)
         XCTAssertTrue(line!.contains("where they are"), line!)
     }
 
     func testUsesACanadianFrenchHourForTheDestinationClock() throws {
         let line = try XCTUnwrap(theirTimeLine(clock(), locale: "fr-CA"))
-        XCTAssertEqual(line, "Il est environ 21 h là-bas, d'après son indicatif régional.")
+        XCTAssertEqual(line, "Il est environ 21\u{00A0}h là-bas.")
         let midnight = try XCTUnwrap(theirTimeLine(clock(hour: 0, source: "contact"), locale: "fr-CA"))
-        XCTAssertEqual(midnight, "Il est environ 0 h là-bas.")
+        XCTAssertEqual(midnight, "Il est environ 0\u{00A0}h là-bas.")
     }
 
     func testHandlesMidnightAndNoonWithoutSayingZero() {
-        XCTAssertTrue(theirTimeLine(clock(hour: 0))!.contains("12am"))
+        XCTAssertTrue(theirTimeLine(clock(hour: 0))!.contains("12\u{00A0}AM"))
         // Noon is never quiet under the default window, but Texas Sundays make
         // it reachable — and "0pm" would be the giveaway nobody checked.
-        XCTAssertTrue(theirTimeLine(clock(hour: 12))!.contains("12pm"))
+        XCTAssertTrue(theirTimeLine(clock(hour: 12))!.contains("12\u{00A0}PM"))
     }
 
-    func testSaysWhenTheTimeIsAGuess() {
-        XCTAssertEqual(theirTimeLine(clock(source: "contact")), "It's about 9pm where they are.")
-        XCTAssertEqual(theirTimeLine(clock()), "It's about 9pm where they are, going by their area code.")
+    func testSaysWhenTheHourIsOurOwn() {
+        XCTAssertEqual(theirTimeLine(clock(source: "contact")), "It's about 9\u{00A0}PM where they are.")
+        XCTAssertEqual(theirTimeLine(clock()), "It's about 9\u{00A0}PM where they are.")
         // Our own clock must not read as the customer's.
         XCTAssertEqual(
             theirTimeLine(clock(source: "company")),
-            "It's about 9pm at your business. We don't know their time zone."
+            "It's about 9\u{00A0}PM at your business. We don't know their time zone."
         )
     }
 

@@ -13,14 +13,17 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.Density
 import com.loonext.android.core.auth.SessionPreferencesRule
+import com.loonext.android.core.scheduled.ScheduledSend
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.features.contacts.samplePhoto
 import com.loonext.android.features.tasks.TaskTestServer
@@ -33,8 +36,10 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import java.time.ZoneOffset
 import kotlinx.serialization.json.JsonPrimitive
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -730,12 +735,31 @@ class ConversationScreenTest {
     }
 
     @Test fun `picture of writing a text while it is night there`() {
-        val night = ""","destination_clock":{"timezone":"America/Los_Angeles","source":"area_code","local_hour":23,"quiet":true}"""
+        // Wherever it is 11 at night while this runs, so the day the text goes out is the true one.
+        val ahead = 23 - Instant.now().atZone(ZoneOffset.UTC).hour
+        val there = ZoneOffset.ofHours(if (ahead > 14) ahead - 24 else ahead)
+        val zone = "Etc/GMT" + (if (there.totalSeconds > 0) "-" else "+") + abs(there.totalSeconds / 3600)
+        val night = ""","destination_clock":{"timezone":"$zone","source":"area_code","local_hour":23,"quiet":true}"""
         show(full(night))
         waitFor("owed for")
         compose.onNode(hasSetTextAction()).performTextInput("Yes, Sam can look at it Thursday.")
-        waitFor("It's about 11pm")
+        waitFor("It's about 11\u00A0PM")
         shoot("thread-night")
+        // Read back to the start first: what is put off comes into view from anywhere.
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(6)
+        val row = """{"id":"w1","conversation_id":"c1","body":"Yes, Sam can look at it Thursday.","send_at":"${ScheduledSend.nextMorning(Instant.now(), there)}",
+            "clock_timezone":"$zone","clock_source":"area_code","status":"pending","allowed_actions":["edit","cancel"]}"""
+        server.answer("POST /v1/scheduled-messages", """{"scheduled_message":$row}""")
+        server.answer("GET /v1/scheduled-messages", """{"scheduled_messages":[$row]}""")
+        press("Send at 8")
+        waitFor("Goes out")
+        compose.onNode(hasText("Goes out", substring = true)).assertIsDisplayed()
+        compose.onNode(hasText("Send at 8", substring = true)).assertDoesNotExist()
+        shoot("thread-night-put-off")
+        // The line under the text opens its menu, like the text itself.
+        press("Goes out")
+        waitFor("Don't send")
+        shoot("thread-night-put-off-menu")
     }
 
     @Test fun `picture of a visit today, from somebody blocked and urgent`() {
