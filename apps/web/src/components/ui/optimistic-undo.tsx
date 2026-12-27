@@ -3,8 +3,6 @@
 import { useCallback, useRef } from "react";
 import { toast } from "sonner";
 
-import { cn } from "@/lib/utils";
-
 /**
  * Optimistic action + 5s undo (APP-UI-ELEVATION.md §4, §5) — the single biggest
  * "feels effortless" lever. Routine, reversible actions (close, reopen, assign,
@@ -64,10 +62,9 @@ export function undoableToast({
   let undone = false;
   return toast(message, {
     duration: UNDO_DURATION_MS,
-    className: cn(
-      message.length > (secondary ? FITS_BESIDE.two : FITS_BESIDE.one) &&
-        "flex-wrap *:data-content:basis-full",
-    ),
+    ...(message.length > (secondary ? FITS_BESIDE.two : FITS_BESIDE.one) && {
+      classNames: { toast: "flex-wrap", content: "basis-full!", ...(secondary && { actionButton: "ml-0!" }) },
+    }),
     action: {
       label: undoLabel,
       onClick: () => {
