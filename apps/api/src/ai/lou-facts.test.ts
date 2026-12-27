@@ -2816,6 +2816,13 @@ describe("some of what was found", () => {
     const call = new LouLedger(TORONTO);
     call.record("query", { table: "calls", columns: ["voicemail_transcript", "started_at"] }, { rows: [{ voicemail_transcript: "Call me back about the leak.", started_at: "2026-12-21T15:00:00Z" }], more: false });
     expect(ended("> Hi, we heard your voicemail of [[L1.1.started_at]].", call, ["Draft a reply to the voicemail."])).toContain("Used only in the draft: 1 of 1 found (calls, all of them).");
+    const comment = new LouLedger(TORONTO);
+    comment.record("query", { table: "task_comments", columns: ["body", "created_at"] }, { rows: [{ body: "Customer wants a call first.", created_at: "2026-12-21T15:00:00Z" }], more: false });
+    expect(ended("> Hi, we looked at this on [[L1.1.created_at]].", comment, ["Draft a text about the comment."])).toContain("Used only in the draft: 1 of 1 found (task comments, all of them).");
+    const search = new LouLedger(TORONTO);
+    search.record("search", { about: "leak" }, { found: [{ kind: "message", written_by: "customer", at: "2026-12-21T15:00:00Z", words: "The tap is leaking again.", customer: "Riley Marsh" }] });
+    expect(ended("> Hi [[L1.1.customer]], thanks for your text.", search, ["Anything about a leak? Draft a reply."])).toMatch(/\n\nUsed only in the draft: 1 of 1 found \([^)]*\)\.$/);
+    expect(ended("> You wrote: [[L1.1.words]]", search, ["Anything about a leak? Draft a reply."])).not.toContain("Used only in the draft");
     // Unless more were found than read.
     const some = new LouLedger(TORONTO);
     some.record("query", { table: "contacts", columns: ["name"] }, { rows: [{ name: "Riley Marsh" }], more: true });
@@ -2907,6 +2914,11 @@ describe("some of what was found", () => {
     tasks.record("query", { table: "tasks", columns: ["id", "title"] }, { rows: ids.map((id, at) => ({ id, title: `Task ${at + 1}` })), more: false });
     tasks.record("query", { table: "task_comments", columns: ["body"], where: [{ column: "task_id", op: "in", value: ids }] }, { rows: [], more: false }, 3);
     expect(ended("[[none L2]]", tasks, ["Any comments on our tasks?"])).toMatch(/\n\nNot shown: 5 found \(tasks, all of them\)\.$/);
+    // A count is no row that could be asked by, of customers either.
+    const counted = new LouLedger(TORONTO);
+    counted.record("query", { table: "contacts", count: true }, { rows: [{ count: 7 }] });
+    counted.record("query", VOICEMAILS, { rows: [], more: false }, 0);
+    expect(ended("[[none L2]]", counted, ["Any voicemails?"])).toContain("Not shown: 7 found (customers, all of them).");
     // A conversation, a crew member, a line or a tag is where something belongs, like a customer.
     for (const table of ["conversations", "company_members", "profiles", "phone_numbers", "tags"]) {
       const through = new LouLedger(TORONTO);
