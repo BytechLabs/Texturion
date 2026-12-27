@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { SUBPROCESSORS as VENDOR_LIST } from "@loonext/shared";
+import { FORMER_SUBPROCESSORS, SUBPROCESSORS as IN_USE } from "@loonext/shared";
 import { describe, expect, it } from "vitest";
 
 /**
@@ -56,6 +56,7 @@ const SUBPROCESSORS_COPY = readFileSync(
   "utf8",
 );
 const SUBPROCESSORS = SUBPROCESSORS_BODY + SUBPROCESSORS_COPY;
+const VENDOR_LIST = [...IN_USE, ...FORMER_SUBPROCESSORS];
 
 /**
  * Every third party, with the token each surface spells it with.
@@ -74,6 +75,7 @@ const VENDORS: { token: string; why: string }[] = [
   { token: "Resend", why: "transactional email" },
   { token: "Google", why: "push to Android" },
   { token: "PostHog", why: "product analytics and error monitoring, every client" },
+  { token: "Supabase", why: "keeps the copy from before the move, until it is deleted" },
 ];
 
 /** Rows in the inventory's third-party table, counted from its `| **Name**` shape. */
@@ -127,11 +129,6 @@ describe("#438 — DATA-INVENTORY.md and the subprocessors page name the same th
       "The subprocessors page has an entry the roster above does not list. Add it " +
         "to VENDORS and to DATA-INVENTORY.md.",
     ).toHaveLength(VENDORS.length);
-  });
-
-  it("says on both surfaces who keeps the copy from before the move", () => {
-    expect(INVENTORY).toMatch(/Supabase[^.]*until it is deleted/);
-    expect(SUBPROCESSORS).toMatch(/Supabase[^"]*until we delete it/);
   });
 
   it("discloses Workers AI on BOTH surfaces, which is the #389 divergence itself", () => {

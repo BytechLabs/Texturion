@@ -209,10 +209,9 @@ feature cannot ship undisclosed.
 | **Resend** | Email addresses and notification copy | Transactional email |
 | **Firebase Cloud Messaging** | Push tokens and notification payloads (sender name, message snippet) | Push to Android and iOS |
 | **PostHog** | Cookieless event counts from the web app, and scrubbed error reports (stack traces, request ids) from the web app, the API Worker and both mobile apps. No message content, names, or numbers | Product analytics and error tracking (D146) |
+| **Supabase / AWS us-east-1** | A copy of everything stored from before the move, until it is deleted | Not in use. Database, sign-in and file storage before the move (#1501) |
 
 ---
-
-Supabase (AWS us-east-1), our earlier database and file storage, keeps a copy of everything stored from before the move until it is deleted.
 
 Web and Android fetch map tiles from the OpenStreetMap Foundation. The map uses saved coordinates. Automatic lookup of contact and task street addresses is paused.
 
