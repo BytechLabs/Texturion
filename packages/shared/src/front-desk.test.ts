@@ -15,7 +15,7 @@ import { copyFor, LOCALES } from "./locale";
 import { estimateSegments } from "./segments";
 
 describe("the questions", () => {
-  it("starts with three, and keeps the owner's own", () => {
+  it("starts with two, and keeps the owner's own", () => {
     expect(frontDeskQuestions(null)).toEqual(FRONT_DESK_DEFAULT_QUESTIONS);
     expect(frontDeskQuestions([])).toEqual(FRONT_DESK_DEFAULT_QUESTIONS);
     expect(frontDeskQuestions([{ kind: "other", text: " Gas or electric? " }, { kind: "name", text: null }]))
@@ -55,12 +55,16 @@ describe("when it leaves it to a person", () => {
     expect(frontDeskStops(body)).toBe(true);
   });
 
+  it.each(["I smell gas", "there's a gas leak", "fire in the kitchen", "Smoke is coming out of the panel", "Ça sent le gaz ici", "Il y a de la fumée"])("leaves danger to a person: %j", (body) => {
+    expect(frontDeskStops(body)).toBe(true);
+  });
+
   it("uses the workspace's own emergency words", () => {
     expect(frontDeskStops("we need you ASAP", ["ASAP"])).toBe(true);
     expect(frontDeskStops("we need you ASAP")).toBe(false);
   });
 
-  it.each(["My shower valve is leaking", "12 Elm St", "Dana Lee", "The one who is home is my son"])("goes on after %j", (body) => {
+  it.each(["My shower valve is leaking", "12 Elm St", "Dana Lee", "The one who is home is my son", "Quote for a gas stove", "Can you fit a smoke detector", "Our fireplace needs a new flue"])("goes on after %j", (body) => {
     expect(frontDeskStops(body)).toBe(false);
   });
 
@@ -81,7 +85,7 @@ describe("a name", () => {
 
   it.each([
     "Loonext: sign in again at loonext.example", "Dana\nLee", "Dana 2", "dana@example.com", "call me please", "yes", "no", "Dana\u202Eeel",
-    "Dana\u200B", "I don't want to say that", "12 Elm St", "", "a".repeat(61), "www.example.com", "+1 416 555 0123",
+    "Dana\u200B", "I don't want to say that", "12 Elm St", "", "a".repeat(61), "www.example.com", "+1 416 555 0123", "Loonext Security",
   ])("%j is not one", (body) => {
     expect(nameFromAnswer(body)).toBeNull();
   });
@@ -90,14 +94,16 @@ describe("a name", () => {
 describe("an address", () => {
   it.each([
     ["12 Elm St", "12 Elm St"], ["My address is 12 Elm St, Toronto M4C 1A1", "12 Elm St, Toronto M4C 1A1"], ["it's 4B-1200 King", "4B-1200 King"],
-    ["123, rue Principale", "123, rue Principale"], ["c'est au 45 chemin du Lac", "45 chemin du Lac"], ["Unit 5, 88 Queen", "Unit 5, 88 Queen"],
+    ["123, rue Principale", "123, rue Principale"], ["c'est au 45 chemin du Lac", "45 chemin du Lac"], ["Unit 5, 88 Queen", "Unit 5, 88 Queen"], ["the blue house, 12 Elm Street", "the blue house, 12 Elm Street"],
+    ["12 Elm St, Fresno CA 93650-1234", "12 Elm St, Fresno CA 93650-1234"],
   ])("%j is %j", (body, address) => {
     expect(addressFromAnswer(body)).toBe(address);
   });
 
   it.each([
     "I'll tell you later", "come at 5", "after 5 pm", "in 2 days", "12 Elm St\nring twice", "12 Elm St see maps.example/x", "12", `12 ${"a".repeat(200)}`,
-    "12 Elm\u202E St",
+    "12 Elm\u202E St", "my card is 4111 1111 1111 1111 exp 12/29", "SIN 123 456 789", "gate code 4455 blue door", "4111-1111-1111-1111 expires soon",
+    "12 Elm St 123 456 789",
   ])("%j is not one", (body) => {
     expect(addressFromAnswer(body)).toBeNull();
   });

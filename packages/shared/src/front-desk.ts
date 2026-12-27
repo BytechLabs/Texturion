@@ -27,7 +27,6 @@ export const FRONT_DESK_CUSTOMERS_A_DAY = { starter: 10, pro: 25 } as const;
 
 export const FRONT_DESK_DEFAULT_QUESTIONS: readonly FrontDeskQuestion[] = [
   { kind: "address", text: null },
-  { kind: "photo", text: null },
   { kind: "name", text: null },
 ];
 
@@ -44,7 +43,7 @@ function isQuestion(value: unknown): value is FrontDeskQuestion {
     (typeof text === "string" ? text.trim().length > 0 : kind !== "other");
 }
 
-/** The questions a workspace asks: its own, or the three it starts with. */
+/** The questions a workspace asks: its own, or the two it starts with. */
 export function frontDeskQuestions(stored: unknown): readonly FrontDeskQuestion[] {
   if (!Array.isArray(stored)) return FRONT_DESK_DEFAULT_QUESTIONS;
   const own = stored.filter((question) => isQuestion(question)).slice(0, FRONT_DESK_MAX_QUESTIONS)
@@ -68,9 +67,13 @@ export function frontDeskProblem(text: string): FrontDeskProblem | null {
 const WRONG_PERSON =
   /\b(?:who(?: i|['’])s (?:this|that)|who are you|how did you get (?:my|this)|wrong (?:number|person)|c['’]est qui|qui (?:[eê]tes[- ]vous|est[- ]ce)|mauvais num[eé]ro)/i;
 
+/** Somebody may be hurt. Fitting a gas stove or a smoke detector is ordinary work. */
+const DANGER =
+  /(?<![\p{L}])(?:smells?(?: of| like)? gas|smelling gas|gas (?:smell|leak\w*)|leaking gas|on fire|(?:a|the|there['’]?s|have) fire(?! ?(?:place|pit|alarm|extinguisher|door|sprinkler|hydrant|escape))|fire in|smoke(?! ?(?:alarm|detector))|carbon monoxide|electrocuted|(?:odeur|fuite)s? de gaz|sent le gaz|au feu|en feu|le feu|incendie|fum[eé]e|monoxyde)(?![\p{L}])/iu;
+
 /** From here on it is for a person, whatever was asked. */
 export function frontDeskStops(body: string, emergencyWords?: readonly string[]): boolean {
-  return mentionsEmergencyKeyword(body, emergencyWords) || looksLikeOptOut(body) || WRONG_PERSON.test(body);
+  return mentionsEmergencyKeyword(body, emergencyWords) || DANGER.test(body) || looksLikeOptOut(body) || WRONG_PERSON.test(body);
 }
 
 /** An answer that asks something back, or tells a long story, is for a person too. */
@@ -94,17 +97,12 @@ const SAYS_NAME = /^(?:(?:hi|hello|bonjour),? )?(?:my name is|my name['’]?s|th
 export function nameFromAnswer(body: string): string | null {
   const line = oneLine(body, 60)?.replace(SAYS_NAME, "").replace(/[.!, ]+$/u, "");
   if (!line || !/^[\p{L}\p{M}][\p{L}\p{M}.'’ -]*$/u.test(line) || line.split(/ +/).length > 4) return null;
-  return NOT_A_NAME.test(line) ? null : line;
+  // A name heads the crew's alerts, where ours would read as a message from us.
+  return NOT_A_NAME.test(line) || /loonext/iu.test(line) ? null : line;
 }
 
-const HOUSE_NUMBER = /(?<![\p{L}\p{N}:.$#])\d{1,6}[a-z]?,? +(?!(?:am|pm|h|min|mins|minutes?|hours?|hrs?|heures?|days?|jours?|weeks?|semaines?|of|x|or|to|ou|à)(?![\p{L}]))[\p{L}\d]/iu;
+const HOUSE_NUMBER = /^(?:(?:unit|suite|apt|apartment|app|appartement|bureau)\.? *#?[\p{L}\d-]{1,6},? +)?(?:[\p{L}\d]{1,5}-)?\d{1,6}[a-z]?,? +(?!(?:am|pm|h|min|mins|minutes?|hours?|hrs?|heures?|days?|jours?|weeks?|semaines?|of|x|or|to|ou|à)(?![\p{L}]))[\p{L}\d]/iu;
 const SAYS_ADDRESS = /^(?:(?:my |the |our )?address(?: is|:)|i am at|i['’]?m at|we['’]?re at|it['’]?s|it is|(?:mon |l['’]|notre )?adresse(?: est|:)|c['’]est(?: au)?) +/iu;
-
-/** The address in an answer to "What's the address?", or null when it isn't plainly one. */
-export function addressFromAnswer(body: string): string | null {
-  const line = oneLine(body, 200)?.replace(SAYS_ADDRESS, "");
-  return line && HOUSE_NUMBER.test(line) && /\p{L}{2}/u.test(line) ? line : null;
-}
 
 const STREET =
   /(?<![\p{L}\p{N}])\d{1,6}[a-z]?,? +(?:(?:(?!(?:the|my|our|a|in|on|at|of|to|and|too)\b)[\p{L}\p{N}.'’-]+ +){1,4}(?:st|street|ave|avenue|rd|road|dr|drive|blvd|boulevard|ln|lane|ct|court|cres|crescent|terrace|hwy|highway|pkwy|parkway|trail|circle|cir)(?!\p{L})|(?:rue|av|ave|avenue|boul|boulevard|ch|chemin|rang|place|route|c[oô]te|mont[eé]e) +[\p{L}\p{N}])/iu;
@@ -112,4 +110,16 @@ const STREET =
 /** They already said where it is, so nobody asks again. */
 export function mentionsStreet(body: string): boolean {
   return STREET.test(body);
+}
+
+/** Digits no address has in a row. A ZIP code with its last four is the one that comes close. */
+function hasLongNumber(line: string): boolean {
+  return (line.match(/\d(?:[\s-]*\d){8,}/gu) ?? []).some((digits) => !/^\d{5}-\d{4}$/u.test(digits));
+}
+
+/** The address in an answer to "What's the address?", or null when it isn't plainly one. */
+export function addressFromAnswer(body: string): string | null {
+  const line = oneLine(body, 200)?.replace(SAYS_ADDRESS, "");
+  if (!line || hasLongNumber(line) || !/\p{L}{2}/u.test(line)) return null;
+  return HOUSE_NUMBER.test(line) || mentionsStreet(line) ? line : null;
 }

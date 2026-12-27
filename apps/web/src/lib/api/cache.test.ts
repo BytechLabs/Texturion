@@ -431,6 +431,7 @@ describe(snippetFromMessage, () => {
     ).toEqual({
       id: "m1",
       direction: "note",
+      automated: false,
       body: "check the valves",
       created_at: T1,
       has_attachments: false,

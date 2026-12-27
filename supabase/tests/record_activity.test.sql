@@ -121,6 +121,12 @@ begin
          and actor_type = 'automation' and actor_id is null) is distinct from 2 then
     raise exception 'RA-1b FAILED: an automatic text is written down as a person''s';
   end if;
+  if (select l.item->'last_message'->>'automated'
+        from public.api_list_conversations('a7000000-0000-4000-8000-0000000000c1',
+               'a7000000-0000-4000-8000-00000000000a', 25) l(item)
+       where l.item->>'id' = 'a7000000-0000-4000-8000-000000000c01') is distinct from 'true' then
+    raise exception 'RA-1b FAILED: the inbox does not know that the last text was automatic';
+  end if;
   raise notice 'RA-1b PASSED: an automatic text is the automation''s';
 end $$;
 

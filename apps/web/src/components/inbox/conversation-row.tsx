@@ -76,6 +76,7 @@ function useSnippet(conversation: ConversationListItem): MessagePreview | null {
     );
     return {
       direction: cached.direction,
+      automated: cached.automated === true,
       body: cached.body,
       hasAttachments: kinds.length > 0,
       attachmentKind: kinds.length > 0 ? (sharedMediaKind(kinds) ?? "file") : null,

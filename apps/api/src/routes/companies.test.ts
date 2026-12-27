@@ -1384,7 +1384,6 @@ describe("PATCH /v1/company — send-features settings (FEATURE-GAPS Steps 1 & 2
       const { stored } = await patch({
         front_desk_questions: [
           { kind: "address", text: "What's the address?" },
-          { kind: "photo", text: "Could you send a photo of what needs doing?" },
           { kind: "name", text: "What's your name?" },
         ],
       });

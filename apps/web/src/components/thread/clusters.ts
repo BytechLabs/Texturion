@@ -50,6 +50,8 @@ export interface ClusterItem {
   /** #725: a machine wrote this run, so it is named for the automation, not the person. */
   automated: boolean;
   automation: string | null;
+  /** The text of ours before it came from the same automation, which is named there. */
+  named: boolean;
   messages: Message[];
 }
 
@@ -125,6 +127,7 @@ export function buildThreadItems(
   let cluster: ClusterItem | null = null;
   let clusterKey: string | null = null;
   let lastMessage: Message | null = null;
+  let lastOfOurs: Message | null = null;
 
   for (const entry of entries) {
     const date = new Date(entry.at);
@@ -140,6 +143,7 @@ export function buildThreadItems(
       cluster = null;
       clusterKey = null;
       lastMessage = null;
+      lastOfOurs = null;
     }
 
     last = entry.at;
@@ -154,6 +158,7 @@ export function buildThreadItems(
       cluster = null;
       clusterKey = null;
       lastMessage = null;
+      lastOfOurs = null;
       continue;
     }
 
@@ -175,12 +180,14 @@ export function buildThreadItems(
           message.direction === "inbound" ? null : message.sent_by_user_id,
         automated: message.automated === true,
         automation: message.automation ?? null,
+        named: message.automated === true && lastOfOurs !== null && senderKey(lastOfOurs) === senderKey(message),
         messages: [message],
       };
       clusterKey = senderKey(message);
       items.push(cluster);
     }
     lastMessage = message;
+    if (message.direction === "outbound") lastOfOurs = message;
   }
 
   return items;

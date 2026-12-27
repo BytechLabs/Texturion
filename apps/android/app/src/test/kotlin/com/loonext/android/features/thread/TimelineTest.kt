@@ -133,6 +133,24 @@ class TimelineTest {
     }
 
     @Test
+    fun `an automation that asks one thing after another is named once`() {
+        fun asked(id: String, at: String) = message(id, at, MessageDirection.OUTBOUND)
+            .copy(sent_by_user_id = "u1", automated = true, automation = "front_desk")
+        val rows = timeline(
+            listOf(
+                asked("m1", "2026-07-15T10:00:00Z"),
+                message("m2", "2026-07-15T10:05:00Z"),
+                asked("m3", "2026-07-15T10:06:00Z"),
+                message("m4", "2026-07-15T10:20:00Z", MessageDirection.OUTBOUND).copy(sent_by_user_id = "u1"),
+                asked("m5", "2026-07-15T10:21:00Z"),
+                asked("m6", "2026-07-15T14:00:00Z"),
+            ).asReversed(),
+        )
+        val opens = rows.filterIsInstance<TimelineItem.MessageItem>().associate { it.message.id to it.opensRun }
+        assertEquals(mapOf("m1" to true, "m2" to true, "m3" to false, "m4" to true, "m5" to true, "m6" to true), opens.toSortedMap())
+    }
+
+    @Test
     fun `only the calls sit among the texts, and a voicemail's call once`() {
         val quiet = listOf("assigned", "status_changed", "quote_sent", "payment_paid", "note_attachment_added")
             .map { event("e-$it", "2026-07-15T10:00:00Z", type = it) }

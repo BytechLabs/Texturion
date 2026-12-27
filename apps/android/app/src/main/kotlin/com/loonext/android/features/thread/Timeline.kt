@@ -154,7 +154,10 @@ data class PendingSend(
 sealed interface TimelineItem {
     val key: String
 
-    /** [opensRun] is true on the first of several from one person in a row. */
+    /**
+     * [opensRun] is true on the first of several from one person in a row. An automation
+     * that asks one thing after another has one run, with the customer's answers in it.
+     */
     data class MessageItem(val message: Message, val opensRun: Boolean = true) : TimelineItem {
         override val key: String get() = "m:${message.id}"
     }
@@ -279,6 +282,7 @@ fun buildTimeline(
     val out = ArrayList<TimelineItem>(rows.size + 8)
     var last: Instant? = null
     var lastSaid: Message? = null
+    var lastOfOurs: Message? = null
     for (row in rows) {
         val at = row.at.atZone(zone)
         val before = last
@@ -290,12 +294,20 @@ fun buildTimeline(
         if (event?.type == "call_completed" && event.payloadString("kind") == null) {
             out += TimelineItem.EventItem(event, heading)
             lastSaid = null
+            lastOfOurs = null
             continue
         }
         if (heading != null) out += TimelineItem.TimeHeading(heading, row.item.key)
         val message = (row.item as? TimelineItem.MessageItem)?.message
-        out += if (message == null) row.item else TimelineItem.MessageItem(message, opensRun = starts || !sameRun(lastSaid, message))
+        if (starts || message == null) lastOfOurs = null
+        out += if (message == null) {
+            row.item
+        } else {
+            val named = message.automated && lastOfOurs?.let(::senderOf) == senderOf(message)
+            TimelineItem.MessageItem(message, opensRun = starts || !(named || sameRun(lastSaid, message)))
+        }
         lastSaid = message
+        if (message?.direction == MessageDirection.OUTBOUND) lastOfOurs = message
     }
     return out.asReversed()
 }

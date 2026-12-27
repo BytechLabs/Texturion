@@ -3,6 +3,8 @@
 -- history said they had texted a customer they never wrote to.
 --
 -- An automatic text is the automation's now. Who wrote the others is unchanged.
+-- The inbox gets to know it too: its row said "You: Thanks for texting us", which reads
+-- as if somebody on the crew had answered.
 
 create or replace function public.record_activity_message(m public.messages)
 returns void
@@ -46,3 +48,18 @@ update public.record_activity
  where kind = 'text_out'
    and actor_type = 'member'
    and payload->>'automated' = 'true';
+
+do $mig$
+declare
+  v_def text := pg_get_functiondef(
+    (select p.oid from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = 'api_list_conversations'));
+  v_new text;
+begin
+  v_new := replace(v_def, $o$'direction', lm.direction,$o$, $n$'direction', lm.direction,
+             'automated', lm.automated,$n$);
+  v_new := replace(v_new, 'select m.id, m.direction, m.body, m.created_at,', 'select m.id, m.direction, m.automated, m.body, m.created_at,');
+  if v_new not like '%lm.automated%' or v_new not like '%m.direction, m.automated%' then
+    raise exception 'api_list_conversations: an anchor was not found';
+  end if;
+  execute v_new;
+end $mig$;

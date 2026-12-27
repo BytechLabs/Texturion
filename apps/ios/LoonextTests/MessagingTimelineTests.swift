@@ -219,6 +219,28 @@ final class MessagingTimelineTests: XCTestCase {
         XCTAssertEqual(opens, ["m1": true, "m2": false, "m3": true, "m4": true, "m5": true])
     }
 
+    func testAnAutomationThatAsksOneThingAfterAnotherIsNamedOnce() {
+        func asked(_ id: String, _ at: String) -> Message {
+            var text = message(id, at: "2026-07-15T\(at)Z", direction: MessageDirection.outbound, by: "u1")
+            text.automated = true
+            text.automation = "front_desk"
+            return text
+        }
+        let timeline = build(
+            messages: [
+                asked("m6", "14:00:00"),
+                asked("m5", "10:21:00"),
+                message("m4", at: "2026-07-15T10:20:00Z", direction: MessageDirection.outbound, by: "u1"),
+                asked("m3", "10:06:00"),
+                message("m2", at: "2026-07-15T10:05:00Z"),
+                asked("m1", "10:00:00"),
+            ]
+        )
+        var opens: [String: Bool] = [:]
+        for case let .message(message, opensRun) in timeline { opens[message.id] = opensRun }
+        XCTAssertEqual(opens, ["m1": true, "m2": true, "m3": false, "m4": true, "m5": true, "m6": true])
+    }
+
     func testOnlyTheCallsSitAmongTheTextsAndAVoicemailsCallOnce() {
         let quiet = ["assigned", "status_changed", "quote_sent", "payment_paid", "note_attachment_added"]
             .map { event("e-" + $0, at: "2026-07-15T10:00:00Z", type: $0) }

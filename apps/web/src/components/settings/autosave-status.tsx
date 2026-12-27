@@ -11,7 +11,7 @@ export function AutosaveStatus({ state }: { state: AutosaveState }) {
     <p
       aria-live="polite"
       className={cn(
-        "min-h-3 shrink-0 text-xs text-muted-foreground transition-opacity duration-150",
+        "min-h-3 min-w-16 shrink-0 text-right text-xs text-muted-foreground transition-opacity duration-150",
         state === "saving" || state === "saved" ? "opacity-100" : "opacity-0",
       )}
     >

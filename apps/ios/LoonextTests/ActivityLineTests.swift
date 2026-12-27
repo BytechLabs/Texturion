@@ -280,6 +280,26 @@ final class ActivityLineTests: XCTestCase {
         XCTAssertEqual(latestOfEach(newest).map(\.id), ["0", "2", "3", "5", "7", "8", "9", "11", "12", "13"])
     }
 
+    func testACustomersHistorySaysADaysTextsOnceForEachSide() {
+        let steps: [(kind: String, at: String, automation: String?)] = [
+            ("text_out", "2026-12-20T18:04:00Z", "front_desk"),
+            ("text_in", "2026-12-20T18:03:00Z", nil),
+            ("text_out", "2026-12-20T18:02:00Z", "front_desk"),
+            ("text_in", "2026-12-20T18:01:00Z", nil),
+            ("text_out", "2026-12-20T18:00:00Z", nil),
+            ("text_in", "2026-12-18T18:00:00Z", nil),
+        ]
+        let newest = steps.enumerated().map { place, step in
+            ActivityItem(
+                id: String(place), kind: step.kind, category: "message", occurred_at: step.at,
+                actor: ActivityActor(type: "system"),
+                payload: step.automation.map { ["automation": .string($0)] } ?? [:]
+            )
+        }
+        XCTAssertEqual(latestOfEach(newest, ofContact: true).map(\.id), ["0", "1", "4", "5"])
+        XCTAssertEqual(latestOfEach(newest).count, 6)
+    }
+
     func testSpeaksFrenchForEveryKindItKnows() {
         let kinds = [
             "text_in", "text_out", "scheduled_queued", "scheduled_sent", "scheduled_cancelled",

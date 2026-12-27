@@ -40,7 +40,8 @@ function harness(options: Options = {}) {
     "company_members", "profiles", "conversation_events", "email_sends"]) rest.table(table);
   rest.insert("companies", {
     id: COMPANY, name: "Brightside Plumbing", country: "CA", locale: "en", plan: "starter", timezone: "America/Toronto", business_hours: HOURS,
-    away_enabled: false, away_message: null, front_desk_enabled: true, front_desk_questions: null, ...options.company,
+    away_enabled: false, away_message: null, front_desk_enabled: true, ...options.company,
+    front_desk_questions: options.company?.front_desk_questions ?? ["address", "photo", "name"].map((kind) => ({ kind, text: null })),
   });
   const contacts = { name: null, address: null, locale: null, ...options.contact };
   rest.insert("conversations", {

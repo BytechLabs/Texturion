@@ -52,6 +52,7 @@ describe("/settings/automatic-texts", () => {
       "Text back missed calls",
       "Text customers back when you&#x27;re closed",
       "Alert everyone about an emergency",
+      "Ask new customers a few questions",
       "Appointment reminders",
       "Ask how it went after a task",
     ]);
