@@ -45,7 +45,7 @@ describe("#285 the DPA is published and reachable", () => {
   it("lives at the route the footer and llms.txt point at", () => {
     expect(LIVE_ROUTES.dpa).toBe("/legal/dpa");
     const footer = readFileSync(
-      join(REPO, "apps", "web", "src", "components", "marketing", "footer.tsx"),
+      join(REPO, "apps", "web", "src", "components", "marketing", "page-links.ts"),
       "utf8",
     );
     expect(footer).toContain("LIVE_ROUTES.dpa");

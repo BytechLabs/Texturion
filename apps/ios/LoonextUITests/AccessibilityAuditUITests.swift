@@ -51,6 +51,23 @@ final class AccessibilityAuditUITests: XCTestCase {
 
     func testThreadAndComposer() throws { try audit("thread") }
 
+    func testSigningUpTakesWhatIsTyped() {
+        let app = launchEvidence("login", "light")
+        defer { app.terminate() }
+        let create = app.buttons["Create account"]
+        XCTAssertTrue(create.waitForExistence(timeout: 20))
+        create.tap()
+        for (label, words) in [("Your name", "Sam Rivera"), ("Email", "sam@example.com")] {
+            let field = app.textFields[label]
+            XCTAssertTrue(field.waitForExistence(timeout: 10))
+            field.tap()
+            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 15), "\(label): no keyboard")
+            field.typeText(words)
+            XCTAssertEqual(field.value as? String, words)
+        }
+        attach(app, "Sign up typed", "light")
+    }
+
     func testDenseCardsKeepComposerReachable() {
         let app = launchEvidence("threadActionCards", "light")
         defer { app.terminate() }

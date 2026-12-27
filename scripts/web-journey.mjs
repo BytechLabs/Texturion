@@ -351,8 +351,11 @@ async function checkJourney(page, web, api, telnyx) {
     await preview.scrollIntoViewIfNeeded();
     const fits = async (control) => {
       await control.click({ trial: true });
-      const box = await control.boundingBox();
-      assert.ok(box && box.height >= 44 && box.x >= 0 && box.x + box.width <= 320);
+      // A menu grows into place, so on a slow machine its first frames are still smaller.
+      await inbox.waitForFunction((node) => {
+        const box = node.getBoundingClientRect();
+        return box.height >= 44 && box.left >= 0 && box.right <= 320;
+      }, await control.elementHandle());
     };
     await fits(preview);
     await preview.click();
