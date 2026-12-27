@@ -3,6 +3,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { importJWK, SignJWT } from "jose";
 import type { JWK } from "jose";
 
+import { roleHasCapability } from "@loonext/shared";
+
+import { resolveNumberAccess } from "../auth/number-access";
+import type { MemberRole } from "../context";
 import { databaseTrouble } from "../db-pressure";
 import type { Env } from "../env";
 import { fetchWithDeadline } from "../http/deadline";
@@ -17,6 +21,11 @@ import { fetchWithDeadline } from "../http/deadline";
  * workspace named in the pass. A lookup that forgets the workspace still gets
  * one workspace back, and Postgres ends any query after two seconds.
  *
+ * The pass also names the phone numbers hidden from the person Lou is working
+ * for (20261231110000_lou_reads_as_one_person), and the database leaves out
+ * those numbers, their conversations and what hangs off them. So a lookup that
+ * forgets who is asking still shows only what that person may see.
+ *
  * `companyId` comes from the member's sign-in (the membership the route
  * resolved). It must never come from a model, a tool argument or the request
  * body.
@@ -25,6 +34,9 @@ export const LOU_READER_ROLE = "lou_reader";
 
 /** The claim `public.lou_company_id()` reads. */
 export const LOU_COMPANY_CLAIM = "lou_company";
+
+/** The claim `public.lou_hidden_numbers()` reads. Missing, the pass reads nothing. */
+export const LOU_HIDDEN_CLAIM = "lou_hidden";
 
 /** How long one pass is good for. One Lou request is capped at sixty seconds. */
 export const LOU_PASS_SECONDS = 90;
@@ -39,9 +51,9 @@ export const LOU_READ_TIMEOUT_MS = 5000;
 export class LouUnavailableError extends Error {
   /** The database client retries a failed read unless it looks given up on. */
   readonly code = "ABORT_ERR";
-  readonly reason: "not_configured" | "database_busy";
+  readonly reason: "not_configured" | "database_busy" | "not_allowed";
 
-  constructor(reason: "not_configured" | "database_busy") {
+  constructor(reason: "not_configured" | "database_busy" | "not_allowed") {
     super(`Lou cannot read the database: ${reason}`);
     this.name = "LouUnavailableError";
     this.reason = reason;
@@ -90,14 +102,29 @@ function signingKey(env: Env): Promise<SigningKey> {
 }
 
 /**
- * A pass for one workspace: a few bytes signed in memory. It is not a user in
- * Supabase and not a database connection.
+ * A pass for one workspace and one person's view of it: a few bytes signed in
+ * memory. It is not a user in Supabase and not a database connection.
+ *
+ * `hiddenNumberIds` has no default on purpose. An empty list says "nothing is
+ * hidden from this person", and whoever writes it has to mean it.
  */
-export async function louPass(env: Env, companyId: string, nowMs = Date.now()): Promise<string> {
+export async function louPass(
+  env: Env,
+  companyId: string,
+  hiddenNumberIds: readonly string[],
+  nowMs = Date.now(),
+): Promise<string> {
   if (!UUID.test(companyId)) throw new Error("louPass needs a workspace id");
+  if (!hiddenNumberIds.every((id) => UUID.test(id))) {
+    throw new Error("louPass needs phone number ids");
+  }
   const { key, alg, kid } = await signingKey(env);
   const now = Math.floor(nowMs / 1000);
-  return new SignJWT({ role: LOU_READER_ROLE, [LOU_COMPANY_CLAIM]: companyId })
+  return new SignJWT({
+    role: LOU_READER_ROLE,
+    [LOU_COMPANY_CLAIM]: companyId,
+    [LOU_HIDDEN_CLAIM]: [...hiddenNumberIds],
+  })
     .setProtectedHeader(kid ? { alg, kid, typ: "JWT" } : { alg, typ: "JWT" })
     .setIssuedAt(now)
     .setExpirationTime(now + LOU_PASS_SECONDS)
@@ -105,17 +132,26 @@ export async function louPass(env: Env, companyId: string, nowMs = Date.now()): 
 }
 
 /**
- * A client fenced to `companyId`. Made per Lou request, never cached across
- * workspaces.
+ * A client fenced to `companyId` and to what one person may see there. Made per
+ * Lou request, never cached across workspaces or people. Most callers want
+ * {@link louReaderFor}, which works out what is hidden.
  *
  * The API key is the publishable one on purpose. A request whose pass is
  * missing or refused then runs as nobody and is denied, where the secret key
  * would have quietly run it as service_role.
  */
-export function louReader(env: Env, companyId: string): SupabaseClient {
+export function louReader(
+  env: Env,
+  companyId: string,
+  hiddenNumberIds: readonly string[],
+): SupabaseClient {
   const publishableKey = env.SUPABASE_PUBLISHABLE_KEY;
   if (!publishableKey || !env.LOU_PASS_SIGNING_KEY) throw new LouUnavailableError("not_configured");
   if (!UUID.test(companyId)) throw new Error("louReader needs a workspace id");
+  if (!hiddenNumberIds.every((id) => UUID.test(id))) {
+    throw new Error("louReader needs phone number ids");
+  }
+  const hidden = [...hiddenNumberIds];
 
   let pass: { value: string; refreshAt: number } | undefined;
 
@@ -124,7 +160,7 @@ export function louReader(env: Env, companyId: string): SupabaseClient {
       const now = Date.now();
       if (!pass || now >= pass.refreshAt) {
         pass = {
-          value: await louPass(env, companyId, now),
+          value: await louPass(env, companyId, hidden, now),
           refreshAt: now + (LOU_PASS_SECONDS * 1000) / 2,
         };
       }
@@ -140,4 +176,24 @@ export function louReader(env: Env, companyId: string): SupabaseClient {
       },
     },
   });
+}
+
+/**
+ * The reader for one member: what they may see, and nothing they may not.
+ *
+ * `db` is the server's own client, used once to ask the app's own rule which numbers
+ * are hidden from this member (#106). A role that may not read conversations at all
+ * gets no reader: Lou has nothing to tell somebody the inbox is closed to.
+ */
+export async function louReaderFor(
+  env: Env,
+  db: SupabaseClient,
+  member: { companyId: string; userId: string; role: MemberRole },
+): Promise<SupabaseClient> {
+  if (!louReaderConfigured(env)) throw new LouUnavailableError("not_configured");
+  if (!roleHasCapability(member.role, "conversations.read")) {
+    throw new LouUnavailableError("not_allowed");
+  }
+  const access = await resolveNumberAccess(db, member);
+  return louReader(env, member.companyId, access.hiddenNumberIds ?? []);
 }
