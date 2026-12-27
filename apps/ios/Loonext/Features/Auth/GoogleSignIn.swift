@@ -85,6 +85,16 @@ enum GoogleOAuth {
         return .code(code)
     }
 
+    /// Whether a link that opened the app is somebody coming back from Google with a
+    /// sign-in. Any website can open such a link, so one that says what went wrong is
+    /// left alone: its words would end up on the sign-in page.
+    static func isWayBack(_ url: URL) -> Bool {
+        guard url.scheme?.lowercased() == callbackScheme, url.host() == "auth-callback" else { return false }
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        return items.contains { $0.name == "code" && $0.value?.isEmpty == false }
+            && !items.contains { $0.name == "error" }
+    }
+
     /// Classifies the /authorize preflight: GoTrue answers with a redirect
     /// (302 → Google) when the provider is configured and a JSON error when
     /// it is not. nil = proceed to the browser.
@@ -120,9 +130,18 @@ enum GoogleOAuth {
 /// scheme — the user's only exit is Cancel, which reads as a calm no-op.
 @MainActor
 final class GoogleSignInFlow: NSObject {
+    /// What only this app knows about the sign-in it started.
+    private struct Attempt {
+        let verifier = Pkce.generateVerifier()
+        let state = Pkce.generateVerifier(length: 43)
+    }
+
     private let auth: SupabaseAuth
+    private let attempt = Attempt()
     /// Strong hold — the session dies if released mid-flow.
     private var webSession: ASWebAuthenticationSession?
+    /// Whoever waits for the browser. Two ways lead back, and only the first counts.
+    private var waiting: CheckedContinuation<URL?, Error>?
 
     init(auth: SupabaseAuth) {
         self.auth = auth
@@ -138,65 +157,76 @@ final class GoogleSignInFlow: NSObject {
     /// nil = the user closed the sheet (or backed out at Google's consent
     /// screen) — the caller treats it as a calm no-op.
     func signIn() async throws -> AuthSession? {
-        let verifier = Pkce.generateVerifier()
-        let state = Pkce.generateVerifier(length: 43)
         let url = GoogleOAuth.authorizeURL(
-            challenge: Pkce.challenge(for: verifier),
-            state: state
+            challenge: Pkce.challenge(for: attempt.verifier),
+            state: attempt.state
         )
         try await preflight(url)
-        guard let callback = try await startSession(url) else { return nil }
-        switch GoogleOAuth.parseCallback(callback, expectedState: state, locale) {
+        guard let callback = try await wayBack({ startSession(url) }) else { return nil }
+        return try await finish(callback)
+    }
+
+    /// Somebody can take Google's page from our sheet to another browser, where they are
+    /// signed in to Google already. That browser opens the app instead of telling the
+    /// sheet. False when nobody waits any more, because the sheet was closed first.
+    func cameBack(_ url: URL) -> Bool {
+        guard waiting != nil else { return false }
+        webSession?.cancel()
+        settle(.success(url))
+        return true
+    }
+
+    /// The code is good for one try, and only with the verifier that never left the app.
+    func finish(_ callback: URL) async throws -> AuthSession? {
+        switch GoogleOAuth.parseCallback(callback, expectedState: attempt.state, locale) {
         case .denied:
             return nil
         case .failed(let message):
             throw ApiError(code: "oauth_callback", message: message, httpStatus: 0)
         case .code(let code):
-            return try await auth.exchangePkce(authCode: code, codeVerifier: verifier)
+            return try await auth.exchangePkce(authCode: code, codeVerifier: attempt.verifier)
         }
     }
 
     // MARK: - Browser leg
 
-    private func startSession(_ url: URL) async throws -> URL? {
-        // Captured BEFORE the continuation: the SDK's completion handler is not
-        // main-actor isolated, and `UiLocaleStore` is.
-        let localeForSession = locale
-        return try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<URL?, Error>) in
-            let session = ASWebAuthenticationSession(
-                url: url,
-                callbackURLScheme: GoogleOAuth.callbackScheme
-            ) { @Sendable callbackURL, error in
-                if let callbackURL {
-                    continuation.resume(returning: callbackURL)
-                    return
-                }
-                if let error, (error as? ASWebAuthenticationSessionError)?.code != .canceledLogin {
-                    continuation.resume(throwing: ApiError(
-                        code: "oauth_browser",
-                        message: AppStrings.translate(
-                            localeForSession, "shell.authGoogleWindowFailed"
-                        ),
-                        httpStatus: 0
-                    ))
-                    return
-                }
-                continuation.resume(returning: nil) // user closed the sheet
-            }
-            session.presentationContextProvider = self
-            session.prefersEphemeralWebBrowserSession = false
-            webSession = session
-            if !session.start() {
-                // start() == false means the completion handler never fires.
-                continuation.resume(throwing: ApiError(
-                    code: "oauth_browser",
-                    message: AppStrings.translate(
-                        localeForSession, "shell.authGoogleWindowFailed"
-                    ),
-                    httpStatus: 0
-                ))
+    func wayBack(_ open: () -> Void) async throws -> URL? {
+        try await withCheckedThrowingContinuation { continuation in
+            waiting = continuation
+            open()
+        }
+    }
+
+    private func settle(_ result: Result<URL?, Error>) {
+        webSession = nil
+        waiting?.resume(with: result)
+        waiting = nil
+    }
+
+    private func startSession(_ url: URL) {
+        let session = ASWebAuthenticationSession(
+            url: url,
+            callbackURLScheme: GoogleOAuth.callbackScheme
+        ) { @Sendable [weak self] (callbackURL: URL?, error: Error?) in
+            let isClosed = error == nil || (error as? ASWebAuthenticationSessionError)?.code == .canceledLogin
+            Task { @MainActor in
+                guard let self else { return }
+                self.settle(callbackURL != nil || isClosed ? .success(callbackURL) : .failure(self.windowFailed()))
             }
         }
+        session.presentationContextProvider = self
+        session.prefersEphemeralWebBrowserSession = false
+        webSession = session
+        // When it doesn't start, the completion handler never runs.
+        if !session.start() { settle(.failure(windowFailed())) }
+    }
+
+    private func windowFailed() -> ApiError {
+        ApiError(
+            code: "oauth_browser",
+            message: AppStrings.translate(locale, "shell.authGoogleWindowFailed"),
+            httpStatus: 0
+        )
     }
 
     /// Probe /authorize without following the redirect: enabled provider →

@@ -108,7 +108,10 @@ struct LoonextApp: App {
             // (legacy /conversations/{id} normalization included) and
             // buffered by PushHooks until the Ready shell installs its
             // router (cold-start links wait for it).
-            .onOpenURL { routeUniversalLink($0) }
+            .onOpenURL { url in
+                graph.authManager.cameBack(to: url)
+                routeUniversalLink(url)
+            }
             .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
                 if let url = activity.webpageURL { routeUniversalLink(url) }
             }
