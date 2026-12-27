@@ -431,7 +431,7 @@ describe(rowText, () => {
     expect(rowText([answer, said("outbound", "10:00"), theirs])).toBe(answer);
     expect(rowText([answer, said("inbound", "08:00")])).toBe(answer);
     expect(rowText([answer])).toBe(answer);
-    expect(rowText([])).toBeUndefined();
+    expect(rowText([answer].slice(1))).toBeUndefined();
   });
 });
 

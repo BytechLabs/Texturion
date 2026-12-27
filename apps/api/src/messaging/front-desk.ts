@@ -141,7 +141,7 @@ async function takeTurn(env: Env, db: SupabaseClient, run: Run, now: Date): Prom
     lineNow(db, { companyId: run.company_id, conversationId, fromE164: run.phone_e164, atUtc: now }),
   ]);
   const [company] = unwrap<Desk[]>(companies, "front desk workspace");
-  const contact = unwrap<Record<string, unknown>[]>(conversations, "front desk contact")[0]?.contacts as unknown as Known | null | undefined;
+  const contact = unwrap<{ contacts: unknown }[]>(conversations, "front desk contact")[0]?.contacts as Known | null | undefined;
   const texts = unwrap<Said[]>(messages, "front desk texts").toReversed();
   if (!company || !contact || !line) return end(db, run, "closed");
 
