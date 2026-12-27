@@ -622,7 +622,7 @@ private fun ContactDetailBody(
                 var newMenuOpen by remember { mutableStateOf(false) }
                 Box {
                     ActionPill(
-                        label = t("contactsTasks.new"),
+                        label = t(if (canQuote) "contactsTasks.new" else "thread.newTask"),
                         container = MaterialTheme.colorScheme.surface,
                         content = MaterialTheme.colorScheme.onSurface,
                         onClick = {
