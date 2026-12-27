@@ -227,7 +227,7 @@ read.
 `app_release_policy`, `company_modules`, `conversation_reads`,
 `conversation_tags`, `feature_flags`, `feature_flag_overrides`, `grace_notices`,
 `high_priority_push_budget`, `high_priority_push_days`,
-`inbound_notification_days`, `message_mentions`,
+`inbound_notification_days`, `live_updates_taken`, `message_mentions`,
 `outbound_call_authorizations`, `outbound_dial_leases`, `ownership_confirmations`,
 `realtime_topic_seq`,
 `ownership_transfers`, `retention_notices`, `stored_files_total`, `template_uses`.

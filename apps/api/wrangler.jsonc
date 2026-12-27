@@ -406,6 +406,14 @@
         "type": "ratelimit",
         "namespace_id": "1404",
         "simple": { "limit": 300, "period": 60 }
+      },
+      {
+        // GET /realtime/v1/websocket, keyed on the address. A crew on one
+        // office network all come back together after the network drops.
+        "name": "LIVE_CONNECT_RATE_LIMITER",
+        "type": "ratelimit",
+        "namespace_id": "1405",
+        "simple": { "limit": 120, "period": 60 }
       }
     ]
   },

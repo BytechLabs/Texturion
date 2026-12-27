@@ -1,10 +1,10 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 
-import { runner } from "../db/connections";
 import type { Env } from "../env";
-import { deadline } from "../http/deadline";
 import { errorLogText } from "../observability/capture";
-import type { LiveRooms } from "./connect";
+import { askDirectly } from "./ask";
+import { wayOf } from "./connect";
+import type { Way } from "./connect";
 import type { LiveUpdate } from "./room";
 
 /**
@@ -12,24 +12,12 @@ import type { LiveUpdate } from "./room";
  *
  * A trigger writes its notice in the same transaction as the change, so there
  * is one for every change that was saved and none for one that wasn't. After
- * each write the server takes what waits (20261231220000) and passes it on. A
- * job every minute takes whatever a server left behind.
+ * each write the server takes what waits (20261231220000), passes it on, and says
+ * what arrived. A job every minute takes the rest, also what a server took and
+ * never said arrived, so an update can come twice but doesn't go missing.
  */
 const BATCH = 500;
-const TIMEOUT_MS = 10_000;
 const COMPANY = /^company:([\da-f-]{36})/iu;
-
-/** Where notices wait, and where they go. */
-interface Way {
-  connectionString: string;
-  rooms: LiveRooms;
-}
-
-/** Null where live updates still go through SUPABASE_URL. */
-function wayOf(env: Env): Way | null {
-  if (env.DB === undefined || env.LIVE_ROOMS === undefined) return null;
-  return { connectionString: env.DB.connectionString, rooms: env.LIVE_ROOMS };
-}
 
 class Work {
   private isBusy = false;
@@ -49,7 +37,7 @@ class Work {
       while (this.hasMore) {
         this.hasMore = false;
         // oxlint-disable-next-line no-await-in-loop -- one batch after another
-        if ((await handOver(this.way)) === BATCH) this.hasMore = true;
+        if (await handOver(this.way)) this.hasMore = true;
       }
     } catch (error) {
       // The change itself is saved. The job tries again within a minute.
@@ -90,48 +78,54 @@ export async function sweepLiveUpdates(env: Env): Promise<void> {
   const way = wayOf(env);
   if (way === null) return;
   // oxlint-disable-next-line no-await-in-loop -- one batch after another
-  while ((await handOver(way)) === BATCH);
+  while (await handOver(way));
 }
 
-async function ask(way: Way, text: string, values: string[]): Promise<string> {
-  const limit = deadline(TIMEOUT_MS);
-  try {
-    const row = await runner(way.connectionString, limit.signal)(text, values);
-    return row?.body ?? "";
-  } finally {
-    limit.clear();
-  }
+interface Taken extends LiveUpdate {
+  id: string;
 }
 
-/** Takes one batch and passes it on. Answers how many there were. */
-async function handOver(way: Way): Promise<number> {
+/** Takes one batch and passes it on. True when more may wait. */
+async function handOver({ connectionString, rooms }: Way): Promise<boolean> {
   const updates = JSON.parse(
-    await ask(way, "select public.take_live_updates($1::int)::text as body", [String(BATCH)]),
-  ) as LiveUpdate[];
+    await askDirectly(connectionString, "select public.take_live_updates($1::int)::text as body", [
+      String(BATCH),
+    ]),
+  ) as Taken[];
+  if (updates.length === 0) return false;
 
-  const byCompany = new Map<string, LiveUpdate[]>();
+  const arrived: string[] = [];
+  const byCompany = new Map<string, Taken[]>();
   for (const update of updates) {
     const companyId = COMPANY.exec(update.topic)?.[1].toLowerCase();
-    if (companyId === undefined) continue;
+    if (companyId === undefined) {
+      arrived.push(update.id);
+      continue;
+    }
     const list = byCompany.get(companyId) ?? [];
     list.push(update);
     byCompany.set(companyId, list);
   }
-  const failed: LiveUpdate[] = [];
   await Promise.all(
     [...byCompany].map(async ([companyId, list]) => {
       try {
-        await way.rooms.get(way.rooms.idFromName(companyId)).publish(list);
+        await rooms
+          .get(rooms.idFromName(companyId))
+          .publish(list.map(({ topic, event, payload }) => ({ topic, event, payload })));
+        arrived.push(...list.map(({ id }) => id));
       } catch (error) {
         console.error(`live room ${companyId} not reached:`, errorLogText(error));
-        failed.push(...list);
       }
     }),
   );
-  if (failed.length > 0) {
-    await ask(way, "select public.return_live_updates($1::jsonb)::text as body", [
-      JSON.stringify(failed),
-    ]);
+  if (arrived.length > 0) {
+    await askDirectly(
+      connectionString,
+      `select public.live_updates_delivered(
+         array(select jsonb_array_elements_text($1::jsonb)::uuid)
+       )::text as body`,
+      [JSON.stringify(arrived)],
+    );
   }
-  return updates.length;
+  return updates.length === BATCH;
 }

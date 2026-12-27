@@ -189,6 +189,7 @@ describe("a request that may save something", () => {
     ["DELETE", "contacts", true],
     ["POST", "rpc/take_live_updates", true],
     ["POST", "rpc/is_company_topic_member", false],
+    ["POST", "rpc/api_authorize_request", false],
   ])("%s %s: %s", (method, target, expected) => {
     expect(maySave(new URL(`/rest/v1/${target}`, HOST), { method })).toBe(expected);
   });

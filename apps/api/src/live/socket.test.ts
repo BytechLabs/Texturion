@@ -8,7 +8,8 @@ import type { Listener } from "./socket";
 const COMPANY = "11111111-1111-4111-8111-111111111111";
 const ELSEWHERE = "22222222-2222-4222-8222-222222222222";
 const TOPIC = `company:${COMPANY}`;
-const PRESENCE = `${TOPIC}:number:n1:presence`;
+const NUMBER = `${TOPIC}:number:33333333-3333-4333-8333-333333333333`;
+const PRESENCE = `${NUMBER}:presence`;
 const HOUR = 3600;
 
 interface Heard {
@@ -22,13 +23,18 @@ class World {
   readonly access = new Map<string, Set<string>>();
   readonly rooms = new Map<string, LiveRoomDO>();
   readonly lines: { close: () => void }[] = [];
-  readonly allowed = vi.fn(async (userId: string, topics: string[]) =>
+  readonly allowed = vi.fn(async ({ userId }: Listener, topics: string[]) =>
     topics.filter((topic) => this.access.get(userId)?.has(topic)),
   );
 
   person(userId: string, topics: string[], seconds = HOUR): string {
     const token = `token-${this.people.size}`;
-    this.people.set(token, { userId, expiresAt: Date.now() / 1000 + seconds });
+    this.people.set(token, {
+      userId,
+      sessionId: `session-${userId}`,
+      aal: "aal2",
+      expiresAt: Date.now() / 1000 + seconds,
+    });
     this.access.set(userId, new Set(topics));
     return token;
   }
@@ -107,9 +113,19 @@ class World {
     };
   }
 
-  async publish(event: string, topic = TOPIC, companyId = COMPANY): Promise<void> {
-    await this.room(companyId).publish([{ topic, event, payload: { seq: 1 } }]);
+  async publish(
+    event: string,
+    topic = TOPIC,
+    companyId = COMPANY,
+    payload?: Record<string, unknown>,
+  ): Promise<void> {
+    await this.room(companyId).publish([{ topic, event, payload: payload ?? { seq: 1 } }]);
     await settled();
+  }
+
+  /** What the database says when somebody's access changes (20261231220000). */
+  moved(payload: Record<string, unknown> = {}): Promise<void> {
+    return this.publish("access.moved", `${TOPIC}:access`, COMPANY, payload);
   }
 }
 
@@ -149,7 +165,7 @@ describe("who hears what", () => {
   it("keeps a topic in the same workspace from someone who didn't join it", async () => {
     const device = world.device();
     await device.join(TOPIC, world.person("ann", [TOPIC]));
-    await world.publish("message.created", `${TOPIC}:number:n1`);
+    await world.publish("message.created", NUMBER);
     expect(device.broadcasts()).toEqual([]);
   });
 
@@ -160,7 +176,7 @@ describe("who hears what", () => {
     expect(world.allowed).not.toHaveBeenCalled();
   });
 
-  it.each(["something", "company:", `other:${COMPANY}`, `company:${COMPANY}x`])(
+  it.each(["something", "company:", `other:${COMPANY}`, `company:${COMPANY}x`, `${TOPIC}:access`])(
     "refuses the topic %j without asking the database",
     async (topic) => {
       const device = world.device();
@@ -210,11 +226,51 @@ describe("when access ends", () => {
     await removed.join(TOPIC, world.person("ann", [TOPIC]));
     await stays.join(TOPIC, world.person("bob", [TOPIC]));
     world.access.set("ann", new Set());
-    await world.publish("access.changed");
+    await world.moved({ user_id: "ann" });
+    await vi.advanceTimersByTimeAsync(1);
     await world.publish("contact.updated");
-    expect(removed.broadcasts()).toEqual(["access.changed"]);
+    expect(removed.broadcasts()).toEqual([]);
     expect(removed.events().at(-1)).toBe("phx_close");
-    expect(stays.broadcasts()).toEqual(["access.changed", "contact.updated"]);
+    expect(stays.broadcasts()).toEqual(["contact.updated"]);
+  });
+
+  it.each([
+    ["the workspace changes for everybody", () => world.moved(), 2000],
+    ["a number's crew changes", () => world.publish("access.changed"), 2000],
+    ["nothing said so", async () => undefined, 6 * 60_000],
+  ])("stops soon when %s", async (_when, happens, wait) => {
+    const device = world.device();
+    await device.join(TOPIC, world.person("ann", [TOPIC]));
+    world.access.set("ann", new Set());
+    await happens();
+    for (let passed = 0; passed < wait; passed += 20_000) {
+      await device.say("phoenix", "heartbeat");
+      await vi.advanceTimersByTimeAsync(Math.min(20_000, wait));
+    }
+    expect(device.events()).toContain("phx_close");
+  });
+
+  it("closes what it can't check again", async () => {
+    vi.spyOn(console, "error").mockReturnValue();
+    const device = world.device();
+    await device.join(TOPIC, world.person("ann", [TOPIC]));
+    await settled();
+    world.allowed.mockRejectedValue(new Error("away"));
+    await world.moved();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(device.events().at(-1)).toBe("phx_error");
+  });
+
+  it("notices access that ended while the topic was being joined", async () => {
+    const device = world.device();
+    const token = world.person("ann", [TOPIC]);
+    world.allowed.mockImplementationOnce(async (_listener, topics) => {
+      world.access.set("ann", new Set());
+      return topics;
+    });
+    await device.join(TOPIC, token);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(device.events()).toEqual(["phx_reply", "system", "phx_close"]);
   });
 
   it("tells the device to ask again when the room is lost", async () => {
@@ -232,12 +288,13 @@ describe("who is here", () => {
   it("names each person by their own id, whatever the device says", async () => {
     const [ann, bob] = [world.device(), world.device()];
     await ann.join(PRESENCE, world.person("ann", [PRESENCE]));
-    await track(ann, { user_id: "bob", typing: true });
+    await track(ann, { user_id: "bob", typing: true, extra: { any: "thing" } });
     await settled();
     await bob.join(PRESENCE, world.person("bob", [PRESENCE]));
     await settled();
     const state = bob.heard.find(({ event }) => event === "presence_state");
     expect(state?.payload).toMatchObject({ ann: { metas: [{ user_id: "ann", typing: true }] } });
+    expect(JSON.stringify(state?.payload)).not.toContain("extra");
   });
 
   it("says who left when a device goes away", async () => {
@@ -257,7 +314,7 @@ describe("who is here", () => {
 describe("a device that asks too much", () => {
   it("checks everything asked for together in one question", async () => {
     const device = world.device();
-    const topics = [TOPIC, `${TOPIC}:number:n1`, `${TOPIC}:number:n2`];
+    const topics = [TOPIC, NUMBER, PRESENCE];
     const token = world.person("ann", topics);
     await Promise.all(topics.map((topic) => device.join(topic, token)));
     expect(device.answers()).toEqual(["ok", "ok", "ok"]);
@@ -272,10 +329,32 @@ describe("a device that asks too much", () => {
 
   it("closes a connection that never joins anything", async () => {
     const device = world.device();
+    await vi.advanceTimersByTimeAsync(45_000);
     await device.say("phoenix", "heartbeat");
-    vi.advanceTimersByTime(61_000);
-    await device.say("phoenix", "heartbeat");
-    expect(device.answers()).toEqual(["ok"]);
+    await vi.advanceTimersByTimeAsync(50_000);
     expect(device.closed).toEqual([1008]);
+  });
+
+  it("closes a connection that has gone silent", async () => {
+    const device = world.device();
+    await device.join(TOPIC, world.person("ann", [TOPIC]));
+    await vi.advanceTimersByTimeAsync(130_000);
+    expect(device.closed).toEqual([1008]);
+  });
+
+  it("asks the database only about topics that could exist", async () => {
+    const device = world.device();
+    const token = world.person("ann", [TOPIC]);
+    await Promise.all([TOPIC, "junk", `${TOPIC}:junk`].map((topic) => device.join(topic, token)));
+    expect(world.allowed.mock.calls.flatMap(([, topics]) => topics)).not.toContain("junk");
+    expect(world.allowed.mock.calls.flatMap(([, topics]) => topics)).not.toContain(`${TOPIC}:junk`);
+  });
+
+  it("closes on a flood of messages, and on endless refusals", async () => {
+    const [flood, stubborn] = [world.device(), world.device()];
+    for (let i = 0; i <= 1200; i += 1) await flood.say("phoenix", "heartbeat");
+    for (let i = 0; i <= 200; i += 1) await stubborn.join(TOPIC, "forged");
+    expect(flood.closed).toEqual([1008]);
+    expect(stubborn.closed).toEqual([1008]);
   });
 });

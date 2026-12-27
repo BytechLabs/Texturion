@@ -5,7 +5,7 @@ import { announceSaved, sweepLiveUpdates, withLiveUpdates } from "./outbox";
 import type { LiveUpdate } from "./room";
 
 const { waiting } = vi.hoisted(() => ({
-  waiting: { updates: [] as unknown[], returned: [] as unknown[], taken: 0 },
+  waiting: { updates: [] as unknown[], delivered: [] as string[], taken: 0 },
 }));
 
 vi.mock("../db/connections", () => ({
@@ -14,7 +14,7 @@ vi.mock("../db/connections", () => ({
       waiting.taken += 1;
       return { body: JSON.stringify(waiting.updates.splice(0, Number(values[0]))) };
     }
-    waiting.returned.push(...(JSON.parse(values[0]) as unknown[]));
+    waiting.delivered.push(...(JSON.parse(values[0]) as string[]));
     return { body: "" };
   },
 }));
@@ -26,6 +26,7 @@ const update = (companyId: string, event: string): LiveUpdate => ({
   event,
   payload: {},
 });
+const waits = (companyId: string, event: string) => ({ id: event, ...update(companyId, event) });
 
 const publish = vi.fn<(companyId: string, updates: LiveUpdate[]) => Promise<void>>();
 const rooms = {
@@ -35,27 +36,28 @@ const rooms = {
 const env = { DB: { connectionString: "postgres://db" }, LIVE_ROOMS: rooms } as unknown as Env;
 
 beforeEach(() => {
-  Object.assign(waiting, { updates: [], returned: [], taken: 0 });
+  Object.assign(waiting, { updates: [], delivered: [], taken: 0 });
   publish.mockReset().mockResolvedValue();
 });
 
 it("gives each workspace its own updates and nobody else's", async () => {
-  waiting.updates = [update(ONE, "a"), update(TWO, "b"), update(ONE, "c")];
+  waiting.updates = [waits(ONE, "a"), waits(TWO, "b"), waits(ONE, "c")];
   await announceSaved(env);
   expect(publish.mock.calls).toEqual([
     [ONE, [update(ONE, "a"), update(ONE, "c")]],
     [TWO, [update(TWO, "b")]],
   ]);
+  expect(waiting.delivered.toSorted()).toEqual(["a", "b", "c"]);
 });
 
-it("puts back what a room didn't get", async () => {
+it("says only what arrived, so the rest is tried again", async () => {
   vi.spyOn(console, "error").mockReturnValue();
   publish.mockImplementation(async (companyId) => {
     if (companyId === ONE) throw new Error("away");
   });
-  waiting.updates = [update(ONE, "a"), update(TWO, "b")];
+  waiting.updates = [waits(ONE, "a"), waits(TWO, "b")];
   await sweepLiveUpdates(env);
-  expect(waiting.returned).toEqual([update(ONE, "a")]);
+  expect(waiting.delivered).toEqual(["b"]);
 });
 
 it("lets a request answer first, and hands over what was saved close together once", async () => {
@@ -63,7 +65,7 @@ it("lets a request answer first, and hands over what was saved close together on
   await withLiveUpdates(
     (promise) => later.push(promise),
     async () => {
-      waiting.updates = [update(ONE, "a"), update(ONE, "b")];
+      waiting.updates = [waits(ONE, "a"), waits(ONE, "b")];
       await Promise.all([announceSaved(env), announceSaved(env), announceSaved(env)]);
     },
   );
@@ -73,7 +75,7 @@ it("lets a request answer first, and hands over what was saved close together on
 });
 
 it("takes everything that waits, a batch at a time", async () => {
-  waiting.updates = Array.from({ length: 501 }, () => update(ONE, "a"));
+  waiting.updates = Array.from({ length: 501 }, () => waits(ONE, "a"));
   await sweepLiveUpdates(env);
   expect(publish.mock.calls.map(([, updates]) => updates.length)).toEqual([500, 1]);
 });

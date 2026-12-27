@@ -94,7 +94,7 @@ import { marketingRoutes } from "./routes/marketing";
 import { widgetRoutes } from "./routes/widget";
 import { contactsRoutes } from "./routes/contacts";
 import { conversationsRoutes } from "./routes/conversations";
-import { connectLive, LIVE_PATH } from "./live/connect";
+import { connectLive, LIVE_PATH, wayOf } from "./live/connect";
 import { sweepLiveUpdates, withLiveUpdates } from "./live/outbox";
 import { settleStoredFilesTotal } from "./storage/ceiling";
 import { trashRoutes } from "./routes/trash";
@@ -895,10 +895,9 @@ export const handler = {
       if (unready !== null) return unready;
       if (new URL(request.url).pathname === LIVE_PATH) {
         const validated = getEnv(env);
-        if (validated.DB === undefined || validated.LIVE_ROOMS === undefined) {
-          return new Response(null, { status: 404 });
-        }
-        return connectLive(request, validated, validated.LIVE_ROOMS);
+        const way = wayOf(validated);
+        if (way === null) return new Response(null, { status: 404 });
+        return await connectLive(request, validated, way);
       }
       return await appFor(request, env).fetch(request, env, ctx);
     } catch (error) {

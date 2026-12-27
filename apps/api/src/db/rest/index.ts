@@ -416,10 +416,14 @@ export function isRestRequest(url: URL): boolean {
   return url.pathname.startsWith(PREFIX);
 }
 
-/** Whether a request can change what is stored. */
+/** Every signed-in request asks this, and nobody watches the visit it may note down. */
+const ASKED_EVERY_TIME = "rpc/api_authorize_request";
+
+/** Whether a request can change something that people see change. */
 export function maySave(url: URL, init: RequestInit): boolean {
   if (["GET", "HEAD"].includes(init.method ?? "GET")) return false;
   const target = decodeURIComponent(url.pathname.slice(PREFIX.length));
+  if (target === ASKED_EVERY_TIME) return false;
   return !target.startsWith("rpc/") || mayFunctionSave(target.slice("rpc/".length));
 }
 

@@ -589,6 +589,8 @@ const envSchema = z.object({
 
   /** How often one stored file may be opened from its links, keyed on the file. */
   FILE_LINK_RATE_LIMITER: rateLimiterSchema.optional(),
+  /** GET /realtime/v1/websocket, keyed on the address it comes from. */
+  LIVE_CONNECT_RATE_LIMITER: rateLimiterSchema.optional(),
 
   /** Signed-out calendar feed and unsubscribe requests, per connection. */
   CALENDAR_FEED_RATE_LIMITER: rateLimiterSchema.optional(),

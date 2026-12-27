@@ -9,8 +9,8 @@ import type { Frame, FrameVersion } from "./frames";
  * It stays in the Worker, which answers the device's heartbeats itself, checks
  * every topic it asks for, and passes on what its workspace's room (room.ts)
  * says about those topics and nothing else. A topic is only heard while the
- * token it was asked for with is good, and is checked again when the device
- * brings a new one and whenever somebody's access changes.
+ * token it was asked for with is good. It is checked again when the device brings
+ * a new one, whenever somebody's access changes, and every few minutes besides.
  */
 
 /** A no the device is told the reason for. */
@@ -29,6 +29,9 @@ export interface Line {
 
 export interface Listener {
   userId: string;
+  sessionId: string | null;
+  /** Whether they signed in with a second step. */
+  aal: string;
   /** When the token ends, in seconds. */
   expiresAt: number;
 }
@@ -37,21 +40,37 @@ export interface LiveWorld {
   /** Who a token belongs to, or null for a token that isn't good. */
   identify(token: string): Promise<Listener | null>;
   /** Which of these topics somebody may listen to. */
-  allowed(userId: string, topics: string[]): Promise<string[]>;
+  allowed(listener: Listener, topics: string[]): Promise<string[]>;
   /** A connection to a workspace's room. */
   enter(companyId: string, hears: { message(text: string): void; closed(): void }): Promise<Line>;
 }
 
 const PREFIX = "realtime:";
-const COMPANY_TOPIC = /^company:([\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12})(?::|$)/iu;
+const UUID = String.raw`[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}`;
+const COMPANY_TOPIC = new RegExp(`^company:(${UUID})(?::number:${UUID}(?::presence)?)?$`, "iu");
 const PRESENCE = ":presence";
+/** Where the database says that somebody's access changed. No device can join it. */
+const ACCESS = ":access";
 
-const LONGEST_MESSAGE = 32_768;
-const LARGEST_PRESENCE = 1024;
+const LONGEST_MESSAGE = 16_384;
 const MOST_TOPICS = 500;
-const MOST_WAITING = 1000;
-/** A connection that hasn't joined anything by now isn't one of the apps. */
+const MOST_PRESENCE = 10;
+const MOST_WAITING = 1_000_000;
+const MOST_MESSAGES_A_MINUTE = 1200;
+const MOST_REFUSALS = 200;
+
+const TICK_MS = 30_000;
+/** A connection that has joined nothing for this long isn't one of the apps. */
 const TIME_TO_JOIN_MS = 60_000;
+/** The apps say something every 25 to 30 seconds. */
+const LONGEST_SILENCE_MS = 100_000;
+const CHECK_AGAIN_MS = 5 * 60_000;
+/** Spreads the questions when a whole workspace has to be checked. */
+const SPREAD_MS = 2000;
+
+/** What the apps say about themselves, and no more. */
+const PRESENCE_FIELDS = ["display_name", "conversation_id", "typing", "at"];
+const LONGEST_FIELD = 200;
 
 interface Channel {
   joinRef: string | null;
@@ -61,40 +80,70 @@ interface Channel {
   token: string;
   /** The name this device goes by here, or null when it isn't told who is here. */
   presenceKey: string | null;
+  /** Whether this device has said it is here. */
+  isPresent: boolean;
 }
 
 export class LiveSocket {
   private readonly version: FrameVersion;
   private readonly device: Line;
   private readonly world: LiveWorld;
-  private readonly openedAt = Date.now();
 
   /** By the topic as the device writes it. */
   private readonly channels = new Map<string, Channel>();
   private readonly rooms = new Map<string, Promise<Line>>();
+  /** Workspaces to ask about again, and when that happens. */
+  private readonly rechecks = new Map<string, ReturnType<typeof setTimeout>>();
+  private readonly ticking: ReturnType<typeof setInterval>;
+  /** Workspaces whose access moved while topics were being joined. */
+  private readonly unsure = new Set<string>();
   private waiting: Frame[] = [];
+  private waitingLength = 0;
   private isWorking = false;
   private isOver = false;
+
+  private emptySince = Date.now();
+  private heardAt = Date.now();
+  private checkedAt = Date.now();
+  private messages = 0;
+  private messagesSince = Date.now();
+  private refusals = 0;
 
   constructor(version: FrameVersion, device: Line, world: LiveWorld) {
     this.version = version;
     this.device = device;
     this.world = world;
+    this.ticking = setInterval(() => {
+      this.tick();
+    }, TICK_MS);
   }
 
   /** A message from the device. Settles once everything waiting is answered. */
   async receive(message: string): Promise<void> {
+    if (this.isOver) return;
     if (message.length > LONGEST_MESSAGE) {
       this.end(1009, "too long");
+      return;
+    }
+    this.heardAt = Date.now();
+    if (this.heardAt - this.messagesSince > 60_000) {
+      this.messages = 0;
+      this.messagesSince = this.heardAt;
+    }
+    this.messages += 1;
+    if (this.messages > MOST_MESSAGES_A_MINUTE) {
+      this.end(1008, "too much at once");
       return;
     }
     const frame = readFrame(this.version, message);
     if (frame === null) return;
     if (frame.topic === "phoenix") {
-      this.heartbeat(frame);
+      this.closeEnded();
+      this.reply(frame, "ok");
       return;
     }
-    if (this.waiting.length >= MOST_WAITING) {
+    this.waitingLength += message.length;
+    if (this.waitingLength > MOST_WAITING) {
       this.end(1008, "too much at once");
       return;
     }
@@ -105,6 +154,10 @@ export class LiveSocket {
   /** The device is gone. */
   over(): void {
     this.isOver = true;
+    clearInterval(this.ticking);
+    for (const timer of this.rechecks.values()) clearTimeout(timer);
+    this.rechecks.clear();
+    this.waiting = [];
     this.channels.clear();
     for (const room of this.rooms.values()) {
       room.then((line) => line.close()).catch(() => undefined);
@@ -117,13 +170,22 @@ export class LiveSocket {
     this.over();
   }
 
-  private heartbeat(frame: Frame): void {
+  /** What has to happen whether or not the device says anything. */
+  private tick(): void {
+    const now = Date.now();
     this.closeEnded();
-    if (this.channels.size === 0 && Date.now() - this.openedAt > TIME_TO_JOIN_MS) {
-      this.end(1008, "nothing joined");
+    if (this.channels.size > 0) this.emptySince = now;
+    if (now - this.heardAt > LONGEST_SILENCE_MS || now - this.emptySince > TIME_TO_JOIN_MS) {
+      this.end(1008, "nobody is listening");
       return;
     }
-    this.reply(frame, "ok");
+    if (now - this.checkedAt < CHECK_AGAIN_MS) return;
+    this.checkedAt = now;
+    for (const companyId of this.companies()) this.recheckSoon(companyId, SPREAD_MS);
+  }
+
+  private companies(): Set<string> {
+    return new Set([...this.channels.values()].map(({ companyId }) => companyId));
   }
 
   /** Answers in the order asked. What arrived together is checked together. */
@@ -134,8 +196,11 @@ export class LiveSocket {
       while (this.waiting.length > 0 && !this.isOver) {
         const batch = this.waiting;
         this.waiting = [];
+        this.waitingLength = 0;
         // oxlint-disable-next-line no-await-in-loop -- in the order asked
         await this.answer(batch);
+        for (const companyId of this.unsure) this.recheckSoon(companyId, 0);
+        this.unsure.clear();
       }
     } finally {
       this.isWorking = false;
@@ -186,11 +251,12 @@ export class LiveSocket {
       listeners.set(token, known);
       return known;
     };
-    const topicsOf = async (token: string, userId: string) => {
+    const topicsOf = async (token: string, listener: Listener) => {
       const topics = frames
         .filter((frame) => tokenOf(frame) === token)
-        .map(({ topic }) => topic.slice(PREFIX.length));
-      return new Set(await this.world.allowed(userId, [...new Set(topics)]));
+        .map(({ topic }) => topic.slice(PREFIX.length))
+        .filter((topic) => COMPANY_TOPIC.test(topic));
+      return new Set(await this.world.allowed(listener, [...new Set(topics)]));
     };
 
     return async (frame) => {
@@ -199,7 +265,7 @@ export class LiveSocket {
       if (listener === null || hasEnded(listener)) {
         throw new RefusedError("InvalidJWTToken: Token has expired");
       }
-      const topics = asked.get(token) ?? topicsOf(token, listener.userId);
+      const topics = asked.get(token) ?? topicsOf(token, listener);
       asked.set(token, topics);
       if (!(await topics).has(frame.topic.slice(PREFIX.length))) {
         throw new RefusedError(
@@ -221,7 +287,10 @@ export class LiveSocket {
         throw new RefusedError("ChannelRateLimitReached: too many topics");
       }
       const listener = await check(frame);
+      // An access change that came before this connection reached the room went unheard.
+      if (!this.rooms.has(companyId)) this.recheckSoon(companyId, 0);
       const room = await this.room(companyId);
+      if (this.isOver) return;
       const presenceKey = topic.endsWith(PRESENCE) ? presenceKeyOf(frame, listener) : null;
       const before = this.channels.get(frame.topic);
       if (before?.presenceKey) ask(room, { do: "untrack", topic });
@@ -232,14 +301,17 @@ export class LiveSocket {
         listener,
         token: tokenOf(frame),
         presenceKey,
+        isPresent: false,
       });
       this.reply(frame, "ok", { postgres_changes: [] });
       if (presenceKey !== null) ask(room, { do: "who", topic });
     } catch (error) {
-      if (!(error instanceof RefusedError)) console.error("live join failed:", errorLogText(error));
+      if (error instanceof RefusedError) this.refusals += 1;
+      else console.error("live join failed:", errorLogText(error));
       this.reply(frame, "error", {
         reason: error instanceof RefusedError ? error.message : "UnableToConnect: try again",
       });
+      if (this.refusals > MOST_REFUSALS) this.end(1008, "too much at once");
     }
   }
 
@@ -272,14 +344,18 @@ export class LiveSocket {
     const { topic, presenceKey: key } = channel;
     const room = this.rooms.get(channel.companyId);
     if (frame.payload.event === "untrack") {
+      channel.isPresent = false;
       LiveSocket.later(room, { do: "untrack", topic });
     } else if (frame.payload.event === "track") {
-      const { payload } = frame.payload;
-      if (JSON.stringify(payload ?? {}).length > LARGEST_PRESENCE) return;
-      const meta = { ...(payload as Record<string, unknown>) };
-      // Nobody can say they are somebody else.
-      if ("user_id" in meta) meta.user_id = channel.listener.userId;
-      LiveSocket.later(room, { do: "track", topic, key, meta });
+      const present = [...this.channels.values()].filter(({ isPresent }) => isPresent);
+      if (!channel.isPresent && present.length >= MOST_PRESENCE) return;
+      channel.isPresent = true;
+      LiveSocket.later(room, {
+        do: "track",
+        topic,
+        key,
+        meta: presenceOf(frame.payload.payload, channel.listener),
+      });
     }
     this.reply(frame, "ok");
   }
@@ -304,7 +380,7 @@ export class LiveSocket {
     }
   }
 
-  /** Without its room a topic is silent, and the device has to know to ask again. */
+  /** A topic that has gone silent, or can't be checked: the device has to ask again. */
   private lost(companyId: string): void {
     this.rooms.delete(companyId);
     for (const [name, channel] of this.channels) {
@@ -314,6 +390,13 @@ export class LiveSocket {
 
   private hear(companyId: string, text: string): void {
     const { topic, event, payload } = JSON.parse(text) as LiveUpdate;
+    if (topic.endsWith(ACCESS)) {
+      const { user_id: who } = payload as { user_id?: string };
+      const isHere = [...this.channels.values()].some(({ listener }) => listener.userId === who);
+      if (who === undefined) this.recheckSoon(companyId, SPREAD_MS);
+      else if (isHere || this.isWorking) this.recheckSoon(companyId, 0);
+      return;
+    }
     const name = `${PREFIX}${topic}`;
     const channel = this.channels.get(name);
     if (channel !== undefined && this.isStillGood(name, channel)) {
@@ -325,29 +408,45 @@ export class LiveSocket {
         this.send(name, null, "broadcast", { type: "broadcast", event, payload });
       }
     }
-    if (event === "access.changed") {
-      this.recheck(companyId).catch((error: unknown) => {
-        console.error("live access check failed:", errorLogText(error));
-      });
-    }
+    if (event === "access.changed") this.recheckSoon(companyId, SPREAD_MS);
   }
 
-  /** Somebody's access changed. What this person may no longer hear stops here. */
+  /** Asks again within `spread`. What changes meanwhile is covered by the same question. */
+  private recheckSoon(companyId: string, spread: number, tries = 1): void {
+    const waits = this.rechecks.get(companyId);
+    if (waits !== undefined) {
+      if (spread > 0) return;
+      clearTimeout(waits);
+    }
+    const timer = setTimeout(() => {
+      this.rechecks.delete(companyId);
+      // What is being joined right now may have been checked before the change.
+      if (this.isWorking) this.unsure.add(companyId);
+      this.recheck(companyId).catch((error: unknown) => {
+        console.error("live access check failed:", errorLogText(error));
+        if (tries < 3) this.recheckSoon(companyId, SPREAD_MS, tries + 1);
+        else this.lost(companyId);
+      });
+    }, Math.random() * spread);
+    this.rechecks.set(companyId, timer);
+  }
+
+  /** What this person may no longer hear stops here. */
   private async recheck(companyId: string): Promise<void> {
     const open = [...this.channels].filter(([, channel]) => channel.companyId === companyId);
-    if (open.length === 0) return;
-    const { userId } = open[0][1].listener;
-    const allowed = new Set(
-      await this.world.allowed(
-        userId,
-        open.map(([, { topic }]) => topic),
-      ),
+    const tokens = new Map(open.map(([, { token, listener }]) => [token, listener]));
+    await Promise.all(
+      [...tokens].map(async ([token, listener]) => {
+        const asked = open.filter(([, channel]) => channel.token === token);
+        const topics = asked.map(([, { topic }]) => topic);
+        const allowed = new Set(await this.world.allowed(listener, topics));
+        for (const [name, channel] of asked) {
+          if (!allowed.has(channel.topic)) {
+            this.closeChannel(name, channel, "phx_close", new RefusedError("Unauthorized"));
+          }
+        }
+      }),
     );
-    for (const [name, channel] of open) {
-      if (!allowed.has(channel.topic) || channel.listener.userId !== userId) {
-        this.closeChannel(name, channel, "phx_close", new RefusedError("Unauthorized"));
-      }
-    }
   }
 
   private isStillGood(name: string, channel: Channel): boolean {
@@ -417,6 +516,18 @@ const hasEnded = ({ expiresAt }: Listener) => expiresAt * 1000 <= Date.now();
 
 function tokenOf({ payload }: Frame): string {
   return typeof payload.access_token === "string" ? payload.access_token : "";
+}
+
+/** What a device says about its person, who is always themselves. */
+function presenceOf(said: unknown, { userId }: Listener): Record<string, unknown> {
+  const fields = (typeof said === "object" && said !== null ? said : {}) as Record<string, unknown>;
+  const kept = PRESENCE_FIELDS.filter((field) => {
+    const { [field]: value } = fields;
+    return typeof value === "string"
+      ? value.length <= LONGEST_FIELD
+      : value === null || typeof value === "number" || typeof value === "boolean";
+  });
+  return { ...Object.fromEntries(kept.map((field) => [field, fields[field]])), user_id: userId };
 }
 
 /** The person's own id, whatever name the device asks for. */
