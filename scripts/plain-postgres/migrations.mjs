@@ -40,9 +40,9 @@ export function migrations() {
     });
 }
 
-/** The lines of a psql failure that say what went wrong. */
+/** The lines of a psql failure that say what went wrong. DETAIL can quote a row, so it stays out. */
 export const reasonOf = (error) =>
   String(error.stderr ?? error)
     .split("\n")
-    .filter((line) => /ERROR|FATAL|DETAIL|HINT|CONTEXT/.test(line))
+    .filter((line) => /ERROR|FATAL|HINT|CONTEXT/.test(line))
     .join("\n");

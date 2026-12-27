@@ -1,6 +1,6 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >
-  Loonext's database (issue 1501). Postgres 17 that only Cloudflare can reach,
+  Loonext's database (issue 1501). Postgres 17 behind Cloudflare,
   and a build project that applies the migrations. Nobody holds a password for
   the owner: every sign-in as the owner is a token that lasts fifteen minutes.
 
@@ -11,6 +11,10 @@ Parameters:
   Repository:
     Type: String
     Default: BytechLabs/Texturion
+  AlertEmail:
+    Type: String
+    NoEcho: true
+    Description: Who hears about failed sign-ins. Amazon asks them to confirm once.
   FirstPassword:
     Type: String
     NoEcho: true
@@ -22,6 +26,9 @@ Parameters:
 Resources:
   # Hyperdrive connects from Cloudflare's published addresses:
   # https://www.cloudflare.com/ips-v4
+  # Every Cloudflare customer shares them, so this keeps out most of the internet
+  # and is not a lock. The lock is the sign-in: api_server has a long random
+  # password, the owner has tokens only, and a refused sign-in raises an alarm.
   Door:
     Type: AWS::EC2::SecurityGroup
     Properties:
@@ -53,9 +60,48 @@ Resources:
         rds.force_ssl: "1"
         password_encryption: scram-sha-256
         idle_in_transaction_session_timeout: "60000"
+        log_connections: "1"
+
+  DatabaseLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/rds/instance/loonext/postgresql
+      RetentionInDays: 30
+
+  RefusedSignIns:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      LogGroupName: !Ref DatabaseLogs
+      FilterPattern: '?"authentication failed" ?"no pg_hba.conf entry" ?"too many connections"'
+      MetricTransformations:
+        - MetricNamespace: Loonext
+          MetricName: RefusedSignIns
+          MetricValue: "1"
+          DefaultValue: 0
+
+  Alerts:
+    Type: AWS::SNS::Topic
+    Properties:
+      Subscription:
+        - { Protocol: email, Endpoint: !Ref AlertEmail }
+
+  RefusedSignInsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: Somebody is trying to sign in to the database, or it has no room left
+      Namespace: Loonext
+      MetricName: RefusedSignIns
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 5
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref Alerts]
 
   Database:
     Type: AWS::RDS::DBInstance
+    DependsOn: DatabaseLogs
     DeletionPolicy: Snapshot
     UpdateReplacePolicy: Snapshot
     Properties:
@@ -72,6 +118,7 @@ Resources:
       MasterUsername: postgres
       MasterUserPassword: !Ref FirstPassword
       EnableIAMDatabaseAuthentication: true
+      EnableCloudwatchLogsExports: [postgresql]
       PubliclyAccessible: true
       VPCSecurityGroups: [!Ref Door]
       DBParameterGroupName: !Ref Settings
@@ -98,6 +145,27 @@ Resources:
       BucketEncryption:
         ServerSideEncryptionConfiguration:
           - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
+      # A copy holds people who have asked to be forgotten since, so none is kept for long.
+      LifecycleConfiguration:
+        Rules:
+          - Id: gone-after-90-days
+            Status: Enabled
+            ExpirationInDays: 90
+            NoncurrentVersionExpiration: { NoncurrentDays: 7 }
+            AbortIncompleteMultipartUpload: { DaysAfterInitiation: 2 }
+
+  BackupsPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref Backups
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Deny
+            Principal: "*"
+            Action: s3:*
+            Resource: [!GetAtt Backups.Arn, !Sub "${Backups.Arn}/*"]
+            Condition: { Bool: { aws:SecureTransport: "false" } }
 
   MigrateRole:
     Type: AWS::IAM::Role
@@ -121,14 +189,20 @@ Resources:
                 Action: [ec2:AuthorizeSecurityGroupIngress, ec2:RevokeSecurityGroupIngress]
                 Resource: !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:security-group/${Door}"
               - Effect: Allow
+                Action: ec2:DescribeSecurityGroups
+                Resource: "*"
+              - Effect: Allow
                 Action: rds-db:connect
                 Resource: !Sub "arn:${AWS::Partition}:rds-db:${AWS::Region}:${AWS::AccountId}:dbuser:${Database.DbiResourceId}/postgres"
               - Effect: Allow
                 Action: [s3:PutObject, s3:GetObject]
                 Resource: !Sub "${Backups.Arn}/*"
+              # What the copy from Supabase needs (issue 1501). Goes once it is done.
               - Effect: Allow
                 Action: ssm:GetParameters
-                Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/loonext/*"
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/loonext/old-database"
+                  - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/loonext/api-server-password"
 
   MigrateLogs:
     Type: AWS::Logs::LogGroup

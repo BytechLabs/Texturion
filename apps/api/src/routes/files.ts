@@ -23,6 +23,9 @@ const HEADERS = {
   "X-Robots-Tag": "noindex, nofollow",
 };
 
+const ONE_PART = /^bytes=(?:\d+-\d*|-\d+)$/u;
+const ETAGS = /^(?:W\/)?"[^"]*"(?:\s*,\s*(?:W\/)?"[^"]*")*$/u;
+
 fileRoutes.get(`${SIGNED_FILE_PATH}:bucket/:path{.+}`, async (c) => {
   const env = getEnv(c.env);
   if (env.FILES === undefined) return c.notFound();
@@ -37,11 +40,15 @@ fileRoutes.get(`${SIGNED_FILE_PATH}:bucket/:path{.+}`, async (c) => {
   const permit = await env.FILE_LINK_RATE_LIMITER?.limit({ key });
   if (permit?.success === false) return c.text("Opened too often. Try again in a minute.", 429);
 
-  const wantsRange = c.req.header("Range") !== undefined;
+  // Anything but one plain part is answered with the whole file.
+  const wantsRange = ONE_PART.test(c.req.header("Range") ?? "");
+  const known = c.req.header("If-None-Match");
   let file: R2ObjectBody | R2Object | null;
   try {
     file = await env.FILES.get(key, {
-      onlyIf: c.req.raw.headers,
+      ...(known !== undefined && ETAGS.test(known)
+        ? { onlyIf: new Headers({ "If-None-Match": known }) }
+        : {}),
       ...(wantsRange ? { range: c.req.raw.headers } : {}),
     });
   } catch (error) {
@@ -55,7 +62,9 @@ fileRoutes.get(`${SIGNED_FILE_PATH}:bucket/:path{.+}`, async (c) => {
   const contentType = file.httpMetadata?.contentType;
   const saveAs = c.req.query("download");
   headers.set("Content-Type", contentType ?? "application/octet-stream");
-  headers.set("Cache-Control", "private, max-age=3600");
+  // A copy isn't kept for longer than the link lasts.
+  const left = Math.max(0, Math.floor(Number(until) - Date.now() / 1000));
+  headers.set("Cache-Control", `private, max-age=${Math.min(3600, left)}`);
   headers.set("ETag", file.httpEtag);
   headers.set(
     "Content-Disposition",
@@ -84,10 +93,11 @@ fileRoutes.get(`${SIGNED_FILE_PATH}:bucket/:path{.+}`, async (c) => {
 function partOf(file: R2ObjectBody): { offset: number; length: number } | null {
   const { range } = file;
   if (range === undefined) return null;
-  if ("suffix" in range) {
+  // R2 names all three, whichever it was asked for.
+  if ("suffix" in range && range.suffix !== undefined) {
     const length = Math.min(range.suffix, file.size);
     return { offset: file.size - length, length };
   }
-  const offset = range.offset ?? 0;
-  return { offset, length: range.length ?? file.size - offset };
+  const { offset = 0, length } = range as { offset?: number; length?: number };
+  return { offset, length: length ?? file.size - offset };
 }

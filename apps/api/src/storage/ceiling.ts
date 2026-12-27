@@ -6,8 +6,8 @@ import { reportHandledFailure } from "../observability/capture";
 const WARN_AT = 0.8;
 
 /**
- * Counts again what every workspace's files add up to, and says so while there
- * is still room (20261231210000).
+ * Counts again what the stored files add up to, and says so while there is still
+ * room, for everybody and for each workspace (20261231230000).
  */
 export async function settleStoredFilesTotal(env: Env): Promise<void> {
   const { data, error } = await getDb(env).rpc("settle_stored_files_total");
@@ -17,6 +17,6 @@ export async function settleStoredFilesTotal(env: Env): Promise<void> {
   await reportHandledFailure(
     env,
     "stored-files-ceiling",
-    new Error(`stored files are at ${Math.round(full * 100)}% of the ceiling where uploads stop`),
+    new Error(`stored files are at ${Math.round(full * 100)}% of a ceiling where uploads stop`),
   );
 }

@@ -1,4 +1,4 @@
--- The ceiling on every workspace's files together (20261231210000).
+-- The ceiling on every workspace's files together (20261231210000), and each one's share (20261231230000).
 -- psql-runnable: every test is a DO block that RAISEs EXCEPTION on failure.
 
 \set ON_ERROR_STOP on
@@ -10,6 +10,7 @@ do $$
 begin
   if has_table_privilege('anon', 'public.stored_files_total', 'select, insert, update, delete')
      or has_table_privilege('authenticated', 'public.stored_files_total', 'select, insert, update, delete')
+     or has_table_privilege('authenticated', 'public.stored_files_month', 'select, insert, update, delete')
      or has_function_privilege('authenticated', 'public.settle_stored_files_total()', 'execute') then
     raise exception 'SF-1 FAILED: somebody other than the server can reach the ceiling';
   end if;
@@ -38,6 +39,14 @@ begin
   v_full := public.settle_stored_files_total();
   if v_full <> 0.5 then
     raise exception 'SF-2 FAILED: last month''s uploads still count, % full', v_full;
+  end if;
+  insert into public.stored_files_month (folder, month, uploads)
+  select 'sf-2', date_trunc('month', now())::date, most_uploads_each * 0.95 from public.stored_files_total;
+  insert into public.stored_files_month (folder, month) values ('sf-2-old', current_date - 200);
+  v_full := public.settle_stored_files_total();
+  if v_full is distinct from 0.95
+     or exists (select 1 from public.stored_files_month where folder = 'sf-2-old') then
+    raise exception 'SF-2 FAILED: one workspace is nearly at its share, but it says %', v_full;
   end if;
   raise notice 'SF-2 PASSED: the total is counted again, and says how full it is';
 end $$;

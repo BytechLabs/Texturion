@@ -180,7 +180,7 @@ declare
     -- #537: a workspace id, a user id, a step, and a HASH of the emailed code.
     -- A credential rather than personal data, and dead within ten minutes.
     'ownership_confirmations', 'ownership_transfers',
-    'retention_notices', 'stored_files_total',
+    'retention_notices', 'stored_files_month', 'stored_files_total',
     -- #475: a template id, a count and a timestamp. Deliberately carries no
     -- contact and no conversation — "which reply did you send this person"
     -- is a per-contact fact and no feature in scope needs it, so the table

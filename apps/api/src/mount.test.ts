@@ -546,6 +546,7 @@ describe("scheduled jobs (SPEC §11: cron map ↔ wrangler.jsonc lockstep)", () 
       reconcileTextEnablement,
       reconcileVoiceEnablement,
     ]);
+    expect(runs("25 * * * *")).toContain(settleStoredFilesTotal);
     expect(runs("0 * * * *")).toEqual([
       sweepStaleCalls,
       reportUnreportedUsage,
@@ -577,7 +578,6 @@ describe("scheduled jobs (SPEC §11: cron map ↔ wrangler.jsonc lockstep)", () 
     expect(runs("45 15 * * *")).toEqual([reconcileOptOuts]);
     // Both ledger retentions ride the same daily slot (#231).
     expect(runs("30 15 * * *")).toEqual([
-      settleStoredFilesTotal,
       pruneWebhookEvents,
       // #581: strangers' numbers and IPs from the website widget. Its prune
       // function shipped with the table, granted to service_role, and had no

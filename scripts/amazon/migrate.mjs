@@ -37,6 +37,14 @@ if (psql("select to_regclass('migrations.applied') is null;").trim() === "t") {
   run("Making the database's groundwork", `${platform}\n${ledger}`, "-1");
 }
 
+// From here on the owner signs in with tokens only, and the first password is dead.
+run(
+  "Moving the owner to tokens",
+  `do $$ begin
+     if not pg_has_role('postgres', 'rds_iam', 'member') then grant rds_iam to postgres; end if;
+   end $$;`,
+);
+
 const applied = new Set(psql("select file from migrations.applied;").split("\n"));
 const waiting = migrations().filter(({ file }) => !applied.has(file));
 for (const { file, text, inOnePiece } of waiting) {

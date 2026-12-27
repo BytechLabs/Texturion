@@ -40,7 +40,14 @@ export type RunStatement = (
 const PREFIX = "/rest/v1/";
 const OBJECT = "application/vnd.pgrst.object+json";
 /** Leads the error a write raises on purpose, to undo itself. */
-const TOO_MANY = "PGRST116:";
+const NOT_ONE = "PGRST116:";
+/** One row was asked for. How many came back, or were written when that is not one. */
+const UNLESS_ONE = `
+  CASE WHEN count(*) = 1 AND (SELECT count(*) FROM written) = 1
+         OR NOT EXISTS (SELECT FROM written)
+       THEN coalesce(json_agg(answer), '[]')::text
+       ELSE ('${NOT_ONE}' || CASE WHEN count(*) = 1 THEN (SELECT count(*) FROM written)
+                                  ELSE count(*) END)::int::text END`;
 
 interface Request {
   method: string;
@@ -150,14 +157,17 @@ function writtenColumns(request: Request): string[] {
 function insertStatement(builder: Builder, request: Request): string {
   const table = `public.${name(request.target)}`;
   const columns = writtenColumns(request);
+  if (columns.length === 0) {
+    // Nothing to write, or one row of nothing but defaults.
+    return Array.isArray(JSON.parse(request.body ?? "{}"))
+      ? `SELECT * FROM ${table} WHERE false`
+      : `INSERT INTO ${table} DEFAULT VALUES${onConflict(request, columns)} RETURNING *`;
+  }
   const list = columns.map((column) => name(column)).join(", ");
   const body = request.body ?? "{}";
   const rows = body.trimStart().startsWith("[") ? body : `[${body}]`;
   const from = `json_populate_recordset(null::${table}, ${builder.values.add(rows)}::json)`;
-  const into =
-    columns.length === 0
-      ? `INSERT INTO ${table} DEFAULT VALUES`
-      : `INSERT INTO ${table} (${list}) SELECT ${list} FROM ${from}`;
+  const into = `INSERT INTO ${table} (${list}) SELECT ${list} FROM ${from}`;
   return `${into}${onConflict(request, columns)} RETURNING *`;
 }
 
@@ -177,6 +187,10 @@ function onConflict(request: Request, columns: string[]): string {
 function changeStatement(builder: Builder, request: Request, read: Read): string {
   const table = `public.${name(request.target)}`;
   const as = name(read.as);
+  // Without a filter it would reach every workspace.
+  if (read.where.length === 0) {
+    throw new RestError(400, "21000", `${request.method} requires a WHERE clause`);
+  }
   if (request.method === "DELETE") {
     return `DELETE FROM ${table} AS ${as}${builder.where(read)} RETURNING ${as}.*`;
   }
@@ -220,8 +234,7 @@ function tableStatement(builder: Builder, request: Request): string {
   // The write has picked its rows. Only what filters an embed still applies.
   const returned = { ...read, source: "written", where: read.where.filter(needsEmbed(read)) };
   const body = request.object
-    ? `SELECT CASE WHEN count(*) > 1 THEN ('${TOO_MANY}' || count(*))::int::text` +
-      ` ELSE coalesce(json_agg(answer), '[]')::text END AS body, count(*)::text AS page`
+    ? `SELECT ${UNLESS_ONE} AS body, count(*)::text AS page`
     : PAGE;
   return `WITH written AS (${write}) ${body} FROM (${builder.select(returned)}) AS answer`;
 }
@@ -309,7 +322,8 @@ function answerTable(request: Request, row: Record<string, string | null>): Resp
   const body = row.body ?? "[]";
   const reads = request.method === "GET" || request.method === "HEAD";
   if (!reads && !request.prefer.has("return=representation")) {
-    return answer(request.method === "POST" ? 201 : 204, null);
+    const total = request.prefer.has("count=exact") ? String(page) : "*";
+    return answer(request.method === "POST" ? 201 : 204, null, { "content-range": `*/${total}` });
   }
   if (request.object && page !== 1) throw notOneRow(String(page));
   const shown = request.object ? onlyRow(body) : body;
@@ -392,13 +406,15 @@ interface PostgresError {
 }
 
 function isPostgresError(error: unknown): error is PostgresError {
-  return /^[0-9A-Z]{5}$/u.test((error as { code?: unknown } | null)?.code as string);
+  // A broken connection has a code too, such as EPIPE, but no severity.
+  const { code, severity } = (error ?? {}) as { code?: unknown; severity?: unknown };
+  return typeof code === "string" && /^[0-9A-Z]{5}$/u.test(code) && severity !== undefined;
 }
 
 function refuse(error: unknown): Response {
   if (isPostgresError(error)) {
     const { code, message, detail, hint } = error;
-    const undone = new RegExp(`${TOO_MANY}(\\d+)`, "u").exec(message)?.[1];
+    const undone = new RegExp(`${NOT_ONE}(\\d+)`, "u").exec(message)?.[1];
     if (code === "22P02" && undone !== undefined) return refuse(notOneRow(undone));
     return answer(
       statusOf(code),

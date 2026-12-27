@@ -144,6 +144,7 @@ describe("what it refuses", () => {
   it("gives a Postgres error its own code and the status that goes with it", async () => {
     const refusal = Object.assign(new Error("duplicate key"), {
       code: "23505",
+      severity: "ERROR",
       detail: "Key exists",
     });
     const response = await answerFromDatabase(
@@ -160,12 +161,25 @@ describe("what it refuses", () => {
     });
   });
 
-  it("throws anything that is not a refusal, so the caller sees the connection fail", async () => {
-    await expect(
-      answerFromDatabase(new URL("/rest/v1/contacts", HOST), {}, () =>
-        Promise.reject(new Error("gone")),
-      ),
-    ).rejects.toThrow("gone");
+  it.each([{}, { code: "EPIPE" }])(
+    "throws anything that is not a refusal (%j), so the caller sees the connection fail",
+    async (extra) => {
+      await expect(
+        answerFromDatabase(new URL("/rest/v1/contacts", HOST), {}, () =>
+          Promise.reject(Object.assign(new Error("gone"), extra)),
+        ),
+      ).rejects.toThrow("gone");
+    },
+  );
+
+  it.each([
+    ["PATCH", "/rest/v1/contacts"],
+    ["DELETE", "/rest/v1/contacts"],
+    ["DELETE", "/rest/v1/contacts?select=id&order=id&limit=1"],
+  ])("never changes every row: %s %s", async (method, path) => {
+    const { response, text } = await ask(path, { method, body: '{"name":"A"}' });
+    expect(response.status).toBe(400);
+    expect(text).toBe("");
   });
 
   it("answers 406 when one row was asked for and there were none", async () => {

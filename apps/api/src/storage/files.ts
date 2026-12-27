@@ -104,13 +104,28 @@ function uploadOf(headers: Headers, body: unknown): Upload {
 
 /**
  * Lists one file and counts it towards the ceilings, or does neither
- * (20261231210000). `counts` says when a file already listed may be replaced.
+ * (20261231210000), and a workspace's own share of them (20261231230000).
+ * `counts` says when a file already listed may be replaced.
  */
 const LIST_FILE = (onConflict: string, counts: string) => `
 with bucket as (
   select file_size_limit as most, allowed_mime_types as types from storage.buckets where id = $1
 ), before as (
   select (metadata->>'size')::bigint as size from storage.objects where bucket_id = $1 and name = $2
+), fine as (
+  select from bucket
+  where (most is null or $4::bigint <= most) and (types is null or $5 = any (types)) and ${counts}
+), share as (
+  insert into public.stored_files_month as own (folder, month, uploads, stored_bytes)
+  select split_part($2, '/', 1), date_trunc('month', now())::date, 1, $4::bigint from fine
+  on conflict (folder, month) do update
+  set uploads = own.uploads + 1, stored_bytes = own.stored_bytes + excluded.stored_bytes
+  where exists (
+    select from public.stored_files_total as every
+    where own.uploads < every.most_uploads_each
+      and own.stored_bytes + excluded.stored_bytes <= every.most_bytes_each
+  )
+  returning true
 ), counted as (
   update public.stored_files_total set
     stored_bytes = stored_bytes + $4::bigint - coalesce((select size from before), 0),
@@ -118,16 +133,13 @@ with bucket as (
     month = date_trunc('month', now())::date
   where stored_bytes + $4::bigint <= most_bytes
     and (uploads < most_uploads or month <> date_trunc('month', now())::date)
-    and exists (
-      select from bucket
-      where (most is null or $4::bigint <= most) and (types is null or $5 = any (types))
-    ) and ${counts}
+    and exists (select from share)
   returning true
 ), saved as (
   insert into storage.objects (bucket_id, name, metadata, version)
   select $1, $2, $3::jsonb, gen_random_uuid()::text from counted
   on conflict (bucket_id, name) do ${onConflict}
-  returning id, xmax = 0 as is_new
+  returning id, version, xmax = 0 as is_new
 )
 select (select count(*) from bucket)::text as buckets,
        (select $4::bigint <= most from bucket)::text as fits,
@@ -135,6 +147,7 @@ select (select count(*) from bucket)::text as buckets,
        (select count(*) from before)::text as before,
        (select count(*) from counted)::text as counted,
        (select id from saved)::text as id,
+       (select version from saved)::text as version,
        (select is_new from saved)::text as is_new`;
 
 const ONLY_NEW = LIST_FILE("nothing", "not exists (select from before)");
@@ -143,19 +156,24 @@ const NEW_OR_REPLACED = LIST_FILE(
   "true",
 );
 
+/** Off the list go the files as they were seen, not one that replaced them since. */
 const FORGET_FILES = `
 with gone as (
-  delete from storage.objects where bucket_id = $1 and name in (select json_array_elements_text($2::json))
-  returning id, bucket_id, name, (metadata->>'size')::bigint as size
+  delete from storage.objects as file
+  using json_to_recordset($2::json) as seen (name text, version text)
+  where file.bucket_id = $1 and file.name = seen.name
+    and file.version is not distinct from seen.version
+  returning file.id, file.bucket_id, file.name, (file.metadata->>'size')::bigint as size
 ), counted as (
   update public.stored_files_total
-  set stored_bytes = greatest(0, stored_bytes - (select sum(size) from gone))
+  set stored_bytes = greatest(0, stored_bytes - (select coalesce(sum(size), 0) from gone))
   where exists (select from gone)
 )
 select coalesce(json_agg(gone), '[]')::text as body from gone`;
 
 const KNOWN_FILES = `
-select coalesce(json_agg(name), '[]')::text as body from storage.objects
+select coalesce(json_agg(json_build_object('name', name, 'version', version)), '[]')::text as body
+from storage.objects
 where bucket_id = $1 and name in (select json_array_elements_text($2::json))`;
 
 /** One folder: its files, and the folders in it as entries without an id. */
@@ -175,6 +193,12 @@ with inside as (
   order by name collate "C" ${direction} limit $4::int offset $5::int
 )
 select coalesce(json_agg(page order by name collate "C" ${direction}), '[]')::text as body from page`;
+
+/** A file on the list, and which upload of it. */
+interface Listed {
+  name: string;
+  version: string | null;
+}
 
 class Files {
   private readonly env: Env;
@@ -221,7 +245,7 @@ class Files {
       );
     }
     if (listed.counted === "0" && (replace || listed.before === "0")) {
-      throw new Error("no more files are taken: every workspace together is at the ceiling");
+      throw new FileRefusalError("507", "Insufficient Storage", "No more files are taken for now");
     }
     if (listed.id === null) {
       throw new FileRefusalError("409", "Duplicate", "The resource already exists");
@@ -231,10 +255,21 @@ class Files {
         httpMetadata: { contentType, cacheControl: file.cacheControl },
       });
     } catch (error) {
-      if (listed.is_new === "true") await this.forget(place.bucket, [place.path]);
+      if (listed.is_new === "true") await this.undo(place, listed.version ?? null);
       throw error;
     }
     return Response.json({ Id: listed.id, Key: keyOf(place) });
+  }
+
+  /**
+   * Takes back an upload that failed. R2 can fail after it kept the file, so the
+   * file goes first, and stays on the list if it can't be deleted.
+   */
+  private async undo(place: Place, version: string | null): Promise<void> {
+    const [listed] = await this.seen(place.bucket, [place.path]);
+    if (listed?.version !== version) return;
+    await this.bucket.delete(keyOf(place));
+    await this.forget(place.bucket, [listed]);
   }
 
   async download(place: Place): Promise<Response> {
@@ -250,6 +285,7 @@ class Files {
   }
 
   async remove(bucket: string, paths: string[]): Promise<Response> {
+    const seen = await this.seen(bucket, paths);
     for (let start = 0; start < paths.length; start += DELETE_BATCH) {
       const keys = paths
         .slice(start, start + DELETE_BATCH)
@@ -257,11 +293,11 @@ class Files {
       // oxlint-disable-next-line no-await-in-loop -- one batch at a time
       await this.bucket.delete(keys);
     }
-    return answer(await this.forget(bucket, paths));
+    return answer(await this.forget(bucket, seen));
   }
 
-  private async forget(bucket: string, paths: string[]): Promise<string> {
-    const row = await this.run(FORGET_FILES, [bucket, JSON.stringify(paths)]);
+  private async forget(bucket: string, seen: Listed[]): Promise<string> {
+    const row = await this.run(FORGET_FILES, [bucket, JSON.stringify(seen)]);
     return row?.body ?? "[]";
   }
 
@@ -304,9 +340,13 @@ class Files {
     );
   }
 
-  private async known(bucket: string, paths: string[]): Promise<Set<string>> {
+  private async seen(bucket: string, paths: string[]): Promise<Listed[]> {
     const row = await this.run(KNOWN_FILES, [bucket, JSON.stringify(paths)]);
-    return new Set(JSON.parse(row?.body ?? "[]") as string[]);
+    return JSON.parse(row?.body ?? "[]") as Listed[];
+  }
+
+  private async known(bucket: string, paths: string[]): Promise<Set<string>> {
+    return new Set((await this.seen(bucket, paths)).map(({ name }) => name));
   }
 
   /** The part after "/storage/v1", which is what supabase-js expects back. */

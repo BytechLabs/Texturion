@@ -101,7 +101,7 @@ describe("stored files", () => {
 
     h.sql(`update public.stored_files_total set most_bytes = ${before + 4}`);
     try {
-      expect((await save()).error?.message).toContain("at the ceiling");
+      expect((await save()).error?.message).toContain("No more files are taken");
       expect((await attachments().list(folder, { search: "one too many" })).data).toEqual([]);
     } finally {
       h.sql("update public.stored_files_total set most_bytes = default");
@@ -111,6 +111,21 @@ describe("stored files", () => {
     expect(total()).toBe(before + 5);
     await attachments().remove([path]);
     expect(total()).toBe(before);
+  });
+
+  it.runIf(process.env.LOONEXT_E2E_DATABASE_URL)("stops one workspace at its own share", async () => {
+    const save = (name: string) =>
+      attachments().upload(name, bytes("12345"), { contentType: "text/plain", upsert: true });
+    expect((await save(`${folder}/share.txt`)).error).toBeNull();
+
+    h.sql(`update public.stored_files_month m set uploads = t.most_uploads_each
+           from public.stored_files_total t where m.folder = '${h.runId}'`);
+    expect((await save(`${folder}/over.txt`)).error).toMatchObject({ statusCode: "507" });
+
+    const neighbour = `${h.runId}-next-door/a.txt`;
+    expect((await save(neighbour)).error).toBeNull();
+    await attachments().remove([neighbour]);
+    h.sql(`delete from public.stored_files_month where folder like '${h.runId}%'`);
   });
 
   it("lists a folder by name, a page at a time", async () => {
@@ -196,6 +211,27 @@ describe("stored files", () => {
       null,
       "Either the object does not exist or you do not have access to it",
     ]);
+  });
+
+  it("leaves nothing behind when keeping a file fails", async (test) => {
+    const bucket = getEnv(h.env).FILES;
+    if (bucket === undefined) return test.skip();
+    const path = `${folder}/half.txt`;
+    const text = { contentType: "text/plain" };
+    const breaks = {
+      delete: (keys: string | string[]) => bucket.delete(keys),
+      put: async (key: string) => {
+        await bucket.put(key, "half");
+        throw new Error("the connection broke");
+      },
+    };
+    const { storage } = getDb(getEnv({ ...h.env, FILES: breaks }));
+    const failed = await storage.from("attachments").upload(path, bytes("half"), text);
+    expect(failed.error).not.toBeNull();
+    await expect(bucket.head(`attachments/${path}`)).resolves.toBeNull();
+    const again = await attachments().upload(path, bytes("whole"), text);
+    expect(again.error).toBeNull();
+    await expect(textOf(path)).resolves.toBe("whole");
   });
 
   it("forgets a deleted file", async () => {

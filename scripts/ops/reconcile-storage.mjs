@@ -271,14 +271,27 @@ async function objectExists(base, key, bucket, path) {
   // No signed URL means no `storage.objects` row. On an ordinary day the sweep
   // owns that case; here it still means the row cannot be served, which is what
   // this script reports.
-  if (!signed.ok) return false;
+  if (!signed.ok) return neverFound(signed);
   const { signedURL } = await signed.json();
   if (!signedURL) return false;
 
   const probe = await fetch(`${base}/storage/v1${signedURL}`, {
     headers: { Range: "bytes=0-0" },
   });
-  return probe.status === 200 || probe.status === 206;
+  // 416 is a file with nothing in it.
+  return probe.ok || probe.status === 416 || neverFound(probe);
+}
+
+/**
+ * False for a file that isn't there. Any other failure is thrown, because a
+ * server that couldn't answer says nothing about the file, and `--apply` acts
+ * on what is missing.
+ */
+async function neverFound(response) {
+  const text = await response.text();
+  const isMissing = response.status === 404 || /"statusCode":\s*"?404/.test(text);
+  if (isMissing) return false;
+  throw new Error(`storage answered ${response.status}: ${text.slice(0, 200)}`);
 }
 
 /** Apply the per-bucket repair, with an audit row for every workspace touched. */
