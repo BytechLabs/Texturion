@@ -1,0 +1,13 @@
+[
+  { "name": "Loonext", "match": "anywhere" },
+  { "name": "Lou", "match": "first_word" },
+  { "name": "Claude", "match": "first_word" },
+  { "name": "Anthropic", "match": "word_start" },
+  { "name": "ChatGPT", "match": "anywhere" },
+  { "name": "OpenAI", "match": "word_start" },
+  { "name": "Zapier", "match": "anywhere" },
+  { "name": "Google", "match": "whole" },
+  { "name": "Google Calendar", "match": "whole" },
+  { "name": "Outlook", "match": "whole" },
+  { "name": "Microsoft", "match": "whole" }
+]

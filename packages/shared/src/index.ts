@@ -503,6 +503,7 @@ export {
   WEBHOOK_TIMEOUT_MS,
   WEBHOOK_TIMESTAMP_TOLERANCE_SECONDS,
   isDeliverableWebhookUrl,
+  isOurOwnHost,
   isWebhookEventType,
   parseWebhookSignatureHeader,
   webhookEventLabelKey,
@@ -548,6 +549,18 @@ export {
   PERSON_APP_DRAFT_SCOPE,
 } from "./app-scopes";
 export type { AppHolder, AppScopeKind, AppScopeRow } from "./app-scopes";
+export {
+  appNameSkeleton,
+  isReservedAppName,
+  REGISTERED_APPS,
+  registeredApp,
+  registeredAppProblems,
+  registeredAppRedirects,
+  registeredAppWebhookHost,
+  RESERVED_APP_NAMES,
+  reservedAppNameProblems,
+} from "./registered-apps";
+export type { RegisteredApp, ReservedAppName } from "./registered-apps";
 
 export {
   SUPPORT_EMAIL,
