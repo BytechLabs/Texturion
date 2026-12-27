@@ -673,7 +673,7 @@ enum ShellStrings {
             "shell.bootstrapFailed": "Impossible de charger votre espace de travail.",
 
             "shell.navForYou": "Pour vous",
-            "shell.navInbox": "Boîte de réception",
+            "shell.navInbox": "Réception",
             "shell.navLou": "Lou",
             "shell.navMore": "Plus",
             "shell.phoneLine": "Ligne téléphonique",

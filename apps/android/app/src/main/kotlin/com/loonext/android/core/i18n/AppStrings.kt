@@ -108,12 +108,15 @@ object AppStrings {
         key: String,
         vars: Map<String, String> = emptyMap(),
     ): String {
-        val raw = table(locale)[key] ?: en[key] ?: key
+        val raw = keepQuotes(table(locale)[key] ?: en[key] ?: key)
         if (vars.isEmpty()) return raw
         return INTERPOLATION.replace(raw) { match ->
             vars[match.groupValues[1]] ?: match.value
         }
     }
+
+    /** A French quote mark never stands alone at the end or the start of a line. */
+    private fun keepQuotes(text: String): String = text.replace("« ", "«\u00A0").replace(" »", "\u00A0»")
 
     /**
      * `{name}`.

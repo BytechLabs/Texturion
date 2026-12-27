@@ -29,6 +29,12 @@ final class AppStringsTests: XCTestCase {
         }
     }
 
+    func testAFrenchQuoteMarkStaysOnTheLineOfItsWord() {
+        XCTAssertEqual(
+            AppStrings.translate("fr-CA", "shell.louReplyHow", ["button": "Lou"]), "Appuyez sur «\u{00A0}Lou\u{00A0}»."
+        )
+    }
+
     func testNoTwoSectionsClaimTheSameKey() {
         // The merge is a fold of dictionaries, so a duplicate key would be
         // silently won by whichever section is registered last — and the

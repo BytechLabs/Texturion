@@ -363,7 +363,7 @@ object ShellStrings : AppStrings.Section {
         "push.channelIncomingCallsDesc" to
             "Appels en sonnerie vers votre numéro d'affaires.",
         "shell.navForYou" to "Pour vous",
-        "shell.navInbox" to "Boîte de réception",
+        "shell.navInbox" to "Réception",
         "shell.navLou" to "Lou",
         "shell.navMore" to "Plus",
         "shell.phoneLine" to "Ligne téléphonique",
