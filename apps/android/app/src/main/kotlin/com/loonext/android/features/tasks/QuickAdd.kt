@@ -1,5 +1,6 @@
 package com.loonext.android.features.tasks
 
+import com.loonext.android.core.time.workspaceZone
 import java.text.Normalizer
 import java.time.Instant
 import java.time.LocalDate
@@ -483,7 +484,7 @@ private fun isDateLead(low: String, named: Boolean): Boolean =
 
 fun parseQuickAdd(line: String, ctx: QuickAddContext): QuickAddResult {
     val words = toWords(line)
-    val zone = ZoneId.of(ctx.timeZone)
+    val zone = workspaceZone(ctx.timeZone)
     val now = ctx.now.toEpochMilli()
     val today = ctx.now.atZone(zone).toLocalDate()
 
