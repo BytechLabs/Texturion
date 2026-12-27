@@ -33,7 +33,7 @@ final class OneFilledPrimaryPatternGuardTests: XCTestCase {
         Allowed(file: "Features/Settings/TextEnableCards.swift", extra: 1, reason: "Call me is filled until a code is sent; after that it is a secondary button, and Verify is the filled one."),
     ]
 
-    private static let filled = #"\.buttonStyle\(\.filled\b|\.mainAction\(|\bMainActionButton\(|\bSheetMainAction\b"#
+    private static let filled = #"\.buttonStyle\(\.filled\b|\.mainAction\(|\b(?:MainActionButton|HeaderMainAction)\(|\bSheetMainAction\b"#
     private static let typeStart = #"^(?:(?:private|fileprivate|public|internal|final) )*(?:struct|class|extension|enum)\s"#
 
     /// Files scanned, and the second-and-later filled buttons per file.

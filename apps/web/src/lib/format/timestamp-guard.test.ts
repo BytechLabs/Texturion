@@ -118,16 +118,6 @@ function findHits(): Hit[] {
  */
 const ROSTER: readonly { file: string; call: string; reason: string }[] = [
   {
-    file: "app/(app)/contacts/[id]/page.tsx",
-    call: "toLocaleDateString(",
-    reason: 'The record line says "Added by Sam on {date}" ("le {date}" in French): a calendar day, and a relative word breaks the sentence.',
-  },
-  {
-    file: "app/(app)/contacts/[id]/page.tsx",
-    call: "Intl.DateTimeFormat(",
-    reason: "Reads what the clock says in the contact's zone right now; it is a clock, not a moment.",
-  },
-  {
     file: "app/(app)/settings/usage/page.tsx",
     call: "toLocaleDateString(",
     reason: 'Billing-period bounds ("Jul 1 to Jul 31") and month names on the history bars: calendar days and months.',

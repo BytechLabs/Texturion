@@ -38,7 +38,7 @@ struct TaskGroupSection: View {
             if isOnePerson, group.group.namesDay { directions }
         }
         ForEach(shown) { row in
-            TaskListRow(row: row, now: now, underHeading: group.group.namesDay, context: context)
+            TaskListRow(row: row, now: now, underHeading: group.group.namesDay || group.group == .overdue, context: context)
         }
         if shown.count < group.rows.count {
             TaskListButton(title: text("contactsTasks.showCount", ["count": String(group.rows.count - shown.count)])) {
@@ -215,10 +215,7 @@ private struct TaskListRow: View {
                     )
                     details
                 }
-                if context.showsPeople {
-                    // Keeps its place, so the rows don't move when selecting starts.
-                    if faces.isEmpty { assignButton.hidden() } else { people }
-                }
+                if context.showsPeople, !faces.isEmpty { people }
             }
             .padding(edges)
             .background(chosen ? PickedMark.rowTint : Color.clear)
@@ -243,7 +240,7 @@ private struct TaskListRow: View {
                 Group {
                     if let when {
                         Text(when)
-                            .foregroundStyle(isLate ? BrandColor.overdueAmber : BrandColor.muted600)
+                            .foregroundStyle(row.isLate ? BrandColor.overdueAmber : BrandColor.muted600)
                     }
                     if !place.isEmpty {
                         Text(place).foregroundStyle(BrandColor.muted600)
@@ -261,14 +258,7 @@ private struct TaskListRow: View {
         .contentShape(Rectangle())
     }
 
-    private var isLate: Bool { row.overdue && row.when?.booked == false }
-
-    private var when: String? {
-        guard !task.done, let when = row.when else { return nil }
-        let said = formatWhen(when, now: now, underHeading: underHeading, locale: appLocale)
-        if said.isEmpty { return nil }
-        return when.booked ? said : text("contactsTasks.dueWhen", ["when": said])
-    }
+    private var when: String? { row.whenWords(now: now, underHeading: underHeading, locale: appLocale) }
 
     /// "Maria Alvarez, 14 Birch Lane"
     private var place: String {
@@ -282,15 +272,10 @@ private struct TaskListRow: View {
         task.assigneeFaces { id in context.people.first { $0.user_id == id }?.display_name }
     }
 
+    /// Nobody leaves the space empty: assigning is in the row's menu.
     @ViewBuilder
     private var assignButton: some View {
-        if faces.isEmpty {
-            Button(text("contactsTasks.assign")) { context.onAssign(row) }
-                .buttonStyle(.secondary)
-                .controlSize(.small)
-                .accessibilityValue(task.title)
-                .padding(.leading, isLargeText ? 44 : 0)
-        } else {
+        if !faces.isEmpty {
             Button { context.onAssign(row) } label: { people }
                 .buttonStyle(.plain)
                 .accessibilityValue(task.title)

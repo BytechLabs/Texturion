@@ -1,0 +1,141 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  Loonext's email (D266). Upload it once in the AWS console under
+  CloudFormation, as docs/deploy/12-amazon-email.md says.
+
+Parameters:
+  Domain:
+    Type: String
+    Default: loonext.com
+    Description: The domain the emails come from.
+  SenderAddress:
+    Type: String
+    Default: noreply@loonext.com
+    Description: The one address the app may send from. The same as in RESEND_FROM.
+  EventsUrl:
+    Type: String
+    Default: https://api.loonext.com/webhooks/amazon-email
+    Description: Where bounces and spam reports go.
+  EventsKey:
+    Type: String
+    NoEcho: true
+    MinLength: 32
+    MaxLength: 512
+    Description: The same value as the Worker's SES_EVENTS_KEY.
+
+Resources:
+  Identity:
+    Type: AWS::SES::EmailIdentity
+    Properties:
+      EmailIdentity: !Ref Domain
+      MailFromAttributes:
+        MailFromDomain: !Sub "bounce.${Domain}"
+        # Until its two DNS records are there, Amazon uses its own domain.
+        BehaviorOnMxFailure: USE_DEFAULT_VALUE
+
+  Sending:
+    Type: AWS::SES::ConfigurationSet
+    Properties:
+      Name: loonext
+      ReputationOptions:
+        ReputationMetricsEnabled: true
+      # We keep our own list of addresses not to write to, which people can clear
+      # once they fix a typo. A second list here would keep refusing them.
+      SuppressionOptions:
+        SuppressedReasons: []
+
+  SendingEvents:
+    Type: AWS::SES::ConfigurationSetEventDestination
+    Properties:
+      ConfigurationSetName: !Ref Sending
+      EventDestination:
+        Name: loonext-events
+        Enabled: true
+        MatchingEventTypes: [DELIVERY, BOUNCE, COMPLAINT]
+        EventBridgeDestination:
+          EventBusArn: !Sub "arn:${AWS::Partition}:events:${AWS::Region}:${AWS::AccountId}:event-bus/default"
+
+  EventsConnection:
+    Type: AWS::Events::Connection
+    Properties:
+      AuthorizationType: API_KEY
+      AuthParameters:
+        ApiKeyAuthParameters:
+          ApiKeyName: x-loonext-events-key
+          ApiKeyValue: !Ref EventsKey
+
+  EventsDestination:
+    Type: AWS::Events::ApiDestination
+    Properties:
+      ConnectionArn: !GetAtt EventsConnection.Arn
+      HttpMethod: POST
+      InvocationEndpoint: !Ref EventsUrl
+      InvocationRateLimitPerSecond: 20
+
+  EventsRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: events.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: call-loonext
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: events:InvokeApiDestination
+                Resource: !GetAtt EventsDestination.Arn
+
+  EventsRule:
+    Type: AWS::Events::Rule
+    Properties:
+      EventPattern:
+        source: [aws.ses]
+        detail-type: [Email Delivered, Email Bounced, Email Complaint Received]
+      Targets:
+        - Id: loonext
+          Arn: !GetAtt EventsDestination.Arn
+          RoleArn: !GetAtt EventsRole.Arn
+
+  # Its key goes to the Worker. It can send email from one address and nothing else.
+  Sender:
+    Type: AWS::IAM::User
+    Properties:
+      UserName: loonext-email-sender
+      Policies:
+        - PolicyName: send-email
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: ses:SendEmail
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/${Domain}"
+                  - !Sub "arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:configuration-set/loonext"
+                Condition:
+                  StringEquals:
+                    ses:FromAddress: !Ref SenderAddress
+
+Outputs:
+  Region:
+    Description: SES_REGION
+    Value: !Ref AWS::Region
+  Dns1:
+    Description: CNAME record, name then value
+    Value: !Sub "${Identity.DkimDNSTokenName1} ${Identity.DkimDNSTokenValue1}"
+  Dns2:
+    Description: CNAME record, name then value
+    Value: !Sub "${Identity.DkimDNSTokenName2} ${Identity.DkimDNSTokenValue2}"
+  Dns3:
+    Description: CNAME record, name then value
+    Value: !Sub "${Identity.DkimDNSTokenName3} ${Identity.DkimDNSTokenValue3}"
+  Dns4:
+    Description: MX record with priority 10, name then value
+    Value: !Sub "bounce.${Domain} feedback-smtp.${AWS::Region}.amazonses.com"
+  Dns5:
+    Description: TXT record, name then value
+    Value: !Sub "bounce.${Domain} v=spf1 include:amazonses.com ~all"

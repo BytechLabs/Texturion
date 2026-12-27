@@ -41,6 +41,14 @@ class ConsentLineTest {
     }
 
     @Test
+    fun `the date is said in the reader's language`() {
+        assertEquals(
+            "Consentement : vous a texté en premier, 8 juill.",
+            consentLine(ConsentSource.INBOUND_SMS, "2026-07-08T15:00:00Z", null, ::memberName, clock, "fr-CA"),
+        )
+    }
+
+    @Test
     fun `inbound sms without a date omits the suffix`() {
         assertEquals(
             "Consent: they texted you first",

@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.t
 import com.loonext.android.features.compose.NoteAmber
@@ -120,8 +121,8 @@ internal fun MoneyLines(
 
 /** Shows the rest of a list, or folds it away again. */
 @Composable
-internal fun FoldButton(label: String, open: Boolean, onClick: () -> Unit) {
-    SecondaryButton(onClick, Modifier.padding(horizontal = 16.dp), compact = true) {
+internal fun FoldButton(label: String, open: Boolean, side: Dp = 16.dp, onClick: () -> Unit) {
+    SecondaryButton(onClick, Modifier.padding(horizontal = side), compact = true) {
         Text(label)
         Icon(
             if (open) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,

@@ -313,6 +313,7 @@ describe("privacy: the AI and sharing sections match the ledgers they summarize"
         "Stripe",
         "Supabase",
         "Cloudflare",
+        "Amazon Web Services",
         "Resend",
         "Firebase Cloud Messaging",
         "PostHog",

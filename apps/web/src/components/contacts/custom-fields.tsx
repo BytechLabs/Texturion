@@ -26,7 +26,7 @@ import type { ContactDetail } from "@/lib/api/types";
  *   heading on every contact forever. *Applying: Zen of Clarity.*
  *
  * - **Every defined field shows, answered or not.** The unanswered ones are the
- *   point: an empty "Gate code" on a job sheet is the prompt to ask. Hiding
+ *   point: an empty "Gate code" in the form is the prompt to ask. Hiding
  *   them until filled would make the feature invisible exactly when it is
  *   useful.
  *
@@ -92,14 +92,14 @@ export function ContactCustomFields({ contact }: { contact: ContactDetail }) {
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-5">
       {defs.map((def) => {
         const value = valueOf(def.key);
         const error = errors[def.key];
         const inputId = `custom-${def.key}`;
         return (
-          <div key={def.key} className="space-y-1">
-            <Label htmlFor={inputId} className="text-[12px] text-app-muted">
+          <div key={def.key} className="space-y-1.5">
+            <Label htmlFor={inputId}>
               {def.label}
             </Label>
 
