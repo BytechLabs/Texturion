@@ -243,9 +243,32 @@ fun callTranscriptState(call: Call): TranscriptState? {
     )
 }
 
-/** D258: they rang, nobody picked up, and nobody has talked to them since. The row's one red thing. */
+/**
+ * The carrier marked a stranger's call as likely spam and they left no message, so nobody rings
+ * back. Somebody in Contacts, or with a voicemail, still waits: the mark can be wrong.
+ */
+private fun isSpamWithoutWords(call: Call): Boolean =
+    call.outcome == CallOutcome.MISSED && call.contact_name.isNullOrBlank() &&
+        callLooksSpam(call.screening_result, call.caller_name)
+
+/** They rang, nobody picked up, and nobody has talked to them since. The row's one red thing. */
 fun isActionableMiss(call: Call): Boolean =
-    call.outcome == CallOutcome.MISSED && call.direction != "outbound" && !call.returned
+    call.outcome == CallOutcome.MISSED && call.direction != "outbound" && !call.returned &&
+        !isSpamWithoutWords(call)
+
+/**
+ * The calls in a list, newest first, that somebody still has to return: one for each caller, their
+ * newest. Three calls from one customer are one call to make. Mirrors the web's callsToReturn.
+ */
+fun callsToReturn(calls: List<Call>): Set<String> {
+    val callers = mutableSetOf<String>()
+    return calls.filter { call ->
+        val waits = isActionableMiss(call) ||
+            (call.outcome == CallOutcome.VOICEMAIL && call.direction != "outbound" && !call.returned)
+        val caller = call.contact_id ?: call.caller_e164
+        waits && (caller == null || callers.add(caller))
+    }.mapTo(mutableSetOf()) { it.id }
+}
 
 private const val SPAM_LIKELY = "spam_likely"
 private val SPAM_WORD_SEPARATORS = Regex("""[\s-]+""")

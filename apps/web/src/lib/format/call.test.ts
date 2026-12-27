@@ -12,6 +12,7 @@ import {
   callEndReason,
   callerName,
   callOutcomeLabel,
+  callsToReturn,
   formatCallDuration,
   isStillMissed,
   knownCaller,
@@ -186,6 +187,30 @@ describe(isStillMissed, () => {
     expect(isStillMissed({ ...missed, returned: true })).toBe(false);
     expect(isStillMissed({ ...missed, direction: "outbound" })).toBe(false);
     expect(isStillMissed({ ...missed, outcome: "answered" })).toBe(false);
+  });
+});
+
+describe(callsToReturn, () => {
+  const call = { direction: "inbound", contact_id: null, caller_e164: null };
+
+  it("skips a stranger's likely spam, unless they left a voicemail", () => {
+    const spam = { ...call, outcome: "missed", screening_result: "spam_likely" };
+    expect(isStillMissed(spam)).toBe(false);
+    expect(isStillMissed({ ...spam, contact_name: "Maria" })).toBe(true);
+    expect([...callsToReturn([{ ...spam, id: "1", outcome: "voicemail" }])]).toStrictEqual(["1"]);
+  });
+
+  it("has one for each caller, the newest", () => {
+    const calls = [
+      { ...call, id: "3", outcome: "missed", contact_id: "maria" },
+      { ...call, id: "2", outcome: "voicemail", contact_id: "maria" },
+      { ...call, id: "leo", outcome: "missed", caller_e164: "+14155550123" },
+      { ...call, id: "hidden", outcome: "missed" },
+      { ...call, id: "hidden-too", outcome: "missed" },
+      { ...call, id: "sam", outcome: "answered", contact_id: "sam" },
+      { ...call, id: "ana", outcome: "missed", contact_id: "ana", returned: true },
+    ];
+    expect([...callsToReturn(calls)]).toStrictEqual(["3", "leo", "hidden", "hidden-too"]);
   });
 });
 

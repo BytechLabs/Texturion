@@ -58,6 +58,7 @@ import com.loonext.android.core.model.Call
 import com.loonext.android.core.model.CallOutcome
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.features.calls.directionIcon
+import com.loonext.android.features.calls.callsToReturn
 import com.loonext.android.features.calls.isActionableMiss
 import com.loonext.android.features.calls.missedInk
 import com.loonext.android.ui.common.LoadState
@@ -131,6 +132,7 @@ internal fun ContactCallsFold(
         }
         if (log == null) return@ContactFold
         var showsAll by rememberSaveable { mutableStateOf(false) }
+        val toReturn = remember(log.calls) { callsToReturn(log.calls) }
         cappedRows(log.calls, showsAll).forEach { call ->
             key(call.id) {
                 ContactCallRow(
@@ -138,6 +140,7 @@ internal fun ContactCallsFold(
                     mutations = mutations,
                     companyId = companyId,
                     onOpen = call.conversation_id?.let { id -> onOpenConversation?.let { go -> { go(id) } } },
+                    waits = call.id in toReturn,
                 )
             }
         }
@@ -161,8 +164,10 @@ private fun ContactCallRow(
     mutations: ContactMutations,
     companyId: String,
     onOpen: (() -> Unit)?,
+    /** False when they have a newer call to return, so only that one is red. */
+    waits: Boolean,
 ) {
-    val miss = isActionableMiss(call)
+    val miss = waits && isActionableMiss(call)
     Row(
         Modifier
             .fillMaxWidth()
