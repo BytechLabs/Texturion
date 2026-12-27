@@ -812,7 +812,7 @@ begin
      or exists (select 1 from public.payment_requests where contact_id = from_id) then
     raise exception 'A quote or a payment stayed with the record that went away';
   end if;
-  if (select count(*) from public.contact_tags where contact_id = into_id) <> 2 then
+  if (select count(*) from public.contact_tags where contact_id = into_id) is distinct from 2 then
     raise exception 'The merge lost a tag';
   end if;
 
@@ -820,7 +820,7 @@ begin
   if (select array_agg(tag_id) from public.contact_tags where contact_id = into_id) is distinct from array[both_tag] then
     raise exception 'Undoing the merge kept a tag, or took one that was there before';
   end if;
-  if (select count(*) from public.contact_tags where contact_id = from_id) <> 2 then
+  if (select count(*) from public.contact_tags where contact_id = from_id) is distinct from 2 then
     raise exception 'The record that came back lost its tags';
   end if;
 end $$;
