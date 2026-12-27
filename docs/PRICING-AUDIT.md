@@ -124,7 +124,7 @@ Cloudflare Workers AI published rates, fetched 2026‑12‑26
 | `@cf/meta/llama-3.1-8b-instruct-fast` | reply drafting, voicemail intake, catch-up | $0.045/M in · $0.384/M out |
 | `@cf/openai/whisper-large-v3-turbo` | voicemail transcripts | $0.0005 / audio minute |
 
-Lou as an agent (D264) is not released and costs nothing yet. Its model prices are in
+Lou as an agent (D267) is not released and costs nothing yet. Its model prices are in
 `apps/api/src/ai/lou-model.ts`. Telnyx default tier, fetched 2026‑12‑27
 (`telnyx.com/pricing/inference-api`):
 

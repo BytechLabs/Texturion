@@ -271,6 +271,7 @@ const SUITES = [
   "repeating_visits",
   "task_checklist",
   "persons_numbers",
+  "lou_reader",
   "email_sends",
   "alert_email_days",
   "waiting_emails",

@@ -89,15 +89,10 @@ export const domainEn = {
    * #540 — the dashboard panels a member may put away, and what each one answers. Both phones have said these since #228 reached them; the web imported the shared tables and rendered whatever English came back.
    */
   panelLeadSources: "Where your customers come from",
-  panelLeadSourcesNote: "Which channels are actually bringing work in.",
-  panelPipeline: "Quotes",
-  panelPipelineNote: "What you quoted this month, and how much of it landed.",
+  panelPipeline: "Quotes won",
   panelRecentCalls: "Recent calls",
-  panelRecentCallsNote: "The last few calls, in and out.",
   panelResponseTime: "Response time",
-  panelResponseTimeNote: "How fast new customers got an answer this week.",
   panelSatisfaction: "Satisfaction",
-  panelSatisfactionNote: "Whether the people you answered were happy.",
 
 
   /*
@@ -420,15 +415,10 @@ export const domainFr: Translated<typeof domainEn> = {
   reminderOffsetHours: "{count} heures avant",
   reminderOffsetMinutes: "{count} minutes avant",
   panelLeadSources: "D'où viennent vos clients",
-  panelLeadSourcesNote: "Quels canaux amènent réellement du travail.",
-  panelPipeline: "Devis",
-  panelPipelineNote: "Ce que vous avez proposé en devis ce mois-ci, et quelle part vous avez décrochée.",
+  panelPipeline: "Devis acceptés",
   panelRecentCalls: "Appels récents",
-  panelRecentCallsNote: "Les derniers appels, entrants et sortants.",
   panelResponseTime: "Temps de réponse",
-  panelResponseTimeNote: "À quelle vitesse les nouveaux clients ont eu une réponse cette semaine.",
   panelSatisfaction: "Satisfaction",
-  panelSatisfactionNote: "Si les personnes à qui vous avez répondu étaient satisfaites.",
 
 
   onCallBannerClaim: "Je m'en occupe",

@@ -1,5 +1,5 @@
 /**
- * Which model Lou thinks with, and the one way to ask it something (D264).
+ * Which model Lou thinks with, and the one way to ask it something (D267).
  *
  * Two rules decide what may be on the list, and they are code so that no setting, job or
  * person can pick around them:

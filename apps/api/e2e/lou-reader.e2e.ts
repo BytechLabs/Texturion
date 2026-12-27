@@ -1,0 +1,572 @@
+/**
+ * Lou's reader against the real local database, signed in as lou_reader the
+ * way the server will be. Two sample workspaces, and every way in is tried from
+ * one of them against the other.
+ *
+ * The SQL suite (supabase/tests/lou_reader.test.sql) fences what the role is
+ * allowed. This proves what a connection gets: the pass decides the workspace
+ * and the person, the role decides the rows, the database believes only a pass
+ * we signed, and Postgres ends a slow query.
+ */
+import { execFileSync } from "node:child_process";
+import { createHmac, randomBytes } from "node:crypto";
+
+import { Hono } from "hono";
+import { Client } from "pg";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+import {
+  louName,
+  louPass,
+  louReader,
+  louReaderFor,
+  louSql,
+  louSteppedBack,
+  louTransaction,
+} from "../src/ai/lou-reader";
+import { databasePressure, markDatabaseUnreachable } from "../src/db-pressure";
+import type { Env } from "../src/env";
+import { deleteCompaniesSql } from "./company-cleanup";
+import { startHarness } from "./harness";
+import type { Harness } from "./harness";
+
+let h: Harness;
+let env: Env;
+let louUrl: string;
+let readable: string[];
+
+/** Made for this run and gone after it. */
+const KEY = randomBytes(32);
+const PASSWORD = randomBytes(18).toString("hex");
+
+const OWNER_ID = "d31c0a11-0001-4001-8001-000000000001";
+const OURS = "d31c0a11-0002-4002-8002-000000000002";
+const THEIRS = "d31c0a11-0003-4003-8003-000000000003";
+/** A crew member who is kept off the second line. */
+const MEMBER_ID = "d31c0a11-0004-4004-8004-000000000004";
+const OPEN_LINE = "d31c0a11-0005-4005-8005-000000000005";
+const CLOSED_LINE = "d31c0a11-0006-4006-8006-000000000006";
+const OPEN_TALK = "d31c0a11-0007-4007-8007-000000000007";
+const CLOSED_TALK = "d31c0a11-0008-4008-8008-000000000008";
+const CLOSED_TASK = "d31c0a11-0009-4009-8009-000000000009";
+const TRASHED_TALK = "d31c0a11-000a-400a-800a-00000000000a";
+const TRASHED_TASK = "d31c0a11-000b-400b-800b-00000000000b";
+const GONE_CONTACT = "d31c0a11-000c-400c-800c-00000000000c";
+const GONE_VOICEMAIL = "d31c0a11-000d-400d-800d-00000000000d";
+const KEPT_VOICEMAIL = "d31c0a11-000e-400e-800e-00000000000e";
+
+/** Where the local database listens, with Lou's own sign-in put in. */
+function louDatabaseUrl(): string {
+  let base = process.env.LOONEXT_E2E_DB_URL;
+  if (!base && process.env.LOONEXT_E2E_DB_CONTAINER) {
+    throw new Error("An isolated E2E stack requires LOONEXT_E2E_DB_URL for Lou's reader");
+  }
+  if (!base) {
+    try {
+      const out = execFileSync("npx", ["supabase", "status", "-o", "json"], {
+        cwd: new URL("../../..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"),
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+      });
+      base = (JSON.parse(out) as Record<string, string | undefined>).DB_URL;
+    } catch {
+      base = undefined;
+    }
+  }
+  const url = new URL(base ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres");
+  url.username = "lou_reader";
+  url.password = PASSWORD;
+  return url.toString();
+}
+
+function cleanup(): void {
+  h.sql(`
+    drop function if exists public.lou_e2e_slow();
+    ${deleteCompaniesSql([OURS, THEIRS])}
+    delete from auth.users where id in ('${OWNER_ID}', '${MEMBER_ID}');
+  `);
+}
+
+/** A connection of Lou's own with none of the server's care: what an intruder would hold. */
+async function asLou<T>(work: (client: Client) => Promise<T>): Promise<T> {
+  const client = new Client({ connectionString: louUrl });
+  client.on("error", () => {});
+  await client.connect();
+  try {
+    return await work(client);
+  } finally {
+    await client.end();
+  }
+}
+
+/** How many rows of a table one transaction reads with `value` put in `setting`. */
+async function rowsWith(value: string | null, table = "tasks", setting = "lou.pass") {
+  return asLou(async (client) => {
+    await client.query("begin");
+    if (value !== null) await client.query("select set_config($1, $2, true)", [setting, value]);
+    const { rows } = await client.query<{ n: number }>(
+      `select count(*)::int as n from public.${table}`,
+    );
+    await client.query("commit");
+    return rows[0]?.n;
+  });
+}
+
+function base64url(text: string): string {
+  return Buffer.from(text).toString("base64url");
+}
+
+/** A pass signed the way the server signs, with whatever claims and key are asked for. */
+function signed(claims: unknown, key: Buffer = KEY): string {
+  const body = `v1.${base64url(typeof claims === "string" ? claims : JSON.stringify(claims))}`;
+  return `${body}.${createHmac("sha256", key).update(body).digest("base64url")}`;
+}
+
+const soon = () => Math.floor(Date.now() / 1000) + 60;
+
+beforeAll(async () => {
+  h = await startHarness();
+  louUrl = louDatabaseUrl();
+  env = {
+    ...h.env,
+    LOU_DB: { connectionString: louUrl },
+    LOU_PASS_SIGNING_KEY: KEY.toString("base64url"),
+  } as unknown as Env;
+
+  cleanup();
+  h.sql(`
+    -- What setting a database up for Lou does: a sign-in for the role, and the key.
+    alter role lou_reader login password '${PASSWORD}';
+    insert into lou_private.pass_keys (key) values (decode('${KEY.toString("hex")}', 'hex'));
+
+    ${h.seedUserSql(OWNER_ID, `${h.runId}-owner@lou-reader.test`, "Sample Owner")}
+
+    insert into public.companies
+      (id, name, owner_user_id, country, requested_area_code, subscription_status,
+       plan, aup_accepted_at)
+    values ('${OURS}', 'Sample Plumbing', '${OWNER_ID}', 'US', '212', 'active', 'pro', now()),
+           ('${THEIRS}', 'Sample Roofing', '${OWNER_ID}', 'US', '213', 'active', 'pro', now());
+
+    insert into public.company_members (company_id, user_id, role)
+    values ('${OURS}', '${OWNER_ID}', 'owner'), ('${THEIRS}', '${OWNER_ID}', 'owner');
+
+    insert into public.contacts (company_id, phone_e164, name)
+    values ('${OURS}', '+12125550101', 'Sample Customer One'),
+           ('${THEIRS}', '+12135550102', 'Sample Customer Two');
+
+    insert into public.tasks (company_id, title, created_by_user_id)
+    values ('${OURS}', 'Fix the tap', '${OWNER_ID}'),
+           ('${OURS}', 'Quote the bathroom', '${OWNER_ID}'),
+           ('${THEIRS}', 'Replace the flashing', '${OWNER_ID}');
+
+    -- Two lines. The second is open to the owner alone, so the member is kept off it.
+    ${h.seedUserSql(MEMBER_ID, `${h.runId}-member@lou-reader.test`, "Sample Member")}
+    insert into public.company_members (company_id, user_id, role)
+    values ('${OURS}', '${MEMBER_ID}', 'member');
+
+    insert into public.phone_numbers (id, company_id, number_e164, status, country, provisioning_key)
+    values ('${OPEN_LINE}', '${OURS}', '+12125550111', 'active', 'US', '${h.runId}-lou-open'),
+           ('${CLOSED_LINE}', '${OURS}', '+12125550112', 'active', 'US', '${h.runId}-lou-closed');
+    insert into public.number_access (company_id, phone_number_id, principal_kind, principal, level)
+    values ('${OURS}', '${CLOSED_LINE}', 'user', '${OWNER_ID}', 'text');
+
+    insert into public.conversations (id, company_id, contact_id, phone_number_id)
+    select '${OPEN_TALK}', '${OURS}', id, '${OPEN_LINE}'
+    from public.contacts where company_id = '${OURS}' limit 1;
+    insert into public.contacts (company_id, phone_e164, name)
+    values ('${OURS}', '+12125550103', 'Sample Customer Three');
+    insert into public.conversations (id, company_id, contact_id, phone_number_id)
+    select '${CLOSED_TALK}', '${OURS}', id, '${CLOSED_LINE}'
+    from public.contacts where company_id = '${OURS}' and phone_e164 = '+12125550103';
+
+    insert into public.messages (company_id, conversation_id, direction, body)
+    values ('${OURS}', '${OPEN_TALK}', 'note', 'a note on the open line'),
+           ('${OURS}', '${CLOSED_TALK}', 'note', 'a note on the closed line');
+    insert into public.tasks (id, company_id, title, created_by_user_id, conversation_id)
+    values ('${CLOSED_TASK}', '${OURS}', 'Task on the closed line', '${OWNER_ID}', '${CLOSED_TALK}');
+    insert into public.task_comments (company_id, task_id, author_user_id, body)
+    values ('${OURS}', '${CLOSED_TASK}', '${OWNER_ID}', 'a comment on the closed line');
+    insert into public.tasks (id, company_id, title, created_by_user_id, deleted_at)
+    values ('${TRASHED_TASK}', '${OURS}', 'Task in the Trash', '${OWNER_ID}', now());
+    insert into public.task_comments (company_id, task_id, author_user_id, body)
+    values ('${OURS}', '${TRASHED_TASK}', '${OWNER_ID}', 'a comment on a deleted task');
+
+    -- A conversation on the open line, moved to the Trash the way the app does it.
+    insert into public.contacts (company_id, phone_e164, name)
+    values ('${OURS}', '+12125550104', 'Sample Customer Four');
+    insert into public.conversations (id, company_id, contact_id, phone_number_id)
+    select '${TRASHED_TALK}', '${OURS}', id, '${OPEN_LINE}'
+    from public.contacts where company_id = '${OURS}' and phone_e164 = '+12125550104';
+    insert into public.messages (company_id, conversation_id, direction, body)
+    values ('${OURS}', '${TRASHED_TALK}', 'note', 'a note in a deleted conversation');
+    select public.api_trash_conversations(
+      '${OURS}', '${OWNER_ID}', array['${TRASHED_TALK}']::uuid[], '{}'::uuid[]);
+
+    -- A deleted contact with a second phone, and a voicemail that was deleted.
+    insert into public.contacts (id, company_id, phone_e164, name, deleted_at)
+    values ('${GONE_CONTACT}', '${OURS}', '+12125550105', 'Sample Customer Five', now());
+    insert into public.contact_phones (company_id, contact_id, phone_e164)
+    values ('${OURS}', '${GONE_CONTACT}', '+12125550106');
+    insert into public.calls
+      (id, company_id, call_session_id, phone_number_id, voicemail_transcript, voicemail_deleted_at)
+    values ('${GONE_VOICEMAIL}', '${OURS}', '${h.runId}-lou-vm-1', '${OPEN_LINE}', 'a deleted voicemail', now()),
+           ('${KEPT_VOICEMAIL}', '${OURS}', '${h.runId}-lou-vm-2', '${OPEN_LINE}', 'a kept voicemail', null);
+
+    -- Something slow that the role is allowed to run, for the two-second fence.
+    create function public.lou_e2e_slow() returns int language sql
+      as 'select 1 from pg_sleep(8)';
+    revoke all on function public.lou_e2e_slow() from public;
+    grant execute on function public.lou_e2e_slow() to lou_reader;
+  `);
+
+  readable = h
+    .sql(`
+      copy (
+        select c.relname
+        from pg_class c join pg_namespace n on n.oid = c.relnamespace
+        where n.nspname = 'public' and c.relkind = 'r'
+          and has_any_column_privilege('lou_reader', c.oid, 'SELECT')
+        order by 1
+      ) to stdout;
+    `)
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => /^[a-z_]+$/.test(line));
+}, 120_000);
+
+afterAll(async () => {
+  if (h) {
+    cleanup();
+    h.sql(`
+      alter role lou_reader nologin password null;
+      delete from lou_private.pass_keys where key = decode('${KEY.toString("hex")}', 'hex');
+    `);
+    await h.close();
+  }
+});
+
+describe("Lou's reader, from one workspace against another", () => {
+  it("reads its own workspace", async () => {
+    const rows = await louReader(env, OURS, []).read(
+      louSql`select title, company_id from tasks order by title`,
+    );
+    expect(rows).toEqual([
+      { title: "Fix the tap", company_id: OURS },
+      { title: "Quote the bathroom", company_id: OURS },
+      { title: "Task on the closed line", company_id: OURS },
+    ]);
+  });
+
+  it("gets nothing of the other workspace, on every table it can read", async () => {
+    expect(readable.length).toBeGreaterThan(20);
+    const reader = louReader(env, OURS, []);
+    for (const table of readable) {
+      const all = await reader.read(louSql`select company_id from ${louName(table)}`);
+      expect(all.filter((row) => row.company_id !== OURS), table).toEqual([]);
+
+      const asked = await reader.read(
+        louSql`select company_id from ${louName(table)} where company_id = ${THEIRS}`,
+      );
+      expect(asked, table).toEqual([]);
+    }
+  });
+
+  it("cannot widen the search with a filter of its own", async () => {
+    const rows = await louReader(env, OURS, []).read(
+      louSql`select title from tasks where company_id = ${THEIRS} or title ilike ${"%flashing%"}`,
+    );
+    expect(rows).toEqual([]);
+  });
+
+  it("is given a value as a value, whatever it says", async () => {
+    const rows = await louReader(env, OURS, []).read(
+      louSql`select title from tasks where title = ${"x' or company_id is not null --"}`,
+    );
+    expect(rows).toEqual([]);
+  });
+
+  it("has a slow query ended by the database after two seconds", async () => {
+    const started = Date.now();
+    await expect(
+      louReader(env, OURS, []).read(louSql`select public.lou_e2e_slow()`),
+    ).rejects.toMatchObject({ name: "LouReadError", code: "57014" });
+    expect(Date.now() - started).toBeLessThan(4500);
+  });
+
+  it("says nothing of the database's own words when a read is refused", async () => {
+    const refused = await louReader(env, OURS, [])
+      .read(louSql`select name from companies`)
+      .catch((error: unknown) => error as Error);
+    expect(refused).toMatchObject({ name: "LouReadError", code: "42501" });
+    expect((refused as Error).message).toBe("Lou's read was refused: 42501");
+  });
+
+  it("steps back when the request has seen the database struggle", async () => {
+    const app = new Hono();
+    app.use(databasePressure(() => []));
+    app.get("/", async (c) => {
+      const reader = louReader(env, OURS, []);
+      const before = await reader.read(louSql`select title from tasks`);
+      markDatabaseUnreachable();
+      const started = Date.now();
+      const after = await reader
+        .read(louSql`select title from tasks`)
+        .catch((error: unknown) => error as Error);
+      return c.json({
+        before: before.length,
+        steppedBack: louSteppedBack(after as Error),
+        tookMs: Date.now() - started,
+      });
+    });
+    const body = await (await app.request("/")).json<Record<string, unknown>>();
+    expect(body).toMatchObject({ before: 3, steppedBack: true });
+    expect(body.tookMs).toBeLessThan(500);
+  });
+});
+
+describe("one member's view of their own workspace", () => {
+  const member = { companyId: OURS, userId: MEMBER_ID, role: "member" as const };
+  const owner = { companyId: OURS, userId: OWNER_ID, role: "owner" as const };
+
+  async function seen(who: typeof member | typeof owner) {
+    const reader = await louReaderFor(env, h.db, who);
+    const column = async (table: string, name: string) => {
+      const rows = await reader.read(
+        louSql`select ${louName(name)}::text as value from ${louName(table)}`,
+      );
+      return rows.map((row) => row.value as string).toSorted();
+    };
+    return {
+      lines: await column("phone_numbers", "number_e164"),
+      talks: await column("conversations", "id"),
+      notes: await column("messages", "body"),
+      tasks: await column("tasks", "title"),
+      comments: await column("task_comments", "body"),
+    };
+  }
+
+  it("shows the owner both lines and everything on them, and not the Trash", async () => {
+    await expect(seen(owner)).resolves.toEqual({
+      lines: ["+12125550111", "+12125550112"],
+      talks: [OPEN_TALK, CLOSED_TALK].toSorted(),
+      notes: ["a note on the closed line", "a note on the open line"],
+      tasks: ["Fix the tap", "Quote the bathroom", "Task on the closed line"],
+      comments: ["a comment on the closed line"],
+    });
+  });
+
+  it("shows a member kept off a line nothing of that line", async () => {
+    await expect(seen(member)).resolves.toEqual({
+      lines: ["+12125550111"],
+      talks: [OPEN_TALK],
+      notes: ["a note on the open line"],
+      tasks: ["Fix the tap", "Quote the bathroom"],
+      comments: [],
+    });
+  });
+
+  it("finds nothing of the closed line for that member when asked for by id", async () => {
+    const reader = await louReaderFor(env, h.db, member);
+    const asked = await Promise.all(
+      [
+        louSql`select id from conversations where id = ${CLOSED_TALK}`,
+        louSql`select id from messages where conversation_id = ${CLOSED_TALK}`,
+        louSql`select id from tasks where id = ${CLOSED_TASK}`,
+        louSql`select id from task_comments where task_id = ${CLOSED_TASK}`,
+        louSql`select id from phone_numbers where id = ${CLOSED_LINE}`,
+        louSql`select id from tasks where id = ${TRASHED_TASK}`,
+        louSql`select id from tasks where id = ${CLOSED_TASK} or title ilike ${"%closed%"}`,
+      ].map((query) => reader.read(query)),
+    );
+    expect(asked).toEqual(asked.map(() => []));
+  });
+
+  it("shows the owner nothing in the Trash, and nothing that hangs off it", async () => {
+    const reader = await louReaderFor(env, h.db, owner);
+    // One after the other: the role holds only a few connections at a time.
+    const asked: unknown[] = [];
+    for (const query of [
+      louSql`select id from conversations where id = ${TRASHED_TALK}`,
+      louSql`select id from messages where conversation_id = ${TRASHED_TALK}`,
+      louSql`select id from messages where body = ${"a note in a deleted conversation"}`,
+      louSql`select id from tasks where id = ${TRASHED_TASK}`,
+      louSql`select id from task_comments where task_id = ${TRASHED_TASK}`,
+      louSql`select id from task_comments where body = ${"a comment on a deleted task"}`,
+      louSql`select id from contacts where id = ${GONE_CONTACT}`,
+      louSql`select id from contact_phones where contact_id = ${GONE_CONTACT}`,
+      louSql`select id from contact_phones where phone_e164 = ${"+12125550106"}`,
+      louSql`select id from calls where id = ${GONE_VOICEMAIL}`,
+      louSql`select id from calls where voicemail_transcript = ${"a deleted voicemail"}`,
+    ]) {
+      asked.push(await reader.read(query));
+    }
+    expect(asked).toHaveLength(11);
+    expect(asked).toEqual(asked.map(() => []));
+
+    // What was kept is still there, so the rule above is not simply "nothing".
+    await expect(
+      reader.read(louSql`select voicemail_transcript from calls where id = ${KEPT_VOICEMAIL}`),
+    ).resolves.toEqual([{ voicemail_transcript: "a kept voicemail" }]);
+    await expect(
+      reader.read(louSql`select name from contacts where phone_e164 = ${"+12125550104"}`),
+    ).resolves.toEqual([{ name: "Sample Customer Four" }]);
+  });
+
+  it.each([
+    ["who is kept off which line", louSql`select principal from number_access`],
+    ["a teammate's private note", louSql`select joining_note from company_members`],
+    ["a teammate's sign-in state", louSql`select signed_out_before from company_members`],
+    ["what a provider answered about a number", louSql`select last_provision_error from phone_numbers`],
+    ["a provider's own id for a number", louSql`select voice_connection_id from phone_numbers`],
+    ["when a customer was last active on any line", louSql`select last_activity_at from contacts`],
+    ["the billing legs of calls", louSql`select caller_e164 from call_records`],
+    ["whether a row was deleted", louSql`select deleted_at from messages`],
+  ])("is refused %s, for the owner and a member alike", async (_what, query) => {
+    for (const who of [owner, member]) {
+      const reader = await louReaderFor(env, h.db, who);
+      await expect(reader.read(query)).rejects.toMatchObject({ name: "LouReadError", code: "42501" });
+    }
+  });
+
+  it("keeps nothing of the database's own error on a read that failed", async () => {
+    const reader = await louReaderFor(env, h.db, owner);
+    const failed = reader.read(louSql`select name::int from contacts`);
+    await expect(failed).rejects.toMatchObject({ name: "LouReadError", code: "22P02" });
+    await expect(failed).rejects.toSatisfy(
+      (error: Error) =>
+        error.cause === undefined &&
+        !JSON.stringify(error, Object.getOwnPropertyNames(error)).includes("Sample Customer"),
+    );
+  });
+
+  it("gives no reader to somebody the inbox is closed to", async () => {
+    await expect(
+      louReaderFor(env, h.db, { companyId: OURS, userId: MEMBER_ID, role: "bookkeeper" }),
+    ).rejects.toMatchObject({ reason: "not_allowed" });
+  });
+});
+
+describe("somebody holding Lou's connection, without the server's care", () => {
+  it("can change nothing", async () => {
+    await asLou(async (client) => {
+      await client.query("select set_config('lou.pass', $1, false)", [await louPass(env, OURS, [])]);
+      for (const statement of [
+        `insert into public.tasks (company_id, title, created_by_user_id) values ('${OURS}', 'Written by Lou', '${OWNER_ID}')`,
+        `update public.tasks set title = 'Changed' where company_id = '${OURS}'`,
+        `delete from public.tasks where company_id = '${OURS}'`,
+        "truncate public.tasks",
+        "create table public.lou_was_here (id int)",
+      ]) {
+        await expect(client.query(statement), statement).rejects.toMatchObject({ code: "42501" });
+      }
+    });
+    expect(
+      h.sql(`copy (select count(*) from public.tasks where company_id = '${OURS}') to stdout;`).trim(),
+    ).toBe("4");
+  });
+
+  it.each(["companies", "api_keys", "audit_log", "user_sessions", "webhook_endpoints"])(
+    "is refused the table %s",
+    async (table) => {
+      await asLou(async (client) => {
+        await expect(client.query(`select * from public.${table} limit 1`)).rejects.toMatchObject({
+          code: "42501",
+        });
+      });
+    },
+  );
+
+  it("is refused a column it was not given", async () => {
+    await asLou(async (client) => {
+      await expect(
+        client.query("select telnyx_message_id from public.messages"),
+      ).rejects.toMatchObject({ code: "42501" });
+    });
+  });
+
+  it("cannot read the keys a pass is signed with", async () => {
+    await asLou(async (client) => {
+      await expect(client.query("select key from lou_private.pass_keys")).rejects.toMatchObject({
+        code: "42501",
+      });
+    });
+  });
+
+  it.each(["set role postgres", "set role service_role", "set session authorization postgres"])(
+    "cannot become anybody else with %s",
+    async (statement) => {
+      await asLou(async (client) => {
+        await expect(client.query(statement)).rejects.toMatchObject({ code: "42501" });
+        const { rows } = await client.query<{ who: string }>("select current_user::text as who");
+        expect(rows[0]?.who).toBe("lou_reader");
+      });
+    },
+  );
+
+  it("reads nothing with no pass, on every table", async () => {
+    for (const table of readable) {
+      await expect(rowsWith(null, table), table).resolves.toBe(0);
+    }
+  });
+
+  it("reads with a pass the server signed, which is what makes the rest mean something", async () => {
+    await expect(rowsWith(await louPass(env, OURS, []))).resolves.toBe(3);
+    await expect(rowsWith(signed({ c: OURS, h: [], exp: soon() }))).resolves.toBe(3);
+  });
+
+  it.each([
+    ["claims written by hand", () => JSON.stringify({ c: OURS, h: [], exp: soon() })],
+    ["a pass signed with another key", () => signed({ c: OURS, h: [], exp: soon() }, randomBytes(32))],
+    ["a pass whose time is up", () => signed({ c: OURS, h: [], exp: soon() - 120 })],
+    ["a pass good for an hour", () => signed({ c: OURS, h: [], exp: soon() + 3600 })],
+    ["a pass with no end", () => signed({ c: OURS, h: [] })],
+    ["a pass that names no workspace", () => signed({ h: [], exp: soon() })],
+    ["a pass that does not say what is hidden", () => signed({ c: OURS, exp: soon() })],
+    ["a pass that says null is hidden", () => signed({ c: OURS, h: null, exp: soon() })],
+    [
+      "our signature on other claims",
+      () => {
+        const ours = signed({ c: THEIRS, h: [], exp: soon() });
+        return `v1.${base64url(JSON.stringify({ c: OURS, h: [], exp: soon() }))}.${ours.split(".")[2]}`;
+      },
+    ],
+  ])("reads nothing with %s", async (_what, pass) => {
+    for (const table of ["tasks", "contacts", "conversations", "phone_numbers"]) {
+      await expect(rowsWith(pass(), table), table).resolves.toBe(0);
+    }
+  });
+
+  it("is refused outright with a signed pass for every workspace", async () => {
+    // Only our own key could sign this, and louPass will not. The database
+    // still has no reading of it that returns a row.
+    await expect(rowsWith(signed({ c: "*", h: [], exp: soon() }))).rejects.toMatchObject({
+      code: "22P02",
+    });
+  });
+
+  it("reads nothing by naming a workspace the way a gateway would have", async () => {
+    const claims = JSON.stringify({ role: "lou_reader", lou_company: OURS, lou_hidden: [], c: OURS, h: [] });
+    await expect(rowsWith(claims, "tasks", "request.jwt.claims")).resolves.toBe(0);
+  });
+
+  it("leaves no pass behind for whoever is handed the connection next", async () => {
+    await asLou(async (client) => {
+      await client.query("begin");
+      await client.query("select set_config('lou.pass', $1, true)", [await louPass(env, OURS, [])]);
+      const inside = await client.query("select id from public.tasks");
+      await client.query("commit");
+      const after = await client.query("select id from public.tasks");
+      expect([inside.rowCount, after.rowCount]).toEqual([3, 0]);
+    });
+  });
+
+  it("is in a read-only transaction when the server reads", async () => {
+    const pass = await louPass(env, OURS, []);
+    const write = louSql`insert into tasks (company_id, title, created_by_user_id) values (${OURS}, ${"Written by Lou"}, ${OWNER_ID})`;
+    await expect(louTransaction(louUrl, pass, write)).rejects.toMatchObject({
+      name: "LouReadError",
+      code: "25006",
+    });
+    await expect(louReader(env, OURS, []).read(write)).rejects.toThrow("one select");
+  });
+});

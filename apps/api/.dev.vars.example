@@ -10,7 +10,7 @@ SUPABASE_SECRET_KEY=
 SUPABASE_JWKS_URL=
 TELNYX_API_KEY=
 TELNYX_PUBLIC_KEY=
-# Optional: a second Telnyx key, used only for Lou's model (D264).
+# Optional: a second Telnyx key, used only for Lou's model (D267).
 # TELNYX_AI_API_KEY=
 # The Telnyx Call-Control application id (voice "connection") per-company numbers
 # bind to for inbound voice — the target of the missed-call text-back webhooks.
@@ -32,6 +32,11 @@ MICROSOFT_CALENDAR_TENANT=common
 # while rows still name them; rotate by adding a key then changing ACTIVE.
 CALENDAR_TOKEN_ENCRYPTION_KEYS=
 CALENDAR_TOKEN_ENCRYPTION_ACTIVE_KEY=v1
+# OPTIONAL — signs the pass Lou reads the database with. Unset, Lou cannot
+# read. 32 random bytes as base64url (`openssl rand -base64 32 | tr '+/' '-_' | tr -d '='`),
+# and the same bytes as a row of lou_private.pass_keys in the database. Lou
+# also needs the LOU_DB Hyperdrive binding, which is not set here.
+LOU_PASS_SIGNING_KEY=
 # OPTIONAL — canonical MARKETING origin (D27 host split), e.g. https://loonext.com.
 # REQUIRED in production when marketing (loonext.com) and app (app.loonext.com)
 # are different origins, or the public /contact form is CORS-blocked. Unset in
