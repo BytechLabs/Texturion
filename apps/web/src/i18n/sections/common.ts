@@ -22,6 +22,7 @@ export const commonEn = {
   clearSearch: "Clear search",
   loadFailed: "Couldn't load this. Check your connection and try again.",
   somethingWentWrong: "Something went wrong. Try again.",
+  saveFailed: "Couldn't save that. Try again.",
 } as const;
 
 export const commonFr: Translated<typeof commonEn> = {
@@ -37,4 +38,5 @@ export const commonFr: Translated<typeof commonEn> = {
   clearSearch: "Effacer la recherche",
   loadFailed: "Impossible de charger. Vérifiez votre connexion et réessayez.",
   somethingWentWrong: "Une erreur s'est produite. Réessayez.",
+  saveFailed: "Impossible d'enregistrer. Réessayez.",
 };

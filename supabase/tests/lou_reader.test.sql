@@ -1,4 +1,4 @@
--- Lou's database role (20261231100000_lou_reads_through_its_own_role.sql).
+-- Lou's database role (20270101100000_lou_reads_through_its_own_role.sql).
 --
 -- lou_reader is the role Lou's lookups run as. These tests are the fence: they
 -- fail when a later migration gives the role more than it was meant to have.

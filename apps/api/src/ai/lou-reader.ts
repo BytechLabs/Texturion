@@ -13,13 +13,13 @@ import type { Env } from "../env";
  *
  * Every other read in this server skips row security, so the workspace is a
  * filter each query has to carry. Lou signs in to Postgres as `lou_reader`
- * (20261231100000_lou_reads_through_its_own_role) over a connection of its own:
+ * (20270101100000_lou_reads_through_its_own_role) over a connection of its own:
  * read only, a listed set of tables and columns, and only the rows of the one
  * workspace named in the pass. A lookup that forgets the workspace still gets
  * one workspace back, and the role's own settings end a query after two seconds.
  *
  * The pass also names the phone numbers hidden from the person Lou is working
- * for (20261231110000_lou_reads_as_one_person), and the database leaves out
+ * for (20270101110000_lou_reads_as_one_person), and the database leaves out
  * those numbers, their conversations and what hangs off them. So a lookup that
  * forgets who is asking still shows only what that person may see.
  *

@@ -41,6 +41,8 @@ test("the API's derived config has no routes or crons, keeps its limiters and sw
 
   assert.equal(derived.routes, undefined);
   assert.equal(derived.route, undefined);
+  assert.equal(derived.hyperdrive, undefined);
+  assert.equal(derived.r2_buckets, undefined);
   assert.ok(original.triggers.crons.length > 0, "the ref has crons to empty");
   assert.deepEqual(derived.triggers.crons, []);
   assert.deepEqual(derived.unsafe.bindings, original.unsafe.bindings);
