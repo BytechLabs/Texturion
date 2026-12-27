@@ -92,7 +92,6 @@ const CARD_FRAGMENTS: readonly string[] = [
   "the prior {days} days",
   "Up from ",
   "Down from ",
-  "No comparison data for the prior {days} days",
   "About the same as the prior {days} days",
   "Open task",
   "Details",

@@ -385,8 +385,6 @@ enum InboxStrings {
             "inbox.satisfactionOutOfFive": "out of 5, from {count} answers",
             "inbox.satisfactionArcUp": "Up from {previous} in the prior {days} days",
             "inbox.satisfactionArcDown": "Down from {previous} in the prior {days} days",
-            "inbox.satisfactionNoBaseline":
-                "No comparison data for the prior {days} days",
             "inbox.satisfactionSame": "About the same as the prior {days} days",
             "inbox.satisfactionStarsOne": "1 star",
             "inbox.satisfactionStarsMany": "{count} stars",
@@ -779,8 +777,6 @@ enum InboxStrings {
             "inbox.satisfactionOutOfFive": "sur 5, à partir de {count} réponses",
             "inbox.satisfactionArcUp": "En hausse par rapport à {previous} au cours des {days} jours précédents",
             "inbox.satisfactionArcDown": "En baisse par rapport à {previous} au cours des {days} jours précédents",
-            "inbox.satisfactionNoBaseline":
-                "Aucune donnée de comparaison pour les {days} jours précédents",
             "inbox.satisfactionSame": "À peu près comme les {days} jours précédents",
             "inbox.satisfactionStarsOne": "1 étoile",
             "inbox.satisfactionStarsMany": "{count} étoiles",

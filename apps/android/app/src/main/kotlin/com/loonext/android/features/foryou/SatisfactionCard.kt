@@ -211,18 +211,15 @@ private fun SatisfactionBody(
 
         val arc = satisfactionArcSentence(report, locale)
         val direction = SatisfactionFormat.arcDirection(report.improved_by)
-        if (arc == null) {
+        // With nothing to compare it to, the figure stands alone.
+        if (arc == null && report.baseline != null) {
             Text(
-                if (report.baseline == null) {
-                    t("inbox.satisfactionNoBaseline", "days" to days.toString())
-                } else {
-                    t("inbox.satisfactionSame", "days" to days.toString())
-                },
+                t("inbox.satisfactionSame", "days" to days.toString()),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 3.dp),
             )
-        } else {
+        } else if (arc != null) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(top = 3.dp),

@@ -177,12 +177,9 @@ export function SatisfactionCard() {
               report.data.improved_by,
             );
             if (!sentence) {
-              return (
-                <p className="pt-1 text-[13px] text-app-muted-2">
-                  {report.data.baseline === null
-                    ? t("inbox.satisfactionNoBaseline", { days })
-                    : t("inbox.satisfactionSame", { days })}
-                </p>
+              // With nothing to compare it to, the figure stands alone.
+              return report.data.baseline !== null && (
+                <p className="pt-1 text-[13px] text-app-muted-2">{t("inbox.satisfactionSame", { days })}</p>
               );
             }
             const Icon = direction === "better" ? TrendingUp : TrendingDown;

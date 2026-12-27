@@ -196,14 +196,10 @@ struct SatisfactionCard: View {
                 // Olive for the good direction, coral for the wrong one. A
                 // workspace whose customers are less happy is TOLD.
                 .foregroundStyle(direction == "better" ? BrandColor.olive : BrandColor.coral)
-            } else {
-                Text(
-                    report.baseline == nil
-                        ? AppStrings.translate(appLocale, "inbox.satisfactionNoBaseline", ["days": String(days)])
-                        : AppStrings.translate(appLocale, "inbox.satisfactionSame", ["days": String(days)])
-                )
-                .font(.golos(13))
-                .foregroundStyle(BrandColor.muted600)
+            } else if report.baseline != nil { // With nothing to compare it to, the figure stands alone.
+                Text(AppStrings.translate(appLocale, "inbox.satisfactionSame", ["days": String(days)]))
+                    .font(.golos(13))
+                    .foregroundStyle(BrandColor.muted600)
             }
         }
         .padding(.horizontal, 14)

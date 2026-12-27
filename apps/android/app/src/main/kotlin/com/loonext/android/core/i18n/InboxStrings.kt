@@ -382,7 +382,6 @@ object InboxStrings : AppStrings.Section {
         "inbox.satisfactionOutOfFive" to "out of 5, from {count} answers",
         "inbox.satisfactionArcUp" to "Up from {previous} in the prior {days} days",
         "inbox.satisfactionArcDown" to "Down from {previous} in the prior {days} days",
-        "inbox.satisfactionNoBaseline" to "No comparison data for the prior {days} days",
         "inbox.satisfactionSame" to "About the same as the prior {days} days",
         "inbox.satisfactionDetails" to "Details",
         "inbox.satisfactionHideDetails" to "Hide details",
@@ -752,8 +751,6 @@ object InboxStrings : AppStrings.Section {
         "inbox.satisfactionOutOfFive" to "sur 5, à partir de {count} réponses",
         "inbox.satisfactionArcUp" to "En hausse par rapport à {previous} au cours des {days} jours précédents",
         "inbox.satisfactionArcDown" to "En baisse par rapport à {previous} au cours des {days} jours précédents",
-        "inbox.satisfactionNoBaseline" to
-            "Aucune donnée de comparaison pour les {days} jours précédents",
         "inbox.satisfactionSame" to "À peu près comme les {days} jours précédents",
         "inbox.satisfactionDetails" to "Détails",
         "inbox.satisfactionHideDetails" to "Masquer les détails",
