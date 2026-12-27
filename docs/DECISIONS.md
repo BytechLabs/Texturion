@@ -12048,3 +12048,9 @@ The crew works from the task on the day: the address, Directions, the checklist 
 - **The server says what can be sent and to whom**, and asks the same questions the send itself will ask. Nothing is offered that would be refused, and the apps hold no rule about it.
 - A task that is only due today doesn't have it: nobody said they were coming.
 - **On the website the task's number is in its menu**, as the heading, and no longer a line of its own under the title. The phones have it in the bar at the top.
+
+## D297 - a reminder names the right day, and a yes lets the next one go (amends D158)
+
+- **A reminder that falls in the customer's night goes at the first allowed hour of the same day**, when that is still an hour before the visit. "The day before" then stays the day before. Only when it can't does it go the evening before, as D158 says.
+- **When the night moves a text to another day, "today" and "tomorrow" in it become the visit's day**, in the owner's own words too. A text at 7 PM that says "today" about 8 AM the next morning sends a customer home for nothing.
+- **"C" to one reminder doesn't hold the next.** A reminder waits when the customer wrote after it was planned, so it can't talk over them. The yes it asked for is no such thing. Anything they write after that still holds it.

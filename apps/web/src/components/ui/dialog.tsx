@@ -6,7 +6,8 @@ import { Dialog as DialogPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
-import { keepOpenForCallsAndNotices } from "@/components/ui/outside-press"
+import { NoticesInReach } from "@/components/ui/notices-in-reach"
+import { keepOpenForCallsAndNotices, keepOpenForNotices } from "@/components/ui/outside-press"
 import { useT } from "@/i18n/provider"
 
 function Dialog({
@@ -55,6 +56,7 @@ function DialogContent({
   showCloseButton = true,
   onPointerDownOutside,
   onInteractOutside,
+  onEscapeKeyDown,
   ...props
 }: ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
@@ -67,12 +69,14 @@ function DialogContent({
         data-slot="dialog-content"
         onPointerDownOutside={keepOpenForCallsAndNotices(onPointerDownOutside)}
         onInteractOutside={keepOpenForCallsAndNotices(onInteractOutside)}
+        onEscapeKeyDown={keepOpenForNotices(onEscapeKeyDown)}
         className={cn(
           "fixed top-[50%] left-[50%] z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border bg-background overflow-y-auto overscroll-contain p-6 shadow-lg duration-200 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 sm:max-w-lg",
           className
         )}
         {...props}
       >
+        <NoticesInReach />
         {children}
         {showCloseButton && (
           <DialogPrimitive.Close
