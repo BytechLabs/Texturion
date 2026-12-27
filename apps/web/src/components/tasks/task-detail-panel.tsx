@@ -2,13 +2,12 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { roleHasCapability, taskNumberLabel } from "@loonext/shared";
-import { Bell, BellOff, BellPlus, ChevronRight, History, Loader2, MoreHorizontal, Repeat } from "lucide-react";
+import { Bell, BellOff, BellPlus, ChevronRight, History, MoreHorizontal, Repeat } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { TaskAttachments } from "@/components/attachments/task-attachments";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DropdownMenuLabel } from "@/components/ui/dropdown-menu";
 import { undoableToast } from "@/components/ui/optimistic-undo";
 import { LoadError } from "@/components/ui/load-error";
@@ -27,7 +26,6 @@ import { useTaskLinks } from "@/lib/api/task-links";
 import {
   findCachedTaskRow,
   useAddTaskLabel,
-  useDeleteTask,
   useLabelJobPhotos,
   useRemoveTaskLabel,
   useTask,
@@ -59,7 +57,6 @@ import { TaskChecklist } from "./task-checklist";
 import { useTaskClock } from "./task-clock";
 import { TaskCommentComposer, TaskNoteComposer } from "./task-composer";
 import { showBookingCorrection } from "./task-correction-toast";
-import { taskDeleteContent, taskDeleteSummary } from "./task-delete";
 import { dueRequest, dueText, taskDue } from "./task-due";
 import { TaskFields } from "./task-fields";
 import { isOverdue, taskCallerName, taskThreadId } from "./task-format";
@@ -73,6 +70,7 @@ import { ScopeDialog } from "./task-planning-ui";
 import { TaskSource } from "./task-source";
 import { TaskVisits } from "./task-visits";
 import { formatWhen, taskGroup, taskWhen } from "./task-when";
+import { useRemoveTask } from "./use-remove-task";
 import { useSetTaskReminders, useTaskFollow } from "./use-task-mutations";
 import { useVisitCrews } from "./use-visit-crews";
 import { visitsAhead } from "./visits-ahead";
@@ -191,7 +189,6 @@ function TaskDetailLoaded({
 
   const update = useUpdateTask();
   const confirmation = useTaskConfirmation();
-  const del = useDeleteTask(conversationId);
   const follow = useTaskFollow(task.id);
   const addLabel = useAddTaskLabel();
   const labelPhotos = useLabelJobPhotos(task.id);
@@ -261,32 +258,8 @@ function TaskDetailLoaded({
     [members.data],
   );
 
-  // #89: a task with notes or files asks before it is deleted; a plain one goes at once.
   const canDelete = useCanDeleteRecords();
-  const comments = useTaskActivity(task.id).items.filter((item) => item.kind === "comment").length;
-  const deleteContent = taskDeleteContent(task, comments);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [deleteScope, setDeleteScope] = useState<TaskScope | undefined>();
-  const [askDeleteScope, setAskDeleteScope] = useState(false);
-
-  const runDelete = (scope?: TaskScope) => {
-    del.mutate({ taskId: task.id, scope }, {
-      onSuccess: (result) => {
-        if (result?.correction) showBookingCorrection(result.correction);
-        else toast.success(t("tasks.deleted"));
-        onClose?.();
-      },
-      onError: () => {
-        setConfirmDelete(false);
-        toast.error(t("tasks.deleteFailed"));
-      },
-    });
-  };
-  const confirmThenDelete = (scope?: TaskScope) => {
-    setDeleteScope(scope);
-    if (deleteContent.hasContent) setConfirmDelete(true);
-    else runDelete(scope);
-  };
+  const { remove, isRemoving, question } = useRemoveTask(task, onClose);
 
   /** The first line is being written. */
   const [startsChecklist, setStartsChecklist] = useState(false);
@@ -323,16 +296,13 @@ function TaskDetailLoaded({
     task,
     hasAccess: !noAccess,
     canDelete,
-    deleting: del.isPending,
+    deleting: isRemoving,
     canCopyLink: false,
     clock,
     run: {
       open: () => {},
       copyLink: () => {},
-      requestDelete: () => {
-        if (needsScopeChoice(task.repeat)) setAskDeleteScope(true);
-        else confirmThenDelete();
-      },
+      requestDelete: remove,
     },
     confirmed: canConfirm
       ? {
@@ -537,27 +507,7 @@ function TaskDetailLoaded({
           setUndone((count) => count + 1);
         }}
       />
-      <ScopeDialog
-        open={askDeleteScope}
-        mode="delete"
-        onChoose={(scope) => {
-          setAskDeleteScope(false);
-          confirmThenDelete(scope);
-        }}
-        onCancel={() => setAskDeleteScope(false)}
-      />
-      <ConfirmDialog
-        open={confirmDelete}
-        onOpenChange={setConfirmDelete}
-        title={t("tasks.deleteConfirmTitle")}
-        description={t("tasks.deleteConfirmBody", {
-          summary: taskDeleteSummary(deleteContent.notes, deleteContent.attachments, t),
-        })}
-        confirmLabel={t("tasks.deleteTask")}
-        pendingLabel={<Loader2 className="size-4 animate-spin" aria-hidden />}
-        pending={del.isPending}
-        onConfirm={() => runDelete(deleteScope)}
-      />
+      {question}
     </div>
   );
 }
