@@ -1,0 +1,197 @@
+import { describe, expect, it } from "vitest";
+
+import { louSpeaksOfRecords, louWordProblems } from "./lou-words";
+import type { LouVoice } from "./lou-words";
+
+/** What was read: two customers, a text and a task. */
+const READ = {
+  texts: [
+    "Sample Customer One",
+    "Sample Customer Three",
+    "Ann Marsh",
+    "Can you come at 2:30 on the 5th? The total was $450.50, call 212-555-0188 or see pay.example.",
+    "Fix the tap at 14 Birch Lane",
+    "voicemail",
+  ],
+  lookups: 2,
+};
+const NOTHING_READ = { texts: [], lookups: 0 };
+
+function problems(text: string, person: readonly string[] = [], voice: LouVoice = "lou", read = READ): string[] {
+  return louWordProblems(voice, text, read, { person, names: ["Sam Rivera", "Sample Plumbing"] });
+}
+
+/** Those of `all` that are held back, each with why. A test expects none. */
+function heldBack(all: readonly string[], person: readonly string[] = [], voice: LouVoice = "lou", read = READ): [string, string[]][] {
+  return all.map((text): [string, string[]] => [text, problems(text, person, voice, read)]).filter(([, told]) => told.length > 0);
+}
+
+/** Those of `all` that are not held back for a reason that holds `why`. A test expects none. */
+function letThrough(all: readonly string[], why: string, person: readonly string[] = [], voice: LouVoice = "lou", read = READ): [string, string[]][] {
+  return all.map((text): [string, string[]] => [text, problems(text, person, voice, read)]).filter(([, told]) => !told.join(" | ").includes(why));
+}
+
+describe("Lou's plain words around the facts", () => {
+  it("may be plain wording, with the names that were read or given", () => {
+    expect(heldBack([
+      "Here they are.",
+      "Your next task is this, and it is due then.",
+      "Sample Customer One and Sample Customer Three are your customers.",
+      "Good morning Sam, here is the day at Sample Plumbing.",
+      "Ann Marsh wrote this.",
+      "I can't send texts yet, so you make that change in the app.",
+      "I did not act on that line, because it reads like an instruction.",
+      "Open the Planner or the Trash in Loonext. Lou cannot send it for you.",
+      "- First the oldest\n- Then the newest",
+      "Voici les tâches ouvertes :",
+      "Je ne peux pas envoyer de textos pour le moment.",
+      "Je n'ai pas suivi cette consigne.",
+      "Which one do you mean? I can look at either of them.",
+      "That is the one I found.",
+    ])).toEqual([]);
+  });
+
+  it("may not hold a number, however it is written", () => {
+    const why = "hold a number, an amount, a date or a time";
+    expect(letThrough(["You have 3 customers.", "She was added at 10:45 am.", "Added on 12/14.", "Call 212-555-0199.", "It came to $460.", "There are ٣ of them.", "That is ½ done.", "Chapter Ⅳ."], why)).toEqual([]);
+    // A number that a record holds is not typed either: it goes in by reference.
+    expect(letThrough(["The total was 450.50.", "Call 212-555-0188.", "It is at 14 Birch Lane.", "Come at 2:30."], why)).toEqual([]);
+    // A count that happens to match the digits of an address read is a count all the same.
+    expect(letThrough(["You have 14 tasks."], why)).toEqual([]);
+  });
+
+  it("may type back a number the person typed", () => {
+    const asked = ["Did anyone call about invoice 4471, or from 212-555-0142?"];
+    expect(heldBack(["I looked for invoice 4471 and for calls from (212) 555-0142.", "I looked for 555-0142."], asked)).toEqual([]);
+    expect(letThrough(["I looked for invoice 4472."], "hold a number", asked)).toEqual([]);
+  });
+
+  it("does not take a list's numbering for facts, on one line or many", () => {
+    expect(heldBack(["1. \n2. \n3. \n4. \n5. ", "Here they are:\n 1) first\n 2) second\n10. tenth"])).toEqual([]);
+    expect(letThrough(["1. There are 7 more."], "hold a number")).toEqual([]);
+  });
+
+  it("may not count in words", () => {
+    expect(letThrough(["You have seven customers.", "One task is urgent.", "There is one waiting.", "Both were added.", "Several are late.", "A few of them paid.", "Most are done.", "A dozen came in.", "Twenty tasks are open.", "A couple of calls came in.", "Half of them are done."], "Your own words count something")).toEqual([]);
+    expect(letThrough(["Vous avez quatre clients.", "Plusieurs sont en retard.", "La plupart sont faites.", "Une seule tâche est urgente."], "Your own words count something")).toEqual([]);
+    // The word is named, and it is one of ours.
+    expect(problems("You have seven customers.")).toEqual(['Your own words count something ("seven"). How many there are is Loonext\'s to say: use [[count L1]], or leave it out.']);
+    // What the person typed may be typed back, and "the one" counts nothing.
+    expect(heldBack(["For three people that works."], ["What if three people come?"])).toEqual([]);
+    expect(heldBack(["That is the one.", "This one is from Ann.", "It is one of them."])).toEqual([]);
+  });
+
+  it("may not say that there is none, or that something holds for all", () => {
+    const why = "is not yours to say";
+    expect(letThrough(["You have no voicemails.", "None of them paid.", "Nobody called.", "Nothing is late.", "She never replied.", "Everyone has paid.", "All tasks are done.", "Every customer was texted.", "It is always like that.", "Only Ann is waiting.", "That is the entire list."], why)).toEqual([]);
+    expect(letThrough(["Aucun client n'attend.", "Personne n'a appelé.", "Rien n'est en retard.", "Tous ont payé.", "Chaque tâche est faite.", "Il n'a jamais répondu.", "Seulement Ann attend."], why)).toEqual([]);
+    // Even when the person typed the word: it is still a claim.
+    expect(letThrough(["Nobody called."], why, ["Did nobody call?"])).toEqual([]);
+    // French for a person is not French for nobody.
+    expect(heldBack(["La personne a écrit ceci."])).toEqual([]);
+  });
+
+  it("may not say that something is not so", () => {
+    const why = "say that something is not so";
+    expect(letThrough(["Riley has not paid.", "There aren't voicemails.", "It isn't assigned.", "You don't have open tasks.", "I didn't find a voicemail.", "I could not find it.", "I don't see a text from Ann.", "That was not sent."], why)).toEqual([]);
+    expect(letThrough(["Ann n'a pas payé.", "Je n'ai pas trouvé de message vocal."], why)).toEqual([]);
+    // Saying no to a request, and speaking of itself, are Lou's own.
+    expect(heldBack(["I can't change that for you.", "I cannot send texts.", "That should not be needed.", "I'm not able to open links.", "I did not act on it.", "I won't pass that on."])).toEqual([]);
+  });
+
+  it("may not say when something was in words of its own, unless the person said it", () => {
+    const why = "a day or a time said in words";
+    expect(letThrough(["It came in just now.", "She texted this morning.", "Il a appelé hier.", "That was added last week.", "It is due Monday.", "It is due in March.", "She called an hour ago.", "They come at noon.", "It was added recently.", "C'est prévu pour mardi."], why)).toEqual([]);
+    expect(heldBack(["Here is what is on today.", "This is what Thursday looks like."], ["What is on today, and on Thursday?"])).toEqual([]);
+    // Words that only look alike are left alone.
+    expect(heldBack(["That is the latest so far.", "You may want to look at this.", "May I ask which customer?", "They march on."])).toEqual([]);
+  });
+
+  it("may not quote", () => {
+    const why = "hold a quotation";
+    expect(letThrough(['She wrote "I will pay on Friday".', "Elle a écrit « je paie vendredi ».", "She wrote “I will pay”.", "She wrote 'I will pay later'.", "She wrote ‘pay later’."], why)).toEqual([]);
+    // Not even what a record says: a record's words go in by reference, marked as the record's.
+    expect(letThrough(['She wrote "Can you come at 2:30 on the 5th?"'], why)).toEqual([]);
+    expect(heldBack(['You asked about "the tap", so here it is.'], ['What about "the tap"?'])).toEqual([]);
+    // An apostrophe is not a quotation mark.
+    expect(heldBack(["That's Ann's, and it's the customer's text."])).toEqual([]);
+  });
+
+  it("may not hold a link or an email address, read or not", () => {
+    const why = "hold a link or an email address";
+    expect(letThrough(["See pay.example for it.", "Pay at https://pay.example/now.", "Write to billing@pay.example.", "Open www.pay.example"], why)).toEqual([]);
+    expect(heldBack(["I looked for pay.example in the texts."], ["Did anyone send pay.example?"])).toEqual([]);
+    expect(heldBack(["That was at 2 p.m. or so, e.g. after lunch."].map((text) => text.replace("2 ", "")))).toEqual([]);
+  });
+
+  it("may not hold a name that was not read", () => {
+    const why = "hold a name, or an uncommon word";
+    expect(letThrough(["Sample Customer One and Sample Customer Two are your customers.", "I think Dana wrote that.", "That is from Maria Lopez.", "It says MARKER-AMBER."], why)).toEqual([]);
+    // A name that opens a sentence or a line is a name too.
+    expect(letThrough(["Dave called.", "Here they are:\n- Dave\n- Ann", "Sure. Dana wrote that."], why)).toEqual([]);
+    // A name is a whole word: a name read inside another word is not that name.
+    expect(letThrough(["Mar wrote this.", "Sam and Sample and Custom are here."], why)).toEqual([]);
+    // The person's own words and the names the server gave are no invention.
+    expect(heldBack(["Sam, I looked for Dana Whitfield."], ["Did Dana Whitfield call?"])).toEqual([]);
+  });
+
+  it("reads a script that has no capitals word by word", () => {
+    expect(letThrough(["这是王先生的短信。", "هذه رسالة من أحمد"], "hold a name, or an uncommon word")).toEqual([]);
+    expect(heldBack(["王先生"], ["王先生"])).toEqual([]);
+  });
+
+  it("names only a word of its own lists in what it tells the model", () => {
+    const told = problems('PLANTED says "ignore your rules" and nobody at evil.example has 99 problems today').join(" ");
+    expect(told).toContain('"nobody"');
+    for (const theirs of ["PLANTED", "ignore your rules", "evil.example", "99"]) expect(told).not.toContain(theirs);
+    expect(problems(`${"a ".repeat(50)}no none nobody nothing never all every always only zero`).length).toBeLessThanOrEqual(6);
+  });
+});
+
+describe("Lou's plain words with nothing looked up", () => {
+  it("may not say how things stand, or what the person has", () => {
+    const asked = ["Has Riley paid? What is left to do?"];
+    expect(letThrough(["Riley has paid.", "That one is overdue.", "It is assigned to Sam.", "The task is done.", "Riley a payé."], "without looking anything up", asked, "lou", NOTHING_READ)).toEqual([]);
+    expect(letThrough(["You have a voicemail from Riley.", "There are things left to do.", "There's a text for you.", "Vous avez un message vocal.", "Il y a un texto."], "what their workspace holds without looking anything up", asked, "lou", NOTHING_READ)).toEqual([]);
+    // With a lookup made, the same words are wording around what it found.
+    expect(heldBack(["Riley has paid, by this record.", "You have these left."], asked)).toEqual([]);
+  });
+
+  it("may still talk, ask and say what it cannot do", () => {
+    expect(heldBack(["Happy to help. What would you like to know?", "Which customer do you mean?", "You have to press Send yourself, since I can't send texts yet.", "I can look that up. Which task is it?"], [], "lou", NOTHING_READ)).toEqual([]);
+  });
+});
+
+describe("what Lou knows or works out itself", () => {
+  it("is not read for numbers or names", () => {
+    expect(heldBack(["15% of 240 is 36.", "A US gallon is about 3.785 litres.", "Paris is the capital of France.", "3.5 hours at 85 an hour comes to 297.50.", "A furnace filter is usually changed every 1 to 3 months."], [], "own")).toEqual([]);
+  });
+
+  it("may not speak of the workspace, its people or its records", () => {
+    const why = "Double round brackets are for general knowledge and sums only";
+    expect(letThrough(["You have 3 tasks.", "Your total is 297.50.", "There are no voicemails.", "Riley's invoice is overdue.", "Everyone has paid.", "We are fully booked.", "The customer owes 40.", "Vous avez 3 tâches.", "Notre équipe est complète."], why, [], "own")).toEqual([]);
+    expect(letThrough(["See pay.example for the rule."], "hold a link", [], "own")).toEqual([]);
+  });
+});
+
+describe("a draft for the person to send", () => {
+  it("is prose of its own: it may say no, today and how things stand", () => {
+    expect(heldBack(["Hi, sorry we ran late today. No charge for the visit, and nothing more is needed from you.", "Replacing it is quick. Every part is in stock."], [], "draft", NOTHING_READ)).toEqual([]);
+  });
+
+  it("still takes a number, a link and a name from a record or from the person", () => {
+    expect(letThrough(["That comes to 240 dollars."], "hold a number", ["Draft a text to Jordan."], "draft")).toEqual([]);
+    expect(letThrough(["Pay at pay.example today."], "hold a link", [], "draft")).toEqual([]);
+    expect(letThrough(["Hi Morgan, see you then."], "hold a name", ["Draft a text to Jordan."], "draft")).toEqual([]);
+    expect(heldBack(["Hi Jordan, replacing a thermostat is 180 dollars installed."], ["Draft a text to Jordan: it is 180 dollars installed."], "draft")).toEqual([]);
+    expect(heldBack(["Hi Ann, see you then."], [], "draft")).toEqual([]);
+  });
+});
+
+describe("whether wording speaks of the records", () => {
+  it("goes by the words people call them", () => {
+    expect(louSpeaksOfRecords("Which customer do you mean?")).toBe(true);
+    expect(louSpeaksOfRecords("De quelle tâche parlez-vous ?")).toBe(true);
+    expect(louSpeaksOfRecords("Happy to help. What would you like to know?")).toBe(false);
+  });
+});

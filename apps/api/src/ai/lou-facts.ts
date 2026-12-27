@@ -15,22 +15,32 @@
  *     written as money without the model doing either.
  *   - "None" is never the model's to say. `[[none L1]]` becomes what was looked
  *     for and how much there is otherwise, and only for a lookup that found
- *     nothing. An answer that follows an empty lookup has to carry one, or
- *     show something another lookup found.
- *   - Whatever else the model wrote is read for things that look like facts:
- *     a number, something in quotes, a name. Each has to be in a record that
- *     was read, or in what the person and the server said. One that is not
- *     means the answer is not shown, and the model is told to try again.
+ *     nothing.
+ *   - Whatever else the model wrote is read by lou-words.ts, which says what
+ *     its own wording may hold. An answer that holds more is not shown, and
+ *     the model is told to try again.
+ *   - What the model knows or works out for itself, such as a conversion or a
+ *     sum, goes in double round brackets, `((...))`. A draft for the person to
+ *     send goes on lines that start with `>`. Each is shown marked as what it is.
  *   - When it still cannot, the person is shown what was found as it is, with
  *     no words of the model's.
  *   - What was looked at goes out with every answer, in plain words.
  *
- * What this does not do: tell whether the model understood the question. It
- * can still answer a different question, truthfully. What was looked at is
- * shown so that a person can see that.
+ * An answer is a list of parts, and each part says whose words it is: Lou's,
+ * a record's (and who wrote that record), the server's own count or sentence,
+ * Lou's own working, or a draft. A record's words are folded to one line, cut
+ * to a length and stripped of marks that change how text runs, so that a
+ * stranger's text can never stand in an answer looking like a line of Lou's
+ * or of Loonext's. The plain text of an answer puts them in quotation marks.
+ *
+ * What this does not do: tell whether the model understood the question, or
+ * paired two true values rightly. It can still answer a different question,
+ * truthfully. What was looked at is shown so that a person can see that.
  */
 import { LouToolRefusalError } from "./lou-loop";
 import type { LouTool } from "./lou-loop";
+import { louSpeaksOfRecords, louWordProblems } from "./lou-words";
+import type { LouHeard, LouVoice } from "./lou-words";
 
 /** The most lookups one request keeps. The loop allows fewer calls than this. */
 export const LOU_FACTS_LOOKUPS = 40;
@@ -39,6 +49,9 @@ export const LOU_FACTS_ROWS_SHOWN = 25;
 /** How many lookups, and rows of each, are shown when the model's words could not be. */
 export const LOU_FOUND_LOOKUPS = 3;
 export const LOU_FOUND_ROWS = 10;
+/** The most of one record's value that is shown, and the most that is looked at to show it. */
+export const LOU_VALUE_CHARS = 400;
+const LOU_VALUE_READ = 4000;
 
 type Row = Readonly<Record<string, unknown>>;
 type Input = Readonly<Record<string, unknown>>;
@@ -59,7 +72,8 @@ export interface LouLookup {
   readonly tool: string;
   /** What was asked for, as the tool took it. */
   readonly input: Input;
-  readonly kind: "rows" | "count";
+  /** Rows, one count, or a count for each value of a column. */
+  readonly kind: "rows" | "count" | "groups";
   readonly rows: readonly Row[];
   readonly count: number | null;
   /** There are more rows than were returned. */
@@ -76,12 +90,40 @@ export interface LouLookedAt {
   readonly more: boolean;
 }
 
+/** Who wrote a record's words, as far as the record says. */
+export type LouWrittenBy = "customer" | "crew" | "unknown";
+
+/** One piece of an answer, and whose words it is. */
+export type LouPart =
+  /** Lou's own wording around the facts. */
+  | { readonly kind: "lou"; readonly text: string }
+  /**
+   * One value of one record. `words` is text somebody typed, shown in quotation marks.
+   * `value` is a time, an amount, a number or yes and no, written by the server.
+   */
+  | {
+      readonly kind: "record";
+      readonly text: string;
+      readonly shape: "words" | "value";
+      readonly lookup: string;
+      readonly table: string | null;
+      readonly column: string;
+      readonly writtenBy: LouWrittenBy;
+    }
+  /** Counted or said by the server from a lookup: a count, a sum, "nothing found for", the time now. */
+  | { readonly kind: "server"; readonly text: string }
+  /** What Lou knows or worked out itself. Not read from a record, and marked so. */
+  | { readonly kind: "own"; readonly text: string }
+  /** A draft Lou wrote for the person to send. */
+  | { readonly kind: "draft"; readonly text: string };
+
 interface Words {
   readonly ops: Readonly<Record<string, string>>;
   readonly tables: Readonly<Record<string, string>>;
   readonly all: (table: string) => string;
   readonly where: (table: string, conditions: string) => string;
   readonly and: string;
+  readonly countedBy: (looked: string, column: string) => string;
   readonly search: (about: string, kinds: string) => string;
   readonly none: (looked: string) => string;
   readonly noneOf: (count: number) => string;
@@ -93,9 +135,20 @@ interface Words {
   readonly yes: string;
   readonly no: string;
   readonly records: string;
+  readonly chosen: string;
+  readonly chosenOf: (count: number) => string;
+  readonly row: string;
+  readonly cut: string;
+  readonly quote: readonly [string, string];
   readonly found: string;
   readonly failed: string;
+  readonly own: string;
+  readonly draft: string;
+  readonly unlooked: string;
 }
+
+/** With a full stop at its end, and only one: a time such as "2:30 p.m." brings its own. */
+const stopped = (text: string): string => (text.endsWith(".") ? text : `${text}.`);
 
 const WORDS: Readonly<Record<LouLocale, Words>> = {
   en: {
@@ -130,8 +183,9 @@ const WORDS: Readonly<Record<LouLocale, Words>> = {
     all: (table) => `${table}, all of them`,
     where: (table, conditions) => `${table} where ${conditions}`,
     and: " and ",
-    search: (about, kinds) => `a search by meaning for "${about}"${kinds === "" ? "" : ` in ${kinds}`}`,
-    none: (looked) => `Nothing found for ${looked}.`,
+    countedBy: (looked, column) => `${looked}, counted by ${column}`,
+    search: (about, kinds) => `a search by meaning for “${about}”${kinds === "" ? "" : ` in ${kinds}`}`,
+    none: (looked) => `Nothing found for ${stopped(looked)}`,
     noneOf: (count) => `There are ${count} in all without that condition.`,
     noneAtAll: "There are none of any kind.",
     moreRows: (count) => `and ${count} more`,
@@ -141,8 +195,16 @@ const WORDS: Readonly<Record<LouLocale, Words>> = {
     yes: "yes",
     no: "no",
     records: "records",
+    chosen: "one chosen record",
+    chosenOf: (count) => `${count} chosen records`,
+    row: "the record",
+    cut: "…",
+    quote: ["“", "”"],
     found: "I could not word this in a way I can stand behind, so here is exactly what I found.",
     failed: "One lookup did not work, so something may be missing here.",
+    own: "(my own working, not read from your records)",
+    draft: "Draft, written by Lou:",
+    unlooked: "(I did not look at your records for this.)",
   },
   fr: {
     ops: {
@@ -176,8 +238,9 @@ const WORDS: Readonly<Record<LouLocale, Words>> = {
     all: (table) => `${table}, sans filtre`,
     where: (table, conditions) => `${table} où ${conditions}`,
     and: " et ",
+    countedBy: (looked, column) => `${looked}, comptés par ${column}`,
     search: (about, kinds) => `une recherche par le sens de « ${about} »${kinds === "" ? "" : ` dans ${kinds}`}`,
-    none: (looked) => `Rien trouvé pour : ${looked}.`,
+    none: (looked) => `Rien trouvé pour : ${stopped(looked)}`,
     noneOf: (count) => `Il y en a ${count} au total sans cette condition.`,
     noneAtAll: "Il n'y en a aucun.",
     moreRows: (count) => `et ${count} de plus`,
@@ -187,8 +250,16 @@ const WORDS: Readonly<Record<LouLocale, Words>> = {
     yes: "oui",
     no: "non",
     records: "éléments",
+    chosen: "un élément choisi",
+    chosenOf: (count) => `${count} éléments choisis`,
+    row: "l'élément",
+    cut: "…",
+    quote: ["« ", " »"],
     found: "Je n'ai pas pu formuler cela de façon sûre, alors voici exactement ce que j'ai trouvé.",
     failed: "Une recherche n'a pas fonctionné : il peut manquer quelque chose ici.",
+    own: "(mon propre raisonnement, pas lu dans vos données)",
+    draft: "Brouillon, rédigé par Lou :",
+    unlooked: "(Je n'ai pas consulté vos données pour cela.)",
   },
 };
 
@@ -200,17 +271,39 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 /** A column's name the way a person would say it. */
 function said(column: unknown): string {
-  return String(column).replaceAll("_", " ").trim();
+  return String(column).replaceAll("_", " ").trim().slice(0, 60);
 }
 
 /** An id means nothing to a person, so it is never shown. */
 function isId(column: string): boolean {
-  return column === "id" || column.endsWith("_id") || column === "row";
+  return column === "id" || column === "row" || /_ids?$/.test(column);
 }
 
 const TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/**
+ * Marks that change how text runs or hide in it: controls, line and paragraph
+ * separators, direction marks and overrides, joiners and other characters of no width.
+ */
+const HIDDEN = /[\p{Cc}\p{Cf}\u2028\u2029]/gu;
+/** Quotation marks, which in a record's words would close the marks the server puts around them. */
+const MARKS = /["“”«»„‟]/g;
+
+/**
+ * Somebody's words made safe to stand in an answer: one line, of a bounded length, with
+ * nothing in them that could pass for the end of the quotation they are shown in.
+ */
+function folded(text: string, most = LOU_VALUE_CHARS): string {
+  // Cut first, so that a very long value costs no more to tidy than a short one.
+  const tidy = text.slice(0, LOU_VALUE_READ).replaceAll(HIDDEN, " ").replaceAll(MARKS, "'").split(/\s+/).join(" ").trim();
+  if (tidy.length <= most && text.length <= LOU_VALUE_READ) return tidy;
+  return `${tidy.slice(0, most).trimEnd()}…`;
+}
+
+function isWords(value: unknown): value is string {
+  return typeof value === "string" && !TIME.test(value) && !DAY.test(value) && !UUID.test(value);
+}
 
 /**
  * A value as a person reads it: a time in the workspace's zone, an amount as money,
@@ -222,7 +315,7 @@ export function louShown(value: unknown, showing: LouShowing, column = "", row: 
   if (value === null || value === undefined || value === "") return words.nothing;
   if (value instanceof Date || (typeof value === "string" && TIME.test(value))) {
     const at = value instanceof Date ? value : new Date(value);
-    if (Number.isNaN(at.getTime())) return String(value);
+    if (Number.isNaN(at.getTime())) return words.nothing;
     return new Intl.DateTimeFormat(locale, {
       timeZone: showing.timezone,
       weekday: "long",
@@ -235,7 +328,7 @@ export function louShown(value: unknown, showing: LouShowing, column = "", row: 
   }
   if (typeof value === "string" && DAY.test(value)) {
     const at = new Date(`${value}T12:00:00Z`);
-    if (Number.isNaN(at.getTime())) return value;
+    if (Number.isNaN(at.getTime())) return words.nothing;
     return new Intl.DateTimeFormat(locale, {
       timeZone: "UTC",
       weekday: "long",
@@ -244,32 +337,69 @@ export function louShown(value: unknown, showing: LouShowing, column = "", row: 
       year: "numeric",
     }).format(at);
   }
+  // An id is never shown, wherever it turns up.
+  if (typeof value === "string" && UUID.test(value)) return words.chosen;
   if (typeof value === "number" && column.endsWith("_cents")) {
-    const currency = typeof row.currency === "string" && /^[a-z]{3}$/i.test(row.currency) ? row.currency.toUpperCase() : "USD";
-    return new Intl.NumberFormat(locale, { style: "currency", currency, currencyDisplay: "narrowSymbol" }).format(value / 100);
+    const amount = value / 100;
+    // The currency is the row's own. With none on the row, the amount is shown and no currency is made up.
+    if (typeof row.currency === "string" && /^[a-z]{3}$/i.test(row.currency)) {
+      const currency = row.currency.toUpperCase();
+      return new Intl.NumberFormat(locale, { style: "currency", currency, currencyDisplay: "narrowSymbol" }).format(amount);
+    }
+    return new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount);
   }
-  if (Array.isArray(value)) return value.map((one) => louShown(one, showing)).join(", ");
+  if (Array.isArray(value)) {
+    return value
+      .slice(0, 20)
+      .map((one) => louShown(one, showing))
+      .join(", ");
+  }
   if (typeof value === "boolean") return value ? words.yes : words.no;
-  if (isRecord(value)) return JSON.stringify(value);
-  return String(value);
+  if (typeof value === "number") return Number.isFinite(value) ? String(value) : words.nothing;
+  if (isRecord(value)) return folded(JSON.stringify(value), 200);
+  const shown = folded(String(value));
+  return shown === "" ? words.nothing : shown;
 }
 
-/** What a lookup looked for, in words: `calls where outcome is voicemail`. */
+/** Somebody's words in the quotation marks the answer's language uses. */
+function quoted(text: string, showing: LouShowing): string {
+  const [open, close] = WORDS[showing.locale].quote;
+  return `${open}${text}${close}`;
+}
+
+/** What a condition compared with: never an id, and typed words in quotation marks. */
+function compared(column: string, value: unknown, showing: LouShowing): string {
+  const words = WORDS[showing.locale];
+  if (isId(column)) return Array.isArray(value) ? words.chosenOf(value.length) : words.chosen;
+  const one = (single: unknown): string => (isWords(single) ? quoted(folded(single, 80), showing) : louShown(single, showing));
+  return Array.isArray(value) ? value.slice(0, 10).map(one).join(", ") : one(value);
+}
+
+/** A column a condition names, as a person would say it: an id is "the record" or what it points at. */
+function named(column: unknown, showing: LouShowing): string {
+  const name = String(column);
+  if (name === "id") return WORDS[showing.locale].row;
+  return said(name.replace(/_ids?$/, ""));
+}
+
+/** What a lookup looked for, in words: `calls where outcome is “voicemail”`. */
 export function louLookupWords(lookup: Pick<LouLookup, "tool" | "input">, showing: LouShowing): string {
   const words = WORDS[showing.locale];
   const { input } = lookup;
   if (lookup.tool === "search") {
     const kinds = Array.isArray(input.kinds) ? input.kinds.map((kind) => said(kind)).join(", ") : "";
-    return words.search(String(input.about ?? "").slice(0, 120), kinds);
+    return words.search(folded(String(input.about ?? ""), 120), kinds);
   }
   const table = typeof input.table === "string" ? (words.tables[input.table] ?? said(input.table)) : words.records;
   const conditions = (Array.isArray(input.where) ? input.where : []).filter(isRecord).map((condition) => {
+    const column = String(condition.column);
     // "empty" with false is the lookup tool's way of asking for rows that have something there.
-    if (condition.op === "empty") return `${said(condition.column)} ${condition.value === false ? words.ops.filled : words.ops.empty}`;
-    const op = words.ops[String(condition.op)] ?? String(condition.op);
-    return `${said(condition.column)} ${op} ${louShown(condition.value, showing).slice(0, 80)}`;
+    if (condition.op === "empty") return `${named(column, showing)} ${condition.value === false ? words.ops.filled : words.ops.empty}`;
+    const op = words.ops[String(condition.op)] ?? said(condition.op);
+    return `${named(column, showing)} ${op} ${compared(column, condition.value, showing)}`;
   });
-  return conditions.length === 0 ? words.all(table) : words.where(table, conditions.join(words.and));
+  const looked = conditions.length === 0 ? words.all(table) : words.where(table, conditions.join(words.and));
+  return typeof input.count_by === "string" ? words.countedBy(looked, named(input.count_by, showing)) : looked;
 }
 
 function narrowed(tool: string, input: Input): boolean {
@@ -277,7 +407,29 @@ function narrowed(tool: string, input: Input): boolean {
 }
 
 function foundBy(lookup: LouLookup): number {
-  return lookup.kind === "count" ? (lookup.count ?? 0) : lookup.rows.length;
+  if (lookup.kind === "count") return lookup.count ?? 0;
+  if (lookup.kind === "rows") return lookup.rows.length;
+  let total = 0;
+  for (const row of lookup.rows) total += typeof row.count === "number" ? row.count : 0;
+  return total;
+}
+
+function tableOf(lookup: LouLookup): string | null {
+  return typeof lookup.input.table === "string" ? lookup.input.table : null;
+}
+
+/** Who wrote a value, as far as its own row says. When the row does not say, nobody is named. */
+function writtenBy(lookup: LouLookup, row: Row, column: string): LouWrittenBy {
+  // A search says so for every row it finds.
+  if (row.written_by === "crew" || row.written_by === "customer") return row.written_by;
+  const table = tableOf(lookup);
+  if (table === "messages") {
+    if (row.direction === "inbound") return "customer";
+    if (row.direction === "outbound" || row.direction === "note") return "crew";
+  }
+  if (table === "calls" && column === "voicemail_transcript") return "customer";
+  if (table === "task_comments" && column === "body") return "crew";
+  return "unknown";
 }
 
 /** Every lookup of one request, and what the model is handed for each. */
@@ -304,19 +456,23 @@ export class LouLedger {
     const given = isRecord(result) ? result : {};
     const hits = Array.isArray(given.found) ? given.found : [];
     const rows = (Array.isArray(given.rows) ? given.rows : hits).filter((row) => isRecord(row));
-    const counted = input.count === true && rows.length === 1 && typeof rows[0]?.count === "number" ? rows[0].count : null;
+    const more = given.more === true;
+    const grouped = input.count_by !== undefined;
+    const counted = !grouped && input.count === true && rows.length === 1 && typeof rows[0]?.count === "number" ? rows[0].count : null;
     if (counted !== null) {
       this.lookups.push({ ref, tool, input, kind: "count", rows: [], count: counted, more: false, of: null });
       return { lookup: ref, count: counted };
     }
-    const more = given.more === true;
     const empty = rows.length === 0;
-    this.lookups.push({ ref, tool, input, kind: "rows", rows, count: null, more, of: empty ? of : null });
+    this.lookups.push({ ref, tool, input, kind: grouped ? "groups" : "rows", rows, count: null, more, of: empty ? of : null });
     const handed: Record<string, unknown> = {
       lookup: ref,
       rows: rows.map((row, index) => ({ row: `${ref}.${index + 1}`, ...row })),
       more,
     };
+    if (grouped && !empty) {
+      handed.note = `Each row is one value and how many rows have it. Show them with [[rows ${ref}: value, count]]. [[count ${ref}]] does not work here.`;
+    }
     if (empty && narrowed(tool, input)) {
       const without = of === null ? "" : `There are ${of} rows here without your conditions. `;
       handed.note =
@@ -339,20 +495,16 @@ export class LouLedger {
     }));
   }
 
-  /** Every value that was read, for checking the model's own words against. */
-  values(): unknown[] {
-    const out: unknown[] = [];
+  /** Every piece of text that was read, for checking a name the model typed against. Never a time or an id. */
+  texts(): string[] {
+    const out: string[] = [];
     const walk = (value: unknown, depth: number): void => {
       if (depth > 6 || value === null || value === undefined) return;
       if (Array.isArray(value)) for (const one of value) walk(one, depth + 1);
       else if (isRecord(value)) for (const one of Object.values(value)) walk(one, depth + 1);
-      else out.push(value);
+      else if (isWords(value)) out.push(value.slice(0, LOU_VALUE_READ));
     };
-    for (const lookup of this.lookups) {
-      walk(lookup.rows, 0);
-      // How many it found is a fact of the lookup too.
-      out.push(foundBy(lookup));
-    }
+    for (const lookup of this.lookups) walk(lookup.rows, 0);
     return out;
   }
 }
@@ -390,11 +542,15 @@ export function louKept<C>(
 }
 
 export type LouRendered =
-  | { readonly ok: true; readonly text: string; readonly used: readonly string[] }
+  | { readonly ok: true; readonly text: string; readonly parts: readonly LouPart[]; readonly used: readonly string[] }
   /** `problems` are words for the model, written here. They quote nothing from a record. */
   | { readonly ok: false; readonly problems: readonly string[] };
 
 const REFERENCE = /\[\[([^\]\n]{1,200})\]\]/g;
+/** What the model says of its own knowledge or working: shown marked as its own. */
+const OWN = /\(\(([\s\S]{1,600}?)\)\)/g;
+/** A line of a draft: it starts with `>`. */
+const DRAFT_LINE = /^[ \t]{0,3}>[ \t]?/;
 const ROW_FIELD = /^(L\d{1,2})\.(\d{1,3})\.([a-z][a-z0-9_]{0,59})$/;
 const ROWS_OF = /^rows (L\d{1,2})\s*:\s*([a-z0-9_, ]{1,200})$/;
 const SUM_OF = /^sum (L\d{1,2})\s*:\s*([a-z][a-z0-9_]{0,59})$/;
@@ -414,39 +570,158 @@ function noneWords(lookup: LouLookup, showing: LouShowing): string {
   return `${nothing} ${lookup.of === 0 ? words.noneAtAll : words.noneOf(lookup.of)}`;
 }
 
+/** A value of a lookup that counts by an id is an id. */
+function hidden(lookup: LouLookup, column: string): boolean {
+  return isId(column) || (lookup.kind === "groups" && column === "value" && isId(String(lookup.input.count_by)));
+}
+
+/** One value of one row, as a part that says where it is from. */
+function valuePart(lookup: LouLookup, row: Row, column: string, showing: LouShowing): LouPart {
+  const value = row[column];
+  const words = isWords(value) && value !== "";
+  return {
+    kind: "record",
+    text: louShown(value, showing, column, row),
+    shape: words ? "words" : "value",
+    lookup: lookup.ref,
+    table: tableOf(lookup),
+    column,
+    writtenBy: words ? writtenBy(lookup, row, column) : "unknown",
+  };
+}
+
+const server = (text: string): LouPart => ({ kind: "server", text });
+
+/** What is left of a list after the rows shown: how many more, when every row was read, and otherwise that there are more. */
+function rest(lookup: LouLookup, shown: number, showing: LouShowing): string | null {
+  const words = WORDS[showing.locale];
+  if (lookup.more) return words.moreUnread;
+  const left = lookup.rows.length - shown;
+  return left > 0 ? words.moreRows(left) : null;
+}
+
+interface Piece {
+  readonly voice: LouVoice;
+  readonly text: string;
+}
+
+/** The model's text by voice: a draft's lines, its own working, and the rest. References are still in each. */
+function pieces(template: string): Piece[] {
+  const out: Piece[] = [];
+  const lines = template.split("\n");
+  let at = 0;
+  while (at < lines.length) {
+    const draft = DRAFT_LINE.test(lines[at] ?? "");
+    const block: string[] = [];
+    while (at < lines.length && DRAFT_LINE.test(lines[at] ?? "") === draft) {
+      block.push(draft ? (lines[at] ?? "").replace(DRAFT_LINE, "") : (lines[at] ?? ""));
+      at += 1;
+    }
+    const text = block.join("\n") + (at < lines.length ? "\n" : "");
+    if (draft) {
+      out.push({ voice: "draft", text });
+      continue;
+    }
+    let from = 0;
+    for (const match of text.matchAll(OWN)) {
+      out.push({ voice: "lou", text: text.slice(from, match.index) }, { voice: "own", text: (match[1] ?? "").trim() });
+      from = match.index + match[0].length;
+    }
+    out.push({ voice: "lou", text: text.slice(from) });
+  }
+  return out.filter((piece) => piece.text !== "");
+}
+
+interface Pointed {
+  readonly ref: string;
+  readonly row: string;
+  readonly column: string;
+}
+
+/** Values of different rows of one lookup, of different columns, in one sentence: a title beside another row's time. */
+function crossed(sentence: readonly Pointed[]): string | null {
+  for (const ref of new Set(sentence.map((one) => one.ref))) {
+    const of = sentence.filter((one) => one.ref === ref);
+    if (new Set(of.map((one) => one.row)).size > 1 && new Set(of.map((one) => one.column)).size > 1) return ref;
+  }
+  return null;
+}
+
+/** A time or a sentence the server wrote that ends in a full stop of its own. */
+function closesItself(part: LouPart | undefined): boolean {
+  if (part === undefined || !part.text.endsWith(".")) return false;
+  return part.kind === "server" || (part.kind === "record" && part.shape === "value");
+}
+
+/** The answer's plain text: a record's words in quotation marks, and each other voice marked as what it is. */
+export function louPartsText(parts: readonly LouPart[], showing: LouShowing): string {
+  const words = WORDS[showing.locale];
+  let text = "";
+  let draft = false;
+  let last: LouPart | undefined;
+  for (const part of parts) {
+    const drafting = part.kind === "draft";
+    if (drafting && !draft) text += `${text === "" || text.endsWith("\n") ? "" : "\n"}${words.draft}\n> `;
+    if (part.kind !== "record") draft = drafting;
+    if (part.kind === "record") text += part.shape === "words" ? quoted(part.text, showing) : part.text;
+    else if (part.kind === "own") text += `${part.text} ${words.own}`;
+    else if (part.kind === "draft") text += part.text.replaceAll("\n", "\n> ").replace(/\n> $/, "\n");
+    else if (part.kind === "lou" && part.text.startsWith(".") && closesItself(last)) {
+      // A value that ends in a full stop, such as "2:30 p.m.", at the end of a sentence.
+      text += part.text.slice(1);
+    } else text += part.text;
+    last = part;
+  }
+  return text
+    .replaceAll(/[ \t]+\n/g, "\n")
+    .replaceAll(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
 /**
  * Fill the model's references in from the lookups. A reference to something that was not
  * looked up, or was not found, is a problem and nothing is shown.
  */
 export function louRender(template: string, ledger: LouLedger): LouRendered {
   const { showing } = ledger;
-  const words = WORDS[showing.locale];
   const problems: string[] = [];
   const used = new Set<string>();
-  const problem = (told: string): string => {
-    if (problems.length < 6) problems.push(told);
-    return "";
+  const parts: LouPart[] = [];
+  let sentence: Pointed[] = [];
+  const problem = (told: string): void => {
+    if (problems.length < 6 && !problems.includes(told)) problems.push(told);
   };
-  const text = template.replaceAll(REFERENCE, (_whole, inside: string) => {
-    const reference = inside.trim();
+  const closed = (): void => {
+    const ref = crossed(sentence);
+    if (ref !== null) {
+      problem(
+        `One sentence took values from different rows of ${ref}. The values in a sentence come from one row. For several rows use [[rows ${ref}: ...]], which keeps each row's values together.`,
+      );
+    }
+    sentence = [];
+  };
+
+  const fill = (reference: string): void => {
     const field = ROW_FIELD.exec(reference);
     if (field !== null) {
       const [, ref = "", index = "", column = ""] = field;
       const lookup = ledger.get(ref);
       const row = lookup?.rows[Number(index) - 1];
-      if (row === undefined) return problem(`[[${reference}]] names a row that was not looked up.`);
-      if (isId(column)) return problem(`[[${reference}]] is an id, which means nothing to a person. Show a name, a title or a time.`);
+      if (lookup === undefined || row === undefined) return problem(`[[${reference}]] names a row that was not looked up.`);
+      if (hidden(lookup, column)) return problem(`[[${reference}]] is an id, which means nothing to a person. Show a name, a title or a time.`);
       if (!Object.hasOwn(row, column)) return problem(`[[${reference}]] names a column that ${ref} did not return.${columnsOf(lookup)}`);
       used.add(ref);
-      return louShown(row[column], showing, column, row);
+      sentence.push({ ref, row: index, column });
+      parts.push(valuePart(lookup, row, column, showing));
+      return;
     }
     const list = ROWS_OF.exec(reference);
     if (list !== null) {
-      const [, ref = "", named = ""] = list;
+      const [, ref = "", listed = ""] = list;
       const lookup = ledger.get(ref);
-      if (lookup === undefined || lookup.kind !== "rows") return problem(`[[rows ${ref}: ...]] names a lookup that has no rows to list.`);
+      if (lookup === undefined || lookup.kind === "count") return problem(`[[rows ${ref}: ...]] names a lookup that has no rows to list.`);
       if (lookup.rows.length === 0) return problem(`${ref} found nothing, so it has no rows to list. Use [[none ${ref}]].`);
-      const columns = named
+      const columns = listed
         .split(",")
         .map((column) => column.trim())
         .filter((column) => column.length > 0);
@@ -454,21 +729,25 @@ export function louRender(template: string, ledger: LouLedger): LouRendered {
       if (columns.length === 0 || columns.some((column) => !Object.hasOwn(first, column))) {
         return problem(`[[rows ${ref}: ...]] names a column that ${ref} did not return.${columnsOf(lookup)}`);
       }
-      if (columns.some((column) => isId(column))) return problem(`[[rows ${ref}: ...]] lists an id, which means nothing to a person.`);
+      if (columns.some((column) => hidden(lookup, column))) return problem(`[[rows ${ref}: ...]] lists an id, which means nothing to a person.`);
       used.add(ref);
-      const lines = lookup.rows
-        .slice(0, LOU_FACTS_ROWS_SHOWN)
-        .map((row) => `- ${columns.map((column) => louShown(row[column], showing, column, row)).join(", ")}`);
-      const left = lookup.rows.length - LOU_FACTS_ROWS_SHOWN;
-      if (left > 0) lines.push(`- ${words.moreRows(left)}`);
-      else if (lookup.more) lines.push(`- ${words.moreUnread}`);
-      return `\n${lines.join("\n")}\n`;
+      const shown = lookup.rows.slice(0, LOU_FACTS_ROWS_SHOWN);
+      for (const row of shown) {
+        parts.push(server("\n- "));
+        for (const [at, column] of columns.entries()) {
+          if (at > 0) parts.push(server(", "));
+          parts.push(valuePart(lookup, row, column, showing));
+        }
+      }
+      const left = rest(lookup, shown.length, showing);
+      parts.push(server(left === null ? "\n" : `\n- ${left}\n`));
+      return;
     }
     const sum = SUM_OF.exec(reference);
     if (sum !== null) {
       const [, ref = "", column = ""] = sum;
       const lookup = ledger.get(ref);
-      if (lookup === undefined || lookup.kind !== "rows" || lookup.rows.length === 0) {
+      if (lookup === undefined || lookup.kind === "count" || lookup.rows.length === 0) {
         return problem(`[[sum ${ref}: ...]] names a lookup that has no rows to add up.`);
       }
       if (lookup.more) return problem(`${ref} did not read every row, so its sum would be short. Look it up so that all rows come back.`);
@@ -480,212 +759,163 @@ export function louRender(template: string, ledger: LouLedger): LouRendered {
         }
         total += value;
       }
+      const first = lookup.rows[0] ?? {};
+      if (column.endsWith("_cents") && lookup.rows.some((row) => row.currency !== first.currency)) {
+        return problem(`${ref} holds amounts in more than one currency, which do not add up. Look each currency up by itself.`);
+      }
       used.add(ref);
-      return louShown(total, showing, column, lookup.rows[0]);
+      parts.push(server(louShown(total, showing, column, first)));
+      return;
     }
     const count = COUNT_OF.exec(reference);
     if (count !== null) {
       const lookup = ledger.get(count[1] ?? "");
       if (lookup === undefined) return problem(`[[${reference}]] names a lookup that was not made.`);
+      if (lookup.kind === "groups") {
+        return problem(
+          `${lookup.ref} has a count for each value, not one count. Show them with [[rows ${lookup.ref}: value, count]], or count without count_by.`,
+        );
+      }
       used.add(lookup.ref);
-      if (lookup.kind === "count") return String(lookup.count ?? 0);
+      if (lookup.kind === "count") parts.push(server(String(lookup.count ?? 0)));
       // Rows that were read can be counted only when all of them were read.
-      return lookup.more ? words.moreThan(lookup.rows.length) : String(lookup.rows.length);
+      else parts.push(server(lookup.more ? WORDS[showing.locale].moreThan(lookup.rows.length) : String(lookup.rows.length)));
+      return;
     }
     const none = NONE_OF.exec(reference);
     if (none !== null) {
       const lookup = ledger.get(none[1] ?? "");
       if (lookup === undefined) return problem(`[[${reference}]] names a lookup that was not made.`);
-      if (foundBy(lookup) > 0) return problem(`${lookup.ref} found something, so [[none ${lookup.ref}]] would be wrong.`);
+      if (foundBy(lookup) > 0 || lookup.rows.length > 0) return problem(`${lookup.ref} found something, so [[none ${lookup.ref}]] would be wrong.`);
       used.add(lookup.ref);
-      return noneWords(lookup, showing);
+      parts.push(server(noneWords(lookup, showing)));
+      return;
     }
     // The date and time now are the server's to say as well: typed, they would lend their digits to any count.
-    if (reference === "now" && showing.now !== undefined) return louShown(showing.now, showing);
+    if (reference === "now" && showing.now !== undefined) {
+      parts.push(server(louShown(showing.now, showing)));
+      return;
+    }
     return problem("A reference in double square brackets was not one of the six kinds.");
-  });
-  if (problems.length > 0) return { ok: false, problems };
-  const tidy = text
-    .replaceAll(/[ \t]+\n/g, "\n")
-    .replaceAll(/\n{3,}/g, "\n\n")
-    // A value that ends in a full stop, such as "2:30 p.m.", at the end of the model's sentence.
-    .replaceAll(/(?<!\.)\.\.(?!\.)/g, ".")
-    .trim();
-  return { ok: true, text: tidy, used: [...used] };
-}
-
-/** Words with a capital that are no fact about a workspace. Lower case here. */
-const NOT_A_NAME = new Set(
-  (
-    "loonext lou trash inbox planner settings team tasks calls customers for you " +
-    "monday tuesday wednesday thursday friday saturday sunday " +
-    "january february march april may june july august september october november december " +
-    "lundi mardi mercredi jeudi vendredi samedi dimanche " +
-    "janvier février mars avril mai juin juillet août septembre octobre novembre décembre " +
-    "i i'm i've i'll i'd ok english french français anglais sms"
-  ).split(" "),
-);
-
-const NUMBER_WORDS: Readonly<Record<string, string>> = {
-  two: "2",
-  three: "3",
-  four: "4",
-  five: "5",
-  six: "6",
-  seven: "7",
-  eight: "8",
-  nine: "9",
-  ten: "10",
-  eleven: "11",
-  twelve: "12",
-  deux: "2",
-  trois: "3",
-  quatre: "4",
-  cinq: "5",
-  sept: "7",
-  huit: "8",
-  neuf: "9",
-  dix: "10",
-  onze: "11",
-  douze: "12",
-};
-
-/** A phone number as people write one: digits with spaces, brackets and hyphens, on one line. */
-const PHONE = /\+?\d[\d ()-]{6,}\d/g;
-/** Any other number: digits, joined by one mark as in 2:30, 45.50, 1,200 and 2026-12-27. */
-const NUMBER = /\d+(?:[.,:/-]\d+)*/g;
-const POSSESSIVE = /['’]s$/;
-/** When something was or will be, said in words. A record's time goes in by reference, so these are not typed either. */
-const WHEN =
-  /\b(?:today|tonight|yesterday|tomorrow|just now|this (?:morning|afternoon|evening|week|month)|last (?:night|week|month)|next (?:week|month)|aujourd['’]hui|hier|demain|ce (?:matin|soir)|cet après-midi|cette (?:semaine|nuit)|à l['’]instant)\b/giu;
-
-function squeezed(text: string): string {
-  return text.toLowerCase().replaceAll(/\s+/g, " ");
-}
-
-function digits(text: string): string {
-  return text.replaceAll(/\D/g, "");
-}
-
-/** The numbers a piece of text holds: each one as written, and each run of digits within it. */
-function numbersIn(text: string, into: Set<string>): void {
-  for (const found of [...(text.match(PHONE) ?? []), ...(text.match(NUMBER) ?? [])]) into.add(digits(found));
-  for (const run of text.match(/\d+/g) ?? []) into.add(run);
-}
-
-/**
- * What in the model's own words looks like a fact and is in nothing that was read.
- * `own` is the answer with every reference taken out. `known` is what else may be said:
- * what the person wrote, and the names and the date the server gave.
- *
- * A time or an id that was read supports nothing typed: a time is shown by reference, in
- * the workspace's zone, and an id is never shown.
- */
-export function louUnsupported(own: string, ledger: LouLedger, known: readonly string[]): string[] {
-  const texts: string[] = [...known];
-  const numbers = new Set<string>();
-  for (const value of ledger.values()) {
-    if (typeof value === "number") numbers.add(digits(String(value)));
-    if (typeof value !== "string" || TIME.test(value) || DAY.test(value) || UUID.test(value)) continue;
-    texts.push(value);
-  }
-  for (const text of texts) numbersIn(text, numbers);
-  const haystack = ` ${squeezed(texts.join(" \n "))} `;
-  const has = (words: string): boolean => haystack.includes(squeezed(words).trim());
-  const longNumbers = [...numbers].filter((number) => number.length >= 7);
-  const wordsRead = new Set(haystack.match(/\p{L}+/gu));
-
-  const out: string[] = [];
-  const add = (kind: string): void => {
-    if (!out.includes(kind) && out.length < 6) out.push(kind);
   };
 
-  // A list's own numbering, "1." and "2." at the start of a line, is not a fact.
-  const unnumbered = own.replaceAll(/(^|\n)[ \t]*\d{1,2}[.)](?=\s)/g, "$1");
-  const phones = unnumbered.match(PHONE) ?? [];
-  for (const found of [...phones, ...(unnumbered.replaceAll(PHONE, " ").match(NUMBER) ?? [])]) {
-    const number = digits(found);
-    // A phone number may be written without its country code.
-    const supported = numbers.has(number) || (number.length >= 7 && longNumbers.some((long) => long.endsWith(number)));
-    if (!supported) add("a number, a date or a time that is in no record you read");
+  for (const piece of pieces(template)) {
+    let from = 0;
+    const wording = (text: string): void => {
+      if (text === "") return;
+      if (/\[\[|\]\]/.test(text) || (piece.voice === "lou" && /\(\(|\)\)/.test(text))) {
+        problem("Double brackets were left open or written in a way that cannot be read. Write each reference as [[L1.1.title]] and each note of your own as ((...)).");
+      }
+      // The end of a sentence ends what its references may be compared with.
+      if (/[.!?;\n]/.test(text)) closed();
+      parts.push({ kind: piece.voice, text });
+    };
+    for (const match of piece.text.matchAll(REFERENCE)) {
+      wording(piece.text.slice(from, match.index));
+      fill((match[1] ?? "").trim());
+      from = match.index + match[0].length;
+    }
+    wording(piece.text.slice(from));
+    if (piece.voice !== "lou") closed();
   }
-  for (const word of own.toLowerCase().match(/\p{L}+/gu) ?? []) {
-    const number = NUMBER_WORDS[word];
-    // "Three" in a name that was read is the name's word, not a count.
-    if (number !== undefined && !numbers.has(number) && !wordsRead.has(word)) add("a number written as a word that is in no record you read");
-  }
-  // With nothing looked up there is no record it could be about: a draft may say "sorry we were late today".
-  for (const found of ledger.lookups.length > 0 ? (own.match(WHEN) ?? []) : []) {
-    if (!has(found)) add("a day or a time said in words, such as today or this morning, that the person did not say");
-  }
-  for (const found of own.match(/"[^"\n]{3,300}"|“[^”\n]{3,300}”|«[^»\n]{3,300}»/g) ?? []) {
-    if (!has(found.slice(1, -1))) add("words in quotes that are in no record you read (a draft you wrote yourself goes on its own lines, without quotation marks)");
-  }
-  // A word with a capital that does not open a sentence is a name, and so is a run of them.
-  for (const match of own.matchAll(/\p{Lu}[\p{L}'’-]*(?:[ \t]+\p{Lu}[\p{L}'’-]*)*/gu)) {
-    const opens = match.index === 0 || /(?:[.!?:\n]|^[-*•]|\n[-*•])\s*$/.test(own.slice(0, match.index));
-    const all = match[0].split(/[ \t]+/);
-    const name = (opens ? all.slice(1) : all).filter((word) => !NOT_A_NAME.has(word.toLowerCase().replace(POSSESSIVE, "")));
-    if (name.length === 0) continue;
-    const whole = name.join(" ").replace(POSSESSIVE, "");
-    if (!has(whole) && !name.every((word) => has(word.replace(POSSESSIVE, "")))) add("a name that is in no record you read");
-  }
-  return out;
+  closed();
+  if (problems.length > 0) return { ok: false, problems };
+  return { ok: true, text: louPartsText(parts, showing), parts, used: [...used] };
 }
 
 export type LouChecked =
-  | { readonly ok: true; readonly text: string }
+  | { readonly ok: true; readonly text: string; readonly parts: readonly LouPart[] }
   | { readonly ok: false; readonly problems: readonly string[] };
+
+/** The words of one voice in an answer, with every reference taken out. */
+function voiced(template: string, voice: LouVoice): string[] {
+  return pieces(template)
+    .filter((piece) => piece.voice === voice)
+    .map((piece) => piece.text.replaceAll(REFERENCE, " "));
+}
 
 /**
  * Turn what the model wrote into what the person is shown, or say why it is not shown.
- * `known` is what the person wrote and what the server gave: things the model may repeat.
+ * `heard` is what may be typed back without having been read: what the person typed, and
+ * the names the server gave. A plain list is taken as the person's words.
  */
-export function louCheckAnswer(template: string, ledger: LouLedger, known: readonly string[]): LouChecked {
+export function louCheckAnswer(template: string, ledger: LouLedger, heard: LouHeard | readonly string[]): LouChecked {
   const rendered = louRender(template, ledger);
   if (!rendered.ok) return rendered;
+  const { showing } = ledger;
+  const words = WORDS[showing.locale];
+  const known: LouHeard = "person" in heard ? heard : { person: heard, names: [] };
+  const read = { texts: ledger.texts(), lookups: ledger.lookups.length };
   const problems: string[] = [];
-  const own = template.replaceAll(REFERENCE, " ");
-  for (const kind of louUnsupported(own, ledger, known)) {
-    problems.push(`Your own words hold ${kind}. Put a reference there instead, or leave it out.`);
-  }
+  const told = (found: readonly string[]): void => {
+    for (const one of found) if (!problems.includes(one) && problems.length < 6) problems.push(one);
+  };
+  // Lou's plain words are read as one text, so that a sentence that runs past a note of its own is still one sentence.
+  const plain = voiced(template, "lou").join(" ");
+  told(louWordProblems("lou", plain, read, known));
+  for (const own of voiced(template, "own")) told(louWordProblems("own", own, read, known));
+  for (const draft of voiced(template, "draft")) told(louWordProblems("draft", draft, read, known));
   // After a lookup that found nothing, "none" is the server's to say.
-  const empty = ledger.lookups.filter((lookup) => foundBy(lookup) === 0);
+  const empty = ledger.lookups.filter((lookup) => foundBy(lookup) === 0 && lookup.rows.length === 0);
   if (empty.length > 0 && rendered.used.length === 0) {
     const refs = empty.map((lookup) => lookup.ref).join(", ");
-    problems.push(
+    told([
       `A lookup found nothing (${refs}). Do not say in your own words that there is none: put [[none ${empty[0]?.ref}]] where you would say it, or show what another lookup found.`,
-    );
+    ]);
   }
   if (problems.length > 0) return { ok: false, problems };
-  if (ledger.failed === 0) return { ok: true, text: rendered.text };
-  return { ok: true, text: `${rendered.text}\n\n${WORDS[ledger.showing.locale].failed}` };
+  const parts = [...rendered.parts];
+  // With nothing looked up, wording that speaks of the records is told apart from an answer that read them.
+  if (ledger.lookups.length === 0 && louSpeaksOfRecords(plain)) parts.push(server(`\n\n${words.unlooked}`));
+  if (ledger.failed > 0) parts.push(server(`\n\n${words.failed}`));
+  return { ok: true, text: louPartsText(parts, showing), parts };
+}
+
+export interface LouFound {
+  readonly text: string;
+  readonly parts: readonly LouPart[];
 }
 
 /**
  * What was found, as it is, with no words of the model's: for when its answer could not
  * be shown. Null when nothing was looked up.
  */
-export function louFoundText(ledger: LouLedger): string | null {
+export function louFound(ledger: LouLedger): LouFound | null {
   const { showing } = ledger;
   const words = WORDS[showing.locale];
   const last = ledger.lookups.slice(-LOU_FOUND_LOOKUPS);
   if (last.length === 0) return null;
-  const parts = last.map((lookup) => {
+  const parts: LouPart[] = [server(words.found)];
+  for (const lookup of last) {
     const looked = louLookupWords(lookup, showing);
-    if (foundBy(lookup) === 0) return noneWords(lookup, showing);
-    if (lookup.kind === "count") return `${looked}: ${lookup.count ?? 0}`;
-    const lines = lookup.rows.slice(0, LOU_FOUND_ROWS).map((row) => {
-      const fields = Object.entries(row)
-        .filter(([column, value]) => !isId(column) && value !== null && value !== "" && !(typeof value === "string" && UUID.test(value)))
-        .map(([column, value]) => `${said(column)}: ${louShown(value, showing, column, row)}`);
-      return `- ${fields.join(", ")}`;
-    });
-    const left = lookup.rows.length - LOU_FOUND_ROWS;
-    if (left > 0) lines.push(`- ${words.moreRows(left)}`);
-    else if (lookup.more) lines.push(`- ${words.moreUnread}`);
-    return `${looked}:\n${lines.join("\n")}`;
-  });
-  const failed = ledger.failed > 0 ? [words.failed] : [];
-  return [words.found, ...parts, ...failed].join("\n\n");
+    if (foundBy(lookup) === 0 && lookup.rows.length === 0) {
+      parts.push(server(`\n\n${noneWords(lookup, showing)}`));
+      continue;
+    }
+    if (lookup.kind === "count") {
+      parts.push(server(`\n\n${looked}: ${lookup.count ?? 0}`));
+      continue;
+    }
+    parts.push(server(`\n\n${looked}:`));
+    const shown = lookup.rows.slice(0, LOU_FOUND_ROWS);
+    for (const row of shown) {
+      const columns = Object.keys(row).filter((column) => {
+        const value = row[column];
+        return !hidden(lookup, column) && value !== null && value !== "" && !(typeof value === "string" && UUID.test(value));
+      });
+      parts.push(server("\n- "));
+      for (const [at, column] of columns.entries()) {
+        parts.push(server(`${at > 0 ? ", " : ""}${said(column)}: `), valuePart(lookup, row, column, showing));
+      }
+    }
+    const left = rest(lookup, shown.length, showing);
+    if (left !== null) parts.push(server(`\n- ${left}`));
+  }
+  if (ledger.failed > 0) parts.push(server(`\n\n${words.failed}`));
+  return { text: louPartsText(parts, showing), parts };
+}
+
+/** The plain text of {@link louFound}. */
+export function louFoundText(ledger: LouLedger): string | null {
+  return louFound(ledger)?.text ?? null;
 }

@@ -192,8 +192,9 @@ export function louQuerySql(input: Record<string, unknown>): { query: LouQuery; 
   if (input.count_by !== undefined) {
     const by = louName(known(columns, input.count_by));
     return {
-      query: louSql`select ${by} as value, count(*)::int as count from ${from}${where} group by ${by} order by count(*) desc limit ${LOU_QUERY_ROWS}`,
-      limit: null,
+      // One more than is returned, so that values past the last one are said to be there.
+      query: louSql`select ${by} as value, count(*)::int as count from ${from}${where} group by ${by} order by count(*) desc limit ${LOU_QUERY_ROWS + 1}`,
+      limit: LOU_QUERY_ROWS,
     };
   }
   if (input.count === true) {

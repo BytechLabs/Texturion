@@ -138,8 +138,9 @@ describe("the select Lou's query tool writes", () => {
     expect(by.query.text).toBe(
       'select "status" as value, count(*)::int as count from "conversations" group by "status" order by count(*) desc limit $1',
     );
-    expect(by.query.values).toEqual([LOU_QUERY_ROWS]);
-    expect(by.limit).toBeNull();
+    // One more than is returned, so that values past the last one are said to be there.
+    expect(by.query.values).toEqual([LOU_QUERY_ROWS + 1]);
+    expect(by.limit).toBe(LOU_QUERY_ROWS);
   });
 
   it.each([
