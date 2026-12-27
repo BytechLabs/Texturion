@@ -549,7 +549,7 @@ enum InboxStrings {
             "inbox.searchLoadingMore": "Chargement…",
             "inbox.searchMoreResults": "Plus de résultats",
             "inbox.searchHeadingConversations": "Textos",
-            "inbox.searchHeadingContacts": "Contacts",
+            "inbox.searchHeadingContacts": "Clients",
             "inbox.searchHeadingTasks": "Tâches",
             "inbox.searchHeadingAttachments": "Pièces jointes",
             "inbox.searchHeadingVoicemails": "Messages vocaux",
@@ -640,7 +640,7 @@ enum InboxStrings {
             "inbox.startedOwnerReplyHint":
                 "Ouvrez une conversation et répondez comme vous le feriez de votre cellulaire.",
             "inbox.startedOwnerTeammateLabel": "Inviter un coéquipier",
-            "inbox.startedNext": "Prochaine étape : {step}",
+            "inbox.startedNext": "À faire : {step}",
             "inbox.startedMemberTitle": "Prendre le rythme",
             "inbox.startedMemberReplyLabel": "Répondre à un client",
             "inbox.startedMemberReplyHint":
