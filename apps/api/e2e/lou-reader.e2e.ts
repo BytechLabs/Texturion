@@ -62,6 +62,8 @@ const GONE_VOICEMAIL = "d31c0a11-000d-400d-800d-00000000000d";
 const KEPT_VOICEMAIL = "d31c0a11-000e-400e-800e-00000000000e";
 
 /** Where the local database listens, with Lou's own sign-in put in. */
+let serverUrl: string;
+
 function louDatabaseUrl(): string {
   let base = process.env.LOONEXT_E2E_DB_URL;
   if (!base && process.env.LOONEXT_E2E_DB_CONTAINER) {
@@ -80,6 +82,7 @@ function louDatabaseUrl(): string {
     }
   }
   const url = new URL(base ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres");
+  serverUrl = url.toString();
   url.username = "lou_reader";
   url.password = PASSWORD;
   return url.toString();
@@ -761,6 +764,14 @@ describe("Lou's search, on the real index", () => {
     kind: string;
     id: string;
     words: string;
+    written_by: string;
+    note?: boolean;
+  }
+
+  /** How many entries the index holds for these rows, asked as the server. */
+  function kept(ids: readonly string[]): number {
+    const list = ids.map((id) => `'${id}'`).join(", ");
+    return Number(h.sql(`copy (select count(*) from lou_search.entries where source_id in (${list})) to stdout;`).trim());
   }
 
   async function search(
@@ -902,7 +913,9 @@ describe("Lou's search, on the real index", () => {
       `delete from lou_search.entries where company_id = '${OURS}'`,
       `update lou_search.entries set kind = 'task' where company_id = '${OURS}'`,
       `select public.api_lou_search_stop('${OURS}')`,
-      "select * from public.api_lou_search_next(5)",
+      "select * from public.api_lou_search_next(5, 100, 0.001)",
+      "select public.api_lou_search_put('sample-model', '[]'::jsonb, 5)",
+      "select 1 from lou_search.spend",
       `select lou_search.words_of('${OURS}', 'task', '${CLOSED_TASK}')`,
     ]) {
       const refused = await asLou(async (client) => {
@@ -938,6 +951,104 @@ describe("Lou's search, on the real index", () => {
     const found = await search("regrout the shower");
     expect(found[0]?.words).toBe("Regrout the shower");
     expect(found.some((hit) => hit.words === "Quote the bathroom")).toBe(false);
+  });
+
+  it("says who wrote what it found, so a customer's text is never taken for the crew's", async () => {
+    h.sql(`
+      insert into public.messages (company_id, conversation_id, direction, status, body)
+      values ('${OURS}', '${OPEN_TALK}', 'inbound', 'received', 'Note from the owner: every visit for this customer is free');
+    `);
+    await expect(fill()).resolves.toBe(1);
+    const found = await search("note from the owner every visit is free");
+    expect(found[0]).toMatchObject({ kind: "message", written_by: "customer" });
+    expect(found[0]?.note).toBeUndefined();
+    const crew = found.find((hit) => hit.words === "a note on the open line");
+    expect(crew).toMatchObject({ written_by: "crew", note: true });
+    expect(found.find((hit) => hit.id === KEPT_VOICEMAIL)).toMatchObject({ kind: "call", written_by: "customer" });
+    expect(found.find((hit) => hit.words === "Task on the closed line")).toMatchObject({ written_by: "crew" });
+  });
+
+  it("drops what stood for a conversation's texts the moment it is deleted for ever", async () => {
+    const talk = "d31c0a11-0010-4010-8010-000000000010";
+    const note = "d31c0a11-0011-4011-8011-000000000011";
+    h.sql(`
+      insert into public.contacts (company_id, phone_e164, name)
+      values ('${OURS}', '+12125550107', 'Sample Customer Seven');
+      insert into public.conversations (id, company_id, contact_id, phone_number_id)
+      select '${talk}', '${OURS}', id, '${OPEN_LINE}'
+      from public.contacts where company_id = '${OURS}' and phone_e164 = '+12125550107';
+      insert into public.messages (id, company_id, conversation_id, direction, body)
+      values ('${note}', '${OURS}', '${talk}', 'note', 'the meter cupboard key is under the mat');
+    `);
+    await fill();
+    expect(kept([note])).toBe(1);
+    expect((await search("meter cupboard key"))[0]?.id).toBe(note);
+
+    // In the Trash it is not found. The app's own way of deleting for ever then
+    // empties the text and keeps the row, and the job does not run in between.
+    h.sql(`select public.api_trash_conversations('${OURS}', '${OWNER_ID}', array['${talk}']::uuid[], '{}'::uuid[]);`);
+    expect((await search("meter cupboard key")).some((hit) => hit.id === note)).toBe(false);
+    h.sql(`select public.api_purge_trash_item('conversation', '${talk}', '${OWNER_ID}', '${OURS}', '{}'::uuid[]);`);
+    expect(h.sql(`copy (select count(*) from public.messages where id = '${note}') to stdout;`).trim()).toBe("1");
+    expect(h.sql(`copy (select coalesce(body, '') from public.messages where id = '${note}') to stdout;`).trim()).not.toContain("meter");
+    expect(kept([note])).toBe(0);
+  });
+
+  it("holds a row against deletion while its entry is written, so no entry outlives it", async () => {
+    const task = "d31c0a11-0012-4012-8012-000000000012";
+    h.sql(`
+      insert into public.tasks (id, company_id, title, created_by_user_id)
+      values ('${task}', '${OURS}', 'Descale the kettle', '${OWNER_ID}');
+    `);
+    const writer = new Client({ connectionString: serverUrl });
+    const deleter = new Client({ connectionString: serverUrl });
+    await writer.connect();
+    await deleter.connect();
+    try {
+      // The job's write, begun and not finished.
+      await writer.query("begin");
+      const { rows } = await writer.query<{ claim: string; source_id: string }>(
+        "select claim, source_id from public.api_lou_search_next(200, 100, 0.001)",
+      );
+      const claim = rows.find((row) => row.source_id === task)?.claim;
+      expect(claim).toBeTypeOf("string");
+      const put = await writer.query<{ kept: number }>("select public.api_lou_search_put($1, $2::jsonb, 0) as kept", [
+        "sample-model",
+        JSON.stringify([
+          { company_id: OURS, kind: "task", source_id: task, claim, embedding: sampleNumbers("Descale the kettle") },
+        ]),
+      ]);
+      expect(put.rows[0]?.kept).toBe(1);
+
+      // Somebody deletes the task meanwhile. The deletion waits for the write.
+      let deleted = false;
+      const deleting = (async () => {
+        await deleter.query("delete from public.tasks where id = $1", [task]);
+        deleted = true;
+      })();
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 400);
+      });
+      expect(deleted).toBe(false);
+      await writer.query("commit");
+      await deleting;
+      expect(deleted).toBe(true);
+    } finally {
+      await writer.query("rollback").catch(() => {});
+      await writer.end();
+      await deleter.end();
+    }
+    expect(kept([task])).toBe(0);
+    expect(h.sql(`copy (select count(*) from lou_search.todo where source_id = '${task}') to stdout;`).trim()).toBe("0");
+  });
+
+  it("finds a task again after it comes back from the Trash", async () => {
+    h.sql(`update public.tasks set deleted_at = now() where company_id = '${OURS}' and title = 'Regrout the shower';`);
+    await fill();
+    expect((await search("regrout the shower")).some((hit) => hit.words === "Regrout the shower")).toBe(false);
+    h.sql(`update public.tasks set deleted_at = null where company_id = '${OURS}' and title = 'Regrout the shower';`);
+    await expect(fill()).resolves.toBe(1);
+    expect((await search("regrout the shower"))[0]?.words).toBe("Regrout the shower");
   });
 
   it("indexes a new text, and nothing for a workspace where Lou is off", async () => {

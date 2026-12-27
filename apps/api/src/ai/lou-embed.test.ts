@@ -3,16 +3,19 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { workersAiEmbeddingPrice } from "../billing/workers-ai-prices";
 import type { Env } from "../env";
 import {
+  LOU_EMBED_ALONE_FAILURES,
   LOU_EMBED_CALL_TEXTS,
   LOU_EMBED_CALL_TOKENS,
   LOU_EMBED_DIMENSIONS,
   LOU_EMBED_MODEL,
+  LOU_EMBED_NUMBER_MOST,
   LOU_EMBED_QUESTION_CHARS,
   LOU_EMBED_TEXT_CHARS,
   louEmbedCalls,
   louEmbedCents,
   LouEmbedError,
   louEmbedTexts,
+  louEmbedWorstTextCents,
   louQuestionEmbedder,
   readLouVectors,
 } from "./lou-embed";
@@ -53,6 +56,12 @@ describe("the model and its price", () => {
 
   it("is on Cloudflare", () => {
     expect(LOU_EMBED_MODEL.startsWith("@cf/")).toBe(true);
+  });
+
+  it("knows the most one text can cost: the dearest text there is, read twice", () => {
+    const dearest = `title: none | text: ${"\u6C34".repeat(LOU_EMBED_TEXT_CHARS)}`;
+    expect(louEmbedWorstTextCents()).toBeGreaterThanOrEqual(louEmbedCents(2 * louTokensIn(dearest)));
+    expect(louEmbedWorstTextCents()).toBeLessThan(0.01);
   });
 });
 
@@ -110,8 +119,27 @@ describe("reading the model's answer", () => {
     ["not a number", { data: [numbers(), [...numbers().slice(1), Number.NaN]] }],
     ["a number as text", { data: [numbers(), [...numbers().slice(1), "0.5"]] }],
     ["an empty one", { data: [numbers(), null] }],
+    ["a number too large for the index", { data: [numbers(), [...numbers().slice(1), 70_000]] }],
+    ["a number past what a meaning has", { data: [numbers(), [...numbers().slice(1), -(LOU_EMBED_NUMBER_MOST + 0.01)]] }],
+    ["no end", { data: [numbers(), [...numbers().slice(1), Number.POSITIVE_INFINITY]] }],
+    ["two items for the same text", { data: [{ index: 0, embedding: numbers() }, { index: 0, embedding: numbers() }] }],
+    ["an item for a text that was not sent", { data: [{ index: 0, embedding: numbers() }, { index: 2, embedding: numbers() }] }],
+    ["only some items saying which text they are for", { data: [{ index: 1, embedding: numbers() }, { embedding: numbers() }] }],
+    ["a place that is not a whole number", { data: [{ index: 0, embedding: numbers() }, { index: "1", embedding: numbers() }] }],
   ])("throws away an answer with %s", (_, raw) => {
     expect(readLouVectors(raw, 2)).toBeNull();
+  });
+
+  it("puts each item with the text it says it is for", () => {
+    const one = numbers(0.1);
+    const two = numbers(0.2);
+    expect(readLouVectors({ data: [{ index: 1, embedding: two }, { index: 0, embedding: one }] }, 2)).toEqual([one, two]);
+    expect(readLouVectors({ data: [{ index: 0, embedding: one }, { index: 1, embedding: two }] }, 2)).toEqual([one, two]);
+  });
+
+  it("takes numbers up to the edge of what a meaning has", () => {
+    const edge = [...numbers().slice(2), LOU_EMBED_NUMBER_MOST, -LOU_EMBED_NUMBER_MOST];
+    expect(readLouVectors({ data: [edge] }, 1)).toEqual([edge]);
   });
 });
 
@@ -171,6 +199,31 @@ describe("reading texts for the index", () => {
     expect(read.results).toEqual(["later", "later"]);
     expect(read.stopped).toBe("failed");
     expect(read.cents).toBeGreaterThan(0);
+  });
+
+  it("stops asking a model that is down after a few texts, however many wait", async () => {
+    const { run } = model(() => {
+      throw new Error("down");
+    });
+    const texts = Array.from({ length: 200 }, (_, index) => `text ${index}`);
+    const read = await louEmbedTexts(envWith(run), texts);
+    // The first call with its 64 texts, then that many alone.
+    expect(run).toHaveBeenCalledTimes(1 + LOU_EMBED_ALONE_FAILURES);
+    expect(read.results.every((result) => result === "later")).toBe(true);
+    expect(read.stopped).toBe("failed");
+  });
+
+  it("keeps going past texts it will not take once it has taken one", async () => {
+    const { run } = model((texts) => {
+      if (texts.some((text) => text.includes("poison"))) throw new Error("the model said no");
+      return { data: texts.map(() => numbers()) };
+    });
+    const read = await louEmbedTexts(envWith(run), ["poison 1", "poison 2", "poison 3", "poison 4", "fine", "poison 5"]);
+    // Three refused with nothing read yet: it stops there, and nothing is given up on.
+    expect(read.results).toEqual(["later", "later", "later", "later", "later", "later"]);
+    const mixed = await louEmbedTexts(envWith(run), ["fine", "poison 1", "poison 2", "poison 3", "poison 4"]);
+    expect(mixed.results).toEqual([numbers(), "refused", "refused", "refused", "refused"]);
+    expect(mixed.stopped).toBeNull();
   });
 
   it("gives up on nothing when the answers cannot be read", async () => {

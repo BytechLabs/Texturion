@@ -16,6 +16,12 @@
 --   LS-9  deleting a row deletes its entry in the same transaction, and
 --         switching a workspace off drops everything kept for it
 --   LS-10 only the server may run the job's functions
+--   LS-11 an entry goes the moment its words change or are blanked, in the same
+--         transaction and even when the queue is broken
+--   LS-12 a run writes only what it still holds: not after the words changed,
+--         and not after another run took the row
+--   LS-13 a row that comes back from the Trash is read again
+--   LS-14 workspaces take turns, and the job stops at its day's ceiling
 
 \set ON_ERROR_STOP on
 
@@ -88,11 +94,24 @@ create function pg_temp.lou_axis(axis int, also int default null) returns text l
   from generate_series(1, 256) g
 $$;
 
--- What the job writes for one row.
-create function pg_temp.lou_put(company text, kind text, source text, axis int) returns integer language sql as $$
+-- What the job writes for one row: under the claim it was handed, or under the
+-- one the queue holds now when none is named.
+create function pg_temp.lou_put(company text, kind text, source text, axis int, held uuid default null)
+returns integer language sql as $$
   select public.api_lou_search_put('sample-model', jsonb_build_array(jsonb_build_object(
     'company_id', company, 'kind', kind, 'source_id', source,
-    'embedding', case when axis is null then null else pg_temp.lou_axis(axis)::jsonb end)))
+    'claim', coalesce(held, (select t.claim from lou_search.todo t
+                              where t.company_id = company::uuid and t.kind = lou_put.kind and t.source_id = source::uuid)),
+    'embedding', case when axis is null then null else pg_temp.lou_axis(axis)::jsonb end)), 0)
+$$;
+
+-- A row put in the queue and handed out, for a write that has to get as far as
+-- the row itself.
+create function pg_temp.lou_hand(company text, kind text, source text) returns uuid language sql as $$
+  insert into lou_search.todo as t (company_id, kind, source_id, claimed_at, claim)
+  values (company::uuid, kind, source::uuid, now(), gen_random_uuid())
+  on conflict (company_id, kind, source_id) do update set claimed_at = now(), claim = gen_random_uuid()
+  returning t.claim
 $$;
 
 -- For the rest of this file only, and rolled back with it.
@@ -119,7 +138,8 @@ begin
   end if;
   if has_table_privilege('lou_reader', 'lou_search.entries', 'INSERT, UPDATE, DELETE, TRUNCATE')
      or has_any_column_privilege('lou_reader', 'lou_search.todo', 'SELECT, INSERT, UPDATE')
-     or has_any_column_privilege('lou_reader', 'lou_search.workspaces', 'SELECT, INSERT, UPDATE') then
+     or has_any_column_privilege('lou_reader', 'lou_search.workspaces', 'SELECT, INSERT, UPDATE')
+     or has_any_column_privilege('lou_reader', 'lou_search.spend', 'SELECT, INSERT, UPDATE') then
     raise exception 'LS-1: lou_reader can do more in lou_search than read entries';
   end if;
 
@@ -226,16 +246,20 @@ declare
   contact_words text;
   long_id uuid;
 begin
-  select kind into first_kind from public.api_lou_search_next(1);
+  select kind into first_kind from public.api_lou_search_next(1, 100, 0.001);
   if first_kind is distinct from 'task_comment' then
     raise exception 'LS-4: the first row handed out was a %, not the new comment', first_kind;
   end if;
 
-  create temp table lou_handed on commit drop as select * from public.api_lou_search_next(200);
+  create temp table lou_handed on commit drop as select * from public.api_lou_search_next(200, 100, 0.001);
   select count(*) into handed from lou_handed;
-  select count(*) into again from public.api_lou_search_next(200);
+  select count(*) into again from public.api_lou_search_next(200, 100, 0.001);
   if handed is distinct from 7 or again is distinct from 0 then
     raise exception 'LS-4: % rows were handed out and then % again, not 7 and 0', handed, again;
+  end if;
+  if (select count(distinct claim) from lou_handed) is distinct from 1
+     or exists (select 1 from lou_handed where claim is null) then
+    raise exception 'LS-4: the rows of one run were not handed out under one claim';
   end if;
 
   select words into short_words from lou_handed where source_id = '20000000-0000-4000-8000-000000000033';
@@ -296,19 +320,39 @@ begin
     raise exception 'LS-5: a row with nothing to say was kept or is still waiting';
   end if;
 
-  -- Not for a row that is not there, one in the Trash, or one of another workspace.
-  kept := pg_temp.lou_put('20000000-0000-4000-8000-0000000000a1', 'message', '20000000-0000-4000-8000-0000000000ff', 6)
-        + pg_temp.lou_put('20000000-0000-4000-8000-0000000000a1', 'task', '20000000-0000-4000-8000-000000000073', 6)
-        + pg_temp.lou_put('20000000-0000-4000-8000-0000000000b1', 'task', '20000000-0000-4000-8000-000000000071', 6);
-  if kept is distinct from 0 then
+  -- Not for a row that is not there, one in the Trash, or one of another workspace,
+  -- even when the queue says the run holds it.
+  kept := pg_temp.lou_put('20000000-0000-4000-8000-0000000000a1', 'message', '20000000-0000-4000-8000-0000000000ff', 6,
+            pg_temp.lou_hand('20000000-0000-4000-8000-0000000000a1', 'message', '20000000-0000-4000-8000-0000000000ff'))
+        + pg_temp.lou_put('20000000-0000-4000-8000-0000000000a1', 'task', '20000000-0000-4000-8000-000000000073', 6,
+            pg_temp.lou_hand('20000000-0000-4000-8000-0000000000a1', 'task', '20000000-0000-4000-8000-000000000073'))
+        + pg_temp.lou_put('20000000-0000-4000-8000-0000000000b1', 'task', '20000000-0000-4000-8000-000000000071', 6,
+            pg_temp.lou_hand('20000000-0000-4000-8000-0000000000b1', 'task', '20000000-0000-4000-8000-000000000071'));
+  if kept is distinct from 0 or (select count(*) from lou_search.entries) is distinct from 5 then
     raise exception 'LS-5: an entry was kept for a row that is gone, in the Trash or somebody else''s';
+  end if;
+  -- Not for a workspace where Lou is off, though the row is its own and has words.
+  kept := pg_temp.lou_put('20000000-0000-4000-8000-0000000000b1', 'contact', '20000000-0000-4000-8000-0000000000d9', 6,
+            pg_temp.lou_hand('20000000-0000-4000-8000-0000000000b1', 'contact', '20000000-0000-4000-8000-0000000000d9'));
+  if kept is distinct from 0 or exists (select 1 from lou_search.entries where company_id = '20000000-0000-4000-8000-0000000000b1') then
+    raise exception 'LS-5: an entry was kept for a workspace where Lou is off';
+  end if;
+  delete from lou_search.todo where source_id in (
+    '20000000-0000-4000-8000-0000000000ff', '20000000-0000-4000-8000-000000000073')
+    or company_id = '20000000-0000-4000-8000-0000000000b1';
+
+  -- Not for a row the run was never handed.
+  update lou_search.todo set claim = null, claimed_at = null where source_id = '20000000-0000-4000-8000-0000000000d2';
+  kept := pg_temp.lou_put('20000000-0000-4000-8000-0000000000a1', 'contact', '20000000-0000-4000-8000-0000000000d1', 4, gen_random_uuid());
+  if kept is distinct from 0 then
+    raise exception 'LS-5: a run wrote a row under a claim it made up';
   end if;
 
   -- 256 numbers, no fewer.
   begin
     perform public.api_lou_search_put('sample-model', jsonb_build_array(jsonb_build_object(
       'company_id', '20000000-0000-4000-8000-0000000000a1', 'kind', 'task',
-      'source_id', '20000000-0000-4000-8000-000000000071', 'embedding', '[1,0,0]'::jsonb)));
+      'source_id', '20000000-0000-4000-8000-000000000071', 'embedding', '[1,0,0]'::jsonb)), 0);
   exception when others then
     refused := true;
   end;
@@ -316,14 +360,6 @@ begin
     raise exception 'LS-5: an entry of three numbers was taken';
   end if;
 
-  -- A row whose words change while the job has it stays in the queue.
-  update public.tasks set title = 'Fix the tap again' where id = '20000000-0000-4000-8000-000000000071';
-  perform * from public.api_lou_search_next(200);
-  update public.tasks set title = 'Fix the tap a third time' where id = '20000000-0000-4000-8000-000000000071';
-  perform pg_temp.lou_put('20000000-0000-4000-8000-0000000000a1', 'task', '20000000-0000-4000-8000-000000000071', 3);
-  if not exists (select 1 from lou_search.todo where source_id = '20000000-0000-4000-8000-000000000071') then
-    raise exception 'LS-5: a row that changed while it was being read is not read again';
-  end if;
 end $$;
 
 -- ===========================================================================
@@ -356,7 +392,8 @@ begin
   end if;
 
   perform public.api_lou_search_start('20000000-0000-4000-8000-0000000000b1');
-  n := pg_temp.lou_put('20000000-0000-4000-8000-0000000000b1', 'contact', '20000000-0000-4000-8000-0000000000d9', 1);
+  n := pg_temp.lou_put('20000000-0000-4000-8000-0000000000b1', 'contact', '20000000-0000-4000-8000-0000000000d9', 1,
+         pg_temp.lou_hand('20000000-0000-4000-8000-0000000000b1', 'contact', '20000000-0000-4000-8000-0000000000d9'));
   if n is distinct from 1 then
     raise exception 'LS-6: the other workspace''s entry was not kept';
   end if;
@@ -408,8 +445,8 @@ begin
     raise exception 'LS-7: with a number hidden the role read entries %', seen;
   end if;
 
-  -- The Trash: a task, then the conversation a note hangs off. The entries stay
-  -- where they are and are not read.
+  -- The Trash: a task, then the conversation a note hangs off. The task's entry
+  -- goes with it. The notes' entries stay where they are and are not read.
   update public.tasks set deleted_at = now() where id = '20000000-0000-4000-8000-000000000071';
   update public.conversations set deleted_at = now() where id = '20000000-0000-4000-8000-0000000000e1';
   perform set_config('lou.pass', pg_temp.lou_pass_for('20000000-0000-4000-8000-0000000000a1'), true);
@@ -419,11 +456,17 @@ begin
   if seen is distinct from '32 d1' then
     raise exception 'LS-7: with a task and a conversation in the Trash the role read entries %', seen;
   end if;
-  if (select count(*) from lou_search.entries where company_id = '20000000-0000-4000-8000-0000000000a1') is distinct from 5 then
-    raise exception 'LS-7: an entry was dropped when its row went to the Trash, so bringing the row back would not find it';
+  if (select string_agg(right(source_id::text, 2), ' ' order by source_id::text) from lou_search.entries
+       where company_id = '20000000-0000-4000-8000-0000000000a1') is distinct from '31 32 51 d1' then
+    raise exception 'LS-7: the Trash did not take the task''s entry and leave the others';
   end if;
   update public.tasks set deleted_at = null where id = '20000000-0000-4000-8000-000000000071';
   update public.conversations set deleted_at = null where id = '20000000-0000-4000-8000-0000000000e1';
+  -- Back from the Trash, the task waits to be read again (LS-13). Read it.
+  if pg_temp.lou_put('20000000-0000-4000-8000-0000000000a1', 'task', '20000000-0000-4000-8000-000000000071', 3,
+       pg_temp.lou_hand('20000000-0000-4000-8000-0000000000a1', 'task', '20000000-0000-4000-8000-000000000071')) is distinct from 1 then
+    raise exception 'LS-7: a task back from the Trash could not be given its entry again';
+  end if;
 end $$;
 
 -- ===========================================================================
@@ -450,20 +493,232 @@ begin
 end $$;
 
 -- ===========================================================================
+-- LS-11. An entry goes the moment its words change or are blanked.
+-- ===========================================================================
+do $$
+declare
+  v_call uuid := '20000000-0000-4000-8000-000000000091';
+begin
+  -- The app deletes for ever by emptying a row and keeping it. A voicemail, here.
+  insert into public.calls (id, company_id, call_session_id, phone_number_id, voicemail_transcript)
+  values (v_call, '20000000-0000-4000-8000-0000000000a1', 'lou-search-vm-1',
+          '20000000-0000-4000-8000-0000000000f1', null);
+  update public.calls set voicemail_transcript = 'please call me back about the estimate' where id = v_call;
+  perform * from public.api_lou_search_next(200, 100, 0.001);
+  if pg_temp.lou_put('20000000-0000-4000-8000-0000000000a1', 'call', v_call::text, 9) is distinct from 1 then
+    raise exception 'LS-11: the voicemail got no entry to begin with';
+  end if;
+
+  -- The queue is broken from here: nothing can be put in it.
+  alter table lou_search.todo add constraint lou_test_broken check (kind = 'nothing') not valid;
+
+  update public.calls set voicemail_transcript = null where id = v_call;
+  if exists (select 1 from lou_search.entries where source_id = v_call) then
+    raise exception 'LS-11: an emptied voicemail kept its entry';
+  end if;
+  update public.messages set body = '' where id = '20000000-0000-4000-8000-000000000031';
+  if exists (select 1 from lou_search.entries where source_id = '20000000-0000-4000-8000-000000000031') then
+    raise exception 'LS-11: an emptied text kept its entry';
+  end if;
+  update public.contacts set name = null, notes = null where id = '20000000-0000-4000-8000-0000000000d1';
+  if exists (select 1 from lou_search.entries where source_id = '20000000-0000-4000-8000-0000000000d1') then
+    raise exception 'LS-11: an emptied customer kept their entry';
+  end if;
+  update public.task_comments set body = 'Needs a new washer and a seat' where id = '20000000-0000-4000-8000-000000000051';
+  if exists (select 1 from lou_search.entries where source_id = '20000000-0000-4000-8000-000000000051') then
+    raise exception 'LS-11: a comment that says something else kept the entry for what it said';
+  end if;
+  update public.tasks set deleted_at = now() where id = '20000000-0000-4000-8000-000000000071';
+  if exists (select 1 from lou_search.entries where source_id = '20000000-0000-4000-8000-000000000071') then
+    raise exception 'LS-11: a task in the Trash kept its entry';
+  end if;
+  -- And the rows themselves were saved, broken queue or not.
+  if (select body from public.messages where id = '20000000-0000-4000-8000-000000000031') is distinct from ''
+     or (select deleted_at from public.tasks where id = '20000000-0000-4000-8000-000000000071') is null then
+    raise exception 'LS-11: a broken queue stopped a row from being saved';
+  end if;
+  -- The closed line's note was not touched and keeps its entry.
+  if not exists (select 1 from lou_search.entries where source_id = '20000000-0000-4000-8000-000000000032') then
+    raise exception 'LS-11: a row that did not change lost its entry';
+  end if;
+
+  alter table lou_search.todo drop constraint lou_test_broken;
+end $$;
+
+-- ===========================================================================
+-- LS-12. A run writes only what it still holds.
+-- LS-13. A row that comes back from the Trash is read again.
+-- ===========================================================================
+do $$
+declare
+  v_task uuid := '20000000-0000-4000-8000-000000000071';
+  v_first uuid;
+  v_second uuid;
+  kept integer;
+begin
+  -- LS-13: out of the Trash, and waiting to be read.
+  delete from lou_search.todo where source_id = v_task;
+  update public.tasks set deleted_at = null, title = 'Gate code is 4411' where id = v_task;
+  if not exists (select 1 from lou_search.todo where source_id = v_task and claim is null) then
+    raise exception 'LS-13: a task that came back from the Trash is not read again';
+  end if;
+
+  -- LS-12: the first run takes it. Then its words change, and a second run takes it.
+  select claim into v_first from public.api_lou_search_next(200, 100, 0.001) where source_id = v_task;
+  update public.tasks set title = 'No code here' where id = v_task;
+  if (select claim from lou_search.todo where source_id = v_task) is not null then
+    raise exception 'LS-12: a row whose words changed is still held by the run that read the old ones';
+  end if;
+  -- The first run comes back before anybody else has taken the row.
+  kept := pg_temp.lou_put('20000000-0000-4000-8000-0000000000a1', 'task', v_task::text, 6, v_first);
+  if kept is distinct from 0 or exists (select 1 from lou_search.entries where source_id = v_task)
+     or not exists (select 1 from lou_search.todo where source_id = v_task) then
+    raise exception 'LS-12: a run wrote old words, or took the row out of the queue';
+  end if;
+
+  select claim into v_second from public.api_lou_search_next(200, 100, 0.001) where source_id = v_task;
+  if v_second is null or v_second is not distinct from v_first then
+    raise exception 'LS-12: the second run was not handed the row under a claim of its own';
+  end if;
+  -- The first run comes back while the second holds it.
+  kept := pg_temp.lou_put('20000000-0000-4000-8000-0000000000a1', 'task', v_task::text, 6, v_first);
+  if kept is distinct from 0 or (select claim from lou_search.todo where source_id = v_task) is distinct from v_second then
+    raise exception 'LS-12: a run wrote a row another run holds';
+  end if;
+  kept := pg_temp.lou_put('20000000-0000-4000-8000-0000000000a1', 'task', v_task::text, 7, v_second);
+  if kept is distinct from 1 or exists (select 1 from lou_search.todo where source_id = v_task) then
+    raise exception 'LS-12: the run that holds the row could not write it';
+  end if;
+  -- And the first run once more, after the second is done: the newer entry stays.
+  kept := pg_temp.lou_put('20000000-0000-4000-8000-0000000000a1', 'task', v_task::text, 6, v_first);
+  if kept is distinct from 0
+     or (select embedding::text from lou_search.entries where source_id = v_task) is distinct from pg_temp.lou_axis(7)::lou_search.halfvec(256)::text then
+    raise exception 'LS-12: a slow run put old words back over new ones';
+  end if;
+  -- A run that names no words for a row it does not hold removes nothing.
+  kept := pg_temp.lou_put('20000000-0000-4000-8000-0000000000a1', 'task', v_task::text, null, v_first);
+  if not exists (select 1 from lou_search.entries where source_id = v_task) then
+    raise exception 'LS-12: a run removed the entry of a row it does not hold';
+  end if;
+end $$;
+
+-- ===========================================================================
+-- LS-14. Workspaces take turns, and the job stops at its day's ceiling.
+-- ===========================================================================
+do $$
+declare
+  v_today date := (now() at time zone 'utc')::date;
+  n integer;
+  v_a integer;
+  v_b integer;
+  v_spent numeric;
+begin
+  delete from lou_search.todo;
+  delete from lou_search.spend;
+  perform public.api_lou_search_start('20000000-0000-4000-8000-0000000000b1');
+  delete from lou_search.todo;
+  insert into public.tasks (company_id, title, created_by_user_id)
+  select '20000000-0000-4000-8000-0000000000a1', 'Plumbing task ' || g, '20000000-0000-4000-8000-000000000001'
+    from generate_series(1, 6) g;
+  insert into public.tasks (company_id, title, created_by_user_id)
+  select '20000000-0000-4000-8000-0000000000b1', 'Roofing task ' || g, '20000000-0000-4000-8000-000000000001'
+    from generate_series(1, 2) g;
+
+  -- Six wait for one workspace and two for the other. Four are handed out: two each.
+  select count(*) filter (where company_id = '20000000-0000-4000-8000-0000000000a1'),
+         count(*) filter (where company_id = '20000000-0000-4000-8000-0000000000b1')
+    into v_a, v_b
+    from public.api_lou_search_next(4, 100, 0.5);
+  if v_a is distinct from 2 or v_b is distinct from 2 then
+    raise exception 'LS-14: % and % rows were handed out, not two for each workspace', v_a, v_b;
+  end if;
+  -- Paid for before they are read.
+  select cents into v_spent from lou_search.spend where day = v_today;
+  if v_spent is distinct from 2::numeric then
+    raise exception 'LS-14: four rows at half a cent were counted as %', v_spent;
+  end if;
+
+  -- Room for one more row and no more.
+  select count(*) into n from public.api_lou_search_next(200, 2.7, 0.5);
+  if n is distinct from 1 then
+    raise exception 'LS-14: % rows were handed out with room for one', n;
+  end if;
+  select count(*) into n from public.api_lou_search_next(200, 2.7, 0.5);
+  if n is distinct from 0 or (select cents from lou_search.spend where day = v_today) is distinct from 2.5::numeric then
+    raise exception 'LS-14: the job went past its ceiling';
+  end if;
+
+  -- A ceiling or a price that is not an amount above zero hands out nothing.
+  select (select count(*) from public.api_lou_search_next(200, 0, 0.5))
+       + (select count(*) from public.api_lou_search_next(200, -1, 0.5))
+       + (select count(*) from public.api_lou_search_next(200, null, 0.5))
+       + (select count(*) from public.api_lou_search_next(200, 'NaN', 0.5))
+       + (select count(*) from public.api_lou_search_next(200, 'Infinity', 0.5))
+       + (select count(*) from public.api_lou_search_next(200, 100, 0))
+       + (select count(*) from public.api_lou_search_next(200, 100, -0.5))
+       + (select count(*) from public.api_lou_search_next(200, 100, null))
+       + (select count(*) from public.api_lou_search_next(200, 100, 'NaN'))
+       + (select count(*) from public.api_lou_search_next(0, 100, 0.5))
+       + (select count(*) from public.api_lou_search_next(-3, 100, 0.5))
+       + (select count(*) from public.api_lou_search_next(null, 100, 0.5))
+    into n;
+  if n is distinct from 0 or (select cents from lou_search.spend where day = v_today) is distinct from 2.5::numeric then
+    raise exception 'LS-14: rows were handed out without a ceiling, a price or a number of rows';
+  end if;
+  -- A price so small that the day would hold more rows than can be counted still hands out 200 at most.
+  select count(*) into n from public.api_lou_search_next(200, 999999, 0.000000001);
+  if n is distinct from 3 then
+    raise exception 'LS-14: % rows were handed out, not the three still waiting', n;
+  end if;
+
+  -- What was not used comes back, and today never goes under zero.
+  perform public.api_lou_search_put('sample-model', '[]'::jsonb, 2);
+  if (select cents from lou_search.spend where day = v_today) is distinct from 0.500000003::numeric then
+    raise exception 'LS-14: what a run did not use was not put back';
+  end if;
+  perform public.api_lou_search_put('sample-model', '[]'::jsonb, 50);
+  if (select cents from lou_search.spend where day = v_today) is distinct from 0::numeric then
+    raise exception 'LS-14: the day went under zero';
+  end if;
+  perform public.api_lou_search_put('sample-model', '[]'::jsonb, 'NaN');
+  perform public.api_lou_search_put('sample-model', '[]'::jsonb, -5);
+  perform public.api_lou_search_put('sample-model', null, null);
+  if (select cents from lou_search.spend where day = v_today) is distinct from 0::numeric then
+    raise exception 'LS-14: an amount that is not one changed the count';
+  end if;
+
+  -- Leave the other workspace as LS-9 expects it: with the one entry it had.
+  delete from lou_search.todo where company_id = '20000000-0000-4000-8000-0000000000b1';
+end $$;
+
+-- ===========================================================================
 -- LS-9. An entry never outlives its row.
 -- ===========================================================================
 do $$
 begin
-  update public.task_comments set body = 'Needs a new washer and a seat' where id = '20000000-0000-4000-8000-000000000051';
-  delete from public.task_comments where id = '20000000-0000-4000-8000-000000000051';
-  if exists (select 1 from lou_search.entries where source_id = '20000000-0000-4000-8000-000000000051')
-     or exists (select 1 from lou_search.todo where source_id = '20000000-0000-4000-8000-000000000051') then
-    raise exception 'LS-9: a deleted comment left its entry or its place in the queue';
+  -- A task that has an entry and is waiting again, deleted outright.
+  update public.tasks set description = 'Changed again' where id = '20000000-0000-4000-8000-000000000071';
+  perform pg_temp.lou_put('20000000-0000-4000-8000-0000000000a1', 'task', '20000000-0000-4000-8000-000000000071', 7,
+            pg_temp.lou_hand('20000000-0000-4000-8000-0000000000a1', 'task', '20000000-0000-4000-8000-000000000071'));
+  update public.tasks set priority = priority where id = '20000000-0000-4000-8000-000000000071';
+  insert into lou_search.todo (company_id, kind, source_id)
+  values ('20000000-0000-4000-8000-0000000000a1', 'task', '20000000-0000-4000-8000-000000000071');
+  if not exists (select 1 from lou_search.entries where source_id = '20000000-0000-4000-8000-000000000071') then
+    raise exception 'LS-9: the task has no entry to lose';
+  end if;
+  delete from public.task_comments where task_id = '20000000-0000-4000-8000-000000000071';
+  delete from public.tasks where id = '20000000-0000-4000-8000-000000000071';
+  if exists (select 1 from lou_search.entries where source_id = '20000000-0000-4000-8000-000000000071')
+     or exists (select 1 from lou_search.todo where source_id = '20000000-0000-4000-8000-000000000071') then
+    raise exception 'LS-9: a deleted task left its entry or its place in the queue';
   end if;
 
   -- Every note of a conversation at once, as when it is emptied from the Trash.
-  delete from public.messages where conversation_id = '20000000-0000-4000-8000-0000000000e1';
-  if exists (select 1 from lou_search.entries where source_id = '20000000-0000-4000-8000-000000000031') then
+  if not exists (select 1 from lou_search.entries where source_id = '20000000-0000-4000-8000-000000000032') then
+    raise exception 'LS-9: the closed line''s note has no entry to lose';
+  end if;
+  delete from public.messages where conversation_id = '20000000-0000-4000-8000-0000000000e2';
+  if exists (select 1 from lou_search.entries where source_id = '20000000-0000-4000-8000-000000000032') then
     raise exception 'LS-9: a note deleted with its conversation left its entry';
   end if;
 
@@ -490,7 +745,7 @@ declare
 begin
   foreach f in array array[
     'public.api_lou_search_start(uuid)', 'public.api_lou_search_stop(uuid)',
-    'public.api_lou_search_next(integer)', 'public.api_lou_search_put(text, jsonb)'
+    'public.api_lou_search_next(integer, numeric, numeric)', 'public.api_lou_search_put(text, jsonb, numeric)'
   ] loop
     foreach r in array array['lou_reader', 'anon', 'authenticated', 'authenticator'] loop
       if exists (select 1 from pg_roles where rolname = r) and has_function_privilege(r, f, 'EXECUTE') then

@@ -2,14 +2,20 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { getDb } from "../db";
 import type { Env } from "../env";
-import { LOU_EMBED_DIMENSIONS, LOU_EMBED_MODEL } from "./lou-embed";
+import { LOU_EMBED_DIMENSIONS, LOU_EMBED_MODEL, louEmbedWorstTextCents } from "./lou-embed";
 import type { LouEmbedded, LouEmbedRun } from "./lou-embed";
-import { LOU_INDEX_MS, LOU_INDEX_ROWS, louIndexOnce } from "./lou-index";
+import { LOU_INDEX_DAY_CENTS, LOU_INDEX_MS, LOU_INDEX_ROWS, louIndexOnce } from "./lou-index";
 
 const ENV = {} as unknown as Env;
 const COMPANY = "10000000-0000-4000-8000-0000000000a1";
 const id = (n: number) => `20000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const NUMBERS = Array.from({ length: LOU_EMBED_DIMENSIONS }, () => 0.25);
+/** What the run that took the rows holds them by. */
+const CLAIM = "30000000-0000-4000-8000-000000000001";
+const ROW_CENTS = louEmbedWorstTextCents();
+const NEXT = { p_limit: LOU_INDEX_ROWS, p_day_limit: LOU_INDEX_DAY_CENTS, p_row_cents: ROW_CENTS };
+/** What comes back to the count when `rows` were paid for and the stand-in model's 0.00001 was spent. */
+const unspent = (rows: number) => rows * ROW_CENTS - 0.00001;
 
 interface Call {
   readonly name: string;
@@ -43,7 +49,15 @@ const row = (n: number, words: string | null, kind = "message") => ({
   company_id: COMPANY,
   kind,
   source_id: id(n),
+  claim: CLAIM,
   words,
+});
+const back = (n: number, embedding: number[] | null, kind = "message") => ({
+  company_id: COMPANY,
+  kind,
+  source_id: id(n),
+  claim: CLAIM,
+  embedding,
 });
 
 describe("one run of the index job", () => {
@@ -53,15 +67,13 @@ describe("one run of the index job", () => {
     const run = await louIndexOnce(ENV, db, { embed });
     expect(given).toEqual([{ texts: ["The tap drips.", "Quote the bathroom"], totalMs: LOU_INDEX_MS }]);
     expect(calls).toEqual([
-      { name: "api_lou_search_next", args: { p_limit: LOU_INDEX_ROWS } },
+      { name: "api_lou_search_next", args: NEXT },
       {
         name: "api_lou_search_put",
         args: {
           p_model: LOU_EMBED_MODEL,
-          p_rows: [
-            { company_id: COMPANY, kind: "message", source_id: id(1), embedding: NUMBERS },
-            { company_id: COMPANY, kind: "task", source_id: id(2), embedding: NUMBERS },
-          ],
+          p_rows: [back(1, NUMBERS), back(2, NUMBERS, "task")],
+          p_unspent_cents: unspent(2),
         },
       },
     ]);
@@ -73,11 +85,7 @@ describe("one run of the index job", () => {
     const { embed, given } = embedder();
     const run = await louIndexOnce(ENV, db, { embed });
     expect(given[0]?.texts).toEqual(["Call back."]);
-    expect(calls[1]?.args.p_rows).toEqual([
-      { company_id: COMPANY, kind: "message", source_id: id(1), embedding: null },
-      { company_id: COMPANY, kind: "message", source_id: id(2), embedding: null },
-      { company_id: COMPANY, kind: "message", source_id: id(3), embedding: NUMBERS },
-    ]);
+    expect(calls[1]?.args.p_rows).toEqual([back(1, null), back(2, null), back(3, NUMBERS)]);
     expect(run).toMatchObject({ taken: 3, kept: 1, cleared: 2, waiting: 0 });
   });
 
@@ -85,19 +93,62 @@ describe("one run of the index job", () => {
     const { db, calls } = database([row(1, "one"), row(2, "poison"), row(3, "three")], 1);
     const { embed } = embedder({ poison: "refused", three: "later" }, "out_of_time");
     const run = await louIndexOnce(ENV, db, { embed });
-    expect(calls[1]?.args.p_rows).toEqual([
-      { company_id: COMPANY, kind: "message", source_id: id(1), embedding: NUMBERS },
-      { company_id: COMPANY, kind: "message", source_id: id(2), embedding: null },
-    ]);
+    expect(calls[1]?.args.p_rows).toEqual([back(1, NUMBERS), back(2, null)]);
     expect(run).toMatchObject({ taken: 3, kept: 1, cleared: 1, waiting: 1, problem: "out_of_time" });
   });
 
-  it("writes nothing when the model read nothing", async () => {
+  it("writes no row when the model read nothing, and hands back what was paid for them", async () => {
     const { db, calls } = database([row(1, "one"), row(2, "two")]);
     const { embed } = embedder({ one: "later", two: "later" }, "failed");
     const run = await louIndexOnce(ENV, db, { embed });
-    expect(calls.map((call) => call.name)).toEqual(["api_lou_search_next"]);
+    expect(calls[1]).toEqual({
+      name: "api_lou_search_put",
+      args: { p_model: LOU_EMBED_MODEL, p_rows: [], p_unspent_cents: unspent(2) },
+    });
     expect(run).toMatchObject({ taken: 2, kept: 0, cleared: 0, waiting: 2, problem: "failed" });
+  });
+
+  it("hands back each row under the claim it was handed out by", async () => {
+    const other = "30000000-0000-4000-8000-000000000002";
+    const { db, calls } = database([row(1, "one"), { ...row(2, "two"), claim: other }], 2);
+    await louIndexOnce(ENV, db, { embed: embedder().embed });
+    expect(calls[1]?.args.p_rows).toEqual([back(1, NUMBERS), { ...back(2, NUMBERS), claim: other }]);
+  });
+
+  it("never asks for back more than was paid, and nothing below zero", async () => {
+    const { db, calls } = database([row(1, "one")], 1);
+    const dear = vi.fn(async (_env: Env, texts: readonly string[]) => ({
+      results: texts.map(() => NUMBERS),
+      tokens: 9_000_000,
+      cents: 500,
+      stopped: null,
+    }));
+    await louIndexOnce(ENV, db, { embed: dear });
+    expect(calls[1]?.args.p_unspent_cents).toBe(0);
+  });
+
+  it("pays for every row the database handed out, also one it cannot make sense of", async () => {
+    const { db, calls } = database([row(1, "one"), { ...row(2, "two"), claim: "mine" }], 1);
+    await louIndexOnce(ENV, db, { embed: embedder().embed });
+    expect(calls[1]?.args.p_rows).toEqual([back(1, NUMBERS)]);
+    expect(calls[1]?.args.p_unspent_cents).toBeCloseTo(unspent(2), 12);
+  });
+
+  it("names the day's ceiling and the most a row can cost, and lets the ceiling only be lowered", async () => {
+    const lowered = database([]);
+    await louIndexOnce(ENV, lowered.db, { dayCents: 5, embed: embedder().embed });
+    expect(lowered.calls[0]?.args).toEqual({ ...NEXT, p_day_limit: 5 });
+    const raised = database([]);
+    await louIndexOnce(ENV, raised.db, { dayCents: 5000, embed: embedder().embed });
+    expect(raised.calls[0]?.args).toEqual(NEXT);
+    expect(ROW_CENTS).toBeGreaterThan(0);
+  });
+
+  it.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY])("takes nothing when the day's ceiling is %s", async (dayCents) => {
+    const { db, calls } = database([row(1, "one")]);
+    const run = await louIndexOnce(ENV, db, { dayCents, embed: embedder().embed });
+    expect(run.taken).toBe(0);
+    expect(calls).toHaveLength(0);
   });
 
   it("counts what the database kept, not what it was handed", async () => {
@@ -146,9 +197,10 @@ describe("one run of the index job", () => {
     const { db, calls } = database(
       [
         row(1, "one"),
-        { company_id: "not an id", kind: "message", source_id: id(2), words: "two" },
-        { company_id: COMPANY, kind: "invoice", source_id: id(3), words: "three" },
-        { company_id: COMPANY, kind: "message", source_id: "3; drop table tasks", words: "four" },
+        { company_id: "not an id", kind: "message", source_id: id(2), claim: CLAIM, words: "two" },
+        { company_id: COMPANY, kind: "invoice", source_id: id(3), claim: CLAIM, words: "three" },
+        { company_id: COMPANY, kind: "message", source_id: "3; drop table tasks", claim: CLAIM, words: "four" },
+        { company_id: COMPANY, kind: "message", source_id: id(5), words: "five" },
         null,
       ],
       1,
@@ -163,10 +215,10 @@ describe("one run of the index job", () => {
   it("asks for no more rows than the database allows", async () => {
     const { db, calls } = database([]);
     await louIndexOnce(ENV, db, { rows: 5000, embed: embedder().embed });
-    expect(calls[0]?.args).toEqual({ p_limit: LOU_INDEX_ROWS });
+    expect(calls[0]?.args).toEqual(NEXT);
     const few = database([]);
     await louIndexOnce(ENV, few.db, { rows: 7, embed: embedder().embed });
-    expect(few.calls[0]?.args).toEqual({ p_limit: 7 });
+    expect(few.calls[0]?.args).toEqual({ ...NEXT, p_limit: 7 });
   });
 
   it.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY])("takes nothing when told to take %s rows", async (rows) => {

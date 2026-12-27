@@ -13,7 +13,7 @@
  */
 import type { getDb } from "../db";
 import type { Env } from "../env";
-import { LOU_EMBED_MODEL, louEmbedTexts } from "./lou-embed";
+import { LOU_EMBED_MODEL, louEmbedTexts, louEmbedWorstTextCents } from "./lou-embed";
 import type { LouEmbedRun } from "./lou-embed";
 
 type Db = ReturnType<typeof getDb>;
@@ -24,6 +24,13 @@ export const LOU_INDEX_ROWS = 200;
 /** One run's time for reading words into numbers. */
 export const LOU_INDEX_MS = 20_000;
 
+/**
+ * The most the job may spend in a day, for every workspace together, in cents.
+ * The database keeps the count and hands out no row past it. A usual text costs
+ * about a hundred-thousandth of a cent to read, so this is room for millions.
+ */
+export const LOU_INDEX_DAY_CENTS = 100;
+
 const KINDS = new Set(["message", "task", "contact", "call", "task_comment"]);
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -31,6 +38,8 @@ interface Waiting {
   readonly company_id: string;
   readonly kind: string;
   readonly source_id: string;
+  /** What this run holds the row by. The database writes nothing for a claim that no longer stands. */
+  readonly claim: string;
   readonly words: string | null;
 }
 
@@ -39,8 +48,9 @@ function waiting(raw: unknown): Waiting | null {
   if (typeof row?.company_id !== "string" || !ID.test(row.company_id)) return null;
   if (typeof row.source_id !== "string" || !ID.test(row.source_id)) return null;
   if (typeof row.kind !== "string" || !KINDS.has(row.kind)) return null;
+  if (typeof row.claim !== "string" || !ID.test(row.claim)) return null;
   const words = typeof row.words === "string" && row.words.trim().length > 0 ? row.words : null;
-  return { company_id: row.company_id, kind: row.kind, source_id: row.source_id, words };
+  return { company_id: row.company_id, kind: row.kind, source_id: row.source_id, claim: row.claim, words };
 }
 
 export interface LouIndexRun {
@@ -61,8 +71,16 @@ export interface LouIndexRun {
 export interface LouIndexOptions {
   readonly rows?: number;
   readonly totalMs?: number;
+  /** The day's ceiling in cents. It can only be lowered from {@link LOU_INDEX_DAY_CENTS}. */
+  readonly dayCents?: number;
   /** Tests swap the model out here. */
   readonly embed?: typeof louEmbedTexts;
+}
+
+/** Not given: the ceiling. Given: it can only lower it, and not an amount above zero is nothing. */
+function dayCeiling(given: number | undefined): number {
+  if (given === undefined) return LOU_INDEX_DAY_CENTS;
+  return Number.isFinite(given) && given > 0 ? Math.min(given, LOU_INDEX_DAY_CENTS) : 0;
 }
 
 const NOTHING: LouIndexRun = { taken: 0, kept: 0, cleared: 0, waiting: 0, tokens: 0, cents: 0, problem: null };
@@ -71,10 +89,20 @@ const NOTHING: LouIndexRun = { taken: 0, kept: 0, cleared: 0, waiting: 0, tokens
 export async function louIndexOnce(env: Env, db: Db, options: LouIndexOptions = {}): Promise<LouIndexRun> {
   const rows = options.rows === undefined ? LOU_INDEX_ROWS : Math.trunc(options.rows);
   if (!Number.isFinite(rows) || rows <= 0) return NOTHING;
-  const next = await db.rpc("api_lou_search_next", { p_limit: Math.min(rows, LOU_INDEX_ROWS) });
+  const dayCents = dayCeiling(options.dayCents);
+  if (dayCents <= 0) return NOTHING;
+  // The database counts this much for every row it hands out, before anything is read.
+  const rowCents = louEmbedWorstTextCents();
+  const next = await db.rpc("api_lou_search_next", {
+    p_limit: Math.min(rows, LOU_INDEX_ROWS),
+    p_day_limit: dayCents,
+    p_row_cents: rowCents,
+  });
   if (next.error) return { ...NOTHING, problem: "database" };
-  const taken = (Array.isArray(next.data) ? next.data : []).map((row) => waiting(row)).filter((row) => row !== null);
-  if (taken.length === 0) return NOTHING;
+  const handed = Array.isArray(next.data) ? next.data : [];
+  if (handed.length === 0) return NOTHING;
+  const paid = handed.length * rowCents;
+  const taken = handed.map((row) => waiting(row)).filter((row) => row !== null);
 
   const worded = taken.filter((row) => row.words !== null);
   const read = await (options.embed ?? louEmbedTexts)(
@@ -83,9 +111,11 @@ export async function louIndexOnce(env: Env, db: Db, options: LouIndexOptions = 
     { totalMs: options.totalMs ?? LOU_INDEX_MS },
   );
 
-  const put: { company_id: string; kind: string; source_id: string; embedding: readonly number[] | null }[] = [];
+  const put: { company_id: string; kind: string; source_id: string; claim: string; embedding: readonly number[] | null }[] = [];
+  const handBack = (row: Waiting, embedding: readonly number[] | null) =>
+    put.push({ company_id: row.company_id, kind: row.kind, source_id: row.source_id, claim: row.claim, embedding });
   for (const row of taken) {
-    if (row.words === null) put.push({ company_id: row.company_id, kind: row.kind, source_id: row.source_id, embedding: null });
+    if (row.words === null) handBack(row, null);
   }
   let kept = 0;
   for (const [index, row] of worded.entries()) {
@@ -93,14 +123,23 @@ export async function louIndexOnce(env: Env, db: Db, options: LouIndexOptions = 
     if (result === "later") continue;
     const embedding = result === "refused" ? null : result;
     if (embedding !== null) kept += 1;
-    put.push({ company_id: row.company_id, kind: row.kind, source_id: row.source_id, embedding });
+    handBack(row, embedding);
   }
 
   const spent = { tokens: read.tokens, cents: read.cents };
+  // What was paid for and not used goes back with the write, also when there is nothing to write.
+  const unspent = Math.max(paid - read.cents, 0);
+  const written = await db.rpc("api_lou_search_put", { p_model: LOU_EMBED_MODEL, p_rows: put, p_unspent_cents: unspent });
   if (put.length === 0) {
-    return { taken: taken.length, kept: 0, cleared: 0, waiting: taken.length, ...spent, problem: read.stopped };
+    return {
+      taken: taken.length,
+      kept: 0,
+      cleared: 0,
+      waiting: taken.length,
+      ...spent,
+      problem: written.error ? "database" : read.stopped,
+    };
   }
-  const written = await db.rpc("api_lou_search_put", { p_model: LOU_EMBED_MODEL, p_rows: put });
   if (written.error) {
     return { taken: taken.length, kept: 0, cleared: 0, waiting: taken.length, ...spent, problem: "database" };
   }

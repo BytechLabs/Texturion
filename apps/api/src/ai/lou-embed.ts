@@ -37,6 +37,16 @@ export const LOU_EMBED_TIMEOUT_MS = 10_000;
 export const LOU_EMBED_QUESTION_CHARS = 500;
 
 /**
+ * The numbers of a text's meaning lie between -1 and 1. Anything well outside
+ * is not an answer, and one too large for the index column would have the
+ * database refuse every row written with it.
+ */
+export const LOU_EMBED_NUMBER_MOST = 1.5;
+
+/** With nothing read yet, this many texts refused one after another means the model is down. */
+export const LOU_EMBED_ALONE_FAILURES = 3;
+
+/**
  * What the model is told a text is. The same text reads differently as a
  * question and as something to be found, and the model was trained with these
  * words in front.
@@ -65,6 +75,15 @@ export class LouEmbedError extends Error {
 /** What reading `tokens` costs, in cents. */
 export function louEmbedCents(tokens: number): number {
   return (tokens * workersAiEmbeddingPrice(LOU_EMBED_MODEL) * 100) / 1_000_000;
+}
+
+/**
+ * The most reading one text for the index can cost, in cents: the longest text
+ * at three tokens a character, which is the most our own count gives one, read
+ * twice, because a text in a call that failed is read again by itself.
+ */
+export function louEmbedWorstTextCents(): number {
+  return louEmbedCents(2 * (louTokensIn(PREFIX.text) + 3 * LOU_EMBED_TEXT_CHARS));
 }
 
 function wired(text: string, kind: LouEmbedKind): string {
@@ -96,12 +115,35 @@ export function louEmbedCalls(texts: readonly string[], kind: LouEmbedKind = "te
 function vector(raw: unknown): number[] | null {
   const list = Array.isArray(raw) ? raw : (raw as { embedding?: unknown } | null)?.embedding;
   if (!Array.isArray(list) || list.length !== LOU_EMBED_DIMENSIONS) return null;
-  return list.every((n) => typeof n === "number" && Number.isFinite(n)) ? (list as number[]) : null;
+  return list.every((n) => typeof n === "number" && Math.abs(n) <= LOU_EMBED_NUMBER_MOST) ? (list as number[]) : null;
+}
+
+/**
+ * The items in the order of the texts they answer. An item that says which text
+ * it is for (`index`) is put there. When some say and some do not, or two say
+ * the same, nothing can be trusted to be in its place.
+ */
+function inOrder(list: readonly unknown[]): readonly unknown[] | null {
+  const places = list.map((item) => (Array.isArray(item) ? undefined : (item as { index?: unknown } | null)?.index));
+  if (places.every((place) => place === undefined)) return list;
+  const ordered: unknown[] = Array.from({ length: list.length });
+  const taken = new Set<number>();
+  for (const [at, place] of places.entries()) {
+    if (typeof place !== "number" || !Number.isInteger(place) || place < 0 || place >= list.length || taken.has(place)) {
+      return null;
+    }
+    taken.add(place);
+    ordered[place] = list[at];
+  }
+  return ordered;
 }
 
 /**
  * The numbers out of a model's answer, or null when it is not exactly `count`
- * lists of {@link LOU_EMBED_DIMENSIONS} numbers. Cloudflare's embedding models
+ * lists of {@link LOU_EMBED_DIMENSIONS} numbers, each for a text that can be
+ * told. A text given another text's numbers would be found by the wrong
+ * words, so an answer whose order is in doubt is thrown away whole.
+ * Cloudflare's embedding models
  * answer `{ data: [[...]] }`. The other shapes are the ones other models of
  * theirs use, read here because this model's answer could not be tried from
  * where this was written.
@@ -114,7 +156,9 @@ export function readLouVectors(raw: unknown, count: number): number[][] | null {
   } | null;
   const list = Array.isArray(body?.data) ? body.data : body?.embeddings;
   if (!Array.isArray(list) || list.length !== count) return null;
-  const vectors = list.map((item) => vector(item));
+  const ordered = inOrder(list);
+  if (ordered === null) return null;
+  const vectors = ordered.map((item) => vector(item));
   return vectors.every((item) => item !== null) ? (vectors as number[][]) : null;
 }
 
@@ -234,7 +278,8 @@ export async function louEmbedTexts(
       stopped = error.problem;
       if (positions.length === 1) {
         refused.push(...positions);
-        return true;
+        // Nothing read and several refused in a row: the model is down, not the texts.
+        return took > 0 || refused.length < LOU_EMBED_ALONE_FAILURES;
       }
       for (const at of positions) {
         if (!(await read([at]))) return false;
