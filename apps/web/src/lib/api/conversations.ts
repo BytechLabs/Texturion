@@ -969,10 +969,14 @@ export function useMentionableMembers(conversationId: string, enabled: boolean) 
   });
 }
 
+/** What is written in one conversation goes one after the other, in the order it was sent. */
+export const writtenIn = (conversationId: string) => ({ id: `written-in:${conversationId}` });
+
 export function useCreateNote(conversationId: string) {
   const companyId = useCompanyId();
   const queryClient = useQueryClient();
   return useMutation({
+    scope: writtenIn(conversationId),
     mutationFn: (draft: {
       body: string;
       /** The same one each time this note is tried, so it is never saved twice. */

@@ -123,6 +123,23 @@ it("keeps a text that failed in the conversation while the next one is written a
   expect(sent()[1].key).not.toBe(sent()[0].key);
 });
 
+it("takes the next text while the first is on its way, and sends them in order", async () => {
+  openThread();
+  type("On my way.");
+  await pressSend(1);
+  type("Do you have a dog?");
+  fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+  await waitFor(() => expect(box().value).toBe(""));
+  expect(conversation().getByText("On my way.")).toBeInstanceOf(Element);
+  expect(conversation().getByText("Do you have a dog?")).toBeInstanceOf(Element);
+  expect(conversation().getByRole("status").textContent).toBe("Sending…");
+  expect(sent().map(({ body }) => body)).toEqual(["On my way."]);
+
+  await fail(0, new Error("Network lost"));
+  await waitFor(() => expect(sent().map(({ body }) => body)).toEqual(["On my way.", "Do you have a dog?"]));
+  expect(conversation().getByRole("alert").textContent).toBe("Not sent");
+});
+
 it("tries once more by itself when the connection drops, with the same key", async () => {
   openThread();
   await failWhileTypingTheNext(new TypeError("Failed to fetch"));
