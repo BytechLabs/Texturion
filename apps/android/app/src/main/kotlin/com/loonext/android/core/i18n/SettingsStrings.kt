@@ -698,9 +698,8 @@ private val HELD_EN = mapOf(
     "settings.heldBringBack" to "Bring it back",
     "settings.heldBringBackTitle" to "Bring {number} back?",
     "settings.heldBringBackBody" to
-        "{price} is added to your plan for this number. You're charged a prorated " +
-        "amount for the rest of this period today, then the full price each month. " +
-        "It starts sending and answering again straight away.",
+        "{price} is added to your plan for this number. Today you pay only for the " +
+        "rest of this billing period. It sends and answers again straight away.",
     "settings.heldAlreadyBack" to "{number} is already back.",
     "settings.heldBackNow" to "{number} is back. It can send and answer again.",
 )
@@ -712,10 +711,9 @@ private val HELD_FR = mapOf(
     "settings.heldBringBack" to "Le réactiver",
     "settings.heldBringBackTitle" to "Réactiver {number} ?",
     "settings.heldBringBackBody" to
-        "{price} s'ajoute à votre forfait pour ce numéro. Vous êtes facturé " +
-        "aujourd'hui un montant au prorata pour le reste de la période, puis le " +
-        "plein prix chaque mois. Le numéro recommence immédiatement à envoyer et à " +
-        "répondre.",
+        "{price} s'ajoute à votre forfait pour ce numéro. Aujourd'hui, vous payez " +
+        "seulement le reste de cette période de facturation. Le numéro recommence " +
+        "immédiatement à envoyer et à répondre.",
     "settings.heldAlreadyBack" to "{number} est déjà réactivé.",
     "settings.heldBackNow" to
         "{number} est réactivé. Il peut de nouveau envoyer et répondre.",
@@ -1062,8 +1060,8 @@ private val BILLING_EN = mapOf(
     "settings.moduleRow" to "{name}, {price}/mo",
     "settings.moduleAddTitle" to "Add {name}?",
     "settings.moduleAddBody" to
-        "{price}/mo is added to your plan. You're charged a prorated amount for the " +
-        "rest of this period today, then the full price each month.",
+        "{price}/mo is added to your plan. Today you pay only for the rest of this " +
+        "billing period.",
     "settings.moduleAddAction" to "Add it",
     "settings.moduleAdded" to "{name} added.",
     "settings.moduleRemoveTitle" to "Remove {name}?",
@@ -1074,9 +1072,8 @@ private val BILLING_EN = mapOf(
      * cohort a workspace is in, so this is the only sentence true for both.
      */
     "settings.moduleRemoveBody" to
-        "{name} comes off your plan now, and anything it unlocks stops working " +
-        "immediately. If this add-on is on your bill, the unused part of this " +
-        "period comes back as a prorated credit on your next invoice.",
+        "{name} stops working right away. If it's on your bill, what you paid for " +
+        "time you won't use comes back as a credit on your next invoice.",
     "settings.moduleRemoveAction" to "Remove it",
     "settings.moduleRemoved" to "{name} removed.",
 )
@@ -1369,17 +1366,15 @@ private val BILLING_FR = mapOf(
     "settings.moduleRow" to "{name}, {price}/mois",
     "settings.moduleAddTitle" to "Ajouter {name} ?",
     "settings.moduleAddBody" to
-        "{price}/mois s'ajoute à votre forfait. Vous êtes facturé aujourd'hui un " +
-        "montant au prorata pour le reste de cette période, puis le plein prix chaque " +
-        "mois.",
+        "{price}/mois s'ajoute à votre forfait. Aujourd'hui, vous payez seulement le " +
+        "reste de cette période de facturation.",
     "settings.moduleAddAction" to "L'ajouter",
     "settings.moduleAdded" to "{name} ajouté.",
     "settings.moduleRemoveTitle" to "Retirer {name} ?",
     "settings.moduleRemoveBody" to
-        "{name} est retiré de votre forfait dès maintenant, et tout ce qu'il " +
-        "débloque cesse de fonctionner immédiatement. Si ce module figure sur " +
-        "votre facture, la partie inutilisée de cette période revient en crédit " +
-        "au prorata sur votre prochaine facture.",
+        "{name} cesse de fonctionner immédiatement. Si ce module figure sur votre " +
+        "facture, ce que vous avez payé pour du temps non utilisé revient en crédit " +
+        "sur votre prochaine facture.",
     "settings.moduleRemoveAction" to "Le retirer",
     "settings.moduleRemoved" to "{name} retiré.",
 )
