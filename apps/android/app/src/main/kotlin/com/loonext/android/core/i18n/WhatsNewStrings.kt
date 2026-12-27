@@ -3,6 +3,8 @@ package com.loonext.android.core.i18n
 
 object WhatsNewStrings : AppStrings.Section {
     override val en = mapOf(
+        "whatsNew.clocksThatStoppedTitle" to "The right hour in Western Canada",
+        "whatsNew.clocksThatStoppedBody" to "British Columbia, Alberta, Manitoba and Yukon no longer change their clocks. An older Android phone could show a visit there an hour early. It shows the right hour now.",
         "whatsNew.addADayTitle" to "One more day in one press",
         "whatsNew.addADayBody" to "When a task takes another day, press “Add a day” on it. The same people and hours are filled in, on the next day they work. A visit nobody is going to now stands out there too.",
         "whatsNew.reminderLostTitle" to "Know when a reminder didn’t arrive",
@@ -25,11 +27,11 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.inviteWithALinkBody" to "On the Team page, type a name and text them the link, no email needed. Choose their role and which numbers they can use before they join, and change it any time by pressing their name.",
         "whatsNew.whatTheyNeedFirstTitle" to "See what a customer needs first",
         "whatsNew.whatTheyNeedFirstBody" to "A line under the customer’s name says it: a quote to answer, money owed, a visit today. Press it for their tasks, notes, photos and files. The texts below are only what was said.",
-        "whatsNew.taskChecklistsTitle" to "Give a task a checklist",
-        "whatsNew.taskChecklistsBody" to "List what there is to do, and the crew ticks it off on site. A repeating task starts with a fresh list every time. With no signal, your ticks, notes and photos are kept and saved later.",
     )
 
     override val frCA = mapOf(
+        "whatsNew.clocksThatStoppedTitle" to "La bonne heure dans l’Ouest canadien",
+        "whatsNew.clocksThatStoppedBody" to "La Colombie-Britannique, l’Alberta, le Manitoba et le Yukon ne changent plus d’heure. Un ancien téléphone Android pouvait y afficher une visite une heure trop tôt. Il affiche maintenant la bonne heure.",
         "whatsNew.addADayTitle" to "Un jour de plus en un geste",
         "whatsNew.addADayBody" to "Quand une tâche prend un jour de plus, touchez « Ajouter un jour ». Les mêmes personnes et heures sont remplies, au prochain jour travaillé. Une visite sans personne se remarque aussi.",
         "whatsNew.reminderLostTitle" to "Sachez quand un rappel n’est pas arrivé",
@@ -52,7 +54,5 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.inviteWithALinkBody" to "Dans Équipe, entrez un nom et textez-lui le lien, sans courriel. Choisissez son rôle et les numéros qu’il peut utiliser avant son arrivée, et changez-les quand vous voulez en touchant son nom.",
         "whatsNew.whatTheyNeedFirstTitle" to "Voyez d’abord ce qu’il faut au client",
         "whatsNew.whatTheyNeedFirstBody" to "Une ligne sous son nom le dit : devis sans réponse, argent dû, visite du jour. Touchez-la pour ses tâches, notes, photos et fichiers. En dessous, il ne reste que ce que vous vous êtes dit.",
-        "whatsNew.taskChecklistsTitle" to "Ajoutez une liste de contrôle à une tâche",
-        "whatsNew.taskChecklistsBody" to "Notez ce qu’il y a à faire, et l’équipe le coche sur place. Une tâche répétitive repart chaque fois avec une liste neuve. Sans réseau, vos coches, notes et photos sont enregistrées plus tard.",
     )
 }

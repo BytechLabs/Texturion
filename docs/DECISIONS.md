@@ -11987,3 +11987,11 @@ Since D259 a quote or a payment request whose text never arrived says "not deliv
 - **Coming back is a visit of its own, however soon.** A day booked or moved once the one before it has begun starts a new visit: the customer gets the text when it is ticked, and the reminders. Days less than four apart used to count as one visit, so a painter who booked Thursday on Tuesday told nobody, although the form said so.
 - **A text is offered only when one goes out.** Another day after a visit the customer still expects is more of the same visit, and they hear when that starts. So the form doesn't ask.
 - The three dots of a visit opened from the task say "Add a person". Adding a day there as well would be the same thing twice. In the Planner, where there is no such button, they still say "Add a day or person".
+
+## D281 - an hour is right on a phone with old clock rules
+
+- **British Columbia, Alberta, Manitoba, Yukon and part of the Northwest Territories no longer change their clocks.** An Android phone that gets no system updates still turns them back each autumn. It showed a 9 AM visit in Vancouver at 8, also when the clock on the phone itself was right.
+- **The app carries those zones and what they stayed on, and uses that only where the phone's own rules are older.** Every zone in the Android app comes from one place. A test reads the sources and refuses a second one.
+- **The next law is noticed by a test.** It compares the list with the rules in Node, so it fails once a government stops, or starts again.
+- iPhones and browsers get new rules by themselves, and the server runs on Cloudflare, which has them. Quiet hours are decided there.
+- Times from before March 2026 can read an hour late on such a phone. Nobody plans by those.

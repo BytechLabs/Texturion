@@ -11,6 +11,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.YearMonth
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -238,7 +239,8 @@ object TimestampFormat {
     }
 
     /** "EST", or "HNE" in French. */
-    fun zoneSign(at: ZonedDateTime, locale: String? = null): String = draw(at, tagOf(locale), "zzz", "zzz")
+    fun zoneSign(at: ZonedDateTime, locale: String? = null): String =
+        (if (at.zone is ZoneOffset) "O" else "zzz").let { draw(at, tagOf(locale), it, it) }
 
     /** "Tue, Nov 10, 2026, 3:42 PM EST": weekday, date, time and zone. */
     fun exact(

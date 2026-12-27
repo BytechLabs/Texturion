@@ -2,6 +2,8 @@ package com.loonext.android.features.compose
 
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.Button
+import com.loonext.android.core.time.workspaceZone
+import com.loonext.android.core.time.zoneOf
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SegmentedSize
 import com.loonext.android.ui.common.Segment
@@ -338,7 +340,7 @@ internal fun sendAtLabel(at: Instant, zone: ZoneId, now: Instant = Instant.now()
 
 /** The destination's zone, falling back to this device's when unresolved. */
 internal fun destinationZone(clock: DestinationClock?): ZoneId =
-    runCatching { ZoneId.of(clock?.timezone ?: "") }.getOrElse { ZoneId.systemDefault() }
+    workspaceZone(clock?.timezone)
 
 /**
  * The sentence under the time picker: whose clock this field is, and how far
@@ -354,7 +356,7 @@ internal fun senderClockNote(
     now: Instant = Instant.now(),
 ): String {
     val reassurance = ScheduledSend.copy("picker_reassurance", locale)
-    val zone = clock?.timezone?.let { runCatching { ZoneId.of(it) }.getOrNull() }
+    val zone = zoneOf(clock?.timezone)
     if (clock == null || zone == null || clock.source == "company" || zone == device) {
         return AppStrings.translate(
             locale,

@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "clocksThatStopped",
+      "date": "2026-12-27",
+      "href": "/tasks",
+      "en": {
+        "title": "The right hour in Western Canada",
+        "body": "British Columbia, Alberta, Manitoba and Yukon no longer change their clocks. An older Android phone could show a visit there an hour early. It shows the right hour now."
+      },
+      "fr": {
+        "title": "La bonne heure dans l’Ouest canadien",
+        "body": "La Colombie-Britannique, l’Alberta, le Manitoba et le Yukon ne changent plus d’heure. Un ancien téléphone Android pouvait y afficher une visite une heure trop tôt. Il affiche maintenant la bonne heure."
+      }
+    },
+    {
       "id": "addADay",
       "date": "2026-12-27",
       "href": "/tasks",
