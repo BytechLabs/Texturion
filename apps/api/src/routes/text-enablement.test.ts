@@ -17,9 +17,9 @@ import type { AppEnv, MemberRole } from "../context";
 import type { RateLimiter } from "../env";
 import { ApiError, errorResponse } from "../http/errors";
 import {
+  emailRoute,
   FakeRest,
   registerTextEnablementRpcs,
-  resendRoute,
   TelnyxMock,
 } from "../telnyx/test-support";
 import { completeEnv, stubFetch } from '../test/support';
@@ -257,7 +257,7 @@ function buildHarness(
     return c.json({ error: { code: "internal_error", message: String(error) } }, 500);
   });
 
-  stubFetch(...extraRoutes, rest.route(), telnyx.route(), resendRoute([]));
+  stubFetch(...extraRoutes, rest.route(), telnyx.route(), emailRoute([]));
 
   return {
     env,

@@ -303,6 +303,9 @@ importers:
       '@loonext/rig-protocol':
         specifier: workspace:*
         version: link:../rig-protocol
+      aws4fetch:
+        specifier: 1.0.20
+        version: 1.0.20
     devDependencies:
       '@cloudflare/vitest-pool-workers':
         specifier: 0.23.0

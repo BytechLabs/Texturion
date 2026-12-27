@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { parseEnv } from "node:util";
 import { chromium } from "playwright";
 
-import { startFakeResend } from "../apps/api/e2e/fake-resend.ts";
+import { startFakeAmazon } from "../apps/api/e2e/fake-amazon.ts";
 import { startFakeStripe } from "../apps/api/e2e/fake-stripe.ts";
 import { startFakeTelnyx } from "../apps/api/e2e/fake-telnyx.ts";
 
@@ -435,8 +435,8 @@ try {
   vendors.push(telnyx);
   const stripe = await startFakeStripe();
   vendors.push(stripe);
-  const resend = await startFakeResend();
-  vendors.push(resend);
+  const amazon = await startFakeAmazon();
+  vendors.push(amazon);
 
   const worker = spawn("node", [
     wranglerPath, "dev", "--local", "--ip", "127.0.0.1", "--port", api.port,
@@ -445,7 +445,7 @@ try {
     "--var", `TELNYX_API_BASE:${telnyx.origin}`,
     "--var", `TELNYX_PUBLIC_KEY:${telnyx.publicKeyB64}`,
     "--var", `STRIPE_API_BASE:${stripe.origin}`,
-    "--var", `RESEND_API_BASE:${resend.origin}`,
+    "--var", `SES_API_BASE:${amazon.origin}`,
   ], { cwd: API_ROOT, env, stdio: "inherit" });
   children.push(worker);
   const next = spawn("node", [

@@ -56,6 +56,7 @@ import { notifyDueTasksJob } from "./tasks/due-notice";
 import { runTaskRepeatsJob } from "./tasks/repeat-job";
 import { notifyOverdueTasksJob } from "./tasks/overdue-notice";
 import { notifyVisitsJob } from "./tasks/visit-notice";
+import { sendWaitingEmails } from "./email/send";
 import {
   ApiError,
   errorResponse,
@@ -188,7 +189,6 @@ import {
   retryCampaignAssignments,
 } from "./telnyx/registration";
 import { amazonEmailWebhookRoute } from "./webhooks/amazon-email";
-import { resendWebhookRoute } from "./webhooks/resend";
 import { stripeWebhookRoute } from "./webhooks/stripe";
 import { telnyxWebhookRoute } from "./webhooks/telnyx";
 
@@ -478,7 +478,6 @@ app.route("/v1", ringBeaconsRoutes); // D142 ring beacons: device-side ring stag
 app.route("/webhooks/telnyx", telnyxWebhookRoute);
 app.route("/webhooks/stripe", stripeWebhookRoute);
 // #386: delivery outcomes for the eighteen places this product sends email.
-app.route("/webhooks/resend", resendWebhookRoute);
 app.route("/webhooks/amazon-email", amazonEmailWebhookRoute);
 
 /**
@@ -725,6 +724,7 @@ export const CRON_JOBS: Record<CronSchedule, readonly CronEntry[]> = {
     job("job:calendar-sync", runCalendarSyncJob),
     job("job:customer-erasure", processCustomerErasures),
     job("job:webhook-disable-emails", runWebhookDisableEmails),
+    job("job:waiting-emails", sendWaitingEmails),
     job("job:second-factor-notices", sendSecondFactorNotices),
     job("job:close-ended-sessions", closeEndedSessions),
     job("job:deliver-state-transitions", deliverStateTransitions),

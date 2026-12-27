@@ -8,7 +8,7 @@
  * PUSH ONLY, deliberately. Email is the slow channel and this feature exists
  * because of a five-minute window; an escalation that arrives in an inbox has
  * already lost. It also keeps the ladder outside the #343 daily email budget
- * entirely, so chasing a lead can never spend a workspace's Resend allowance
+ * entirely, so chasing a lead can never spend a workspace's email allowance
  * on the least useful copy it sends all day.
  *
  * BUSINESS HOURS ARE A HARD GATE. Escalating a 2am text to five phones would

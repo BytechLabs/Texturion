@@ -13,12 +13,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { runCarrierCeilingJob } from "./carrier-ceiling";
-import { sendEmail } from "../email/resend";
+import { sendEmail } from "../email/send";
 import type { Env } from "../env";
 
 const sent: { to: string[]; subject: string; text: string }[] = [];
 
-vi.mock("../email/resend", () => ({
+vi.mock("../email/send", () => ({
   sendEmail: vi.fn(async (_env: unknown, msg: { to: string[]; subject: string; text: string }) => {
     sent.push(msg);
     return { id: "email_1" };

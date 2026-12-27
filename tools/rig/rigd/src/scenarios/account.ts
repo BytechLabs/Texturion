@@ -684,7 +684,7 @@ export const S31: ScenarioRunner = {
 
 /** The address S32 and S35 sign up with; the app probe's deleteSignUp removes nothing else. */
 export function signUpAddress(scenario: "S32" | "S35", nonce: string): string {
-  return `delivered+rig-${scenario.toLowerCase()}-${nonceSlug(nonce)}@resend.dev`;
+  return `success+rig-${scenario.toLowerCase()}-${nonceSlug(nonce)}@simulator.amazonses.com`;
 }
 
 /** The sign-up's password: made per run, typed once, kept nowhere. */
@@ -779,7 +779,7 @@ export const S32: ScenarioRunner = {
   async run(ctx) {
     const noTax = await stripeTaxReady(ctx);
     if (noTax) return noTax;
-    // Muted from the start: the new-device notice and the cancellation's grace notice would each spend a Resend send.
+    // Muted from the start: the new-device notice and the cancellation's grace notice would each send an email.
     const signedUp = await signUpAndConfirm(ctx, "S32", { muteMail: true });
     if ("outcome" in signedUp) return signedUp;
     const { page, email } = signedUp;
@@ -1021,13 +1021,13 @@ async function linksWork(ctx: ScenarioContext, mail: MailMessage): Promise<{ sta
   return { statuses, ok: statuses.length > 0 && statuses.every((status) => status >= 200 && status < 400) };
 }
 
-const AUTH_SENT_INVITE = "local auth mailed the invite into Mailpit, so it never travelled Resend, the guard or Email Routing";
+const AUTH_SENT_INVITE = "local auth mailed the invite into Mailpit, so it never reached the guard, Amazon or Email Routing";
 
 /** The member S34's auth mail goes to, whose address the seed derives (scripts/rig/tenants.mjs). */
 const RESET_MEMBER = { tenant: "qa-w", member: "technician" } as const;
 
 /**
- * S34: the app's invite mail travels Resend, the guard, Cloudflare Email
+ * S34: the app's invite mail travels the guard, Amazon, Cloudflare Email
  * Routing and the edge to the robot mailbox, and a password reset reaches
  * Mailpit. No missed-call alert is checked: D45
  * made missed calls push-only, so the API sends no mail for one.
@@ -1062,7 +1062,7 @@ export const S34: ScenarioRunner = {
     if (inviteId) ctx.lease.registerUndo({ kind: "app.revoke-invite", params: { member: "qa-w-owner", inviteId } });
     ctx.evidence.invite = { status: invited.status, invite_id: inviteId ?? null, email_sent: invited.body?.email_sent ?? null };
     if (!is2xx(invited.status) || !inviteId) return fail("invite_refused", `the invite answered ${invited.status}${invited.code ? ` ${invited.code}` : ""}`);
-    if (invited.body?.email_sent !== true) return fail("invite_not_sent", "the app reports its Resend send of the invite failed (email_sent is not true)");
+    if (invited.body?.email_sent !== true) return fail("invite_not_sent", "the app reports its send of the invite failed (email_sent is not true)");
     const sentByAuth = async () => (await ctx.mail.mailpit({ to: address, since })).length > 0;
     if (await sentByAuth()) return fail("invite_sent_by_auth", AUTH_SENT_INVITE);
     const resetStatus = await ctx.app.sendPasswordReset({ member: `${RESET_MEMBER.tenant}-${RESET_MEMBER.member}` });

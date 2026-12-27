@@ -10,7 +10,7 @@
  *   POST   /v1/invites         O/A — { email, role }; SEAT FORMULA enforced
  *          here AND at acceptance: active members (deactivated_at IS NULL) +
  *          pending unexpired invites ≤ plan seats, else 409. New addresses get
- *          a Resend email with a Supabase verification link. Existing users
+ *          an email with a Supabase verification link. Existing users
  *          receive the in-app accept link. If that send fails, `email_sent`
  *          is false and the UI offers Copy link.
  *   DELETE /v1/invites/:id     O/A — revoke.
@@ -50,7 +50,7 @@ import { requireCapability } from "../auth/company";
 import { revokeSessions } from "../auth/revoke-sessions";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
-import { sendEmail } from "../email/resend";
+import { sendEmail } from "../email/send";
 import { getEnv } from '../env';
 import type { Env } from '../env';
 import { notifyAssigned } from "../notifications/assignment";
@@ -1114,6 +1114,7 @@ async function sendWorkspaceInvite(
           `<p>${escapeHtml(expiry)}</p>`,
         locale,
       ),
+      orThrow: true,
     });
     return sent.id !== null;
   } catch (error) {
@@ -1515,7 +1516,7 @@ publicInviteRoutes.get("/invite/:token", publicLinkGuard(), async (c) => {
  * one gets a duplicate in their inbox.
  *
  * Best-effort and never throws, like the backup-owner prompt beside it: a
- * Resend outage must not turn a successful join into a failed one.
+ * mail outage must not turn a successful join into a failed one.
  */
 async function emailNoteIfOrientationWillNotShowIt(
   env: Env,
@@ -1562,7 +1563,7 @@ async function emailNoteIfOrientationWillNotShowIt(
 
 /**
  * Best-effort and never throws: somebody has just joined a workspace, and a
- * Resend outage must not turn that into a failed invite acceptance.
+ * mail outage must not turn that into a failed invite acceptance.
  */
 async function promptForBackupOwner(
   env: Env,

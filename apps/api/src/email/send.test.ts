@@ -1,5 +1,6 @@
 /**
- * Resend client suite: the real REST call over the stubbed fetch edge.
+ * What every email carries and who gets it: the real request over the stubbed
+ * fetch edge. `amazon.test.ts` covers what happens when Amazon won't take it.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -8,9 +9,10 @@ import { SUPPORT_EMAIL } from "@loonext/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { emailTextFooter } from "./html";
-import { sendEmail } from "./resend";
+import { sendEmail } from "./send";
 import { endpoint, makeHarness } from "../test/billing-support";
 import { eventsCaptured, resetCaptures } from "../test/capture-mock";
+import { AMAZON_EMAIL, EMAIL_URL, emailIn, sentEmail } from "../test/email-support";
 import { completeEnv, stubFetch } from "../test/support";
 import { stripComments } from "../test/source-tree";
 import type { Env } from "../env";
@@ -27,11 +29,9 @@ afterEach(() => {
 });
 
 describe(sendEmail, () => {
-  it("POSTs the Resend payload with the env sender and bearer auth", async () => {
+  it("sends the email whole, from the env sender", async () => {
     const harness = makeHarness([
-      endpoint("POST", /^https:\/\/api\.resend\.com\/emails$/, () => ({
-        id: "4ef2b1d0-1111-4222-8333-444455556666",
-      })),
+      endpoint("POST", AMAZON_EMAIL, () => ({ MessageId: "4ef2b1d0" })),
     ]);
     stubFetch(harness.route);
 
@@ -41,12 +41,12 @@ describe(sendEmail, () => {
       html: "<p>Hi there</p>",
       text: "Hi there",
     });
-    expect(result).toEqual({ id: "4ef2b1d0-1111-4222-8333-444455556666" });
+    expect(result).toEqual({ id: "4ef2b1d0" });
 
-    const calls = harness.callsTo("POST", /api\.resend\.com/);
+    const calls = harness.callsTo("POST", AMAZON_EMAIL);
     expect(calls).toHaveLength(1);
-    expect(calls[0].json()).toEqual({
-      from: env.RESEND_FROM,
+    expect(emailIn(calls[0].json())).toEqual({
+      from: env.EMAIL_FROM,
       to: ["owner@example.com"],
       subject: "Hello",
       html: "<p>Hi there</p>",
@@ -60,7 +60,7 @@ describe(sendEmail, () => {
 
   it("sends one email_sent event per message, under the system id and with nothing else", async () => {
     const harness = makeHarness([
-      endpoint("POST", /api\.resend\.com\/emails\/batch$/, () => ({ data: [{ id: "em_1" }, { id: "em_2" }] })),
+      endpoint("POST", AMAZON_EMAIL, () => ({ MessageId: "em_1" })),
     ]);
     stubFetch(harness.route);
 
@@ -70,9 +70,9 @@ describe(sendEmail, () => {
     expect(eventsCaptured("email_sent")).toEqual([event, event]);
   });
 
-  it("sends no email_sent for a send Resend refused", async () => {
+  it("sends no email_sent for a send Amazon refused", async () => {
     const harness = makeHarness([
-      endpoint("POST", /api\.resend\.com\/emails/, () => new Response("{}", { status: 422 })),
+      endpoint("POST", AMAZON_EMAIL, () => new Response("{}", { status: 422 })),
     ]);
     stubFetch(harness.route);
 
@@ -82,52 +82,11 @@ describe(sendEmail, () => {
     expect(eventsCaptured("email_sent")).toEqual([]);
   });
 
-  it("writes to each recipient separately, in one request", async () => {
-    const harness = makeHarness([
-      endpoint("POST", /api\.resend\.com\/emails\/batch$/, () => ({ data: [{ id: "em_1" }, { id: "em_2" }] })),
-    ]);
-    stubFetch(harness.route);
-    const result = await sendEmail(env, {
-      to: ["a@example.com", "b@example.com"],
-      subject: "s",
-      html: "<p>h</p>",
-      text: "t",
-      idempotencyKey: "notice-1",
-    });
-    expect(result).toEqual({ id: "em_1" });
-    const calls = harness.callsTo("POST", /emails/);
-    expect(calls).toHaveLength(1);
-    expect(calls[0].headers.get("idempotency-key")).toBe("notice-1");
-    expect((calls[0].json() as { to: string[]; subject: string }[]).map(({ to, subject }) => ({ to, subject }))).toEqual([
-      { to: ["a@example.com"], subject: "s" },
-      { to: ["b@example.com"], subject: "s" },
-    ]);
-  });
-
-  it("splits a long list into requests Resend takes, each with its own key", async () => {
-    const harness = makeHarness([
-      endpoint("POST", /api\.resend\.com\/emails\/batch$/, () => ({ data: [{ id: "em_1" }] })),
-      endpoint("POST", /api\.resend\.com\/emails$/, () => ({ id: "em_last" })),
-    ]);
-    stubFetch(harness.route);
-    const to = Array.from({ length: 201 }, (_, index) => `person${index}@example.com`);
-    await expect(
-      sendEmail(env, { to, subject: "s", html: "h", text: "t", idempotencyKey: "notice-1" }),
-    ).resolves.toEqual({ id: "em_1" });
-
-    const calls = harness.callsTo("POST", /emails/);
-    expect(calls.map((call) => call.headers.get("idempotency-key"))).toEqual([
-      "notice-1", "notice-1:100", "notice-1:200",
-    ]);
-    const sent = calls.flatMap((call) => call.json() as { to: string[] } | { to: string[] }[]);
-    expect(sent.map((message) => message.to)).toEqual(to.map((address) => [address]));
-  });
-
   it("throws on a non-2xx response, surfacing the status", async () => {
     const harness = makeHarness([
       endpoint(
         "POST",
-        /api\.resend\.com\/emails/,
+        AMAZON_EMAIL,
         () =>
           Response.json(
             { name: "validation_error", message: "bad from" },
@@ -141,14 +100,14 @@ describe(sendEmail, () => {
     ).rejects.toThrow(/HTTP 422/);
   });
 
-  it("throws when the response carries no email id", async () => {
+  it("throws when the response carries no message id", async () => {
     const harness = makeHarness([
-      endpoint("POST", /api\.resend\.com\/emails/, () => ({})),
+      endpoint("POST", AMAZON_EMAIL, () => ({})),
     ]);
     stubFetch(harness.route);
     await expect(
       sendEmail(env, { to: "x@example.com", subject: "s", html: "h", text: "t" }),
-    ).rejects.toThrow(/no email id/);
+    ).rejects.toThrow(/no message id/);
   });
 
   it("#252: falls back to the support address when the secret is unset, never to nothing", async () => {
@@ -163,14 +122,11 @@ describe(sendEmail, () => {
     // A default cannot be wrong in a way that hurts: the worst case is a reply
     // reaching a monitored address the operator did not configure.
     const harness = makeHarness([
-      endpoint("POST", /api\.resend\.com\/emails/, () => ({ id: "em_1" })),
+      endpoint("POST", AMAZON_EMAIL, () => ({ MessageId: "em_1" })),
     ]);
     stubFetch(harness.route);
     await sendEmail(env, { to: "x@example.com", subject: "s", html: "h", text: "t" });
-    const body = harness.callsTo("POST", /emails/)[0].json() as Record<
-      string,
-      unknown
-    >;
+    const body = emailIn(harness.callsTo("POST", AMAZON_EMAIL)[0].json());
     expect(body.reply_to).toBe("support@loonext.com");
     expect(body).not.toHaveProperty("headers");
   });
@@ -178,7 +134,7 @@ describe(sendEmail, () => {
   it("#252: the text part carries the same footer as the html part", async () => {
     // Appended centrally, so a builder cannot ship a text body without it.
     const harness = makeHarness([
-      endpoint("POST", /api\.resend\.com\/emails/, () => ({ id: "em_1" })),
+      endpoint("POST", AMAZON_EMAIL, () => ({ MessageId: "em_1" })),
     ]);
     stubFetch(harness.route);
     await sendEmail(env, {
@@ -187,22 +143,19 @@ describe(sendEmail, () => {
       html: "h",
       text: "Your workspace closes in 30 days.",
     });
-    const body = harness.callsTo("POST", /emails/)[0].json() as Record<
-      string,
-      unknown
-    >;
+    const body = emailIn(harness.callsTo("POST", AMAZON_EMAIL)[0].json());
     expect(body.text).toContain("Your workspace closes in 30 days.");
     expect(body.text).toContain("support@loonext.com");
     expect(body.text).toContain("Replying reaches a person");
   });
 
-  it("stamps env.RESEND_REPLY_TO as reply_to on every send (P0: replies must land somewhere)", async () => {
+  it("stamps env.EMAIL_REPLY_TO as reply_to on every send (P0: replies must land somewhere)", async () => {
     const replyEnv = {
       ...completeEnv(),
-      RESEND_REPLY_TO: "Loonext Support <support@loonext.com>",
+      EMAIL_REPLY_TO: "Loonext Support <support@loonext.com>",
     };
     const harness = makeHarness([
-      endpoint("POST", /api\.resend\.com\/emails/, () => ({ id: "em_1" })),
+      endpoint("POST", AMAZON_EMAIL, () => ({ MessageId: "em_1" })),
     ]);
     stubFetch(harness.route);
     await sendEmail(replyEnv, {
@@ -212,18 +165,17 @@ describe(sendEmail, () => {
       text: "t",
     });
     expect(
-      (harness.callsTo("POST", /emails/)[0].json() as { reply_to: string })
-        .reply_to,
+      emailIn(harness.callsTo("POST", AMAZON_EMAIL)[0].json()).reply_to,
     ).toBe("Loonext Support <support@loonext.com>");
   });
 
   it("a per-send replyTo overrides the env default (contact form → submitter)", async () => {
     const replyEnv = {
       ...completeEnv(),
-      RESEND_REPLY_TO: "support@loonext.com",
+      EMAIL_REPLY_TO: "support@loonext.com",
     };
     const harness = makeHarness([
-      endpoint("POST", /api\.resend\.com\/emails/, () => ({ id: "em_1" })),
+      endpoint("POST", AMAZON_EMAIL, () => ({ MessageId: "em_1" })),
     ]);
     stubFetch(harness.route);
     await sendEmail(replyEnv, {
@@ -234,14 +186,13 @@ describe(sendEmail, () => {
       replyTo: "customer@example.com",
     });
     expect(
-      (harness.callsTo("POST", /emails/)[0].json() as { reply_to: string })
-        .reply_to,
+      emailIn(harness.callsTo("POST", AMAZON_EMAIL)[0].json()).reply_to,
     ).toBe("customer@example.com");
   });
 
   it("passes custom headers through (List-Unsubscribe on recurring alerts)", async () => {
     const harness = makeHarness([
-      endpoint("POST", /api\.resend\.com\/emails/, () => ({ id: "em_1" })),
+      endpoint("POST", AMAZON_EMAIL, () => ({ MessageId: "em_1" })),
     ]);
     stubFetch(harness.route);
     await sendEmail(env, {
@@ -254,11 +205,7 @@ describe(sendEmail, () => {
       },
     });
     expect(
-      (
-        harness.callsTo("POST", /emails/)[0].json() as {
-          headers: Record<string, string>;
-        }
-      ).headers,
+      emailIn(harness.callsTo("POST", AMAZON_EMAIL)[0].json()).headers,
     ).toEqual({
       "List-Unsubscribe": "<https://app.loonext.com/settings/notifications>",
     });
@@ -267,7 +214,7 @@ describe(sendEmail, () => {
 
 
 describe("suppression (#386)", () => {
-  /** A Resend endpoint plus a suppression list holding `blocked`. */
+  /** Amazon, plus a suppression list holding `blocked`. */
   function world(blocked: string[]) {
     const sent: Record<string, unknown>[] = [];
     const routes = [
@@ -276,9 +223,9 @@ describe("suppression (#386)", () => {
         return Response.json(blocked.map((email) => ({ email })));
       },
       async (url: URL, request: Request) => {
-        if (url.href !== "https://api.resend.com/emails") return undefined;
-        sent.push(await request.clone().json<Record<string, unknown>>());
-        return Response.json({ id: "re_ok" });
+        if (url.href !== EMAIL_URL) return undefined;
+        sent.push(await sentEmail(request));
+        return Response.json({ MessageId: "em_1" });
       },
     ];
     return { sent, routes };
@@ -347,9 +294,9 @@ describe("suppression (#386)", () => {
           ? new Response("boom", { status: 500 })
           : undefined,
       async (url, request) => {
-        if (url.href !== "https://api.resend.com/emails") return undefined;
-        sent.push(await request.clone().json<Record<string, unknown>>());
-        return Response.json({ id: "re_ok" });
+        if (url.href !== EMAIL_URL) return undefined;
+        sent.push(await sentEmail(request));
+        return Response.json({ MessageId: "em_1" });
       },
     );
 
@@ -374,9 +321,9 @@ describe("#252 the critical stream", () => {
   function sender(senderEnv: Env, critical?: boolean) {
     const sent: Record<string, unknown>[] = [];
     stubFetch(async (url, request) => {
-      if (url.href !== "https://api.resend.com/emails") return undefined;
-      sent.push(await request.clone().json<Record<string, unknown>>());
-      return Response.json({ id: "email_1" });
+      if (url.href !== EMAIL_URL) return undefined;
+      sent.push(await sentEmail(request));
+      return Response.json({ MessageId: "em_1" });
     });
     return { sent, critical };
   }
@@ -386,7 +333,7 @@ describe("#252 the critical stream", () => {
     // branches resolve to the same address and the test cannot tell a working
     // split from one that routes everything through the critical stream —
     // which is exactly what the break sweep showed.
-    const senderEnv = { ...completeEnv(), RESEND_FROM_CRITICAL: "billing@send2.loonext.com" };
+    const senderEnv = { ...completeEnv(), EMAIL_FROM_CRITICAL: "billing@send2.loonext.com" };
     const w = sender(senderEnv);
     await sendEmail(senderEnv, {
       to: ["owner@example.com"],
@@ -394,12 +341,12 @@ describe("#252 the critical stream", () => {
       text: "Open Loonext to reply.",
       html: "<p>Open Loonext to reply.</p>",
     });
-    expect(w.sent[0].from).toBe(senderEnv.RESEND_FROM);
+    expect(w.sent[0].from).toBe(senderEnv.EMAIL_FROM);
     expect(w.sent[0].from).not.toBe("billing@send2.loonext.com");
   });
 
   it("SS-2: critical mail uses the separate sender when one exists", async () => {
-    const senderEnv = { ...completeEnv(), RESEND_FROM_CRITICAL: "billing@send2.loonext.com" };
+    const senderEnv = { ...completeEnv(), EMAIL_FROM_CRITICAL: "billing@send2.loonext.com" };
     const w = sender(senderEnv);
     await sendEmail(senderEnv, {
       to: ["owner@example.com"],
@@ -416,7 +363,7 @@ describe("#252 the critical stream", () => {
     // authenticated subdomain must behave exactly as it did — otherwise this
     // change is a a silent outage waiting for the first critical send.
     const senderEnv = completeEnv();
-    expect(senderEnv.RESEND_FROM_CRITICAL).toBeUndefined();
+    expect(senderEnv.EMAIL_FROM_CRITICAL).toBeUndefined();
     const w = sender(senderEnv);
     await sendEmail(senderEnv, {
       to: ["owner@example.com"],
@@ -425,7 +372,7 @@ describe("#252 the critical stream", () => {
       html: "<p>Resubscribe to keep it.</p>",
       critical: true,
     });
-    expect(w.sent[0].from).toBe(senderEnv.RESEND_FROM);
+    expect(w.sent[0].from).toBe(senderEnv.EMAIL_FROM);
   });
 });
 

@@ -21,7 +21,7 @@ export const securityEn = {
   claimRegionTitle: "Where your data is stored",
   claimRegionBefore:
     "Our database and sign-in run in the United States, on Amazon Web Services in the",
-  claimRegionAfter: "region. Stored files, such as photos and voicemails, are kept with Cloudflare in eastern North America. Supabase, which we used before, keeps a copy until we delete it. How we handle personal information is in our",
+  claimRegionAfter: "region. Stored files, such as photos and voicemails, are kept with Cloudflare in eastern North America. Supabase and Resend, which we used before, keep copies until we delete them. How we handle personal information is in our",
   privacyLink: "privacy policy",
   claimSubprocessorsTitle: "Sub-processors listed publicly",
   claimSubprocessorsBefore:
@@ -83,7 +83,7 @@ export const securityFr: Translated<typeof securityEn> = {
   claimRegionBefore:
     "La région",
   claimRegionAfter:
-    "d'Amazon Web Services, aux États-Unis, garde notre base de données et l'authentification. Les fichiers stockés, comme les photos et les messages vocaux, sont chez Cloudflare, dans l'est de l'Amérique du Nord. Supabase, que nous utilisions auparavant, garde une copie jusqu'à ce que nous la supprimions. Notre façon de traiter les renseignements personnels est décrite dans notre",
+    "d'Amazon Web Services, aux États-Unis, garde notre base de données et l'authentification. Les fichiers stockés, comme les photos et les messages vocaux, sont chez Cloudflare, dans l'est de l'Amérique du Nord. Supabase et Resend, que nous utilisions auparavant, gardent des copies jusqu'à ce que nous les supprimions. Notre façon de traiter les renseignements personnels est décrite dans notre",
   privacyLink: "politique de confidentialité",
   claimSubprocessorsTitle: "La liste des sous-traitants est publique",
   claimSubprocessorsBefore:

@@ -1,8 +1,8 @@
-# 07 — Telnyx, Resend, PostHog Setup + Webhook Registration
+# 07 — Telnyx and PostHog Setup + Webhook Registration
 
 **Status: CURRENT DIRECTION (#323).** A per-vendor deep-dive on webhook registration. The numbered set 01–08 is the operator walkthrough — start there.
 
-The vendor-side actions for **Telnyx**, **Resend**, and **PostHog**, and
+The vendor-side actions for **Telnyx** and **PostHog**, and
 where each webhook URL is registered. Stripe's own setup (catalog, tax, its
 webhook endpoint) is in [09](./09-stripe-catalog-setup.md). Supabase is in
 [05](./vendor-supabase-migrations.md). Every fact cites `file:line`.
@@ -146,34 +146,10 @@ everything else is programmatic.
 
 ---
 
-## Resend
+## Email
 
-Two uses, both need one verified domain and one API key.
-
-1. **Transactional email from the API Worker.** Plain REST:
-   `POST https://api.resend.com/emails` with `Authorization: Bearer
-   RESEND_API_KEY` and `from: RESEND_FROM` (`apps/api/src/email/resend.ts:15,
-   28-40`). Resend owns **all** transactional email — billing, registration,
-   provisioning, notifications (`SPEC.md:106`).
-2. **Supabase Auth custom SMTP.** Invite/signup/reset emails are sent by
-   Supabase Auth using **Resend as the custom SMTP provider**
-   (`SPEC.md:100,1065`). Configured in the Supabase dashboard — see
-   [05](./vendor-supabase-migrations.md).
-
-**Operator actions in the Resend dashboard:**
-
-1. **Add and verify the sending domain** (e.g. `loonext.com`) — add the DKIM/SPF
-   DNS records Resend gives you and wait for verification. `RESEND_FROM` must use
-   an address at this verified domain, e.g.
-   `Loonext <notifications@loonext.com>` (`apps/api/src/env.ts:42-43`,
-   `apps/api/.dev.vars.example:18`). An unverified domain makes every
-   `sendEmail` throw on the non-2xx (`apps/api/src/email/resend.ts:43-50`).
-2. **Create an API key** → `RESEND_API_KEY` (`re_...`)
-   (`apps/api/src/env.ts:37`).
-3. For Supabase SMTP: Resend → SMTP credentials; plug host/port/user/pass into
-   Supabase Auth (see [05](./vendor-supabase-migrations.md)).
-
-**Yields env vars:** `RESEND_API_KEY`, `RESEND_FROM`.
+Amazon sends every email, and reports bounces and complaints to
+`/webhooks/amazon-email`. [12](./12-amazon-email.md) sets up both.
 
 ---
 

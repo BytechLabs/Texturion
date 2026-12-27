@@ -19,7 +19,7 @@ Loonext is **two Cloudflare Workers + five SaaS vendors**, no other servers.
 | **Supabase** | **Pro**, US region ($25/mo) | Postgres 17, Auth (ES256), Storage | $25/mo |
 | **Telnyx** | Standard, Level-2 for 10DLC | SMS/MMS, numbers, voice (missed-call), 10DLC | usage + ~$1/number/mo |
 | **Stripe** | Standard + **Tax** enabled | Subscriptions, usage metering | % of revenue |
-| **Resend** | Any, with a **verified sending domain** | Transactional email + Supabase Auth SMTP + reply-as SMTP for support | free tier fine |
+| **Amazon Web Services**, email project | Paid Plan with a **spend limit** ([12](docs/deploy/12-amazon-email.md)) | Every email | $0.10 per 1,000 |
 | **Inbound email** | Cloudflare Email Routing | Receive support@/privacy@/security@loonext.com in your own inbox — [docs/deploy/10-email-inbox.md](docs/deploy/10-email-inbox.md) | free |
 | **PostHog** | Cloud US | Error tracking, health events and product analytics (D146); required in production | free tier fine |
 | **Domain registrar** | — | `loonext.com` (or yours), DNS delegated to Cloudflare | ~$12/yr |
@@ -38,7 +38,7 @@ Full table with sources in [docs/deploy/06-env-reference.md](docs/deploy/06-env-
 - **Supabase (3):** `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `SUPABASE_JWKS_URL`
 - **Telnyx (3):** `TELNYX_API_KEY`, `TELNYX_PUBLIC_KEY`, `TELNYX_VOICE_CONNECTION_ID`
 - **Stripe (12):** `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, and the 10 catalog IDs printed by `pnpm --filter @loonext/api stripe:setup` — the 6 plan/meter IDs (`STRIPE_STARTER_PRICE_ID`, `STRIPE_PRO_PRICE_ID`, `STRIPE_STARTER_OVERAGE_PRICE_ID`, `STRIPE_PRO_OVERAGE_PRICE_ID`, `STRIPE_US_FEE_PRICE_ID`, `STRIPE_SMS_METER_EVENT_NAME`) plus the 4 module add-on price IDs (`STRIPE_MODULE_MMS_PRICE_ID`, `STRIPE_MODULE_VOICE_PRICE_ID`, `STRIPE_MODULE_EXTRA_STORAGE_PRICE_ID`, `STRIPE_MODULE_REGIONS_CA_PRICE_ID`). ⚠️ The 4 module IDs are *schema-optional* (the Worker boots without them) but **launch-required**: without them every opt-in add-on (Picture messages, Calling, Extra storage) is refused at checkout as "isn't available yet" and cannot be sold.
-- **Email/errors/push (5):** `RESEND_API_KEY`, `RESEND_FROM`, `POSTHOG_API_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (VAPID pair: `npx web-push generate-vapid-keys`, once forever)
+- **Email/errors/push (7):** `SES_REGION`, `SES_ACCESS_KEY_ID`, `SES_SECRET_ACCESS_KEY`, `SES_EVENTS_KEY`, `POSTHOG_API_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (VAPID pair: `npx web-push generate-vapid-keys`, once forever)
 - **Origins (2):** `APP_ORIGIN`, `API_ORIGIN`
 
 ### (b) `loonext-api` Worker bindings (not secrets, live in `wrangler.jsonc`)
@@ -61,7 +61,7 @@ Cloudflare auth (3 — `CLOUDFLARE_API_TOKEN` with **Workers Scripts + DNS + Cac
 ## 3. Dashboard steps that have no env var (easy to miss)
 
 - **Supabase → Auth → enable an ES256 (asymmetric) JWT signing key.** Without it every `/v1/*` request 401s — the API verifies tokens ES256-only against the project JWKS.
-- **Supabase → Auth → custom SMTP = Resend**, and (optional) **Attack Protection → CAPTCHA = Turnstile.** ⚠️ If you enable the captcha setting, the `NEXT_PUBLIC_TURNSTILE_SITE_KEY` secret must be set and the web redeployed **first**, or all email/password auth breaks.
+- (Optional) **Supabase → Attack Protection → CAPTCHA = Turnstile.** ⚠️ If you enable the captcha setting, the `NEXT_PUBLIC_TURNSTILE_SITE_KEY` secret must be set and the web redeployed **first**, or all email/password auth breaks.
 - **Telnyx → create one Call-Control (voice) application**, webhook + failover both `https://api.loonext.com/webhooks/telnyx`; its id becomes `TELNYX_VOICE_CONNECTION_ID`.
 - **Stripe → webhook endpoint** `https://api.loonext.com/webhooks/stripe` (7 events); enable **Tax**; configure the **customer portal** and **dunning → cancel**.
 - **Cloudflare → attach three custom domains to `loonext-web`** (`loonext.com`, `www.loonext.com`, `app.loonext.com`) and `api.loonext.com` to `loonext-api`.

@@ -10,7 +10,8 @@
     "test:workerd": "vitest run --config vitest.workerd.config.ts"
   },
   "dependencies": {
-    "@loonext/rig-protocol": "workspace:*"
+    "@loonext/rig-protocol": "workspace:*",
+    "aws4fetch": "1.0.20"
   },
   "devDependencies": {
     "@cloudflare/vitest-pool-workers": "0.23.0",

@@ -1046,7 +1046,7 @@ one workspace seeded with 5,000 conversations and 20,000 messages (an owner and
 an ordinary member). A copy of the API Worker named `loonext-api-capacity-251`
 on `workers.dev`, with no routes, no cron triggers, no rate-limit or AI
 bindings, and the Durable Object class and migration tag of production. Every
-Telnyx, Stripe, Resend and VAPID value was the literal `fake`, so it could not
+Telnyx, Stripe, email and VAPID value was the literal `fake`, so it could not
 text, call, bill or email anyone. The driver's own ceremony (confirmation
 phrase, ordinary-member token, publishable key) was used unchanged. The Worker
 and project were deleted at the end; a list call confirmed neither exists.

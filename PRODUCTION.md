@@ -62,12 +62,14 @@ Set each with `wrangler secret put <NAME> --config apps/api/wrangler.jsonc`
 | `STRIPE_MODULE_EXTRA_STORAGE_PRICE_ID` | Opt · Script | $5/mo Extra-storage add-on. Required to sell it |
 | `STRIPE_MODULE_REGIONS_CA_PRICE_ID` | Opt · Script | Canada-numbers module (not yet sold; create for parity) |
 
-### Email (Resend)
+### Email (Amazon SES)
 | Secret | Req | Source / value |
 |---|---|---|
-| `RESEND_API_KEY` | Req | Resend → API Keys (domain must be verified) |
-| `RESEND_FROM` | Req | Sender at the verified domain, e.g. `Loonext <notifications@loonext.com>` |
-| `RESEND_REPLY_TO` | Opt | Reply-To on every send. **Unset = `support@loonext.com`** (#252), so "just reply to this email" reaches a human on every deploy; set this only to point replies at a DIFFERENT inbox. The address still has to be routed per [docs/deploy/10-email-inbox.md](docs/deploy/10-email-inbox.md) |
+| `SES_REGION`, `SES_ACCESS_KEY_ID`, `SES_SECRET_ACCESS_KEY` | Req | [docs/deploy/12-amazon-email.md](docs/deploy/12-amazon-email.md) |
+| `SES_EVENTS_KEY` | Req | The same page. Without it no bounce or complaint reaches us |
+| `EMAIL_REPLY_TO` | Opt | Reply-To on every send. **Unset = `support@loonext.com`** (#252), so "just reply to this email" reaches a human on every deploy; set this only to point replies at a DIFFERENT inbox. The address still has to be routed per [docs/deploy/10-email-inbox.md](docs/deploy/10-email-inbox.md) |
+
+The sender, `EMAIL_FROM`, is not a secret and is in `apps/api/wrangler.jsonc`.
 
 ### Origins
 | Secret | Req | Source / value |
@@ -92,9 +94,9 @@ Set each with `wrangler secret put <NAME> --config apps/api/wrangler.jsonc`
 |---|---|
 | `TELNYX_API_BASE`, `STRIPE_API_BASE` | Vendor base-URL overrides for the hermetic E2E harness only. Leave **unset** so clients hit the real vendor hosts |
 
-**Required count: 21 secrets** (Supabase 3 · Telnyx 3 · Stripe static 2 · Stripe
-catalog 6 · Resend 2 · Origins 2 · PostHog 1 · VAPID 2). Plus the recommended
-optionals: `SITE_ORIGIN`, `RESEND_REPLY_TO`, the 4 `STRIPE_MODULE_*_PRICE_ID`,
+**Required count: 23 secrets** (Supabase 3 · Telnyx 3 · Stripe static 2 · Stripe
+catalog 6 · Amazon email 4 · Origins 2 · PostHog 1 · VAPID 2). Plus the recommended
+optionals: `SITE_ORIGIN`, `EMAIL_REPLY_TO`, the 4 `STRIPE_MODULE_*_PRICE_ID`,
 `TURNSTILE_SECRET_KEY`, and — once the native mobile apps
 ship — `FCM_SERVICE_ACCOUNT_JSON`.
 
@@ -203,7 +205,7 @@ a repository secret, which the environment's own value overrides. Consumed by
 
 | Vendor | Step |
 |---|---|
-| **Supabase** | Enable an **ES256 (asymmetric) JWT signing key** — without it every `/v1/*` request 401s. Set **custom SMTP = Resend**. (Optional) Attack Protection → CAPTCHA = Turnstile (set `NEXT_PUBLIC_TURNSTILE_SITE_KEY` + redeploy web FIRST). Paste the branded auth email templates (`supabase/templates/`) |
+| **Supabase** | Enable an **ES256 (asymmetric) JWT signing key** — without it every `/v1/*` request 401s. (Optional) Attack Protection → CAPTCHA = Turnstile (set `NEXT_PUBLIC_TURNSTILE_SITE_KEY` + redeploy web FIRST). Paste the branded auth email templates (`supabase/templates/`) |
 | **Telnyx** | Create one **Call-Control (voice) application**, webhook + failover both `https://api.loonext.com/webhooks/telnyx`; its id → `TELNYX_VOICE_CONNECTION_ID` |
 | **Stripe** | Create the **webhook endpoint** `https://api.loonext.com/webhooks/stripe` (the 7 events in `apps/api/src/webhooks/stripe.ts`); enable **Tax**; configure the **customer portal** + dunning → cancel |
 | **Cloudflare** | Attach custom domains: `loonext.com` + `www.loonext.com` + `app.loonext.com` → `loonext-web`; `api.loonext.com` → `loonext-api`. Enable **Email Routing** for support@/privacy@/security@/notifications@/dmarc@ ([docs/deploy/10-email-inbox.md](docs/deploy/10-email-inbox.md)). Add the **DMARC** TXT record |
@@ -217,7 +219,7 @@ a repository secret, which the environment's own value overrides. Consumed by
 2. Supabase Pro project → enable the ES256 key → `supabase db push` (applies all migrations) → grab the keys.
 3. `pnpm --filter @loonext/api stripe:setup` (§3) → catalog IDs; create the Stripe webhook; enable Tax; configure the portal.
 4. Telnyx API key + Ed25519 public key + Call-Control voice app → the 3 Telnyx values.
-5. `wrangler secret put` all §1 secrets (incl. the §3 IDs, `SITE_ORIGIN`, `RESEND_REPLY_TO`) + set the §5 GitHub Actions secrets.
+5. `wrangler secret put` all §1 secrets (incl. the §3 IDs, `SITE_ORIGIN`, `EMAIL_REPLY_TO`) + set the §5 GitHub Actions secrets.
 6. Push `main` → CI typechecks/lints/tests/builds, then deploys both Workers and pushes migrations. Bind the custom domains; register the live webhook URLs.
 7. **Go-live smoke test** — [docs/deploy/07-go-live-checklist.md](docs/deploy/07-go-live-checklist.md): confirm the 9 cron triggers, `GET /health` → `{"ok":true,"capabilities":["telnyx-partition-v1"]}`, and run the test-mode end-to-end (sign up → pay → number provisions → send/receive a real text → cancel → grace).
 

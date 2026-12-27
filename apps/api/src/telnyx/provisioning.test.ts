@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { closeOutDeadProvisioning, MAX_PROVISION_ATTEMPTS, provisionCompanyNumber, reconcileNumbers, releaseCompanyNumbers, releaseNumberRow, resumeProvisioning, suspendCompanyNumbers, sweepStuckProvisioning, TelnyxPartitionRefusal } from './provisioning';
 import type { PhoneNumberRow } from './provisioning';
-import { FakeRest, registerProvisioningRpcs, resendRoute, telnyxError, TelnyxMock } from './test-support';
+import { emailRoute, FakeRest, registerProvisioningRpcs, telnyxError, TelnyxMock } from './test-support';
 import type { SentEmailCapture } from './test-support';
 import { getDb } from "../db";
 import {
@@ -73,7 +73,7 @@ function setup(companyOverrides: Record<string, unknown> = {}) {
 
   const telnyx = new TelnyxMock();
   const emails: SentEmailCapture[] = [];
-  stubFetch(rest.route(), telnyx.route(), resendRoute(emails));
+  stubFetch(rest.route(), telnyx.route(), emailRoute(emails));
   return { env, rest, telnyx, emails };
 }
 

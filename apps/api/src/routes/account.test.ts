@@ -14,6 +14,7 @@ import type { SupabaseStub } from '../test/routes-harness';
 import { completeEnv, createTestAuth, jwksRoute, stubFetch } from '../test/support';
 import type { FetchRoute, TestAuth } from '../test/support';
 import { accountRoutes } from "./account";
+import { EMAIL_URL, sentEmail } from "../test/email-support";
 
 
 const env = completeEnv();
@@ -79,7 +80,7 @@ function world(
 }
 
 /**
- * The Resend leg, and the ordering evidence with it. Each send records how
+ * The email leg, and the ordering evidence with it. Each send records how
  * many sever calls had already gone out when it left — the receipt is useless
  * if it is sent to an address that has already been replaced with
  * `@account.invalid`, and "before" is not something a call-count assertion can
@@ -89,19 +90,15 @@ function mailbox(sb: SupabaseStub, options: { fails?: boolean } = {}) {
   const sent: { to: string[]; subject: string; text: string; severedBefore: number }[] =
     [];
   const route: FetchRoute = async (url, request) => {
-    if (url.href !== "https://api.resend.com/emails") return undefined;
-    const body = await request.clone().json<{
-      to: string[];
-      subject: string;
-      text: string;
-    }>();
+    if (url.href !== EMAIL_URL) return undefined;
+    const body = await sentEmail(request);
     sent.push({
       ...body,
       severedBefore: sb.find("PUT", /^\/auth\/v1\/admin\/users\//).length,
     });
     return options.fails
-      ? Response.json({ message: "boom" }, { status: 500 })
-      : Response.json({ id: "email_1" });
+      ? Response.json({ message: "boom" }, { status: 400 })
+      : Response.json({ MessageId: "email_1" });
   };
   return { route, sent };
 }

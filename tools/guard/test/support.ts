@@ -71,7 +71,9 @@ export interface HarnessOptions {
 
 export const FULL_ENV: Partial<Env> = {
   TELNYX_API_KEY: "test-guard-key",
-  RESEND_API_KEY: "test-resend-key",
+  SES_ACCESS_KEY_ID: "test-ses-id",
+  SES_SECRET_ACCESS_KEY: "test-ses-secret",
+  SES_REGION: "us-east-2",
   POSTHOG_PROJECT_KEY: "phc_guard_test_key",
   EDGE_ORIGIN: EDGE,
   ROBOT_MAILBOX,
@@ -102,7 +104,7 @@ export function harness(options: HarnessOptions = {}): Harness {
     }
     if (url.origin === "https://oauth2.googleapis.com") return reply({ access_token: "google-access", expires_in: 3600 });
     if (url.origin === "https://fcm.googleapis.com") return reply({ name: "projects/p/messages/1" });
-    if (url.origin === "https://api.resend.com") return reply({ id: "email-1" });
+    if (url.origin === "https://email.us-east-2.amazonaws.com") return reply({ MessageId: "email-1" });
     return reply({ status: 1 });
   }) as typeof fetch;
 

@@ -25,6 +25,7 @@ import { supabaseStub } from '../test/routes-harness';
 import type { SupabaseStub } from '../test/routes-harness';
 import { completeEnv, stubFetch } from '../test/support';
 import type { FetchRoute } from '../test/support';
+import { EMAIL_URL, sentEmail } from "../test/email-support";
 
 const IP = "203.0.113.7";
 
@@ -58,7 +59,7 @@ function validBody(): Record<string, unknown> {
 
 interface World {
   sb: SupabaseStub;
-  resend: { calls: Record<string, unknown>[] };
+  emails: { calls: Record<string, unknown>[] };
   turnstile: { calls: URLSearchParams[] };
   routes: FetchRoute[];
 }
@@ -67,8 +68,8 @@ function buildWorld(
   env: Env,
   options: {
     claimAllowed?: boolean;
-    /** HTTP status per Resend call, in order (defaults to all 200). */
-    resendStatuses?: number[];
+    /** HTTP status per email, in order (defaults to all 200). */
+    emailStatuses?: number[];
     turnstileSuccess?: boolean;
   } = {},
 ): World {
@@ -79,15 +80,15 @@ function buildWorld(
       : { allowed: true, id: "3a7c1d2e-1111-4222-8333-444455556666" },
   );
 
-  const resendCalls: Record<string, unknown>[] = [];
-  const resendRoute: FetchRoute = async (url, request) => {
-    if (url.href !== "https://api.resend.com/emails") return undefined;
-    const index = resendCalls.length;
-    resendCalls.push(await request.clone().json<Record<string, unknown>>());
-    const status = options.resendStatuses?.[index] ?? 200;
+  const emails: Record<string, unknown>[] = [];
+  const emailRoute: FetchRoute = async (url, request) => {
+    if (url.href !== EMAIL_URL) return undefined;
+    const index = emails.length;
+    emails.push(await sentEmail(request));
+    const status = options.emailStatuses?.[index] ?? 200;
     return status >= 400
       ? Response.json({ message: "boom" }, { status })
-      : Response.json({ id: `email_${index + 1}` });
+      : Response.json({ MessageId: `email_${index + 1}` });
   };
 
   const turnstileCalls: URLSearchParams[] = [];
@@ -108,9 +109,9 @@ function buildWorld(
 
   return {
     sb,
-    resend: { calls: resendCalls },
+    emails: { calls: emails },
     turnstile: { calls: turnstileCalls },
-    routes: [sb.route, resendRoute, turnstileRoute],
+    routes: [sb.route, emailRoute, turnstileRoute],
   };
 }
 
@@ -165,8 +166,8 @@ describe("POST /contact — happy path", () => {
     });
 
     // Two sends: support forward (reply_to = submitter), then the ack.
-    expect(world.resend.calls).toHaveLength(2);
-    const [support] = world.resend.calls;
+    expect(world.emails.calls).toHaveLength(2);
+    const [support] = world.emails.calls;
     expect(support.to).toEqual([CONTACT_INBOX]);
     expect(support.reply_to).toBe("dana@example.com");
     expect(support.subject).toBe("Contact form: Dana Smith");
@@ -174,7 +175,7 @@ describe("POST /contact — happy path", () => {
       "Do you support teams of five sending from one number?",
     );
 
-    const [, ack] = world.resend.calls;
+    const [, ack] = world.emails.calls;
     expect(ack.to).toEqual(["dana@example.com"]);
     expect(ack.subject).toBe("We received your message");
     expect(ack.text).toContain("will reply to this address.");
@@ -194,7 +195,7 @@ describe("POST /contact — happy path", () => {
       message: '<script>alert("x")</script> quote please',
     });
     expect(res.status).toBe(201);
-    const html = world.resend.calls[0].html as string;
+    const html = world.emails.calls[0].html as string;
     expect(html).toContain("Smith &amp; Sons &lt;Plumbing&gt;");
     expect(html).toContain("&lt;script&gt;");
     expect(html).not.toContain("<script>");
@@ -214,22 +215,22 @@ describe("POST /contact — happy path", () => {
     expect((claim.body as { p_company: string }).p_company).toBe(
       "Acme Plumbing",
     );
-    expect(world.resend.calls[0].text).toContain("Company: Acme Plumbing");
+    expect(world.emails.calls[0].text).toContain("Company: Acme Plumbing");
   });
 
   it("an ack-email failure never fails the stored-and-forwarded submission", async () => {
     const env = completeEnv();
-    const world = buildWorld(env, { resendStatuses: [200, 500] });
+    const world = buildWorld(env, { emailStatuses: [200, 400] });
     stubFetch(...world.routes);
 
     const res = await post(buildApp(), env, validBody());
     expect(res.status).toBe(201);
-    expect(world.resend.calls).toHaveLength(2); // ack attempted, failed, swallowed
+    expect(world.emails.calls).toHaveLength(2); // ack attempted, failed, swallowed
   });
 
   it("a support-forward failure is a 500 (the row is already stored for recovery)", async () => {
     const env = completeEnv();
-    const world = buildWorld(env, { resendStatuses: [500] });
+    const world = buildWorld(env, { emailStatuses: [400] });
     stubFetch(...world.routes);
 
     const res = await post(buildApp(), env, validBody());
@@ -261,7 +262,7 @@ describe("POST /contact — validation", () => {
       error: { code: "validation_failed", message: expect.any(String) },
     });
     expect(world.sb.calls).toHaveLength(0);
-    expect(world.resend.calls).toHaveLength(0);
+    expect(world.emails.calls).toHaveLength(0);
   });
 });
 
@@ -278,7 +279,7 @@ describe("POST /contact — abuse layers", () => {
     expect(res.status).toBe(201);
     await expect(res.json()).resolves.toEqual({ ok: true });
     expect(world.sb.calls).toHaveLength(0);
-    expect(world.resend.calls).toHaveLength(0);
+    expect(world.emails.calls).toHaveLength(0);
   });
 
   it("an empty honeypot value is treated as unfilled", async () => {
@@ -288,7 +289,7 @@ describe("POST /contact — abuse layers", () => {
 
     const res = await post(buildApp(), env, { ...validBody(), website: "" });
     expect(res.status).toBe(201);
-    expect(world.resend.calls).toHaveLength(2);
+    expect(world.emails.calls).toHaveLength(2);
   });
 
   it("rate limiter over budget: 429, keyed contact:<ip>, nothing stored", async () => {
@@ -304,7 +305,7 @@ describe("POST /contact — abuse layers", () => {
     });
     expect(limit).toHaveBeenCalledExactlyOnceWith({ key: `contact:${IP}` });
     expect(world.sb.calls).toHaveLength(0);
-    expect(world.resend.calls).toHaveLength(0);
+    expect(world.emails.calls).toHaveLength(0);
   });
 
   it("rate limiter under budget: request proceeds", async () => {
@@ -340,7 +341,7 @@ describe("POST /contact — abuse layers", () => {
     await expect(res.json()).resolves.toEqual({
       error: { code: "rate_limited", message: expect.stringContaining(CONTACT_INBOX) },
     });
-    expect(world.resend.calls).toHaveLength(0);
+    expect(world.emails.calls).toHaveLength(0);
   });
 });
 
@@ -381,7 +382,7 @@ describe("POST /contact — Turnstile (only when TURNSTILE_SECRET_KEY is set)", 
       error: { code: "forbidden", message: expect.any(String) },
     });
     expect(world.sb.calls).toHaveLength(0);
-    expect(world.resend.calls).toHaveLength(0);
+    expect(world.emails.calls).toHaveLength(0);
   });
 
   it("secret set + passing verification: siteverify got secret/token/ip, 201", async () => {
@@ -520,7 +521,7 @@ describe("POST /contact — abuse reports (#303)", () => {
       kind: "abuse",
     });
 
-    const support = world.resend.calls[0] as { subject: string };
+    const support = world.emails.calls[0] as { subject: string };
     expect(support.subject).toMatch(/^ABUSE REPORT:/);
   });
 
@@ -551,7 +552,7 @@ describe("POST /contact — the ack carries nothing the submitter wrote (#581)",
 
     await post(buildApp(), env, validBody());
 
-    const ack = world.resend.calls[1] as { text: string; html: string };
+    const ack = world.emails.calls[1] as { text: string; html: string };
     expect(ack.text).not.toContain("Dana Smith");
     expect(ack.html).not.toContain("Dana Smith");
     // Still a greeting, and still identifies itself as ours.
@@ -571,7 +572,7 @@ describe("POST /contact — the ack carries nothing the submitter wrote (#581)",
     });
     expect(res.status).toBe(201);
 
-    const ack = world.resend.calls[1] as {
+    const ack = world.emails.calls[1] as {
       to: string[];
       text: string;
       html: string;
@@ -587,7 +588,7 @@ describe("POST /contact — the ack carries nothing the submitter wrote (#581)",
 
     // The support forward still shows the founder exactly what was submitted;
     // that one goes to a fixed inbox, not an address the submitter picked.
-    const support = world.resend.calls[0] as { to: string[]; subject: string };
+    const support = world.emails.calls[0] as { to: string[]; subject: string };
     expect(support.to).toEqual([CONTACT_INBOX]);
     expect(support.subject).toBe("Contact form: https://evil.example/invoice");
   });

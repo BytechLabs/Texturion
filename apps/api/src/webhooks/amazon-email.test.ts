@@ -1,4 +1,4 @@
-/** D266: bounces and complaints from Amazon reach the same list as Resend's. */
+/** D266: bounces and complaints from Amazon reach the list of addresses we leave alone. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { eventsCaptured, resetCaptures } from "../test/capture-mock";
