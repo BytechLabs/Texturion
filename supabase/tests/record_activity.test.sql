@@ -110,6 +110,20 @@ begin
   raise notice 'RA-1 PASSED: texts';
 end $$;
 
+-- RA-1b: a text the app sent by itself carries the owner's id, and is still nobody's.
+insert into public.messages (company_id, conversation_id, direction, body, status,
+                             sent_by_user_id, automated, automation)
+values (:co, :cv, 'outbound', 'we are closed', 'sent', :own, true, 'away_reply');
+do $$
+begin
+  if (select count(*) from public.record_activity
+       where kind = 'text_out' and payload->>'automation' = 'away_reply'
+         and actor_type = 'automation' and actor_id is null) is distinct from 2 then
+    raise exception 'RA-1b FAILED: an automatic text is written down as a person''s';
+  end if;
+  raise notice 'RA-1b PASSED: an automatic text is the automation''s';
+end $$;
+
 -- RA-2
 insert into public.calls
   (id, company_id, phone_number_id, call_session_id, caller_e164, contact_id,

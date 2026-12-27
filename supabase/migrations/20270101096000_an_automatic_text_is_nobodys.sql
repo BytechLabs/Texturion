@@ -1,0 +1,48 @@
+-- A text the app sent by itself was written into the history as the owner's, because
+-- every outgoing text carries somebody's id and an automatic one carries theirs. The
+-- history said they had texted a customer they never wrote to.
+--
+-- An automatic text is the automation's now. Who wrote the others is unchanged.
+
+create or replace function public.record_activity_message(m public.messages)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_contact uuid;
+  v_number  uuid;
+  v_member  uuid;
+  v_kind    text;
+  v_type    text;
+  v_payload jsonb;
+begin
+  if m.direction::text not in ('inbound', 'outbound') then
+    return;
+  end if;
+  select c.contact_id, c.phone_number_id into v_contact, v_number
+    from public.conversations c where c.id = m.conversation_id;
+  v_kind := case when m.direction::text = 'inbound' then 'text_in' else 'text_out' end;
+  v_member := case
+    when m.direction::text = 'outbound' and m.automated is not true then m.sent_by_user_id end;
+  v_type := case
+    when m.direction::text = 'inbound' then 'customer'
+    when m.automated is true then 'automation'
+    else 'system' end;
+  v_payload := jsonb_build_object('media_count', m.media_count,
+                                  'automated', coalesce(m.automated, false),
+                                  'automation', m.automation);
+  perform public.record_activity_add(m.company_id, 'conversation', m.conversation_id,
+    v_kind, v_member, v_type, v_payload, 'message', m.id, m.conversation_id, v_number,
+    m.created_at, 'message:' || m.id);
+  perform public.record_activity_add(m.company_id, 'contact', v_contact,
+    v_kind, v_member, v_type, v_payload, 'message', m.id, m.conversation_id, v_number,
+    m.created_at, 'message:' || m.id);
+end $$;
+
+update public.record_activity
+   set actor_type = 'automation', actor_id = null
+ where kind = 'text_out'
+   and actor_type = 'member'
+   and payload->>'automated' = 'true';
