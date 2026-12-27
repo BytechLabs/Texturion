@@ -11858,3 +11858,20 @@ One vendor held the database, sign-in, files and live updates, with one ceiling 
 - **A reminder that falls in the customer's night goes at the first allowed hour of the same day**, when that is still an hour before the visit. "The day before" then stays the day before. Only when it can't does it go the evening before, as D158 says.
 - **When the night moves a text to another day, "today" and "tomorrow" in it become the visit's day**, in the owner's own words too. A text at 7 PM that says "today" about 8 AM the next morning sends a customer home for nothing.
 - **"C" to one reminder doesn't hold the next.** A reminder waits when the customer wrote after it was planned, so it can't talk over them. The yes it asked for is no such thing. Anything they write after that still holds it.
+
+## D275 - one way to connect anything to Loonext
+
+Claude and ChatGPT, Zapier, a company's own bot, today's API keys and webhooks all come in through one door, with one set of permissions, one history and one page in Settings, "Connections".
+
+- **Two kinds of app.** An app for one person, such as Claude or ChatGPT, signs in with OAuth and PKCE and acts as that person. It reads, and it changes nothing except as a draft that the person confirms in Loonext. A bot for the company, such as Zapier or a company's own app, acts under its own name and is held to the phone numbers chosen for it.
+- **Who may connect.** Owners and admins from the start. Crew members once an owner switches it on.
+- **Included in both plans**, with daily ceilings and no charge per text.
+- **Private apps first.** A company makes an app for itself. A public directory of other people's apps is not built.
+- **What differs is data.** Anything that differs from one app, one company or one plan to the next is a row: a company's apps, each connection with its permissions and numbers, a limit set for one company or one app, and our own off switches are rows in the database. The permissions, the apps we register and every limit's starting and highest value are lists in the repository (`packages/shared/data`). Nothing in the code names an app.
+- **The floor is code.** No row can open it: one company's data is kept from another's by the database itself, nothing reaches billing, the team, phone numbers, ownership, sign-in, keys or permanent erasure, no app moves money, an app for one person never sends a text, a permission never gains a new power, and every limit has a highest value. A row above its highest value is cut back to it. Any other row that breaks the floor is ignored. Both are reported.
+- **Every limit is one list**, with what an app is told when it reaches one: 429 with `Retry-After`. A limit that cannot count refuses. A company in its first 14 days starts lower.
+- **Only carriers refusing an app's texts as spam stops its texting by itself.** It is the one automatic stop: the watcher in docs/AUP-ENFORCEMENT.md still only reports. Nothing a stranger can send switches anything off.
+- **Events leave within seconds**, through a queue. The five-minute job stays as the net.
+- **Today's API keys become app tokens.** Keys made before this get 12 months' notice that they lose self-declared consent and the quiet-hours override.
+- **Signs on a connection.** "Sign in again", "Not working" and "Texts stopped" need the owner and show in amber, with a dot on the way into Settings. "Paused" and "Texts back tomorrow" are plain grey words.
+- **Order.** The foundation, then Zapier and reading for Claude and ChatGPT, then drafts, then "Create an app", then the listings. Each step stays off until a reviewer who did not build it has checked it.
