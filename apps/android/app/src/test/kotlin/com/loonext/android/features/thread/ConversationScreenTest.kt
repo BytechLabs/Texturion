@@ -547,6 +547,19 @@ class ConversationScreenTest {
         shoot("thread-work-decided")
     }
 
+    @Test fun `a quote that ran out can still be written again, or noted as a yes`() {
+        val ranOut = Regex("\"expires_at\":\"[^\"]*\"").replace(quote("viewed"), "\"expires_at\":\"${at(1, "09:00")}\"")
+            .let { Regex("\"allowed_actions\":\\[[^]]*]").replace(it, "\"allowed_actions\":[\"revise\",\"accept\"]") }
+        show(Given(firstTexts, quotes = listOf(ranOut)))
+        waitFor("Sounds good")
+        pressName()
+        waitFor("Quote for $1,850, expired")
+        shoot("thread-work-expired")
+        press("Quote for $1,850, expired")
+        waitFor("They said yes")
+        shoot("thread-work-expired-pressed")
+    }
+
     @Test fun `their photos and files open from the same list`() {
         show(Given(firstTexts, happened, photos = 5))
         waitFor("Sounds good")

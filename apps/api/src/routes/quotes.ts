@@ -107,6 +107,8 @@ function withEffectiveStatus(
   // A draft on its way out. One whose text never arrived is still theirs to change or delete.
   const locked = status === "draft" && (sending_at !== null || (message_id !== null && failed === null));
   const offerExpired = Date.parse(row.expires_at) <= now.getTime();
+  // Past the day only a yes that somebody here wrote down can be taken back.
+  const reopens = !offerExpired || row.decided_by_user_id !== null;
   // A yes heard on the phone is taken back by whoever can record one. One the
   // customer gave themselves stays with those who run the business.
   if (canTakeBackYes(row, role) && !actions.includes("undo_acceptance")) actions.push("undo_acceptance");
@@ -118,7 +120,8 @@ function withEffectiveStatus(
     failed_text: failed,
     allowed_actions: actions.filter((action) =>
       !(locked && (action === "edit" || action === "delete")) &&
-      !(offerExpired && (action === "send" || action === "undo_acceptance")) &&
+      !(offerExpired && action === "send") &&
+      (action !== "undo_acceptance" || reopens) &&
       (action !== "remind" || canRemindAboutQuote(row, now))
     ),
   };
