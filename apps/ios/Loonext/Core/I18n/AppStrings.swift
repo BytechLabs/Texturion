@@ -105,7 +105,7 @@ enum AppStrings {
         _ key: String,
         _ vars: [String: String] = [:]
     ) -> String {
-        let raw = table(locale)[key] ?? en[key] ?? key
+        let raw = keepQuotes(table(locale)[key] ?? en[key] ?? key)
         if vars.isEmpty { return raw }
         var out = ""
         var start = raw.startIndex
@@ -116,6 +116,12 @@ enum AppStrings {
         }
         out.append(contentsOf: raw[start...])
         return out
+    }
+
+    /// A French quote mark never stands alone at the end or the start of a line.
+    private static func keepQuotes(_ text: String) -> String {
+        guard text.contains("«") else { return text }
+        return text.replacingOccurrences(of: "« ", with: "«\u{00A0}").replacingOccurrences(of: " »", with: "\u{00A0}»")
     }
 }
 

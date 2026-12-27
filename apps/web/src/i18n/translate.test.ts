@@ -19,9 +19,14 @@ it.each(["en", "fr-CA"] as const)("finds every word in the %s catalogue", (local
   const t = makeTranslate(locale);
   const lost = Object.entries(CATALOGS[locale]).flatMap(([section, words]) =>
     Object.entries(words)
-      .filter(([name, word]) => t(`${section}.${name}` as MessageKey) !== word)
+      .filter(([name, word]) => t(`${section}.${name}` as MessageKey).replaceAll("\u00A0", " ") !== word.replaceAll("\u00A0", " "))
       .map(([name]) => `${section}.${name}`),
   );
 
   expect(lost).toEqual([]);
+});
+
+it("keeps a French quote mark on the line of its word", () => {
+  const t = makeTranslate("fr-CA");
+  expect(t("shell.louReplyHow", { button: "Lou" })).toBe("Appuyez sur «\u00A0Lou\u00A0».");
 });

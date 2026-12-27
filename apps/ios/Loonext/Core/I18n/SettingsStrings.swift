@@ -1765,7 +1765,7 @@ private let settingsCoreFr: [String: String] = [
     "settingsMore.usageExtraSoFar": "{amount} de plus jusqu'ici.",
     "settingsMore.usageExtraByEnd": "Environ {amount} de plus d'ici la fin de la période.",
     "settingsMore.usageDelivered": "Textos livrés",
-    "settingsMore.usageNotDelivered": "{count} ne sont pas passés",
+    "settingsMore.usageNotDelivered": "{count} en échec",
     "settingsMore.usageOnTheWay": "{count} encore en route",
     "settingsMore.usageMessagesCount": "{count} messages",
     "settingsMore.usageOnlyOwnerCap": "Seul le propriétaire peut changer ceci",
