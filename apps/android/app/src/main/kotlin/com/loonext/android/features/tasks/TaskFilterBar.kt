@@ -1,9 +1,6 @@
 package com.loonext.android.features.tasks
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -14,12 +11,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -37,50 +36,45 @@ import com.loonext.android.ui.common.SelectField
 import com.loonext.android.ui.common.SelectOption
 import com.loonext.android.ui.common.asHeading
 
-/** Search, whose tasks, and the filter menu. [teammates] is null in a one-person workspace. */
+/** Whose tasks are listed: everyone's until somebody picks. */
 @Composable
-internal fun TaskFilterBar(
-    search: String,
-    onSearch: (String) -> Unit,
-    filters: TaskListFilters,
-    onChange: (TaskListFilters) -> Unit,
-    teammates: List<Member>?,
-    tags: List<Tag>,
-    modifier: Modifier = Modifier,
-) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            SearchField(
-                value = search,
-                onValueChange = onSearch,
-                placeholder = t("contactsTasks.searchTasks"),
-                clearLabel = t("contactsTasks.clearSearch"),
-                maxLength = TASK_SEARCH_MAX,
-                modifier = Modifier.weight(1f),
-            )
-            TaskFilterMenu(filters, onChange, tags)
-        }
-        if (teammates != null) {
-            SelectField(
-                options = listOf(
-                    SelectOption(ASSIGNEE_ALL, t("contactsTasks.everyone")),
-                    SelectOption(ASSIGNEE_ME, t("contactsTasks.justMe")),
-                ) + teammates.map {
-                    SelectOption(it.user_id, it.display_name.ifBlank { t("contactsTasks.teammate") })
-                } + SelectOption(ASSIGNEE_NONE, t("contactsTasks.unassigned")),
-                selected = filters.assignee,
-                onSelect = { onChange(filters.copy(assignee = it)) },
-                label = t("contactsTasks.assignee"),
-            )
-        }
-    }
+internal fun TaskOwnerPicker(filters: TaskListFilters, onChange: (TaskListFilters) -> Unit, teammates: List<Member>) {
+    SelectField(
+        options = listOf(
+            SelectOption(ASSIGNEE_ALL, t("contactsTasks.everyone")),
+            SelectOption(ASSIGNEE_ME, t("contactsTasks.justMe")),
+        ) + teammates.map {
+            SelectOption(it.user_id, it.display_name.ifBlank { t("contactsTasks.teammate") })
+        } + SelectOption(ASSIGNEE_NONE, t("contactsTasks.unassigned")),
+        selected = filters.assignee,
+        onSelect = { onChange(filters.copy(assignee = it)) },
+        label = t("contactsTasks.assignee"),
+    )
+}
+
+/** The search box while it is in use. Leaving it empty puts it away. */
+@Composable
+internal fun TaskSearch(search: String, onSearch: (String) -> Unit, onClose: () -> Unit) {
+    val focus = remember { FocusRequester() }
+    var wasFocused by remember { mutableStateOf(false) }
+    // One that is back with its words, after a turn of the phone, doesn't take the keyboard.
+    LaunchedEffect(Unit) { if (search.isEmpty()) focus.requestFocus() }
+    SearchField(
+        value = search,
+        onValueChange = onSearch,
+        placeholder = t("contactsTasks.searchTasks"),
+        clearLabel = t("contactsTasks.clearSearch"),
+        maxLength = TASK_SEARCH_MAX,
+        focusRequester = focus,
+        modifier = Modifier.onFocusChanged {
+            if (wasFocused && !it.hasFocus && search.isEmpty()) onClose()
+            wasFocused = it.hasFocus
+        },
+    )
 }
 
 @Composable
-private fun TaskFilterMenu(filters: TaskListFilters, onChange: (TaskListFilters) -> Unit, tags: List<Tag>) {
+internal fun TaskFilterMenu(filters: TaskListFilters, onChange: (TaskListFilters) -> Unit, tags: List<Tag>) {
     var open by remember { mutableStateOf(false) }
     Box {
         ListFilterButton(count = filters.menuCount, onClick = { open = true })

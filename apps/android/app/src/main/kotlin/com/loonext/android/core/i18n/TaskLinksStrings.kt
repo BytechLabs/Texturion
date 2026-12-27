@@ -29,13 +29,7 @@ object TaskLinksStrings : AppStrings.Section {
         "taskLinks.linkLoop" to "That would make the two tasks wait on each other.",
         "taskLinks.linkHasParent" to "That task already has a parent.",
         // Tasks linked to a conversation or a customer.
-        "taskLinks.linkedNone" to "No tasks are linked yet.",
-        "taskLinks.linkedFailed" to "Could not load the linked tasks.",
-        "taskLinks.howAnchored" to "Made from here",
-        "taskLinks.howMentioned" to "Mentioned here",
-        "taskLinks.howPointsAt" to "Points here",
         // Saved views.
-        "taskViews.viewsNone" to "No saved views yet.",
     )
 
     override val frCA = mapOf(
@@ -55,11 +49,5 @@ object TaskLinksStrings : AppStrings.Section {
         "taskLinks.searchTasks" to "Chercher par numéro ou par titre",
         "taskLinks.linkLoop" to "Les deux tâches s'attendraient l'une l'autre.",
         "taskLinks.linkHasParent" to "Cette tâche a déjà un parent.",
-        "taskLinks.linkedNone" to "Aucune tâche n'est liée pour l'instant.",
-        "taskLinks.linkedFailed" to "Impossible de charger les tâches liées.",
-        "taskLinks.howAnchored" to "Créée ici",
-        "taskLinks.howMentioned" to "Mentionnée ici",
-        "taskLinks.howPointsAt" to "Pointe ici",
-        "taskViews.viewsNone" to "Aucune vue enregistrée pour l'instant.",
     )
 }

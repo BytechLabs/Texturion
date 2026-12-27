@@ -104,13 +104,12 @@ const SURFACES = [
   },
   {
     key: "saved-views",
-    // #711: the one Views menu the inbox and Tasks share on web, kept in its
-    // own folder because both lists import it.
+    // What a list shows, as its title: its queues, then its saved views.
     web: "saved-views",
     android: null,
-    androidReason: "saved views live in features/inbox and features/tasks beside each list's filters",
+    androidReason: "the same picker is ui/common/ListFilterHeader.kt, and its views live in features/inbox",
     ios: null,
-    iosReason: "saved views live in Features/Inbox and Features/Tasks beside each list's filters",
+    iosReason: "the same picker is Support/ListFilterHeader.swift, and its views live in Features/Inbox",
   },
   {
     key: "activity",

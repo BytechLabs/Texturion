@@ -4,9 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -15,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,74 +23,65 @@ import androidx.compose.ui.unit.dp
 import com.loonext.android.ui.common.SelectOption
 import com.loonext.android.ui.common.SelectField
 import com.loonext.android.core.contacts.ContactFields
+import com.loonext.android.core.i18n.AppStrings
+import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.ContactFieldDef
 
 /**
- * #291 — what this workspace needs to know about a customer.
+ * What this workspace needs to know about a customer, in the Edit form. Every field it
+ * defined is here, answered or not, and one saves when it is left.
  *
- * Design notes, and the principles behind them:
- *
- * - **Absent until the workspace defines something.** A crew that has not set
- *   up any fields sees nothing here rather than an empty heading on every
- *   contact forever. *Applying: Zen of Clarity.*
- * - **Every defined field shows, answered or not.** The unanswered ones are
- *   the point: an empty gate code on a job sheet is the prompt to ask. Hiding
- *   them until filled would make the feature invisible exactly when it helps.
- * - **A value commits when the field loses focus, like the rows above it.**
- *   These are one-line facts a crew corrects from a van; a Save button under
- *   ten inputs is a step between knowing something and recording it.
- * - **A refused value keeps what was typed.** The field holds the text and
- *   says why, rather than reverting and losing the correction just made.
- *
- * Mirrors the web and iOS lists; `ContactFieldsParityTest` keeps the rules and
- * the words the same.
+ * `custom-fields-parity.test.ts` keeps the words the same as the web and iOS forms.
  */
 @Composable
-fun CustomFields(
+internal fun CustomFields(
     defs: List<ContactFieldDef>,
     values: Map<String, String>,
-    /** Called with the WHOLE set — the API stores what it is given. */
-    onCommit: (Map<String, String>) -> Unit,
+    /** Called with every answer, because the server keeps exactly what it is given. */
+    onCommit: suspend (Map<String, String>) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (defs.isEmpty()) return
 
-    var drafts by remember(values) { mutableStateOf(values) }
+    val work = rememberFormWork()
+    // Kept apart from [values], so one answer being saved never takes back another being typed.
+    var drafts by remember { mutableStateOf(emptyMap<String, String>()) }
+    var sent by remember { mutableStateOf(emptyMap<String, String>()) }
     var errors by remember(defs) { mutableStateOf(mapOf<String, String>()) }
+    val saved by rememberUpdatedState(values)
 
     fun commit(def: ContactFieldDef, next: String) {
-        if (next == (values[def.key] ?: "")) return
+        if (next == (sent[def.key] ?: saved[def.key] ?: "")) return
         val reason = ContactFields.valueError(def.kind, def.options, def.label, next)
         if (reason != null) {
             errors = errors + (def.key to reason)
             return
         }
         errors = errors - def.key
-        onCommit(drafts + (def.key to next))
+        sent = sent + (def.key to next)
+        work.run {
+            try {
+                onCommit(saved + sent)
+            } catch (cause: Exception) {
+                sent = sent - def.key
+                throw cause
+            }
+        }
     }
 
-    Column(modifier.fillMaxWidth().padding(top = 6.dp)) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         for (def in defs) {
-            val value = drafts[def.key] ?: ""
+            val value = drafts[def.key] ?: values[def.key] ?: ""
             when (def.kind) {
                 "checkbox" -> Row(
-                    Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                    Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(def.label, style = MaterialTheme.typography.bodyMedium)
-                        Text(
-                            // "Not asked" is a THIRD state, and a real one:
-                            // it is not the same as an answered no.
-                            when (value) {
-                                "yes" -> "Yes"
-                                "no" -> "No"
-                                else -> CUSTOM_FIELD_UNANSWERED
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        // Nobody having asked isn't the same as a no, and the switch can't show it.
+                        if (value.isEmpty()) FormLabel(t("contactsTasks.notAsked"))
                     }
                     Switch(
                         checked = value == "yes",
@@ -105,27 +94,20 @@ fun CustomFields(
                     )
                 }
 
-                "select" -> {
-                    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                        Text(
-                            def.label,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        SelectField(
-                            // Empty is an ANSWER and has to stay reachable: "we asked, there is no
-                            // gate code" is a fact, and a dropdown of only real values traps the first
-                            // mis-tap forever.
-                            options = listOf(SelectOption("", CUSTOM_FIELD_UNSET)) +
-                                def.options.orEmpty().map { SelectOption(it, it) },
-                            selected = value,
-                            label = def.label,
-                            onSelect = { next ->
-                                drafts = drafts + (def.key to next)
-                                commit(def, next)
-                            },
-                        )
-                    }
+                "select" -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    FormLabel(def.label)
+                    SelectField(
+                        // A list of only real values would keep the first mis-tap for good.
+                        options = listOf(SelectOption("", t("contactsTasks.notSet"))) +
+                            def.options.orEmpty().map { SelectOption(it, it) },
+                        selected = value,
+                        label = def.label,
+                        fillWidth = true,
+                        onSelect = { next ->
+                            drafts = drafts + (def.key to next)
+                            commit(def, next)
+                        },
+                    )
                 }
 
                 else -> OutlinedTextField(
@@ -137,23 +119,17 @@ fun CustomFields(
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 6.dp)
-                        // Losing focus IS the save, which is what the web does
-                        // on blur. A Save button under ten inputs would be a
-                        // step between knowing something and recording it —
-                        // and a different gesture on this phone than on the
-                        // laptop the same crew uses.
-                        .onFocusChanged { state ->
-                            if (!state.isFocused && !state.hasFocus) {
-                                commit(def, drafts[def.key] ?: "")
-                            }
-                        },
+                        .onFocusChanged { state -> if (!state.hasFocus) drafts[def.key]?.let { commit(def, it) } },
                 )
             }
         }
+        FormError(work)
     }
 }
 
-/** The two words this surface owns, kept where the parity test can read them. */
-const val CUSTOM_FIELD_UNANSWERED = "Not asked"
-const val CUSTOM_FIELD_UNSET = "Not set"
+/** An answer as it is read: a switch's is a word. Null when nobody has given one. */
+internal fun customFieldAnswer(def: ContactFieldDef, value: String?, locale: String?): String? = when {
+    value.isNullOrBlank() -> null
+    def.kind != "checkbox" -> value
+    else -> AppStrings.translate(locale, if (value == "yes") "contactsTasks.yes" else "contactsTasks.no")
+}

@@ -1,14 +1,9 @@
 package com.loonext.android.features.contacts
 
 import com.loonext.android.core.model.Call
-import com.loonext.android.core.model.CallOutcome
 import com.loonext.android.core.model.Page
-import com.loonext.android.core.time.parseServerTime
 import com.loonext.android.features.calls.callOutcomeLabel
 import com.loonext.android.features.calls.formatCallDuration
-import java.time.LocalDate
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 /**
  * Pure logic for the contact detail's Calls section (#205), REPLICATED from
@@ -61,35 +56,6 @@ internal fun appendContactCallsPage(
         base.calls + page.data.filter { it.id !in seen },
         page.next_cursor,
     )
-}
-
-/**
- * Newest-first list → ordered day buckets ("Today", "Yesterday", "Jul 8").
- * Source: features/calls/CallsScreen.kt private groupByDay/dayLabel, with the
- * zone/today injectable for JVM tests.
- */
-internal fun groupContactCallsByDay(
-    calls: List<Call>,
-    zone: ZoneId = ZoneId.systemDefault(),
-    today: LocalDate = LocalDate.now(zone),
-): List<Pair<String, List<Call>>> {
-    val groups = LinkedHashMap<String, MutableList<Call>>()
-    calls.forEach { call ->
-        groups.getOrPut(contactCallDayLabel(call.started_at, zone, today)) {
-            mutableListOf()
-        }.add(call)
-    }
-    return groups.map { (label, list) -> label to list }
-}
-
-internal fun contactCallDayLabel(iso: String, zone: ZoneId, today: LocalDate): String {
-    val date = parseServerTime(iso)?.atZone(zone)?.toLocalDate() ?: return "Earlier"
-    return when {
-        date == today -> "Today"
-        date == today.minusDays(1) -> "Yesterday"
-        date.year == today.year -> date.format(DateTimeFormatter.ofPattern("MMM d"))
-        else -> date.format(DateTimeFormatter.ofPattern("MMM d yyyy"))
-    }
 }
 
 /** "4m 32s" / "58s" — talk time. Source: features/calls/CallsLogic.kt. */

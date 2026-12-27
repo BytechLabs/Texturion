@@ -343,6 +343,19 @@ final class RecordActionsTests: XCTestCase {
         )
     }
 
+    func testATaskCanBeAssignedFromItsMenuOnlyWhereSomebodyElseCouldHaveIt() {
+        func offered(canAssign: Bool) -> [String] {
+            taskActions(
+                TaskActionsInput(
+                    done: false, hasAccess: true, canDelete: false, canOpen: true, canCopyLink: false,
+                    canAssign: canAssign
+                )
+            ).visibleIds
+        }
+        XCTAssertEqual(offered(canAssign: true), ["open", "done", "assign", "due"])
+        XCTAssertEqual(offered(canAssign: false), ["open", "done", "due"])
+    }
+
     func testADueDateCanBeRemovedOnlyWhereThereIsOne() {
         func choices(hasDue: Bool) -> [String] {
             taskActions(

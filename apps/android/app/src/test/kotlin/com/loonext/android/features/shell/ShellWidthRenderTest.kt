@@ -88,7 +88,7 @@ class ShellWidthRenderTest {
                 ) { tab, modifier ->
                     if (tab == ShellTab.Inbox || tab == ShellTab.Calls) {
                         Column(modifier) {
-                            ConversationsHeader(lines, selectedPhoneLine(lines, lineId), { lineId = it }, tab, { active = it })
+                            ConversationsHeader(lines, selectedPhoneLine(lines, lineId), { lineId = it }, tab, { active = it }, scheduledOpen = false, onOpenScheduled = {})
                         }
                     }
                 }
@@ -109,6 +109,18 @@ class ShellWidthRenderTest {
         compose.onNodeWithContentDescription("More").performClick()
         compose.onNodeWithText("Account sheet opened").assertExists()
         compose.onNodeWithContentDescription("Inbox").assertIsSelected()
+    }
+
+    @Test
+    fun `a workspace with one number has nothing to pick above the list`() {
+        val one = PhoneNumberSummary("service", "active", "CA", "+14165550101", created_at = "", label = "Service")
+        compose.setContent {
+            LoonextTheme {
+                ConversationsHeader(listOf(one), one, {}, ShellTab.Inbox, {}, scheduledOpen = false, onOpenScheduled = {})
+            }
+        }
+        compose.onNodeWithText("Service", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Calls").assertExists()
     }
 
     @Test

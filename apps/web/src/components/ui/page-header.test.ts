@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 
 const SRC = join(process.cwd(), "src");
 const PAGES = [
-  "components/inbox/inbox-pane.tsx",
+  "components/inbox/filter-bar.tsx",
   "components/calls/calls-view.tsx",
   "components/tasks/tasks-page.tsx",
   "app/(app)/contacts/page.tsx",

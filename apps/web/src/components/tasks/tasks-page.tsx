@@ -57,7 +57,7 @@ export function TasksPage() {
               </HeaderMoreMenu>
             </>
           }
-          primary={<NewTaskButton variant="default" size="sm" />}
+          primary={<NewTaskButton variant="default" isPlusOnPhone />}
         />
         <TaskFilterBar state={state} onChange={changeState} />
       </header>

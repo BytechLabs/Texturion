@@ -1,13 +1,9 @@
 import SwiftUI
 
-/// #732: a tab's ONE main action. Inbox "New text", Calls "Dial", Tasks "New
-/// task" and Contacts "New contact" are each this button, in the same corner:
-/// a 54pt ink circle at the bottom-trailing edge, clear of the nav pill. Only
-/// the symbol and its spoken label differ. The web draws the same thing as the
-/// single filled button at the trailing end of the page header.
-///
-/// Every tab reaches it through `.mainAction(...)` and nothing else;
-/// `MainActionWiringTests` pins that, so a fifth hand-built circle cannot appear.
+/// A tab's ONE main action. Calls "Dial", Contacts "New contact" and For you "New
+/// message" float at the bottom-trailing edge, clear of the nav pill, through
+/// `.mainAction(...)`. The inbox and Tasks have it at the end of their header, as
+/// `HeaderMainAction`. Nothing else draws one; `MainActionWiringTests` pins that.
 enum MainAction {
     static let size: CGFloat = 54
     static let trailing: CGFloat = 18
@@ -37,9 +33,33 @@ struct MainActionButton: View {
     }
 }
 
+/// The main action at the end of a tab's header, the size of the buttons beside it.
+struct HeaderMainAction: View {
+    let systemImage: String
+    let label: String
+    let action: @MainActor () -> Void
+
+    var body: some View {
+        Button {
+            Haptics.tap()
+            action()
+        } label: {
+            Image(systemName: systemImage)
+                .font(.scaled(IconSize.standard, weight: .semibold))
+                .foregroundStyle(BrandColor.paper)
+                .frame(width: 44, height: 44)
+                .background(BrandColor.ink, in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier("main-action")
+    }
+}
+
 extension View {
     /// The tab's main action, bottom-trailing. `isVisible` is for when it
-    /// yields: while the inbox's search is showing, and while rows are being picked.
+    /// yields: while rows are being picked.
     func mainAction(
         systemImage: String,
         label: String,

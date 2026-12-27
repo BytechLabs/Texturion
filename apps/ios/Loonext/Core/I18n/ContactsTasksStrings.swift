@@ -321,7 +321,6 @@ enum ContactsTasksStrings {
 
             // ── Contacts: the list, the record and the merge ─────────────────
             "contactsTasks.contactsTitle": "Contacts",
-            "contactsTasks.contactHeading": "Contact",
             "contactsTasks.newContact": "New contact",
             "contactsTasks.addContact": "Add contact",
             "contactsTasks.adding": "Adding…",
@@ -331,8 +330,6 @@ enum ContactsTasksStrings {
             // beside the same `columnDone`: one is a verb somebody presses,
             // the other is a status a task is in. They read alike in both
             // languages today and are still two different sentences.
-            "contactsTasks.change": "Change",
-            "contactsTasks.changeTimezone": "Change time zone",
             "contactsTasks.working": "Working…",
             "contactsTasks.saveFailed": "Couldn't save. Check your connection.",
             "contactsTasks.optional": "Optional",
@@ -366,9 +363,6 @@ enum ContactsTasksStrings {
             "contactsTasks.contactGone": "This contact doesn't exist or was removed.",
 
             // Who put this record here, and who last touched it (#191)
-            "contactsTasks.addedBy": "Added by {who}",
-            "contactsTasks.addedByOn": "Added by {who} on {date}",
-            "contactsTasks.editedBy": "Edited by {who}",
 
             // The consent card (#226). Same words as web's `appShell.ts`, so a
             // crew reading it on the phone and then on the laptop is not told
@@ -393,16 +387,12 @@ enum ContactsTasksStrings {
             "contactsTasks.callWithPhone": "Call with your phone",
             "contactsTasks.emergencyCallsUnavailable": "Loonext can't place emergency calls.",
             "contactsTasks.calling": "Calling…",
-            "contactsTasks.callingAria": "Calling",
-            "contactsTasks.optedOutBanner":
-                "This customer opted out of texting. Sends to them are blocked.",
-            // STOP and START are carrier keywords: a carrier matches on the
-            // literal word, so they are never translated.
+            // START is a carrier keyword: a carrier matches on the literal
+            // word, so it is never translated.
             "contactsTasks.optedOutByCarrier":
-                "They texted STOP, so their carrier is blocking your texts. Only they "
-                + "can undo it, by texting START to your number.",
+                "Only they can opt back in, by texting START.",
             "contactsTasks.optedOutByHand":
-                "Someone recorded this by hand, so undoing it here is all it takes.",
+                "Someone here recorded this, so you can undo it.",
             "contactsTasks.markOptedInAgain": "Mark opted in again",
             "contactsTasks.optOut": "Opt out",
             "contactsTasks.optOutTitle": "Opt out this contact?",
@@ -422,7 +412,7 @@ enum ContactsTasksStrings {
                 "They disappear from your contact list. Conversations and messages "
                 + "stay, and the contact comes back automatically if they text you again.",
             "contactsTasks.keepContact": "Keep contact",
-            "contactsTasks.theirTime": "Their time",
+            "contactsTasks.clockThere": "{time} there",
             "contactsTasks.theirLanguage": "Language of automatic texts",
             // #228: this entry existed and was bypassed by a hardcoded
             // literal in ContactDetailView, which is why the two disagreed
@@ -443,7 +433,6 @@ enum ContactsTasksStrings {
             "contactsTasks.phoneOptedOut": "Opted out of texts",
             "contactsTasks.phoneMain": "Main number",
             "contactsTasks.phoneActions": "Number actions",
-            "contactsTasks.phoneText": "Message",
             "contactsTasks.phoneCall": "Call",
             "contactsTasks.addressPrimary": "Where the van goes",
             "contactsTasks.addressMakePrimary": "Make it the main one",
@@ -638,11 +627,9 @@ enum ContactsTasksStrings {
             "contactsTasks.tagNew": "New tag…",
             "contactsTasks.tagRemove": "Remove tag {name}",
             "contactsTasks.tagFindOrCreate": "Find or create a tag…",
-            "contactsTasks.tagCreate": "Add",
 
             // The contact's calls and history sections
             "contactsTasks.callsSection": "Calls",
-            "contactsTasks.noCallsYet": "No calls with this contact yet.",
             "contactsTasks.timelineJob": "Task",
             "contactsTasks.timelineCallAnsweredBy": "Call answered by {name}",
             "contactsTasks.timelineCallAnswered": "Call answered",
@@ -661,18 +648,21 @@ enum ContactsTasksStrings {
             "contactsTasks.timelineDurationSeconds": "{seconds}s",
             "contactsTasks.showMore": "Show more",
             "contactsTasks.tabDetails": "Details",
-            "contactsTasks.tabActivity": "Activity",
-            "contactsTasks.tabTimeline": "Timeline",
             "contactsTasks.tabConversations": "Conversations",
-            "contactsTasks.tabCalls": "Calls",
-            "contactsTasks.tabTasks": "Tasks",
-            "contactsTasks.tabFiles": "Files",
             "contactsTasks.addDetails": "Add details",
+            "contactsTasks.edit": "Edit",
+            "contactsTasks.editContact": "Edit contact",
+            "contactsTasks.yes": "Yes",
+            "contactsTasks.no": "No",
+            "contactsTasks.notAsked": "Not asked",
+            "contactsTasks.notSet": "Not set",
+            "contactsTasks.fieldTooLong": "{label} is too long",
+            "contactsTasks.fieldNotNumber": "{label} should be a number",
+            "contactsTasks.fieldNotDate": "{label} should be a date",
+            "contactsTasks.fieldNotChoice": "{label} is not one of the choices",
+            "contactsTasks.fieldNotYesNo": "{label} should be yes or no",
             "contactsTasks.showAll": "Show all ({count})",
-            "contactsTasks.noConversationsYet": "No conversations yet",
-            "contactsTasks.noFilesYet": "No files yet",
             "contactsTasks.seeAllFiles": "See all photos and files",
-            "contactsTasks.noFilesYetDetail": "Photos and files from their texts, notes and tasks show here.",
             "contactsTasks.playVoicemail": "Play voicemail",
             "contactsTasks.pauseVoicemail": "Pause voicemail",
             "contactsTasks.voicemailPlayFailed": "Couldn't play this voicemail.",
@@ -1139,14 +1129,11 @@ enum ContactsTasksStrings {
 
             // ── Clients : la liste, la fiche et la fusion ────────────────────
             "contactsTasks.contactsTitle": "Clients",
-            "contactsTasks.contactHeading": "Client",
             "contactsTasks.newContact": "Nouveau client",
             "contactsTasks.addContact": "Ajouter le client",
             "contactsTasks.adding": "Ajout…",
             "contactsTasks.add": "Ajouter",
             "contactsTasks.new": "Nouveau",
-            "contactsTasks.change": "Modifier",
-            "contactsTasks.changeTimezone": "Changer le fuseau horaire",
             "contactsTasks.working": "Traitement…",
             "contactsTasks.saveFailed":
                 "Enregistrement impossible. Vérifiez votre connexion.",
@@ -1181,9 +1168,6 @@ enum ContactsTasksStrings {
             "contactsTasks.contactGone": "Ce client n'existe pas ou a été supprimé.",
 
             // Qui a créé cette fiche, et qui l'a modifiée en dernier (#191)
-            "contactsTasks.addedBy": "Ajouté par {who}",
-            "contactsTasks.addedByOn": "Ajouté par {who} le {date}",
-            "contactsTasks.editedBy": "Modifié par {who}",
 
             // La carte de consentement (#226)
             "contactsTasks.consentNone":
@@ -1208,14 +1192,10 @@ enum ContactsTasksStrings {
             "contactsTasks.callWithPhone": "Appeler avec votre téléphone",
             "contactsTasks.emergencyCallsUnavailable": "Loonext ne peut pas passer d’appels d’urgence.",
             "contactsTasks.calling": "Appel…",
-            "contactsTasks.callingAria": "Appel en cours",
-            "contactsTasks.optedOutBanner":
-                "Ce client s'est désabonné des textos. Les envois vers lui sont bloqués.",
             "contactsTasks.optedOutByCarrier":
-                "Il a texté STOP, alors son fournisseur bloque vos textos. Lui seul "
-                + "peut annuler cela, en textant START à votre numéro.",
+                "Seule la personne peut se réabonner, en textant START.",
             "contactsTasks.optedOutByHand":
-                "Quelqu'un l'a inscrit à la main, alors il suffit de l'annuler ici.",
+                "Quelqu'un d'ici l'a noté, donc vous pouvez l'annuler.",
             "contactsTasks.markOptedInAgain": "Marquer comme réabonné",
             "contactsTasks.optOut": "Désabonner",
             "contactsTasks.optOutTitle": "Désabonner ce client ?",
@@ -1236,7 +1216,7 @@ enum ContactsTasksStrings {
                 + "textos restent, et le client revient automatiquement s'il vous texte "
                 + "de nouveau.",
             "contactsTasks.keepContact": "Conserver le client",
-            "contactsTasks.theirTime": "Son heure",
+            "contactsTasks.clockThere": "{time} là-bas",
             "contactsTasks.theirLanguage": "Langue des textos automatiques",
             "contactsTasks.sameAsWorkspace": "Langue de l'espace de travail",
             "contactsTasks.sameAsWorkspaceNamed":
@@ -1255,7 +1235,6 @@ enum ContactsTasksStrings {
             "contactsTasks.phoneOptedOut": "Désabonné des textos",
             "contactsTasks.phoneMain": "Numéro principal",
             "contactsTasks.phoneActions": "Actions du numéro",
-            "contactsTasks.phoneText": "Texto",
             "contactsTasks.phoneCall": "Appeler",
             "contactsTasks.addressPrimary": "Où le camion se rend",
             "contactsTasks.addressMakePrimary": "En faire l'adresse principale",
@@ -1450,11 +1429,9 @@ enum ContactsTasksStrings {
             "contactsTasks.tagNew": "Nouvelle étiquette…",
             "contactsTasks.tagRemove": "Retirer l'étiquette {name}",
             "contactsTasks.tagFindOrCreate": "Trouver ou créer une étiquette…",
-            "contactsTasks.tagCreate": "Ajouter",
 
             // Les sections Appels et Historique de la fiche
             "contactsTasks.callsSection": "Appels",
-            "contactsTasks.noCallsYet": "Aucun appel avec ce client pour l'instant.",
             "contactsTasks.timelineJob": "Tâche",
             "contactsTasks.timelineCallAnsweredBy": "Appel pris par {name}",
             "contactsTasks.timelineCallAnswered": "Appel pris",
@@ -1473,18 +1450,21 @@ enum ContactsTasksStrings {
             "contactsTasks.timelineDurationSeconds": "{seconds} s",
             "contactsTasks.showMore": "Voir plus",
             "contactsTasks.tabDetails": "Détails",
-            "contactsTasks.tabActivity": "Activité",
-            "contactsTasks.tabTimeline": "Chronologie",
             "contactsTasks.tabConversations": "Conversations",
-            "contactsTasks.tabCalls": "Appels",
-            "contactsTasks.tabTasks": "Tâches",
-            "contactsTasks.tabFiles": "Fichiers",
             "contactsTasks.addDetails": "Ajouter des détails",
+            "contactsTasks.edit": "Modifier",
+            "contactsTasks.editContact": "Modifier le client",
+            "contactsTasks.yes": "Oui",
+            "contactsTasks.no": "Non",
+            "contactsTasks.notAsked": "Pas demandé",
+            "contactsTasks.notSet": "Non renseigné",
+            "contactsTasks.fieldTooLong": "{label} : texte trop long",
+            "contactsTasks.fieldNotNumber": "{label} : un nombre est attendu",
+            "contactsTasks.fieldNotDate": "{label} : une date est attendue",
+            "contactsTasks.fieldNotChoice": "{label} : ce choix n’existe pas",
+            "contactsTasks.fieldNotYesNo": "{label} : répondez par oui ou non",
             "contactsTasks.showAll": "Tout afficher ({count})",
-            "contactsTasks.noConversationsYet": "Aucune conversation pour l'instant",
-            "contactsTasks.noFilesYet": "Aucun fichier pour l'instant",
             "contactsTasks.seeAllFiles": "Voir les photos et fichiers",
-            "contactsTasks.noFilesYetDetail": "Les photos et fichiers de leurs textos, notes et tâches s’affichent ici.",
             "contactsTasks.playVoicemail": "Lire le message vocal",
             "contactsTasks.pauseVoicemail": "Mettre le message vocal en pause",
             "contactsTasks.voicemailPlayFailed": "Impossible de lire ce message vocal.",

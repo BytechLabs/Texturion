@@ -11783,6 +11783,7 @@ Texts, calls, notes, statuses, money, quotes, tasks and history were all in one 
 - **A new task is started from the plus beside Tasks**, not from a second place in the menu.
 - **A task's page follows the same rule.** The crew's notes stand on their own, oldest first and before the text it came from and the photos, because a gate code is what somebody at the gate opens it for. From six, the older ones fold. What happened is one closed line at the end, newest first, and it says how each thing stands, not every turn it took. "Done" is the circle beside the name, not a second time in the menu. What is out of the ordinary stands first, right under its name: "Urgent", with the sign it has over a conversation, and "Blocked by" with the task it waits on, until that is done. An urgent task says so in the customer's list too, unless it waits for another: then it names that one, since nobody can start it yet. A visit the customer said yes to says "Confirmed", and somebody who follows a task that isn't theirs, or muted one that is, sees that under its name. Its customer is taken off from the menu, with Undo, never from a cross beside the button that opens their conversation. A file opens when it is pressed, and pressing and holding saves or deletes it.
 - A customer who opted out has no "Report this": there is nothing wrong to report.
+
 ## D263 - an Android update installs itself once somebody leaves the app (amends D71)
 
 - **Nobody is asked to restart.** A new version downloads through Google Play while people work, and is installed ten minutes after they left the app. The camera, a file picker and the payment page leave it too, which is why it waits. It never installs during a call.
@@ -11791,3 +11792,16 @@ Texts, calls, notes, statuses, money, quotes, tasks and history were all in one 
 - An app that didn't come from Google Play still gets the link to the store.
 - **It is one line above the tab, where the other notices stand.** It covers nothing, never shows inside a conversation, and waits while the business itself needs something. After the yes the same line says when the new version installs.
 - The iPhone has no such way. The App Store updates apps overnight, and its card keeps the link.
+
+## D264 - one contact is a page to read, and lists start with one row (amends D174, D181, D245)
+
+A contact's page was a form: every field open, two rows of tabs, and four places to add something. The task list and the inbox put two or three rows of controls above the first line anybody came to read.
+
+- **The page says what is known.** Name, number, what is unusual (opted out, blocked) and three buttons: the conversation, Call and New. Then only the details that are filled in, as label and value. An address opens the map, an email the mail app, another number offers to text, call or copy.
+- **One "Edit" changes everything**, in one form: names, numbers, addresses, email, notes, the workspace's own fields, tags, their time zone and language. It saves as it goes, as before. A link that asks for the time zone opens the form there.
+- **No tabs.** Tasks come next, open ones first, with when they are due and no task number. Photos and files, calls, conversations and what happened are one line each, and open in place. A line with nothing behind it isn't there. An old link to a tab opens its line. On a wide screen the tasks and the lines stand beside the details.
+- What time it is where they are shows only when it differs from the reader's. Who added and last edited a contact is in what happened, which keeps one line for each detail and never repeats old notes: an old gate code there would be read as the right one.
+- **The task list has one row under its title**: whose tasks, and search and filter. A task nobody has shows nothing where the initials go: its menu and the task itself assign it, and so does pointing at the row on a computer. Under Today and Tomorrow a row says only the time, and under Overdue only the date. Anywhere without that heading a late task says "Was due", so its colour isn't the only sign.
+- **The inbox starts with what it shows**, such as "All", in the place of a title. Saved views are in that same list, under the built-in ones, with "Save these filters" only while filters are on. The button that held them is gone. While one is on, its name says what is filtered and no second row repeats it.
+- **Unread has one sign**, the bold name with a dot by the time.
+- A row stays shaded while its menu is open, so it is clear which one the menu is for.
