@@ -41,7 +41,7 @@ It also found something: the release step could sign in to the first database on
 a real recovery no migration could have run. It can sign in to a restored one now.
 
 
-- **Is it still possible today?** `amazon-backups` in `.github/workflows/ops.yml` asks every
+- **Is it still possible today?** `backups` in `.github/workflows/ops.yml` asks every
   day, and fails when fewer than 14 days are kept or the newest minute is over an hour old.
   By hand: `bash scripts/amazon/check-backups.sh`.
 - **Does a plain dump restore?** `node scripts/ops/backup-drill.mjs` proves it on a local
@@ -56,7 +56,7 @@ time is Amazon building a machine, not our data, so it stays about the same as w
 ## 3. Order of operations
 
 1. **Stop the bleeding before restoring anything.** `docs/ROLLBACK.md` §1 —
-   kill switches take effect in ~10 seconds and need no deploy. If the cause is
+   kill switches take about two minutes and need no deploy. If the cause is
    a bad release rather than data loss, you are in the wrong document.
 2. **Choose the minute**: the last one you trust. Write it down, because every step in §4 is
    measured from it.
@@ -125,7 +125,7 @@ restore window the durable record is *not* being kept, and calls that were live
 across it may have no row at all.
 
 **Containment, stated as what the switch actually does.** Turning off
-`kill:calls` (`docs/ROLLBACK.md`, or `node scripts/ops/set-flag.mjs`) refuses new
+`kill:calls` (`docs/ROLLBACK.md`, or the Ops workflow) refuses new
 softphone tokens **and** refuses new outbound calls at
 `POST /v1/calls/browser` — that second gate was missing until #249 found it, so
 a softphone holding an already-issued token (good for up to 24 hours) used to keep

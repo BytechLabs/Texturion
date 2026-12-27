@@ -12,13 +12,15 @@ to route around.
 
 ---
 
-## 1. Contain it (seconds, no deploy)
+## 1. Contain it (two minutes, no deploy)
 
-Kill switches take effect within the Worker's **10-second flag cache**. Every
-one of them is reversible by the same command with `--on`.
+The command runs beside the database at Amazon, so it takes about two minutes, and the
+Worker's flag cache another 10 seconds. It needs `aws` signed in to the database's account.
+Without that, run **Actions → Ops** on GitHub with `apply` ticked. Every switch is
+reversible by the same command with `--on`.
 
 ```bash
-node scripts/ops/set-flag.mjs --list
+bash scripts/amazon/build.sh main set-flag --list
 ```
 
 | Switch | Turning it OFF means | What still works |
@@ -29,7 +31,7 @@ node scripts/ops/set-flag.mjs --list
 | `kill:outbound-send` | **All outbound SMS stops**, at the one dispatch choke point | Everything inbound. Nothing queued is lost |
 
 ```bash
-node scripts/ops/set-flag.mjs --key kill:calls --off --note "telnyx 5xx storm" --apply
+bash scripts/amazon/build.sh main set-flag --key kill:calls --off --note "telnyx 5xx storm" --apply
 ```
 
 `kill:outbound-send` is the most serious switch we have — it silences the
@@ -40,8 +42,8 @@ a deploy lands.
 **One workspace only** (a runaway tenant, or a bug only they trigger):
 
 ```bash
-node scripts/ops/set-flag.mjs --key kill:ai --company <uuid> --off --note "why" --apply
-node scripts/ops/set-flag.mjs --key kill:ai --company <uuid> --clear --apply   # undo
+bash scripts/amazon/build.sh main set-flag --key kill:ai --company <uuid> --off --note "why" --apply
+bash scripts/amazon/build.sh main set-flag --key kill:ai --company <uuid> --clear --apply   # undo
 ```
 
 A per-workspace override beats the global switch in **both** directions, which
@@ -117,9 +119,9 @@ the function count.)
 Once there is a fix, it does not have to go to everyone at once.
 
 ```bash
-node scripts/ops/set-flag.mjs --key rollout:x --internal --apply       # internal cohort
-node scripts/ops/set-flag.mjs --key rollout:x --percent 10 --apply     # then 10%
-node scripts/ops/set-flag.mjs --key rollout:x --percent 100 --apply    # then everyone
+bash scripts/amazon/build.sh main set-flag --key rollout:x --internal --apply       # internal cohort
+bash scripts/amazon/build.sh main set-flag --key rollout:x --percent 10 --apply     # then 10%
+bash scripts/amazon/build.sh main set-flag --key rollout:x --percent 100 --apply    # then everyone
 ```
 
 Buckets are **stable**: a workspace's position for a given flag never moves, so
