@@ -43,9 +43,18 @@ internal fun visitsAhead(task: TaskDetail, now: ZonedDateTime): List<VisitAhead>
 internal fun crewsDiffer(people: List<String>, visits: List<VisitAhead>): Boolean =
     visits.any { it.crew.isEmpty() || it.crew.toSet() != people.toSet() }
 
+/** The visits that show before the rest are asked for. The first one nobody is going to always does, where visits say who goes. */
+internal fun visitsShownFirst(visits: List<VisitAhead>, namesCrews: Boolean): List<VisitAhead> {
+    if (visits.size <= MOST_SHOWN) return visits
+    val missing = if (namesCrews) visits.indexOfFirst { it.crew.isEmpty() } else -1
+    return visits.filterIndexed { index, _ -> index < SHOWN_AT_FIRST || index == missing }
+}
+
 /** Whether everybody on the task is named by a visit that shows from the start. */
-internal fun crewsNameEverybody(people: List<String>, visits: List<VisitAhead>): Boolean =
-    visits.size <= MOST_SHOWN && people.all { person -> visits.any { person in it.crew } }
+internal fun crewsNameEverybody(people: List<String>, visits: List<VisitAhead>): Boolean {
+    val shown = visitsShownFirst(visits, namesCrews = true)
+    return people.all { person -> shown.any { person in it.crew } }
+}
 
 /** When the task is booked: a line for every visit still ahead, or the one that was last. */
 @Composable
@@ -63,7 +72,7 @@ internal fun TaskVisits(
     val next = visits.firstOrNull()
     if (next != null) {
         VisitLine(t("contactsTasks.bookedWhen", "when" to visitWords(next.at, now)), next, crewText, onBook, Icons.Outlined.EditCalendar, marks)
-        LaterVisits(visits.drop(1), now, crewText, onBook, nextIsMissing = next.crew.isEmpty())
+        LaterVisits(visits, now, crewText, onBook)
         return
     }
     val last = parseInstant(task.scheduled_at)?.atZone(now.zone) ?: return
@@ -84,22 +93,19 @@ internal fun TaskVisits(
 
 @Composable
 private fun LaterVisits(
-    later: List<VisitAhead>,
+    /** The next one too, which is shown above these. */
+    visits: List<VisitAhead>,
     now: ZonedDateTime,
     crewText: ((ids: List<String>) -> String)?,
     onBook: ((visit: VisitAhead?) -> Unit)?,
-    nextIsMissing: Boolean,
 ) {
     var showsAll by rememberSaveable { mutableStateOf(false) }
-    val soon = later.take(SHOWN_AT_FIRST - 1)
-    // One nobody is going to never waits behind the rest.
-    val missing = later.firstOrNull { crewText != null && it.crew.isEmpty() }.takeUnless { nextIsMissing }
-    val shown = if (showsAll || later.size < MOST_SHOWN) later else (soon + listOfNotNull(missing)).distinct()
-    shown.forEach { VisitLine(visitWords(it.at, now).replaceFirstChar(Char::titlecase), it, crewText, onBook) }
-    if (shown.size < later.size) {
+    val shown = if (showsAll) visits else visitsShownFirst(visits, namesCrews = crewText != null)
+    shown.drop(1).forEach { VisitLine(visitWords(it.at, now).replaceFirstChar(Char::titlecase), it, crewText, onBook) }
+    if (shown.size < visits.size) {
         FieldRow(null) {
             FieldButton(
-                text = t("contactsTasks.showMoreTasks", "count" to "${later.size - shown.size}"),
+                text = t("contactsTasks.showMoreTasks", "count" to "${visits.size - shown.size}"),
                 onClick = { showsAll = true },
                 empty = true,
             )

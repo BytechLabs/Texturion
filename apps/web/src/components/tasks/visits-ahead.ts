@@ -4,8 +4,9 @@ import { sameCrew, taskAssigneeIds } from "./task-assignees";
 import type { TaskClock } from "./task-clock";
 import { hasVisitAhead } from "./task-when";
 
-/** With more visits than this, the page starts with a few of them. */
-export const MOST_VISITS_SHOWN = 4;
+/** With more visits than this, only SHOWN_AT_FIRST of them show until the rest are asked for. */
+const MOST_SHOWN = 4;
+const SHOWN_AT_FIRST = 3;
 
 export type BookedTask = Pick<TaskDetail, "assigned_user_id" | "assignee_ids" | "done" | "scheduled_at" | "visits">;
 
@@ -21,7 +22,15 @@ export function crewsDiffer(task: BookedTask, visits: readonly TaskVisit[]): boo
   return visits.some((visit) => visit.assignee_ids.length === 0 || !sameCrew(visit.assignee_ids, people));
 }
 
+/** The visits that show before the rest are asked for. The first one nobody is going to always does, where visits say who goes. */
+export function visitsShownFirst(visits: readonly TaskVisit[], namesCrews: boolean): readonly TaskVisit[] {
+  if (visits.length <= MOST_SHOWN) return visits;
+  const missing = namesCrews ? visits.findIndex((visit) => visit.assignee_ids.length === 0) : -1;
+  return visits.filter((_, index) => index < SHOWN_AT_FIRST || index === missing);
+}
+
 /** Whether everybody on the task is named by a visit that shows from the start. */
 export function crewsNameEverybody(task: BookedTask, visits: readonly TaskVisit[]): boolean {
-  return visits.length <= MOST_VISITS_SHOWN && taskAssigneeIds(task).every((id) => visits.some((visit) => visit.assignee_ids.includes(id)));
+  const shown = visitsShownFirst(visits, true);
+  return taskAssigneeIds(task).every((id) => shown.some((visit) => visit.assignee_ids.includes(id)));
 }

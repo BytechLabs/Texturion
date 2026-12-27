@@ -348,6 +348,8 @@ class TaskDetailTest {
         show(""""assignee_ids":["usr_2"]""", visits(sam, sam, sam, sam, emptyList(), emptyList(), sam))
         waitForText("Show 3 more")
         compose.onAllNodesWithText("nobody yet", substring = true).assertCountEquals(1)
+        // The lines above name everybody already.
+        compose.onAllNodesWithText("Sam Okafor").assertCountEquals(0)
         compose.keepPicture("long-job-with-nobody")
     }
 

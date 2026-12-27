@@ -78,10 +78,12 @@ final class TaskDetailFieldsTests: XCTestCase {
             }
         }
         let long = visits([1, 1, 1, 1, 0, 0, 1])
-        XCTAssertEqual(long.shownLater(namesCrews: true).map(\.id), ["b1", "b2", "b4"])
-        XCTAssertEqual(long.shownLater(namesCrews: false).map(\.id), ["b1", "b2"])
-        XCTAssertEqual(visits([0, 1, 1, 1, 0]).shownLater(namesCrews: true).map(\.id), ["b1", "b2"])
-        XCTAssertEqual(visits([1, 1, 1, 1]).shownLater(namesCrews: true).count, 3)
+        XCTAssertEqual(long.shownFirst(namesCrews: true).map(\.id), ["b0", "b1", "b2", "b4"])
+        XCTAssertEqual(long.shownFirst(namesCrews: false).map(\.id), ["b0", "b1", "b2"])
+        XCTAssertEqual(visits([0, 1, 1, 1, 0]).shownFirst(namesCrews: true).map(\.id), ["b0", "b1", "b2"])
+        XCTAssertEqual(visits([1, 1, 1, 1]).shownFirst(namesCrews: true).count, 4)
+        XCTAssertTrue(long.nameEverybody(of: [AssigneeFace(id: "u0", name: nil)]))
+        XCTAssertFalse(visits([1, 1, 1, 1, 2]).nameEverybody(of: [AssigneeFace(id: "u1", name: nil)]))
     }
 
     func testVisitsSayWhoGoesWhenItIsNotEverybodyEveryTime() throws {
