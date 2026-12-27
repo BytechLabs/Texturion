@@ -14,6 +14,7 @@
     return;
   }
 
+  // Accents are escaped: a page that isn't UTF-8 would read them wrong.
   const COPY = {
     en: {
       launch: "Text us",
@@ -24,13 +25,13 @@
       honeypot: "Leave this empty",
       code: "6-digit code",
       codeTitle: "Check your phone",
-      codeSub: "We texted a code to {phone}, so we know it is you.",
-      startOver: "No code? Check your number",
+      codeSub: "Enter the code we texted to {phone}.",
+      startOver: "Get a new code or change the number",
       needPhone: "Enter a mobile number we can text back.",
       needMessage: "Tell us how we can help.",
       badCode: "That code did not work. Check it, or get a new one.",
       tooMany: "Too many tries. Wait a minute and try again.",
-      startSub: "Send a text and we will reply here.",
+      startSub: "We will text you back.",
       challenge: "Spam protection",
       sendCode: "Text me a code",
       sendMessage: "Send my message",
@@ -39,27 +40,27 @@
       poweredBy: "Powered by Loonext"
     },
     "fr-CA": {
-      launch: "Écrivez-nous",
+      launch: "\u00c9crivez-nous",
       close: "Fermer",
       name: "Votre nom",
-      phone: "Numéro de mobile",
+      phone: "Num\u00e9ro de mobile",
       message: "Comment pouvons-nous vous aider ?",
       honeypot: "Laissez ce champ vide",
-      code: "Code à 6 chiffres",
-      codeTitle: "Vérifiez votre téléphone",
-      codeSub: "Nous avons envoyé un code au {phone}, pour confirmer que c'est bien vous.",
-      startOver: "Pas de code ? Vérifiez votre numéro",
-      needPhone: "Entrez un numéro de mobile où vous répondre.",
+      code: "Code \u00e0 6 chiffres",
+      codeTitle: "V\u00e9rifiez votre t\u00e9l\u00e9phone",
+      codeSub: "Entrez le code envoy\u00e9 au {phone}.",
+      startOver: "Nouveau code ou autre num\u00e9ro",
+      needPhone: "Entrez un num\u00e9ro de mobile o\u00f9 vous r\u00e9pondre.",
       needMessage: "Dites-nous comment vous aider.",
-      badCode: "Ce code n'a pas fonctionné. Vérifiez-le ou demandez-en un autre.",
-      tooMany: "Trop d'essais. Attendez une minute et réessayez.",
-      startSub: "Envoyez un message et nous vous répondrons ici.",
+      badCode: "Ce code n'a pas fonctionn\u00e9. V\u00e9rifiez-le ou demandez-en un autre.",
+      tooMany: "Trop d'essais. Attendez une minute et r\u00e9essayez.",
+      startSub: "Nous vous r\u00e9pondrons par texto.",
       challenge: "Protection antipourriel",
       sendCode: "Envoyez-moi un code",
       sendMessage: "Envoyer mon message",
-      sentMessage: "Envoyé. On vous répondra par texto à ce numéro.",
-      failed: "Ça n'a pas fonctionné. Réessayez dans un moment.",
-      poweredBy: "Propulsé par Loonext"
+      sentMessage: "Envoy\u00e9. On vous r\u00e9pondra par texto \u00e0 ce num\u00e9ro.",
+      failed: "\u00c7a n'a pas fonctionn\u00e9. R\u00e9essayez dans un moment.",
+      poweredBy: "Propuls\u00e9 par Loonext"
     }
   };
   const {lang} = script.dataset;
@@ -78,6 +79,7 @@
   const style = document.createElement("style");
   style.textContent = [
     ":host{all:initial}",
+    "[hidden]{display:none!important}",
     "*{box-sizing:border-box;font-family:system-ui,-apple-system,Segoe UI,sans-serif}",
     `.wrap{position:fixed;bottom:20px;${  side  }:20px;z-index:2147483000}`,
     // 44px is the floor for a touch target, and the launcher is the one control
@@ -88,7 +90,6 @@
     ".launch:focus-visible,.panel :focus-visible{outline:3px solid #7c9a3f;outline-offset:2px}",
     ".panel{width:min(340px,calc(100vw - 40px));background:#fff;color:#1f2421;",
     "border-radius:16px;padding:18px;box-shadow:0 18px 50px rgba(0,0,0,.22)}",
-    ".panel[hidden]{display:none}",
     "h2{margin:0 0 4px;font-size:16px}",
     "p{margin:0 0 14px;font-size:13px;color:#5b6157}",
     "label{display:block;font-size:12px;font-weight:600;margin:10px 0 4px}",
@@ -130,7 +131,7 @@
     `<button class="launch" type="button" aria-haspopup="dialog" aria-expanded="false">` +
     `<span></span></button>` +
     // `aria-labelledby`, pointing at the heading this panel already had.
-    // Without it a screen reader announces "dialog" and nothing else — axe's
+    // Without it a screen reader announces "dialog" and nothing else: axe's
     // `aria-dialog-name`, serious, and the one violation the audit found on the
     // expanded panel. The id is prefixed like every other in here because this
     // markup lands inside a shadow root on somebody else's page.

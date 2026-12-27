@@ -244,6 +244,11 @@ describe("the embed", () => {
     expect(mark.getAttribute("rel")).toBe("noopener");
   });
 
+  it("is plain ASCII, so a page that isn't UTF-8 still reads its accents right", () => {
+    expect(/^[\0-\x7F]*$/.test(SOURCE)).toBe(true);
+    expect(mount({ "data-lang": "fr-CA" }).querySelector(".launch")!.textContent).toBe("Écrivez-nous");
+  });
+
   it("stays inside its size budget", () => {
     // #232: under 15KB, on somebody else's site, competing with their own
     // scripts for a visitor's connection.
