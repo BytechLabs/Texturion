@@ -942,11 +942,7 @@ export const settingsMoreEn = {
   /* Two-factor authentication (#314, #473) */
   tfaTitle: "Two-factor authentication",
   tfaAuthenticatorFactorName: "Authenticator app, {date}",
-  tfaPasskeyFactorName: "Passkey, {date}",
   tfaStartFailed: "Couldn't start setup. Try again.",
-  tfaUnexpectedStep: "Unexpected passkey step. Start again.",
-  tfaPasskeyFailed:
-    "Couldn't add a passkey. Try again, or use an authenticator app.",
   tfaCodeMismatch: "That code didn't match. Check your app and try the next one.",
   tfaTurnedOff: "Two-factor authentication is off.",
   tfaTurnOffFailed: "Couldn't turn it off. Try again.",
@@ -961,10 +957,8 @@ export const settingsMoreEn = {
   /* #473 — offered only when the OTHER kind is missing, from inside the
      already-on branch. Both were unreachable before: enrolling one factor
      hid the enrolment block entirely. */
-  tfaAddPasskey: "Add a passkey",
   tfaAddAuthenticator: "Add an authenticator app",
   tfaNewCodes: "New recovery codes",
-  tfaUsePasskey: "Use a passkey",
   tfaUseAuthenticator: "Use an authenticator app",
   tfaScanTitle: "Scan this with your authenticator app",
   tfaScanBody: "Then type the six-digit code it shows.",
@@ -1979,12 +1973,7 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
 
   tfaTitle: "Double authentification",
   tfaAuthenticatorFactorName: "Application d'authentification, {date}",
-  tfaPasskeyFactorName: "Clé d'accès, {date}",
   tfaStartFailed: "Impossible de lancer la configuration. Réessayez.",
-  tfaUnexpectedStep: "Étape de clé d'accès inattendue. Recommencez.",
-  tfaPasskeyFailed:
-    "Impossible d'ajouter une clé d'accès. Réessayez, ou utilisez une " +
-    "application d'authentification.",
   tfaCodeMismatch:
     "Ce code ne correspond pas. Vérifiez votre application et essayez le " +
     "suivant.",
@@ -1999,10 +1988,8 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   tfaCodesLeftOne: "{count} code de récupération restant.",
   tfaCodesLeftMany: "{count} codes de récupération restants.",
   tfaNoCodesLeft: "Il ne reste aucun code de récupération. Obtenez-en de nouveaux maintenant.",
-  tfaAddPasskey: "Ajouter une clé d'accès",
   tfaAddAuthenticator: "Ajouter une application d'authentification",
   tfaNewCodes: "Nouveaux codes de récupération",
-  tfaUsePasskey: "Utiliser une clé d'accès",
   tfaUseAuthenticator: "Utiliser une application d'authentification",
   tfaScanTitle: "Scannez ceci avec votre application d'authentification",
   tfaScanBody: "Tapez ensuite le code à six chiffres qu'elle affiche.",
