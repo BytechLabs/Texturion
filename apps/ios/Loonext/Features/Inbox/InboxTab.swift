@@ -677,7 +677,11 @@ final class InboxController {
         loadSeq += 1
         let seq = loadSeq
         let keepLoaded = if case .ready = state { !showLoading } else { false }
-        if showLoading { state = .loading }
+        if showLoading {
+            state = .loading
+            // What was picked, or "all matching", belonged to the list that is going away.
+            bulkSelection = .empty
+        }
         return Task {
             var retainRows = keepLoaded
             let line = lineId
