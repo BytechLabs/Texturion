@@ -5,7 +5,8 @@ import { XIcon } from "lucide-react"
 import { Dialog as DialogPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/utils"
-import { keepOpenForCallBar } from "@/components/ui/call-bar-outside"
+import { NoticesInReach } from "@/components/ui/notices-in-reach"
+import { keepOpenForCallsAndNotices, keepOpenForNotices } from "@/components/ui/outside-press"
 import { useT } from "@/i18n/provider"
 
 function Dialog({
@@ -55,6 +56,7 @@ function DialogContent({
   showCloseButton = true,
   onPointerDownOutside,
   onInteractOutside,
+  onEscapeKeyDown,
   ...props
 }: ComponentProps<typeof DialogPrimitive.Content> & {
   /** The part that scrolls. The cross stays in view beside it. */
@@ -67,14 +69,16 @@ function DialogContent({
       <DialogOverlay />
       <DialogPrimitive.Content
         data-slot="dialog-content"
-        onPointerDownOutside={keepOpenForCallBar(onPointerDownOutside)}
-        onInteractOutside={keepOpenForCallBar(onInteractOutside)}
+        onPointerDownOutside={keepOpenForCallsAndNotices(onPointerDownOutside)}
+        onInteractOutside={keepOpenForCallsAndNotices(onInteractOutside)}
+        onEscapeKeyDown={keepOpenForNotices(onEscapeKeyDown)}
         className={cn(
           "fixed top-[50%] left-[50%] z-50 flex max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] flex-col overflow-hidden rounded-lg border bg-background shadow-lg duration-200 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 sm:max-w-lg",
           className
         )}
         {...props}
       >
+        <NoticesInReach />
         <div
           data-slot="dialog-body"
           className={cn("grid min-h-0 gap-4 overflow-y-auto overscroll-contain p-6", bodyClassName)}

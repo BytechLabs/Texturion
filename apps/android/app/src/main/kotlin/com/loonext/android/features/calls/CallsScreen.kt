@@ -140,6 +140,7 @@ import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.loonext.android.ui.common.asToggleButton
+import com.loonext.android.ui.common.rememberListFromTop
 import com.loonext.android.ui.theme.isDarkTheme
 
 /**
@@ -554,6 +555,7 @@ fun CallsScreen(
                         val toReturn = remember(resolved) { callsToReturn(resolved) }
                         LazyColumn(
                             Modifier.fillMaxSize(),
+                            state = rememberListFromTop(groups.firstOrNull()?.first),
                             contentPadding = PaddingValues(
                                 start = 18.dp,
                                 end = 18.dp,

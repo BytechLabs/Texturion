@@ -72,18 +72,23 @@ describe("an emergency never draws the away reply (#414 ask 4)", () => {
     // Otherwise someone who did exactly what we asked receives the same
     // instruction back — "reply URGENT and we'll call you" — in answer to
     // having replied URGENT.
-    expect(suppressesAutoReply("URGENT no heat")).toBe(true);
+    expect(suppressesAutoReply("URGENT no heat", true)).toBe(true);
+  });
+
+  it("goes by the business's own words and switch, not the built-in list", () => {
+    expect(suppressesAutoReply("LEAK in the basement", true)).toBe(true);
+    expect(suppressesAutoReply("Urgent question about my quote", false)).toBe(false);
   });
 
   it("still suppresses it for the carrier keywords", () => {
     for (const body of ["STOP", "HELP", "START"]) {
       expect(isCarrierKeyword(body)).toBe(true);
-      expect(suppressesAutoReply(body)).toBe(true);
+      expect(suppressesAutoReply(body, false)).toBe(true);
     }
   });
 
   it("leaves an ordinary message alone", () => {
-    expect(suppressesAutoReply("do you do gutters?")).toBe(false);
+    expect(suppressesAutoReply("do you do gutters?", false)).toBe(false);
   });
 });
 
@@ -104,7 +109,7 @@ describe("#228 — a French opt-out is honoured, and nothing behind us catches i
     // be left alone and receives an automated message in reply.
     for (const body of ["ARRET", "ARRÊT"]) {
       expect(isCarrierKeyword(body), body).toBe(true);
-      expect(suppressesAutoReply(body), body).toBe(true);
+      expect(suppressesAutoReply(body, false), body).toBe(true);
     }
   });
 
@@ -113,7 +118,7 @@ describe("#228 — a French opt-out is honoured, and nothing behind us catches i
     // customer writing about an "arret de bus" is not withdrawing consent, and
     // silencing them would be the expensive direction of this change.
     expect(STOP_KEYWORDS.has("ARRET DE BUS")).toBe(false);
-    expect(suppressesAutoReply("on se voit a l'arret de bus")).toBe(false);
+    expect(suppressesAutoReply("on se voit a l'arret de bus", false)).toBe(false);
   });
 
   it("classifies AIDE separately from the English help keywords", () => {
@@ -124,12 +129,12 @@ describe("#228 — a French opt-out is honoured, and nothing behind us catches i
     // It DOES suppress the ordinary auto-replies. Somebody asking how this
     // works must not be answered with the after-hours message, and must not
     // receive both that and the help reply.
-    expect(suppressesAutoReply("AIDE")).toBe(true);
+    expect(suppressesAutoReply("AIDE", false)).toBe(true);
 
     // Exact match on the normalised body, like every other keyword here. A
     // customer writing "j'ai besoin d'aide avec la porte" is describing a job.
     expect(isFrenchHelpKeyword("j'ai besoin d'aide")).toBe(false);
-    expect(suppressesAutoReply("j'ai besoin d'aide avec la porte")).toBe(false);
+    expect(suppressesAutoReply("j'ai besoin d'aide avec la porte", false)).toBe(false);
   });
 });
 
@@ -163,7 +168,7 @@ describe("a keyword typed the way people type it is still the keyword", () => {
     ["aide?", "frenchHelp"],
   ])("reads %j as a %s keyword and suppresses the auto-reply", (body, set) => {
     expect(setsHolding(body)).toEqual([set]);
-    expect(suppressesAutoReply(body)).toBe(true);
+    expect(suppressesAutoReply(body, false)).toBe(true);
   });
 
   it.each(["Stop. Never mind", "please stop", "stop by tomorrow", "...", ""])(
@@ -172,7 +177,7 @@ describe("a keyword typed the way people type it is still the keyword", () => {
       expect(setsHolding(body)).toEqual([]);
       expect(isCarrierKeyword(body)).toBe(false);
       expect(isFrenchHelpKeyword(body)).toBe(false);
-      expect(suppressesAutoReply(body)).toBe(false);
+      expect(suppressesAutoReply(body, false)).toBe(false);
     },
   );
 
