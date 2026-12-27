@@ -1,0 +1,29 @@
+import type { Env } from "./env";
+
+/**
+ * The website and both phone apps ask this server for sign-in, live updates and files.
+ * While SUPABASE_URL is a Supabase project, sign-in and live updates are passed on to it,
+ * and our own database, files and sign-in wait unused. They are in use once SUPABASE_URL
+ * is this server's own address.
+ *
+ * So one changed secret moves everything at once, and moves it back. This goes once
+ * Supabase is closed (issue 1501).
+ */
+const isOurs = ({ SUPABASE_URL, API_ORIGIN }: Pick<Env, "SUPABASE_URL" | "API_ORIGIN">): boolean =>
+  new URL(SUPABASE_URL).origin === new URL(API_ORIGIN).origin;
+
+/** What is in use, out of what this deployment has. */
+export function inUse(env: Env): Env {
+  if (isOurs(env)) return env;
+  return { ...env, DB: undefined, FILES: undefined, AUTH_DB: undefined };
+}
+
+/** Passes a request on to Supabase, or null when it is ours to answer. */
+export async function passOn(request: Request, env: Env): Promise<Response | null> {
+  const { pathname, search } = new URL(request.url);
+  if (isOurs(env) || pathname.startsWith("/auth/v1/admin")) return null;
+  // Google's page comes after a redirect, and that is for the browser to follow.
+  const answer = await fetch(new Request(new URL(pathname + search, env.SUPABASE_URL), request), { redirect: "manual" });
+  // An opened live connection goes back as it is. Anything else gets headers of ours on top.
+  return answer.status === 101 ? answer : new Response(answer.body, answer);
+}

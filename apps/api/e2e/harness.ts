@@ -193,10 +193,11 @@ async function signTelnyx(
 /** Where Node's fetch looks for the client that makes its requests. */
 const NODE_HTTP_CLIENT = Symbol.for("undici.globalDispatcher.1");
 
+const API_ORIGIN = "https://api.loonext.com";
+
 /**
- * With LOONEXT_E2E_DATABASE_URL set, the server signs in to Postgres itself and
- * keeps files in R2 (a local one), as it does in production. With
- * LOONEXT_E2E_SIGN_IN_DATABASE_URL too, it signs people in itself.
+ * With LOONEXT_E2E_DATABASE_URL and LOONEXT_E2E_SIGN_IN_DATABASE_URL set, the server
+ * signs in to Postgres itself, keeps files in R2 (a local one) and signs people in.
  */
 async function startDirect(): Promise<{
   bindings: Record<string, unknown>;
@@ -204,7 +205,7 @@ async function startDirect(): Promise<{
 }> {
   const connectionString = process.env.LOONEXT_E2E_DATABASE_URL;
   const signInDatabase = process.env.LOONEXT_E2E_SIGN_IN_DATABASE_URL;
-  if (!connectionString) return { bindings: {}, close: async () => {} };
+  if (!connectionString || !signInDatabase) return { bindings: {}, close: async () => {} };
   // Loading Miniflare puts its own HTTP client behind every fetch in this
   // process, and that one refuses Stripe's requests. Put Node's back.
   await fetch("data:,");
@@ -229,9 +230,10 @@ async function startDirect(): Promise<{
   });
   return {
     bindings: {
+      SUPABASE_URL: API_ORIGIN,
       DB: { connectionString },
       FILES: await local.getR2Bucket("FILES"),
-      ...(signInDatabase ? { AUTH_DB: { connectionString: signInDatabase } } : {}),
+      AUTH_DB: { connectionString: signInDatabase },
     },
     close: () => local.dispose(),
   };
@@ -270,7 +272,7 @@ export async function startHarness(): Promise<Harness> {
     STRIPE_WEBHOOK_SECRET,
     RESEND_API_KEY: "re_e2e",
     APP_ORIGIN: "https://app.loonext.com",
-    API_ORIGIN: "https://api.loonext.com",
+    API_ORIGIN,
     RESEND_FROM: "Loonext <notifications@loonext.com>",
     VAPID_PUBLIC_KEY: vapid.publicKey,
     VAPID_PRIVATE_KEY: vapid.privateKey,
@@ -295,7 +297,7 @@ export async function startHarness(): Promise<Harness> {
     },
   });
 
-  const issuer = expectedIssuer(apiUrl);
+  const issuer = expectedIssuer(env.SUPABASE_URL as string);
   const stripeSigner = new Stripe("sk_test_e2e_signer");
 
   async function call(
@@ -420,7 +422,7 @@ export async function startHarness(): Promise<Harness> {
 
   return {
     env,
-    supabaseUrl: apiUrl,
+    supabaseUrl: env.SUPABASE_URL as string,
     db,
     telnyx,
     stripe,

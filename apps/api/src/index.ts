@@ -95,6 +95,7 @@ import { widgetRoutes } from "./routes/widget";
 import { contactsRoutes } from "./routes/contacts";
 import { conversationsRoutes } from "./routes/conversations";
 import { connectLive, LIVE_PATH, wayOf } from "./live/connect";
+import { passOn } from "./moving";
 import { sweepLiveUpdates, withLiveUpdates } from "./live/outbox";
 import { settleStoredFilesTotal } from "./storage/ceiling";
 import { trashRoutes } from "./routes/trash";
@@ -898,7 +899,9 @@ export const handler = {
       if (new URL(request.url).pathname === LIVE_PATH) {
         const validated = getEnv(env);
         const way = wayOf(validated);
-        if (way === null) return new Response(null, { status: 404 });
+        if (way === null) {
+          return (await passOn(request, validated)) ?? new Response(null, { status: 404 });
+        }
         return await connectLive(request, validated, way);
       }
       return await appFor(request, env).fetch(request, env, ctx);

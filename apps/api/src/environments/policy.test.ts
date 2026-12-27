@@ -158,6 +158,7 @@ describe("production's own sign-in", () => {
       ...completeEnv(),
       DEPLOY_ENV: "production",
       POSTHOG_API_KEY: "phc_production_test_key",
+      SUPABASE_URL: "https://api.loonext.com",
       AUTH_DB: { connectionString: "postgres://auth_server@127.0.0.1/postgres" },
     };
     expect(() => getEnv({ ...production, TURNSTILE_SECRET_KEY: undefined })).toThrow(/TURNSTILE_SECRET_KEY/);

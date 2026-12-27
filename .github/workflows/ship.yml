@@ -89,7 +89,8 @@ jobs:
     env:
       STRIPE_OWNER_PORTAL_CONFIG_ID: ${{ vars.STRIPE_OWNER_PORTAL_CONFIG_ID }}
       STRIPE_PAYMENT_INVOICES_PORTAL_CONFIG_ID: ${{ vars.STRIPE_PAYMENT_INVOICES_PORTAL_CONFIG_ID }}
-      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+      # Sign-in and live updates are the API's own (apps/api/src/moving.ts).
+      NEXT_PUBLIC_SUPABASE_URL: https://api.loonext.com
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
       NEXT_PUBLIC_API_URL: ${{ secrets.NEXT_PUBLIC_API_URL }}
       # Optional (blank = no captcha widget). MUST be set BEFORE enabling the
@@ -162,6 +163,12 @@ jobs:
         run: |
           supabase link --project-ref "${{ secrets.SUPABASE_PROJECT_REF }}"
           supabase db push
+
+      - name: Verify the database is asked without a cache
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/ops/verify-hyperdrive.mjs
 
       # D146: deployed as built (--no-bundle below), so the bundle Cloudflare
       # runs carries the chunk ids whose maps the `symbols` job uploads.

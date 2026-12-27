@@ -3,6 +3,7 @@ import { isTollFreeDestination, trimTrailingCharacters } from "@loonext/shared";
 import { z } from "zod";
 
 import { deployPostureRefusals } from "./environments/policy";
+import { inUse } from "./moving";
 
 /**
  * The Workers rate-limiting binding surface (wrangler's "ratelimit" unsafe
@@ -676,13 +677,14 @@ export function getEnv(bindings: Bindings): Env {
   // D142: a well-formed configuration can still be the wrong one for where it
   // runs — a live Stripe key on the rig, a stub Telnyx host in production.
   // Refused here, before any request or cron can act on it.
-  const refusals = deployPostureRefusals(result.data);
+  const env = inUse(result.data);
+  const refusals = deployPostureRefusals(env);
   if (refusals.length > 0) {
     throw new Error(
       `Environment validation failed. Refused for this deployment: ${refusals.join("; ")}`,
     );
   }
 
-  validated.set(bindings, result.data);
-  return result.data;
+  validated.set(bindings, env);
+  return env;
 }

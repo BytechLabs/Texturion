@@ -10,6 +10,7 @@ import { closeEndedSessions } from "../auth/revoke-sessions";
 import type { AppEnv } from "../context";
 import { getEnv } from "../env";
 import { afterResponse } from "../http/after-response";
+import { passOn } from "../moving";
 import { reportHandledFailure } from "../observability/capture";
 import { newSecret, setUpAddress, stepOf } from "./authenticator";
 import { emailChangePage } from "./change-page";
@@ -41,7 +42,7 @@ import { publicKeys, readRefreshToken, sessionAnswer } from "./tokens";
  *
  * It answers at the addresses, and in the shapes, that the apps already use
  * (supabase-js on the website, SupabaseAuth on the phones). None of it is here until
- * AUTH_DB is set, and until then they sign in at SUPABASE_URL.
+ * AUTH_DB is in use (moving.ts).
  */
 export const signInRoutes = new Hono<AppEnv>().basePath("/auth/v1");
 
@@ -56,17 +57,18 @@ const MOST_FACTORS = 4;
 /** This many codes from an authenticator within a day, from places its owner never used. */
 const TRIES_WORTH_A_WORD = 10;
 
+signInRoutes.use("*", async (c, next) => {
+  const env = getEnv(c.env);
+  if (signInOf(env) === null) return (await passOn(c.req.raw, env)) ?? c.notFound();
+  await next();
+});
+
 signInRoutes.use("*", cors({
   origin: (origin, c) => (origin === getEnv(c.env).APP_ORIGIN ? origin : null),
   allowMethods: ["GET", "POST", "PUT", "DELETE"],
   allowHeaders: ["Authorization", "Content-Type", "apikey", "x-client-info", "x-supabase-api-version"],
   maxAge: 86_400,
 }));
-
-signInRoutes.use("*", async (c, next) => {
-  if (signInOf(getEnv(c.env)) === null) return c.notFound();
-  await next();
-});
 
 signInRoutes.onError((error, c) => {
   if (error instanceof RefusalError) return error.toResponse();
