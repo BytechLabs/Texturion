@@ -11,11 +11,10 @@
  */
 import { execFileSync } from "node:child_process";
 import { appendFileSync, readdirSync, readFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const ROOT = resolve(import.meta.dirname, "../..");
 const TESTS = ["apps/ios/LoonextTests", "apps/ios/LoonextUITests"];
 const REPO_PATH = /"((?:apps|docs|packages|scripts|supabase|tools)\/[\w./-]+)"/g;
 
@@ -43,7 +42,7 @@ export function pathsTheTestsRead(root = ROOT) {
       .filter((name) => name.endsWith(".swift"))
       .map((name) => readFileSync(join(root, dir, name), "utf8")),
   );
-  return [...new Set(sources.flatMap(pathsNamedIn))].toSorted();
+  return [...new Set(sources.flatMap(pathsNamedIn))].toSorted((a, b) => a.localeCompare(b));
 }
 
 /** The first change the iPhone job can notice, or undefined when there is none. */
@@ -51,7 +50,7 @@ export function firstThatCounts(changed, read) {
   return changed.find((path) => [...ALWAYS, ...read].some((place) => isAtOrUnder(path, place)));
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (process.argv[1] === import.meta.filename) {
   const { values } = parseArgs({ options: { since: { type: "string" } } });
   if (!values.since) throw new Error("--since is required");
   const changed = execFileSync(
