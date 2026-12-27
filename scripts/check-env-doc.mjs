@@ -54,7 +54,7 @@ const SURFACES = [
  * These come from `wrangler.jsonc`, and no amount of dashboard clicking sets
  * them, so an operator's variable reference should not list them.
  */
-const BINDING_SCHEMAS = /(rateLimiterSchema|callSessionsSchema|workersAiSchema|hyperdriveSchema)/;
+const BINDING_SCHEMAS = /(rateLimiterSchema|callSessionsSchema|workersAiSchema|hyperdriveSchema|filesSchema)/;
 
 /** Read at runtime, but never set by hand by the person doing a deploy. */
 const NOT_OPERATOR_SET = new Set([

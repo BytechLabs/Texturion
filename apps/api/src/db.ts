@@ -12,6 +12,7 @@ import { runner } from "./db/connections";
 import { answerFromDatabase, isRestRequest } from "./db/rest";
 import type { Env } from "./env";
 import { deadline, fetchWithDeadline } from "./http/deadline";
+import { answerFromFiles, isFileRequest } from "./storage/files";
 
 /**
  * One client per isolate: `getEnv` memoizes the validated Env per bindings
@@ -75,18 +76,24 @@ function isDeadline(error: unknown): boolean {
 
 /**
  * One request, answered by Postgres itself when the Worker has a way there
- * (the `DB` binding), and over HTTP when it hasn't. Sign-in and files always go
- * over HTTP.
+ * (the `DB` binding), and over HTTP when it hasn't. Files come from R2 the same
+ * way (`FILES`). Sign-in always goes over HTTP.
  */
 async function ask(env: Env, input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   if (env.DB === undefined || input instanceof Request) {
     return fetchWithDeadline(input, init, DB_TIMEOUT_MS);
   }
   const url = new URL(input);
-  if (!isRestRequest(url)) return fetchWithDeadline(input, init, DB_TIMEOUT_MS);
+  const files = isFileRequest(url) ? env.FILES : undefined;
+  if (files === undefined && !isRestRequest(url)) {
+    return fetchWithDeadline(input, init, DB_TIMEOUT_MS);
+  }
   const limit = deadline(DB_TIMEOUT_MS, init?.signal);
+  const run = runner(env.DB.connectionString, limit.signal);
   try {
-    return await answerFromDatabase(url, init ?? {}, runner(env.DB.connectionString, limit.signal));
+    return files === undefined
+      ? await answerFromDatabase(url, init ?? {}, run)
+      : await answerFromFiles(env, files, { url, init: init ?? {} }, run);
   } finally {
     limit.clear();
   }

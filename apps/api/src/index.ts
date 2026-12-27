@@ -133,6 +133,7 @@ import { appReleaseRoutes } from "./routes/app-release";
 import { appReturnRoutes } from "./routes/app-return";
 import { customerDocumentPageRoutes, customerDocumentRoutes } from "./routes/customer-document";
 import { exportDownloadRoutes } from "./routes/export-download";
+import { fileRoutes } from "./routes/files";
 import { exportsRoutes } from "./routes/exports";
 import { auditLogRoutes } from "./routes/audit-log";
 import { settingChoicesRoutes } from "./routes/setting-choices";
@@ -357,6 +358,7 @@ app.route("/", publicPaymentRoutes);
 // The page somebody opens from an invite link, before they have an account (D225).
 app.route("/", publicInviteRoutes);
 app.route("/", exportDownloadRoutes);
+app.route("/", fileRoutes);
 app.route("/", customerDocumentPageRoutes);
 
 /**

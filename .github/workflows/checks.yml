@@ -459,7 +459,7 @@ jobs:
       # binding) instead of asking over HTTP.
       - name: Run it again, straight to Postgres
         env:
-          LOONEXT_E2E_DATABASE_URL: postgres://api_server:local@127.0.0.1:54322/postgres
+          LOONEXT_E2E_DATABASE_URL: postgres://api_server:local@127.0.0.1:54322/postgres?options=-c%20storage.allow_delete_query%3Dtrue
         run: |
           docker exec supabase_db_Loonext psql -U postgres -c "alter role api_server login password 'local'"
           pnpm --filter @loonext/api test:e2e

@@ -56,6 +56,10 @@ const hyperdriveSchema = z.custom<HyperdriveBinding>(
     typeof (value as HyperdriveBinding | null | undefined)?.connectionString === "string",
 );
 
+const filesSchema = z.custom<R2Bucket>(
+  (value) => typeof (value as R2Bucket | null | undefined)?.put === "function",
+);
+
 const workersAiSchema = z.custom<WorkersAi>(
   (value) => typeof (value as WorkersAi | null | undefined)?.run === "function",
 );
@@ -85,6 +89,12 @@ const envSchema = z.object({
    * over HTTP to SUPABASE_URL instead (db.ts).
    */
   DB: hyperdriveSchema.optional(),
+  /**
+   * Every stored file, one R2 bucket with the old bucket's name first in each
+   * key. Needs `DB`, which holds the list of them (storage/files.ts). Unset,
+   * files go over HTTP to SUPABASE_URL instead.
+   */
+  FILES: filesSchema.optional(),
   TELNYX_API_KEY: z.string().min(1),
   TELNYX_PUBLIC_KEY: z.string().min(1),
   /**
