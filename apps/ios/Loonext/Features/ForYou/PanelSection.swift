@@ -4,6 +4,18 @@ private struct PanelLineOpenedKey: EnvironmentKey {
     static let defaultValue: (@MainActor () -> Void)? = nil
 }
 
+private struct OpenPanelLinesKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// For a picture of the page after its lines have been pressed.
+    var openPanelLines: Bool {
+        get { self[OpenPanelLinesKey.self] }
+        set { self[OpenPanelLinesKey.self] = newValue }
+    }
+}
+
 private extension EnvironmentValues {
     /// Inside `PanelLines`, where a panel is one line until it is pressed: what to do once it has been.
     var panelLineOpened: (@MainActor () -> Void)? {
@@ -43,6 +55,7 @@ struct PanelSection<Action: View, Content: View>: View {
     private let content: Content
 
     @Environment(\.panelLineOpened) private var onOpened
+    @Environment(\.openPanelLines) private var startsOpen
     @Environment(\.dynamicTypeSize) private var textSize
     @State private var isOpen = false
 
@@ -74,7 +87,7 @@ struct PanelSection<Action: View, Content: View>: View {
         if !opens {
             if onOpened != nil { plainRow } else { PaperCard { plainRow } }
         } else if onOpened != nil {
-            line
+            line.onAppear { if startsOpen { isOpen = true } }
             if isOpen {
                 RowDivider()
                 VStack(alignment: .leading, spacing: 0) {
