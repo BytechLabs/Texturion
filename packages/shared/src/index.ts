@@ -529,6 +529,23 @@ export {
   isApiKeyScope,
 } from "./api-keys";
 export type { ApiKeyScope } from "./api-keys";
+export {
+  APP_LIMITS,
+  appLimit,
+  appLimitProblems,
+  EDGE_STEPS_PER_MINUTE,
+  effectiveAppLimit,
+} from "./app-limits";
+export type { AppLimit, AppLimitId, EffectiveAppLimit } from "./app-limits";
+export {
+  APP_NEVER,
+  APP_SCOPES,
+  appMayHold,
+  appScopeProblems,
+  grantableAppScopes,
+  PERSON_APP_DRAFT_SCOPE,
+} from "./app-scopes";
+export type { AppHolder, AppScopeRow } from "./app-scopes";
 
 export {
   SUPPORT_EMAIL,

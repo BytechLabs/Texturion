@@ -1,0 +1,374 @@
+[
+  {
+    "id": "connection_requests",
+    "unit": "requests",
+    "per": "minute",
+    "starts_at": 60,
+    "highest": 300,
+    "counted_for": "connection",
+    "counted_in": "edge"
+  },
+  {
+    "id": "token_requests_before_lookup",
+    "unit": "requests",
+    "per": "minute",
+    "starts_at": 300,
+    "highest": "fixed",
+    "counted_for": "token",
+    "counted_in": "edge"
+  },
+  {
+    "id": "company_requests",
+    "unit": "requests",
+    "per": "minute",
+    "starts_at": 300,
+    "highest": 600,
+    "counted_for": "company",
+    "counted_in": "edge"
+  },
+  {
+    "id": "old_style_key_misses",
+    "unit": "requests",
+    "per": "minute",
+    "starts_at": 60,
+    "highest": "fixed",
+    "counted_for": "address",
+    "counted_in": "edge"
+  },
+  {
+    "id": "work_at_once",
+    "unit": "places",
+    "per": "moment",
+    "starts_at": 3,
+    "highest": 5,
+    "counted_for": "company",
+    "counted_in": "database"
+  },
+  {
+    "id": "early_work_at_once_shared",
+    "unit": "places",
+    "per": "moment",
+    "starts_at": 2,
+    "highest": "fixed",
+    "counted_for": "early_companies",
+    "counted_in": "database"
+  },
+  {
+    "id": "early_work_at_once_each",
+    "unit": "places",
+    "per": "moment",
+    "starts_at": 1,
+    "highest": "fixed",
+    "counted_for": "company",
+    "counted_in": "database"
+  },
+  {
+    "id": "ai_lookups",
+    "unit": "requests",
+    "per": "minute",
+    "starts_at": 60,
+    "highest": 300,
+    "counted_for": "person",
+    "counted_in": "edge"
+  },
+  {
+    "id": "ai_lookup_rows",
+    "unit": "rows",
+    "per": "day",
+    "starts_at": 2000,
+    "highest": 10000,
+    "counted_for": "person",
+    "counted_in": "database"
+  },
+  {
+    "id": "ai_lookup_rows_each",
+    "unit": "rows",
+    "per": "lookup",
+    "starts_at": 50,
+    "highest": "fixed",
+    "counted_for": "lookup",
+    "counted_in": "code"
+  },
+  {
+    "id": "ai_lookup_seconds",
+    "unit": "seconds",
+    "per": "lookup",
+    "starts_at": 2,
+    "highest": "fixed",
+    "counted_for": "lookup",
+    "counted_in": "database"
+  },
+  {
+    "id": "ai_drafts",
+    "unit": "drafts",
+    "per": "day",
+    "starts_at": 50,
+    "highest": 200,
+    "counted_for": "person",
+    "counted_in": "database"
+  },
+  {
+    "id": "app_record_changes",
+    "unit": "records",
+    "per": "day",
+    "starts_at": 2000,
+    "highest": 20000,
+    "counted_for": "app",
+    "counted_in": "database"
+  },
+  {
+    "id": "company_record_changes",
+    "unit": "records",
+    "per": "day",
+    "starts_at": 5000,
+    "highest": 50000,
+    "counted_for": "company",
+    "counted_in": "database",
+    "first_14_days": 500
+  },
+  {
+    "id": "allow_page_opens",
+    "unit": "requests",
+    "per": "minute",
+    "starts_at": 10,
+    "highest": "fixed",
+    "counted_for": "address",
+    "counted_in": "edge"
+  },
+  {
+    "id": "token_requests",
+    "unit": "requests",
+    "per": "minute",
+    "starts_at": 10,
+    "highest": "fixed",
+    "counted_for": "connection",
+    "counted_in": "edge"
+  },
+  {
+    "id": "failed_token_requests",
+    "unit": "requests",
+    "per": "minute",
+    "starts_at": 10,
+    "highest": "fixed",
+    "counted_for": "address",
+    "counted_in": "edge"
+  },
+  {
+    "id": "proven_app_failed_token_requests",
+    "unit": "requests",
+    "per": "minute",
+    "starts_at": 300,
+    "highest": "fixed",
+    "counted_for": "app",
+    "counted_in": "edge"
+  },
+  {
+    "id": "new_connections",
+    "unit": "connections",
+    "per": "day",
+    "starts_at": 10,
+    "highest": 20,
+    "counted_for": "person",
+    "counted_in": "database"
+  },
+  {
+    "id": "ai_connections_at_once",
+    "unit": "connections",
+    "per": "moment",
+    "starts_at": 5,
+    "highest": 10,
+    "counted_for": "person",
+    "counted_in": "database"
+  },
+  {
+    "id": "proof_changes",
+    "unit": "changes",
+    "per": "hour",
+    "starts_at": 20,
+    "highest": 50,
+    "counted_for": "company",
+    "counted_in": "database"
+  },
+  {
+    "id": "app_texts",
+    "unit": "texts",
+    "per": "day",
+    "starts_at": 200,
+    "highest": 1000,
+    "counted_for": "app",
+    "counted_in": "database",
+    "first_14_days": 50
+  },
+  {
+    "id": "company_app_texts",
+    "unit": "texts",
+    "per": "day",
+    "starts_at": 500,
+    "highest": 2000,
+    "counted_for": "company",
+    "counted_in": "database",
+    "first_14_days": 100
+  },
+  {
+    "id": "customer_app_texts",
+    "unit": "texts",
+    "per": "day",
+    "starts_at": 20,
+    "highest": 50,
+    "counted_for": "customer_number",
+    "counted_in": "database"
+  },
+  {
+    "id": "new_customer_app_texts",
+    "unit": "texts",
+    "per": "day",
+    "starts_at": 5,
+    "highest": 10,
+    "counted_for": "customer_number",
+    "counted_in": "database"
+  },
+  {
+    "id": "cold_number_app_texts",
+    "unit": "texts",
+    "per": "24_hours",
+    "starts_at": 10,
+    "highest": 30,
+    "counted_for": "number_all_companies",
+    "counted_in": "database"
+  },
+  {
+    "id": "app_text_burst",
+    "unit": "texts",
+    "per": "10_seconds",
+    "starts_at": 5,
+    "highest": "fixed",
+    "counted_for": "company",
+    "counted_in": "edge"
+  },
+  {
+    "id": "company_text_burst",
+    "unit": "texts",
+    "per": "10_seconds",
+    "starts_at": 10,
+    "highest": "fixed",
+    "counted_for": "company",
+    "counted_in": "edge"
+  },
+  {
+    "id": "app_spam_refusals",
+    "unit": "texts",
+    "per": "24_hours",
+    "starts_at": 5,
+    "highest": 10,
+    "counted_for": "app",
+    "counted_in": "database"
+  },
+  {
+    "id": "app_spam_refusal_percent",
+    "unit": "percent",
+    "per": "24_hours",
+    "starts_at": 5,
+    "highest": 10,
+    "counted_for": "app",
+    "counted_in": "database"
+  },
+  {
+    "id": "address_events",
+    "unit": "events",
+    "per": "minute",
+    "starts_at": 20,
+    "highest": 60,
+    "counted_for": "address",
+    "counted_in": "queue"
+  },
+  {
+    "id": "company_events",
+    "unit": "events",
+    "per": "minute",
+    "starts_at": 60,
+    "highest": 300,
+    "counted_for": "company",
+    "counted_in": "queue"
+  },
+  {
+    "id": "host_events",
+    "unit": "events",
+    "per": "minute",
+    "starts_at": 120,
+    "highest": 600,
+    "counted_for": "host_all_companies",
+    "counted_in": "queue"
+  },
+  {
+    "id": "address_run_seconds",
+    "unit": "seconds",
+    "per": "run",
+    "starts_at": 20,
+    "highest": "fixed",
+    "counted_for": "address",
+    "counted_in": "queue"
+  },
+  {
+    "id": "event_tries",
+    "unit": "tries",
+    "per": "event",
+    "starts_at": 6,
+    "highest": "fixed",
+    "counted_for": "event",
+    "counted_in": "queue"
+  },
+  {
+    "id": "event_try_seconds",
+    "unit": "seconds",
+    "per": "try",
+    "starts_at": 10,
+    "highest": "fixed",
+    "counted_for": "event",
+    "counted_in": "queue"
+  },
+  {
+    "id": "address_failures_in_a_row",
+    "unit": "failures",
+    "per": "address",
+    "starts_at": 20,
+    "highest": "fixed",
+    "counted_for": "address",
+    "counted_in": "queue"
+  },
+  {
+    "id": "address_events_waiting",
+    "unit": "events",
+    "per": "moment",
+    "starts_at": 2000,
+    "highest": 10000,
+    "counted_for": "address",
+    "counted_in": "queue"
+  },
+  {
+    "id": "company_apps",
+    "unit": "apps",
+    "per": "company",
+    "starts_at": 10,
+    "highest": 50,
+    "counted_for": "company",
+    "counted_in": "database"
+  },
+  {
+    "id": "company_webhook_addresses",
+    "unit": "addresses",
+    "per": "company",
+    "starts_at": 10,
+    "highest": 50,
+    "counted_for": "company",
+    "counted_in": "database"
+  },
+  {
+    "id": "subscribing_app_webhook_addresses",
+    "unit": "addresses",
+    "per": "company",
+    "starts_at": 50,
+    "highest": 200,
+    "counted_for": "company",
+    "counted_in": "database"
+  }
+]
