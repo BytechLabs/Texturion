@@ -179,7 +179,7 @@ npx wrangler queues create loonext-removed-files --message-retention-period-secs
 ```
 
 Give the bucket no public address, and no other Worker or key access to it. The release only
-needs to read R2. It checks the rules and the address with `scripts/ops/verify-locked-files.mjs`, and the keeper checks the lock on every
+needs to read R2. Before it changes anything, it checks the rules and the address with `scripts/ops/verify-locked-files.mjs`, and the keeper checks the lock on every
 copy before it deletes the file.
 
 ### Web Worker (`loonext-web`) — MUST build on Linux/WSL

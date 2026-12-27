@@ -43,6 +43,7 @@ async function main() {
     const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/r2/buckets/${bucket}/${what}`, {
       headers: { Authorization: `Bearer ${token}` },
     });
+    if (response.status === 403) throw new Error("The Cloudflare token needs Workers R2 Storage: Read");
     if (!response.ok) throw new Error(`${bucket}: Cloudflare answered ${response.status} about ${what}`);
     return (await response.json()).result;
   };

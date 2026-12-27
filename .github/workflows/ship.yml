@@ -75,10 +75,34 @@ jobs:
   # Migrations, then the API Worker, then web. In that order deliberately: the
   # schema a new Worker expects has to be there before the Worker is.
   # ---------------------------------------------------------------------------
+  # First, because it changes nothing: what is missing here would stop the release half way.
+  ready:
+    name: Check Cloudflare before anything changes
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Verify the token may do what the release needs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/ops/verify-release-token.mjs
+
+      - name: Verify the copies of deleted files are locked
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/ops/verify-locked-files.mjs
+
   # A job of its own that installs nothing, because whoever holds its role owns the
   # database.
   amazon:
     name: Migrate the database at Amazon
+    needs: ready
     runs-on: ubuntu-latest
     environment: production
     permissions:
@@ -179,12 +203,6 @@ jobs:
       # runs carries the chunk ids whose maps the `symbols` job uploads.
       - name: Build api Worker
         run: pnpm --filter @loonext/api exec wrangler deploy --dry-run --outdir=dist
-
-      - name: Verify the copies of deleted files are locked
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: node scripts/ops/verify-locked-files.mjs
 
       # Before the api Worker, which hands it every file to delete (D307).
       - name: Deploy keeper Worker

@@ -7,6 +7,7 @@ import { test } from "node:test";
 
 import { newestBackupProblem } from "../../ops/verify-backup-posture.mjs";
 import { lockedFilesProblem } from "../../ops/verify-locked-files.mjs";
+import { isRefused } from "../../ops/verify-release-token.mjs";
 
 const NOW = new Date("2026-12-25T13:00:00Z");
 const row = (hoursAgo, status = "COMPLETED") => ({
@@ -135,4 +136,10 @@ test("no other Worker is connected to the copies of deleted files", () => {
   const connected = configs.filter((file) =>
     readFileSync(new URL(`../../../${file}`, import.meta.url), "utf8").includes('"loonext-deleted-files"'));
   assert.deepEqual(connected, ["apps/api/wrangler.keeper.jsonc"]);
+});
+
+test("a missing right is told apart from a missing name", () => {
+  assert.equal(isRefused({ status: 403, errors: [] }), true);
+  assert.equal(isRefused({ status: 400, errors: [{ code: 10_000 }] }), true);
+  assert.equal(isRefused({ status: 400, errors: [{ code: 11_003 }] }), false);
 });
