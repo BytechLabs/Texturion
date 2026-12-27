@@ -87,6 +87,10 @@ describe("production's start-up refusals", () => {
     expect(() =>
       getEnv(production({ SUPABASE_URL: "http://127.0.0.1:54321" })),
     ).toThrow(/SUPABASE_URL/);
+    for (const elsewhere of ["https://db.example.com", "https://supabase.co.example.com", "http://abc.supabase.co"]) {
+      expect(() => getEnv(production({ SUPABASE_URL: elsewhere })), elsewhere).toThrow(/SUPABASE_URL/);
+    }
+    expect(() => getEnv(production({ SUPABASE_URL: "https://api.loonext.com" }))).not.toThrow();
   });
 
   it("is the only mode that refuses TELNYX_API_BASE: local keeps the e2e seam", () => {
@@ -140,6 +144,29 @@ describe("local's start-up refusals: a rig configuration without its flag", () =
     expect(() =>
       getEnv({ ...completeEnv(), DEPLOY_ENV: "production", POSTHOG_API_KEY: "phc_production_test_key", RIG_OWNED_E164: OWNED_A }),
     ).not.toThrow();
+  });
+});
+
+it("production refuses a key too short to sign links with", () => {
+  expect(() =>
+    getEnv({
+      ...completeEnv(), DEPLOY_ENV: "production", POSTHOG_API_KEY: "phc_production_test_key",
+      SUPABASE_SECRET_KEY: "unused",
+    }),
+  ).toThrow(/SUPABASE_SECRET_KEY/);
+});
+
+describe("production's own sign-in", () => {
+  it("does not start without its check for robots", () => {
+    const production = {
+      ...completeEnv(),
+      DEPLOY_ENV: "production",
+      POSTHOG_API_KEY: "phc_production_test_key",
+      SUPABASE_URL: "https://api.loonext.com",
+      AUTH_DB: { connectionString: "postgres://auth_server@127.0.0.1/postgres" },
+    };
+    expect(() => getEnv({ ...production, TURNSTILE_SECRET_KEY: undefined })).toThrow(/TURNSTILE_SECRET_KEY/);
+    expect(() => getEnv({ ...production, TURNSTILE_SECRET_KEY: "test-key" })).not.toThrow();
   });
 });
 
@@ -208,6 +235,8 @@ const INERT_OUTSIDE_RIG: Record<string, ((env: Env) => void) | "constant"> = {
   servesRigRoutes: (env) => expect(servesRigRoutes(env)).toBe(false),
   allowsCarrierReceiptLookup: (env) =>
     expect(policy.allowsCarrierReceiptLookup(env)).toBe(deployEnv(env) === "production"),
+  requiresRequestCounters: (env) =>
+    expect(policy.requiresRequestCounters(env)).toBe(deployEnv(env) === "production"),
   rigResendBudgetRefused: (env) =>
     expect(policy.rigResendBudgetRefused(env, new Response(null, {
       status: 429,

@@ -3,6 +3,8 @@ enum WhatsNewStrings {
     static let section = AppStrings.Section(
         name: "WhatsNewStrings",
         en: [
+            "whatsNew.olderIphonesTitle": "Loonext runs on iPhones with iOS 17 and later",
+            "whatsNew.olderIphonesBody": "The app used to need iOS 26. Now a crew member with an older iPhone, such as an XS or XR, can install it too.",
             "whatsNew.whatTheyNeedFirstTitle": "See what a customer needs first",
             "whatsNew.whatTheyNeedFirstBody": "A line under the customer’s name says it: a quote to answer, money owed, a visit today. Press it for their tasks, notes, photos and files. The texts below are only what was said.",
             "whatsNew.taskChecklistsTitle": "Give a task a checklist",
@@ -25,10 +27,10 @@ enum WhatsNewStrings {
             "whatsNew.setupInTheAppBody": "Set up a business in the Android and iPhone apps: its name, a number, the plan and US registration. If the carriers ever need something from you, your phone says so and opens the page to fix it.",
             "whatsNew.moreOnThePhoneTitle": "Do more from your phone",
             "whatsNew.moreOnThePhoneBody": "Pick several contacts or conversations, then tag or delete them together. Add files to a note you saved, unblock a number in Settings, and fix a paused text right where you write it.",
-            "whatsNew.teamJoinAndLeaveTitle": "Joining and leaving your team is easier",
-            "whatsNew.teamJoinAndLeaveBody": "People you invite can join from the website or a phone, without the email link. When you remove someone, their conversations, tasks and visits move to you or whoever you pick.",
         ],
         frCA: [
+            "whatsNew.olderIphonesTitle": "Loonext marche sur les iPhone dès iOS 17",
+            "whatsNew.olderIphonesBody": "L’app exigeait iOS 26. Quelqu’un de l’équipe qui a un iPhone plus ancien, comme un XS ou un XR, peut maintenant l’installer aussi.",
             "whatsNew.whatTheyNeedFirstTitle": "Voyez d’abord ce qu’il faut au client",
             "whatsNew.whatTheyNeedFirstBody": "Une ligne sous son nom le dit : devis sans réponse, argent dû, visite du jour. Touchez-la pour ses tâches, notes, photos et fichiers. En dessous, il ne reste que ce que vous vous êtes dit.",
             "whatsNew.taskChecklistsTitle": "Ajoutez une liste de contrôle à une tâche",
@@ -51,8 +53,6 @@ enum WhatsNewStrings {
             "whatsNew.setupInTheAppBody": "Configurez une entreprise dans les apps Android et iPhone : nom, numéro, forfait et inscription américaine. Si les opérateurs ont besoin de vous, votre téléphone vous le dit et ouvre la bonne page.",
             "whatsNew.moreOnThePhoneTitle": "Faites-en plus sur votre téléphone",
             "whatsNew.moreOnThePhoneBody": "Choisissez plusieurs clients ou conversations, puis étiquetez-les ou supprimez-les ensemble. Ajoutez des fichiers à une note, débloquez un numéro et réglez un texto bloqué sur place.",
-            "whatsNew.teamJoinAndLeaveTitle": "Rejoindre et quitter l’équipe, plus simplement",
-            "whatsNew.teamJoinAndLeaveBody": "Une personne invitée rejoint l’équipe sur le site ou un téléphone, sans le lien du courriel. Quand vous retirez quelqu’un, ses conversations, tâches et visites passent à vous ou à la personne choisie.",
         ]
     )
 }

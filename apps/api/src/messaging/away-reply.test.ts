@@ -155,13 +155,14 @@ function serve(...stubs: Stub[]) {
   stubFetch(...stubs.map((s) => s.route));
 }
 
-function call(triggerBody = "no hot water", atUtc = AFTER_HOURS) {
+function call(triggerBody = "no hot water", atUtc = AFTER_HOURS, emergency = false) {
   const db = getDb(env);
   return maybeSendAwayReply(env, db, {
     companyId: COMPANY_ID,
     conversationId: CONVERSATION_ID,
     fromE164: CONTACT,
     triggerBody,
+    emergency,
     atUtc,
   });
 }
@@ -301,6 +302,13 @@ describe("maybeSendAwayReply — skips", () => {
     const claim = stubRoute(rpcMatch(env, "claim_auto_reply"), () => ({}));
     serve(company, conv, claim);
     await call();
+    expect(claim.calls).toHaveLength(0);
+  });
+
+  it("leaves a text with one of the business's own emergency words to the emergency reply", async () => {
+    const claim = stubRoute(rpcMatch(env, "claim_auto_reply"), () => ({}));
+    serve(awayCompanyStub(), convStub(), ...sendGateStubs(), claim);
+    await call("LEAK in the basement", AFTER_HOURS, true);
     expect(claim.calls).toHaveLength(0);
   });
 

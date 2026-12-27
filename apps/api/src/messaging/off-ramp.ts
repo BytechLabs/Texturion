@@ -74,6 +74,8 @@ export async function maybeSendOffRamp(
     to: string;
     /** What they sent — the guard reads it for STOP/HELP. */
     triggerBody: string;
+    /** Whether this business counts that text as an emergency. */
+    emergency: boolean;
   },
 ): Promise<void> {
   try {
@@ -132,6 +134,7 @@ export async function maybeSendOffRamp(
       to: args.to,
       body: settings.offramp_message.trim(),
       triggerBody: args.triggerBody,
+      emergency: args.emergency,
       clearance,
     });
   } catch (error) {
