@@ -65,7 +65,7 @@ enum ThreadStrings {
             "quotes.statusExpired":
                 "Expired",
             "quotes.outstandingTitle":
-                "Quotes with no answer",
+                "Quotes to follow up",
             "quotes.showAll": "Show all {count}",
             "quotes.remind": "Send a reminder",
             "quotes.reminded": "Reminded",
@@ -891,7 +891,7 @@ enum ThreadStrings {
             "quotes.statusExpired":
                 "Expiré",
             "quotes.outstandingTitle":
-                "Devis sans réponse",
+                "Devis à relancer",
             "quotes.showAll": "Tout afficher ({count})",
             "quotes.remind": "Envoyer un rappel",
             "quotes.reminded": "Rappel envoyé",
