@@ -347,6 +347,20 @@ final class PaymentsLogicTests: XCTestCase {
     /// Stripe adds requirement keys without telling anybody. An outstanding
     /// requirement nobody can see is the state where an owner concludes the
     /// product is broken, so an ugly sentence beats a silent one.
+    func testMoneyOnlyWrittenDownIsNotLateOnItsFirstDay() throws {
+        let now = Date()
+        func owed(hours: Double) throws -> PaymentRequest {
+            let at = encodeDueAt(now.addingTimeInterval(-hours * 3600))
+            let json = """
+            {"id":"p1","conversation_id":"c1","contact_id":"ct1","amount_cents":25000,"currency":"usd","description":"Deposit",
+             "status":"requested","allowed_actions":["mark_paid","remind"],"created_at":"\(at)"}
+            """
+            return try JSONDecoder().decode(PaymentRequest.self, from: Data(json.utf8))
+        }
+        XCTAssertFalse(isLate(try owed(hours: 2), now: now))
+        XCTAssertTrue(isLate(try owed(hours: 21), now: now))
+    }
+
     func testAnUnknownRequirementIsStillShown() {
         XCTAssertEqual(
             payoutRequirementCopy("individual.political_exposure"),

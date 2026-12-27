@@ -266,7 +266,7 @@ describe("#233 the customer answered in the meantime", () => {
     expect(summary.held).toBe(1);
     expect(summary.sent).toBe(0);
     expect(fires).toHaveLength(0);
-    expect(String(holds[0].p_reason)).toMatch(/replied/i);
+    expect(String(holds[0].p_reason)).toMatch(/wrote back/i);
   });
 
   it("tells people once, not every minute it stays held", async () => {
@@ -320,7 +320,7 @@ describe("#233 the customer answered in the meantime", () => {
     stubFetch(sb.route);
 
     await runScheduledSendJob(env, NOW);
-    expect(requireString(holds[0]?.p_reason ?? "")).toMatch(/replied/i);
+    expect(requireString(holds[0]?.p_reason ?? "")).toMatch(/wrote back/i);
   });
 });
 

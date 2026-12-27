@@ -14,7 +14,6 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { attachmentDownloadUrl, attachmentFileName } from "@/lib/attachments/download";
 
-import { formatBytes } from "./gallery-grouping";
 import { AttachmentViewer } from "./attachment-viewer";
 
 /**
@@ -63,7 +62,6 @@ function AttachmentFileLink({ attachment }: { attachment: AttachmentSummary }) {
   const { icon: Icon, label: labelKey } = KIND_VIEW[kind];
   const kindLabel = t(labelKey);
   const label = attachment.file_name ?? kindLabel;
-  const size = formatBytes(attachment.size_bytes);
 
   if (url.isError) {
     return (
@@ -87,14 +85,7 @@ function AttachmentFileLink({ attachment }: { attachment: AttachmentSummary }) {
       <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
         <Icon className="size-4" strokeWidth={1.75} aria-hidden />
       </span>
-      <span className="min-w-0">
-        <span className="block truncate text-sm text-foreground">{label}</span>
-        {size && (
-          <span className="block text-[11px] tabular-nums text-muted-foreground">
-            {size}
-          </span>
-        )}
-      </span>
+      <span className="min-w-0 truncate text-sm text-foreground">{label}</span>
     </>
   );
 
@@ -139,7 +130,6 @@ function AttachmentVideoChip({ attachment }: { attachment: AttachmentSummary }) 
   const t = useT();
   const [open, setOpen] = useState(false);
   const label = attachment.file_name ?? t("thread.mediaVideo");
-  const size = formatBytes(attachment.size_bytes);
   return (
     <>
       <button
@@ -150,10 +140,7 @@ function AttachmentVideoChip({ attachment }: { attachment: AttachmentSummary }) 
         <span className="grid size-9 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground">
           <Play className="size-4" strokeWidth={1.75} aria-hidden />
         </span>
-        <span className="min-w-0">
-          <span className="block truncate text-sm text-foreground">{label}</span>
-          {size && <span className="block text-[11px] tabular-nums text-muted-foreground">{size}</span>}
-        </span>
+        <span className="min-w-0 truncate text-sm text-foreground">{label}</span>
       </button>
       {open && (
         <AttachmentViewer

@@ -48,6 +48,10 @@ afterEach(() => {
 
 // #691: the delete menu is its own surface (call-actions.test.tsx); these tests
 // are about the row, so a member who cannot delete keeps the row as it was.
+vi.mock("@/components/blocked/block-number", () => ({
+  useBlockedNumber: () => ({ blocked: undefined, canManage: true, unblock: vi.fn(), unblocking: false }),
+  BlockNumberDialog: () => null,
+}));
 vi.mock("@/lib/api/trash", () => ({
   useDeleteCall: () => ({ mutate: vi.fn(), isPending: false }),
   useDeleteVoicemail: () => ({ mutate: vi.fn(), isPending: false }),
@@ -217,7 +221,7 @@ describe("CallsView (#129)", () => {
     mount(<CallsView />);
     const recent = screen.getByRole("heading", { name: "Recent calls" }).closest("section")!;
     expect(within(recent).getByText("You called, 3m 12s")).toBeInstanceOf(Element);
-    expect(within(recent).getByText("No answer")).toBeInstanceOf(Element);
+    expect(within(recent).getByText("Called, no answer")).toBeInstanceOf(Element);
     expect(within(recent).queryByText("Missed")).toBeNull();
     // The warning tint is reserved for inbound misses (accent budget).
     expect(recent.innerHTML).not.toContain("bg-warning/10");

@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest";
 
 import { makeTranslate } from "@/i18n/translate";
 
-import { formatTimestamp, twoClockLabel } from "./time";
+import { formatTimestamp } from "./time";
 
 const NOW = new Date("2026-07-15T12:00:00.000Z");
 
@@ -48,16 +48,5 @@ describe("#228 formatTimestamp follows the translator", () => {
   it("keeps the English output unchanged when no translator is given", () => {
     const iso = new Date(NOW.getTime() - 5000).toISOString();
     expect(formatTimestamp(iso, { now: NOW, timeZone: UTC })).toBe("now");
-  });
-});
-
-describe("#228 the two-clock label follows the reader's language", () => {
-  it("writes the weekday in the locale it is given", () => {
-    const iso = "2026-07-14T15:00:00.000Z";
-    const en = twoClockLabel(iso, "America/Toronto", "America/Toronto", "en");
-    const fr = twoClockLabel(iso, "America/Toronto", "America/Toronto", "fr-CA");
-    expect(en).toMatch(/Tue/);
-    expect(fr).not.toMatch(/Tue/);
-    expect(fr).toMatch(/mar/i);
   });
 });

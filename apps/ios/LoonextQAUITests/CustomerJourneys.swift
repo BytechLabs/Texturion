@@ -165,21 +165,25 @@ final class CustomerJourneys: XCTestCase {
         dismissNotificationPrimer(language)
         try waitFor(button(text("Tasks", "Tâches"))).tap()
         try waitFor(button(text("Planner", "Planificateur"))).tap()
+        // One task waits, in one line that opens.
+        let line = button(text("1 task to book", "1 tâche à planifier"))
+        try waitFor(line).tap()
         let waiting = app.buttons.matching(
             NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@", "Test boiler", text("Due", "Échéance"))
         ).firstMatch
         try waitFor(waiting)
         shot("Planner day \(suffix)")
         try reveal(waiting).tap()
-        let book = try waitFor(button(text("Book", "Planifier")))
+        let title = app.navigationBars.buttons[text("Book", "Planifier")].firstMatch
+        let book = try waitFor(title)
         shot("Planner booking \(suffix)")
         let earlier = try await bookingWrites()
         book.tap()
         try waitFor(label(text("Booked Test Crew for", "Planifié pour")))
-        try waitFor(label(text("Every open task is booked.", "Toutes les tâches ouvertes sont planifiées.")))
+        XCTAssertFalse(line.exists)
         shot("Planner booked \(suffix)")
         try waitFor(button(text("Undo", "Annuler"))).tap()
-        try waitFor(waiting)
+        try waitFor(line)
         let written = try await bookingWrites()
         XCTAssertEqual(written, earlier + 2)
     }
@@ -416,7 +420,7 @@ final class CustomerJourneys: XCTestCase {
         try waitFor(label("88 Queen St"))
         shot("Task in list \(suffix)")
         try waitFor(button(text("Planner", "Planificateur"))).tap()
-        try waitFor(label(text("To book", "À planifier")))
+        try waitFor(button(text("1 task to book", "1 tâche à planifier"))).tap()
         try waitFor(label("Test boiler"))
         shot("Task in Planner \(suffix)")
     }

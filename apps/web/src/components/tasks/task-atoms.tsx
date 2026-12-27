@@ -1,7 +1,8 @@
 "use client";
 
 import { taskNumberLabel } from "@loonext/shared";
-import { CalendarCheck, Check } from "lucide-react";
+import { CalendarCheck, Check, ListChecks } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 
 import { useT } from "@/i18n/provider";
 import { cn } from "@/lib/utils";
@@ -56,14 +57,38 @@ export function TaskNumber({
   );
 }
 
+/** How far along an open task's checklist is. */
+export function TaskChecklistProgress({ task }: { task: Pick<Task, "checklist" | "done"> }) {
+  const t = useT();
+  const { checklist = [], done } = task;
+  if (done || checklist.length === 0) return null;
+  return (
+    <span className="inline-flex items-center gap-1 tabular-nums">
+      <ListChecks className="size-3.5" strokeWidth={1.75} aria-hidden />
+      {t("tasks.checklistProgress", { done: checklist.filter((line) => line.done).length, total: checklist.length })}
+    </span>
+  );
+}
+
 export function TaskCalendarHold({ task }: { task: Pick<Task, "calendar_hold"> }) {
   const t = useT();
   if (!task.calendar_hold) return null;
   return <span className="text-xs font-medium text-warning">{t("tasks.calendarHold")}</span>;
 }
 
-export function TaskConfirmation({ task }: { task: Pick<Task, "confirmed_at"> }) {
+/** What is out of the ordinary about a task, by its own sign and one word, as over a conversation. */
+export function TaskSign({ icon: Icon, children }: { icon: LucideIcon; children: string }) {
+  return (
+    <span className="whitespace-nowrap text-[13px] font-semibold text-app-ink">
+      <Icon className="mr-1 inline size-3.5 align-[-2px]" strokeWidth={2} aria-hidden />
+      {children}
+    </span>
+  );
+}
+
+export function TaskConfirmation({ task, inWords = false }: { task: Pick<Task, "confirmed_at">; inWords?: boolean }) {
   const t = useT();
   if (!task.confirmed_at) return null;
+  if (inWords) return <TaskSign icon={CalendarCheck}>{t("tasks.confirmed")}</TaskSign>;
   return <CalendarCheck className="inline size-3.5 text-success" role="img" aria-label={t("tasks.confirmed")} />;
 }

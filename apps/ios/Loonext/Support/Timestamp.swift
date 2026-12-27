@@ -60,6 +60,9 @@ struct TimedText: Equatable {
     let spoken: String
 }
 
+/// A line with no time in it, which is said as it is drawn.
+func plainText(_ said: String) -> TimedText { TimedText(visible: said, spoken: said) }
+
 /// Builds a line twice, once with each time as the screen draws it and once as VoiceOver
 /// says it. `build` gets `time` and writes it wherever the line wants a time; `drawTime` is
 /// how the screen draws one. This is the one way a sentence with a time in it is built, so

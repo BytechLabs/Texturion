@@ -124,7 +124,7 @@ export function suggestViewName(
   if (filters.tag && labels.tag) parts.push(labels.tag);
   if (filters.unread) parts.push("Unread");
   if (filters.spam) parts.push("Spam");
-  if (filters.snoozed) parts.push("Snoozed");
+  if (filters.snoozed) parts.push("Reminders");
   if (filters.awaiting) parts.push("Unanswered");
   return parts.join(", ");
 }

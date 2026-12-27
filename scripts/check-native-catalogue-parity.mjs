@@ -68,7 +68,8 @@ function catalogue(directory, extension) {
     for (const [, key, expression] of source.matchAll(entries)) {
       const values = result.get(key) ?? [];
       const fragments = expression.match(new RegExp(literal, "g"));
-      values.push(fragments.map((fragment) => fragment.slice(1, -1)).join(""));
+      // Kotlin writes a character by its number as \u00A0, Swift as \u{00A0}.
+      values.push(fragments.map((fragment) => fragment.slice(1, -1)).join("").replaceAll(/\\u\{(\w{4})\}/g, String.raw`\u$1`));
       result.set(key, values);
     }
   }

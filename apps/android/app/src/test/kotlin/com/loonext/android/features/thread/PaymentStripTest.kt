@@ -5,6 +5,7 @@ import com.loonext.android.features.payments.PaymentState
 import com.loonext.android.features.payments.PaymentStatus
 import java.time.Instant
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -51,6 +52,14 @@ class PaymentStripTest {
                 NOW,
             ).isEmpty(),
         )
+    }
+
+    @Test
+    fun `money only written down isn't late on its first day`() {
+        val canRemind = { at: Instant -> row("owed", createdAt = at.toString()).copy(allowed_actions = listOf("mark_paid", "remind")) }
+        val now = Instant.ofEpochMilli(NOW)
+        assertFalse(isLate(canRemind(now.minusSeconds(2 * 3600)), now))
+        assertTrue(isLate(canRemind(now.minusSeconds(21 * 3600)), now))
     }
 
     @Test
@@ -104,16 +113,17 @@ class PaymentStripTest {
         // A `when` with an `else` would silently give a new state the quiet
         // tone, which is the tone that says "nothing to do here" — the wrong
         // default for anything a payments feature invents next.
-        assertEquals(PaymentTone.ATTENTION, toneFor(PaymentState.DISPUTED))
-        assertEquals(PaymentTone.ATTENTION, toneFor(PaymentState.REFUNDED))
-        assertEquals(PaymentTone.SETTLED, toneFor(PaymentState.PAID))
-        assertEquals(PaymentTone.QUIET, toneFor(PaymentState.REQUESTED))
-        assertEquals(PaymentTone.QUIET, toneFor(PaymentState.CANCELLED))
-        assertEquals(PaymentTone.QUIET, toneFor(PaymentState.EXPIRED))
+        assertEquals(LineTone.ALERT, toneFor(PaymentState.DISPUTED))
+        assertEquals(LineTone.ALERT, toneFor(PaymentState.REFUNDED))
+        assertEquals(LineTone.GOOD, toneFor(PaymentState.PAID))
+        assertEquals(LineTone.PLAIN, toneFor(PaymentState.REQUESTED))
+        assertEquals(LineTone.PLAIN, toneFor(PaymentState.CANCELLED))
+        assertEquals(LineTone.PLAIN, toneFor(PaymentState.EXPIRED))
         // And no tone is unreachable — a colour nothing can ever paint is a
         // colour somebody later reuses for something it does not mean.
+        // Late is about the day it was due, and failed about the text that asked. The state says neither.
         assertEquals(
-            PaymentTone.entries.toSet(),
+            LineTone.entries.toSet() - LineTone.LATE - LineTone.FAILED,
             PaymentState.entries.map { toneFor(it) }.toSet(),
         )
     }

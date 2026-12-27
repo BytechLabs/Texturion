@@ -130,7 +130,7 @@ export function useTaskDone() {
         queryKey: keys.tasks.detail(companyId, input.taskId),
       });
       void queryClient.invalidateQueries({
-        queryKey: keys.tasks.checklist(companyId, input.conversationId),
+        queryKey: keys.tasks.checklists(companyId),
       });
       void queryClient.invalidateQueries({
         queryKey: keys.thread(companyId, input.conversationId),
@@ -213,10 +213,10 @@ export function useTaskReschedule() {
       toast.error(t("tasks.rescheduleFailed"));
     },
     onSuccess: (task) => showBookingCorrection(task.correction),
-    onSettled: (_data, _error, input) => {
+    onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: keys.tasks.lists(companyId) });
       void queryClient.invalidateQueries({
-        queryKey: keys.tasks.checklist(companyId, input.conversationId),
+        queryKey: keys.tasks.checklists(companyId),
       });
     },
   });
@@ -255,7 +255,7 @@ export function useSetTaskReminders() {
       );
       void queryClient.invalidateQueries({ queryKey: keys.tasks.lists(companyId) });
       void queryClient.invalidateQueries({
-        queryKey: keys.tasks.checklist(companyId, input.conversationId),
+        queryKey: keys.tasks.checklists(companyId),
       });
       void queryClient.invalidateQueries({
         queryKey: keys.tasks.detail(companyId, input.taskId),

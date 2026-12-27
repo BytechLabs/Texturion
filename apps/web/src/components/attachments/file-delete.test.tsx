@@ -26,6 +26,7 @@ vi.mock("@/lib/api/attachments", () => ({
   useUploadAttachment: () => ({ isPending: false, mutateAsync: vi.fn() }),
 }));
 vi.mock("./attachment-item", () => ({
+  ReportFileDialog: () => null,
   AttachmentItem: ({ attachment, onRemove }: { attachment: { id: string }; onRemove?: () => void }) => (
     <span>{`${attachment.id} ${onRemove ? "can" : "cannot"} be deleted`}</span>
   ),

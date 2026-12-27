@@ -2,7 +2,7 @@ import Foundation
 
 /// multipart/form-data POST for the /v1 upload endpoints (contact CSV/vCard
 /// import, note file attachments). `ApiClient` only speaks JSON bodies, so
-/// this helper drives URLSession directly, borrowing the client's session
+/// this helper sends its own requests, borrowing the client's session
 /// (via `SessionStore`) and its single-flight refresh (by poking a cheap
 /// authorized GET when the token is stale). Lives here because both upload
 /// doors (contacts import, task-note files) belong to this feature pair —
@@ -11,6 +11,7 @@ struct MultipartClient: Sendable {
     let api: ApiClient
     let sessionStore: SessionStore
     var baseURL: URL = AppConfig.apiURL
+    var transport: HTTPClient = URLSessionHTTPClient()
 
     /// POST `path` with string `fields` plus one file part. Returns the raw
     /// response body on 2xx; throws `ApiError` with the decoded envelope code
@@ -27,7 +28,9 @@ struct MultipartClient: Sendable {
         /// part rather than a second request — it belongs to the same row, and
         /// the server validates it against the original's size, so they have to
         /// arrive together.
-        preview: Data? = nil
+        preview: Data? = nil,
+        /// Stops when somebody else has signed in since the file was queued.
+        expectedUserId: String? = nil
     ) async throws -> Data {
         let boundary = "loonext-\(UUID().uuidString)"
         let body = multipartFormBody(
@@ -42,7 +45,7 @@ struct MultipartClient: Sendable {
         let first = try await send(
             path: path, companyId: companyId,
             boundary: boundary, body: body,
-            token: try await freshToken()
+            token: try await freshToken(of: expectedUserId)
         )
         if first.status != 401 {
             return try expectSuccess(first)
@@ -53,6 +56,7 @@ struct MultipartClient: Sendable {
         guard let retried = sessionStore.current() else {
             throw signedOut
         }
+        if let expectedUserId, retried.userId != expectedUserId { throw CancellationError() }
         let second = try await send(
             path: path, companyId: companyId,
             boundary: boundary, body: body,
@@ -75,12 +79,10 @@ struct MultipartClient: Sendable {
     /// A not-(about-to-be)-expired access token. When the stored one is
     /// stale, a cheap authorized GET routes through the ApiClient's
     /// single-flight refresh, replacing the stored session.
-    private func freshToken() async throws -> String {
-        if let session = sessionStore.current(), !session.isExpired {
-            return session.accessToken
-        }
-        _ = try await api.raw("GET", "/v1/me")
+    private func freshToken(of expectedUserId: String?) async throws -> String {
+        if sessionStore.current()?.isExpired != false { _ = try await api.raw("GET", "/v1/me") }
         guard let session = sessionStore.current() else { throw signedOut }
+        if let expectedUserId, session.userId != expectedUserId { throw CancellationError() }
         return session.accessToken
     }
 
@@ -107,7 +109,7 @@ struct MultipartClient: Sendable {
         )
         request.httpBody = body
         do {
-            let (data, response) = try await URLSession.shared.data(for: request)
+            let (data, response) = try await transport.data(for: request)
             return Raw(status: (response as? HTTPURLResponse)?.statusCode ?? 0, data: data)
         } catch {
             throw ApiError(
@@ -151,7 +153,8 @@ extension MultipartClient {
         contentType: String,
         bytes: Data,
         // #689: a file on a task comment goes to owner_type 'task_comment'.
-        ownerType: String = "note"
+        ownerType: String = "note",
+        expectedUserId: String? = nil
     ) async throws {
         _ = try await postFile(
             path: "/v1/attachments",
@@ -165,7 +168,8 @@ extension MultipartClient {
             // note-upload doors get it without either having to remember. Nil
             // for anything that does not want one, and on any failure — the
             // original uploads alone, which is what happened before this.
-            preview: AttachmentPreview.make(contentType: contentType, bytes: bytes)
+            preview: AttachmentPreview.make(contentType: contentType, bytes: bytes),
+            expectedUserId: expectedUserId
         )
     }
 }

@@ -108,6 +108,14 @@ class TaskLinksTest {
     private val links = """{"data":[{"relation":"blocked_by","task_id":"t2","number":4,"title":"Order the part","done":true}]}"""
 
     @Test
+    fun `a finished task holds nothing up`() {
+        fun link(relation: String, done: Boolean) =
+            TaskLink(relation = relation, task_id = "$relation $done", number = 4, title = "Order the part", done = done)
+        val links = listOf(link("blocked_by", true), link("blocked_by", false), link("sub_task", true))
+        assertEquals(listOf("blocked_by false"), blockersOf(links).map { it.task_id })
+    }
+
+    @Test
     fun `adding and removing a link use the routes and bodies the server defines`() = runTest {
         server.enqueue(MockResponse(code = 201, body = links))
         val added = repo.addLink("co", "t1", TaskRelation.BLOCKED_BY, "t2")

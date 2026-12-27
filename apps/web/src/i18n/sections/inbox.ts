@@ -38,7 +38,7 @@ export const inboxEn = {
 
   // --- Empty states (empty-states.tsx) --------------------------------------
   emptyEveryoneAnswered: "Everyone has been answered.",
-  emptyNothingSnoozed: "Nothing snoozed.",
+  emptyNothingSnoozed: "No reminders set.",
   emptyNothingWaiting: "Nothing waiting on you.",
   activationCheckoutOwner:
     "One step left: finish checkout to get your business number and start texting.",
@@ -67,10 +67,10 @@ export const inboxEn = {
   rowAriaUrgent: ", urgent",
   rowAriaUnread: ", unread",
   rowAriaPinned: ", pinned",
+  rowAriaBlocked: ", blocked",
   rowAriaInternalNote: ", internal note",
   rowAriaAssignedTo: ", assigned to {name}",
   rowAriaSpam: ", spam",
-  rowAriaSnoozed: ", snoozed, {until}",
   rowAriaMuted: ", muted",
   rowAriaTags: ", tagged {tags}",
   rowMutedAria: "Muted",
@@ -82,7 +82,7 @@ export const inboxEn = {
   shortcutMoveUp: "Previous conversation",
   shortcutOpen: "Open the conversation",
   shortcutClose: "Close the conversation",
-  shortcutSnooze: "Snooze",
+  shortcutSnooze: "Remind me later",
   shortcutAssign: "Assign",
   shortcutTag: "Add a tag",
   shortcutReply: "Reply",
@@ -91,7 +91,6 @@ export const inboxEn = {
   shortcutFocusNotifications: "Focus the notifications and Undo actions",
   shortcutHelp: "Show this list",
   shortcutEnter: "Enter",
-  shortcutPickSnooze: "Snooze until",
   shortcutPickAssign: "Assign to",
   shortcutPickTag: "Add a tag",
   shortcutUnassigned: "Unassigned",
@@ -99,6 +98,7 @@ export const inboxEn = {
   shortcutFailed: "Couldn't do that.",
   rowAriaWithAttachment: ", with {label}",
   rowPreviewYou: "You: ",
+  rowScheduledFor: "Scheduled: {when}",
   rowNotDelivered: "Not delivered",
   rowPinnedAria: "Pinned",
   rowNoteAria: "Note",
@@ -107,23 +107,22 @@ export const inboxEn = {
 
   // --- The status pill (status-pill.tsx) ------------------------------------
   /*
-   * Shorter than the filter chips above on purpose: a pill sits inside a row
-   * that already says who and when, so `statusWaitingOnThem`'s extra words
-   * would push the name out (phone-header-is-full).
+   * "Waiting" alone, under a customer's name, reads as the customer waiting for
+   * us. So it says who waits for whom, as the filter above does.
    */
   pillNew: "New",
   pillOpen: "Open",
-  pillWaiting: "Waiting",
+  pillWaiting: "Waiting on them",
   pillClosed: "Closed",
   /*
-   * The same four INSIDE a sentence — "Sam marked this waiting" (the thread's
+   * The same four INSIDE a sentence — "Sam marked this waiting on them" (the thread's
    * system lines). A lowercased pill label is the version that breaks: French
    * capitalises differently and a `.toLowerCase()` over translated copy is a
    * rule about English hiding in a helper.
    */
   pillNewInSentence: "new",
   pillOpenInSentence: "open",
-  pillWaitingInSentence: "waiting",
+  pillWaitingInSentence: "waiting on them",
   pillClosedInSentence: "closed",
 
   // --- The virtualized list (conversation-list.tsx) -------------------------
@@ -170,7 +169,7 @@ export const inboxEn = {
   chipTag: "Tag",
   chipUnread: "Unread",
   chipSpam: "Spam",
-  chipSnoozed: "Snoozed",
+  chipSnoozed: "Reminders",
   chipUnanswered: "Unanswered",
   clearAll: "Clear all",
   removeFilterAria: "Remove {label} filter",
@@ -251,13 +250,14 @@ export const inboxEn = {
     "Add a short message. The first text in a new conversation can't be just " +
     "an attachment.",
   composeLocalTimeQuiet:
-    "It's {time} for this customer. We'll ask before sending this late.",
+    "It's {time} for this customer. We'll ask before sending.",
   composeLocalTime: "It's {time} for them.",
   composeQuietTitle: "It's {time} for this customer.",
   composeQuietTitleUnknown: "It's late where this customer is.",
   composeQuietBody: "Send anyway?",
   composeQuietWait: "Wait",
   composeSend: "Send",
+  composeSendLater: "Send later",
   composeSending: "Sending…",
   composeFileReadFailed: "Couldn't read that file. Try attaching it again.",
   composeSendFailed: "That didn't send. Check your connection and try again.",
@@ -355,15 +355,15 @@ export const inboxEn = {
   forYouEditingHint: "Drag a panel, change its width, or take it off. Changes save as you go.",
   forYouAddPanel: "Add a panel",
   forYouAddPanelNone: "Every panel is on your page.",
+  forYouSizeThird: "a third",
+  forYouSizeTwoThirds: "two thirds",
+  forYouSizeFull: "full width",
   forYouResetLayout: "Reset to default",
   forYouDragPanel: "Drag {panel}",
   forYouMoveEarlier: "Move {panel} earlier",
   forYouMoveLater: "Move {panel} later",
   forYouResizePanel: "Change the width of {panel}, now {size}",
   forYouRemovePanel: "Take {panel} off your page",
-  forYouSizeThird: "a third",
-  forYouSizeTwoThirds: "two thirds",
-  forYouSizeFull: "full width",
   forYouPanelMoved: "{panel} moved to position {position} of {count}",
   forYouPanelResized: "{panel} is now {size}",
   forYouPanelRemoved: "{panel} taken off your page",
@@ -564,7 +564,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
 
   // --- Empty states ----------------------------------------------------------
   emptyEveryoneAnswered: "Tout le monde a reçu une réponse.",
-  emptyNothingSnoozed: "Rien en veille.",
+  emptyNothingSnoozed: "Aucun rappel prévu.",
   emptyNothingWaiting: "Rien n'attend après vous.",
   activationCheckoutOwner:
     "Une étape reste : terminez le paiement pour obtenir votre numéro " +
@@ -591,10 +591,10 @@ export const inboxFr: Translated<typeof inboxEn> = {
   rowAriaUrgent: ", urgente",
   rowAriaUnread: ", non lue",
   rowAriaPinned: ", épinglée",
+  rowAriaBlocked: ", bloquée",
   rowAriaInternalNote: ", note interne",
   rowAriaAssignedTo: ", assignée à {name}",
   rowAriaSpam: ", pourriel",
-  rowAriaSnoozed: ", en veille, {until}",
   rowAriaMuted: ", en sourdine",
   rowAriaTags: ", étiquetée {tags}",
   rowMutedAria: "En sourdine",
@@ -606,7 +606,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
   shortcutMoveUp: "Conversation précédente",
   shortcutOpen: "Ouvrir la conversation",
   shortcutClose: "Fermer la conversation",
-  shortcutSnooze: "Reporter",
+  shortcutSnooze: "Me le rappeler plus tard",
   shortcutAssign: "Assigner",
   shortcutTag: "Ajouter une étiquette",
   shortcutReply: "Répondre",
@@ -615,7 +615,6 @@ export const inboxFr: Translated<typeof inboxEn> = {
   shortcutFocusNotifications: "Placer le focus sur les notifications et les actions Annuler",
   shortcutHelp: "Afficher cette liste",
   shortcutEnter: "Entrée",
-  shortcutPickSnooze: "Reporter jusqu'à",
   shortcutPickAssign: "Assigner à",
   shortcutPickTag: "Ajouter une étiquette",
   shortcutUnassigned: "Non assignée",
@@ -623,6 +622,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
   shortcutFailed: "Impossible de le faire.",
   rowAriaWithAttachment: ", avec {label}",
   rowPreviewYou: "Vous : ",
+  rowScheduledFor: "Programmé : {when}",
   rowNotDelivered: "Non livré",
   rowPinnedAria: "Épinglée",
   rowNoteAria: "Note",
@@ -632,11 +632,11 @@ export const inboxFr: Translated<typeof inboxEn> = {
   // --- The status pill -------------------------------------------------------
   pillNew: "Nouvelle",
   pillOpen: "Ouverte",
-  pillWaiting: "En attente",
+  pillWaiting: "En attente du client",
   pillClosed: "Fermée",
   pillNewInSentence: "nouvelle",
   pillOpenInSentence: "ouverte",
-  pillWaitingInSentence: "en attente",
+  pillWaitingInSentence: "en attente du client",
   pillClosedInSentence: "fermée",
 
   // --- The virtualized list --------------------------------------------------
@@ -683,7 +683,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
   chipTag: "Étiquette",
   chipUnread: "Non lues",
   chipSpam: "Pourriels",
-  chipSnoozed: "En veille",
+  chipSnoozed: "Rappels",
   chipUnanswered: "Sans réponse",
   clearAll: "Tout effacer",
   removeFilterAria: "Retirer le filtre {label}",
@@ -761,14 +761,14 @@ export const inboxFr: Translated<typeof inboxEn> = {
     "Ajoutez un court message. Le premier texto d'une nouvelle conversation " +
     "ne peut pas être seulement une pièce jointe.",
   composeLocalTimeQuiet:
-    "Il est {time} chez ce client. Nous demanderons confirmation avant " +
-    "d'envoyer aussi tard.",
+    "Il est {time} chez ce client. Nous demanderons avant d'envoyer.",
   composeLocalTime: "Il est {time} chez lui.",
   composeQuietTitle: "Il est {time} chez ce client.",
   composeQuietTitleUnknown: "Il est tard là où se trouve ce client.",
   composeQuietBody: "Envoyer quand même ?",
   composeQuietWait: "Attendre",
   composeSend: "Envoyer",
+  composeSendLater: "Envoyer plus tard",
   composeSending: "Envoi…",
   composeFileReadFailed:
     "Impossible de lire ce fichier. Essayez de le joindre à nouveau.",
@@ -866,15 +866,15 @@ export const inboxFr: Translated<typeof inboxEn> = {
   forYouEditingHint: "Glissez un panneau, changez sa largeur ou retirez-le. Tout est enregistré au fur et à mesure.",
   forYouAddPanel: "Ajouter un panneau",
   forYouAddPanelNone: "Tous les panneaux sont sur votre page.",
+  forYouSizeThird: "un tiers",
+  forYouSizeTwoThirds: "deux tiers",
+  forYouSizeFull: "pleine largeur",
   forYouResetLayout: "Rétablir la disposition par défaut",
   forYouDragPanel: "Glisser {panel}",
   forYouMoveEarlier: "Avancer {panel}",
   forYouMoveLater: "Reculer {panel}",
   forYouResizePanel: "Changer la largeur de {panel}, actuellement {size}",
   forYouRemovePanel: "Retirer {panel} de votre page",
-  forYouSizeThird: "un tiers",
-  forYouSizeTwoThirds: "deux tiers",
-  forYouSizeFull: "pleine largeur",
   forYouPanelMoved: "{panel} déplacé en position {position} sur {count}",
   forYouPanelResized: "{panel} fait maintenant {size}",
   forYouPanelRemoved: "{panel} retiré de votre page",

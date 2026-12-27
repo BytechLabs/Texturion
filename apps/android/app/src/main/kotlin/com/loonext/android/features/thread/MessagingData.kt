@@ -1,9 +1,7 @@
 package com.loonext.android.features.thread
 
 import com.loonext.android.core.i18n.AppStrings
-import com.loonext.android.core.net.pathSegment
 import com.loonext.android.core.time.TimestampFormat
-import com.loonext.android.core.time.TwoClocks
 import com.loonext.android.core.model.AcknowledgeResult
 import com.loonext.android.core.model.BlockedSender
 import com.loonext.android.core.model.MemberThreadState
@@ -49,6 +47,7 @@ import com.loonext.android.core.model.Usage
 import com.loonext.android.core.net.ApiClient
 import com.loonext.android.core.net.ApiErrorCode
 import com.loonext.android.core.net.ApiException
+import com.loonext.android.core.net.pathSegment
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -84,6 +83,8 @@ data class ComposeBody(
     /** #274: whether the words changed after it was inserted. */
     val template_edited: Boolean? = null,
     val contact_phone_e164: String? = null,
+    /** Send it then rather than now. */
+    val send_at: String? = null,
 )
 
 /** POST /v1/conversations/:id/notes request body. */
@@ -351,6 +352,7 @@ class MessagingRepository(private val api: ApiClient) {
         sendAtIso: String,
         quietHoursConfirmed: Boolean = false,
         idempotencyKey: String? = null,
+        media: List<OutboundMedia> = emptyList(),
     ): ScheduledMessage = api.post<ScheduledMessageEnvelope, JsonObject>(
         "/v1/scheduled-messages",
         buildJsonObject {
@@ -358,30 +360,33 @@ class MessagingRepository(private val api: ApiClient) {
             put("body", body)
             put("send_at", sendAtIso)
             if (quietHoursConfirmed) put("quiet_hours_confirmed", true)
+            if (media.isNotEmpty()) {
+                putJsonArray("media") {
+                    media.forEach { file ->
+                        add(buildJsonObject {
+                            put("content_type", file.content_type)
+                            put("base64", file.base64)
+                        })
+                    }
+                }
+            }
         },
         companyId = companyId,
         idempotencyKey = idempotencyKey,
     ).scheduled_message
 
-    /**
-     * Move a queued text, or change its words.
-     *
-     * Rescheduling a HELD message puts it back in the queue — the person has
-     * looked at why it stopped and decided it should still go. That is the
-     * server's rule, not a guess made here; this only carries the new time.
-     */
-    suspend fun rescheduleMessage(
+    /** Move a queued text, send it now, or change its words. A held one goes back in the queue. */
+    suspend fun changeScheduledMessage(
         companyId: String,
         id: String,
-        sendAtIso: String? = null,
-        body: String? = null,
-        quietHoursConfirmed: Boolean = false,
+        change: ScheduledTextChange,
     ): ScheduledMessage = api.patch<ScheduledMessageEnvelope, JsonObject>(
         "/v1/scheduled-messages/${pathSegment(id)}",
         buildJsonObject {
-            if (sendAtIso != null) put("send_at", sendAtIso)
-            if (body != null) put("body", body)
-            if (quietHoursConfirmed) put("quiet_hours_confirmed", true)
+            change.at?.let { put("send_at", it.toString()) }
+            if (change.sendNow) put("send_now", true)
+            change.body?.let { put("body", it) }
+            if (change.quietHoursConfirmed) put("quiet_hours_confirmed", true)
         },
         companyId = companyId,
     ).scheduled_message
@@ -450,6 +455,10 @@ class MessagingRepository(private val api: ApiClient) {
         companyId = companyId,
     )
 
+    /** The crew's notes alone, newest first, however far back they are (D245). */
+    suspend fun notes(companyId: String, conversationId: String): Page<Message> =
+        api.get("/v1/conversations/${pathSegment(conversationId)}/messages", query = mapOf("only" to "notes"), companyId = companyId)
+
     /**
      * #718: the window around [messageId] (newest-first), with a cursor for
      * older and one for newer. A missing anchor answers the newest page with
@@ -517,6 +526,10 @@ class MessagingRepository(private val api: ApiClient) {
 
     suspend fun setStatus(companyId: String, conversationId: String, status: String): Conversation =
         patchConversation(companyId, conversationId, buildJsonObject { put("status", status) })
+
+    /** Null takes the urgent mark off; the time it had puts it back. */
+    suspend fun setEmergencyAt(companyId: String, conversationId: String, at: String?): Conversation =
+        patchConversation(companyId, conversationId, buildJsonObject { put("emergency_at", at) })
 
     /** null = unassign (the server needs an explicit null). */
     suspend fun setAssignee(
@@ -720,6 +733,8 @@ class MessagingRepository(private val api: ApiClient) {
         taskId: String? = null,
         mentionUserIds: List<String> = emptyList(),
         workPhase: String? = null,
+        idempotencyKey: String? = null,
+        expectedUserId: String? = null,
     ): Message = api.post(
         "/v1/conversations/${pathSegment(conversationId)}/notes",
         NoteBody(
@@ -729,6 +744,8 @@ class MessagingRepository(private val api: ApiClient) {
             work_phase = workPhase,
         ),
         companyId = companyId,
+        idempotencyKey = idempotencyKey,
+        expectedUserId = expectedUserId,
     )
 
     /** Who this member may name on a note here (already number-access filtered). */
@@ -743,22 +760,11 @@ class MessagingRepository(private val api: ApiClient) {
 
     // --- Per-message facets --------------------------------------------------
 
-    suspend fun setDone(companyId: String, messageId: String, done: Boolean): Message =
-        api.patch(
-            "/v1/messages/${pathSegment(messageId)}",
-            buildJsonObject { put("done", done) },
-            companyId = companyId,
-        )
-
-    /** D64: a task promoted from a call has no message; its done is written on the task. */
-    suspend fun setCallTaskDone(companyId: String, taskId: String, done: Boolean) {
-        // The answer is the raw task row; nothing here reads it, so it is not decoded as one.
-        api.patch<JsonObject, JsonObject>(
-            "/v1/tasks/${pathSegment(taskId)}",
-            buildJsonObject { put("done", done) },
-            companyId = companyId,
-        )
-    }
+    suspend fun editNote(companyId: String, messageId: String, words: String): Message = api.patch(
+        "/v1/messages/${pathSegment(messageId)}",
+        buildJsonObject { put("body", words) },
+        companyId = companyId,
+    )
 
     suspend fun setMessagePinned(
         companyId: String,
@@ -1000,18 +1006,18 @@ class MessagingRepository(private val api: ApiClient) {
     }
 
     /**
-     * The conversation gallery (D21): MMS + note/task attachments merged,
+     * The gallery of a conversation or a customer (D21): MMS + note/task attachments merged,
      * newest first, cursor-paged. Every item carries a freshly-minted
      * short-lived signed URL — fetched per view, NEVER cached (each visit to
      * the gallery refetches, which is the per-view mint).
      */
     suspend fun gallery(
         companyId: String,
-        conversationId: String,
+        scope: GalleryScope,
         cursor: String? = null,
         limit: Int = 50,
     ): Page<GalleryItem> = api.get(
-        "/v1/conversations/${pathSegment(conversationId)}/attachments",
+        "/v1/${pathSegment(scope.owner)}/${pathSegment(scope.id)}/attachments",
         query = mapOf("cursor" to cursor, "limit" to limit.toString()),
         companyId = companyId,
     )

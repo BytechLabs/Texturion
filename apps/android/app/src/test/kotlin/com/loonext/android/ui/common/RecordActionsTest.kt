@@ -7,8 +7,8 @@ import com.loonext.android.core.model.Message
 import com.loonext.android.core.model.MessageDirection
 import com.loonext.android.core.model.MessageStatus
 import com.loonext.android.core.model.MessageLocale
-import com.loonext.android.features.thread.SheetBlock
-import com.loonext.android.features.thread.conversationSheetBlocks
+import com.loonext.android.core.model.MessageTaskLink
+import com.loonext.android.core.snooze.DeferralKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -28,47 +28,77 @@ class RecordActionsTest {
         role: String,
         unread: Boolean = false,
         closed: Boolean = false,
-        deferred: Boolean = false,
+        waiting: Boolean = false,
+        urgent: Boolean = false,
+        hasReminder: Boolean = false,
         muted: Boolean = false,
+        followed: Boolean = false,
+        hears: Boolean = true,
+        spam: Boolean = false,
         blocked: Boolean? = false,
         optOut: OptOutState? = OptOutState(optedOut = false, carrierEnforced = false),
         surface: ConversationSurface = ConversationSurface(
-            canOpen = false, hasGallery = true, hasCatchUp = true, hasNewTask = true,
+            canOpen = false, hasCatchUp = true,
         ),
     ) = conversationActions(
         ConversationActionsInput(
-            unread = unread, closed = closed, pinned = false, deferred = deferred,
-            muted = muted, followed = false, spam = false, blocked = blocked, optOut = optOut,
+            unread = unread, closed = closed, waiting = waiting, urgent = urgent, pinned = false,
+            hasReminder = hasReminder,
+            muted = muted, followed = followed, hears = hears, spam = spam, blocked = blocked, optOut = optOut,
             viewer = viewer(role), hasMembers = true, surface = surface,
         ),
     )
 
+    /** What one line of the list has behind it. */
+    private fun behind(actions: List<RecordAction>, id: String): List<String> =
+        actions.visible().filter { it.id == id }.flatMap { action -> action.inside.map { it.id } + action.submenu.map { it.id } }
+
     @Test
-    fun `an owner's conversation list is the web order, destructive last`() {
+    fun `an owner's conversation list is the web order, with the serious ones behind the last line`() {
+        val list = conversation(MemberRole.OWNER)
         assertEquals(
-            listOf(
-                "mark-unread", "catch-up", "assign", "close", "pin", "new-task", "snooze", "follow-up",
-                "mute", "follow", "attachments",
-                "spam", "block", "delete", "opt-out",
-            ),
-            conversation(MemberRole.OWNER).visibleIds(),
+            listOf("mark-unread", "catch-up", "assign", "close", "pin", "later", "mute", "stop-block-delete"),
+            list.visibleIds(),
+        )
+        assertEquals(listOf("spam", "block", "opt-out", "delete"), behind(list, "stop-block-delete"))
+        assertEquals(listOf("delete"), list.visible().last().inside.filter { it.destructive }.map { it.id })
+    }
+
+    @Test
+    fun `taking one back is one press, and what is left alone behind the line stands there itself`() {
+        assertEquals(
+            listOf("spam", "unblock", "opt-in", "delete"),
+            conversation(MemberRole.OWNER, spam = true, blocked = true, optOut = OptOutState(optedOut = true, carrierEnforced = false))
+                .visible().filter { it.group == ActionGroup.DANGER }.map { it.id },
         )
     }
 
     @Test
-    fun `an inbox row never offers a gallery, catch-up or opt-out it cannot know`() {
+    fun `one line about alerts, by what this person hears now`() {
+        fun alerts(list: List<RecordAction>) = list.visibleIds().filter { it in setOf("mute", "unmute", "follow") }
+        val heard = conversation(MemberRole.MEMBER)
+        assertEquals(listOf("mute"), alerts(heard))
+        assertFalse("unfollow" in behind(heard, "mute"))
+        val followed = conversation(MemberRole.MEMBER, followed = true)
+        assertEquals(listOf("mute"), alerts(followed))
+        assertEquals("unfollow", behind(followed, "mute").last())
+        assertEquals(listOf("follow"), alerts(conversation(MemberRole.MEMBER, hears = false)))
+        assertEquals(listOf("unmute"), alerts(conversation(MemberRole.MEMBER, muted = true)))
+    }
+
+    @Test
+    fun `an inbox row never offers a catch-up or opt-out it cannot know`() {
         val ids = conversation(
             MemberRole.OWNER,
             blocked = null,
             optOut = null,
             surface = ConversationSurface(
-                canOpen = true, hasGallery = false, hasCatchUp = false, hasNewTask = false,
+                canOpen = true, hasCatchUp = false,
             ),
         ).visibleIds()
         assertEquals(
             listOf(
-                "open", "mark-unread", "assign", "close", "pin", "snooze", "follow-up",
-                "mute", "follow", "spam", "delete",
+                "open", "mark-unread", "assign", "close", "pin", "later", "mute", "stop-block-delete",
             ),
             ids,
         )
@@ -76,24 +106,32 @@ class RecordActionsTest {
 
     @Test
     fun `a member keeps the state actions but not delete, and a read-only viewer loses the writes`() {
-        val member = conversation(MemberRole.MEMBER).visibleIds()
-        assertFalse("delete" in member)
-        assertTrue("close" in member && "spam" in member && "block" in member)
+        val member = conversation(MemberRole.MEMBER)
+        assertEquals(listOf("spam", "block", "opt-out"), behind(member, "stop-block-delete"))
+        assertTrue("close" in member.visibleIds() && "reply" in behind(member, "later"))
 
-        val readOnly = conversation(MemberRole.READ_ONLY).visibleIds()
-        for (write in listOf("assign", "close", "pin", "spam", "block", "delete")) {
+        val readOnlyList = conversation(MemberRole.READ_ONLY)
+        assertFalse("reply" in behind(readOnlyList, "later"))
+        val readOnly = readOnlyList.visibleIds()
+        for (write in listOf("assign", "close", "pin", "spam", "block", "delete", "stop-block-delete")) {
             assertFalse("$write for read-only", write in readOnly)
         }
         // What reaches only me stays: nobody else's inbox changes when I snooze.
-        assertTrue("snooze" in readOnly && "mute" in readOnly && "follow" in readOnly)
+        assertTrue("later" in readOnly && "mute" in readOnly)
     }
 
     @Test
     fun `states swap their verb and a deferred thread offers only the way back`() {
-        val ids = conversation(MemberRole.OWNER, unread = true, closed = true, deferred = true, muted = true).visibleIds()
+        val ids = conversation(MemberRole.OWNER, unread = true, closed = true, hasReminder = true, muted = true).visibleIds()
         assertTrue("mark-read" in ids && "mark-unread" !in ids)
         assertTrue("reopen" in ids && "close" !in ids)
-        assertTrue("unsnooze" in ids && "snooze" !in ids && "follow-up" !in ids)
+        assertFalse("reply" in behind(conversation(MemberRole.OWNER, closed = true), "later"))
+        val waitingList = conversation(MemberRole.OWNER, waiting = true)
+        assertFalse("reply" in behind(waitingList, "later"))
+        val waiting = waitingList.visibleIds()
+        assertTrue("stop-waiting" in waiting && "close" in waiting)
+        assertTrue("not-urgent" in conversation(MemberRole.OWNER, urgent = true).visibleIds() && "not-urgent" !in waiting)
+        assertTrue("unsnooze" in ids && "later" !in ids)
         assertTrue("unmute" in ids && "mute" !in ids)
     }
 
@@ -108,30 +146,6 @@ class RecordActionsTest {
             optOut = OptOutState(optedOut = true, carrierEnforced = false, canOptIn = false),
         ).visibleIds()
         assertTrue("opt-in" !in noteOnly && "opt-out" !in noteOnly)
-    }
-
-    @Test
-    fun `the thread sheet draws every action of the list exactly once, in the list's order`() {
-        for (role in roles) {
-            val actions = conversation(role)
-            val drawn = conversationSheetBlocks(actions).flatMap { block ->
-                when (block) {
-                    is SheetBlock.Rows -> block.actions.map { it.id }
-                    SheetBlock.Status -> listOf("close", "reopen").filter { it in actions.visibleIds() }
-                    SheetBlock.Deferral ->
-                        listOf("snooze", "unsnooze", "follow-up").filter { it in actions.visibleIds() }
-                }
-            }
-            assertEquals("role $role", actions.visibleIds(), drawn)
-        }
-    }
-
-    @Test
-    fun `the thread sheet breaks a card at every group and keeps destructive rows last`() {
-        val blocks = conversationSheetBlocks(conversation(MemberRole.OWNER))
-        val last = blocks.last() as SheetBlock.Rows
-        assertEquals(listOf("spam", "block", "delete", "opt-out"), last.actions.map { it.id })
-        assertTrue(blocks.first() is SheetBlock.Rows)
     }
 
     @Test
@@ -158,43 +172,59 @@ class RecordActionsTest {
         promoted: Boolean = false,
     ) = Message(
         id = "m1", conversation_id = "c1", direction = direction, body = body, status = status,
-        telnyx_message_id = "t1", created_at = "2026-07-15T00:00:00Z", has_task = promoted,
+        telnyx_message_id = "t1", created_at = "2026-07-15T00:00:00Z", promoted_task = if (promoted) MessageTaskLink("t9", "Fix the tap") else null,
     )
 
     @Test
-    fun `a message offers copy, done, make a task and pin, with delete last for owners only`() {
+    fun `a message offers make a task, done, copy and pin, with delete last for owners only`() {
         assertEquals(
-            listOf("copy-text", "done", "make-task", "pin", "delete"),
-            messageActions(message(), viewer(MemberRole.OWNER)).visibleIds(),
+            listOf("make-task", "done", "copy-text", "pin", "delete"),
+            messageActions(message(), viewer(MemberRole.OWNER), "usr_1").visibleIds(),
         )
         assertEquals(
-            listOf("copy-text", "done", "make-task", "pin"),
-            messageActions(message(), viewer(MemberRole.MEMBER)).visibleIds(),
+            listOf("make-task", "done", "copy-text", "pin"),
+            messageActions(message(), viewer(MemberRole.MEMBER), "usr_1").visibleIds(),
         )
         assertEquals(
-            listOf("copy-text", "done", "make-task", "pin"),
-            messageActions(message(), viewer(MemberRole.READ_ONLY)).visibleIds(),
+            listOf("make-task", "done", "copy-text", "pin"),
+            messageActions(message(), viewer(MemberRole.READ_ONLY), "usr_1").visibleIds(),
         )
     }
 
     @Test
-    fun `a failed send offers retry, a note cannot be promoted, and an empty body has nothing to copy`() {
+    fun `making a task comes first, and what never arrived can only be sent again`() {
         val failed = message(status = MessageStatus.FAILED).copy(telnyx_message_id = null, error_code = "internal")
-        assertEquals("retry", messageActions(failed, viewer(MemberRole.OWNER)).visibleIds()[1])
+        assertEquals(
+            listOf("retry", "copy-text", "pin", "delete"),
+            messageActions(failed, viewer(MemberRole.OWNER), "usr_1").visibleIds(),
+        )
+        assertEquals(listOf("make-task", "done", "copy-text"), messageActions(message(), viewer(MemberRole.OWNER), "usr_1").visibleIds().take(3))
         val note = message(direction = MessageDirection.NOTE, status = null)
-        val ids = messageActions(note, viewer(MemberRole.OWNER)).visibleIds()
-        assertFalse("make-task" in ids)
-        assertTrue(messageActions(note, viewer(MemberRole.OWNER)).last().labelKey == "recordMenu.deleteNote")
-        assertFalse("copy-text" in messageActions(message(body = " "), viewer(MemberRole.OWNER)).visibleIds())
-        assertTrue("make-task" in messageActions(message(promoted = true), viewer(MemberRole.OWNER)).visibleIds())
+        val ids = messageActions(note, viewer(MemberRole.OWNER), "usr_1").visibleIds()
+        assertEquals("a note can be a task too", "make-task", ids.first())
+        assertTrue(messageActions(note, viewer(MemberRole.OWNER), "usr_1").last().labelKey == "recordMenu.deleteNote")
+        assertFalse("copy-text" in messageActions(message(body = " "), viewer(MemberRole.OWNER), "usr_1").visibleIds())
+        val again = messageActions(message(promoted = true), viewer(MemberRole.OWNER), "usr_1").visible().take(2)
+        assertEquals(listOf("thread.openTask", "thread.makeAnotherTask"), again.map { it.labelKey })
+    }
+
+    @Test
+    fun `whoever wrote a note can change it and delete it`() {
+        val note = message(direction = MessageDirection.NOTE, status = null).copy(sent_by_user_id = "usr_1")
+        fun ids(role: String, me: String) = messageActions(note, viewer(role), me).visibleIds()
+        assertTrue("edit" in ids(MemberRole.MEMBER, "usr_1"))
+        assertEquals("delete", ids(MemberRole.MEMBER, "usr_1").last())
+        assertFalse(ids(MemberRole.MEMBER, "usr_2").any { it == "edit" || it == "delete" })
+        assertFalse("edit" in ids(MemberRole.OWNER, "usr_2"))
+        assertFalse(ids(MemberRole.READ_ONLY, "usr_1").any { it == "edit" || it == "delete" })
     }
 
     @Test
     fun `only a note takes more files, and only from someone who may write notes`() {
         val note = message(direction = MessageDirection.NOTE, status = null)
-        assertTrue("add-files" in messageActions(note, viewer(MemberRole.MEMBER)).visibleIds())
-        assertFalse("add-files" in messageActions(note, viewer(MemberRole.READ_ONLY)).visibleIds())
-        assertFalse("add-files" in messageActions(message(), viewer(MemberRole.OWNER)).visibleIds())
+        assertTrue("add-files" in messageActions(note, viewer(MemberRole.MEMBER), "usr_1").visibleIds())
+        assertFalse("add-files" in messageActions(note, viewer(MemberRole.READ_ONLY), "usr_1").visibleIds())
+        assertFalse("add-files" in messageActions(message(), viewer(MemberRole.OWNER), "usr_1").visibleIds())
     }
 
     @Test
@@ -212,6 +242,21 @@ class RecordActionsTest {
         assertEquals(listOf("call-back", "text", "contact", "delete-call"), list(MemberRole.OWNER, voicemail = false))
         assertEquals(listOf("call-back", "text", "contact"), list(MemberRole.MEMBER, voicemail = true))
         assertEquals(listOf("call-back", "text", "contact"), list(MemberRole.READ_ONLY, voicemail = true))
+    }
+
+    @Test
+    fun `a caller can be blocked and unblocked by someone who may, where there is a number`() {
+        fun list(number: String?, blocked: Boolean, canBlock: Boolean = true) = callActions(
+            CallActionsInput(
+                hasConversation = false, hasContact = false, callerE164 = number,
+                hasVoicemail = false, canDelete = true, canBlock = canBlock, blocked = blocked,
+            ),
+        ).visibleIds()
+        val number = "+14165550100"
+        assertEquals(listOf("call-back", "text", "add-contact", "block", "delete-call"), list(number, blocked = false))
+        assertEquals(listOf("call-back", "text", "add-contact", "unblock", "delete-call"), list(number, blocked = true))
+        assertFalse("block" in list(number, blocked = false, canBlock = false))
+        assertEquals(listOf("delete-call"), list(null, blocked = false))
     }
 
     private fun task(role: String, canOpen: Boolean, hasAccess: Boolean = true) = taskActions(
@@ -250,14 +295,14 @@ class RecordActionsTest {
     fun `a task's own screen adds confirmed, a link and following, and leaves the due date to its row`() {
         val open = TaskActionsInput(
             done = false, hasAccess = true, canDelete = true, canOpen = false, canCopyLink = true,
-            canMoveDue = false, confirmed = false, following = true, canLink = true,
+            canMoveDue = false, confirmed = false, following = true, canLink = true, canRemoveCustomer = true,
         )
         assertEquals(
-            listOf("copy-link", "done", "confirmed", "link", "following", "delete"),
+            listOf("copy-link", "done", "confirmed", "link", "remove-customer", "following", "delete"),
             taskActions(open).visibleIds(),
         )
         assertEquals(listOf("following"), taskActions(open).visible().filter { it.checked == true }.map { it.id })
-        val hidden = open.copy(hasAccess = false, confirmed = null, following = null, canLink = false)
+        val hidden = open.copy(hasAccess = false, confirmed = null, following = null, canLink = false, canRemoveCustomer = false)
         assertEquals(listOf("copy-link", "delete"), taskActions(hidden).visibleIds())
     }
 
@@ -327,17 +372,19 @@ class RecordActionsTest {
 
     @Test
     fun `every label key in every list exists in both languages`() {
-        val everything = conversation(MemberRole.OWNER, optOut = OptOutState(true, true)) +
-            conversation(MemberRole.OWNER) +
-            messageActions(message(), viewer(MemberRole.OWNER)) +
-            messageActions(message(direction = MessageDirection.NOTE, status = null), viewer(MemberRole.OWNER)) +
-            callActions(CallActionsInput(true, true, "+1", true, true)) +
-            taskActions(TaskActionsInput(false, true, true, true, true, hasDue = true, confirmed = false, following = false, canLink = true)) +
+        val lists = conversation(MemberRole.OWNER, optOut = OptOutState(true, true)) +
+            conversation(MemberRole.OWNER, urgent = true, waiting = true, followed = true) +
+            conversation(MemberRole.OWNER, hasReminder = true, muted = true, blocked = true, spam = true) +
+            conversation(MemberRole.OWNER, hears = false) +
+            messageActions(message(), viewer(MemberRole.OWNER), "usr_1") +
+            messageActions(message(direction = MessageDirection.NOTE, status = null), viewer(MemberRole.OWNER), "usr_1") +
+            callActions(CallActionsInput(true, true, "+1", true, true, canBlock = true)) +
+            callActions(CallActionsInput(true, true, "+1", true, true, canBlock = true, blocked = true)) +
+            taskActions(TaskActionsInput(false, true, true, true, true, hasDue = true, confirmed = false, following = false, canLink = true, canRemoveCustomer = true)) +
             contactActions(ContactActionsInput(true, false, false, false, true, true, canExport = true)) +
             scheduledActions()
-        val keys = everything.map { it.labelKey } +
-            everything.flatMap { it.submenu }.mapNotNull { it.labelKey } +
-            MUTE_CHOICES.mapNotNull { it.labelKey }
+        val everything = lists + lists.flatMap { it.inside }
+        val keys = everything.map { it.labelKey } + everything.flatMap { it.submenu }.mapNotNull { it.labelKey }
         for (locale in listOf("en", MessageLocale.FR_CA)) {
             for (key in keys.toSet()) {
                 val text = AppStrings.translate(locale, key)

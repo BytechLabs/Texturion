@@ -91,22 +91,6 @@ object TwoClocks {
     }
 
     /**
-     * The same two facts spelled out, for TalkBack.
-     *
-     * A comma is only a pause, and "8:00 AM their time, 11:00 AM yours" does not say
-     * that the two are the same moment.
-     */
-    fun bothClocksSpoken(there: String, here: String? = null, locale: String? = null): String {
-        val t = there.trim()
-        if (here == null || sameClock(t, here)) return t
-        return AppStrings.translate(
-            locale,
-            "domain.twoClocksSpoken",
-            mapOf("there" to t, "here" to here.trim()),
-        )
-    }
-
-    /**
      * Which clock a typed time is being read in — the switch #539 asks for
      * ("why cant i choose? let me switch?").
      *

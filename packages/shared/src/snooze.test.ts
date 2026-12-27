@@ -4,6 +4,8 @@ import {
   daysUntilNextMonday,
   followUpPresets,
   isSnoozeTargetValid,
+  laterKind,
+  laterPresets,
   SNOOZE_MAX_DAYS,
   SNOOZE_MIN_LEAD_MS,
   snoozePresets,
@@ -129,6 +131,23 @@ describe(followUpPresets, () => {
         }
       }
     }
+  });
+});
+
+describe(laterKind, () => {
+  it("chases when our text was the last one, and comes back sooner when theirs was", () => {
+    expect(laterKind("outbound")).toBe("follow_up");
+    expect(laterKind("inbound")).toBe("snooze");
+    expect(laterKind(null)).toBe("snooze");
+  });
+
+  it("offers the times of that ladder, soonest first and no moment twice", () => {
+    const ids = (kind: "snooze" | "follow_up", day: number) => laterPresets(kind, at(9, 0, day)).map((preset) => preset.id);
+    expect(ids("follow_up", 5)).toEqual(["three_days", "next_week", "two_weeks"]);
+    expect(ids("follow_up", 7)).toEqual(["three_days", "two_weeks"]);
+    expect(ids("follow_up", 8)).toEqual(["next_week", "three_days", "two_weeks"]);
+    expect(ids("snooze", 5)).toEqual(["later_today", "this_evening", "tomorrow", "next_week"]);
+    expect(ids("snooze", 9)).toEqual(["later_today", "this_evening", "tomorrow"]);
   });
 });
 

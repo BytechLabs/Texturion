@@ -54,7 +54,7 @@ import com.loonext.android.core.model.TrashItem
 import com.loonext.android.core.model.TrashKind
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.features.thread.memberNames
-import com.loonext.android.features.thread.noteWellColor
+import com.loonext.android.features.thread.NoteYellow
 import com.loonext.android.ui.common.AppSnackbarHost
 import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.CopyablePhoneNumber
@@ -347,11 +347,11 @@ private fun TrashedWords(words: String, isNote: Boolean) {
     Text(
         words,
         style = MaterialTheme.typography.bodyLarge,
-        color = MaterialTheme.colorScheme.onSurface,
+        color = if (isNote) NoteYellow.ink() else MaterialTheme.colorScheme.onSurface,
         modifier = Modifier
             .padding(top = 8.dp, bottom = 4.dp)
             .background(
-                if (isNote) noteWellColor() else MaterialTheme.colorScheme.surfaceContainerHigh,
+                if (isNote) NoteYellow.fill() else MaterialTheme.colorScheme.surfaceContainerHigh,
                 MaterialTheme.shapes.medium,
             )
             .padding(horizontal = 14.dp, vertical = 10.dp),

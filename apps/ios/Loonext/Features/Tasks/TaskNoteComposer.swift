@@ -2,25 +2,22 @@ import SwiftUI
 
 private let commentBodyMax = 4000
 
-/// The note box, always in view under the task. A note posts first and then its files, so a
-/// file that fails never loses the words.
+/// The note box, always in view under the task. A note and its files are kept on the phone
+/// first, so no signal loses neither (D226).
 @MainActor
 struct TaskNoteComposer: View {
-    let mutations: TaskMutations
-    let multipart: MultipartClient
+    let outbox: OutboxCoordinator
+    let meUserId: String
     let companyId: String
     /// Set for a task made from a text, whose notes show in the customer's conversation too.
     let conversationId: String?
     let taskId: String
-    let onPosted: @MainActor () -> Void
+    let onKept: @MainActor () -> Void
     /// `#` offers tasks and customers to refer to.
     let referenceSearch: @MainActor (String) async -> [ReferencePick]
 
     @State private var body_ = ""
     @State private var staged: [StagedFile] = []
-    /// The note that went without these files, so sending again adds them to it.
-    @State private var noteMissingFiles: String?
-    @State private var posting = false
     @State private var error: String?
     @State private var fileSource: NoteFileSource?
     @State private var referencePickerOpen = false
@@ -38,7 +35,6 @@ struct TaskNoteComposer: View {
                         ForEach(staged) { file in
                             Button {
                                 staged.removeAll { $0.id == file.id }
-                                if staged.isEmpty { noteMissingFiles = nil }
                                 discardStagedFile(file)
                             } label: {
                                 HStack(spacing: 4) {
@@ -84,7 +80,7 @@ struct TaskNoteComposer: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.borderless)
-                .disabled(posting || staged.count >= maxNoteFiles)
+                .disabled(staged.count >= maxNoteFiles)
                 .accessibilityLabel(
                     AppStrings.translate(appLocale, "contactsTasks.attachFiles")
                 )
@@ -117,7 +113,7 @@ struct TaskNoteComposer: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.borderless)
-                .disabled(posting || isEmpty)
+                .disabled(isEmpty)
                 .opacity(isEmpty ? 0.4 : 1)
                 .accessibilityLabel(AppStrings.translate(appLocale, "contactsTasks.notePost"))
             }
@@ -146,68 +142,26 @@ struct TaskNoteComposer: View {
     }
 
     private func post() {
-        let words = body_.trimmingCharacters(in: .whitespacesAndNewlines)
-        let files = staged
-        let unfinished = words.isEmpty ? noteMissingFiles : nil
-        posting = true
-        error = nil
-        body_ = ""
+        let row = QueuedSend(
+            localId: UUID().uuidString,
+            companyId: companyId,
+            conversationId: conversationId ?? "",
+            body: body_.trimmingCharacters(in: .whitespacesAndNewlines),
+            createdAt: ISO8601DateFormatter().string(from: Date()),
+            ownerUserId: meUserId,
+            kind: .note,
+            taskId: taskId
+        )
+        guard outbox.store.enqueue(row, media: staged.map(\.forOutbox)) else {
+            error = AppStrings.translate(appLocale, "thread.noteCannotKeep")
+            return
+        }
+        Haptics.confirm()
+        staged.forEach(discardStagedFile)
         staged = []
-        noteMissingFiles = nil
-        Task {
-            do {
-                let noteId = if let unfinished { unfinished } else { try await postWords(words) }
-                let failed = await upload(files, to: noteId)
-                if !failed.isEmpty {
-                    staged = failed + staged
-                    noteMissingFiles = noteId
-                    error = AppStrings.translate(
-                        appLocale,
-                        failed.count == 1 ? "contactsTasks.noteUploadFailedOne" : "contactsTasks.noteUploadFailedMany",
-                        ["count": String(failed.count)]
-                    )
-                }
-                onPosted()
-            } catch {
-                body_ = [words, body_].filter { !$0.isEmpty }.joined(separator: "\n")
-                staged = files + staged
-                self.error = error.userMessage
-            }
-            posting = false
-        }
-    }
-
-    private func postWords(_ words: String) async throws -> String {
-        if let conversationId {
-            return try await mutations.postNote(
-                companyId: companyId, conversationId: conversationId, body: words, taskId: taskId
-            ).id
-        }
-        return try await mutations.addComment(companyId: companyId, taskId: taskId, body: words).id
-    }
-
-    /// The files that didn't make it.
-    private func upload(_ files: [StagedFile], to noteId: String) async -> [StagedFile] {
-        var failed: [StagedFile] = []
-        for file in files {
-            guard let bytes = readStagedFile(file) else {
-                failed.append(file)
-                continue
-            }
-            do {
-                try await multipart.uploadNoteFile(
-                    companyId: companyId,
-                    noteId: noteId,
-                    fileName: file.name,
-                    contentType: file.contentType,
-                    bytes: bytes,
-                    ownerType: conversationId == nil ? "task_comment" : "note"
-                )
-                discardStagedFile(file)
-            } catch {
-                failed.append(file)
-            }
-        }
-        return failed
+        body_ = ""
+        error = nil
+        onKept()
+        outbox.requestFlush()
     }
 }

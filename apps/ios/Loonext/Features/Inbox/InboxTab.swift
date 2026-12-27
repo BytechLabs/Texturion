@@ -218,6 +218,7 @@ final class InboxController {
     private(set) var loadingMore = false
 
     private(set) var members: [Member] = []
+    private(set) var blockedPhones: Set<String> = []
     private(set) var allTags: [Tag] = []
 
     /// #280 — the member's saved views, which one they land on, and the bounded
@@ -614,6 +615,14 @@ final class InboxController {
             }
         }
         refreshScheduled()
+        refreshBlocked()
+    }
+
+    private func refreshBlocked() {
+        Task {
+            guard let rows = try? await repo.blockedSenders(companyId: companyId) else { return }
+            blockedPhones = Set(rows.map(\.phone_e164))
+        }
     }
 
     func refreshScheduled() {
@@ -776,6 +785,7 @@ final class InboxController {
     @discardableResult
     func refreshAfterReconnect() -> Task<Void, Never> {
         if !scheduled.isEmpty { refreshScheduled() }
+        refreshBlocked()
         return reload(showLoading: false)
     }
 
@@ -924,14 +934,18 @@ final class InboxController {
     /// carry the number's blocked or opted-out state, so those are not offered here
     /// rather than offered on a guess.
     func actions(for row: ConversationListItem, viewer: RecordViewer) -> [RecordAction] {
+        let owner = row.assigned_user_id
         return conversationActions(
             ConversationActionsInput(
                 unread: row.unread,
                 closed: row.status == ConversationStatus.closed,
+                waiting: row.status == ConversationStatus.waiting,
+                urgent: isConversationFlaggedUrgent(emergencyAt: row.emergency_at, closedAt: row.closed_at),
                 pinned: row.pinned_at != nil,
-                deferred: row.snoozed_until.map { isSnoozed($0) } ?? false,
+                hasReminder: isSnoozed(row.snoozed_until),
                 muted: row.muted == true,
                 followed: row.followed == true,
+                hears: row.followed == true || owner == nil || owner == meUserId,
                 spam: row.is_spam,
                 blocked: nil,
                 optOut: nil,
@@ -940,26 +954,10 @@ final class InboxController {
                 surface: ConversationSurface(
                     // Pressing the row already opens it.
                     canOpen: false,
-                    hasGallery: false,
-                    hasCatchUp: false,
-                    hasNewTask: false
+                    hasCatchUp: false
                 ),
                 assignChoices: assignChoices,
-                snoozeChoices: snoozePresets(locale: locale).map {
-                    RecordSubAction(
-                        id: snoozeInstantISO($0.at),
-                        label: $0.label,
-                        trailing: TimestampFormat.clock($0.at)
-                    )
-                },
-                followUpChoices: followUpPresets(locale: locale).map {
-                    RecordSubAction(
-                        id: snoozeInstantISO($0.at),
-                        label: $0.label,
-                        trailing: TimestampFormat.clock($0.at)
-                    )
-                },
-                muteChoices: recordMuteChoices,
+                laterChoices: laterChoices(laterKind(row.last_message?.direction), locale: locale),
                 allowedActions: row.allowed_actions
             )
         )
@@ -987,6 +985,10 @@ final class InboxController {
         switch actionId {
         case ConversationActionId.markRead, ConversationActionId.markUnread:
             toggleRead(row)
+        case ConversationActionId.notUrgent:
+            call { _ = try await repo.setEmergencyAt(companyId: companyId, conversationId: row.id, at: nil) }
+        case ConversationActionId.stopWaiting:
+            setRowStatus(row.id, status: ConversationStatus.open, from: row.status, announce: false)
         case ConversationActionId.close, ConversationActionId.reopen:
             let closed = row.status == ConversationStatus.closed
             setRowStatus(
@@ -1005,9 +1007,13 @@ final class InboxController {
                     pinned: row.pinned_at == nil
                 )
             }
-        case ConversationActionId.snooze, ConversationActionId.followUp:
+        case ConversationActionId.later:
             guard let until = subId else { return }
-            let kind: DeferralKind = actionId == ConversationActionId.followUp ? .followUp : .snooze
+            if until == ConversationChoiceId.whenTheyReply {
+                setRowStatus(row.id, status: ConversationStatus.waiting, from: row.status, announce: false)
+                return
+            }
+            let kind = laterKind(row.last_message?.direction)
             call {
                 try await repo.snooze(
                     companyId: companyId,
@@ -1020,6 +1026,10 @@ final class InboxController {
             call { try await repo.unsnooze(companyId: companyId, conversationId: row.id) }
         case ConversationActionId.mute:
             guard let duration = subId else { return }
+            if duration == ConversationChoiceId.unfollow {
+                call { try await repo.setFollowing(companyId: companyId, conversationId: row.id, follow: false) }
+                return
+            }
             call {
                 _ = try await repo.muteConversation(
                     companyId: companyId,
@@ -1030,13 +1040,7 @@ final class InboxController {
         case ConversationActionId.unmute:
             call { try await repo.unmuteConversation(companyId: companyId, conversationId: row.id) }
         case ConversationActionId.follow:
-            call {
-                try await repo.setFollowing(
-                    companyId: companyId,
-                    conversationId: row.id,
-                    follow: row.followed != true
-                )
-            }
+            call { try await repo.setFollowing(companyId: companyId, conversationId: row.id, follow: true) }
         case ConversationActionId.spam:
             call {
                 _ = try await repo.setSpam(
@@ -1532,7 +1536,7 @@ private struct InboxList: View {
     private func listBody(_ controller: InboxController) -> some View {
         @Bindable var controller = controller
         let queue = graph.outbox.store.all().filter { row in
-            row.companyId == companyId && (row.ownerUserId == nil || row.ownerUserId == me.user_id)
+            row.companyId == companyId && row.what != .done && (row.ownerUserId == nil || row.ownerUserId == me.user_id)
         }
         let outboxStatuses = Dictionary(grouping: queue, by: \.conversationId)
             .mapValues { rows in rows.contains(where: \.blocked) }
@@ -1900,7 +1904,8 @@ private struct ConversationListPane: View {
         let selecting = !controller.bulkSelection.isEmpty
         let picked = controller.bulkSelection.isRowSelected(row.id)
         return ConversationRow(
-            row: row, assigneeName: assigneeName(row), outboxBlocked: outboxStatuses[row.id], compact: compact,
+            row: row, assigneeName: assigneeName(row), outboxBlocked: outboxStatuses[row.id],
+            isBlocked: controller.blockedPhones.contains(row.contact.phone_e164), compact: compact,
             isPicked: selecting ? picked : nil
         ) {
             if selecting {
@@ -2003,6 +2008,7 @@ private struct ConversationRow: View {
     /// like yours; web and Android both show it, so the row does too.
     var assigneeName: String?
     var outboxBlocked: Bool? = nil
+    var isBlocked = false
     var compact = false
     /// Nil outside of picking, when the row opens the conversation.
     var isPicked: Bool?
@@ -2015,8 +2021,16 @@ private struct ConversationRow: View {
         row.contact.name ?? formatPhone(row.contact.phone_e164)
     }
 
+    /// When the first text goes out, on a conversation where nothing has been said yet.
+    private var firstTextAt: Date? {
+        row.last_message == nil ? row.first_text_at.flatMap(parseSnoozeInstant) : nil
+    }
+
     private var snippet: String {
-        messagePreview(row.last_message, locale: appLocale)
+        if let firstTextAt {
+            return AppStrings.translate(appLocale, "inbox.rowScheduledFor", ["when": sendAtLabel(firstTextAt, in: .current)])
+        }
+        return messagePreview(row.last_message, locale: appLocale)
     }
 
     var body: some View {
@@ -2113,6 +2127,12 @@ private struct ConversationRow: View {
                                     .foregroundStyle(BrandColor.muted300)
                                     .padding(.top, 2)
                             }
+                            if firstTextAt != nil {
+                                Image(systemName: "clock")
+                                    .font(.scaled(9.5))
+                                    .foregroundStyle(BrandColor.muted300)
+                                    .padding(.top, 2)
+                            }
                             Text(snippet)
                                 .font(.golos(12))
                                 .foregroundStyle(BrandColor.muted600)
@@ -2125,23 +2145,24 @@ private struct ConversationRow: View {
                             .font(.golos(11, weight: .semibold))
                             .foregroundStyle(outboxBlocked ? BrandColor.destructive : BrandColor.muted600)
                     }
-                    if !compact && (!row.tags.isEmpty || assigneeName != nil) {
+                    if isBlocked || !shownTags.isEmpty || (!compact && assigneeName != nil) {
                         tagsLayout {
-                            ForEach(row.tags.prefix(3), id: \.id) { tag in
+                            if isBlocked { BlockedBadge() }
+                            ForEach(shownTags.prefix(3), id: \.id) { tag in
                                 TagChip(tag: tag)
                             }
-                            if row.tags.count > 3 {
+                            if shownTags.count > 3 {
                                 Text(
                                     AppStrings.translate(
                                         appLocale,
                                         "inbox.tagOverflow",
-                                        ["count": String(row.tags.count - 3)]
+                                        ["count": String(shownTags.count - 3)]
                                     )
                                 )
                                     .font(.golos(10.5, weight: .semibold))
                                     .foregroundStyle(BrandColor.muted500)
                             }
-                            if let assigneeName {
+                            if !compact, let assigneeName {
                                 HStack(spacing: 4) {
                                     assigneeAvatar(assigneeName)
                                     Text(assigneeName)
@@ -2192,6 +2213,9 @@ private struct ConversationRow: View {
         )
     }
 
+    /// A compact row leaves its tags to the full one.
+    private var shownTags: [Tag] { compact ? [] : row.tags }
+
     private func assigneeAvatar(_ name: String) -> some View {
         InitialsAvatar(name: name, size: 20, memberId: row.assigned_user_id)
             .accessibilityHidden(true)
@@ -2209,7 +2233,7 @@ private struct ConversationRow: View {
     }
 }
 
-private struct TagChip: View {
+struct TagChip: View {
     let tag: Tag
 
     var body: some View {

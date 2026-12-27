@@ -182,13 +182,6 @@ fun AttachmentAudio(
                 color = MaterialTheme.colorScheme.primary,
                 trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             )
-            gallerySizeLabel(attachment.size_bytes)?.let { size ->
-                Text(
-                    size,
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
         }
         AttachmentSaveButton(attachment.content_type, attachmentFileName(attachment), mintOriginal, onDelete = onDelete)
     }

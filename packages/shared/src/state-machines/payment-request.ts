@@ -26,7 +26,7 @@ export const paymentRequestMachine = defineMachine<PaymentRequestState>({
     columns: [{ table: "payment_requests", column: "status" }],
   },
   states: ["requested", "paid", "cancelled", "expired"],
-  // Paid straight away is money taken by hand and written down (D248).
+  // Paid straight away is money taken by hand and written down (D259).
   initial: ["requested", "paid"],
   transitions: {
     requested: ["paid", "cancelled", "expired"],

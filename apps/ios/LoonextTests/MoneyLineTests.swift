@@ -1,0 +1,85 @@
+import XCTest
+@testable import Loonext
+
+/// One quote or one payment in one line. Mirrors `QuoteRowTest.kt`.
+@MainActor
+final class MoneyLineTests: XCTestCase {
+    private let lost = #","failed_text":{"message_id":"m1","send_again":true}"#
+
+    private func quote(_ status: String, _ actions: [String], _ extra: String = "") throws -> Quote {
+        let allowed = actions.map { "\"\($0)\"" }.joined(separator: ",")
+        return try JSONDecoder().decode(Quote.self, from: Data("""
+        {"id":"q1","amount_cents":48000,"currency":"usd","description":"Deck","status":"\(status)",
+         "allowed_actions":[\(allowed)]\(extra)}
+        """.utf8))
+    }
+
+    private func line(
+        _ quote: Quote, canAct: Bool = true, onStep: @escaping @MainActor (QuoteStep) -> Void = { _ in }
+    ) -> MoneyLine {
+        quoteLine(
+            quote, canAct: canAct, canUndo: false, isSending: false, canCharge: false, asksForPayment: false,
+            locale: "en", onStep: onStep
+        )
+    }
+
+    func testAQuoteWhoseTextNeverArrivedSaysSoAndOffersNothingElseThatSends() throws {
+        var again: [String] = []
+        let shown = line(try quote("draft", ["send", "revise"], lost)) { step in
+            if case .sendAgain(let messageId) = step { again.append(messageId) }
+        }
+        XCTAssertEqual(shown.title, "Quote for $480, not\u{00A0}delivered")
+        XCTAssertEqual(shown.detail, "Deck")
+        XCTAssertEqual(shown.tone, .failed)
+        XCTAssertEqual(shown.main?.label, "Send again")
+        XCTAssertFalse(shown.more.contains { $0.id == "send" || $0.id == "remind" })
+        shown.main?.actions.first?.onSelect()
+        XCTAssertEqual(again, ["m1"])
+    }
+
+    func testWhileAFormIsOpenALineKeepsItsButtonInItsMenu() throws {
+        let shown = line(try quote("draft", ["edit"], lost)).withoutButton
+        XCTAssertNil(shown.main)
+        XCTAssertEqual(shown.more.map(\.id), ["again", "edit"])
+    }
+
+    func testADraftNobodySentIsNotAFailedOne() throws {
+        let shown = line(try quote("draft", ["send"]))
+        XCTAssertEqual(shown.title, "Quote for $480, not\u{00A0}sent")
+        XCTAssertEqual(shown.main?.label, "Send for $480")
+    }
+
+    func testHowAQuoteEndedIsInItsTitle() throws {
+        let said = [
+            ("declined", "Said no to $480"),
+            ("withdrawn", "Quote for $480, withdrawn"),
+            ("expired", "Quote for $480, expired"),
+        ]
+        for (status, title) in said {
+            let shown = line(try quote(status, ["revise"]))
+            XCTAssertEqual(shown.title, title)
+            XCTAssertEqual(shown.detail, "Deck")
+            XCTAssertEqual(shown.main?.label, "Quote again")
+        }
+    }
+
+    func testNothingIsOfferedToSomebodyWhoOnlyWatches() throws {
+        let shown = line(try quote("draft", ["send"], lost), canAct: false)
+        XCTAssertNil(shown.main)
+        XCTAssertTrue(shown.more.isEmpty)
+    }
+
+    func testARequestWhoseTextNeverArrivedKeepsTheWaysItCanBePaid() throws {
+        let row = try JSONDecoder().decode(PaymentRequest.self, from: Data("""
+        {"id":"p1","conversation_id":"c1","contact_id":"k1","amount_cents":45000,"currency":"usd",
+         "description":"Second half","status":"requested","allowed_actions":["mark_paid","remind","cancel"]\(lost)}
+        """.utf8))
+        let api = AppGraph(sessionStore: signedInStore(), transport: AnsweringServer([:])).api
+        let changer = PaymentChanger(payments: PaymentsApi(api: api), companyId: "co1") {}
+        let shown = paymentLine(row, changer: changer, locale: "en")
+        XCTAssertEqual(shown.title, "Request for $450, not\u{00A0}delivered")
+        XCTAssertEqual(shown.tone, .failed)
+        XCTAssertEqual(shown.main?.label, "Send again")
+        XCTAssertEqual(shown.more.map(\.id), paidByHand + ["cancel"])
+    }
+}

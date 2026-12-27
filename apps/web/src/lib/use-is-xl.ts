@@ -3,28 +3,39 @@
 import { useEffect, useState } from "react";
 
 const XL = "(min-width: 1280px)";
+/** Room for the menu, the inbox, a conversation still wide enough to read, and the panel. */
+const PANEL_BESIDE = "(min-width: 1360px)";
 
-function matchesXl(): boolean {
+function matches(query: string): boolean {
   return typeof window !== "undefined" && typeof window.matchMedia === "function"
-    ? window.matchMedia(XL).matches
+    ? window.matchMedia(query).matches
     : false;
 }
 
 /**
- * True at Tailwind's `xl` (>=1280px) — where the thread has a docked side
- * panel beside it; below that the same panel is a sheet over it. Read on the
- * first render, so a wide screen never paints the sheet first: everything that
- * asks renders only on the client, under CompanyProvider.
+ * Read on the first render, so a wide screen never paints the narrow layout
+ * first: everything that asks renders only on the client, under
+ * CompanyProvider.
  */
-export function useIsXl(): boolean {
-  const [xl, setXl] = useState(matchesXl);
+function useMatches(query: string): boolean {
+  const [yes, setYes] = useState(() => matches(query));
   useEffect(() => {
     if (typeof window.matchMedia !== "function") return;
-    const mql = window.matchMedia(XL);
-    const update = () => setXl(mql.matches);
+    const mql = window.matchMedia(query);
+    const update = () => setYes(mql.matches);
     update();
     mql.addEventListener("change", update);
     return () => mql.removeEventListener("change", update);
-  }, []);
-  return xl;
+  }, [query]);
+  return yes;
+}
+
+/** True at Tailwind's `xl` (>=1280px). */
+export function useIsXl(): boolean {
+  return useMatches(XL);
+}
+
+/** True where a thread has its side panel beside it; below that the same panel covers it. */
+export function useHasPanelBeside(): boolean {
+  return useMatches(PANEL_BESIDE);
 }

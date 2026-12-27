@@ -78,7 +78,9 @@ enum ActivityIcon: Sendable, Equatable {
     case person
     case link
     case stop
+    case add
     case check
+    case reopen
     case merge
     case trash
     case mention
@@ -101,8 +103,6 @@ struct ActivityLine: Sendable, Equatable {
 
 private let activityValueMax = 80
 
-private let activityTimeFields: Set<String> = ["due", "confirmation"]
-
 /// The field edit keys the server sends, as catalogue keys.
 private let activityFieldKeys: [String: String] = [
     "name": "activity.fieldName",
@@ -119,14 +119,8 @@ private let activityFieldKeys: [String: String] = [
     "status": "activity.fieldStatus",
     "spam": "activity.fieldSpam",
     "title": "activity.fieldTitle",
-    "description": "activity.fieldDescription",
     "due": "activity.fieldDue",
-    "reminders": "activity.fieldReminders",
-    "confirmation": "activity.fieldConfirmation",
     "priority": "activity.fieldPriority",
-    "repeat": "activity.fieldRepeat",
-    "link_added": "activity.fieldLink",
-    "link_removed": "activity.fieldLink",
 ]
 
 private func activitySay(_ locale: String?, _ key: String, _ vars: [String: String] = [:]) -> String {
@@ -186,10 +180,18 @@ func activityValue(_ field: String, _ value: JSONValue?, _ locale: String? = nil
     guard activityPresent(value), let value else { return activitySay(locale, "activity.valueNone") }
     switch value {
     case .string(let text):
-        if activityTimeFields.contains(field) {
+        switch field {
+        case "due":
+            // A due date without a time is a plain day.
+            if text.count == 10, let day = TaskRepeatDraft.parseDay(text) { return TimestampFormat.shortDate(day, locale: locale) }
             return TimestampFormat.label(text, style: .long, locale: locale)
+        case "priority":
+            return activitySay(locale, TaskPriority.from(text).labelKey)
+        case "status":
+            return statusLabel(text, locale: locale)
+        default:
+            return activityClip(text)
         }
-        return activityClip(text)
     case .bool(let flag):
         return activitySay(locale, flag ? "activity.valueYes" : "activity.valueNo")
     case .number(let number):
@@ -215,9 +217,72 @@ private func activityFieldLabel(_ field: String, _ locale: String?) -> String {
     return activitySay(locale, key)
 }
 
+/// A change to a task whose before and after are ids, rules or a moment nobody asks for,
+/// so "Changed X from A to B" would read out codes. Nil for the rest.
+private func activityTaskEdit(_ field: String, from: JSONValue?, to: JSONValue?, _ locale: String?) -> String? {
+    switch field {
+    case "customer":
+        guard activityHasCustomer(to) else { return activitySay(locale, "activity.customerRemoved") }
+        let key = activityHasCustomer(from) ? "activity.customerChanged" : "activity.customerAdded"
+        return activitySay(locale, key)
+    case "confirmation":
+        return activitySay(
+            locale, activityPresent(to) ? "activity.customerConfirmed" : "activity.confirmationRemoved")
+    case "description":
+        return activitySay(locale, "activity.detailsChanged")
+    case "reminders":
+        return activitySay(locale, to?.boolValue == true ? "activity.remindersOff" : "activity.remindersOn")
+    case "repeat":
+        guard let rule = taskRepeatRule(from: to) else { return activitySay(locale, "activity.repeatStopped") }
+        return taskRepeatSummary(rule, locale: locale)
+    case "link_added":
+        return activitySay(locale, "activity.linkAdded", ["task": activityTaskName(to)])
+    case "link_removed":
+        return activitySay(locale, "activity.linkRemoved", ["task": activityTaskName(from)])
+    default:
+        return nil
+    }
+}
+
+/// What a line is about. Nil when it stands for itself, like a text or a mention.
+func activityThingChanged(_ item: ActivityItem) -> String? {
+    let payload = item.payload
+    switch item.kind {
+    case "completed", "reopened":
+        return "done"
+    case "deleted", "restored":
+        return "trash"
+    case "tagged", "untagged":
+        return "tag:\(activityText(payload, "name") ?? "")"
+    case "assigned":
+        return activityText(payload, "to_user_id").map { "person:\($0)" }
+    case "unassigned":
+        return activityText(payload, "from_user_id").map { "person:\($0)" }
+    case "edited":
+        let field = activityText(payload, "field") ?? ""
+        guard field == "link_added" || field == "link_removed" else { return "field:\(field)" }
+        let link = payload[field == "link_added" ? "to" : "from"]
+        return "link:\(link?["task_id"]?.stringValue ?? "")"
+    default:
+        return nil
+    }
+}
+
+/// Its conversation alone names one too.
+private func activityHasCustomer(_ value: JSONValue?) -> Bool {
+    value?["contact_id"]?.stringValue != nil || value?["conversation_id"]?.stringValue != nil
+}
+
+/// "T-12 Order the tile"
+private func activityTaskName(_ link: JSONValue?) -> String {
+    let number = link?["number"]?.intValue.map { taskNumberLabel($0) }
+    return [number, link?["title"]?.stringValue].compactMap { $0 }.joined(separator: " ")
+}
+
 private func activityEditSentence(_ item: ActivityItem, _ locale: String?) -> String {
     let payload = item.payload
     let field = activityText(payload, "field") ?? ""
+    if let own = activityTaskEdit(field, from: payload["from"], to: payload["to"], locale) { return own }
     let label = activityFieldLabel(field, locale)
     let from = payload["from"]
     let to = payload["to"]
@@ -431,9 +496,9 @@ func activityLine(
     case "created":
         // On the task's own page its title is already at the top.
         if let title, recordType != .task {
-            return line(activitySay(locale, "activity.createdNamed", ["title": title]), .check)
+            return line(activitySay(locale, "activity.createdNamed", ["title": title]), .add)
         }
-        return line(activitySay(locale, "activity.created"), .check)
+        return line(activitySay(locale, "activity.created"), .add)
     case "edited":
         return line(activityEditSentence(item, locale), .edit)
     case "tagged":
@@ -473,9 +538,9 @@ func activityLine(
         return line(activitySay(locale, "activity.unblocked"), .stop)
     case "task_created":
         if let title {
-            return line(activitySay(locale, "activity.taskCreated", ["title": title]), .check)
+            return line(activitySay(locale, "activity.taskCreated", ["title": title]), .add)
         }
-        return line(activitySay(locale, "activity.taskCreatedBare"), .check)
+        return line(activitySay(locale, "activity.taskCreatedBare"), .add)
     case "task_completed":
         if let title {
             return line(activitySay(locale, "activity.taskCompleted", ["title": title]), .check)
@@ -484,7 +549,7 @@ func activityLine(
     case "completed":
         return line(activitySay(locale, "activity.completed"), .check)
     case "reopened":
-        return line(activitySay(locale, "activity.reopened"), .check)
+        return line(activitySay(locale, "activity.reopened"), .reopen)
     default:
         return line(activitySay(locale, "activity.unknownKind"), .edit)
     }

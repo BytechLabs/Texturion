@@ -248,6 +248,26 @@ describe("#287 POST /quotes/:id/send", () => {
     expect(harness.rest.rows("quotes")[0].sending_at).toBeNull();
   });
 
+  it("sends the text that failed again, rather than leaving it marked as failed", async () => {
+    const harness = buildHarness({ quote: { message_id: MESSAGE_ID } });
+    const failed = harness.rest.insert("messages", {
+      id: MESSAGE_ID,
+      company_id: COMPANY_ID,
+      conversation_id: CONVERSATION_ID,
+      direction: "outbound",
+      status: "failed",
+      body: "Northline Plumbing sent you a quote: https://app.loonext.com/q/[private link]",
+      segments: 1,
+    });
+    harness.rest.rpc("api_gate_public_link_send", () => ({ message: failed, existing: true }));
+    harness.rest.rpc("claim_message_retry", () => ({ message: Object.assign(failed, { status: "queued" }) }));
+
+    expect((await harness.send()).status).toBe(200);
+    expect(harness.telnyxCalls).toHaveLength(1);
+    expect(harness.rest.rows("messages")).toMatchObject([{ status: "queued", telnyx_message_id: "telnyx-msg-0001" }]);
+    expect(harness.rest.rows("quotes")[0].status).toBe("sent");
+  });
+
   it("refuses when the thread's number cannot text", async () => {
     const harness = buildHarness({ numberStatus: "released" });
     const response = await harness.send();

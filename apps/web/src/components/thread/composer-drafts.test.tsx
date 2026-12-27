@@ -57,7 +57,7 @@ function renderComposer(delivery?: ReactNode) {
 
 async function openNoteEditor() {
   fireEvent.keyDown(screen.getByRole("button", { name: "Add to message" }), { key: "ArrowDown" });
-  fireEvent.click(await screen.findByRole("menuitem", { name: "Note" }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Note for the crew" }));
 }
 
 beforeEach(() => {
@@ -82,8 +82,7 @@ it("reopens a private draft in Note mode with Save note", async () => {
   first.unmount();
 
   renderComposer();
-  const noteMenu = screen.getByRole("button", { name: "Note" });
-  expect(noteMenu.getAttribute("aria-haspopup")).toBe("menu");
+  expect(screen.getByRole("button", { name: "Back to texting" })).toBeInstanceOf(Element);
   const note = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Internal note" });
   expect(note.value).toBe("Keep the price private.");
   expect(screen.getByRole("button", { name: "Save note" })).toBeInstanceOf(Element);
@@ -139,6 +138,14 @@ it("reopens a text and its attachment with the original key while its first requ
   expect(attempts()[1]?.[1].idempotencyKey).toBe(key);
   expect(attempts()[1]?.[1].body).toEqual(attempts()[0]?.[1].body);
   request.resolve(REFUSED_MESSAGE);
+});
+
+it("sends a failed quote again as it was, since its link can't be typed", async () => {
+  const quote = { ...REFUSED_MESSAGE, body: "Your quote: https://app.loonext.com/q/[private link]", public_link_ids: ["link-1"] };
+  renderComposer(<DeliveryState message={quote} conversationId={CONVERSATION_ID} allowFailureActions />);
+  fireEvent.click(screen.getByRole("button", { name: "Send again" }));
+  await waitFor(() => expect(apiFetch.mock.calls.map(([path]) => path)).toContain(`/v1/messages/${quote.id}/retry`));
+  expect(loadDraft(CONVERSATION_ID)).toBe("");
 });
 
 it("opens failed text as a draft without sending or overwriting a private note", async () => {

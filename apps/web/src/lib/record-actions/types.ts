@@ -55,10 +55,10 @@ export interface RecordAction {
   disabled?: boolean;
   /** Plain explanatory text, not something to press (e.g. a carrier STOP note). */
   note?: boolean;
-  /** A submenu's muted explanatory line. */
-  hint?: string;
   /** A function is called only when the submenu opens. */
   submenu?: RecordSubAction[] | (() => RecordSubAction[]);
+  /** Rarely used actions behind this one line. With one of them allowed, that one stands here itself. */
+  inside?: readonly RecordAction[];
   onSelect?: () => void | Promise<void>;
 }
 
@@ -70,7 +70,11 @@ export function submenuItems(action: RecordAction): RecordSubAction[] {
 
 /** The actions this viewer may take, in group order (stable within a group). */
 export function visibleActions(actions: readonly RecordAction[]): RecordAction[] {
-  const allowed = actions.filter((action) => action.allowed);
+  const allowed = actions.filter((action) => action.allowed).flatMap((action) => {
+    if (!action.inside) return [action];
+    const inside = visibleActions(action.inside);
+    return inside.length > 1 ? [{ ...action, inside }] : inside;
+  });
   return ACTION_GROUPS.flatMap((group) =>
     allowed.filter((action) => action.group === group),
   );

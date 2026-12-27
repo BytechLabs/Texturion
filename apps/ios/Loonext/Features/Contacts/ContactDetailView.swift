@@ -54,6 +54,11 @@ struct ContactDetailView: View {
     @State private var customFieldDefs: [ContactFieldDef] = []
     @State private var confirmOptOut = false
     @State private var newTask: NewTaskContext?
+    @State private var isQuoting = false
+    /// The conversation a quote went into, opened once its sheet has closed.
+    @State private var quotedConversationId: String?
+    /// What a new quote is written in.
+    @State private var currency = BillingCurrency.usd
     @State private var confirmBlock = false
     @State private var isExportingHistory = false
     @State private var confirmDelete = false
@@ -177,6 +182,7 @@ struct ContactDetailView: View {
         .task(id: "language|\(companyId)") {
             if let me = try? await graph.meApi.me(companyId: companyId) {
                 companyLocale = me.company?.locale
+                currency = BillingCurrency(rawValue: me.company?.billing_currency ?? "") ?? .usd
             }
         }
         // #695: the workspace's tags, once per workspace.
@@ -517,7 +523,8 @@ struct ContactDetailView: View {
                     ContactFilesSection(
                         graph: graph,
                         companyId: companyId,
-                        conversationId: conversationId
+                        contactId: contact.id,
+                        contactName: shownName(contact)
                     )
                 }
             }
@@ -560,6 +567,7 @@ struct ContactDetailView: View {
                         .foregroundStyle(BrandColor.destructive)
                 }
             }
+            if blockedSender != nil { BlockedBadge() }
             // #410: how long they have been a customer, and how often. Quiet
             // metadata under the number rather than a section of its own.
             if let line = contactRelationshipLine(
@@ -578,6 +586,24 @@ struct ContactDetailView: View {
         }
         // On the header, not the pill, so the row can wrap without presenting twice.
         .newTaskSheet($newTask, graph: graph, companyId: companyId)
+        .sheet(isPresented: $isQuoting, onDismiss: openQuoted) {
+            QuoteCustomerSheet(
+                quotes: QuotesApi(api: graph.api),
+                companyId: companyId,
+                contactId: contact.id,
+                customerName: shownName(contact),
+                currency: currency
+            ) { conversation in
+                quotedConversationId = conversation
+                isQuoting = false
+            }
+        }
+    }
+
+    private func openQuoted() {
+        guard let quotedConversationId else { return }
+        self.quotedConversationId = nil
+        onOpenConversation?(quotedConversationId)
     }
 
     /// Spec 07 action row: the ink "Text" pill (contextual, #82 — opens the
@@ -633,29 +659,48 @@ struct ContactDetailView: View {
                     ? t("contactsTasks.callingAria")
                     : t("contactsTasks.call")
             )
-            // #689: a task for this customer that no text or call prompted.
-            Button {
-                Haptics.tap()
-                newTask = NewTaskContext(
-                    conversationId: conversationId,
-                    contactId: contact.id,
-                    contactName: shownName(contact),
-                    address: contact.address
-                )
-            } label: {
-                HStack(spacing: 7) {
-                    Image(systemName: "text.badge.plus")
-                        .font(.scaled(IconSize.small, weight: .medium))
-                    Text(t("thread.newTask"))
-                        .font(.golos(12, weight: .semibold))
-                }
-                .foregroundStyle(BrandColor.ink)
-                .padding(.horizontal, 17)
-                .padding(.vertical, 10)
-                .background(BrandColor.paper, in: Capsule())
-            }
-            .buttonStyle(.plain)
+            newMenu(contact)
         }
+    }
+
+    /// What can be started for them: a task, or a quote for somebody who can be texted.
+    @ViewBuilder
+    private func newMenu(_ contact: Contact) -> some View {
+        if onOpenConversation != nil, !contact.opted_out, MemberRole.has(role, Capability.conversationsSend) {
+            Menu {
+                Button(t("thread.newTask")) { startTask(contact) }
+                Button(t("quotes.newQuote")) { isQuoting = true }
+            } label: {
+                newPillLabel(t("contactsTasks.new"))
+            }
+        } else {
+            Button { startTask(contact) } label: { newPillLabel(t("thread.newTask")) }
+                .buttonStyle(.plain)
+        }
+    }
+
+    private func newPillLabel(_ title: String) -> some View {
+        HStack(spacing: 7) {
+            Image(systemName: "plus")
+                .font(.scaled(IconSize.small, weight: .medium))
+            Text(title)
+                .font(.golos(12, weight: .semibold))
+        }
+        .foregroundStyle(BrandColor.ink)
+        .padding(.horizontal, 17)
+        .padding(.vertical, 10)
+        .background(BrandColor.paper, in: Capsule())
+    }
+
+    /// #689: a task for this customer that no text or call prompted.
+    private func startTask(_ contact: Contact) {
+        Haptics.tap()
+        newTask = NewTaskContext(
+            conversationId: conversationId,
+            contactId: contact.id,
+            contactName: shownName(contact),
+            address: contact.address
+        )
     }
 
     /// #712: the contact's own menu, the one list every surface draws.
@@ -1812,12 +1857,10 @@ private struct ContactCallRow: View {
     /// D64: "Make a task", offered on an answered call that has a conversation.
     var makeTask: AnyView?
 
-    private var directionIcon: String {
-        call.direction == "outbound" ? "phone.arrow.up.right" : "phone.arrow.down.left"
-    }
+    private var directionIcon: String { callDirectionSymbol(call) }
 
     private var metaColor: Color {
-        isActionableMiss(call) ? BrandColor.overdueAmber : BrandColor.muted500
+        isActionableMiss(call) ? BrandColor.destructive : BrandColor.muted500
     }
 
     private var showsVoicemail: Bool {
@@ -1833,7 +1876,7 @@ private struct ContactCallRow: View {
                     .frame(width: 20)
                 Text(callOutcomeLabel(call, locale: appLocale))
                     .font(.golos(13, weight: isActionableMiss(call) ? .semibold : .regular))
-                    .foregroundStyle(isActionableMiss(call) ? BrandColor.overdueAmber : BrandColor.ink)
+                    .foregroundStyle(isActionableMiss(call) ? BrandColor.destructive : BrandColor.ink)
                     .lineLimit(1)
                 Spacer(minLength: 8)
                 Text(relativeTime(call.started_at))

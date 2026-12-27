@@ -185,10 +185,7 @@ struct ShellView: View {
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             if ConnectionWatch.shared.offline || root.usingCachedWorkspace {
-                Text(AppStrings.translate(
-                    appLocale,
-                    ConnectionWatch.shared.offline ? "shell.offline" : "shell.serverUnreachable"
-                ))
+                Text(AppStrings.translate(appLocale, connectionNotice))
                     .font(.golos(13))
                     .foregroundStyle(BrandColor.ink)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -320,6 +317,12 @@ struct ShellView: View {
             path.removeAll()
             conversationsSection = .messages
             tab = .conversations
+        }
+        .onReceive(router.$openTasksFor) { who in
+            guard who != nil else { return }
+            activeSheet = nil
+            path.removeAll()
+            tab = .tasks
         }
         // The viewed thread (#165) is always the TOP route when it is a thread —
         // the Android `routeStack.lastOrNull() as Thread` twin. Global surfaces
@@ -543,6 +546,11 @@ struct ShellView: View {
         }
     }
 
+    private var connectionNotice: String {
+        guard ConnectionWatch.shared.offline else { return "shell.serverUnreachable" }
+        return graph.outbox.isHoldingWork ? "shell.offlineKept" : "shell.offline"
+    }
+
     @ViewBuilder
     private var twoFactorDeadlineBanner: some View {
         if let company = hydratedMe.company, let setup = company.mfa_setup,
@@ -743,6 +751,7 @@ struct ShellView: View {
             CallDetailView(
                 graph: graph,
                 companyId: companyId,
+                me: hydratedMe,
                 sessionId: sessionId,
                 onOpenConversation: { AppRouter.shared.openConversationId = $0 },
                 onOpenContact: { AppRouter.shared.openContactId = $0 }
@@ -1132,6 +1141,13 @@ struct ShellView: View {
 
 func accessiblePhoneLines(_ numbers: [PhoneNumberSummary]) -> [PhoneNumberSummary] {
     numbers.filter { $0.status == NumberStatus.active && $0.number_e164 != nil }
+}
+
+/// "Main office, (415) 556-0100", or only the number until somebody names it.
+func phoneLineName(_ line: PhoneNumberSummary) -> String {
+    let number = formatPhone(line.number_e164)
+    guard let label = line.label, !label.isBlank else { return number }
+    return "\(label), \(number)"
 }
 
 struct PhoneLineMenu: View {

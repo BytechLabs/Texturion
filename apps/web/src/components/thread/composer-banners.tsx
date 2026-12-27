@@ -107,8 +107,8 @@ export function ComposerBannerCard({
       break;
     }
     case "opted_out": {
-      // Say what can actually be done about it. A STOP is the customer's to
-      // undo; a hand-recorded opt-out is the crew's.
+      // A STOP is the customer's to undo, so this says how. One the crew wrote
+      // down is taken back in the conversation's menu.
       sentence = banner.carrierBlocked
         ? t("thread.bannerOptedOutCarrier")
         : t("thread.bannerOptedOut");
@@ -244,7 +244,8 @@ export function ComposerBannerCard({
       <p className="text-sm">{sentence}</p>
       <div className="flex items-center gap-3">
         {action}
-        <ReportProblemButton about={banner.kind} label={t("thread.reportThis")} />
+        {/* An opt-out is the customer's choice, not something of ours that failed. */}
+        {banner.kind !== "opted_out" && <ReportProblemButton about={banner.kind} label={t("thread.reportThis")} />}
       </div>
     </div>
   );

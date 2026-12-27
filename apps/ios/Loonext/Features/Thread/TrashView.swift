@@ -312,9 +312,10 @@ private struct TrashedWords: View {
         let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         Text(words)
             .font(.golos(16))
+            .foregroundStyle(isNote ? BrandColor.noteInk : BrandColor.ink)
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
-            .background(isNote ? BrandColor.cream : BrandColor.paper, in: shape)
+            .background(isNote ? BrandColor.note : BrandColor.paper, in: shape)
             .overlay(shape.strokeBorder(BrandColor.avatarTint))
             .padding(.vertical, 2)
     }

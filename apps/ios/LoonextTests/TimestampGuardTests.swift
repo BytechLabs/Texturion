@@ -72,8 +72,8 @@ final class TimestampGuardTests: XCTestCase {
     /// compact time a screen draws needs its spoken twin: `timedText { time in ... time(iso) }`
     /// with `.spokenAs`, or `.exactTime(iso)` on a lone `relativeTime`. A file may draw no
     /// more compact times than it speaks, unless the file only DEFINES those helpers or
-    /// builds a sentence in pure model code (below). LONG labels name the day and the
-    /// clock, and are not counted.
+    /// builds a sentence in pure model code (below). LONG and CLOCK labels name the day
+    /// and the clock, and are not counted.
     ///
     /// T-4  the compact-time scan found the calls it is about.
     /// T-5  no unlisted file draws a compact time it does not speak.
@@ -94,7 +94,7 @@ final class TimestampGuardTests: XCTestCase {
     }
 
     /// Compact draws in `text`: relativeTime, formatDue, and a TimestampFormat.label that is
-    /// not LONG or SCHEDULE (a `.long` or `.schedule` in the 220 characters after the call counts).
+    /// not LONG, CLOCK or SCHEDULE (one of those in the 220 characters after the call counts).
     private static func compactDraws(_ text: String) -> Int {
         var total = compactCalls.reduce(0) { $0 + count($1, in: text) }
         guard let regex = try? NSRegularExpression(pattern: labelCall) else { return total }
@@ -106,7 +106,7 @@ final class TimestampGuardTests: XCTestCase {
                     length: min(220, whole.length - match.range.location)
                 )
             )
-            if !window.contains(".long"), !window.contains(".schedule") { total += 1 }
+            if ![".long", ".clock", ".schedule"].contains(where: window.contains) { total += 1 }
         }
         return total
     }

@@ -8,7 +8,7 @@
  * no POST /read.
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -20,6 +20,7 @@ import type {
   Message,
 } from "@/lib/api/types";
 import { ThreadView } from "./thread-view";
+import type { LeadLine } from "./use-work";
 
 const COMPANY_ID = "co-1";
 const VIEWER_ID = "u-1";
@@ -35,6 +36,10 @@ const mocks = vi.hoisted(() => ({
     data: undefined,
   })),
   role: { current: "owner" },
+  wide: { current: false },
+  lead: { current: null as LeadLine | null },
+  contact: { current: undefined as object | undefined },
+  company: { current: undefined as object | undefined },
 }));
 
 vi.mock("next/link", () => ({
@@ -44,9 +49,17 @@ vi.mock("next/link", () => ({
     </a>
   ),
 }));
-vi.mock("next/navigation", () => ({
-  useSearchParams: () => new URLSearchParams(window.location.search),
-}));
+vi.mock("next/navigation", async () => {
+  const { useSyncExternalStore } = await import("react");
+  // Next reads the address again when it changes; happy-dom says nothing when it does.
+  const subscribe = (changed: () => void) => {
+    const timer = setInterval(changed, 5);
+    return () => clearInterval(timer);
+  };
+  return {
+    useSearchParams: () => new URLSearchParams(useSyncExternalStore(subscribe, () => window.location.search)),
+  };
+});
 vi.mock("@/lib/company/provider", () => ({
   useCompanyId: () => COMPANY_ID,
   useActiveCompany: () => ({
@@ -71,13 +84,13 @@ vi.mock("@/lib/api/team", () => ({
   }),
 }));
 vi.mock("@/lib/api/contacts", () => ({
-  useContact: () => ({ data: undefined, isPending: true }),
+  useContact: () => ({ data: mocks.contact.current, isPending: !mocks.contact.current }),
 }));
-vi.mock("@/lib/api/companies", () => ({ useCompany: () => ({ data: undefined }) }));
+vi.mock("@/lib/api/companies", () => ({ useCompany: () => ({ data: mocks.company.current }) }));
 vi.mock("@/lib/realtime/presence", () => ({
   useConversationPresence: () => ({ viewers: [], onTyping: vi.fn() }),
 }));
-vi.mock("@/lib/use-is-xl", () => ({ useIsXl: () => false }));
+vi.mock("@/lib/use-is-xl", () => ({ useHasPanelBeside: () => mocks.wide.current }));
 vi.mock("./use-catch-up", () => ({
   useCatchUp: () => ({
     offered: false,
@@ -97,16 +110,18 @@ vi.mock("@/components/thread/panel-width", () => ({
     commit: vi.fn(),
   }),
   PanelResizeHandle: () => null,
-  PanelOverflowMenu: () => null,
 }));
 vi.mock("./thread-header", () => ({
-  ThreadHeader: ({ conversation }: { conversation: ConversationDetail }) => (
-    <header data-testid="thread-header">{conversation.contact.name}</header>
+  ThreadHeader: ({ conversation, onOpenPanel, onBack }: { conversation: ConversationDetail; onOpenPanel: () => void; onBack?: () => void }) => (
+    <header>
+      <button type="button" data-testid="thread-header" onClick={() => onOpenPanel()}>{conversation.contact.name}</button>
+      {onBack && <button type="button" onClick={() => onBack()}>Back</button>}
+    </header>
   ),
 }));
 vi.mock("./message-list", () => ({ MessageList: () => <div data-testid="message-list" /> }));
 vi.mock("./composer", () => ({ Composer: () => <div data-testid="composer" /> }));
-vi.mock("./composer-banners", () => ({ ComposerBannerCard: () => null }));
+vi.mock("./composer-banners", () => ({ ComposerBannerCard: () => <div data-testid="banner" /> }));
 vi.mock("./alert-banner", () => ({ AlertBanner: () => null }));
 vi.mock("./scheduled-strip", () => ({ ScheduledStrip: () => null }));
 vi.mock("./their-time", () => ({ TheirTime: () => null }));
@@ -115,15 +130,22 @@ vi.mock("@/components/thread/presence-strip", () => ({ PresenceStrip: () => null
 vi.mock("@/components/thread/spam-suspected-banner", () => ({
   SpamSuspectedBanner: () => null,
 }));
-vi.mock("@/components/contact-panel/contact-panel", () => ({ ContactPanel: () => null }));
+vi.mock("@/components/contact-panel/contact-panel", () => ({ ContactPanel: () => <div data-testid="details" /> }));
 vi.mock("@/components/tasks/task-detail-panel", () => ({ TaskDetailPanel: () => null }));
-vi.mock("@/components/ui/sheet", () => ({
-  Sheet: () => null,
-  SheetContent: () => null,
-  SheetDescription: () => null,
-  SheetHeader: () => null,
-  SheetTitle: () => null,
+vi.mock("./use-money", () => ({ useMoney: () => ({ lines: [], actions: [], panel: null }) }));
+vi.mock("./use-work", () => ({ useWork: () => ({ lead: mocks.lead.current, tasks: [], notes: [] }) }));
+vi.mock(import("./work-panel"), async (importOriginal) => ({
+  ...await importOriginal(),
+  WorkPanel: ({ onOpenHistory, onOpenDetails }) => (
+    <div data-testid="work">
+      <button type="button" onClick={() => onOpenHistory()}>What happened</button>
+      <button type="button" onClick={() => onOpenDetails()}>Details</button>
+    </div>
+  ),
 }));
+vi.mock("./history", () => ({ History: () => <div data-testid="history" /> }));
+vi.mock("@/lib/api/scheduled-messages", () => ({ useScheduledMessages: () => ({ data: [] }) }));
+vi.mock("@/lib/api/gallery", () => ({ useAttachmentGallery: () => ({ data: undefined }) }));
 
 
 const CONVERSATION_FIELDS = {
@@ -232,6 +254,8 @@ function renderThread() {
 beforeEach(() => {
   queryClient = new QueryClient();
   mocks.role.current = "owner";
+  mocks.wide.current = false;
+  window.history.replaceState(null, "", "/inbox/conv-1");
   mocks.markRead.mockReset();
   mocks.readCoveredThrough.mockReset();
   mocks.readCoveredThrough.mockReturnValue(undefined);
@@ -253,8 +277,6 @@ describe("while the detail loads", () => {
     const { container } = renderThread();
 
     expect(screen.getByText("Dana Rivera")).toBeInstanceOf(Element);
-    expect(screen.getByText("Open")).toBeInstanceOf(Element);
-    expect(container.querySelector('[data-initials="SO"]')).not.toBeNull();
     expect(screen.queryByTestId("composer")).toBeNull();
     expect(screen.queryByTestId("message-list")).toBeNull();
     expect(container.querySelector("textarea, input")).toBeNull();
@@ -484,5 +506,91 @@ describe("usage read", () => {
     renderThread();
 
     expect(mocks.useUsage).toHaveBeenCalledWith({ enabled: false });
+  });
+});
+
+describe("what is behind the name and the line under it (D245)", () => {
+  beforeEach(() => {
+    mocks.useConversation.mockReturnValue(loaded());
+  });
+  const at = (panel: string) => window.history.replaceState(null, "", `/inbox/conv-1?panel=${panel}`);
+
+  afterEach(() => {
+    mocks.lead.current = null;
+  });
+
+  it("is one press away on a phone, and its lists go back to it", async () => {
+    mocks.lead.current = { id: "t1", quiet: true, tone: "plain", title: "Swap the water heater", detail: "" };
+    renderThread();
+    expect(screen.queryByTestId("work")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Swap the water heater. Open money, tasks and notes" }));
+    fireEvent.click(within(await screen.findByTestId("work")).getByRole("button", { name: "What happened" }));
+    await screen.findByTestId("history");
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    await screen.findByTestId("work");
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    await waitFor(() => expect(screen.queryByTestId("work")).toBeNull());
+  });
+
+  it("opens from the name on a phone, with who they are at the end of it", async () => {
+    renderThread();
+    fireEvent.click(screen.getByTestId("thread-header"));
+    fireEvent.click(within(await screen.findByTestId("work")).getByRole("button", { name: "Details" }));
+    await screen.findByTestId("details");
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    await screen.findByTestId("work");
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    await waitFor(() => expect(screen.queryByTestId("work")).toBeNull());
+    expect(screen.getByTestId("composer").closest("[inert]")).toBeNull();
+  });
+
+  it("covers the conversation on a phone and keeps what was typed", () => {
+    at("work");
+    renderThread();
+    expect(screen.getByTestId("work")).toBeInstanceOf(Element);
+    expect(screen.getByRole("button", { name: "Back" })).toBeInstanceOf(Element);
+    expect(screen.getByTestId("composer").closest("[inert]")).not.toBeNull();
+  });
+
+  it("opens straight at the history or the details from a link", () => {
+    at("history");
+    renderThread();
+    expect(screen.getByTestId("history")).toBeInstanceOf(Element);
+    cleanup();
+    at("details");
+    renderThread();
+    expect(screen.getByTestId("details")).toBeInstanceOf(Element);
+  });
+
+  it("sits beside the conversation on a computer, with no line", () => {
+    mocks.wide.current = true;
+    renderThread();
+    expect(screen.getByTestId("work")).toBeInstanceOf(Element);
+    expect(screen.queryByRole("button", { name: /Open money, tasks and notes/ })).toBeNull();
+    expect(screen.getByTestId("composer").closest("[inert]")).toBeNull();
+  });
+});
+
+describe("a customer who opted out", () => {
+  afterEach(() => {
+    mocks.contact.current = undefined;
+    mocks.company.current = undefined;
+  });
+
+  const optedOut = (source: string) => {
+    mocks.useConversation.mockReturnValue(loaded());
+    mocks.company.current = { subscription_status: "active", country: "CA", us_texting_enabled: false, registration: { campaign: null, brand: null } };
+    mocks.contact.current = { opted_out: true, opt_out_source: source };
+    renderThread();
+  };
+
+  it("has a card only when there is something to tell them: how to text START", () => {
+    optedOut("stop_keyword");
+    expect(screen.getByTestId("banner")).toBeInstanceOf(Element);
+    cleanup();
+    // The header says this one, and its menu takes it back.
+    optedOut("manual");
+    expect(screen.queryByTestId("banner")).toBeNull();
+    expect(screen.getByTestId("composer")).toBeInstanceOf(Element);
   });
 });

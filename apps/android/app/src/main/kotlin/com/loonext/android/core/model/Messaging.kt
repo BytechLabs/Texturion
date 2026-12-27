@@ -187,6 +187,8 @@ data class ConversationListItem(
     val tags: List<Tag> = emptyList(),
     val unread: Boolean = false,
     val last_message: ConversationSnippet? = null,
+    /** When the first text goes, on a conversation that has none yet. */
+    val first_text_at: String? = null,
     /**
      * #293: when THIS member's deferral brings the thread back, and why they
      * deferred it. Null for everyone else — the snooze is mine, the
@@ -246,7 +248,11 @@ data class Message(
     val error_reason: String? = null,
     val error_detail: String? = null,
     val telnyx_message_id: String? = null,
+    /** A quote, a payment request or photos went with it as a private link. */
+    val public_link_ids: List<String?>? = null,
     val done_at: String? = null,
+    /** When its author last changed the words of a note. */
+    val edited_at: String? = null,
     val done_by_user_id: String? = null,
     val pinned_at: String? = null,
     val pinned_by_user_id: String? = null,
@@ -280,6 +286,10 @@ data class Message(
             // #241: OUR reason, not the vendor's code. This used to compare
             // against a Telnyx constant shipped inside the app.
             isRetryableFailure(failureReasonOf(error_reason, error_code))
+
+    /** Its link can't be written again by hand, so the server sends this text again with a new one. */
+    val resendsByServer: Boolean
+        get() = !public_link_ids.isNullOrEmpty()
 }
 
 /** Contact embed on GET /v1/conversations/:id. */
@@ -341,6 +351,8 @@ data class ConversationDetail(
     val status: String,
     val is_spam: Boolean,
     val assigned_user_id: String? = null,
+    /** When this member last had it open. Null when they never did. */
+    val last_read_at: String? = null,
     val pinned_at: String? = null,
     val pinned_by_user_id: String? = null,
     val last_message_at: String,
@@ -493,7 +505,12 @@ data class ScheduledMessage(
     val conversations: ScheduledConversation? = null,
     /** #722: what this member may do to the text now (edit, cancel); null from an older API. */
     val allowed_actions: List<String>? = null,
+    /** What goes with the words. */
+    val media: List<ScheduledMedia> = emptyList(),
 )
+
+@Serializable
+data class ScheduledMedia(val content_type: String = "")
 
 @Serializable
 data class ScheduledConversation(val contacts: ScheduledContact? = null)
@@ -605,7 +622,8 @@ data class ReadReceipt(
 @Serializable
 data class ComposeResult(
     val conversation: Conversation,
-    val message: Message,
+    /** Null when the text was scheduled rather than sent. */
+    val message: Message? = null,
 )
 
 @Serializable
@@ -657,7 +675,7 @@ data class Attachment(
     val uploaded_by_user_id: String? = null,
 )
 
-/** One item from GET /v1/conversations/:id/attachments (gallery). */
+/** One item from GET /v1/conversations/:id/attachments or /v1/contacts/:id/attachments. */
 @Serializable
 data class GalleryItem(
     val id: String,

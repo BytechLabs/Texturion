@@ -4,6 +4,30 @@ import type { WhatsNewEntry } from "./whats-new";
 export const WHATS_NEW_ENTRIES: WhatsNewEntry[] = [
   {
     date: "2026-12-26",
+    title: "whatsNew.whatTheyNeedFirstTitle",
+    body: "whatsNew.whatTheyNeedFirstBody",
+    href: "/inbox",
+  },
+  {
+    date: "2026-12-26",
+    title: "whatsNew.taskChecklistsTitle",
+    body: "whatsNew.taskChecklistsBody",
+    href: "/tasks",
+  },
+  {
+    date: "2026-12-26",
+    title: "whatsNew.anyTextLaterTitle",
+    body: "whatsNew.anyTextLaterBody",
+    href: "/inbox",
+  },
+  {
+    date: "2026-12-26",
+    title: "whatsNew.quoteFromTheirPageTitle",
+    body: "whatsNew.quoteFromTheirPageBody",
+    href: "/contacts",
+  },
+  {
+    date: "2026-12-26",
     title: "whatsNew.planTheWeekTitle",
     body: "whatsNew.planTheWeekBody",
     href: "/tasks/planner",
@@ -49,29 +73,5 @@ export const WHATS_NEW_ENTRIES: WhatsNewEntry[] = [
     title: "whatsNew.teamJoinAndLeaveTitle",
     body: "whatsNew.teamJoinAndLeaveBody",
     href: "/settings/team",
-  },
-  {
-    date: "2026-12-24",
-    title: "whatsNew.exportRecordsTitle",
-    body: "whatsNew.exportRecordsBody",
-    href: "/settings/workspace",
-  },
-  {
-    date: "2026-12-24",
-    title: "whatsNew.prepaidYearOnPhonesTitle",
-    body: "whatsNew.prepaidYearOnPhonesBody",
-    href: "/settings/billing",
-  },
-  {
-    date: "2026-12-24",
-    title: "whatsNew.emailCodesTitle",
-    body: "whatsNew.emailCodesBody",
-    href: "/settings/team",
-  },
-  {
-    date: "2026-12-24",
-    title: "whatsNew.auditLogEverywhereTitle",
-    body: "whatsNew.auditLogEverywhereBody",
-    href: "/settings/audit-log",
   },
 ];
