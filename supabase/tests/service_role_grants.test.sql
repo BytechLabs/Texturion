@@ -38,6 +38,12 @@ begin
     -- stored_files_total is one row for good: the Worker reads and changes it, and never
     -- adds or removes one (20261231234000_room_that_nobody_can_use_up.sql).
     and c.relname <> 'stored_files_total'
+    -- What another app may do (D275) is kept as rows that stay: an app that was removed, a
+    -- connection that ended and a limit row that was replaced are never deleted, and a
+    -- connection's number is added or taken away, never changed
+    -- (20261231235700_what_another_app_may_do_is_a_row.sql; connected_apps.test.sql holds
+    -- exactly which of the four the Worker lacks on each).
+    and c.relname not in ('company_apps', 'app_connections', 'app_connection_numbers', 'app_limit_rows')
     and not (
       has_table_privilege('service_role', c.oid, 'SELECT')
       and has_table_privilege('service_role', c.oid, 'INSERT')

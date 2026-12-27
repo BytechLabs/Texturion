@@ -87,7 +87,9 @@ declare
     -- #243: the workspace's own API credentials.
     'api_keys',
     -- #287: the quote itself.
-    'quotes'
+    'quotes',
+    -- D275: a workspace's own apps, its connections to apps, and limits set for it.
+    'company_apps', 'app_connections', 'app_connection_numbers', 'app_limit_rows'
   ];
   actual text[];
   missing text;
@@ -139,7 +141,8 @@ declare
   -- it in NULLABLE_SCOPE anyway, which is the conservative direction — writes
   -- through it get checked rather than exempted.
   known_nullable text[] := array[
-    'billing_disputes', 'number_port_outs'
+    -- app_limit_rows: a limit set for everyone or for a plan belongs to no workspace.
+    'app_limit_rows', 'billing_disputes', 'number_port_outs'
   ];
   actual_nullable text[];
   newly_nullable text;

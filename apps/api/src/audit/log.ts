@@ -122,6 +122,14 @@ export type AuditAction =
    */
   | "api_key.created"
   | "api_key.revoked"
+  /**
+   * D275: a limit on connected apps set for this workspace or one of its
+   * connections, by us or lowered by somebody who runs the workspace. The
+   * database writes this entry itself (supabase/migrations/
+   * 20261231235700_what_another_app_may_do_is_a_row.sql), so no path can change
+   * a limit without one.
+   */
+  | "app_limit.changed"
   // #419: saved replies. Recorded because a template is the only object where
   // one person's edit changes what EVERYONE says to customers — a bad message
   // is one message, a bad template is every future send by every crew member
