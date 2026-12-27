@@ -129,6 +129,8 @@ export interface DayMove {
   remove: string[];
   /** Tasks whose customer is told about the change. */
   texts: string[];
+  /** Days with no room for any of the visits. */
+  full?: string[];
 }
 
 /** A day, a time and somebody for every task still to book, worked out by the server. */
@@ -299,6 +301,31 @@ export function awayOn(person: PlannerPerson, date: string): TimeOff | undefined
   return person.time_off.find(({ from, to }) => from <= date && date <= to);
 }
 
+/**
+ * People whose days here are exactly the same share a row, so a crew on one task is
+ * said once. Somebody who is free or away has their own. The apps do the same, and
+ * `vectors/planner-rows.json` holds the cases.
+ */
+export function rowsOf(week: PlannerWeek, dates: string[]): PlannerPerson[][] {
+  const rows = new Map<string, PlannerPerson[]>();
+  for (const person of week.people) {
+    const visits = week.bookings.filter((booking) => booking.assignee_id === person.id && dates.includes(booking.date));
+    const isOwn = visits.length === 0 || dates.some((date) => awayOn(person, date));
+    const key = isOwn ? person.id : JSON.stringify([
+      dates.map((date) => person.days[date]?.off ?? false),
+      visits.map(({ task_id, date, start, end, warning }) =>
+        [date, start, end, task_id, warning?.reason, warning?.minutes, warning?.title].join("\n")).toSorted(),
+    ]);
+    rows.set(key, [...rows.get(key) ?? [], person]);
+  }
+  return [...rows.values()];
+}
+
+/** "Sam, Mia" */
+export function namesOf(people: readonly PlannerPerson[], t: Translate): string {
+  return people.map(({ name }) => name ?? t("tasks.teammate")).join(", ");
+}
+
 /** Whether nobody of these can work that day. One of them being off is said beside their name, and on their visit. */
 export function areAllOff(people: readonly PlannerPerson[], date: string): boolean {
   return people.length > 0 && people.every((person) => person.days[date]?.off ?? false);
@@ -404,6 +431,11 @@ export function useBookingDays(week: PlannerWeek) {
     later: () => goTo(shiftDay(from, LOADED_DAYS)),
     retry: failed.length > 0 ? () => { for (const query of failed) void query.refetch(); } : undefined,
   };
+}
+
+/** Whether any of these people has something that day, or anybody when nobody is named. */
+export function hasWork(week: PlannerWeek, people: readonly string[], date: string): boolean {
+  return week.bookings.some((booking) => booking.date === date && (people.length === 0 || people.includes(booking.assignee_id ?? "")));
 }
 
 /** Visits that can still move off this day. */

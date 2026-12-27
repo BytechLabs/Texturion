@@ -81,7 +81,7 @@ final class BookingSheetTests: XCTestCase {
             MoveDaySheet(
                 week: week,
                 date: "2026-12-28",
-                startWith: "Sam",
+                people: ["Sam"],
                 loadWeek: { _ in week },
                 loadMove: { _ in
                     DayMove(
@@ -182,6 +182,101 @@ final class BookingSheetTests: XCTestCase {
             }
             .padding(18)
             .background(BrandColor.canvas)
+        }
+    }
+
+    func testACrewOnTheSameVisitIsOneRow() async throws {
+        let date = "2026-12-28"
+        let days = (0 ..< 14).map { PlannerClock.shift(date, by: $0) }
+        let working = Dictionary(uniqueKeysWithValues: days.enumerated().map { index, day in
+            (day, PlannerDay(off: index % 7 > 4, start: "08:00", end: "17:00", free: "16:00"))
+        })
+        // The crews are busy until Wednesday, so Thursday is the first day with room.
+        let taken = Array(days.prefix(3))
+        let thursday = days[3]
+        let crews = [
+            "garage": ["Ana Silva", "Ben Carter", "Chris Doyle", "Dana Brightside"],
+            "driveway": ["Eli Novak", "Faye Lund", "Gus Romero"],
+            "drywall": ["Hana Ito", "Ivan Petrov", "Kai Brooks"],
+        ]
+        let names = crews.values.flatMap { $0 } + ["Jo Walsh", "Leo Park"]
+        func task(_ id: String, _ title: String, _ place: [String]) -> PlannerTask {
+            var task = PlannerTask(
+                id: id, title: title, due: nil, done: false, booked: true, minutes: nil, assignee_ids: []
+            )
+            task.place = place
+            return task
+        }
+        let week = PlannerWeek(
+            today: "2026-12-27",
+            days: days,
+            people: names.sorted().map { name in
+                PlannerPerson(id: name, name: name, hours: [:], own_hours: false, days: working)
+            },
+            tasks: [
+                task("garage", "Frame the garage", ["Mercer Homes", "41 Quarry Road"]),
+                task("driveway", "Pour the driveway", ["Dale Finch", "9 Harbour Lane"]),
+                task("drywall", "Drywall, second floor", ["Oak Street Dental", "220 Oak Street"]),
+            ],
+            bookings: crews.flatMap { crew in
+                crew.value.flatMap { name in
+                    taken.map { day in
+                        PlannerBooking(
+                            id: "\(name) \(day)", task_id: crew.key, assignee_id: name, date: day, start: "08:00",
+                            end: "16:00"
+                        )
+                    }
+                }
+            },
+            more_tasks: false
+        )
+        XCTAssertEqual(week.rows(on: [date]).map(\.people.count), [4, 3, 3, 1, 1])
+        try await keepPictures("crews in the planner", height: 844) { _ in
+            VStack(spacing: 20) {
+                PlannerDayCard(
+                    week: week, date: date, onBook: { _ in }, onMove: { _ in }, canSetOff: { _ in true },
+                    onTimeOff: { _ in }, onOpen: { _ in }
+                )
+                Spacer()
+            }
+            .padding(18)
+            .background(BrandColor.canvas)
+        }
+        let crew = crews["garage"] ?? []
+        try await keepPictures("move a crew's visits", height: 844) { _ in
+            MoveDaySheet(
+                week: week,
+                date: date,
+                people: crew,
+                loadWeek: { _ in week },
+                loadMove: { ask in
+                    XCTAssertEqual(ask.person, "Ana Silva")
+                    return DayMove(
+                        to: thursday,
+                        visits: [
+                            MovedVisit(
+                                task_id: "garage", title: "Frame the garage", date: thursday, start: "08:00",
+                                end: "16:00", assignee_ids: crew
+                            ),
+                        ],
+                        save: [],
+                        remove: ["Ana Silva"],
+                        texts: ["garage"],
+                        full: ["2026-12-29", "2026-12-30"]
+                    )
+                },
+                onMove: { _, _ in }
+            )
+        }
+        try await keepPictures("book a task for a crew", height: 844) { _ in
+            BookingSheet(
+                week: week,
+                start: BookingStart(taskId: "garage", assigneeIds: crew, date: date),
+                loadWeek: { _ in week },
+                onBook: { _, _ in nil },
+                onRemove: { _, _ in },
+                onOpenTask: { _ in }
+            )
         }
     }
 

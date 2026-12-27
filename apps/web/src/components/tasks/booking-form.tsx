@@ -18,7 +18,7 @@ import { formatScheduleDay } from "@/lib/format/time";
 import { cn } from "@/lib/utils";
 
 import { BookingDaysGrid } from "./booking-days-grid";
-import { addMinutes, areAllOff, clashOf, customerToText, minutesBetween, nextWorkingDay, tasksToBook, useBookingDays, usualTimes, visitOf } from "./planner-data";
+import { addMinutes, areAllOff, clashOf, customerToText, hasWork, minutesBetween, nextWorkingDay, tasksToBook, useBookingDays, usualTimes, visitOf } from "./planner-data";
 import type { BookingChoice, PlannerBooking, PlannerWeek } from "./planner-data";
 import { DueLine, WarningLine } from "./planner-views";
 import { useZoneElsewhere } from "./task-clock";
@@ -28,8 +28,8 @@ const NEVER = "never";
 
 export interface BookingStart {
   taskId?: string;
-  /** Null when it was made in the row for nobody yet. */
-  assigneeId?: string | null;
+  /** Whose row it was made in. Empty for nobody yet. */
+  assigneeIds?: string[];
   /** The day pressed. Without one, the first day with time left from `from` on. */
   date?: string;
   from?: string;
@@ -40,10 +40,10 @@ const toggled = (list: string[], value: string) =>
   list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
 
 /** Who a booking starts with: the only person there is, else the row it was made in, else the people on the task. */
-function likelyPeople(week: PlannerWeek, { booking, assigneeId, taskId }: BookingStart): string[] {
+function likelyPeople(week: PlannerWeek, { booking, assigneeIds, taskId }: BookingStart): string[] {
   if (week.people.length === 1) return [week.people[0].id];
   if (booking) return visitOf(week, booking).flatMap((visit) => visit.assignee_id ?? []);
-  if (assigneeId !== undefined) return assigneeId ? [assigneeId] : [];
+  if (assigneeIds) return assigneeIds;
   const known = new Set(week.people.map((person) => person.id));
   return week.tasks.find((task) => task.id === taskId)?.assignee_ids.filter((id) => known.has(id)) ?? [];
 }
@@ -157,6 +157,7 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
             today={week.today}
             onPick={(date) => setDates(adding ? toggled(dates, date) : [date])}
             isOff={(date) => areAllOff(chosen.length > 0 ? chosen : week.people, date)}
+            isBooked={(date) => hasWork(week, chosen.map(({ id }) => id), date)}
             isDisabled={(date) => date < week.today && !dates.includes(date) && date !== start.date}
           />
         </fieldset>

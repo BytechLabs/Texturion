@@ -1,8 +1,11 @@
 package com.loonext.android.features.tasks
 
+import java.io.File
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Test
@@ -36,12 +39,54 @@ class PlannerDataTest {
 
     @Test
     fun `a booking starts with the person pressed, else the people on the task, else nobody yet`() {
-        assertEquals(listOf("sam"), week.likelyPeople(BookingStart(taskId = "paint", assigneeId = "sam")))
+        assertEquals(listOf("sam"), week.likelyPeople(BookingStart(taskId = "paint", assigneeIds = listOf("sam"))))
         assertEquals(listOf("dana"), week.likelyPeople(BookingStart(taskId = "paint")))
         assertEquals(emptyList<String>(), week.likelyPeople(BookingStart()))
         val open = booked.copy(task_id = "paint", assignee_id = null)
         assertEquals(emptyList<String>(), week.likelyPeople(BookingStart(taskId = "paint", booking = open)))
         assertEquals(listOf("sam"), week.copy(people = listOf(sam)).likelyPeople(BookingStart()))
+    }
+
+    @Serializable
+    private data class RowCase(
+        val name: String,
+        val dates: List<String>,
+        val people: List<Who>,
+        val visits: List<Visit>,
+        val rows: List<List<String>>,
+    ) {
+        @Serializable
+        data class Who(val id: String, val away: List<String>? = null)
+
+        @Serializable
+        data class Visit(
+            val who: String, val task: String, val date: String, val start: String, val end: String, val warning: PlannerWarning? = null,
+        )
+    }
+
+    @Test
+    fun `people whose days are the same share a row, on every client`() {
+        val file = generateSequence(File("").absoluteFile) { it.parentFile }
+            .map { File(it, "packages/shared/vectors/planner-rows.json") }.first { it.exists() }
+        val cases = Json.decodeFromString<List<RowCase>>(file.readText())
+        assertEquals(8, cases.size)
+        for (case in cases) {
+            val week = PlannerWeek(
+                today = case.dates[0],
+                days = case.dates,
+                people = case.people.map { (id, away) ->
+                    PlannerPerson(
+                        id, id, days = case.dates.associateWith { free },
+                        time_off = listOfNotNull(away?.let { TimeOff("off", it[0], it[1]) }),
+                    )
+                },
+                tasks = emptyList(),
+                bookings = case.visits.mapIndexed { index, it ->
+                    PlannerBooking("b$index", it.task, it.who, it.date, it.start, it.end, it.warning)
+                },
+            )
+            assertEquals(case.name, case.rows, week.rows(case.dates).map { row -> row.map { it.id } })
+        }
     }
 
     @Test
@@ -190,6 +235,12 @@ class PlannerDataTest {
         val late = PlannerTask("late", "Quote", due = "2026-12-01")
         val done = PlannerTask("done", "Old", done = true)
         assertEquals(listOf("late", "paint"), week.copy(tasks = listOf(paint, faucet, done, late)).toBook().map { it.id })
+    }
+
+    @Test
+    fun `a day has work when one of those asked about is booked, or anybody when nobody is named`() {
+        assertEquals(listOf(true, false, true), listOf(listOf("sam"), listOf("dana"), emptyList()).map { week.hasWork(it, THU) })
+        assertEquals(false, week.hasWork(emptyList(), FRI))
     }
 
     @Test

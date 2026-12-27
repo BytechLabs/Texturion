@@ -11,7 +11,7 @@ import { useT } from "@/i18n/provider";
 import { formatScheduleDay, formatWallDays } from "@/lib/format/time";
 
 import { BookingDaysGrid } from "./booking-days-grid";
-import { daysPicked, useBookingDays } from "./planner-data";
+import { daysPicked, hasWork, useBookingDays } from "./planner-data";
 import type { PlannerPerson, PlannerWeek, TimeOff } from "./planner-data";
 
 /** The days somebody is away: press one, or the first and the last. */
@@ -54,7 +54,7 @@ export function TimeOffForm({ week, people, startWith, saving, onSave, onRemove,
       <div className="space-y-1.5">
         <BookingDaysGrid shown={shown} chosen={picked} today={week.today}
           onPick={(day) => setPicked((current) => daysPicked(current, day))}
-          isOff={(day) => days[day]?.off ?? false} isDisabled={(day) => day < week.today} />
+          isOff={(day) => days[day]?.off ?? false} isBooked={(day) => hasWork(shown.all, [person.id], day)} isDisabled={(day) => day < week.today} />
       </div>
       {coming.length > 0 && (
         <ul aria-label={t("tasks.planTimeOff")} className="space-y-1">
