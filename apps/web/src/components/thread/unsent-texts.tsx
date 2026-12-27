@@ -237,7 +237,7 @@ export function UnsentTexts({ conversationId, texts, justFailed, canSend }: Unse
             </li>
           ))}
         </ul>
-        <div ref={hasNew ? failedRef : undefined} className="flex min-h-8 items-center justify-end gap-2 px-1 text-[13px]">
+        <div ref={hasNew ? failedRef : undefined} className="[&:not(:last-child)]:mb-2 flex min-h-8 items-center justify-end gap-2 px-1 text-[13px]">
           <span role={hasNew ? "alert" : "status"} className="min-w-0 text-right text-app-clay">{onlyReason ?? state}</span>
           {button}
         </div>
@@ -280,7 +280,7 @@ export function UnsentTexts({ conversationId, texts, justFailed, canSend }: Unse
               <li key={text.key} className={cn("flex w-full flex-col items-end", text.note && "[@media(hover:hover)]:pl-[26px]")}>{bubble(text, false)}</li>
             ))}
           </ul>
-          <div ref={index === onTheirWay.length - 1 ? sendingRef : undefined} role="status" className="flex min-h-8 items-center px-1 text-[13px] text-app-muted">
+          <div ref={index === onTheirWay.length - 1 ? sendingRef : undefined} role="status" className="[&:not(:last-child)]:mb-2 flex min-h-8 items-center px-1 text-[13px] text-app-muted">
             {state}
           </div>
         </Fragment>
