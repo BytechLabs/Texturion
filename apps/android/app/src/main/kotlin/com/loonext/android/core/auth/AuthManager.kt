@@ -198,7 +198,7 @@ class AuthManager(
 ) {
     private val _choosingPassword = MutableStateFlow(false)
 
-    /** Signed in by a reset code, with the new password still to come. */
+    /** Signed in by a code, with the new password still to come. */
     val choosingPassword: StateFlow<Boolean> = _choosingPassword
 
     fun doneChoosingPassword() {
@@ -206,9 +206,9 @@ class AuthManager(
     }
 
     suspend fun verifyEmailCode(type: EmailCodeType, email: String, code: String) {
-        val session = auth.verifyEmailCode(type, email, code).toSession()
-        _choosingPassword.value = type == EmailCodeType.Recovery
-        sessionStore.save(session)
+        val verified = auth.verifyEmailCode(type, email, code)
+        _choosingPassword.value = type == EmailCodeType.Recovery || !verified.user.has_password
+        sessionStore.save(verified.toSession())
     }
 
     suspend fun signIn(email: String, password: String, captchaToken: String? = null) {

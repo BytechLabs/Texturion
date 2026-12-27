@@ -165,8 +165,8 @@ final class GoogleSignInFlow: NSObject {
         return try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<URL?, Error>) in
             let session = ASWebAuthenticationSession(
                 url: url,
-                callback: .customScheme(GoogleOAuth.callbackScheme)
-            ) { callbackURL, error in
+                callbackURLScheme: GoogleOAuth.callbackScheme
+            ) { @Sendable callbackURL, error in
                 if let callbackURL {
                     continuation.resume(returning: callbackURL)
                     return

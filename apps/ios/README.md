@@ -1,7 +1,7 @@
 # Loonext iOS
 
-Native iOS client — Swift 6, SwiftUI, **iOS 26 deployment target** so Liquid
-Glass is native everywhere, Paper & Olive identity with the double-o brand
+Native iOS client — Swift 6, SwiftUI, **iOS 17 and later** (D261) with Liquid
+Glass where the phone has iOS 26, Paper & Olive identity with the double-o brand
 mark (#206, `brand/README.md`). Full parity surface:
 inbox/thread/composer, tasks, contacts, calls (Telnyx SDK + CallKit + PushKit),
 notifications (feed + APNs via FCM), settings, auth.
@@ -69,3 +69,7 @@ open the real browser (store posture: the app sells nothing, no IAP).
 `LoonextTests` (XCTest): formats, task filter semantics (the frozen-route
 port), watermark reducer, model decode audit against `types.ts`, segment and
 merge-field vectors, call state machine. Run from Xcode or `xcodebuild test`.
+
+A newer API than iOS 17 needs `if #available` and something for the older phones. To run
+the tests on iOS 17 in a pull request, give it the label `test iOS 17`; to walk through the
+app there, start the "iOS QA" workflow with runtime `17.5`.

@@ -47,7 +47,7 @@ trigger listed there.
 
 | Question | Answer | Source |
 |---|---|---|
-| Where is customer data stored? | The United States. | `/security` (`apps/web/src/app/(marketing)/security/page.tsx`) |
+| Where is customer data stored? | The database and its backups in the United States (AWS us-east-2), stored files in eastern North America (Cloudflare R2). | `/security` (`apps/web/src/app/(marketing)/security/page.tsx`) |
 | Do you offer data residency guarantees? | No. Storage is US, and that is a statement of where it is rather than a contractual commitment. AI inference in particular cannot be confined to a country. | `docs/ACCEPTED-RISKS.md` R4, `docs/VENDOR-QUESTIONS.md` R4 |
 | Is data encrypted in transit and at rest? | Yes, both. | `/security` |
 | Is message content used in analytics or error reporting? | No. Message content is excluded from analytics and from error logs. | `/security` |
@@ -70,15 +70,14 @@ guarantees.
 
 | Question | Answer | Source |
 |---|---|---|
-| What is your RPO? | **Up to 24 hours.** Point-in-time recovery is OFF; recovery is from daily physical snapshots. | `docs/DISASTER-RECOVERY.md` §"PITR status" |
-| Evidence for that? | Checked **2026-11-07** by `scripts/ops/verify-backup-posture.mjs` against the Supabase Management API: us-east-1, PITR off, 8 daily physical snapshots present, all completed, newest 2.1h old. Re-observe before sending — the snapshot count has read 8, 7, 6 and 8 across four checks, and the "newest" age says where in the daily cycle the script ran rather than anything about the RPO. | `docs/DISASTER-RECOVERY.md` §"PITR status" |
-| Is that re-checked? | Yes. A scheduled check reads the backup list every day and fails when the newest backup is late. Run the script above before an answer like this is sent, so it carries today's date. | `backups` in `.github/workflows/ops.yml` |
-| Is there a documented recovery procedure? | Yes, including the state that is not in Postgres: storage buckets, Durable Objects, Stripe, and Telnyx numbers, registrations and in-flight ports. | `docs/DISASTER-RECOVERY.md` §§3-4 |
-| Has recovery been rehearsed? | There is a drill script (`scripts/ops/backup-drill.mjs`). Quote the date of the last run, not the existence of the script. | `docs/DISASTER-RECOVERY.md` |
+| What is your RPO? | **About 5 minutes.** Every change of the last 14 days is kept, and the database can go back to any minute of them. | `docs/DISASTER-RECOVERY.md` §1 |
+| Evidence for that? | A restore of the production database on **2026-12-27**, to a minute 8 minutes earlier. It answered after 11 minutes and every row of every table was the same. | `docs/DISASTER-RECOVERY.md` §2 |
+| Is that re-checked? | Yes. A scheduled check asks every day how far back the database can go, and fails when it is under 14 days or the newest minute is over an hour old. | `backups` in `.github/workflows/ops.yml` |
+| Is there a documented recovery procedure? | Yes, including the state that is not in Postgres: stored files, Durable Objects, Stripe, and Telnyx numbers, registrations and in-flight ports. | `docs/DISASTER-RECOVERY.md` §§3-4 |
+| Has recovery been rehearsed? | Yes, on **2026-12-27**, on the production database. Quote the date, and don't imply a schedule. | `docs/DISASTER-RECOVERY.md` |
 
-**Do not quote the D74 target instead of the observed number.** The target and
-the reality differ, and a target quoted as an RPO is the overclaim most likely
-to be checked.
+**Do not quote the 4-hour recovery target as something measured.** The restore was measured.
+Reconciling Stripe and Telnyx afterwards wasn't.
 
 ## 5. Incident response and disclosure
 
@@ -125,9 +124,8 @@ nobody noticed, and the reasoning is usually a better answer than the absence.
 - **A DPA** — no document exists (R4).
 - **A data-residency commitment** — storage is US; AI inference cannot be
   confined to a country (R4).
-- **Point-in-time recovery** — off; real RPO up to 24 hours (R6).
-- **A rehearsed-on-a-schedule recovery drill** — the script exists; quote the
-  last run date rather than implying a cadence.
+- **A rehearsed-on-a-schedule recovery drill** — quote the date of the
+  last one rather than implying a cadence.
 
 Not answered here, because nothing in the repository evidences them. Do not
 improvise these: **penetration testing, external vulnerability scanning,

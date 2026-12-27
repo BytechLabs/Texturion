@@ -431,6 +431,10 @@ private struct ControlToggle: View {
                     Text(title)
                         .font(.golos(10.5, weight: on ? .bold : .semibold))
                         .foregroundStyle(on ? BrandColor.ink : BrandColor.muted700)
+                        // Larger than this, the words under the buttons run into each other.
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
                 }
             }
         }
@@ -487,13 +491,13 @@ private struct OtherCallRow: View {
                     .foregroundStyle(BrandColor.ink)
                 CallPhaseBadge(phase: call.phase)
             }
-            if !largeText { Spacer() }
+            if !largeText { Spacer(minLength: 0) }
             if call.phase == .ringing {
                 Button {
                     Haptics.reject()
                     manager.hangup(call.id)
                 } label: {
-                    Text(t("contactsTasks.decline"))
+                    Text(t("contactsTasks.decline")).fixedSize()
                 }
                 .buttonStyle(.secondary(BrandColor.destructive))
                 .controlSize(.small)
@@ -507,6 +511,7 @@ private struct OtherCallRow: View {
                             .font(.scaled(12, weight: .semibold))
                         Text(t("contactsTasks.answer"))
                             .font(.golos(11.5, weight: .bold))
+                            .fixedSize()
                     }
                     .foregroundStyle(BrandColor.onLime)
                     .padding(.horizontal, 15)

@@ -1130,7 +1130,8 @@ private struct CallRowSummary: View {
                         .foregroundStyle(BrandColor.ink)
                         .lineLimit(largeText ? nil : 1)
                         .phoneNumberCopyOnHold(call.contact_name == nil && call.caller_name == nil ? call.caller_e164 : nil)
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    // Beside the mark a longer outcome breaks inside its words, so it takes the next line.
+                    WrappingRows(spacing: 6, lineSpacing: 2) {
                         // #566: the screening mark comes BEFORE the outcome and
                         // holds its size. It is a judgement about the CALLER, not
                         // about how the call went, so it reads first — it says
@@ -1160,21 +1161,24 @@ private struct CallRowSummary: View {
                         // middle of it. #725: two lines at most, not one, because
                         // the line now carries how the call ended and a cut ending
                         // ("Nobody an…") tells nobody anything. Android does the same.
-                        Image(systemName: callDirectionSymbol(call))
-                            .font(.scaled(IconSize.small, weight: .medium))
-                            .foregroundStyle(metaColor)
-                        Text(outcome)
-                            .font(.golos(
-                                11.5,
-                                weight: isMissed || isNew ? .semibold : .regular
-                            ))
-                            .foregroundStyle(isNew ? BrandColor.ink : metaColor)
-                            .lineLimit(largeText ? nil : 2)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .truncationMode(.tail)
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Image(systemName: callDirectionSymbol(call))
+                                .font(.scaled(IconSize.small, weight: .medium))
+                                .foregroundStyle(metaColor)
+                            Text(outcome)
+                                .font(.golos(
+                                    11.5,
+                                    weight: isMissed || isNew ? .semibold : .regular
+                                ))
+                                .foregroundStyle(isNew ? BrandColor.ink : metaColor)
+                                .lineLimit(largeText ? nil : 2)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .truncationMode(.tail)
+                        }
                     }
                     if let words { VoicemailFirstWords(words: words) }
                 }
+                .padding(.vertical, 5)
         }
         .contentShape(Rectangle())
         .onTapGesture { onOpen?() }
