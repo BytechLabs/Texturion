@@ -340,7 +340,7 @@ ${AI_DISCLOSURES.map(({ key, defaultOn }) => {
 ## Security & data
 - Tenant isolation via row-level security; encryption in transit and at rest.
 - Message content, names, addresses, and phone numbers are kept out of analytics and error logs.
-- Data is processed in the United States (Supabase on AWS us-east-1).
+- The database is in the United States (AWS us-east-2). Stored files are in eastern North America (Cloudflare).
 
 ## Contact
 - Support is by email only ([support@loonext.com](mailto:support@loonext.com)).`;
