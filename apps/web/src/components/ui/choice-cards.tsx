@@ -84,7 +84,7 @@ export function ChoiceCards<T extends string>({
             onClick={() => (chosen && onClear ? onClear() : onChange(option.value))}
             className={cn(
               "group flex min-h-11 w-full items-center gap-3 rounded-md py-2 text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              large && "min-h-14 text-[17px]",
+              large && "min-h-14 rounded-none text-[17px]",
             )}
           >
             <span
