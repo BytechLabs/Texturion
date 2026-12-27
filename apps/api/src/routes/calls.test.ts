@@ -47,7 +47,7 @@ function callRow(overrides: Record<string, unknown> = {}) {
 
 function callsStub(
   rows: unknown[],
-  opts: { role?: string; accessRules?: unknown[] } = {},
+  opts: { role?: string; accessRules?: unknown[]; optedOut?: string[] } = {},
 ): SupabaseStub {
   const sb = supabaseStub(env);
   sb.on(
@@ -58,6 +58,7 @@ function callsStub(
   // #106 resolver: member-role reads number_access rules (empty = no rules).
   sb.on("POST", "/rest/v1/rpc/member_number_levels", () => opts.accessRules ?? []);
   sb.on("POST", "/rest/v1/rpc/api_list_calls", () => rows);
+  sb.on("GET", "/rest/v1/opt_outs", () => (opts.optedOut ?? []).map((phone_e164) => ({ phone_e164 })));
   return sb;
 }
 
@@ -72,7 +73,7 @@ describe("GET /v1/calls", () => {
     expect(res.status).toBe(200);
     const responseBody = await res.json();
     expect(responseBody).toEqual({
-      data: [callRow()],
+      data: [{ ...callRow(), opted_out: false }],
       next_cursor: null,
     });
 
@@ -138,6 +139,26 @@ describe("GET /v1/calls", () => {
     expect(body.data[0].allowed_actions).toEqual(["call_back"]);
     expect(body.data[1].allowed_actions).toEqual(["hang_up", "transfer"]);
     expect(body.data[2].allowed_actions).toBeUndefined();
+  });
+
+  it("offers no call back to somebody who opted out, whatever the row's age (D279)", async () => {
+    const sb = callsStub(
+      [
+        callRow({ state: "ended_missed" }),
+        callRow({ id: "aaaaaaaa-0000-4000-8000-000000000008", state: null }),
+        callRow({ id: "aaaaaaaa-0000-4000-8000-000000000007", state: "ended_missed", caller_e164: "+16135551001" }),
+      ],
+      { optedOut: ["+16135551000"] },
+    );
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const res = await apiRequest(app, env, await auth.token(), "/v1/calls", { companyId: COMPANY_ID });
+    const body = await res.json<{ data: { opted_out: boolean; allowed_actions?: string[] }[] }>();
+    expect(body.data.map((call) => [call.opted_out, call.allowed_actions])).toEqual([
+      [true, []],
+      [true, []],
+      [false, ["call_back"]],
+    ]);
   });
 
   it("passes the #106 deny list into the SQL for a restricted member", async () => {
@@ -986,7 +1007,7 @@ describe("GET /v1/calls/:sessionId (#336 — a call has an address)", () => {
   const SESSION = "85011718-87f2-11f1-b490-02420aef29a0";
   const CALL_NUMBER_ID = "bbbbbbbb-0000-4000-8000-000000000002";
 
-  function detailStub(opts: { hidden?: boolean; returned?: boolean; row?: Record<string, unknown> } = {}) {
+  function detailStub(opts: { hidden?: boolean; returned?: boolean; optedOut?: boolean; row?: Record<string, unknown> } = {}) {
     const sb = supabaseStub(env);
     sb.on(
       "POST",
@@ -1031,6 +1052,7 @@ describe("GET /v1/calls/:sessionId (#336 — a call has an address)", () => {
       },
     ]);
     sb.on("POST", "/rest/v1/rpc/api_call_returned", () => opts.returned ?? false);
+    sb.on("GET", "/rest/v1/opt_outs", () => (opts.optedOut ? [{ phone_e164: "+16135551234" }] : []));
     sb.on("GET", "/rest/v1/profiles", () => []);
     return sb;
   }
@@ -1064,6 +1086,14 @@ describe("GET /v1/calls/:sessionId (#336 — a call has an address)", () => {
     await expect(res.json()).resolves.toMatchObject({ returned: true });
     const [asked] = sb.find("POST", "/rest/v1/rpc/api_call_returned");
     expect(asked.body).toEqual({ p_call_id: "cccccccc-0000-4000-8000-000000000009" });
+  });
+
+  it("says when they opted out, and then offers no call back (D279)", async () => {
+    const sb = detailStub({ optedOut: true, row: { state: "ended_missed" } });
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const res = await apiRequest(app, env, await auth.token(), `/v1/calls/${SESSION}`, { companyId: COMPANY_ID });
+    await expect(res.json()).resolves.toMatchObject({ opted_out: true, allowed_actions: [] });
   });
 
   it.each([

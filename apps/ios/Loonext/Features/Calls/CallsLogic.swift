@@ -110,7 +110,9 @@ func callEndReason(_ reason: String?, _ locale: String? = nil) -> String? {
 
 /// Where the call went beats how it ended: "After hours" over "The caller hung up".
 func callWhyLine(_ call: Call, _ locale: String? = nil) -> String? {
-    callRoutingReason(call.routing, locale) ?? callEndReason(call.ended_reason, locale)
+    callRoutingReason(call.routing, locale)
+        // A voicemail already says that nobody answered.
+        ?? (call.outcome == CallOutcome.voicemail ? nil : callEndReason(call.ended_reason, locale))
 }
 
 /// The row's plain-language outcome line (web parity). Outbound speaks from
@@ -245,7 +247,7 @@ private func isSpamWithoutWords(_ call: Call) -> Bool {
 /// They rang, nobody picked up, and nobody has talked to them since. The row's one red thing.
 func isActionableMiss(_ call: Call) -> Bool {
     call.outcome == CallOutcome.missed && call.direction != "outbound" && call.returned != true
-        && !isSpamWithoutWords(call)
+        && call.opted_out != true && !isSpamWithoutWords(call)
 }
 
 /// The calls in a list, newest first, that somebody still has to return: one for each caller, their

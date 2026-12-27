@@ -148,7 +148,7 @@ class CallsLogicTest {
         val routed = voicemail.copy(routing = "after_hours")
 
         assertEquals("Manqué. L'appelant a raccroché", callOutcomeLabel(missed, locale))
-        assertEquals("Message vocal. Personne n'a répondu à temps", callOutcomeLabel(voicemail, locale))
+        assertEquals("Message vocal", callOutcomeLabel(voicemail, locale))
         assertEquals("Message vocal. Hors des heures, personne de garde", callOutcomeLabel(routed, locale))
         assertEquals("Répondu par Sam, 1 min 6 s", callOutcomeLabel(answered, locale))
         assertEquals("Sam a appelé, 1 min 6 s", callOutcomeLabel(answered.copy(direction = "outbound"), locale))
@@ -220,6 +220,7 @@ class CallsLogicTest {
         assertFalse(isActionableMiss(call(outcome = "missed", direction = "outbound")))
         assertFalse(isActionableMiss(call(outcome = "answered")))
         assertFalse(isActionableMiss(call(outcome = "missed").copy(returned = true)))
+        assertFalse(isActionableMiss(call(outcome = "missed").copy(opted_out = true)))
     }
 
     @Test

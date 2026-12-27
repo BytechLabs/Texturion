@@ -28,7 +28,7 @@ import {
   VoicemailPlayer,
 } from "@/components/calls/voicemail-player";
 import { VoicemailIntakeSummary } from "@/components/calls/voicemail-intake-summary";
-import { BlockedBadge } from "@/components/blocked/blocked-badge";
+import { BlockedBadge, OptedOutBadge } from "@/components/blocked/blocked-badge";
 import {
   callBackTarget,
   callWantsCallBack,
@@ -158,7 +158,8 @@ export function CallRow({
               the call went, so it belongs before the outcome rather than after
               it: it tells you whether the rest of the line is worth reading. */}
           {blocked && <BlockedBadge />}
-          {screening && !blocked && (
+          {call.opted_out && <OptedOutBadge />}
+          {screening && !blocked && !call.opted_out && (
             <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-app-inset px-2 py-0.5 text-[11px] font-medium text-app-muted dark:bg-white/5">
               {screening}
             </span>

@@ -2195,6 +2195,8 @@ export interface Call {
   returned?: boolean;
   /** D279: somebody on the crew has played this voicemail or read its words. */
   voicemail_heard?: boolean;
+  /** They asked us to stop contacting them. */
+  opted_out?: boolean;
   /**
    * #170/#208 CALLS-V3 §3/§8.4: the DO-mirrored live phase. NULLABLE by
    * design — legacy rows and every outbound row are null; readers derive

@@ -19,6 +19,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import com.loonext.android.ui.common.BlockedBadge
+import com.loonext.android.ui.common.OptedOutBadge
 import com.loonext.android.ui.common.CallActionId
 import com.loonext.android.ui.common.RecordAction
 import com.loonext.android.ui.common.RecordMenu
@@ -1130,7 +1131,8 @@ internal fun CallRow(
                         // reading. Fixed content ("Spam likely"), so it is safe to
                         // let it take its intrinsic width.
                         if (blocked) BlockedBadge()
-                        screeningLabel(call.screening_result, call.caller_name, LocalAppLocale.current)?.takeUnless { blocked }?.let { label ->
+                        if (call.opted_out) OptedOutBadge()
+                        screeningLabel(call.screening_result, call.caller_name, LocalAppLocale.current)?.takeUnless { blocked || call.opted_out }?.let { label ->
                             Surface(
                                 shape = CircleShape,
                                 color = MaterialTheme.colorScheme.surfaceContainer,

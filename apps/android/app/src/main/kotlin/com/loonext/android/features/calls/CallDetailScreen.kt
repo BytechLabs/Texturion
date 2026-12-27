@@ -46,6 +46,7 @@ import com.loonext.android.features.tasks.LinkedSourceTask
 import com.loonext.android.features.tasks.TaskMutations
 import com.loonext.android.features.tasks.TaskNotice
 import com.loonext.android.ui.common.BlockedBadge
+import com.loonext.android.ui.common.OptedOutBadge
 import com.loonext.android.ui.common.CallActionId
 import com.loonext.android.ui.common.CenteredLoading
 import com.loonext.android.ui.common.CopyablePhoneNumber
@@ -208,6 +209,7 @@ private fun CallDetailBody(
                         who = who,
                         number = call.caller_e164?.takeIf { formatPhone(it) == who },
                         blocked = actions.isBlocked(call),
+                        optedOut = call.opted_out,
                         onOpenContact = call.contact_id?.let { id -> { onOpenContact(id) } },
                     )
                 },
@@ -343,7 +345,7 @@ private fun CallDetailBody(
 
 /** Who it was. A saved customer's name opens their page. */
 @Composable
-private fun CallerTitle(who: String, number: String?, blocked: Boolean, onOpenContact: (() -> Unit)?) {
+private fun CallerTitle(who: String, number: String?, blocked: Boolean, optedOut: Boolean, onOpenContact: (() -> Unit)?) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         Row(
             if (onOpenContact == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onOpenContact),
@@ -359,6 +361,7 @@ private fun CallerTitle(who: String, number: String?, blocked: Boolean, onOpenCo
             }
         }
         if (blocked) BlockedBadge()
+        if (optedOut) OptedOutBadge()
     }
 }
 

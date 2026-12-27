@@ -11844,3 +11844,4 @@ A contact's page was a form: every field open, two rows of tabs, and four places
 - **The first person to play it, or to open the call with its words on the screen, makes it heard for the whole crew.** It is the business's voicemail, and two people calling the same customer back is what the mark prevents. Talking to them settles it too.
 - **A heard voicemail is a plain row** with its first words. It plays on the call's page.
 - The server notes it when the recording or the page is fetched, so no app can forget to. Voicemails from before this count as heard.
+- **Somebody who opted out says so in Calls too, and has no Call back.** The server refuses that call, so the button could only fail.

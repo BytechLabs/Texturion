@@ -140,7 +140,7 @@ final class CallsLogicTests: XCTestCase {
         let answered = call(outcome: "answered", forwardSeconds: 66, answeredByName: "Sam")
 
         XCTAssertEqual("Manqué. L'appelant a raccroché", callOutcomeLabel(missed, locale: locale))
-        XCTAssertEqual("Message vocal. Personne n'a répondu à temps", callOutcomeLabel(voicemail, locale: locale))
+        XCTAssertEqual("Message vocal", callOutcomeLabel(voicemail, locale: locale))
         voicemail.routing = "after_hours"
         XCTAssertEqual("Message vocal. Hors des heures, personne de garde", callOutcomeLabel(voicemail, locale: locale))
         XCTAssertEqual("Répondu par Sam, 1 min 6 s", callOutcomeLabel(answered, locale: locale))
@@ -185,6 +185,9 @@ final class CallsLogicTests: XCTestCase {
         XCTAssertFalse(isActionableMiss(call(outcome: "missed", direction: "outbound")))
         XCTAssertFalse(isActionableMiss(call(outcome: "answered")))
         XCTAssertFalse(isActionableMiss(call(outcome: "missed", returned: true)))
+        var optedOut = call(outcome: "missed")
+        optedOut.opted_out = true
+        XCTAssertFalse(isActionableMiss(optedOut))
     }
 
     func testNobodyRingsAStrangersLikelySpamBack() {

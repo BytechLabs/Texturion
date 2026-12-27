@@ -128,9 +128,13 @@ fun callEndReason(reason: String?, locale: String? = null): String? {
     return AppStrings.translate(locale, key)
 }
 
-/** Where the call went beats how it ended: "After hours" over "The caller hung up". */
+/**
+ * Where the call went beats how it ended: "After hours" over "The caller hung up". A voicemail
+ * already says that nobody answered.
+ */
 fun callWhyLine(call: Call, locale: String? = null): String? =
-    callRoutingReason(call.routing, locale) ?: callEndReason(call.ended_reason, locale)
+    callRoutingReason(call.routing, locale)
+        ?: callEndReason(call.ended_reason, locale).takeUnless { call.outcome == CallOutcome.VOICEMAIL }
 
 /**
  * The row's plain-language outcome line (web parity). Outbound speaks from
@@ -259,10 +263,10 @@ private fun isSpamWithoutWords(call: Call): Boolean =
     call.outcome == CallOutcome.MISSED && call.contact_name.isNullOrBlank() &&
         callLooksSpam(call.screening_result, call.caller_name)
 
-/** They rang, nobody picked up, and nobody has talked to them since. The row's one red thing. */
+/** They rang, nobody picked up, and nobody has talked to them since. The row's one red thing. Not somebody we may not contact. */
 fun isActionableMiss(call: Call): Boolean =
     call.outcome == CallOutcome.MISSED && call.direction != "outbound" && !call.returned &&
-        !isSpamWithoutWords(call)
+        !call.opted_out && !isSpamWithoutWords(call)
 
 /**
  * The calls in a list, newest first, that somebody still has to return: one for each caller, their

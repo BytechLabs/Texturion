@@ -65,7 +65,7 @@ describe(callOutcomeLabel, () => {
     ).toBe("Manqué. L'appelant a raccroché");
     expect(
       callOutcomeLabel({ outcome: "voicemail", forward_seconds: 0, ended_reason: "no_answer_in_time" }, t),
-    ).toBe("Message vocal. Personne n'a répondu à temps");
+    ).toBe("Message vocal");
     expect(
       callOutcomeLabel({ outcome: "answered", forward_seconds: 66, answered_by_name: "Sam" }, t),
     ).toBe("Pris par Sam, 1 min 6 s");
@@ -202,6 +202,10 @@ describe(callsToReturn, () => {
     expect([...callsToReturn([{ ...spam, id: "1", outcome: "voicemail" }])]).toStrictEqual(["1"]);
   });
 
+  it("skips somebody who opted out, since nobody may call them (D279)", () => {
+    expect(isStillMissed({ ...call, outcome: "missed", opted_out: true })).toBe(false);
+  });
+
   it("has one for each caller, the newest", () => {
     const calls = [
       { ...call, id: "3", outcome: "missed", contact_id: "maria" },
@@ -237,6 +241,10 @@ describe(foldCalls, () => {
     ["another day", { started_at: "2026-08-07T18:00:00" }],
   ])("keeps a row for %s", (_, over) => {
     expect(folded(call("a"), call("b", over), call("c"))).toEqual([["a", 1], ["b", 1], ["c", 1]]);
+  });
+
+  it("a voicemail says only where the call went, since nobody answered it", () => {
+    expect(callOutcomeLabel({ outcome: "voicemail", forward_seconds: 0, ended_reason: "no_answer_in_time" })).toBe("Voicemail");
   });
 
   it("says how many in words", () => {

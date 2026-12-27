@@ -102,6 +102,7 @@ interface ReturnableCall {
   direction?: string;
   outcome: string | null;
   returned?: boolean;
+  opted_out?: boolean;
   screening_result?: string | null;
   caller_name?: string | null;
   contact_name?: string | null;
@@ -119,12 +120,13 @@ function isSpamWithoutWords(call: ReturnableCall): boolean {
   );
 }
 
-/** They rang, nobody picked up, and nobody has talked to them since. */
+/** They rang, nobody picked up, and nobody has talked to them since. Not somebody we may not contact. */
 export function isStillMissed(call: ReturnableCall): boolean {
   return (
     call.outcome === "missed" &&
     call.direction !== "outbound" &&
     !call.returned &&
+    !call.opted_out &&
     !isSpamWithoutWords(call)
   );
 }
@@ -238,8 +240,10 @@ export function callOutcomeLabel(
   const actor = call.answered_by_name ?? null;
   // Where the call went explains a call nobody answered better than how it
   // ended: "After hours, nobody on call" over "The caller hung up".
+  // A voicemail already says that nobody answered.
   const reason =
-    callRoutingReason(call.routing ?? null, t) ?? callEndReason(call.ended_reason, t);
+    callRoutingReason(call.routing ?? null, t) ??
+    (call.outcome === "voicemail" ? null : callEndReason(call.ended_reason, t));
   const why = reason ? `. ${reason}` : "";
   switch (call.outcome) {
     case "missed": {

@@ -1099,7 +1099,11 @@ private struct CallRowSummary: View {
                         // priority costs nothing.
                         if isBlocked {
                             BlockedBadge().layoutPriority(1)
-                        } else if let label = screeningLabel(call.screening_result, callerName: call.caller_name, locale: appLocale) {
+                        }
+                        if call.opted_out == true {
+                            OptedOutBadge().layoutPriority(1)
+                        }
+                        if !isBlocked, call.opted_out != true, let label = screeningLabel(call.screening_result, callerName: call.caller_name, locale: appLocale) {
                             DsChip(
                                 text: label,
                                 container: BrandColor.inset,
