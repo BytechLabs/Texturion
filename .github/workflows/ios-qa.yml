@@ -29,7 +29,7 @@ on:
           - attachment-send
           - accessibility
       runtime:
-        description: iOS Simulator version (defaults to newest installed)
+        description: iOS Simulator version, such as 17.5 (defaults to newest installed)
         type: string
   pull_request:
     paths:
@@ -82,7 +82,7 @@ jobs:
           if not devices:
               sys.exit("No iPhone Simulator with a matching Xcode 26 SDK")
           _, _, _, _, xcode = max(devices)
-          if requested:
+          if requested.startswith("26"):
               devices = [device for device in devices if ".".join(map(str, device[0])) == requested]
               if not devices:
                   sys.exit(f"iOS Simulator runtime {requested} is unavailable")
@@ -92,6 +92,10 @@ jobs:
           read -r XCODE UDID <<< "$choice"
           sudo xcode-select -s "$XCODE/Contents/Developer"
           xcodebuild -version
+          if [[ -n "$QA_IOS_RUNTIME" && "$QA_IOS_RUNTIME" != 26* ]]; then
+            UDID=$(bash ../../.github/scripts/ios-simulator.sh "$QA_IOS_RUNTIME")
+            xcrun simctl boot "$UDID"
+          fi
           xcrun simctl list devices available | grep "$UDID"
           echo "QA_SIMULATOR=$UDID" >> "$GITHUB_ENV"
 
@@ -129,7 +133,8 @@ jobs:
             | tee "$RUNNER_TEMP/ios-qa/build.log"
 
       - name: Boot iPhone Simulator and install QA app
-        timeout-minutes: 7
+        # An older iOS that was just downloaded moves its data over on its first start.
+        timeout-minutes: ${{ inputs.runtime && 45 || 7 }}
         run: |
           xcrun simctl bootstatus "$QA_SIMULATOR" -b
           for flag in DidShowContinuousPathIntroduction DidShowGestureKeyboardIntroduction \
