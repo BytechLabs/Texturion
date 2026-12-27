@@ -22,14 +22,18 @@
       phone: "Mobile number",
       message: "How can we help?",
       honeypot: "Leave this empty",
-      code: "The 6-digit code we just texted you",
+      code: "6-digit code",
       codeTitle: "Check your phone",
-      codeSub: "Enter the code we texted so we know it is you.",
+      codeSub: "We texted a code to {phone}, so we know it is you.",
+      startOver: "No code? Check your number",
+      needPhone: "Enter a mobile number we can text back.",
+      needMessage: "Tell us how we can help.",
+      badCode: "That code did not work. Check it, or get a new one.",
+      tooMany: "Too many tries. Wait a minute and try again.",
       startSub: "Send a text and we will reply here.",
       challenge: "Spam protection",
       sendCode: "Text me a code",
       sendMessage: "Send my message",
-      sentCode: "We texted you a code.",
       sentMessage: "Sent. They will text you back on that number.",
       failed: "That did not work. Try again in a moment.",
       poweredBy: "Powered by Loonext"
@@ -41,14 +45,18 @@
       phone: "Numéro de mobile",
       message: "Comment pouvons-nous vous aider ?",
       honeypot: "Laissez ce champ vide",
-      code: "Le code à 6 chiffres que nous venons de vous envoyer",
+      code: "Code à 6 chiffres",
       codeTitle: "Vérifiez votre téléphone",
-      codeSub: "Entrez le code que nous vous avons envoyé, pour confirmer que c'est bien vous.",
+      codeSub: "Nous avons envoyé un code au {phone}, pour confirmer que c'est bien vous.",
+      startOver: "Pas de code ? Vérifiez votre numéro",
+      needPhone: "Entrez un numéro de mobile où vous répondre.",
+      needMessage: "Dites-nous comment vous aider.",
+      badCode: "Ce code n'a pas fonctionné. Vérifiez-le ou demandez-en un autre.",
+      tooMany: "Trop d'essais. Attendez une minute et réessayez.",
       startSub: "Envoyez un message et nous vous répondrons ici.",
       challenge: "Protection antipourriel",
       sendCode: "Envoyez-moi un code",
       sendMessage: "Envoyer mon message",
-      sentCode: "Nous vous avons envoyé un code.",
       sentMessage: "Envoyé. On vous répondra par texto à ce numéro.",
       failed: "Ça n'a pas fonctionné. Réessayez dans un moment.",
       poweredBy: "Propulsé par Loonext"
@@ -95,8 +103,11 @@
     `.close{position:absolute;top:10px;${  side  }:10px;min-width:44px;min-height:44px;`,
     "border:0;background:transparent;font-size:20px;line-height:1;cursor:pointer;color:#5b6157}",
     ".panelwrap{position:relative}",
+    ".again{display:block;width:100%;min-height:44px;margin-top:4px;border:0;background:transparent;",
+    "color:#1f2421;font-size:14px;text-decoration:underline;cursor:pointer}",
     ".note{margin:10px 0 0;font-size:12px;color:#5b6157}",
     ".err{margin:10px 0 0;font-size:13px;color:#a4342b}",
+    ".err:empty{margin:0}",
     // Quiet enough to be furniture and still legible: 11px at #6b7168 on the
     // panel's own white is 4.9:1, past AA for small text. A mark nobody can
     // read is not a channel, and one that fails contrast is a violation we
@@ -134,7 +145,7 @@
     `<label for="lx-phone">${  t.phone  }</label>` +
     `<input id="lx-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" required>` +
     `<label for="lx-msg">${  t.message  }</label>` +
-    `<textarea id="lx-msg" name="message" required></textarea>` +
+    `<textarea id="lx-msg" name="message" maxlength="1000" required></textarea>` +
     `<div class="hp"><label for="lx-web">${  t.honeypot  }</label>` +
     `<input id="lx-web" name="website" tabindex="-1" autocomplete="off"></div>` +
     `</div>` +
@@ -143,24 +154,15 @@
     `<input id="lx-code" name="code" inputmode="numeric" autocomplete="one-time-code" ` +
     `maxlength="6" pattern="\\d{6}">` +
     `</div>` +
+    // Above the button: with the keyboard up, what is below it is out of sight.
+    `<p class="err" role="alert"></p>` +
     `<button class="send" type="submit"></button>` +
+    `<button class="again" type="button" hidden>${  t.startOver  }</button>` +
     `</form>` +
     `<p class="note" role="status" aria-live="polite"></p>` +
-    `<p class="err" role="alert"></p>` +
-    // #232's acquisition loop: a small mark on our customers' sites, in front
-    // of their customers, who are often small business owners themselves.
-    //
-    // INSIDE the panel, never on the collapsed bubble. The bubble sits on
-    // somebody else's homepage all day and has one job; a badge riding on it
-    // is our advertising in their layout, and the first thing an owner would
-    // ask us to remove. Here it is seen only by a visitor who has already
-    // decided to text them — the moment the product has just worked, which is
-    // the only moment a "powered by" earns anything.
-    //
-    // A plain link. No beacon, no pixel, no id: `?ref=widget` says which
-    // surface sent them and carries nothing about the person who clicked.
-    // `rel="noopener"` because it opens in a new tab, and `noreferrer` would
-    // throw away the one thing we want to know.
+    // In the panel, never on the bubble that sits on their homepage all day
+    // (#232). A plain link: no beacon, no id. Without `noreferrer`, which would
+    // hide that the widget sent them.
     `<p class="by"><a href="https://loonext.com/?ref=widget" target="_blank" ` +
     `rel="noopener">${  t.poweredBy  }</a></p>` +
     `</div></div>`;
@@ -172,6 +174,10 @@
   const stepOne = root.querySelector(".step-one");
   const stepTwo = root.querySelector(".step-two");
   const send = root.querySelector(".send");
+  const again = root.querySelector(".again");
+  const phone = root.querySelector("#lx-phone");
+  const message = root.querySelector("#lx-msg");
+  const code = root.querySelector("#lx-code");
   const note = root.querySelector(".note");
   const err = root.querySelector(".err");
   const title = root.querySelector("h2");
@@ -185,8 +191,13 @@
     stepOne.hidden = coding;
     stepTwo.hidden = !coding;
     title.textContent = coding ? t.codeTitle : label;
-    sub.textContent = coding ? t.codeSub : t.startSub;
+    again.hidden = !coding;
+    sub.textContent = coding ? t.codeSub.replace("{phone}", () => phone.value.trim()) : t.startSub;
     send.textContent = coding ? t.sendMessage : t.sendCode;
+  }
+
+  function inReach(selector) {
+    return [...panel.querySelectorAll(selector)].filter((el) => !el.closest("[hidden]"));
   }
 
   function open() {
@@ -195,8 +206,7 @@
     paint();
     // The first thing a keyboard or screen-reader user needs is to BE in the
     // dialog they just opened.
-    const first = panel.querySelector("input:not([tabindex='-1'])");
-    if (first) first.focus();
+    inReach("input:not([tabindex='-1'])")[0]?.focus();
   }
 
   function close() {
@@ -221,10 +231,7 @@
     if (event.key !== "Tab") return;
     // The trap. Without it, Tab walks out of the dialog and into the host
     // page's own links behind it, which for a screen-reader user is silent.
-    const focusable = panel.querySelectorAll(
-      "button, input:not([tabindex='-1']), textarea, iframe",
-    );
-    if (focusable.length === 0) return;
+    const focusable = inReach("button, input:not([tabindex='-1']), textarea, iframe, a");
     const { 0: first } = focusable;
     const last = focusable[focusable.length - 1];
     const active = root.activeElement;
@@ -287,9 +294,37 @@
     });
   }
 
+  // What they typed stays, so a wrong digit is all there is to put right.
+  again.addEventListener("click", () => {
+    verificationId = null;
+    err.textContent = "";
+    code.value = "";
+    paint();
+    phone.focus();
+  });
+
+  function whyNot(error) {
+    if (error?.code === "rate_limited") return t.tooMany;
+    if (verificationId !== null) {
+      return error?.code === "forbidden" || error?.code === "validation_failed" ? t.badCode : t.failed;
+    }
+    if (error?.code === "validation_failed" && phone.value.replaceAll(/\D/g, "").length < 10) return t.needPhone;
+    return error?.message || t.failed;
+  }
+
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     err.textContent = "";
+    // Before a code is texted: afterwards an empty message would look like a wrong code.
+    if (verificationId === null) {
+      const missing = [[phone, t.needPhone], [message, t.needMessage]].find(([field]) => field.value.trim() === "");
+      if (missing) {
+        const [field, words] = missing;
+        err.textContent = words;
+        field.focus();
+        return;
+      }
+    }
     send.disabled = true;
     const data = new FormData(form);
 
@@ -313,16 +348,13 @@
       .then((result) => {
         send.disabled = false;
         if (!result.ok) {
-          err.textContent =
-            result.payload?.error?.message || t.failed;
+          err.textContent = whyNot(result.payload?.error);
           return;
         }
         if (verificationId === null) {
           ({ verificationId } = result.payload);
           paint();
-          note.textContent = t.sentCode;
-          const code = root.querySelector("#lx-code");
-          if (code) code.focus();
+          code.focus();
           return;
         }
         form.hidden = true;

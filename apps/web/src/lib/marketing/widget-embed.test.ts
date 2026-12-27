@@ -16,7 +16,7 @@
  * exactly the part that decays silently when somebody edits the script later.
  */
 import { readFileSync } from "node:fs";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const SOURCE = readFileSync("public/widget.js", "utf8");
 
@@ -124,15 +124,88 @@ describe("the embed", () => {
     const panel = root.querySelector<HTMLElement>(".panel")!;
     launcher.click();
 
-    const focusable = panel.querySelectorAll<HTMLElement>(
-      "button, input:not([tabindex='-1']), textarea",
-    );
-    focusable[focusable.length - 1].focus();
+    const last = root.querySelector<HTMLElement>(".by a")!;
+    last.focus();
     panel.dispatchEvent(
       new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }),
     );
 
-    expect(root.activeElement).toBe(focusable[0]);
+    expect(root.activeElement).toBe(root.querySelector(".close"));
+  });
+
+  describe("asking for the code", () => {
+    const answers: { status: number; body: unknown }[] = [];
+    const sent: { url: string; body: Record<string, unknown> }[] = [];
+
+    beforeEach(() => {
+      answers.length = 0;
+      sent.length = 0;
+      vi.stubGlobal("fetch", (url: string, init: { body: string }) => {
+        sent.push({ url, body: JSON.parse(init.body) as Record<string, unknown> });
+        const answer = answers.shift()!;
+        return Promise.resolve(Response.json(answer.body, { status: answer.status }));
+      });
+    });
+    afterEach(() => { vi.unstubAllGlobals(); });
+
+    async function submit(root: ShadowRoot) {
+      root.querySelector("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+      const frame = root.querySelector("iframe");
+      if (frame) {
+        window.dispatchEvent(new MessageEvent("message", {
+          origin: "https://app.loonext.com",
+          source: frame.contentWindow,
+          data: { type: "loonext-widget-captcha", token: "token" },
+        }));
+      }
+      await new Promise((resolve) => { setTimeout(resolve, 0); });
+    }
+    const field = (root: ShadowRoot, id: string) => root.querySelector<HTMLInputElement>(id)!;
+    const problem = (root: ShadowRoot) => root.querySelector(".err")!.textContent;
+
+    it("asks for the message before it texts anybody", async () => {
+      const root = mount();
+      root.querySelector<HTMLButtonElement>(".launch")!.click();
+      field(root, "#lx-phone").value = "604 555 0149";
+
+      await submit(root);
+
+      expect(sent).toHaveLength(0);
+      expect(problem(root)).toBe("Tell us how we can help.");
+      expect((root.activeElement as HTMLElement).id).toBe("lx-msg");
+      expect(field(root, "#lx-msg").getAttribute("maxlength")).toBe("1000");
+    });
+
+    it("lets a mistyped number be put right, with the message still there", async () => {
+      const root = mount();
+      root.querySelector<HTMLButtonElement>(".launch")!.click();
+      field(root, "#lx-phone").value = "604 555 0148";
+      field(root, "#lx-msg").value = "Burst pipe";
+      answers.push(
+        { status: 202, body: { verificationId: "first" } },
+        { status: 403, body: { error: { code: "forbidden", message: "x" } } },
+        { status: 202, body: { verificationId: "second" } },
+        { status: 200, body: { ok: true } },
+      );
+      await submit(root);
+      expect(root.querySelector(".sub")!.textContent).toContain("604 555 0148");
+
+      field(root, "#lx-code").value = "111111";
+      await submit(root);
+      expect(problem(root)).toBe("That code did not work. Check it, or get a new one.");
+
+      root.querySelector<HTMLButtonElement>(".again")!.click();
+      expect(problem(root)).toBe("");
+      expect((root.activeElement as HTMLElement).id).toBe("lx-phone");
+      expect(field(root, "#lx-msg").value).toBe("Burst pipe");
+      field(root, "#lx-phone").value = "604 555 0149";
+      await submit(root);
+      field(root, "#lx-code").value = "222222";
+      await submit(root);
+
+      expect(sent.at(-1)!.body).toMatchObject({ verificationId: "second", code: "222222", message: "Burst pipe" });
+      expect(root.querySelector("form")!.hidden).toBe(true);
+    });
   });
 
   it("keeps the honeypot reachable by a bot and invisible to a person", () => {
