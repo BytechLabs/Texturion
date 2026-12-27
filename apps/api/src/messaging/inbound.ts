@@ -627,6 +627,7 @@ export async function finishThreadedInbound(
         conversationId: threaded.conversation_id,
         fromE164,
         triggerBody: body,
+        emergency,
         atUtc: new Date(),
       });
     } catch (error_) {
@@ -656,6 +657,7 @@ export async function finishThreadedInbound(
       from: toE164,
       to: fromE164,
       triggerBody: body,
+      emergency,
     });
   }
 
