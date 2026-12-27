@@ -156,7 +156,7 @@ object ShellStrings : AppStrings.Section {
             "you. You can change this in Settings.",
 
         // ── The FAB and the one route header that is ours ─────────────────────
-        "shell.newConversation" to "New conversation",
+        "shell.newConversation" to "New text",
 
         "shell.regBusinessDetailsNeeded" to "Enter your business details for US texting",
         "shell.regTextingDetailsNeeded" to "Finish your US texting setup",
@@ -433,7 +433,7 @@ object ShellStrings : AppStrings.Section {
             "tâches qui vous sont assignées. Vous pouvez changer cela dans les " +
             "paramètres.",
 
-        "shell.newConversation" to "Nouvelle conversation",
+        "shell.newConversation" to "Nouveau texto",
 
         "shell.regBusinessDetailsNeeded" to "Fournissez les renseignements sur votre entreprise pour les textos vers les États-Unis",
         "shell.regTextingDetailsNeeded" to "Terminez la configuration des textos vers les États-Unis",
