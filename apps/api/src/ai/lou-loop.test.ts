@@ -2,8 +2,11 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { LouLoopOptions, LouTool } from "./lou-loop";
 import {
+  LOU_CONVERSATION_CHARS,
   LOU_MAX_CALLS_PER_TURN,
   LOU_MAX_STEPS,
+  LOU_REQUEST_MS,
+  LOU_TOOL_INPUT_CHARS,
   LOU_TOOL_RESULT_CHARS,
   LouToolRefusalError,
   runLouLoop,
@@ -55,6 +58,8 @@ function tool(name: string, run: LouTool<Who>["run"]): LouTool<Who> {
 function loop(ask: LouLoopOptions<Who>["ask"], tools: LouTool<Who>[], more: Partial<LouLoopOptions<Who>> = {}) {
   return runLouLoop<Who>({
     ask,
+    // The most a turn could cost in these tests, unless one says otherwise.
+    worstTurnCents: () => 0.05,
     tools,
     context: WHO,
     messages: [
@@ -173,17 +178,14 @@ describe("the limits", () => {
     expect(model.ask).toHaveBeenCalledTimes(LOU_MAX_STEPS);
   });
 
-  it("stops asking once the request has spent its ceiling", async () => {
+  it("asks a turn only when the most it could cost still fits", async () => {
     const search = tool("search", async () => ({}));
-    const model = scripted(
-      turn(null, [call("search", {}, "a")], 0.6),
-      turn(null, [call("search", {}, "b")], 0.6),
-      turn("Never reached."),
-    );
-    const result = await loop(model.ask, [search], { maxCostCents: 1 });
-    expect(result).toMatchObject({ outcome: "out_of_budget", answer: null, steps: 2 });
-    expect(result.costCents).toBeCloseTo(1.2, 9);
-    expect(model.ask).toHaveBeenCalledTimes(2);
+    const model = scripted(turn(null, [call("search", {}, "a")], 0.6), turn("Never reached."));
+    const result = await loop(model.ask, [search], { maxCostCents: 1, worstTurnCents: () => 0.6 });
+    expect(result).toMatchObject({ outcome: "out_of_budget", answer: null, steps: 1 });
+    // Under the ceiling, not over it by a turn.
+    expect(result.costCents).toBeCloseTo(0.6, 9);
+    expect(model.ask).toHaveBeenCalledOnce();
   });
 
   it("asks nothing with nothing left to spend", async () => {
@@ -193,15 +195,145 @@ describe("the limits", () => {
     expect(model.ask).not.toHaveBeenCalled();
   });
 
-  it("runs four calls from one turn and tells the model the rest were too many", async () => {
+  it.each([Number.NaN, Number.POSITIVE_INFINITY, -1, undefined as unknown as number])(
+    "takes a ceiling of %s to mean nothing may be spent",
+    async (maxCostCents) => {
+      const model = scripted(turn("Never reached."));
+      const result = await loop(model.ask, [], { maxCostCents });
+      expect(result).toMatchObject({ outcome: "out_of_budget", steps: 0, costCents: 0 });
+      expect(model.ask).not.toHaveBeenCalled();
+    },
+  );
+
+  it("asks nothing when it cannot be told what a turn could cost", async () => {
+    const model = scripted(turn("Never reached."));
+    const result = await loop(model.ask, [], { worstTurnCents: () => Number.NaN });
+    expect(result).toMatchObject({ outcome: "out_of_budget", steps: 0 });
+    expect(model.ask).not.toHaveBeenCalled();
+  });
+
+  it("charges the most a turn could cost when the turn does not say", async () => {
+    const model = scripted(turn("Four.", [], Number.NaN));
+    const result = await loop(model.ask, [], { worstTurnCents: () => 0.4 });
+    expect(result.outcome).toBe("answered");
+    expect(result.costCents).toBeCloseTo(0.4, 9);
+  });
+
+  it("charges a turn that failed after it was sent", async () => {
+    const lost = Object.assign(new Error("no answer in time"), { spentCents: 0.4 });
+    const model = scripted(lost);
+    const result = await loop(model.ask, []);
+    expect(result).toMatchObject({ outcome: "model_failed", steps: 1 });
+    expect(result.costCents).toBeCloseTo(0.4, 9);
+  });
+
+  it("runs four calls from one turn, keeps no more, and says so once", async () => {
     const search = tool("search", async () => ({ ok: true }));
-    const many = Array.from({ length: LOU_MAX_CALLS_PER_TURN + 2 }, (_, index) => call("search", {}, `c${index}`));
+    const many = Array.from({ length: 300 }, (_, index) => call("search", {}, `c${index}`));
     const model = scripted(turn(null, many), turn("Done."));
     const result = await loop(model.ask, [search]);
     expect(search.run).toHaveBeenCalledTimes(LOU_MAX_CALLS_PER_TURN);
+
+    const said = result.messages.find((message) => message.role === "assistant");
+    expect(said?.role === "assistant" ? said.toolCalls : []).toHaveLength(LOU_MAX_CALLS_PER_TURN);
+    expect(result.messages.filter((message) => message.role === "tool")).toHaveLength(LOU_MAX_CALLS_PER_TURN);
+    const notes = result.messages.slice(2).filter((message) => message.role === "system");
+    expect(notes.map((note) => note.content)).toEqual([
+      "You asked for 300 things at once. Only the first 4 were run. Ask again for the rest, a few at a time.",
+    ]);
+    // Three hundred calls add no more to the next request than four do.
+    expect(JSON.stringify(model.asked[1]?.messages).length).toBeLessThan(2000);
+  });
+
+  it("does not run a call whose input is too long, and does not keep the input", async () => {
+    const search = tool("search", async () => ({ ok: true }));
+    const long = { words: "x".repeat(LOU_TOOL_INPUT_CHARS) };
+    const model = scripted(turn(null, [call("search", long)]), turn("Done."));
+    const result = await loop(model.ask, [search]);
+    expect(search.run).not.toHaveBeenCalled();
+    expect(result.calls).toEqual([{ name: "search", ok: false }]);
+    expect(JSON.stringify(result.messages)).not.toContain("xxxx");
+    expect(result.messages.find((message) => message.role === "tool")?.content).toBe(
+      JSON.stringify({ error: "The input was too long. Ask for less at once." }),
+    );
+  });
+
+  it("stops adding to a conversation that is as long as Lou reads, and answers next", async () => {
+    const search = tool("search", async () => ({ rows: "r".repeat(LOU_TOOL_RESULT_CHARS * 2) }));
+    const four = (round: number) =>
+      Array.from({ length: LOU_MAX_CALLS_PER_TURN }, (_, index) => call("search", {}, `r${round}c${index}`));
+    const model = scripted(turn(null, four(1)), turn(null, four(2)), turn("That is all I read."));
+    const result = await loop(model.ask, [search]);
+
+    expect(result).toMatchObject({ outcome: "answered", steps: 3 });
+    // The third turn is the last one although five more were allowed.
+    expect(model.asked[2]?.tools).toEqual([]);
     const handed = result.messages.filter((message) => message.role === "tool");
-    expect(handed).toHaveLength(LOU_MAX_CALLS_PER_TURN + 2);
-    expect(handed.at(-1)?.content).toContain("Too many at once");
+    expect(handed).toHaveLength(LOU_MAX_CALLS_PER_TURN * 2);
+    // The last one got only the room that was left.
+    expect(handed.at(-1)?.content.length).toBeLessThan(LOU_TOOL_RESULT_CHARS / 2);
+    expect(handed.at(-1)?.content).toContain("[cut: the result was longer than Lou reads at once]");
+    const added = handed.reduce((sum, message) => sum + message.content.length, 0);
+    expect(added).toBeLessThan(LOU_CONVERSATION_CHARS + 200);
+  });
+});
+
+describe("the time one request may take", () => {
+  it("stops when the request has taken as long as it may", async () => {
+    vi.useFakeTimers({ now: Date.UTC(2026, 11, 27, 9, 0, 0) });
+    try {
+      const slow = tool("search", async () => {
+        vi.advanceTimersByTime(LOU_REQUEST_MS);
+        return {};
+      });
+      const model = scripted(turn(null, [call("search")]), turn("Never reached."));
+      const result = await loop(model.ask, [slow]);
+      expect(result).toMatchObject({ outcome: "out_of_time", answer: null, steps: 1 });
+      expect(model.ask).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("runs no tool once the time is up, and still answers the calls it kept", async () => {
+    vi.useFakeTimers({ now: Date.UTC(2026, 11, 27, 9, 0, 0) });
+    try {
+      const slow = tool("search", async () => {
+        vi.advanceTimersByTime(LOU_REQUEST_MS);
+        return { found: 1 };
+      });
+      const model = scripted(turn(null, [call("search", {}, "a"), call("search", {}, "b")]));
+      const result = await loop(model.ask, [slow]);
+      expect(result.outcome).toBe("out_of_time");
+      expect(slow.run).toHaveBeenCalledOnce();
+      expect(result.messages.filter((message) => message.role === "tool").map((m) => m.content)).toEqual([
+        JSON.stringify({ found: 1 }),
+        JSON.stringify({ error: "Not run." }),
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("gives a model no longer than what is left", async () => {
+    const model = scripted(turn("Four."));
+    await loop(model.ask, [], { maxMs: 3000 });
+    expect(model.asked[0]?.timeoutMs).toBeLessThanOrEqual(3000);
+  });
+
+  it("cannot be given longer than a request may take", async () => {
+    vi.useFakeTimers({ now: Date.UTC(2026, 11, 27, 9, 0, 0) });
+    try {
+      const slow = tool("search", async () => {
+        vi.advanceTimersByTime(LOU_REQUEST_MS);
+        return {};
+      });
+      const model = scripted(turn(null, [call("search")]), turn("Never reached."));
+      const result = await loop(model.ask, [slow], { maxMs: LOU_REQUEST_MS * 10 });
+      expect(result.outcome).toBe("out_of_time");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
@@ -262,6 +394,19 @@ describe("when something goes wrong", () => {
     const result = await loop(model.ask, [search]);
     expect(result).toMatchObject({ outcome: "stepped_back", answer: null, steps: 1 });
     expect(model.ask).toHaveBeenCalledOnce();
+  });
+
+  it("answers every call it kept when it stops part way, so nothing is left open", async () => {
+    const search = tool("search", async () => {
+      throw new LouUnavailableError("database_busy");
+    });
+    const model = scripted(turn(null, [call("search", {}, "a"), call("search", {}, "b"), call("search", {}, "c")]));
+    const result = await loop(model.ask, [search]);
+    expect(result.outcome).toBe("stepped_back");
+    expect(search.run).toHaveBeenCalledOnce();
+    const handed = result.messages.filter((message) => message.role === "tool");
+    expect(handed.map((message) => (message.role === "tool" ? message.toolCallId : ""))).toEqual(["a", "b", "c"]);
+    expect(new Set(handed.map((message) => message.content))).toEqual(new Set([JSON.stringify({ error: "Not run." })]));
   });
 
   it("ends as failed when no model answers, keeping what was already spent", async () => {

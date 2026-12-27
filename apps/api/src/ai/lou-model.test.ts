@@ -19,6 +19,9 @@ import {
   louCostCents,
   louModelAllowed,
   LouModelError,
+  louTokensIn,
+  louWorstModelCents,
+  louWorstTurnCents,
   readLouTurn,
 } from "./lou-model";
 
@@ -410,6 +413,102 @@ describe("asking Cloudflare", () => {
   });
 });
 
+describe("the most a turn could cost", () => {
+  it("counts the whole request at full price and the most the model may write", () => {
+    const sent = JSON.stringify(REQUEST.tools).length;
+    const worst = louWorstModelCents(LOU_TELNYX_GLM, REQUEST);
+    expect(worst).toBeGreaterThan(louCostCents(LOU_TELNYX_GLM, { in: louTokensIn("x".repeat(sent)), cachedIn: 0, out: 400 }));
+    expect(worst).toBeLessThan(0.1);
+  });
+
+  it("grows with what is asked and with what may be written", () => {
+    const longer = { ...REQUEST, messages: [...REQUEST.messages, { role: "user" as const, content: "x".repeat(30_000) }] };
+    expect(louWorstModelCents(LOU_TELNYX_GLM, longer)).toBeGreaterThan(louWorstModelCents(LOU_TELNYX_GLM, REQUEST));
+    expect(louWorstModelCents(LOU_TELNYX_GLM, { ...REQUEST, maxTokens: 4000 })).toBeGreaterThan(
+      louWorstModelCents(LOU_TELNYX_GLM, REQUEST),
+    );
+  });
+
+  it("counts both models, because the second is asked after the first was sent the request", () => {
+    expect(louWorstTurnCents(LOU_DEFAULT_MODELS, REQUEST)).toBeCloseTo(
+      louWorstModelCents(LOU_TELNYX_GLM, REQUEST) + louWorstModelCents(LOU_CLOUDFLARE_GEMMA, REQUEST),
+      12,
+    );
+    expect(louWorstTurnCents({ first: LOU_TELNYX_GLM, second: null }, REQUEST)).toBe(
+      louWorstModelCents(LOU_TELNYX_GLM, REQUEST),
+    );
+  });
+
+  it("is never less than what an answer is charged", async () => {
+    answering(chatAnswer({ content: "Four." }, { prompt_tokens: 60, completion_tokens: 400 }));
+    const turn = await askLouModel(envWith({ TELNYX_AI_API_KEY: AI_KEY }), LOU_TELNYX_GLM, REQUEST);
+    expect(turn.costCents).toBeLessThanOrEqual(louWorstModelCents(LOU_TELNYX_GLM, REQUEST));
+  });
+});
+
+describe("an answer that does not say what it cost", () => {
+  it("is charged for the whole request by its length, and says it was worked out", async () => {
+    answering(chatAnswer({ content: "Nobody is free on Friday." }));
+    const turn = await askLouModel(envWith({ TELNYX_AI_API_KEY: AI_KEY }), LOU_TELNYX_GLM, REQUEST);
+    expect(turn.estimated).toBe(true);
+    expect(turn.usage.in).toBeGreaterThan(50);
+    expect(turn.usage.out).toBeGreaterThanOrEqual(louTokensIn("Nobody is free on Friday."));
+    expect(turn.costCents).toBeGreaterThan(0);
+  });
+
+  it("is charged as counted when the provider did count", async () => {
+    answering(chatAnswer({ content: "Four." }, { prompt_tokens: 120, completion_tokens: 3 }));
+    const turn = await askLouModel(envWith({ TELNYX_AI_API_KEY: AI_KEY }), LOU_TELNYX_GLM, REQUEST);
+    expect(turn.estimated).toBeUndefined();
+    expect(turn.usage).toEqual({ in: 120, cachedIn: 0, out: 3 });
+  });
+});
+
+describe("a turn that gave nothing", () => {
+  const worst = () => louWorstModelCents(LOU_TELNYX_GLM, REQUEST);
+
+  it("cost nothing when the provider refused it", async () => {
+    answering({}, 429);
+    await expect(
+      askLouModel(envWith({ TELNYX_AI_API_KEY: AI_KEY }), LOU_TELNYX_GLM, REQUEST),
+    ).rejects.toMatchObject({ reason: "failed", spentCents: 0 });
+  });
+
+  it("is charged the most it could cost when the provider took it and failed", async () => {
+    answering({}, 503);
+    await expect(
+      askLouModel(envWith({ TELNYX_AI_API_KEY: AI_KEY }), LOU_TELNYX_GLM, REQUEST),
+    ).rejects.toMatchObject({ reason: "failed", spentCents: worst() });
+  });
+
+  it("is charged the most it could cost when the answer could not be read", async () => {
+    answering(chatAnswer({ content: "" }));
+    await expect(
+      askLouModel(envWith({ TELNYX_AI_API_KEY: AI_KEY }), LOU_TELNYX_GLM, REQUEST),
+    ).rejects.toMatchObject({ reason: "unreadable", spentCents: worst() });
+  });
+
+  it("is charged the most it could cost when it ran out of time", async () => {
+    vi.useFakeTimers();
+    const run = vi.fn(() => new Promise(() => {}));
+    const asked = askLouModel(envWith({ AI: { run } }), LOU_CLOUDFLARE_GEMMA, REQUEST).catch(
+      (error: unknown) => error,
+    );
+    await vi.advanceTimersByTimeAsync(5000);
+    await expect(asked).resolves.toMatchObject({
+      reason: "timed_out",
+      spentCents: louWorstModelCents(LOU_CLOUDFLARE_GEMMA, REQUEST),
+    });
+  });
+
+  it("cost nothing where the model is not set up", async () => {
+    await expect(askLouModel(envWith({}), LOU_TELNYX_GLM, REQUEST)).rejects.toMatchObject({
+      reason: "not_configured",
+      spentCents: 0,
+    });
+  });
+});
+
 describe("the second model", () => {
   it("is not asked while the first answers", async () => {
     answering(chatAnswer({ content: "From Telnyx." }));
@@ -428,6 +527,17 @@ describe("the second model", () => {
     expect(turn.model).toBe(LOU_CLOUDFLARE_GEMMA);
   });
 
+  it("puts what the first may have cost on the turn the second gives", async () => {
+    answering({}, 503);
+    const usage = { prompt_tokens: 100, completion_tokens: 10 };
+    const run = vi.fn(async () => chatAnswer({ content: "From Cloudflare." }, usage));
+    const turn = await askLou(envWith({ TELNYX_AI_API_KEY: AI_KEY, AI: { run } }), LOU_DEFAULT_MODELS, REQUEST);
+    expect(turn.costCents).toBeCloseTo(
+      louWorstModelCents(LOU_TELNYX_GLM, REQUEST) + louCostCents(LOU_CLOUDFLARE_GEMMA, { in: 100, cachedIn: 0, out: 10 }),
+      12,
+    );
+  });
+
   it("answers when the first is not set up here", async () => {
     const run = vi.fn(async () => chatAnswer({ content: "From Cloudflare." }));
     const turn = await askLou(envWith({ AI: { run } }), LOU_DEFAULT_MODELS, REQUEST);
@@ -440,5 +550,16 @@ describe("the second model", () => {
     await expect(
       askLou(envWith({ TELNYX_AI_API_KEY: AI_KEY, AI: { run } }), LOU_DEFAULT_MODELS, REQUEST),
     ).rejects.toMatchObject({ reason: "failed", model: LOU_TELNYX_GLM });
+  });
+
+  it("puts what both may have cost on the error when neither answers", async () => {
+    answering({}, 503);
+    const run = vi.fn(async () => ({}));
+    await expect(
+      askLou(envWith({ TELNYX_AI_API_KEY: AI_KEY, AI: { run } }), LOU_DEFAULT_MODELS, REQUEST),
+    ).rejects.toMatchObject({
+      reason: "failed",
+      spentCents: louWorstTurnCents(LOU_DEFAULT_MODELS, REQUEST),
+    });
   });
 });
