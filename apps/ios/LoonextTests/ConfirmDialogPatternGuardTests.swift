@@ -23,7 +23,8 @@ final class ConfirmDialogPatternGuardTests: XCTestCase {
         ],
         exceptions: [
             PatternException(file: "Support/ListFilterHeader.swift", rule: "alert", reason: "A rename prompt with a text field, not a yes / no."),
-            PatternException(file: "Features/Tasks/TaskDetailView.swift", rule: "confirmationDialog", reason: "Two action sheets that choose a scope (this task or all future ones), three choices rather than yes / no."),
+            PatternException(file: "Features/Tasks/TaskDetailView.swift", rule: "confirmationDialog", reason: "An action sheet that chooses a scope (this task or all future ones), three choices rather than two."),
+            PatternException(file: "Features/Tasks/TaskDeletion.swift", rule: "confirmationDialog", reason: "The same choice of scope before a repeating task goes to the Trash."),
         ],
         usePattern: #"\.confirmDialog\(|\bConfirmSheet\("#,
         minUsers: 20

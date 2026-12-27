@@ -2,6 +2,8 @@
 import type { Translated } from "../translated";
 
 export const whatsNewEn = {
+  deletedTasksComeBackTitle: "Bring back a deleted task",
+  deletedTasksComeBackBody: "Deleted a task by mistake? Press Undo, or open the Trash within 30 days and restore it. It comes back with its notes, photos and visits, and a customer who was told it’s canceled hears that it’s on again.",
   onMyWayFromTaskTitle: "Say you’re on your way from the task",
   onMyWayFromTaskBody: "On the day of a visit, open the task and press On my way beside the customer’s name. Pick how many minutes, and they get the text. The task then tells everybody who is on the way, and about when.",
   doThisAgainTitle: "Yearly work comes back by itself",
@@ -24,11 +26,11 @@ export const whatsNewEn = {
   visitSaysWhereBody: "The Planner shows whose visit it is and the street, so nobody has to open the task to find out. Press the task’s name to see the rest.",
   plannerOpensAheadTitle: "The Planner opens where the work is",
   plannerOpensAheadBody: "Open it on a Friday evening or a Sunday and you see Monday, not a week that is over. Book all keeps weekends free until you say you work them.",
-  quotesFollowUpTitle: "Quotes follow up for you",
-  quotesFollowUpBody: "Tick “Remind them after 3 and 7 days” when you write a quote. The reminders stop when the customer answers. If they say yes in a call, press the quote and choose “They said yes”.",
 };
 
 export const whatsNewFr: Translated<typeof whatsNewEn> = {
+  deletedTasksComeBackTitle: "Récupérez une tâche supprimée",
+  deletedTasksComeBackBody: "Tâche supprimée par erreur ? Touchez Annuler, ou restaurez-la depuis la corbeille dans les 30 jours. Elle revient avec ses notes, photos et visites, et le client averti de l’annulation apprend que c’est maintenu.",
   onMyWayFromTaskTitle: "Dites « En route » depuis la tâche",
   onMyWayFromTaskBody: "Le jour de la visite, ouvrez la tâche et touchez En route à côté du nom du client. Choisissez les minutes et le client reçoit le texto. La tâche dit ensuite à tout le monde qui est en route, et vers quelle heure.",
   doThisAgainTitle: "L’entretien annuel revient tout seul",
@@ -51,6 +53,4 @@ export const whatsNewFr: Translated<typeof whatsNewEn> = {
   visitSaysWhereBody: "Le Planificateur montre pour qui est la visite et la rue, sans avoir à ouvrir la tâche. Appuyez sur le nom de la tâche pour voir le reste.",
   plannerOpensAheadTitle: "Le Planificateur s’ouvre là où il y a du travail",
   plannerOpensAheadBody: "Ouvrez-le un vendredi soir ou un dimanche : vous voyez lundi, pas une semaine finie. « Tout planifier » garde la fin de semaine libre tant que vous n’y inscrivez pas d’heures.",
-  quotesFollowUpTitle: "Les devis font leur propre suivi",
-  quotesFollowUpBody: "Cochez « Envoyer un rappel après 3 et 7 jours » en écrivant un devis. Les rappels s’arrêtent quand le client répond. S’il dit oui au téléphone, touchez le devis et choisissez « Le client a dit oui ».",
 };

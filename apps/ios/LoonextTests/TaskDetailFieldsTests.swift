@@ -295,17 +295,4 @@ final class TaskDetailFieldsTests: XCTestCase {
         """#)
         XCTAssertNil(before.applying(row).reminders)
     }
-
-    // MARK: Deleting
-
-    func testDeletingSaysWhatGoesWithTheTaskAndNothingForAPlainOne() {
-        let en = MessageLocale.en
-        XCTAssertNil(taskDeleteSummary(notes: 0, files: 0, locale: en))
-        XCTAssertEqual(taskDeleteSummary(notes: 1, files: 0, locale: en), "a note")
-        XCTAssertEqual(taskDeleteSummary(notes: 0, files: 2, locale: en), "2 files")
-        XCTAssertEqual(taskDeleteSummary(notes: 3, files: 1, locale: en), "3 notes and a file")
-        XCTAssertEqual(
-            taskDeleteSummary(notes: 1, files: 2, locale: MessageLocale.frCA), "une note et 2 fichiers"
-        )
-    }
 }

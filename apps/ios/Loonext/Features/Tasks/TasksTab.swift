@@ -438,7 +438,16 @@ struct TasksTab: View {
                 )
                 selection = nil
                 refreshKey += 1
-                say(change.message(for: result, locale: appLocale))
+                let message = change.message(for: result, locale: appLocale)
+                let deleted = change == .delete ? result.applied.map(\.id) : []
+                if deleted.isEmpty {
+                    say(message)
+                } else {
+                    sayTasksDeleted(
+                        message, ids: deleted, api: graph.api, companyId: companyId, locale: appLocale,
+                        onRestored: { refreshKey += 1 }
+                    )
+                }
             } catch {
                 say(text("contactsTasks.bulkFailed"))
             }
