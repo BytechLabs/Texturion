@@ -1,7 +1,7 @@
 /**
  * What opsClient() in lib.mjs does, asked of Postgres itself. scripts/amazon/build.sh runs
  * a command beside the production database with this. As service_role, so what that role may
- * not do (rewriting audit_log) stays out of reach here too.
+ * not do (rewriting audit_log) stays out of reach here too. The one exception is OWNERS below.
  */
 import { execFileSync } from "node:child_process";
 
@@ -74,8 +74,16 @@ export const SQL = {
       .join(", ")}) as answer`,
 };
 
-function ask(sql) {
-  const input = `set role service_role;\nwith asked as (${sql}) select coalesce(json_agg(asked), '[]') from asked;`;
+/**
+ * The functions that are the owner's alone, where the server's role must not be enough:
+ * putting back on a switch of ours for connected apps (D275). Everything else is asked as
+ * service_role, and a name that is not here is never asked as the owner.
+ */
+export const OWNERS = Object.freeze(["app_switch_on"]);
+
+function ask(sql, { asOwner = false } = {}) {
+  const role = asOwner ? "" : "set role service_role;\n";
+  const input = `${role}with asked as (${sql}) select coalesce(json_agg(asked), '[]') from asked;`;
   const out = execFileSync("psql", ["-X", "-q", "-At", "-v", "ON_ERROR_STOP=1", "-1", "-f", "-"], {
     input,
     encoding: "utf8",
@@ -97,6 +105,12 @@ export function databaseClient() {
       const [{ many }] = ask(`select proretset as many from pg_proc where oid = ${literal(`public.${fn}`)}::regproc`);
       const rows = ask(SQL.rpc(fn, params)).map((row) => (Object.hasOwn(row, "answer") ? row.answer : row));
       return many ? rows : (rows[0] ?? null);
+    },
+    /** One of OWNERS, asked as the database's owner. It answers with one value. */
+    ownerRpc: async (fn, params) => {
+      if (!OWNERS.includes(fn)) throw new Error(`${fn} is not asked as the database's owner`);
+      const [row] = ask(SQL.rpc(fn, params), { asOwner: true });
+      return row?.answer ?? null;
     },
   };
 }

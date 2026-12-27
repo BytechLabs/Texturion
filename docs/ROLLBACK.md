@@ -46,6 +46,22 @@ bash scripts/amazon/build.sh main set-flag --key kill:ai --company <uuid> --off 
 bash scripts/amazon/build.sh main set-flag --key kill:ai --company <uuid> --clear --apply   # undo
 ```
 
+**Connected apps** (D275) have switches of their own, read on an app's every
+request. One app off for every workspace, or every app at once while people go
+on working in Loonext. Nothing is disconnected, so an app carries on once it is
+back on:
+
+```bash
+bash scripts/amazon/build.sh main app-switch --app <id> --off --note "why" --apply
+bash scripts/amazon/build.sh main app-switch --everything --off --note "why" --apply
+bash scripts/amazon/build.sh main app-switch --app <id> --on --note "why" --apply   # back on
+```
+
+Off is the server's to press too; back on is the database owner's alone, which
+is why it runs beside the database. If a press says busy, another press of the
+same switch was left unfinished: end the server's database sessions and press
+again.
+
 A per-workspace override beats the global switch in **both** directions, which
 is also how a fix ships to the founder's workspace first.
 
