@@ -186,6 +186,7 @@ function ConversationRowView({
           label: attachmentLabel(
             snippet.attachmentKind,
             snippet.attachmentCount,
+            t,
           ).toLowerCase(),
         })
       : "";

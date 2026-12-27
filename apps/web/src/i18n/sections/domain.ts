@@ -27,6 +27,24 @@ import { CLOCK_CHOICE_LABELS } from "@loonext/shared";
 import type { Translated } from "../translated";
 
 export const domainEn = {
+  /* What an attachment is called in a one-line preview. The number is always more than one in the second of each pair. */
+  attachmentImageOne: "Photo",
+  attachmentImageMany: "{count} photos",
+  attachmentAudioOne: "Audio message",
+  attachmentAudioMany: "{count} audio messages",
+  attachmentVideoOne: "Video",
+  attachmentVideoMany: "{count} videos",
+  attachmentContactOne: "Contact card",
+  attachmentContactMany: "{count} contact cards",
+  attachmentCalendarOne: "Calendar invite",
+  attachmentCalendarMany: "{count} calendar invites",
+  attachmentDocumentOne: "PDF",
+  attachmentDocumentMany: "{count} PDFs",
+  attachmentTextOne: "Text file",
+  attachmentTextMany: "{count} text files",
+  attachmentFileOne: "Attachment",
+  attachmentFileMany: "{count} attachments",
+
   voicemailIntakeSource: "From the voicemail",
   /* #228 — whose clock the rules follow (#225), and the numbers a member
      cannot see (#286). Both phones have had all three. */
@@ -379,6 +397,23 @@ export const domainEn = {
 } as const;
 
 export const domainFr: Translated<typeof domainEn> = {
+  attachmentImageOne: "Photo",
+  attachmentImageMany: "{count} photos",
+  attachmentAudioOne: "Message audio",
+  attachmentAudioMany: "{count} messages audio",
+  attachmentVideoOne: "Vidéo",
+  attachmentVideoMany: "{count} vidéos",
+  attachmentContactOne: "Fiche de contact",
+  attachmentContactMany: "{count} fiches de contact",
+  attachmentCalendarOne: "Invitation au calendrier",
+  attachmentCalendarMany: "{count} invitations au calendrier",
+  attachmentDocumentOne: "PDF",
+  attachmentDocumentMany: "{count} PDF",
+  attachmentTextOne: "Fichier texte",
+  attachmentTextMany: "{count} fichiers texte",
+  attachmentFileOne: "Pièce jointe",
+  attachmentFileMany: "{count} pièces jointes",
+
   voicemailIntakeSource: "Tiré du message vocal",
   twoClocksChoiceYours: "Votre heure locale",
   twoClocksChoiceTheirs: "Son heure locale",

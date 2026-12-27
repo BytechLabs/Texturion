@@ -1488,12 +1488,14 @@ let mmsImporterContentTypes: [UTType] = {
 struct StagedMediaChip: View {
     let media: StagedPhoto
 
+    @Environment(\.appLocale) private var appLocale
+
     var body: some View {
         VStack(spacing: 2) {
             Image(systemName: media.kind.symbolName)
                 .font(.scaled(IconSize.standard))
                 .foregroundStyle(BrandColor.muted600)
-            Text(media.name ?? attachmentLabel(kind: media.kind, count: 1))
+            Text(media.name ?? attachmentLabel(kind: media.kind, count: 1, locale: appLocale))
                 .font(.golos(8.5, weight: .semibold))
                 .foregroundStyle(BrandColor.muted600)
                 .lineLimit(1)
