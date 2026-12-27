@@ -1,70 +1,104 @@
-import type { MarketingLocale } from "./footer";
 import type { Translated } from "../translated";
 
+import type { MarketingLocale } from "./footer";
+import type { PageWords } from "./public-page";
+
+/** What the picture on /features/reminders says: a reminder and its answer in the conversation. */
 export const remindersEn = {
   metaTitle: "Appointment reminder texts for booked jobs",
-  metaDescription: "Schedule up to two reminder texts before a booked job and see customer confirmations in your shared Loonext inbox.",
-  home: "Home",
-  title: "Appointment reminders for booked jobs",
-  dateline: "Up to two texts per job",
-  intro: "Send a reminder from your business number before a booked visit. When the customer replies C to confirm, your team can see it in the shared inbox.",
-  example: "Example reminder and reply",
-  sent: "Reminder",
-  message: "Hi Alex, Northside Plumbing is booked for tomorrow at 10 a.m. Reply C to confirm, or let us know if you need a different time.",
-  reply: "Customer reply",
-  confirmed: "Appointment confirmed",
-  steps: "Set up reminders for a visit",
-  ruleTitle: "Set the timing and message",
-  ruleBody: "Choose up to two reminders for your workspace. Start with the day before and two hours before, or choose the times and wording that suit your crew.",
-  jobTitle: "Turn reminders on for the job",
-  jobBody: "Schedule the job, link it to the customer's conversation, and enable reminders on that job. Your team chooses which jobs get texts.",
-  followTitle: "See the reply where the job started",
-  followBody: "A confirmation is recorded in the conversation. If the customer asks to reschedule, reply from the same inbox and update the job time.",
-  faq: "Before the first reminder",
-  consentQuestion: "Who can receive a reminder?",
-  consentAnswer: "Reminders follow your workspace's sending hours and SMS rules. Customers who opted out with STOP will not receive them.",
-  replyQuestion: "What happens if the customer already replied?",
-  replyAnswer: "By default, Loonext holds a queued reminder when a customer replies after it was scheduled. You can review the held text in the conversation.",
-  related: "Keep the job and the reply together",
-  relatedIntro: "Plan visits in Tasks and keep customer replies on the business number.",
-  tasks: "Tasks and schedules",
-  tasksHint: "Assign and schedule the visit.",
-  inbox: "Shared inbox",
-  inboxHint: "See confirmations and reschedule requests.",
-};
+  metaDescription:
+    "Schedule up to two reminder texts before a booked job and see customer confirmations in your shared Loonext inbox.",
+  reminder:
+    "Hi Alex, reminder that Reyes Plumbing is booked for Thursday at 10 AM. Reply C to confirm, or let us know if you need a different time.",
+  confirmed: "They confirmed the appointment",
+} as const;
 
 export const remindersFr: Translated<typeof remindersEn> = {
   metaTitle: "Rappels par texto pour les rendez-vous planifiés",
-  metaDescription: "Planifiez jusqu’à deux textos de rappel avant un rendez-vous et voyez les confirmations dans la boîte partagée de Loonext.",
-  home: "Accueil",
-  title: "Rappels de rendez-vous par texto",
-  dateline: "Jusqu’à deux textos par rendez-vous",
-  intro: "Envoyez un rappel à partir de votre numéro d’entreprise avant une visite planifiée. Quand le client répond C pour confirmer, votre équipe le voit dans la boîte partagée.",
-  example: "Exemple de rappel et de réponse",
-  sent: "Rappel",
-  message: "Bonjour Alex, Plomberie Nord passera demain à 10 h. Répondez C pour confirmer ou dites-nous si vous avez besoin d’une autre heure.",
-  reply: "Réponse du client",
-  confirmed: "Rendez-vous confirmé",
-  steps: "Configurer les rappels pour une visite",
-  ruleTitle: "Choisissez le moment et le message",
-  ruleBody: "Configurez jusqu’à deux rappels pour votre espace de travail. Vous pouvez les envoyer la veille et deux heures avant la visite, ou choisir les délais et le texte qui conviennent à votre équipe.",
-  jobTitle: "Activez les rappels pour le rendez-vous",
-  jobBody: "Planifiez le rendez-vous, associez-le à la conversation du client et activez ses rappels. Votre équipe choisit pour quels rendez-vous envoyer des textos.",
-  followTitle: "Retrouvez la réponse dans la conversation",
-  followBody: "La confirmation est inscrite dans la conversation. Si le client demande de déplacer le rendez-vous, répondez dans la même boîte et modifiez l’heure prévue.",
-  faq: "Avant le premier rappel",
-  consentQuestion: "Qui peut recevoir un rappel?",
-  consentAnswer: "Les rappels respectent les heures d’envoi et les règles de messagerie de votre espace de travail. Les clients qui se sont désabonnés avec STOP ne reçoivent pas de rappel.",
-  replyQuestion: "Que se passe-t-il si le client a déjà répondu?",
-  replyAnswer: "Par défaut, Loonext met un rappel en attente si le client répond après sa planification. Vous pouvez consulter le texto en attente dans la conversation.",
-  related: "Gardez les rendez-vous et les réponses au même endroit",
-  relatedIntro: "Planifiez les visites dans Tâches et gardez les réponses des clients sur votre numéro d’entreprise.",
-  tasks: "Tâches et horaires",
-  tasksHint: "Attribuez et planifiez la visite.",
-  inbox: "Boîte de réception partagée",
-  inboxHint: "Consultez les confirmations et les demandes de report.",
+  metaDescription:
+    "Planifiez jusqu’à deux textos de rappel avant un rendez-vous et voyez les confirmations dans la boîte partagée de Loonext.",
+  reminder:
+    "Bonjour Alex, rappel : Reyes Plumbing est prévu chez vous jeudi à 10 h. Répondez C pour confirmer, ou dites-nous si un autre moment vous convient mieux.",
+  confirmed: "Le client a confirmé le rendez-vous",
 };
 
-export function remindersCopy(locale: MarketingLocale) {
-  return locale === "fr-CA" ? remindersFr : remindersEn;
+export const REMINDERS_WORDS: Record<MarketingLocale, PageWords> = {
+  en: {
+    title: "Text customers before every visit.",
+    line: "Loonext sends the reminder from your business number. The customer replies C to confirm, and the whole crew sees it.",
+    shows:
+      "A reminder text about Thursday at 10 AM, the customer's reply C, and a line saying the appointment is confirmed",
+    parts: [],
+    points: [
+      {
+        title: "You pick when",
+        body: "Up to two reminders for each visit, from two days to an hour before, in your own words.",
+      },
+      {
+        title: "You choose which jobs",
+        body: "Reminders are on for a job that came from a customer's text or call. One switch on the task turns them off.",
+      },
+      {
+        title: "Customers hear about changes",
+        body: "Move a visit, and a customer who knew the old time gets a text with the new one.",
+      },
+      {
+        title: "Never at night",
+        body: "A reminder that would land at night goes out earlier, by the customer's own clock.",
+      },
+    ],
+    questions: [
+      {
+        q: "What if the customer needs another day?",
+        a: "They write back like to any text, and your crew answers from the inbox. The next reminder waits until you send it.",
+      },
+      {
+        q: "Do reminders go out by themselves?",
+        a: "Yes, once you turn them on. Anyone who texted STOP gets none.",
+      },
+    ],
+  },
+  "fr-CA": {
+    title: "Un texto au client avant chaque visite.",
+    line: "Loonext envoie le rappel depuis votre numéro d'entreprise. Le client répond C pour confirmer, et toute l'équipe le voit.",
+    shows:
+      "Un rappel par texto pour jeudi à 10 h, la réponse C du client et une ligne qui dit que le rendez-vous est confirmé",
+    parts: [],
+    points: [
+      {
+        title: "Vous choisissez quand",
+        body: "Jusqu'à deux rappels par visite, de deux jours à une heure avant, dans vos mots.",
+      },
+      {
+        title: "Vous choisissez pour quels travaux",
+        body: "Les rappels sont activés pour un travail qui vient d'un texto ou d'un appel du client. Un bouton sur la tâche les désactive.",
+      },
+      {
+        title: "Les clients savent quand ça change",
+        body: "Déplacez une visite, et le client qui connaissait l'ancienne heure reçoit la nouvelle par texto.",
+      },
+      {
+        title: "Jamais la nuit",
+        body: "Un rappel qui tomberait la nuit part plus tôt, à l'heure du client.",
+      },
+    ],
+    questions: [
+      {
+        q: "Et si le client veut un autre jour ?",
+        a: "Il répond comme à n'importe quel texto, et votre équipe lui écrit depuis la boîte de réception. Le prochain rappel attend que vous l'envoyiez.",
+      },
+      {
+        q: "Est-ce que les rappels partent tout seuls ?",
+        a: "Oui, une fois que vous les avez activés. Une personne qui a répondu STOP n'en reçoit aucun.",
+      },
+    ],
+  },
+};
+
+const REMINDERS_COPY = { en: remindersEn, "fr-CA": remindersFr } as const;
+
+export type RemindersCopy = typeof remindersEn | typeof remindersFr;
+
+export function remindersCopy(locale: MarketingLocale = "en"): RemindersCopy {
+  return REMINDERS_COPY[locale] ?? remindersEn;
 }

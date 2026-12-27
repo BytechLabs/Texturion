@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { ConsentVisual } from "@/components/marketing/features/consent-visual";
 
-import { consentVisualEn, consentVisualFr } from "./consent-visual";
+import { consentVisualCopy, consentVisualEn, consentVisualFr } from "./consent-visual";
 
 /**
  * D138 — the consent illustration, in both languages.
@@ -21,13 +21,13 @@ describe("the consent records", () => {
   it("read as they always did in English", () => {
     render(<ConsentVisual />);
     expect(screen.getByText(consentVisualEn.firstRecordLine)).toBeInstanceOf(Element);
-    expect(screen.getByText(consentVisualEn.secondRecordDetail)).toBeInstanceOf(Element);
+    expect(screen.getByText(consentVisualEn.secondRecordLine)).toBeInstanceOf(Element);
   });
 
   it("read in French when the route is French", () => {
     render(<ConsentVisual locale="fr-CA" />);
     expect(screen.getByText(consentVisualFr.firstRecordLine)).toBeInstanceOf(Element);
-    expect(screen.getByText(consentVisualFr.secondRecordDetail)).toBeInstanceOf(Element);
+    expect(screen.getByText(consentVisualFr.secondRecordLine)).toBeInstanceOf(Element);
   });
 
   it("writes the dates the way French Canadian writes them", () => {
@@ -43,14 +43,14 @@ describe("the consent records", () => {
   });
 
   it("leaves the names and the numbers alone in both", () => {
-    // Karen, Priya and the Nguyen family are example people, and Quebec has
-    // all three of those names in it. The numbers are 555 reservations in real
+    // Karen, Priya and the Nguyens are example people, and Quebec has all three
+    // of those names in it. The numbers are 555 reservations in real
     // Canadian area codes, which is the whole point of them.
     for (const locale of ["en", "fr-CA"] as const) {
       cleanup();
       render(<ConsentVisual locale={locale} />);
       expect(screen.getByText("Karen M")).toBeInstanceOf(Element);
-      expect(screen.getByText("Nguyen family")).toBeInstanceOf(Element);
+      expect(screen.getByText(consentVisualCopy(locale).secondName)).toBeInstanceOf(Element);
       expect(screen.getByText("(416) 555-0187")).toBeInstanceOf(Element);
     }
   });

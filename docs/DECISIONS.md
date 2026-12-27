@@ -11784,6 +11784,16 @@ Texts, calls, notes, statuses, money, quotes, tasks and history were all in one 
 - **A task's page follows the same rule.** The crew's notes stand on their own, oldest first and before the text it came from and the photos, because a gate code is what somebody at the gate opens it for. From six, the older ones fold. What happened is one closed line at the end, newest first, and it says how each thing stands, not every turn it took. "Done" is the circle beside the name, not a second time in the menu. What is out of the ordinary stands first, right under its name: "Urgent", with the sign it has over a conversation, and "Blocked by" with the task it waits on, until that is done. An urgent task says so in the customer's list too, unless it waits for another: then it names that one, since nobody can start it yet. A visit the customer said yes to says "Confirmed", and somebody who follows a task that isn't theirs, or muted one that is, sees that under its name. Its customer is taken off from the menu, with Undo, never from a cross beside the button that opens their conversation. A file opens when it is pressed, and pressing and holding saves or deletes it.
 - A customer who opted out has no "Report this": there is nothing wrong to report.
 
+## D258 - feature, trade and country pages are one short shape (amends COPY-V2, D254)
+
+- **These pages share one shape**: a title, one line, one button with the price, a picture of the product, at most two things worth a picture, a few worth a sentence, and questions. `PageWords` holds what a page may say, in both languages.
+- **Each place has a most.** `public-pages.test.tsx` counts the words.
+- **The shape itself says the price, how soon texting starts and the guarantee**, once, for the reader's country. A page never does.
+- A page says what somebody gets, in the words of their trade. What isn't in the product isn't on the page.
+- Gone from these pages: labels above titles, numbered steps, boxes with a coloured edge, text in typewriter letters, notes inside pictures and the card with both plans.
+- A Canadian sees an area code in the pictures, not whole numbers to pick from, the same as when signing up.
+
+
 ## D263 - an Android update installs itself once somebody leaves the app (amends D71)
 
 - **Nobody is asked to restart.** A new version downloads through Google Play while people work, and is installed ten minutes after they left the app. The camera, a file picker and the payment page leave it too, which is why it waits. It never installs during a call.
