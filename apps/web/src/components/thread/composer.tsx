@@ -147,9 +147,9 @@ const MAX_MENTIONS_PER_NOTE = 10;
  * field name. That is right for the wire and wrong on screen: the author reads
  * "mention_user_ids" and cannot tell which teammate to remove.
  */
-export function mentionAwareMessage(message: string, t: Translate): string {
-  if (!message.startsWith("mention_user_ids")) return message;
-  return message.includes("access to this conversation")
+export function mentionAwareMessage({ message, serverMessage = message }: ApiError, t: Translate): string {
+  if (!serverMessage.startsWith("mention_user_ids")) return message;
+  return serverMessage.includes("access to this conversation")
     ? t("thread.mentionNoAccess")
     : t("thread.mentionCap", { count: MAX_MENTIONS_PER_NOTE });
 }
@@ -1125,7 +1125,7 @@ export function Composer({
         setWorkPhase(draftPhase);
         toast.error(
           error instanceof ApiError
-            ? mentionAwareMessage(error.message, t)
+            ? mentionAwareMessage(error, t)
             : t("thread.noteSaveFailed"),
         );
         return;
