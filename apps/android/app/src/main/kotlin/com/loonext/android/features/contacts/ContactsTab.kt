@@ -554,7 +554,7 @@ private fun ContactListScreen(
         snackbar.showSnackbar(
             when {
                 cause == null -> AppStrings.translate(locale, "contactsTasks.contactsExported")
-                cause is ApiException -> cause.message
+                cause is ApiException -> cause.userMessage(locale)
                 else -> AppStrings.translate(locale, "contactsTasks.exportFailed")
             },
         )
