@@ -301,6 +301,8 @@ describe("route inventory (SPEC §7: every built sub-app mounted under /v1)", ()
     ["POST", "/v1/billing/portal"],
     ["POST", "/v1/billing/change-plan"],
     ["GET", "/v1/usage"],
+    // Lou (D267)
+    ["POST", "/v1/lou/answers"],
     // calendar: member-owned management + public OAuth/provider callbacks
     ["GET", "/v1/calendar/connections"],
     ["POST", "/v1/calendar/connections/:provider/authorize"],

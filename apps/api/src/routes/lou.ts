@@ -1,0 +1,118 @@
+/**
+ * POST /v1/lou/answers: one question for Lou, and its answer (D267).
+ *
+ *   { said: [{ role: "user" | "assistant", content }] }
+ *   200 { outcome, answer, parts, looked_at }
+ *
+ * `said` is the conversation so far with the question last. Nothing else is
+ * taken from the request: who is asking, their role, the workspace, its plan,
+ * its name, its time zone and its language are read from the sign-in and the
+ * database. A body that named any of them would be naming whose records to read.
+ *
+ * Off for every workspace until one is switched on (`rollout:lou`), and off with
+ * the AI switch. A workspace that is off is answered as a server where Lou was
+ * never set up.
+ *
+ * A screen shows `parts`, each as what it is, as text only: a record's words
+ * are never a link, a picture or markup. `outcome` says when there is nothing
+ * to show and why, and the screen has its own words for each.
+ */
+import { resolveLocale } from "@loonext/shared";
+import { Hono } from "hono";
+import { z } from "zod";
+
+import { louBegin, louEnd } from "../ai/lou-asking";
+import { LOU_SAID_CHARS, LOU_SAID_TURNS, louAnswer } from "../ai/lou-answer";
+import type { LouAnswer, LouAnswerOutcome, LouAsker } from "../ai/lou-answer";
+import { requireCapability } from "../auth/company";
+import { hasLiveSubscription, PLAN_IDS, SUBSCRIPTION_STATUSES } from "../billing/plans";
+import type { LocalSubscriptionStatus, PlanId } from "../billing/plans";
+import type { AppEnv } from "../context";
+import { getDb } from "../db";
+import { getEnv } from "../env";
+import { isFlagOn, isKilled } from "../flags/evaluate";
+import { parseJsonBody, unwrap } from "./core/http";
+
+/** The most turns a request may send. Lou reads the last {@link LOU_SAID_TURNS} of them. */
+export const LOU_SAID_SENT = LOU_SAID_TURNS * 2;
+
+const bodySchema = z.strictObject({
+  said: z
+    .array(z.strictObject({ role: z.enum(["user", "assistant"]), content: z.string().max(LOU_SAID_CHARS) }))
+    .min(1)
+    .max(LOU_SAID_SENT),
+});
+
+/** How a question ended, for the screen. `busy` is the route's own: the question was not let in. */
+export type LouShownOutcome = LouAnswerOutcome | "busy";
+
+/** What a screen is given. What the answer cost and which tools ran stay on the server. */
+function shownTo(answer: Pick<LouAnswer, "answer" | "parts" | "lookedAt"> & { readonly outcome: LouShownOutcome }) {
+  return { outcome: answer.outcome, answer: answer.answer, parts: answer.parts, looked_at: answer.lookedAt };
+}
+
+const nothing = (outcome: LouShownOutcome) => shownTo({ outcome, answer: null, parts: [], lookedAt: [] });
+
+const NOT_SET_UP = nothing("not_set_up");
+/** Lou is still answering this person's, or this workspace's, earlier questions. */
+const BUSY = nothing("busy");
+const STEPPED_BACK = nothing("stepped_back");
+
+interface CompanyRow {
+  name: string | null;
+  plan: string | null;
+  subscription_status: string | null;
+  timezone: string | null;
+  locale: string | null;
+}
+
+/** The plan, while the workspace has a live subscription. */
+function livePlan(company: CompanyRow | undefined): PlanId | null {
+  const status = company?.subscription_status;
+  const live =
+    typeof status === "string" &&
+    (SUBSCRIPTION_STATUSES as readonly string[]).includes(status) &&
+    hasLiveSubscription(status as LocalSubscriptionStatus);
+  const plan = company?.plan;
+  return live && typeof plan === "string" && (PLAN_IDS as readonly string[]).includes(plan) ? (plan as PlanId) : null;
+}
+
+export const louRoutes = new Hono<AppEnv>();
+
+louRoutes.post("/lou/answers", requireCapability("conversations.read"), async (c) => {
+  const env = getEnv(c.env);
+  const companyId = c.get("companyId");
+  const userId = c.get("userId");
+  const { said } = await parseJsonBody(c, bodySchema);
+  const db = getDb(env);
+
+  if ((await isKilled(env, "kill:ai", companyId, db)) || !(await isFlagOn(env, "rollout:lou", companyId, db))) {
+    return c.json(NOT_SET_UP);
+  }
+
+  const [companies, profiles] = await Promise.all([
+    db.from("companies").select("name,plan,subscription_status,timezone,locale").eq("id", companyId).limit(1),
+    db.from("profiles").select("display_name,locale").eq("user_id", userId).limit(1),
+  ]);
+  const [company] = unwrap<CompanyRow[]>(companies, "company lookup for Lou");
+  const [profile] = unwrap<{ display_name: string | null; locale: string | null }[]>(profiles, "profile lookup for Lou");
+  const who: LouAsker = {
+    companyId,
+    userId,
+    role: c.get("role"),
+    plan: livePlan(company),
+    ...(profile?.display_name ? { name: profile.display_name } : {}),
+    ...(company?.name ? { workspace: company.name } : {}),
+    ...(company?.timezone ? { timezone: company.timezone } : {}),
+    locale: resolveLocale(profile?.locale, company?.locale).startsWith("fr") ? "fr" : "en",
+  };
+
+  // A person has a few questions running at most. One that cannot be counted is not run.
+  const room = await louBegin(db, companyId, userId);
+  if (!room.allowed) return c.json(room.why === "busy" ? BUSY : STEPPED_BACK);
+  try {
+    return c.json(shownTo(await louAnswer(env, db, who, said)));
+  } finally {
+    await louEnd(db, room.id);
+  }
+});
