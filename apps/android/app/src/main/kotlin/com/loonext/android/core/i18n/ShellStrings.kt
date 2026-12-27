@@ -542,7 +542,7 @@ object ShellStrings : AppStrings.Section {
         "shell.transcriptCopied" to "Transcription copiée.",
         "shell.callActionCallBack" to "Rappeler",
         "shell.callActionContact" to "Contact",
-        "shell.callActionAddContact" to "Ajouter le contact",
+        "shell.callActionAddContact" to "Ajouter le client",
         "shell.callActionTask" to "Créer une tâche",
         "shell.callActionDetails" to "Détails",
         "shell.callActionCallBackFor" to "Rappeler {name}",

@@ -47,7 +47,7 @@ internal val SETTINGS_INDEX: List<SettingsIndexEntry> = listOf(
         listOf("Langue des textos automatiques", "langue", "français", "anglais", "traduire", "english")),
     SettingsIndexEntry("workspace", "contact-fields", null,
         listOf("Contact fields", "custom fields", "extra fields", "customer fields", "properties"),
-        listOf("Champs de contact", "champs personnalisés", "champs", "propriétés")),
+        listOf("Champs des clients", "champs personnalisés", "champs", "propriétés")),
     SettingsIndexEntry("workspace", "export-data", null,
         listOf("Export your data", "download data", "backup", "csv", "export"),
         listOf("Exporter vos données", "télécharger", "sauvegarde", "csv", "exportation")),

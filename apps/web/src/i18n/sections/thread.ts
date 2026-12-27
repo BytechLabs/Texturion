@@ -1316,7 +1316,7 @@ export const threadFr: Translated<typeof threadEn> = {
   // --- The thread screen ----------------------------------------------------
   conversationNotFound: "Cette conversation n'existe pas ou a été supprimée.",
   conversationInfoForAria: "Détails de la conversation avec {name}",
-  resizePanelAria: "Redimensionner le panneau du contact",
+  resizePanelAria: "Redimensionner le panneau du client",
   panelWidthAria: "{pixels} pixels",
 
   // --- What was said, and the work behind it (D245) -------------------------

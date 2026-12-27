@@ -520,7 +520,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.searchScopeContacts" to "Clients",
         "inbox.searchPlaceholder" to "Chercher un nom, un numéro ou une adresse",
         "inbox.clearSearchAria" to "Effacer la recherche",
-        "inbox.searchIdle" to "Recherchez vos textos, vos tâches et vos contacts.",
+        "inbox.searchIdle" to "Recherchez vos textos, vos tâches et vos clients.",
         "inbox.searchNoMatches" to "Aucun résultat pour « {query} ».",
         "inbox.searchHeadingConversations" to "Textos",
         "inbox.searchNotePrefix" to "Note, ",
@@ -534,7 +534,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.searchHeadingVoicemails" to "Messages vocaux",
         "inbox.voicemailFallback" to "Message vocal",
         "inbox.searchHeadingTemplates" to "Réponses enregistrées",
-        "inbox.contactFallback" to "ce contact",
+        "inbox.contactFallback" to "ce client",
 
         // --- The selection bar ------------------------------------------------------
         "inbox.bulkClearSelectionAria" to "Effacer la sélection",

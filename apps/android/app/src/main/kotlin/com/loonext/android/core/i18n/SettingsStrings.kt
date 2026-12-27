@@ -138,7 +138,7 @@ private val CONTACT_FIELDS_EN = mapOf(
 )
 
 private val CONTACT_FIELDS_FR = mapOf(
-    "settings.contactFieldsHeading" to "Vos propres champs de contact",
+    "settings.contactFieldsHeading" to "Vos propres champs pour les clients",
     "settings.contactFieldsIntro" to
         "Des détails de plus à garder pour chaque client, comme un code de " +
         "portail ou un modèle de chaudière.",

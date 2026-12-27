@@ -215,7 +215,7 @@ private let settingsContactFieldsEn: [String: String] = [
 ]
 
 private let settingsContactFieldsFr: [String: String] = [
-    "settings.contactFieldsHeading": "Vos propres champs de contact",
+    "settings.contactFieldsHeading": "Vos propres champs pour les clients",
     "settings.contactFieldsIntro":
         "Des détails de plus à garder pour chaque client, comme un code de "
         + "portail ou un modèle de chaudière.",

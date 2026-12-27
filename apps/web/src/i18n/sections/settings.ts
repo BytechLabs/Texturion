@@ -586,7 +586,7 @@ export const settingsFr: Translated<typeof settingsEn> = {
   handoverPromptAsked: "Vous avez demandé à reprendre cet espace de travail.",
   handoverPromptBackup: "Vous êtes le propriétaire de relève.",
   handoverWithdraw: "Retirer ma demande",
-  contactFieldsHeading: "Vos propres champs de contact",
+  contactFieldsHeading: "Vos propres champs pour les clients",
   contactFieldsIntro:
     "Des détails de plus à garder pour chaque client, comme un code de " +
     "portail ou un modèle de chaudière.",
@@ -711,7 +711,7 @@ export const settingsFr: Translated<typeof settingsEn> = {
   cancelConsequence:
     "Votre forfait se poursuit jusqu'à la fin de la période de facturation. Nous gardons votre numéro {days} jours après la fin du forfait, puis il est libéré définitivement.",
   cancelQuestion: "Dites-nous pourquoi (facultatif)",
-  cancelExportAction: "Exporter les contacts",
+  cancelExportAction: "Exporter les clients",
   cancelAction: "Continuer vers la résiliation",
   cancelAdminConsequence:
     "Seul le propriétaire peut résilier. Le forfait se poursuit alors jusqu'à la fin de la période de facturation, et nous gardons le numéro {days} jours après la fin du forfait.",
