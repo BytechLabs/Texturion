@@ -272,9 +272,14 @@ struct ContactMutations: Sendable {
         )
     }
 
-    /// Raw UTF-8-BOM CSV of what the search and the tag leave on the list (≤50k rows).
-    func exportCsv(companyId: String, q: String? = nil, tagId: String? = nil) async throws -> String {
-        try await export(companyId: companyId, query: ["q": q, "tag_id": tagId])
+    /// Raw UTF-8-BOM CSV of what the search, the tag and the field leave on the list (≤50k rows).
+    func exportCsv(
+        companyId: String, q: String? = nil, tagId: String? = nil, field: ContactFieldFilter? = nil
+    ) async throws -> String {
+        try await export(
+            companyId: companyId,
+            query: ["q": q, "tag_id": tagId, "field": field?.key, "value": field?.value]
+        )
     }
 
     /// The same file with only the contacts in `ids`.

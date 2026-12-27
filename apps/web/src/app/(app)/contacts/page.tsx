@@ -27,7 +27,7 @@ export default function ContactsPage() {
   const [selection, setSelection] = useState<ContactSelection>(null);
   const [canPick, setCanPick] = useState(false);
   const [picking, setPicking] = useState(false);
-  const { query, tagId } = contactsViewFromSearch(useSearchParams());
+  const { query, tagId, field } = contactsViewFromSearch(useSearchParams());
 
   const importButton = canImport && (
     <Button variant="outline" onClick={() => setImporting(true)}>
@@ -48,6 +48,7 @@ export default function ContactsPage() {
             canExport={canExport}
             query={query}
             tagId={tagId}
+            field={field}
           />
         }
         primary={<NewContactAction />}

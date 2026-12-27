@@ -11,13 +11,14 @@ import { ContactsActions, NewContactAction } from "./contacts-actions";
 afterEach(cleanup);
 
 const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
+const exportContacts = vi.hoisted(() => vi.fn());
 
 vi.mock("next/navigation", () => ({
   useRouter: () => router,
   useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 vi.mock("@/lib/api/contacts-export-hook", () => ({
-  useExportContacts: () => ({ mutate: vi.fn(), isPending: false }),
+  useExportContacts: () => ({ mutate: exportContacts, isPending: false }),
 }));
 vi.mock("./new-contact-dialog", () => ({
   NewContactDialog: ({
@@ -71,6 +72,16 @@ describe(ContactsActions, () => {
     ]);
     fireEvent.click(screen.getByRole("menuitem", { name: "Import contacts" }));
     expect(onImport).toHaveBeenCalledOnce();
+  });
+
+  it("exports the list as it is narrowed", () => {
+    const narrowed = { query: "smith", tagId: "t-1", field: { key: "system", value: "Oil" } };
+    openMenu({ onSelect, canExport: true, ...narrowed });
+    fireEvent.click(screen.getByRole("menuitem", { name: "Export" }));
+    expect(exportContacts).toHaveBeenCalledWith(
+      { q: "smith", tagId: "t-1", field: { key: "system", value: "Oil" } },
+      expect.anything(),
+    );
   });
 
   it("is just the one button for somebody who can only select", () => {

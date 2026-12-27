@@ -49,6 +49,16 @@ final class ContactSelectionTests: XCTestCase {
         XCTAssertEqual(file, "name,phone\r\nDana,+14155550101\r\nDana,+14155550101")
     }
 
+    func testAnExportKeepsTheCustomFieldOfTheList() async throws {
+        for asked in ["q=smith", "tag_id=tag_1", "field=system", "value=Oil"] {
+            let server = AnsweringServer(["GET /v1/contacts/export?*\(asked)": "name,phone"])
+            let file = try await mutations(server).exportCsv(
+                companyId: "c1", q: "smith", tagId: "tag_1", field: ContactFieldFilter(key: "system", value: "Oil")
+            )
+            XCTAssertEqual(file, "name,phone", asked)
+        }
+    }
+
     func testTheSelectionBarInBothThemes() async throws {
         let tag = try JSONDecoder().decode(Tag.self, from: Data(#"{"id":"tag_1","name":"VIP","color":null}"#.utf8))
         let picked = [try contact("1", "Dana Whitcomb"), try contact("2", "Priya Nair")]
