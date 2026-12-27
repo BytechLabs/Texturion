@@ -363,10 +363,10 @@ class ConversationScreenTest {
         assertTrue(server.sent.toString(), "POST /v1/quotes/q1/accept {\"option\":2}" in server.sent)
     }
 
-    @Test fun `several prices are said on the line, and on its button`() {
+    @Test fun `several prices are said once, on the line`() {
         show(Given(firstTexts, happened, quotes = listOf(severalPrices("draft"))))
         waitFor("Quote for $480 to $3,950, not")
-        waitFor("Send for $480 to $3,950")
+        waitFor("Send quote")
         shoot("thread-several-prices")
     }
 

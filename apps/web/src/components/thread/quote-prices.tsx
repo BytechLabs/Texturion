@@ -16,6 +16,7 @@ import type { Locale, QuoteOption } from "@loonext/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/i18n/provider";
 import type { Translate } from "@/i18n/translate";
 import type { Quote } from "@/lib/api/quotes";
@@ -30,24 +31,28 @@ export interface TypedPrice {
 
 export const ONE_PRICE: readonly TypedPrice[] = [{ id: 0, name: "", amount: "" }];
 
-type Priced = Pick<Quote, "amount_cents" | "currency" | "options">;
+type Priced = Pick<Quote, "amount_cents" | "currency" | "options" | "chosen_option">;
+
+/** The prices they can still pick from. Once one is picked, the quote is that one. */
+const onOffer = (quote: Pick<Quote, "options" | "chosen_option">) =>
+  quote.chosen_option === undefined || quote.chosen_option === null ? quote.options : null;
 
 /** "$450", or "$450 to $2,100" while they can still pick. */
 export function quotePrice(quote: Priced, t: Translate): string {
   const currency = billingCurrencyOf(quote.currency);
   // An amount stays in one piece where the line has to wrap.
   const money = (cents: number) => formatMoney(cents, currency, currency, t.locale).replaceAll(" ", "\u00A0");
-  const high = quote.options ? highestQuotePrice(quote.options) : quote.amount_cents;
+  const options = onOffer(quote);
+  const high = options ? highestQuotePrice(options) : quote.amount_cents;
   return high > quote.amount_cents
     ? t("quotes.priceRange", { low: money(quote.amount_cents), high: money(high) })
     : money(quote.amount_cents);
 }
 
-export function pricesOf(quote: Pick<Quote, "amount_cents" | "options">): TypedPrice[] {
+export function pricesOf(quote: Pick<Quote, "amount_cents" | "options" | "chosen_option">): TypedPrice[] {
   const typed = (cents: number) => (cents / 100).toFixed(cents % 100 === 0 ? 0 : 2);
-  return quote.options
-    ? quote.options.map((option, id) => ({ id, name: option.name, amount: typed(option.amount_cents) }))
-    : [{ id: 0, name: "", amount: typed(quote.amount_cents) }];
+  return onOffer(quote)?.map((option, id) => ({ id, name: option.name, amount: typed(option.amount_cents) }))
+    ?? [{ id: 0, name: "", amount: typed(quote.amount_cents) }];
 }
 
 export interface ReadPrices {
@@ -88,7 +93,7 @@ export function QuotePrices({ id, labelClassName, prices, onChange, amountRef, c
   const count = useRef(prices.length);
   useEffect(() => {
     // The first price is the one with an amount and no name yet.
-    if (count.current === 1 && prices.length === 2) list.current?.querySelector("input")?.focus();
+    if (count.current === 1 && prices.length === 2) list.current?.querySelector("textarea")?.focus();
     count.current = prices.length;
   }, [prices.length]);
 
@@ -99,7 +104,7 @@ export function QuotePrices({ id, labelClassName, prices, onChange, amountRef, c
     <div>
       {several ? (
         <div ref={list} className="space-y-1.5">
-          <div className={cn("grid grid-cols-[1fr_6.5rem_2rem] items-end gap-2 text-sm font-medium", labelClassName)}>
+          <div className={cn("grid grid-cols-[1fr_5.5rem_2rem] sm:grid-cols-[1fr_6.5rem_2rem] items-end gap-2 text-sm font-medium", labelClassName)}>
             <span aria-hidden>{t("quotes.priceName")}</span>
             <span aria-hidden>{t("quotes.amountLabel")}</span>
             {close}
@@ -107,13 +112,16 @@ export function QuotePrices({ id, labelClassName, prices, onChange, amountRef, c
           {prices.map((price, index) => {
             const number = String(index + 1);
             return (
-              <div key={price.id} className="grid grid-cols-[1fr_6.5rem_2rem] items-center gap-2">
-                <Input
+              <div key={price.id} className="grid grid-cols-[1fr_5.5rem_2rem] sm:grid-cols-[1fr_6.5rem_2rem] items-center gap-2">
+                {/* A long name wraps, so it can be read whole before it is sent. */}
+                <Textarea
+                  rows={1}
+                  className="min-h-9 resize-none py-1.5"
                   aria-label={t("quotes.priceNameOf", { number })}
                   autoComplete="off"
                   maxLength={QUOTE_OPTION_NAME_MAX}
                   value={price.name}
-                  onChange={(event) => change(index, { name: event.target.value })}
+                  onChange={(event) => change(index, { name: event.target.value.replaceAll("\n", " ") })}
                 />
                 <Input
                   aria-label={t("quotes.priceAmountOf", { number })}

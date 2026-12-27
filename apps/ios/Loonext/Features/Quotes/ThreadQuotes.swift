@@ -555,7 +555,10 @@ func quoteLine(
         next.append(action("again", t("thread.sendAgain"), .sendAgain(messageId: failed.message_id)))
     }
     // A text that never arrived is sent again, or can't be. Nothing else about it can go out.
-    if allowed("send"), failed == nil { next.append(action("send", t("quotes.sendFor", ["amount": money]), .send)) }
+    if allowed("send"), failed == nil {
+        // Several prices are too long to say again beside the title.
+        next.append(action("send", quote.options == nil ? t("quotes.sendFor", ["amount": money]) : t("quotes.sendQuote"), .send))
+    }
     if let remind, nextReminder == nil { next.append(remind) }
     if isAccepted, canAct, asksForPayment {
         next.append(action("ask", t(canCharge ? "quotes.askForPayment" : "payments.recordAction"), .askForPayment))

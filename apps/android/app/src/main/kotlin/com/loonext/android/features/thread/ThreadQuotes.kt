@@ -517,7 +517,10 @@ internal fun quoteLine(
         toBook?.let { task -> add(LineAction(t("quotes.bookWork")) { onBook(task.id) }) }
         if (canAct && failed?.send_again == true) add(LineAction(t("thread.sendAgain")) { onSendAgain(failed.message_id) })
         // A text that never arrived is sent again, or can't be. Nothing else about it can go out.
-        if (allowed("send") && failed == null) add(LineAction(t("quotes.sendFor", "amount" to money), onSelect = onSend))
+        if (allowed("send") && failed == null) {
+            // Several prices are too long to say again beside the title.
+            add(LineAction(if (quote.options == null) t("quotes.sendFor", "amount" to money) else t("quotes.sendQuote"), onSelect = onSend))
+        }
         if (remind != null && nextReminder == null) add(remind)
         if (status == QuoteStatus.ACCEPTED && canAct && onAskForPayment != null) {
             add(LineAction(t(if (canCharge) "quotes.askForPayment" else "payments.recordAction"), onSelect = onAskForPayment))

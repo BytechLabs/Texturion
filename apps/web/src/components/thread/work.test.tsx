@@ -395,6 +395,12 @@ it("D282: asks which price they said yes to when there were several", async () =
   expect(apiFetch).toHaveBeenCalledWith("/v1/quotes/q1/accept", expect.objectContaining({ body: { option: 1 } }));
 });
 
+it("D282: is the price they picked once they said yes", async () => {
+  const options = [{ name: "One coat", amount_cents: 180_000 }, { name: "Two coats", amount_cents: 240_000 }];
+  const { panel } = await show({ quotes: [quote({ options, chosen_option: 0 })] });
+  await expect(panel.findByText("Said yes to $1,800")).resolves.toBeInstanceOf(Element);
+});
+
 it("D282: a no is to all of the prices", async () => {
   const options = [{ name: "One coat", amount_cents: 180_000 }, { name: "Two coats", amount_cents: 240_000 }];
   const { panel } = await show({ quotes: [quote({

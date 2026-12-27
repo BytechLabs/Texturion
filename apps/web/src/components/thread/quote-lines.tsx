@@ -276,7 +276,7 @@ export function useQuoteLines({
     if (toBook) step("book", t("quotes.bookWork"), () => setBookingTask(toBook));
     if (failed?.send_again && canSend) step("again", t("thread.sendAgain"), () => retry.mutate(failed.message_id));
     // A text that never arrived is sent again, or can't be. Nothing else about it can go out.
-    if (allows("send") && !failed) step("send", t("quotes.sendFor", { amount: price }), () => textCustomer(send, quote.id));
+    if (allows("send") && !failed) step("send", quote.options ? t("quotes.sendQuote") : t("quotes.sendFor", { amount: price }), () => textCustomer(send, quote.id));
     if (allows("remind") && !failed && !reminder) step("remind", t("quotes.remind"), () => textCustomer(remind, quote.id));
     if (status === "accepted" && canSend && account.data) {
       step(
