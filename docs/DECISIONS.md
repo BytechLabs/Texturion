@@ -11949,7 +11949,7 @@ A contact's page was a form: every field open, two rows of tabs, and four places
 - **Unread has one sign**, the bold name with a dot by the time.
 - A row stays shaded while its menu is open, so it is clear which one the menu is for.
 
-## D274 - a quote reminds the customer by itself (amends D223)
+## D290 - a quote reminds the customer by itself (amends D223)
 
 Quotes are won by whoever follows up, and following up meant opening For you every day and pressing the same button for each one. A crew on a roof doesn't.
 
@@ -11961,3 +11961,17 @@ Quotes are won by whoever follows up, and following up meant opening For you eve
 - **Where a quote or a payment stands has a line of its own**: "Opened, no answer, reminder Wed", and the work under it. In one sentence it read as if the work was on Wednesday. The conversation says the same words under "Quote for $1,850", so nobody chases a customer who is about to hear from us.
 - The conversation says that the text went by itself: "Sent automatically: Quote reminder".
 - It counts as a text like any other, and the same rules decide whether it may go.
+
+## D274 - everything runs on Amazon and Cloudflare, and Supabase goes (amends D266)
+
+One vendor held the database, sign-in, files and live updates, with one ceiling of 500 live connections for all businesses together. They now go to four places we choose one by one.
+
+- **The database is Postgres at Amazon**, in us-east-2, reached only through Cloudflare Hyperdrive. Hyperdrive caches nothing, because somebody who lost access must not get an answer from before. A deploy checks that when its token may read Hyperdrive, and says so when it may not. Amazon keeps 14 days, to any minute, so a disaster costs about 5 minutes of data and not up to a day (amends D74).
+- **Files are in Cloudflare R2.** Sending one out costs nothing there, and photos and voicemails are opened far more often than they are stored. Every file still goes out through our own server with a link that ends.
+- **Live updates go through one room for each business**, a Durable Object named by the business's id. It keeps nothing and sleeps between messages. Devices never reach it: our server holds their connection, asks the database what they may hear, and asks again when their access changes. An update is written with the change it is about, so it is sent if and only if the change was saved.
+- **Sign-in is ours**, at the address the apps already use, with the same calls. We looked at Cognito: it can't ask for a passkey after a password, which D125 needs. The server's own database role for sign-in can run the sign-in functions and nothing else.
+- **A new account is confirmed with the code from the email**, never by opening a link, because mail programs open links by themselves.
+- **The apps don't know any of this.** They talk to api.loonext.com, so the next move needs no app update. An installed version from before has to be updated once.
+- **Both Amazon projects have a spend limit** (D266), email and the database apart, so that a flood of email can't pause the database.
+- **One setting switches everybody at once.** While `SUPABASE_URL` is Supabase's address, the server works as before and passes the new addresses on. When it is our own, everything is answered here. Nothing is written in two places, so no two copies can disagree.
+- Supabase's copy is deleted once the new places have proved themselves. Until then the vendor list says that it exists.

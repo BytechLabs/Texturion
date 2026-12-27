@@ -80,7 +80,7 @@ export const quotesEn = {
   /* D223 — the customer gets a text, so the button says so. */
   remind: "Send a reminder",
   reminded: "Reminded",
-  /* D274 — the ones that go out by themselves. */
+  /* D290 — the ones that go out by themselves. */
   remindChoice: "Remind them after {first} and {last} days",
   reminderOn: "reminder {day}",
   stopReminders: "Stop reminders",

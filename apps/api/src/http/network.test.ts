@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { networkOf } from "./guard";
+import { networkOf } from "./network";
 
 describe(networkOf, () => {
   it("keeps an IPv4 address, however it is written", () => {

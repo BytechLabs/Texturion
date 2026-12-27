@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Whether a quote reminds the customer by itself while they haven't answered (D274).
+/// Whether a quote reminds the customer by itself while they haven't answered (D290).
 struct RemindChoice: View {
     @Binding var isOn: Bool
 

@@ -157,7 +157,7 @@ export const createSchema = z.object({
   expires_at: z.iso.datetime(),
   /** The quote this one stands in for, withdrawn once this one is sent (D223). */
   replaces_quote_id: z.uuid().optional(),
-  /** Remind the customer by itself while they haven't answered (D274). */
+  /** Remind the customer by itself while they haven't answered (D290). */
   auto_remind: z.boolean().optional(),
 });
 
@@ -946,7 +946,7 @@ quotesRoutes.post("/quotes/:id/remind", requireCapability("conversations.send"),
   return c.json(withEffectiveStatus(claimed[0], now, c.get("role")));
 });
 
-/** Whether reminders still to come go out by themselves (D274). */
+/** Whether reminders still to come go out by themselves (D290). */
 quotesRoutes.post("/quotes/:id/reminders", requireCapability("conversations.send"), async (c) => {
   const { db, companyId, id } = await requireQuoteTextAccess(c);
   const { on } = await parseJsonBody(c, remindersSchema);
