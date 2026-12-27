@@ -26,7 +26,7 @@ const get = vi.fn(async (_key: string, options: R2GetOptions) => {
 });
 
 async function open(headers: Record<string, string> = {}, seconds = 300): Promise<Response> {
-  const env = { ...completeEnv(), FILES: { get, put: vi.fn() } };
+  const env = { ...completeEnv(), SUPABASE_URL: "https://api.loonext.com", FILES: { get, put: vi.fn() } };
   const until = String(Math.floor(Date.now() / 1000) + seconds);
   const signature = await signLink(env as never, FILE_LINK_PURPOSE, signedFile(KEY, until));
   const url = `${SIGNED_FILE_PATH}${KEY}?token=${until}.${signature}`;
