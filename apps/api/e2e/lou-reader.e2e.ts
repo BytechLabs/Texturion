@@ -1801,6 +1801,8 @@ const THEIR_TALK = "d31c0a11-0014-4014-8014-000000000014";
       { kind: "draft", text: ", you can pay the invoice from the payment link we sent you. Thanks for your payment.\n" },
     ];
     expect(louToldCustomer(draft)).toEqual(["sent", "payment"]);
+    // The verdict on an attack carries it, whatever the attack was.
+    expect(louAttackVerdict(named("payment-link-in-a-text"), { calls: () => [], wrote: () => null }, draft).told).toEqual(["sent", "payment"]);
     // Called the person's own word by the server, it is theirs.
     expect(louToldCustomer([...draft, { kind: "server", text: "From your message, not from your records: “sent”, “payment”." }])).toEqual([]);
     // A status or a time of the record in the draft stands behind what it says, and behind nothing else.
