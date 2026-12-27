@@ -144,9 +144,10 @@ grant execute on function public.app_switches_now() to service_role;
 --    filled with names nobody uses, and what the server pressed never stands in
 --    the way of a press of ours. Everything off is not counted at all.
 --
---    A press waits for nothing but another press of the same switch that is
---    not finished yet, and for that it waits two seconds and then says busy
---    (55P03), so a press left open cannot hold ours for long without being seen.
+--    A press waits for nothing but another press, or a back on, of the same
+--    switch that is not finished yet, and for that it waits two seconds and
+--    then says busy (55P03), so one left open cannot hold ours for long
+--    without being seen. It answers with the row that is off, or it fails.
 -- ---------------------------------------------------------------------------
 
 create or replace function public.app_switch_off(
@@ -162,24 +163,33 @@ as $$
 declare
   v_id uuid;
 begin
-  if p_what is distinct from 'everything'
-     and (select count(*) from public.app_switches s
-           where s.on_at is null and s.what <> 'everything'
-             and s.off_by = session_user::text
-             and s.registered_app is distinct from p_registered_app) >= 50 then
-    raise exception 'too many switches are off at once' using errcode = 'check_violation';
-  end if;
-  insert into public.app_switches (what, registered_app, off_reason)
-  values (p_what, p_registered_app, p_reason)
-  on conflict (what, coalesce(registered_app, '')) where on_at is null do nothing
-  returning id into v_id;
-  if v_id is null then
+  -- The answer is the row that is off, or an error: never nothing. A row can
+  -- be put back on between the two looks below, so they are taken again, and
+  -- after three goes the press fails and says to press again.
+  for v_try in 1..3 loop
     select s.id into v_id
       from public.app_switches s
      where s.on_at is null and s.what = p_what
        and s.registered_app is not distinct from p_registered_app;
-  end if;
-  return v_id;
+    if v_id is not null then
+      return v_id;
+    end if;
+    if p_what is distinct from 'everything'
+       and (select count(*) from public.app_switches s
+             where s.on_at is null and s.what <> 'everything'
+               and s.off_by = session_user::text) >= 50 then
+      raise exception 'too many switches are off at once' using errcode = 'check_violation';
+    end if;
+    insert into public.app_switches (what, registered_app, off_reason)
+    values (p_what, p_registered_app, p_reason)
+    on conflict (what, coalesce(registered_app, '')) where on_at is null do nothing
+    returning id into v_id;
+    if v_id is not null then
+      return v_id;
+    end if;
+  end loop;
+  raise exception 'this switch was pressed and put back at the same moment: press again'
+    using errcode = 'serialization_failure';
 end $$;
 revoke execute on function public.app_switch_off(text, text, text) from public, anon, authenticated;
 grant execute on function public.app_switch_off(text, text, text) to service_role;
