@@ -130,6 +130,15 @@ export type AuditAction =
    * a limit without one.
    */
   | "app_limit.changed"
+  /**
+   * D275: a press on Allow for an app, a connection the database ended because
+   * a refresh token was presented a second time, and a second presentation
+   * within seconds that it only refused. The database writes all three itself
+   * (20261231235800_what_an_app_carries_is_a_row.sql), in the same step.
+   */
+  | "app_connection.allowed"
+  | "app_connection.ended"
+  | "app_connection.refresh_sent_twice"
   // #419: saved replies. Recorded because a template is the only object where
   // one person's edit changes what EVERYONE says to customers — a bad message
   // is one message, a bad template is every future send by every crew member

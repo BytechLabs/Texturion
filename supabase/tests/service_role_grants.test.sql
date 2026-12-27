@@ -44,6 +44,10 @@ begin
     -- (20261231235700_what_another_app_may_do_is_a_row.sql; connected_apps.test.sql holds
     -- exactly which of the four the Worker lacks on each).
     and c.relname not in ('company_apps', 'app_connections', 'app_connection_numbers', 'app_limit_rows')
+    -- What an app carries (D275): the Worker holds nothing on these two and asks through
+    -- functions, so a token's hash never leaves the database
+    -- (20261231235800_what_an_app_carries_is_a_row.sql; connected_app_grants.test.sql CG-1).
+    and c.relname not in ('app_allow_requests', 'app_tokens')
     and not (
       has_table_privilege('service_role', c.oid, 'SELECT')
       and has_table_privilege('service_role', c.oid, 'INSERT')

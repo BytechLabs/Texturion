@@ -50,6 +50,12 @@ begin
   end if;
 end $$;
 
+-- From 20261231235800_what_an_app_carries_is_a_row.sql on, the server no longer
+-- writes a connection itself: the press on Allow does (connected_app_grants.test.sql).
+-- The rules below are the table's own. They are still tried the way they were
+-- written, with the wider grant given back for this transaction only.
+grant insert, update on table public.app_connections to service_role;
+
 set local role service_role;
 
 -- ===========================================================================
@@ -291,7 +297,10 @@ begin
      set scopes = array['tasks:read', 'contacts:read'], expires_at = null, all_numbers = true,
          granted_by = v_crew::uuid, granted_at = now() - interval '3 days'
    where id = v_person returning * into v_row;
-  if v_row.granted_at is distinct from now() or not v_row.all_numbers or v_row.expires_at is not null then
+  -- No end was asked for. An app for one person still has one: 90 days after the press
+  -- (20261231235800_what_an_app_carries_is_a_row.sql).
+  if v_row.granted_at is distinct from now() or not v_row.all_numbers
+     or v_row.expires_at is distinct from now() + interval '90 days' then
     raise exception 'CA-3 FAILED: a press on Allow did not give more, or kept the caller''s time';
   end if;
 

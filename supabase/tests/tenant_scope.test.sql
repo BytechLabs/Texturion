@@ -89,7 +89,9 @@ declare
     -- #287: the quote itself.
     'quotes',
     -- D275: a workspace's own apps, its connections to apps, and limits set for it.
-    'company_apps', 'app_connections', 'app_connection_numbers', 'app_limit_rows'
+    'company_apps', 'app_connections', 'app_connection_numbers', 'app_limit_rows',
+    -- D275: the request behind a press on Allow, and the tokens a connection carries.
+    'app_allow_requests', 'app_tokens'
   ];
   actual text[];
   missing text;
@@ -141,8 +143,9 @@ declare
   -- it in NULLABLE_SCOPE anyway, which is the conservative direction — writes
   -- through it get checked rather than exempted.
   known_nullable text[] := array[
+    -- app_allow_requests: the workspace is picked at the press on Allow, not before.
     -- app_limit_rows: a limit set for everyone or for a plan belongs to no workspace.
-    'app_limit_rows', 'billing_disputes', 'number_port_outs'
+    'app_allow_requests', 'app_limit_rows', 'billing_disputes', 'number_port_outs'
   ];
   actual_nullable text[];
   newly_nullable text;

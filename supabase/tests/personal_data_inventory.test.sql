@@ -170,6 +170,9 @@ declare
     -- D275: a workspace's own apps, its connections to apps and the limits set
     -- for it. User ids and names of permissions; no contact data and no token.
     'company_apps', 'app_connections', 'app_connection_numbers', 'app_limit_rows',
+    -- D275: a request to connect an app and the tokens a connection carries. User
+    -- ids, an app's addresses and hashes; no contact data and no token.
+    'app_allow_requests', 'app_tokens',
     -- Counts and times of a member's large contact exports and deletions.
     'bulk_contact_notices',
     'data_exports', 'usage_events', 'usage_alerts', 'egress_events',

@@ -893,6 +893,21 @@ const AUDIT_LINES: Record<AuditAction, AuditLine> = {
     en: ({ who, title }) => `${who} revoked the API key ${title}`,
     fr: ({ who, title }) => `${who} a révoqué la clé API ${title}`,
   },
+  "app_connection.allowed": {
+    kind: "settings",
+    en: ({ who }) => `${who} allowed an app to connect`,
+    fr: ({ who }) => `${who} a autorisé la connexion d'une application`,
+  },
+  "app_connection.ended": {
+    kind: "settings",
+    en: ({ who }) => `${who} disconnected an app because a copy of its access was used`,
+    fr: ({ who }) => `${who} a déconnecté une application, car une copie de son accès a été utilisée`,
+  },
+  "app_connection.refresh_sent_twice": {
+    kind: "settings",
+    en: ({ who }) => `${who} refused a request that a connected app sent twice`,
+    fr: ({ who }) => `${who} a refusé une demande qu'une application connectée a envoyée deux fois`,
+  },
   "app_limit.changed": {
     kind: "settings",
     en: ({ who }) => `${who} changed a limit for connected apps`,

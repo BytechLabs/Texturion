@@ -275,6 +275,7 @@ const SUITES = [
   "alert_email_days",
   // D275: what another app may do in a workspace.
   "connected_apps",
+  "connected_app_grants",
 ];
 
 const args = process.argv.slice(2);

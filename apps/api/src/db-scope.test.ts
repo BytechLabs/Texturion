@@ -136,6 +136,9 @@ const TENANT_TABLES = new Set([
   // was allowed, and the limits set for it. An unscoped write could let one
   // workspace's app into another's.
   "company_apps", "app_connections", "app_connection_numbers", "app_limit_rows",
+  // D275: the request behind a press on Allow and the tokens a connection
+  // carries. The server holds no grant on either and asks through functions.
+  "app_allow_requests", "app_tokens",
 ]);
 
 /**
@@ -186,6 +189,8 @@ const RULES: { name: string; why: string; test: RegExp }[] = [
  * Derived from the live schema and asserted by the SQL suite.
  */
 const NULLABLE_SCOPE = new Set([
+  // The workspace is picked at the press on Allow, not before.
+  "app_allow_requests",
   // A limit set for everyone or for a plan belongs to no workspace.
   "app_limit_rows",
   "billing_disputes",
