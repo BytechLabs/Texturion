@@ -49,6 +49,7 @@ struct MoneyBackCard: View {
                     .fixedSize(horizontal: false, vertical: true)
                 Button(t("settings.moneyBackAction")) { confirming = true }
                     .buttonStyle(.secondary)
+                    .padding(.top, 12)
             }
         }
         .sheet(isPresented: $confirming) { confirmation }
