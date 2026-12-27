@@ -76,7 +76,8 @@ struct SegmentedControl<Value: Hashable>: View {
     }
 
     var body: some View {
-        HStack(spacing: 4) {
+        let row = fill ? AnyLayout(SegmentRow(spacing: 4)) : AnyLayout(HStackLayout(spacing: 4))
+        return row {
             ForEach(options, id: \.value) { option in
                 segment(option)
             }
@@ -118,6 +119,45 @@ struct SegmentedControl<Value: Hashable>: View {
             )
             .background(isSelected ? BrandColor.ink : Color.clear, in: Capsule())
             .contentShape(Capsule())
+    }
+}
+
+/// Segments of equal width, unless a word would break in its share: then each gets the width
+/// of its own words and an equal part of what is left.
+struct SegmentRow: Layout {
+    let spacing: CGFloat
+
+    static func widths(natural: [CGFloat], available: CGFloat) -> [CGFloat] {
+        guard !natural.isEmpty else { return [] }
+        let share = available / CGFloat(natural.count)
+        let spare = available - natural.reduce(0, +)
+        guard spare >= 0, natural.contains(where: { $0 > share }) else {
+            return natural.map { _ in max(share, 0) }
+        }
+        return natural.map { $0 + spare / CGFloat(natural.count) }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let natural = subviews.map { $0.sizeThatFits(.unspecified).width }
+        let gaps = spacing * CGFloat(max(subviews.count - 1, 0))
+        let width = proposal.width ?? natural.reduce(gaps, +)
+        let widths = Self.widths(natural: natural, available: width - gaps)
+        let heights = zip(subviews, widths).map { $0.sizeThatFits(ProposedViewSize(width: $1, height: nil)).height }
+        return CGSize(width: width, height: heights.max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let natural = subviews.map { $0.sizeThatFits(.unspecified).width }
+        let gaps = spacing * CGFloat(max(subviews.count - 1, 0))
+        var x = bounds.minX
+        for (segment, width) in zip(subviews, Self.widths(natural: natural, available: bounds.width - gaps)) {
+            segment.place(
+                at: CGPoint(x: x, y: bounds.midY),
+                anchor: .leading,
+                proposal: ProposedViewSize(width: width, height: bounds.height)
+            )
+            x += width + spacing
+        }
     }
 }
 

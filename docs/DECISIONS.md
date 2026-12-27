@@ -11783,6 +11783,13 @@ Texts, calls, notes, statuses, money, quotes, tasks and history were all in one 
 - **A new task is started from the plus beside Tasks**, not from a second place in the menu.
 - **A task's page follows the same rule.** The crew's notes stand on their own, oldest first and before the text it came from and the photos, because a gate code is what somebody at the gate opens it for. From six, the older ones fold. What happened is one closed line at the end, newest first, and it says how each thing stands, not every turn it took. "Done" is the circle beside the name, not a second time in the menu. What is out of the ordinary stands first, right under its name: "Urgent", with the sign it has over a conversation, and "Blocked by" with the task it waits on, until that is done. An urgent task says so in the customer's list too, unless it waits for another: then it names that one, since nobody can start it yet. A visit the customer said yes to says "Confirmed", and somebody who follows a task that isn't theirs, or muted one that is, sees that under its name. Its customer is taken off from the menu, with Undo, never from a cross beside the button that opens their conversation. A file opens when it is pressed, and pressing and holding saves or deletes it.
 - A customer who opted out has no "Report this": there is nothing wrong to report.
+## D261 - the iPhone app runs on iOS 17 and later (amends D44)
+
+- **iOS 17 is the oldest iOS we support, not iOS 26.** D44 asked for iOS 26 so that Apple's glass was there everywhere. Only three places used something from iOS 26, and the price was every phone that can't have it.
+- **Glass stays on iOS 26.** Before it, a floating notice sits on the blurred background our other notices have. Whatever only a newer iOS has goes behind `if #available`, and has an answer for iOS 17.
+- **Nothing is missing on iOS 17.** A feature that needs a newer iOS isn't built until there is a way to do it on 17.
+- The compiler checks this on every pull request. The tests also run on an iPhone with iOS 17 when the app changes on main, and before each release.
+- We move the oldest iOS up when a dependency needs it or almost nobody is left on it, not for looks.
 
 ## D258 - feature, trade and country pages are one short shape (amends COPY-V2, D254)
 
@@ -11833,3 +11840,17 @@ A contact's page was a form: every field open, two rows of tabs, and four places
 - **A search looks through everything**, so while it runs the list's name and its filters are gone. They are back once it is cleared. A contact it finds is one row that opens the conversation, or their own page when they opted out and there is none. Everything it finds says who is blocked or opted out.
 - A row stays shaded while its menu is open, so it is clear which one the menu is for.
 - **A saved text is a "saved reply" everywhere**, in every client, on the website and in the history, in place of "template" (amends D255). In the message box a saved reply is one row to press, with no button on it. Its form asks for a category only once there is one, or from ten saved replies on.
+
+## D274 - everything runs on Amazon and Cloudflare, and Supabase goes (amends D266)
+
+One vendor held the database, sign-in, files and live updates, with one ceiling of 500 live connections for all businesses together. They now go to four places we choose one by one.
+
+- **The database is Postgres at Amazon**, in us-east-2, reached only through Cloudflare Hyperdrive. Hyperdrive caches nothing, because somebody who lost access must not get an answer from before. A deploy checks that when its token may read Hyperdrive, and says so when it may not. Amazon keeps 14 days, to any minute, so a disaster costs about 5 minutes of data and not up to a day (amends D74).
+- **Files are in Cloudflare R2.** Sending one out costs nothing there, and photos and voicemails are opened far more often than they are stored. Every file still goes out through our own server with a link that ends.
+- **Live updates go through one room for each business**, a Durable Object named by the business's id. It keeps nothing and sleeps between messages. Devices never reach it: our server holds their connection, asks the database what they may hear, and asks again when their access changes. An update is written with the change it is about, so it is sent if and only if the change was saved.
+- **Sign-in is ours**, at the address the apps already use, with the same calls. We looked at Cognito: it can't ask for a passkey after a password, which D125 needs. The server's own database role for sign-in can run the sign-in functions and nothing else.
+- **A new account is confirmed with the code from the email**, never by opening a link, because mail programs open links by themselves.
+- **The apps don't know any of this.** They talk to api.loonext.com, so the next move needs no app update. An installed version from before has to be updated once.
+- **Both Amazon projects have a spend limit** (D266), email and the database apart, so that a flood of email can't pause the database.
+- **One setting switches everybody at once.** While `SUPABASE_URL` is Supabase's address, the server works as before and passes the new addresses on. When it is our own, everything is answered here. Nothing is written in two places, so no two copies can disagree.
+- Supabase's copy is deleted once the new places have proved themselves. Until then the vendor list says that it exists.

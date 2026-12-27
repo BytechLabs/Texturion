@@ -58,7 +58,12 @@ data class WebauthnChallenge(
 )
 
 @Serializable
-data class AuthUser(val id: String, val email: String? = null)
+data class AuthUser(
+    val id: String,
+    val email: String? = null,
+    /** False when two people had signed up with the address, so neither password counts. */
+    val has_password: Boolean = true,
+)
 
 @Serializable
 data class AuthSession(

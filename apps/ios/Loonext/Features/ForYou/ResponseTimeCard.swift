@@ -110,6 +110,7 @@ struct ResponseTimeCard: View {
     /// for word against web and Android — it just lives where a translator can
     /// find it.
     @Environment(\.appLocale) private var appLocale
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -156,7 +157,10 @@ struct ResponseTimeCard: View {
             noLeadHeadline(report)
         } else {
             VStack(alignment: .leading, spacing: 3) {
-                HStack(alignment: .lastTextBaseline, spacing: 6) {
+                let headline = textSize.isAccessibilitySize
+                    ? AnyLayout(WrappingRows(spacing: 6))
+                    : AnyLayout(HStackLayout(alignment: .lastTextBaseline, spacing: 6))
+                headline {
                     // #540: how much of the week actually got answered, as a shape.
                     // The laptop has had this since the dashboard overhaul and the
                     // phones did not, which read as two different products. Absent

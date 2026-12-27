@@ -129,7 +129,7 @@ struct SendLaterSheet: View {
                         Label(t("thread.pickATime"), systemImage: "calendar.badge.clock")
                     }
                 } header: {
-                    Text(headerLine)
+                    FormHeading(headerLine)
                 }
             }
             .navigationTitle(t("thread.sendLater"))
