@@ -64,7 +64,14 @@ final class AccessibilityAuditUITests: XCTestCase {
             field.tap()
             if app.keyboards.firstMatch.waitForExistence(timeout: 15) {
                 field.typeText(words)
-                if !isSecret { XCTAssertEqual(field.value as? String, words) }
+                if !isSecret {
+                    // The last letters can still be on their way when typing returns.
+                    let arrived = XCTNSPredicateExpectation(
+                        predicate: NSPredicate(format: "value == %@", words), object: field
+                    )
+                    _ = XCTWaiter.wait(for: [arrived], timeout: 10)
+                    XCTAssertEqual(field.value as? String, words)
+                }
             } else {
                 XCTFail("\(label) on \(surface) opens no keyboard")
             }
@@ -89,8 +96,25 @@ final class AccessibilityAuditUITests: XCTestCase {
         XCTAssertTrue(create.waitForExistence(timeout: 10))
         for _ in 0..<4 where !create.isHittable { app.scrollViews.firstMatch.swipeUp() }
         attach(app, "signUp filled in", "light")
+        // Not whether it is on: the simulator covers a new password with its own suggestion.
         XCTAssertTrue(create.isHittable, "The keyboard keeps Create account out of reach")
-        XCTAssertTrue(create.isEnabled)
+    }
+
+    func testAnEmailAndPasswordTurnSignInOn() {
+        let app = launchEvidence("login", "light")
+        defer { app.terminate() }
+        let email = app.textFields["Email"]
+        XCTAssertTrue(email.waitForExistence(timeout: 20))
+        email.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 15))
+        email.typeText("sam@example.com\n")
+        app.secureTextFields["Password"].typeText("shown once 26")
+        let isOn = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "enabled == true"), object: app.buttons["Sign in"]
+        )
+        let result = XCTWaiter.wait(for: [isOn], timeout: 15)
+        attach(app, "login filled in", "light")
+        XCTAssertEqual(result, .completed, "Sign in stays off with an email and a password")
     }
 
     func testDenseCardsKeepComposerReachable() {
