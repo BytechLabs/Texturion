@@ -38,7 +38,7 @@ function FailedNoteNotice({ note, close }: { note: FailedNote; close: () => void
   }
 
   return (
-    <div role="alert" className="w-full space-y-2 rounded-xl border border-border bg-background p-3 text-sm shadow-lg">
+    <div role="alert" className="w-full space-y-2 rounded-xl border border-app-line bg-popover p-3 text-sm shadow-lg">
       <p className="font-medium">{refusal ?? t("thread.noteNotSaved")}</p>
       <p className="max-h-24 overflow-y-auto whitespace-pre-line text-app-muted">{body}</p>
       <div className="flex flex-wrap gap-2">
