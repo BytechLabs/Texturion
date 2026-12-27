@@ -1,7 +1,7 @@
 /**
  * Who told a customer they are on their way, read from the conversation (D245).
  *
- * "On my way" writes nothing on the task (#520): the text itself is the record.
+ * "On my way" writes no status on the task (#520): the text itself is the record.
  * So the text is what the line under the customer's name reads, and the office,
  * a crew mate and the same phone after a restart all see that somebody is
  * driving. It also keeps the button from offering to send it twice.
