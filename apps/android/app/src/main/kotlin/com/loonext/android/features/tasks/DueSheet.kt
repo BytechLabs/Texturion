@@ -114,6 +114,7 @@ internal fun DueSheet(
             FlowRow(
                 Modifier.padding(horizontal = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 val chosen = time
@@ -138,7 +139,7 @@ internal fun DueSheet(
                     IconTextButton(Icons.Outlined.EventBusy, t("contactsTasks.removeDate"), onClick = { close(null) })
                 }
             }
-            ZoneLine(Modifier.padding(horizontal = 20.dp))
+            ZoneLine(Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp))
             Button(
                 onClick = { close(draft()) },
                 modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 8.dp).heightIn(min = 48.dp),

@@ -491,6 +491,7 @@ internal fun RepeatSheet(
 
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(t("contactsTasks.repeatEveryLabel"), style = MaterialTheme.typography.bodyLarge)
@@ -511,6 +512,7 @@ internal fun RepeatSheet(
                 val days = t("contactsTasks.repeatDays")
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier.semantics { contentDescription = days },
                 ) {
                     DayOfWeek.entries.forEach { day ->
@@ -549,6 +551,7 @@ internal fun RepeatSheet(
 
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(t("contactsTasks.repeatEnds"), style = MaterialTheme.typography.bodyLarge)

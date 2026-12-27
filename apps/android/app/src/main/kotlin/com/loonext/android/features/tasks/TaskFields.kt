@@ -287,6 +287,7 @@ internal fun TaskFields(
         FlowRow(
             Modifier.padding(start = 18.dp, end = 18.dp, top = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             if (onBook != null) {
                 IconTextButton(Icons.Outlined.EditCalendar, t(if (booking == null) "contactsTasks.bookTime" else "contactsTasks.planAddDay"), onClick = onBook)

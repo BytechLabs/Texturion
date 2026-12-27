@@ -47,6 +47,10 @@ fun Modifier.announcesChanges(): Modifier = semantics { liveRegion = LiveRegionM
 /** Text scaled past this is "large text": a fixed header may no longer fit beside its list. */
 private const val LARGE_TEXT_SCALE = 1.3f
 
+/** Whether the reader's text is so large that what stood side by side goes one under the other. */
+@Composable
+internal fun isLargeText(): Boolean = LocalDensity.current.fontScale > LARGE_TEXT_SCALE
+
 /**
  * A header that sits above a list and does not scroll with it. At 200% text the same header
  * took more than half of the screen and left the list a sliver, so past [LARGE_TEXT_SCALE] it is
@@ -54,7 +58,7 @@ private const val LARGE_TEXT_SCALE = 1.3f
  */
 @Composable
 fun Modifier.cappedAtLargeText(share: Float = 0.3f): Modifier {
-    if (LocalDensity.current.fontScale <= LARGE_TEXT_SCALE) return this
+    if (!isLargeText()) return this
     val limit = (LocalConfiguration.current.screenHeightDp * share).dp
     return this.heightIn(max = limit).verticalScroll(rememberScrollState())
 }

@@ -98,7 +98,10 @@ internal fun BookingCorrectionSheet(
                 modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
             )
             InlineError(error)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 Button(
                     enabled = !saving && draft.isNotBlank(),
                     onClick = {

@@ -131,7 +131,10 @@ internal fun FillWeekSheet(
         if (shown?.people != null && chosen != null && week.people.size > 1) {
             Column {
                 FieldLabel(t("contactsTasks.planBookAllPeople"))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
                     for (person in week.people) {
                         val isOn = person.id in chosen
                         ChoiceChip(label = nameOf(person.id), chosen = isOn, onClick = {

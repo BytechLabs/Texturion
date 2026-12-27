@@ -229,7 +229,10 @@ internal fun BookingSheet(
         if (week.people.size > 1) {
             Column {
                 FieldLabel(t("contactsTasks.planWho"))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
                     for (person in week.people) {
                         ChoiceChip(
                             label = person.name ?: t("contactsTasks.teammate"),
@@ -352,7 +355,7 @@ internal fun BookingDays(
         Row(Modifier.clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             for (day in days.take(WEEK_DAYS)) {
                 Text(
-                    TimestampFormat.shortWeekday(LocalDate.parse(day), locale),
+                    weekdayHead(LocalDate.parse(day)),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
