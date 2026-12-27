@@ -20,6 +20,8 @@ export const TOAST_SHORTCUT = {
   cap: "Alt+T",
 };
 
+const NOTICE_BUTTON = "h-8! rounded-[var(--app-r-ctrl,var(--radius))]! px-3! text-[13px]!"
+
 /** Where notices start on a small screen, from the top. Null: at the bottom, as everywhere else. */
 let noticesTop: number | null = null
 const topWatchers = new Set<() => void>()
@@ -84,7 +86,8 @@ function Toaster({ position, ...props }: ToasterProps) {
         classNames: {
           // A dialog switches presses off for everything outside it, and a notice is outside.
           toast: "pointer-events-auto group-[.toaster]:border-app-line group-[.toaster]:shadow-lg",
-          actionButton: "h-8! rounded-[var(--app-r-ctrl,var(--radius))]! px-3! text-[13px]!",
+          actionButton: NOTICE_BUTTON,
+          cancelButton: NOTICE_BUTTON,
         },
       }}
       style={
