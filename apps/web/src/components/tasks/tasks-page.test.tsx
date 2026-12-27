@@ -9,7 +9,10 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import { TasksPage } from "./tasks-page";
 
-vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams() }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
 vi.mock("@/lib/api/client", () => ({
   apiFetch: async (path: string) =>
     path === "/v1/tasks"

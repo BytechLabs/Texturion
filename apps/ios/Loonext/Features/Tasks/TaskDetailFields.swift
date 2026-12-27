@@ -113,15 +113,3 @@ private func taskReminder(_ task: TaskDetail, locale: String?) -> TaskReminder? 
     }
     return TaskReminder(isOn: true, news: news)
 }
-
-/// "3 notes and a file": what goes with a task when it is deleted. Nil when nothing does.
-func taskDeleteSummary(notes: Int, files: Int, locale: String?) -> String? {
-    func count(_ number: Int, one: String, many: String) -> String? {
-        guard number > 0 else { return nil }
-        return AppStrings.translate(locale, number == 1 ? one : many, ["count": String(number)])
-    }
-    let written = count(notes, one: "contactsTasks.deleteSummaryNote", many: "contactsTasks.deleteSummaryNotes")
-    let kept = count(files, one: "contactsTasks.deleteSummaryFile", many: "contactsTasks.deleteSummaryFiles")
-    guard let written, let kept else { return written ?? kept }
-    return AppStrings.translate(locale, "contactsTasks.deleteSummaryAnd", ["first": written, "second": kept])
-}

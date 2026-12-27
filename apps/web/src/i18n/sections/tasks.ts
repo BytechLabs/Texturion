@@ -201,8 +201,8 @@ export const tasksEn = {
   bulkLabelAddedMany: "Tagged {count} tasks",
   bulkLabelRemovedOne: "Removed the tag from {count} task",
   bulkLabelRemovedMany: "Removed the tag from {count} tasks",
-  bulkDeletedOne: "Deleted {count} task",
-  bulkDeletedMany: "Deleted {count} tasks",
+  bulkDeletedOne: "{count} task moved to Trash",
+  bulkDeletedMany: "{count} tasks moved to Trash",
   bulkFailed: "That didn't go through. Nothing was changed.",
 
   // -------------------------------------------------------------------------
@@ -303,10 +303,6 @@ export const tasksEn = {
   addedFile: "Added a file",
   addedFiles: "Added {count} files",
   activity: "Activity",
-  deleteConfirmTitle: "Delete this task?",
-  deleteConfirmBody:
-    "This task has {summary}. Deleting it removes the task and its activity " +
-    "for everyone. This can't be undone.",
   attachFilesAria: "Attach files to this note",
   notePlaceholder: "Add a note",
   notePost: "Post",
@@ -328,7 +324,7 @@ export const tasksEn = {
   bulkAssignApply: "Add to tasks",
   bulkAssignHint: "People you pick are added to every selected task. Nobody is taken off.",
   dueChangeFailed: "Couldn't change the due date.",
-  deleted: "Task deleted.",
+  deleted: "Task moved to Trash",
   deleteFailed: "Couldn't delete this task.",
   updateFailed: "Couldn't update this task.",
   addressSaveFailed: "Couldn't save the address.",
@@ -385,15 +381,6 @@ export const tasksEn = {
     "Reminders off for this task. Anything queued has been cancelled.",
   remindersOnToast: "Reminders back on for this task.",
   remindersChangeFailed: "Couldn't change that. Try again.",
-
-  // -------------------------------------------------------------------------
-  // What a task carries, named in the delete confirmation (#89).
-  // -------------------------------------------------------------------------
-  deleteSummaryANote: "a note",
-  deleteSummaryNotes: "{count} notes",
-  deleteSummaryAFile: "a file",
-  deleteSummaryFiles: "{count} files",
-  deleteSummaryAnd: "{first} and {second}",
 
   // -------------------------------------------------------------------------
   // The task_* activity sentences (shared with the thread's system lines).
@@ -731,8 +718,8 @@ export const tasksFr: Translated<typeof tasksEn> = {
   bulkLabelAddedMany: "{count} tâches étiquetées",
   bulkLabelRemovedOne: "Étiquette retirée de {count} tâche",
   bulkLabelRemovedMany: "Étiquette retirée de {count} tâches",
-  bulkDeletedOne: "{count} tâche supprimée",
-  bulkDeletedMany: "{count} tâches supprimées",
+  bulkDeletedOne: "{count} tâche mise à la corbeille",
+  bulkDeletedMany: "{count} tâches mises à la corbeille",
   bulkFailed: "L'opération n'a pas abouti. Rien n'a été modifié.",
 
   // -------------------------------------------------------------------------
@@ -828,10 +815,6 @@ export const tasksFr: Translated<typeof tasksEn> = {
   addedFile: "A ajouté un fichier",
   addedFiles: "A ajouté {count} fichiers",
   activity: "Activité",
-  deleteConfirmTitle: "Supprimer cette tâche ?",
-  deleteConfirmBody:
-    "Cette tâche contient {summary}. La supprimer retire la tâche et son " +
-    "activité pour tout le monde. Cette action est irréversible.",
   attachFilesAria: "Joindre des fichiers à cette note",
   notePlaceholder: "Ajouter une note",
   notePost: "Publier",
@@ -855,7 +838,7 @@ export const tasksFr: Translated<typeof tasksEn> = {
   bulkAssignApply: "Ajouter aux tâches",
   bulkAssignHint: "Les personnes choisies sont ajoutées à chaque tâche sélectionnée. Personne n'est retiré.",
   dueChangeFailed: "Impossible de modifier la date d'échéance.",
-  deleted: "Tâche supprimée.",
+  deleted: "Tâche mise à la corbeille",
   deleteFailed: "Impossible de supprimer cette tâche.",
   updateFailed: "Impossible de mettre à jour cette tâche.",
   addressSaveFailed: "Impossible d'enregistrer l'adresse.",
@@ -915,15 +898,6 @@ export const tasksFr: Translated<typeof tasksEn> = {
     "a été annulé.",
   remindersOnToast: "Rappels réactivés pour cette tâche.",
   remindersChangeFailed: "Impossible de modifier cela. Réessayez.",
-
-  // -------------------------------------------------------------------------
-  // Ce que porte une tâche, nommé dans la confirmation de suppression.
-  // -------------------------------------------------------------------------
-  deleteSummaryANote: "une note",
-  deleteSummaryNotes: "{count} notes",
-  deleteSummaryAFile: "un fichier",
-  deleteSummaryFiles: "{count} fichiers",
-  deleteSummaryAnd: "{first} et {second}",
 
   // -------------------------------------------------------------------------
   // Les phrases d'activité task_*.

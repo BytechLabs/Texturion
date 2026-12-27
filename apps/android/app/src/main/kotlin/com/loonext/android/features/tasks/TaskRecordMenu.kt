@@ -1,19 +1,14 @@
 package com.loonext.android.features.tasks
 
-import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.DueChoice
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import com.loonext.android.AppGraph
 import com.loonext.android.BuildConfig
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
-import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.Task
 import com.loonext.android.core.time.LocalWorkspaceZone
 import com.loonext.android.ui.common.RecordMenu
@@ -30,13 +25,7 @@ import kotlinx.coroutines.CancellationException
 internal fun taskLink(origin: String, taskId: String): String =
     "$origin/tasks?task=${java.net.URLEncoder.encode(taskId, "UTF-8")}"
 
-/**
- * The task's menu with its own writes: done, a due date, people, copy link, open and delete.
- *
- * Delete asks first with a plain confirmation, because a row does not carry the
- * notes and files the detail screen weighs before it asks. A repeating job deletes
- * only the occurrence that was pointed at, the same as the web row menu.
- */
+/** The task's menu: done, a due date, people, copy link, open and delete. */
 @Composable
 internal fun TaskRecordMenu(
     task: Task,
@@ -49,6 +38,7 @@ internal fun TaskRecordMenu(
     /** Null in a one-person workspace. */
     onAssign: ((Task) -> Unit)?,
     onOpen: ((String) -> Unit)?,
+    onDelete: (Task) -> Unit,
     onChanged: () -> Unit,
     onMessage: (String) -> Unit,
 ) {
@@ -58,7 +48,6 @@ internal fun TaskRecordMenu(
     val locale = LocalAppLocale.current
     val zone = LocalWorkspaceZone.current
     val due = taskDue(task, zone)
-    var confirmDelete by remember { mutableStateOf(false) }
 
     RecordMenu(
         expanded = expanded,
@@ -102,37 +91,8 @@ internal fun TaskRecordMenu(
                         }
                     }
                 }
-                TaskActionId.DELETE -> confirmDelete = true
+                TaskActionId.DELETE -> onDelete(task)
             }
         },
     )
-
-    if (confirmDelete) {
-        ConfirmDialog(
-            title = t("contactsTasks.deleteTaskTitle"),
-            body = t("recordMenu.taskDeleteBody"),
-            confirmLabel = t("contactsTasks.deleteTask"),
-            onConfirm = {
-                confirmDelete = false
-                haptics.reject()
-                graph.finish {
-                    try {
-                        mutations.delete(
-                            companyId,
-                            task.id,
-                            scope = if (needsScopeChoice(task.repeat)) TaskScope.This else null,
-                        )
-                        onChanged()
-                    } catch (cause: CancellationException) {
-                        throw cause
-                    } catch (cause: Exception) {
-                        onMessage(cause.userMessage(locale))
-                    }
-                }
-            },
-            onDismiss = {
-                confirmDelete = false
-            },
-        )
-    }
 }

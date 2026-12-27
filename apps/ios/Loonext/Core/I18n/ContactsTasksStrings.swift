@@ -188,8 +188,8 @@ enum ContactsTasksStrings {
             "contactsTasks.bulkLabelAddedMany": "Tagged {count} tasks",
             "contactsTasks.bulkLabelRemovedOne": "Removed the tag from {count} task",
             "contactsTasks.bulkLabelRemovedMany": "Removed the tag from {count} tasks",
-            "contactsTasks.bulkDeletedOne": "Deleted {count} task",
-            "contactsTasks.bulkDeletedMany": "Deleted {count} tasks",
+            "contactsTasks.bulkDeletedOne": "{count} task moved to Trash",
+            "contactsTasks.bulkDeletedMany": "{count} tasks moved to Trash",
 
             // Weekdays
             "contactsTasks.weekdayMon": "Mon",
@@ -252,12 +252,7 @@ enum ContactsTasksStrings {
             "contactsTasks.remindCustomer": "Remind this customer",
             "contactsTasks.notePlaceholder": "Add a note",
             "contactsTasks.notePost": "Post",
-            "contactsTasks.deleted": "Task deleted.",
-            "contactsTasks.deleteSummaryNote": "a note",
-            "contactsTasks.deleteSummaryNotes": "{count} notes",
-            "contactsTasks.deleteSummaryFile": "a file",
-            "contactsTasks.deleteSummaryFiles": "{count} files",
-            "contactsTasks.deleteSummaryAnd": "{first} and {second}",
+            "contactsTasks.deleted": "Task moved to Trash",
 
             // Task detail
             "contactsTasks.taskGone": "This task doesn't exist or was removed.",
@@ -265,10 +260,6 @@ enum ContactsTasksStrings {
             "contactsTasks.deleteTask": "Delete task",
             "contactsTasks.deleteForbidden":
                 "Only an admin or the owner can delete tasks.",
-            "contactsTasks.deleteTaskTitle": "Delete this task?",
-            "contactsTasks.deleteTaskBody":
-                "This task has {summary}. Deleting it removes the task and its activity "
-                + "for everyone. This can't be undone.",
             "contactsTasks.andJoiner": " and ",
             "contactsTasks.taskTitlePlaceholder": "Task title",
             "contactsTasks.calendarHold": "Calendar needs a decision",
@@ -1015,8 +1006,8 @@ enum ContactsTasksStrings {
             "contactsTasks.bulkLabelAddedMany": "{count} tâches étiquetées",
             "contactsTasks.bulkLabelRemovedOne": "Étiquette retirée de {count} tâche",
             "contactsTasks.bulkLabelRemovedMany": "Étiquette retirée de {count} tâches",
-            "contactsTasks.bulkDeletedOne": "{count} tâche supprimée",
-            "contactsTasks.bulkDeletedMany": "{count} tâches supprimées",
+            "contactsTasks.bulkDeletedOne": "{count} tâche mise à la corbeille",
+            "contactsTasks.bulkDeletedMany": "{count} tâches mises à la corbeille",
 
             // Jours de la semaine
             "contactsTasks.weekdayMon": "lun",
@@ -1079,12 +1070,7 @@ enum ContactsTasksStrings {
             "contactsTasks.remindCustomer": "Rappeler au client",
             "contactsTasks.notePlaceholder": "Ajouter une note",
             "contactsTasks.notePost": "Publier",
-            "contactsTasks.deleted": "Tâche supprimée.",
-            "contactsTasks.deleteSummaryNote": "une note",
-            "contactsTasks.deleteSummaryNotes": "{count} notes",
-            "contactsTasks.deleteSummaryFile": "un fichier",
-            "contactsTasks.deleteSummaryFiles": "{count} fichiers",
-            "contactsTasks.deleteSummaryAnd": "{first} et {second}",
+            "contactsTasks.deleted": "Tâche mise à la corbeille",
 
             // Détail de la tâche
             "contactsTasks.taskGone": "Cette tâche n'existe pas ou a été supprimée.",
@@ -1092,10 +1078,6 @@ enum ContactsTasksStrings {
             "contactsTasks.deleteTask": "Supprimer la tâche",
             "contactsTasks.deleteForbidden":
                 "Seul un administrateur ou le propriétaire peut supprimer des tâches.",
-            "contactsTasks.deleteTaskTitle": "Supprimer cette tâche ?",
-            "contactsTasks.deleteTaskBody":
-                "Cette tâche contient {summary}. La supprimer retire la tâche et son "
-                + "activité pour tout le monde. Cette action est irréversible.",
             "contactsTasks.andJoiner": " et ",
             "contactsTasks.taskTitlePlaceholder": "Titre de la tâche",
             "contactsTasks.calendarHold": "Décision de calendrier requise",

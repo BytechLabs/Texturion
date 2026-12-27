@@ -1,5 +1,5 @@
 /**
- * #691 — deleting messages, conversations, calls and voicemails, and the Trash
+ * #691 — deleting messages, conversations, calls, voicemails and tasks, and the Trash
  * they land in for 30 days.
  *
  * Every delete here is a MOVE to the Trash, so the forward calls and the undo
@@ -16,9 +16,9 @@ import { useCompanyId } from "@/lib/company/provider";
 import { apiFetch } from "./client";
 import { keys } from "./keys";
 import { nextCursorParam } from "./pagination";
-import type { Page } from "./types";
+import type { BookingCorrection, Page } from "./types";
 
-export type TrashKind = "conversation" | "message" | "call" | "voicemail" | "contact" | "file";
+export type TrashKind = "conversation" | "message" | "call" | "voicemail" | "contact" | "file" | "task";
 export type TrashSourceKind = "message" | "call";
 
 export interface TrashLinkedTask {
@@ -92,6 +92,20 @@ export type TrashRow =
         file_name: string | null;
         content_type: string | null;
         size_bytes: number | null;
+      };
+    })
+  | (TrashRowBase & {
+      kind: "task";
+      task: {
+        contact_name: string | null;
+        contact_phone: string | null;
+        number: number;
+        title: string;
+        /** The later ones of its repeat that were deleted with it, and come back with it. */
+        later: number;
+        scheduled_at: string | null;
+        due_on: string | null;
+        due_at: string | null;
       };
     });
 
@@ -209,19 +223,27 @@ export function useDeleteVoicemail() {
   );
 }
 
+/** Restores sent at the same time, so that undoing a page of deletions doesn't take a minute. */
+const RESTORES_AT_ONCE = 5;
+
 /** Undo for every delete, and the Trash page's Restore. */
 export function useRestoreFromTrash() {
   return useDeletion(async (targets: readonly TrashTarget[], companyId) => {
     let scheduledMissed = 0;
-    for (const target of targets) {
-      const result = await apiFetch<{ scheduled_missed?: number }>("/v1/trash/restore", {
-        method: "POST",
-        companyId,
-        body: target,
-      });
-      scheduledMissed += result.scheduled_missed ?? 0;
+    const corrections: BookingCorrection[] = [];
+    for (let at = 0; at < targets.length; at += RESTORES_AT_ONCE) {
+      const results = await Promise.all(targets.slice(at, at + RESTORES_AT_ONCE).map((target) =>
+        apiFetch<{ scheduled_missed?: number; correction?: BookingCorrection }>("/v1/trash/restore", {
+          method: "POST",
+          companyId,
+          body: target,
+        })));
+      for (const { scheduled_missed: missed, correction } of results) {
+        scheduledMissed += missed ?? 0;
+        if (correction) corrections.push(correction);
+      }
     }
-    return { scheduledMissed };
+    return { scheduledMissed, corrections };
   });
 }
 
@@ -232,7 +254,7 @@ export function useTrash() {
     queryFn: ({ pageParam }) =>
       apiFetch<Page<TrashRow>>("/v1/trash", {
         companyId,
-        searchParams: { cursor: pageParam, limit: 50, include: "files" },
+        searchParams: { cursor: pageParam, limit: 50, include: "files,tasks" },
       }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: nextCursorParam,

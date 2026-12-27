@@ -105,6 +105,11 @@ declare
     'purge_trashed_file',
     'restore_trashed_file',
     'trashed_file_paths',
+    -- And the task arms, which NA-7 reaches the same way.
+    'purge_task',
+    'restore_trashed_task',
+    'tasks_to_erase',
+    'trashed_tasks',
     -- The contact list for a member who cannot see every line. NA-9 asserts it.
     'api_sorted_contacts_on_visible_lines',
     -- The shared definition behind api_notifications + its badge (#359, the
@@ -773,6 +778,24 @@ begin
     end if;
     if public.api_restore_trash(co, usr, 'file', file_v, hidden) ->> 'outcome' is distinct from 'restored' then
       raise exception 'NA-7 FAILED: a file on an allowed number could not be restored';
+    end if;
+
+    -- So does a deleted task, except that whoever deleted it can undo that.
+    perform public.delete_task(co, t, null) from unnest(array[file_v, file_h]) t;
+    if (select array_agg(t ->> 'id') from public.api_list_trash(co, 50, null, null, hidden, false, true) t
+         where t ->> 'kind' = 'task') is distinct from array[file_v::text] then
+      raise exception 'NA-7 FAILED: the Trash list must show tasks on allowed numbers only';
+    end if;
+    if exists (select 1 from public.api_trash_object_paths('task', file_h, co, hidden))
+       or public.api_restore_trash(co, usr, 'task', file_h, hidden) ->> 'outcome' is distinct from 'not_found'
+       or public.api_purge_trash_item('task', file_h, usr, co, hidden) ->> 'outcome' is distinct from 'not_found'
+       or not exists (select 1 from public.tasks where id = file_h and trashed_at is not null and purged_at is null) then
+      raise exception 'NA-7 FAILED: a task on a denied number was restored or erased';
+    end if;
+    update public.tasks set deleted_by_user_id = usr where id = file_h;
+    if public.api_restore_trash(co, usr, 'task', file_h, hidden) ->> 'outcome' is distinct from 'restored'
+       or public.api_restore_trash(co, usr, 'task', file_v, hidden) ->> 'outcome' is distinct from 'restored' then
+      raise exception 'NA-7 FAILED: a task that was theirs to restore could not be';
     end if;
 
     raise exception 'NA7-UNDO';
