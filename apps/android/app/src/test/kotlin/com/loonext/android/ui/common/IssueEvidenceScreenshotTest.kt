@@ -656,6 +656,7 @@ class IssueEvidenceScreenshotTest {
                     draftOpen = writing,
                     onCloseDraft = {},
                     onNotice = {},
+                    onUndoable = { _, _ -> },
                     onSent = {},
                     currency = BillingCurrency.USD,
                     onBook = {},

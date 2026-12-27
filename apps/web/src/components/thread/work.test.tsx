@@ -9,6 +9,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { ApiError } from "@/lib/api/error";
 import type { ConversationDetail } from "@/lib/api/types";
 
 import { useMoney } from "./use-money";
@@ -16,8 +17,9 @@ import { useWork } from "./use-work";
 import { WorkBar } from "./work-bar";
 import { WorkPanel } from "./work-panel";
 
-const { apiFetch, openTask, answers } = vi.hoisted(() => ({
+const { apiFetch, openTask, undoableToast, answers } = vi.hoisted(() => ({
   apiFetch: vi.fn(),
+  undoableToast: vi.fn(),
   openTask: vi.fn(),
   answers: {} as { current: Record<string, unknown[]> },
 }));
@@ -28,6 +30,7 @@ vi.mock("@/lib/company/provider", () => ({
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams(), usePathname: () => "/" }));
 vi.mock("@/lib/api/client", () => ({ apiFetch }));
+vi.mock("@/components/ui/optimistic-undo", () => ({ undoableToast }));
 vi.mock("@/components/tasks/use-task-drawer", () => ({ useTaskDrawer: () => ({ openTask }) }));
 vi.mock("@/components/tasks/linked-tasks", () => ({ LinkedTasks: () => null }));
 vi.mock("@/components/inbox/member-avatar", () => ({ useMemberNames: () => new Map([["sam", "Sam"], ["me", "Dana"]]) }));
@@ -323,6 +326,25 @@ it("offers the booking with the quote they said yes to, in the words of the line
   const booked = await show({ quotes: [quote({ task: { id: "t9", booked: true } })], tasks: [{ ...wanted, scheduled_at: from(30) }] });
   await expect(booked.panel.findByText("Repipe the bath")).resolves.toBeInstanceOf(Element);
   expect(booked.panel.queryByRole("button", { name: "Book the work" })).toBeNull();
+});
+
+it("notes a yes heard on the phone, and takes back a slip", async () => {
+  const waiting = quote({ status: "sent", effective_status: "sent", task: null, allowed_actions: ["revise", "accept", "decline"] });
+  const { panel } = await show({ quotes: [waiting] });
+  const press = async () => {
+    fireEvent.keyDown(panel.getByRole("button", { name: /^Quote for/ }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "They said yes" }));
+  };
+  await press();
+  await waitFor(() => expect(undoableToast).toHaveBeenCalledOnce());
+  expect(apiFetch).toHaveBeenCalledWith("/v1/quotes/q1/accept", expect.objectContaining({ method: "POST" }));
+  expect(undoableToast.mock.calls[0][0]).toMatchObject({ message: "They said yes", undoLabel: "Undo" });
+  undoableToast.mock.calls[0][0].onUndo();
+  await waitFor(() => expect(apiFetch).toHaveBeenCalledWith("/v1/quotes/q1/undo-acceptance", expect.objectContaining({ method: "POST" })));
+
+  apiFetch.mockRejectedValueOnce(new ApiError("conflict", "This quote can no longer be accepted.", 409));
+  await press();
+  await waitFor(() => expect(panel.getByRole("alert").textContent).toBe("This quote can no longer be accepted."));
 });
 
 it("makes every late amount stand out when they owe more than one, with no button to press for the wrong one", async () => {

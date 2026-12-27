@@ -130,7 +130,7 @@ describe("#722 enforced machines", () => {
     if (fn === "payment_requests_transition_guard") {
       migration = "20261229135000_what_a_customer_owes.sql";
     } else if (fn === "quotes_transition_guard") {
-      migration = "20261119195601_withdraw_quotes.sql";
+      migration = "20270101010000_a_yes_on_the_phone_is_a_yes.sql";
     } else if (fn === "calls_transition_guard") {
       migration = "20261111410000_a_call_never_goes_backwards.sql";
     } else if (REMAINING_GUARDS.has(fn)) {

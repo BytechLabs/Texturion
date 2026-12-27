@@ -926,6 +926,7 @@
     "state_transition_expected": [{"args":[["p_machine","text",false],["p_from","text",false],["p_to","text",false]],"set":false,"saves":false,"returns":"value","table":null}],
     "state_transition_expected_before_money_owed": [{"args":[["p_machine","text",false],["p_from","text",false],["p_to","text",false]],"set":false,"saves":false,"returns":"value","table":null}],
     "state_transition_expected_before_quote_withdrawal": [{"args":[["p_machine","text",false],["p_from","text",false],["p_to","text",false]],"set":false,"saves":false,"returns":"value","table":null}],
+    "state_transition_expected_before_yes_on_the_phone": [{"args":[["p_machine","text",false],["p_from","text",false],["p_to","text",false]],"set":false,"saves":false,"returns":"value","table":null}],
     "state_transition_expected_initial": [{"args":[["p_machine","text",false],["p_from","text",false],["p_to","text",false]],"set":false,"saves":false,"returns":"value","table":null}],
     "sweep_terminal_port_credentials": [{"args":[],"set":false,"saves":true,"returns":"value","table":null}],
     "sync_paid_extra_capacity": [{"args":[["p_company_id","uuid",false],["p_billed","integer",false],["p_expected_epoch","bigint",true]],"set":false,"saves":true,"returns":"value","table":null}],

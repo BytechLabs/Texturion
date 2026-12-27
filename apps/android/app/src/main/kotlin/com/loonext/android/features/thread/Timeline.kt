@@ -676,8 +676,10 @@ private fun quoteLine(event: ConversationEvent, actor: String, locale: String?):
     val by = mapOf("by" to actor)
     val line = when (event.type) {
         "quote_sent" -> AppStrings.translate(locale, "thread.sysQuoteSent", by)
-        "quote_accepted" -> AppStrings.translate(locale, "thread.sysQuoteAccepted")
         // The customer from their link, or somebody here who heard it on the phone.
+        "quote_accepted" ->
+            if (event.actor_user_id == null) AppStrings.translate(locale, "thread.sysQuoteAccepted")
+            else AppStrings.translate(locale, "thread.sysQuoteAcceptedBy", by)
         "quote_declined" ->
             if (event.actor_user_id == null) AppStrings.translate(locale, "thread.sysQuoteDeclined")
             else AppStrings.translate(locale, "thread.sysQuoteDeclinedBy", by)
