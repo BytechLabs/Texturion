@@ -229,7 +229,7 @@ export function Dialer(props: DialerProps) {
           }
         }}
       >
-        <DialogHeader>
+        <DialogHeader className="sr-only">
           <DialogTitle>{t("shell.dialANumber")}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4">
