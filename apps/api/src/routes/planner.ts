@@ -145,11 +145,13 @@ plannerRoutes.get("/planner", requireCapability("conversations.read"), async (c)
 plannerRoutes.get("/planner/move", requireCapability("conversations.note"), async (c) => {
   const { from, to, person, give_to: giveTo } = parseWith(moveRequest, c.req.query());
   const now = Date.now();
-  const day = await readPlan(c, { day: from, days: 1 });
-  const { today } = plannerWeek(day, now);
+  // The two weeks on screen, to say which of their days are full, and two weeks from the first day to try.
+  const monday = shiftDay(from, -((new Date(from).getUTCDay() + 6) % 7));
+  const [shown, following] = await Promise.all([readPlan(c, { day: monday, days: 14 }), readPlan(c, { day: to ?? from, days: 14 })]);
+  const { today } = plannerWeek(shown, now);
   if (from < today || (to && to < today)) throw refusal("hours");
-  if ([person, giveTo].some((asked) => asked && !day.members.some((member) => member.id === asked))) throw refusal("not_found");
-  const plan = joinedPlans(day, await readPlan(c, { day: to ?? from, days: 14 }));
+  if ([person, giveTo].some((asked) => asked && !shown.members.some((member) => member.id === asked))) throw refusal("not_found");
+  const plan = joinedPlans(shown, following);
   return c.json(dayMove(plan, { from, to, person, giveTo }, now));
 });
 
