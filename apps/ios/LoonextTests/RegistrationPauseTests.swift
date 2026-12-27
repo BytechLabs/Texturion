@@ -522,7 +522,7 @@ final class RegistrationPauseTests: XCTestCase {
     private func enableUsCardSource() throws -> String {
         try topLevelDeclaration(
             try registrationCardSource(),
-            "private struct EnableUsCard: View {"
+            "struct EnableUsCard: View {"
         )
     }
 

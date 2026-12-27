@@ -6,8 +6,7 @@ private let companyNameMax = 200
 /// The space between two settings in one card.
 private let settingGap: CGFloat = 20
 
-/// The Workspace page: the business, first texts, what carriers hold, the extra contact
-/// fields, and a copy of it all.
+/// The Workspace page: the business, first texts, extra contact fields, then what is rarely needed.
 @MainActor
 struct WorkspaceSectionView: View {
     let scope: SettingsScope
@@ -16,17 +15,26 @@ struct WorkspaceSectionView: View {
     let onOpenNumbers: @MainActor () -> Void
     let onClosed: @MainActor () -> Void
 
+    /// What carriers have on file for the business.
+    @State private var brand: RegistrationDetail?
+
     var body: some View {
         BusinessCard(scope: scope, company: company, onCompanyUpdated: onCompanyUpdated)
+            .task(id: scope.companyId) {
+                brand = (try? await scope.repo.registration(scope.companyId))?.brand
+            }
         NewCustomerCard(scope: scope, company: company, onCompanyUpdated: onCompanyUpdated)
-        BusinessIdentificationCard(
-            scope: scope, country: company.country, onOpenNumbers: onOpenNumbers
-        )
         ContactFieldsCard(scope: scope)
-        WorkspaceExportCard(scope: scope)
-        if scope.role == MemberRole.owner {
-            CloseWorkspaceCard(scope: scope, workspaceName: company.name, onClosed: onClosed)
-        }
+        RowsCard(
+            brand.map {
+                AnyView(
+                    BusinessIdentificationRow(brand: $0, country: company.country, onOpenNumbers: onOpenNumbers)
+                )
+            },
+            MemberRole.has(scope.role, Capability.contactsBulk) ? AnyView(WorkspaceExportRow(scope: scope)) : nil,
+            scope.role == MemberRole.owner
+                ? AnyView(CloseWorkspaceRow(scope: scope, workspaceName: company.name, onClosed: onClosed)) : nil
+        )
     }
 }
 
@@ -223,54 +231,61 @@ private struct IdentityRow {
     let value: String
 }
 
-/// What carriers have on file, once there is something on file.
-private struct BusinessIdentificationCard: View {
-    let scope: SettingsScope
+/// What carriers have on file.
+private struct BusinessIdentificationRow: View {
+    let brand: RegistrationDetail
     let country: String
     let onOpenNumbers: @MainActor () -> Void
 
-    @State private var brand: RegistrationDetail?
+    @State private var isOpen = false
+    /// The page opens once the sheet has closed: a push under a sheet is dropped.
+    @State private var opensNumbers = false
 
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
-        // A stack is there to load from even while it has nothing to show.
-        VStack(spacing: 0) {
-            if !rows.isEmpty { card }
+        SettingsRowAnchor(anchor: "business-identification") {
+            ItemRow(
+                title: t("settingsMore.businessIdCard"),
+                detail: rows.first.map { TimedText(visible: $0.value, spoken: $0.value) },
+                onOpen: { isOpen = true }
+            )
         }
-        .task(id: scope.companyId) {
-            brand = (try? await scope.repo.registration(scope.companyId))?.brand
+        .sheet(isPresented: $isOpen, onDismiss: openNumbers) {
+            SettingSheet(
+                title: t("settingsMore.businessIdCard"), message: t("settingsMore.businessIdCardDesc")
+            ) {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(rows, id: \.label) { row in
+                        HStack(alignment: .top, spacing: 12) {
+                            Text(row.label)
+                                .font(.golos(13))
+                                .foregroundStyle(.secondary)
+                                .frame(width: 110, alignment: .leading)
+                            Text(row.value)
+                                .font(.golos(15))
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                }
+                Button(t("settingsMore.manageRegistration")) {
+                    opensNumbers = true
+                    isOpen = false
+                }
+                .buttonStyle(.secondary)
+                .padding(.top, 14)
+            }
         }
     }
 
-    private var card: some View {
-        SettingsCard(
-            title: t("settingsMore.businessIdCard"), anchor: "business-identification",
-            description: t("settingsMore.businessIdCardDesc")
-        ) {
-            VStack(alignment: .leading, spacing: 6) {
-                ForEach(rows, id: \.label) { row in
-                    HStack(alignment: .top, spacing: 12) {
-                        Text(row.label)
-                            .font(.golos(13))
-                            .foregroundStyle(.secondary)
-                            .frame(width: 110, alignment: .leading)
-                        Text(row.value)
-                            .font(.golos(15))
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                }
-            }
-            Button(t("settingsMore.manageRegistration")) { onOpenNumbers() }
-                .buttonStyle(.secondary)
-                .controlSize(.small)
-                .frame(minHeight: 44)
-        }
+    private func openNumbers() {
+        guard opensNumbers else { return }
+        opensNumbers = false
+        onOpenNumbers()
     }
 
     /// Each detail on file with its label; the ones left blank are dropped.
     private var rows: [IdentityRow] {
-        guard let brand else { return [] }
         func field(_ key: String) -> String { brand.data?[key]?.stringValue ?? "" }
 
         let legalName = brand.sole_proprietor

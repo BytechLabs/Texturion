@@ -50,6 +50,7 @@ const DEFAULT_EXCEPTIONS: Record<string, string> = {
   "components/settings/change-plan-dialog.tsx":
     "plan change: proration notices and a prepaid-year acknowledgement",
   "components/settings/choose-number-dialog.tsx": "picker: a business number",
+  "components/settings/contact-fields-card.tsx": "form: a contact field",
   "components/settings/email-row.tsx": "form: a new email address",
   "components/settings/greeting-recorder.tsx": "form: a phone number to call",
   "components/settings/invite-row.tsx": "an invite: its role, its numbers and sending it again",
