@@ -17,6 +17,8 @@ enum WhatsNewStrings {
             "whatsNew.forYouInOneListBody": "What needs you now is on top: a text that didn’t go, today’s visits, a new customer, a late task, somebody who called. Everything else is one line, such as the money you’re owed. Press a line to open it.",
             "whatsNew.inviteWithALinkTitle": "Invite somebody with a link",
             "whatsNew.inviteWithALinkBody": "On the Team page, type a name and text them the link, no email needed. Choose their role and which numbers they can use before they join, and change it any time by pressing their name.",
+            "whatsNew.olderIphonesTitle": "Loonext runs on iPhones with iOS 17 and later",
+            "whatsNew.olderIphonesBody": "The app used to need iOS 26. Now a crew member with an older iPhone, such as an XS or XR, can install it too.",
             "whatsNew.whatTheyNeedFirstTitle": "See what a customer needs first",
             "whatsNew.whatTheyNeedFirstBody": "A line under the customer’s name says it: a quote to answer, money owed, a visit today. Press it for their tasks, notes, photos and files. The texts below are only what was said.",
             "whatsNew.taskChecklistsTitle": "Give a task a checklist",
@@ -25,8 +27,6 @@ enum WhatsNewStrings {
             "whatsNew.anyTextLaterBody": "Send later now works for the first text to a new customer, and for photos and files. The text waits in the conversation, where you can change it, send it now or stop it.",
             "whatsNew.quoteFromTheirPageTitle": "Read a customer’s page at a glance",
             "whatsNew.quoteFromTheirPageBody": "What you know is on top with one Edit button, then their tasks, photos, calls and history. Press New to send a quote, even if you never texted them. Paid in cash or by cheque? Mark it as paid.",
-            "whatsNew.planTheWeekTitle": "Plan the whole week from your phone",
-            "whatsNew.planTheWeekBody": "Press Book all, and everything waiting gets a day, a time and somebody to go. A repeating task books itself every time. Anyone can put in their days off, and the Planner shows who is off and who is free.",
         ],
         frCA: [
             "whatsNew.bookFromTheTaskTitle": "Planifiez une visite sans quitter la tâche",
@@ -43,6 +43,8 @@ enum WhatsNewStrings {
             "whatsNew.forYouInOneListBody": "Ce qui vous attend est en haut : un texto non envoyé, les visites du jour, un nouveau client, une tâche en retard, un appel manqué. Le reste tient en une ligne, comme l’argent qu’on vous doit. Touchez-la pour l’ouvrir.",
             "whatsNew.inviteWithALinkTitle": "Invitez quelqu’un avec un lien",
             "whatsNew.inviteWithALinkBody": "Dans Équipe, entrez un nom et textez-lui le lien, sans courriel. Choisissez son rôle et les numéros qu’il peut utiliser avant son arrivée, et changez-les quand vous voulez en touchant son nom.",
+            "whatsNew.olderIphonesTitle": "Loonext marche sur les iPhone dès iOS 17",
+            "whatsNew.olderIphonesBody": "L’app exigeait iOS 26. Quelqu’un de l’équipe qui a un iPhone plus ancien, comme un XS ou un XR, peut maintenant l’installer aussi.",
             "whatsNew.whatTheyNeedFirstTitle": "Voyez d’abord ce qu’il faut au client",
             "whatsNew.whatTheyNeedFirstBody": "Une ligne sous son nom le dit : devis sans réponse, argent dû, visite du jour. Touchez-la pour ses tâches, notes, photos et fichiers. En dessous, il ne reste que ce que vous vous êtes dit.",
             "whatsNew.taskChecklistsTitle": "Ajoutez une liste de contrôle à une tâche",
@@ -51,8 +53,6 @@ enum WhatsNewStrings {
             "whatsNew.anyTextLaterBody": "L’envoi plus tard fonctionne aussi pour le premier texto à un nouveau client, et pour les photos et fichiers. Le texto attend dans la conversation : modifiez-le, envoyez-le ou arrêtez-le.",
             "whatsNew.quoteFromTheirPageTitle": "La fiche d’un client, d’un coup d’œil",
             "whatsNew.quoteFromTheirPageBody": "Ce que vous savez est en haut, puis ses tâches, photos, appels et activités. Appuyez sur Nouveau pour un devis, même sans lui avoir jamais écrit. Payé comptant ou par chèque? Marquez-le comme payé.",
-            "whatsNew.planTheWeekTitle": "Planifiez toute la semaine sur votre téléphone",
-            "whatsNew.planTheWeekBody": "Appuyez sur Tout planifier : chaque tâche en attente reçoit un jour, une heure et une personne. Une tâche répétitive se planifie seule. Chacun inscrit ses congés, et on voit qui est libre.",
         ]
     )
 }
