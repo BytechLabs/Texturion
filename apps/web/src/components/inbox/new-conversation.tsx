@@ -47,7 +47,7 @@ import { useUsage } from "@/lib/api/usage";
 import { isFilePaste } from "@/lib/attachments/clipboard";
 import { MMS_ACCEPT, MMS_MAX_MEDIA_ITEMS } from "@/lib/attachments/mms";
 import { contactDisplayName, formatPhone } from "@/lib/format/phone";
-import { formatTimestamp } from "@/lib/format/time";
+import { formatScheduledTime, formatTimestamp } from "@/lib/format/time";
 import { inboxHref } from "@/lib/inbox/thread-href";
 import { cn } from "@/lib/utils";
 import { uuidOrNull } from "@/lib/uuid";
@@ -833,7 +833,7 @@ export function NewConversation() {
               things this does not (Texas opens at noon on a Sunday), so a calm
               line here must never read as "this will send". An ordinary hour
               shows only when it isn't the reader's own. */}
-          {localClock && (localClock.quiet || !sameClock(localClock.label, clockHere(t.locale))) ? (
+          {localClock && (localClock.quiet || !sameClock(localClock.label, formatScheduledTime(new Date().toISOString(), t.locale))) ? (
             <p
               className={
                 localClock.quiet
@@ -917,10 +917,6 @@ export function NewConversation() {
       />
     </div>
   );
-}
-
-function clockHere(locale: string) {
-  return new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit" }).format(new Date());
 }
 
 /** The number beside the name, unless the choice of numbers below already says it. */
