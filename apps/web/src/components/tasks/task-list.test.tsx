@@ -20,7 +20,7 @@ const { apiFetch, openTask, mutate, undoToast, team } = vi.hoisted(() => ({
   openTask: vi.fn(),
   mutate: vi.fn(),
   undoToast: vi.fn(),
-  team: { members: [] as { user_id: string; display_name: string }[] },
+  team: { members: [] as { user_id: string; display_name: string }[], timezone: undefined as string | undefined },
 }));
 
 vi.mock("@/lib/api/client", () => ({ apiFetch }));
@@ -29,6 +29,7 @@ vi.mock("@/lib/api/team", () => ({
   useHasTeammates: () => team.members.length > 1,
   useMembers: () => ({ data: { data: team.members } }),
 }));
+vi.mock("@/lib/api/companies", () => ({ useCompany: () => ({ data: { timezone: team.timezone } }) }));
 vi.mock("@/lib/company/provider", () => ({
   useCompanyId: () => "c-1",
   useActiveCompany: () => ({ companyId: "c-1", role: "owner", userId: "u1" }),
@@ -53,6 +54,7 @@ let server: { open: unknown[]; done: unknown[] };
 beforeEach(() => {
   server = { open: [], done: [] };
   team.members = [DANA, SAM];
+  team.timezone = undefined;
   vi.clearAllMocks();
   apiFetch.mockImplementation(async (path, options) => {
     if (path === "/v1/tasks/bulk") return { matched: 1, applied: [{ id: "a" }], failed: [], capped: false };
@@ -63,7 +65,10 @@ beforeEach(() => {
     return { data: rows.slice(Number(cursor ?? 0), end), next_cursor: end < rows.length ? String(end) : null };
   });
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 function renderList({ state = {}, selecting = false }: { state?: TaskPageState; selecting?: boolean } = {}) {
   const onChange = vi.fn();
@@ -88,6 +93,14 @@ describe("the groups", () => {
     renderList();
     expect(within(await section("Today")).getByText("Maria Alvarez, 14 Birch Lane")).toBeDefined();
     expect(screen.getAllByRole("heading").map((heading) => heading.textContent)).toEqual(["Overdue", "Today", "No date"]);
+  });
+
+  it("goes by the business's clock, and says so on a device with another one", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-23T12:00:00Z"), toFake: ["Date"] });
+    team.timezone = "Asia/Tokyo";
+    server.open = [task("a", { due_at: "2026-12-23T23:00:00Z" })];
+    renderList();
+    expect(within(await section("Tomorrow")).getByText("8 AM GMT+9")).toBeDefined();
   });
 
   it("reads every page before grouping, and shows 20 of a long group", async () => {

@@ -55,7 +55,7 @@ final class NeedsYouTests: XCTestCase {
 @MainActor
 final class NeedRowsTests: XCTestCase {
     /// Wednesday 23 December 2026, 10 in the morning on this phone.
-    private let now = NeedRowsTests.at(23, 10)
+    private let clock = TaskClock(now: NeedRowsTests.at(23, 10), in: .current)
 
     private static func at(_ day: Int, _ hour: Int = 14) -> Date {
         Calendar(identifier: .gregorian).date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour))!
@@ -70,7 +70,7 @@ final class NeedRowsTests: XCTestCase {
     /// `fields` is JSON, such as `"overdue":true`.
     private func isForToday(_ fields: String) throws -> Bool {
         let task: ForYouTask = try decode(#"{"task_id":"t1","title":"Paint the hallway"\#(fields)}"#)
-        return task.isForToday(now)
+        return task.isForToday(clock)
     }
 
     func testATaskIsForTodayWhenItIsLateTodayOrNeedsSortingOut() throws {
@@ -90,13 +90,13 @@ final class NeedRowsTests: XCTestCase {
     }
 
     func testTheDayReadsFailedTextTodaysVisitTheNewCustomerThenTheRest() throws {
-        let day = try ForYouFixture(now: now).forYou()
-        XCTAssertEqual(day.needsYou(now: now).map(\.id), ["c1", "t2", "c4", "t1", "c2", "c5", "c3"])
+        let day = try ForYouFixture(now: clock.now).forYou()
+        XCTAssertEqual(day.needsYou(clock).map(\.id), ["c1", "t2", "c4", "t1", "c2", "c5", "c3"])
         XCTAssertEqual(day.waitingNotSent, 0)
     }
 
     func testAMissedCallInTheListIsLeftOutOfTheRecentCalls() throws {
-        let day = try ForYouFixture(now: now).content()
+        let day = try ForYouFixture(now: clock.now).content()
         XCTAssertEqual(day.recentCalls.map(\.id), ["k1", "k2", "k3", "k4"])
         XCTAssertEqual(day.callsToShow.map(\.id), ["k1", "k3", "k4"])
     }

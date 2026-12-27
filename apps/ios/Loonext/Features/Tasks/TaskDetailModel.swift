@@ -324,9 +324,9 @@ final class TaskDetailModel {
     }
 
     /// A repeat is always for this task and the ones after it, so it never asks which.
-    func setRepeat(_ draft: TaskRepeatDraft?, firstDue: TaskDue?) {
+    func setRepeat(_ draft: TaskRepeatDraft?, firstDue: TaskDue?, clock: TaskClock) {
         guard let task else { return }
-        let due = firstDue ?? task.due
+        let due = firstDue ?? task.due(clock)
         var fields: [String: JSONValue] = [:]
         if let firstDue { fields = taskDueFields(firstDue) }
         fields["repeat"] = draft?.wireBody(due: due?.day) ?? .null

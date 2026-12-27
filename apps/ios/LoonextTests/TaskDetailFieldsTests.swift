@@ -10,7 +10,7 @@ final class TaskDetailFieldsTests: XCTestCase {
     }
 
     /// Wednesday 23 December 2026, 10 in the morning on this phone.
-    private var now: Date { at(23, 10) }
+    private var clock: TaskClock { TaskClock(now: at(23, 10), in: .current) }
 
     private func decode<T: Decodable>(_ json: String) throws -> T {
         try JSONDecoder().decode(T.self, from: Data(json.utf8))
@@ -26,7 +26,7 @@ final class TaskDetailFieldsTests: XCTestCase {
     }
 
     private func rows(_ task: TaskDetail) -> TaskFieldValues {
-        TaskFieldValues(task, now: now, locale: MessageLocale.en, nameOf: { $0 == "u2" ? "Ben" : nil })
+        TaskFieldValues(task, clock: clock, locale: MessageLocale.en, nameOf: { $0 == "u2" ? "Ben" : nil })
     }
 
     // MARK: When

@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isPopup
@@ -42,13 +43,19 @@ import com.loonext.android.core.model.ForYou
 import com.loonext.android.core.model.ForYouMissedCall
 import com.loonext.android.core.model.ForYouTotals
 import com.loonext.android.core.model.LeadSourceReport
+import com.loonext.android.core.time.LocalWorkspaceZone
+import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.features.payments.PaymentChanger
 import com.loonext.android.features.payments.PaymentsRepository
 import com.loonext.android.features.tasks.TaskTestServer
+import com.loonext.android.ui.common.keepPicture
+import com.loonext.android.ui.common.onAPhoneIn
 import com.loonext.android.ui.common.pictureOfAllWindows
 import com.loonext.android.ui.theme.LoonextTheme
 import java.io.File
 import java.time.Instant
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -93,6 +100,7 @@ class ForYouPageTest {
         locale: String = "en",
         fontScale: Float = 1f,
         withLines: Boolean = true,
+        zone: ZoneId = ZoneId.systemDefault(),
     ) {
         val payments = PaymentChanger(PaymentsRepository(server.graph.api), "co_1", CoroutineScope(Dispatchers.Unconfined), "en", {}, { _, _ -> }, {})
         val actions = ForYouActions(
@@ -113,6 +121,7 @@ class ForYouPageTest {
             CompositionLocalProvider(
                 LocalAppLocale provides locale,
                 LocalDensity provides Density(LocalDensity.current.density, fontScale),
+                LocalWorkspaceZone provides zone,
             ) {
                 LoonextTheme(darkTheme = dark) {
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -164,6 +173,18 @@ class ForYouPageTest {
         scrollTo("Unknown")
         compose.onAllNodesWithText("Unknown")[2].performClick()
         assertEquals(listOf("conversation c9"), pressed)
+    }
+
+    @Test
+    fun `a visit is on the business's clock, and says so on a phone elsewhere`() = onAPhoneIn("America/Vancouver") {
+        val toronto = ZoneId.of("America/Toronto")
+        val nine = ZonedDateTime.now(toronto).plusDays(3).withHour(9)
+        open(fullDay(ZonedDateTime.now(toronto)), zone = toronto)
+        scrollTo("My other tasks")
+        press("My other tasks")
+        val visit = "9:00 AM ${TimestampFormat.zoneSign(nine, "en")}"
+        compose.onNode(hasScrollAction()).performScrollToNode(hasContentDescription(visit, substring = true))
+        compose.keepPicture("for-you-elsewhere")
     }
 
     @Test

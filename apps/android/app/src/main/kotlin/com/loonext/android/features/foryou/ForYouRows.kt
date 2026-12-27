@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.QueuedTask
+import com.loonext.android.core.time.workspaceNow
 import com.loonext.android.features.tasks.DoneCircle
 import com.loonext.android.features.tasks.warningInk
 import com.loonext.android.ui.common.ActionMenu
@@ -51,7 +52,6 @@ import com.loonext.android.ui.common.Timestamp
 import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.plainText
 import com.loonext.android.ui.common.spokenAs
-import java.time.ZonedDateTime
 
 private val LEAD_SIZE = 38.dp
 
@@ -142,7 +142,7 @@ internal fun RowSign(icon: ImageVector, tint: Color = MaterialTheme.colorScheme.
 /** When a task happens, who for and where. [onDone] ticks it off, and is null where that isn't offered. */
 @Composable
 internal fun TaskQueueRow(task: QueuedTask, onClick: () -> Unit, onDone: (() -> Unit)? = null) {
-    val timing = queuedTaskTiming(task, ZonedDateTime.now(), LocalAppLocale.current)
+    val timing = queuedTaskTiming(task, workspaceNow(), LocalAppLocale.current)
     val place = queuedTaskPlace(task)
     TickRow(task.title, onClick, onDone) {
         if (timing != null) {

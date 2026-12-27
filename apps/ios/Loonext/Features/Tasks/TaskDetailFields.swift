@@ -7,11 +7,9 @@ extension TaskDetail {
     /// Made from a text or a call, which decides whose task it is.
     var isFromSource: Bool { message_id != nil || source != nil || source_call != nil }
 
-    var due: TaskDue? { TaskDue(dueOn: due_on, dueAt: due_at) }
+    func due(_ clock: TaskClock) -> TaskDue? { TaskDue(dueOn: due_on, dueAt: due_at, clock: clock) }
 
-    var booking: TaskWhen? {
-        parseWireTimestamp(scheduled_at).map { TaskWhen(day: taskDateKey($0), at: $0, booked: true) }
-    }
+    func booking(_ clock: TaskClock) -> TaskWhen? { visitWhen(scheduled_at, clock: clock) }
 }
 
 extension TaskFeedItem {
@@ -20,11 +18,11 @@ extension TaskFeedItem {
 }
 
 extension TaskFieldValues {
-    init(_ task: TaskDetail, now: Date, locale: String?, nameOf: (String) -> String?) {
-        let due = task.due
-        let isOverdue = !task.done && due?.isPast(now: now) == true
+    init(_ task: TaskDetail, clock: TaskClock, locale: String?, nameOf: (String) -> String?) {
+        let due = task.due(clock)
+        let isOverdue = !task.done && due?.isPast(clock) == true
         self.init(
-            booked: task.booking,
+            booked: task.booking(clock),
             due: due,
             isOverdue: isOverdue,
             isHeld: task.calendar_hold == true,

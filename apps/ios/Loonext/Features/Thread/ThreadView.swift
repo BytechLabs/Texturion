@@ -220,6 +220,7 @@ private struct ThreadBody: View {
     @State private var afterMessagePhoneDismiss: (@MainActor () -> Void)?
     @Environment(\.openURL) private var openURL
     @Environment(\.appLocale) private var appLocale
+    @Environment(\.workspaceZone) private var workspaceZone
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
 
     private var canLinkPhones: Bool {
@@ -508,6 +509,7 @@ private struct ThreadBody: View {
                 canText: canContactPhone && composerBanner(detail) == nil
             ),
             locale: appLocale,
+            zone: workspaceZone,
             onShowNote: { jump(to: $0) }
         )
     }

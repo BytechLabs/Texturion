@@ -420,7 +420,7 @@ private struct BehindTheConversation<Shown: View>: View {
             work: ThreadWork(
                 work, controller: controller, money: read,
                 viewer: WorkViewer(userId: "u1", memberNames: names, canWrite: true, canText: true),
-                locale: "en", onShowNote: { _ in }
+                locale: "en", zone: .current, onShowNote: { _ in }
             ),
             names: names
         )

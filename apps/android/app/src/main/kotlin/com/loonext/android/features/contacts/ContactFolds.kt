@@ -31,6 +31,7 @@ import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.ConversationListItem
 import com.loonext.android.core.model.Task
+import com.loonext.android.core.time.LocalWorkspaceZone
 import com.loonext.android.features.activity.ActivityFailed
 import com.loonext.android.features.activity.ActivityRecordType
 import com.loonext.android.features.activity.ActivityRow
@@ -113,7 +114,8 @@ internal fun ContactTasksSection(
     val doneTasks = done.valueOrNull()?.data ?: if (done is LoadState.Failed) emptyList() else return
     if (openTasks.isEmpty() && doneTasks.isEmpty()) return
 
-    val now = remember(openTasks) { ZonedDateTime.now() }
+    val zone = LocalWorkspaceZone.current
+    val now = remember(openTasks, zone) { ZonedDateTime.now(zone) }
     val rows = remember(openTasks, now) { groupTasks(openTasks, now).flatMap { it.rows } }
     var showsAll by rememberSaveable(contactId) { mutableStateOf(false) }
     var showsDone by rememberSaveable(contactId) { mutableStateOf(false) }

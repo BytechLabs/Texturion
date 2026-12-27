@@ -3,6 +3,7 @@
 import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 
+import { useTaskClock } from "@/components/tasks/task-clock";
 import { isOverdue } from "@/components/tasks/task-format";
 import { formatWhen, taskWhen } from "@/components/tasks/task-when";
 import { useTaskDrawer } from "@/components/tasks/use-task-drawer";
@@ -70,9 +71,9 @@ export function ContactTasks({ contactId }: { contactId: string }) {
 function TaskRow({ task }: { task: LinkedTask }) {
   const t = useT();
   const { openTask } = useTaskDrawer();
-  const now = new Date();
-  const isLate = isOverdue(task, now);
-  const when = task.done ? null : taskWhen({ due_at: task.due_at }, now);
+  const clock = useTaskClock();
+  const isLate = isOverdue(task, clock);
+  const when = task.done ? null : taskWhen({ due_at: task.due_at }, clock);
   return (
     <li>
       <ItemRow
@@ -81,7 +82,7 @@ function TaskRow({ task }: { task: LinkedTask }) {
         detail={
           when && (
             <span className={cn(isLate && "text-warning")}>
-              {t(isLate ? "thread.leadWasDue" : "tasks.dueWhen", { when: formatWhen(when, now, t) })}
+              {t(isLate ? "thread.leadWasDue" : "tasks.dueWhen", { when: formatWhen(when, clock, t) })}
             </span>
           )
         }
