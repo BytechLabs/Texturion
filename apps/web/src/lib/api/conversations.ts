@@ -773,11 +773,11 @@ export function useMarkConversationUnread() {
 /**
  * #293 — deferral. "Needs attention, but on Thursday."
  *
- * Both mutations move the row rather than invalidating: a thread deferred from
- * the inbox has to leave the list under the hand that deferred it, and the same
- * row has to appear in the Snoozed view if that view is open in another tab of
- * the same session. `listApplyConversation` re-runs each cached list's own
- * filters against the patched row, so one patch does both.
+ * Both mutations move the row at once: a thread deferred from the inbox has to
+ * leave the list under the hand that deferred it. `listApplyConversation`
+ * re-runs each cached list's own filters against the patched row. A list that
+ * doesn't hold the row has nothing to patch, so the one it moves INTO is read
+ * again (`refreshAfterSnooze`).
  */
 function applySnoozeToCaches(
   queryClient: QueryClient,
@@ -803,6 +803,11 @@ function applySnoozeToCaches(
     keys.conversations.detail(companyId, conversationId),
     (detail) => (detail ? { ...detail, ...patch } : detail),
   );
+}
+
+function refreshAfterSnooze(queryClient: QueryClient, companyId: string): void {
+  void queryClient.invalidateQueries({ queryKey: keys.conversations.lists(companyId) });
+  void queryClient.invalidateQueries({ queryKey: keys.conversations.pinnedRoot(companyId) });
 }
 
 export interface SnoozeConversationInput {
@@ -836,18 +841,16 @@ export function useSnoozeConversation() {
         snooze_kind: kind ?? "snooze",
       });
     },
-    onError: () => {
+    onError: (_error, { conversationId }) => {
       // The row was optimistically removed from the inbox. If the write did not
       // land, leaving it removed hides a live thread — the exact failure this
       // feature must never cause — so reconcile from the server rather than
-      // trusting a snapshot.
+      // trusting a snapshot. The header was told too.
       void queryClient.invalidateQueries({
-        queryKey: keys.conversations.lists(companyId),
-      });
-      void queryClient.invalidateQueries({
-        queryKey: keys.conversations.pinnedRoot(companyId),
+        queryKey: keys.conversations.detail(companyId, conversationId),
       });
     },
+    onSettled: () => refreshAfterSnooze(queryClient, companyId),
   });
 }
 
@@ -868,14 +871,12 @@ export function useUnsnoozeConversation() {
         snooze_kind: null,
       });
     },
-    onError: () => {
+    onError: (_error, conversationId) => {
       void queryClient.invalidateQueries({
-        queryKey: keys.conversations.lists(companyId),
-      });
-      void queryClient.invalidateQueries({
-        queryKey: keys.conversations.pinnedRoot(companyId),
+        queryKey: keys.conversations.detail(companyId, conversationId),
       });
     },
+    onSettled: () => refreshAfterSnooze(queryClient, companyId),
   });
 }
 

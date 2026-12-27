@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { TelnyxApiError, telnyxRequest } from "./client";
-import { completeEnv, stubFetch } from "../test/support";
+import { READ_RETRY_DELAYS_MS, TelnyxApiError, telnyxRequest } from "./client";
+import { completeEnv, stubFetch, withoutRetryWaits } from "../test/support";
 
 const env = completeEnv();
 
@@ -92,10 +92,9 @@ describe(telnyxRequest, () => {
         ? new Response("<html>bad gateway</html>", { status: 502 })
         : undefined,
     );
-    const failure = await telnyxRequest(env, {
-      method: "GET",
-      path: "/v2/phone_numbers",
-    }).catch((error: unknown) => error);
+    const failure = await withoutRetryWaits(() =>
+      telnyxRequest(env, { method: "GET", path: "/v2/phone_numbers" }),
+    ).catch((error: unknown) => error);
     expect(failure).toBeInstanceOf(TelnyxApiError);
     expect((failure as TelnyxApiError).status).toBe(502);
     expect((failure as TelnyxApiError).codes).toEqual([]);
@@ -112,5 +111,59 @@ describe(telnyxRequest, () => {
       path: "/v2/phone_numbers/pn-1",
     });
     expect(result).toBeUndefined();
+  });
+
+  describe("a passing error at Telnyx", () => {
+    /** Telnyx answers these statuses in turn, then keeps giving the last one. */
+    function answers(...statuses: number[]) {
+      const asked: string[] = [];
+      stubFetch((url, request) => {
+        if (url.origin !== "https://api.telnyx.com") return undefined;
+        const status = statuses[Math.min(asked.length, statuses.length - 1)];
+        asked.push(request.method);
+        return status === 200
+          ? Response.json({ data: [{ id: "pn-1" }] })
+          : Response.json({ errors: [{ code: "10007", title: "Unexpected error" }] }, { status });
+      });
+      return asked;
+    }
+    const read = { method: "GET", path: "/v2/phone_numbers" } as const;
+
+    it("asks again, so one 503 on a read is never an error", async () => {
+      const asked = answers(503, 200);
+      await expect(withoutRetryWaits(() => telnyxRequest(env, read))).resolves.toEqual({
+        data: [{ id: "pn-1" }],
+      });
+      expect(asked).toHaveLength(2);
+    });
+
+    it("still throws when the fault lasts", async () => {
+      const asked = answers(503);
+      await expect(withoutRetryWaits(() => telnyxRequest(env, read))).rejects.toMatchObject({
+        status: 503,
+        codes: ["10007"],
+      });
+      expect(asked).toHaveLength(1 + READ_RETRY_DELAYS_MS.length);
+    });
+
+    it.each(["POST", "PUT", "PATCH", "DELETE"] as const)("never repeats a %s", async (method) => {
+      const asked = answers(503, 200);
+      await expect(telnyxRequest(env, { method, path: "/v2/number_orders" })).rejects.toMatchObject({
+        status: 503,
+      });
+      expect(asked).toEqual([method]);
+    });
+
+    it.each([400, 404, 408, 429])("takes a %i as the answer", async (status) => {
+      const asked = answers(status, 200);
+      await expect(telnyxRequest(env, read)).rejects.toMatchObject({ status });
+      expect(asked).toHaveLength(1);
+    });
+
+    it("asks once when the caller is on a live call", async () => {
+      const asked = answers(503, 200);
+      await expect(telnyxRequest(env, { ...read, once: true })).rejects.toMatchObject({ status: 503 });
+      expect(asked).toHaveLength(1);
+    });
   });
 });
