@@ -147,7 +147,8 @@ class QuoteCustomerTest {
     @Test
     fun `somebody who said stop is not offered a quote`() {
         show(optedOut = true)
-        compose.onNodeWithText("New").assertDoesNotExist()
-        compose.onNodeWithText("New task").assertExists()
+        compose.onNodeWithText("New").performClick()
+        compose.onNodeWithText("New quote").assertDoesNotExist()
+        waitFor("New task")
     }
 }

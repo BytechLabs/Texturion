@@ -18,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.core.i18n.LocalAppLocale
@@ -35,7 +36,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** A customer's Files tab: every conversation and task, seen without leaving the app. */
+/** A customer's photos and files from every conversation and task, seen without leaving the app. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w390dp-h844dp-xhdpi")
@@ -86,7 +87,11 @@ class ContactFilesTest {
             }
         }
         waitFor("Dana Whitfield")
-        compose.onNodeWithText(if (locale == "en") "Files" else "Fichiers").performClick()
+        if (photos < 0) return
+        val line = if (locale == "en") "Photos and files" else "Photos et fichiers"
+        waitFor(line)
+        compose.onNodeWithText(line).performScrollTo().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodes(hasContentDescription("panel-0.png")).fetchSemanticsNodes().isNotEmpty() }
     }
 
     private fun waitFor(text: String) = compose.waitUntil(5_000) {
@@ -108,24 +113,19 @@ class ContactFilesTest {
     }
 
     @Test
-    fun `the newest photos and files show, and the rest are one press away`() {
+    fun `one line opens every photo and file, and back is the page`() {
         show(photos = 8)
-        waitFor("permit.pdf")
-        shoot("customer-files")
-        assertEquals(6, compose.onAllNodes(hasContentDescription("panel-", substring = true)).fetchSemanticsNodes().size)
-        compose.onNodeWithText("See all photos and files").performClick()
-        waitFor("Photos and files")
         shoot("customer-files-all")
         assertEquals(8, compose.onAllNodes(hasContentDescription("panel-", substring = true)).fetchSemanticsNodes().size)
         compose.onNodeWithContentDescription("Back").performClick()
-        // Back on the tab they left, not on Details.
-        waitFor("See all photos and files")
+        waitFor("Details")
         assertTrue(server.sent.none { "/v1/conversations/" in it && "attachments" in it })
     }
 
     @Test
     fun `holding a file offers to save or report it`() {
         show(photos = 2)
+        compose.onNodeWithText("Files").performClick()
         waitFor("permit.pdf")
         compose.onNodeWithText("permit.pdf").performTouchInput { longClick() }
         waitFor("Save")
@@ -136,12 +136,9 @@ class ContactFilesTest {
     }
 
     @Test
-    fun `a photo opens in the app, and nothing more is offered when that is all`() {
+    fun `a photo opens in the app`() {
         show(photos = 2, dark = true, locale = "fr-CA")
-        waitFor("permit.pdf")
-        waitFor("Fichier")
         shoot("customer-files-dark-fr")
-        assertTrue(compose.onAllNodes(hasText("Voir les photos et fichiers")).fetchSemanticsNodes().isEmpty())
         compose.onNodeWithContentDescription("panel-1.png").performClick()
         compose.waitUntil(5_000) {
             compose.onAllNodes(hasContentDescription("Fermer")).fetchSemanticsNodes().isNotEmpty()
@@ -149,9 +146,11 @@ class ContactFilesTest {
     }
 
     @Test
-    fun `a customer with nothing shared says where files come from`() {
+    fun `a customer with nothing shared has no line for it`() {
         show(photos = -1)
-        waitFor("Photos and files from their texts, notes and tasks show here.")
+        compose.waitUntil(5_000) { server.asked.any { "/contacts/k1/attachments" in it } }
+        compose.waitForIdle()
+        compose.onNodeWithText("Photos and files").assertDoesNotExist()
     }
 }
 

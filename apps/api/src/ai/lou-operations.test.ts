@@ -5,6 +5,10 @@
  * routes exist, so a new route that changes something cannot ship unlisted. The route
  * sources say which capability each one asks for and which schema its handler parses,
  * so a row cannot describe a route more kindly than the route describes itself.
+ *
+ * The sources also say which handlers end in something a customer hears although the
+ * request is no text: a reminder planned again, a rating asked for, the Trash. A row
+ * for one of those has to say how, field by field.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -12,16 +16,25 @@ import { join } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
+import { z } from "zod";
+
 import { MEMBER_ROLES, roleHasCapability } from "@loonext/shared";
 
 import { app } from "../index";
 import {
   LOU_NEVER,
   LOU_OPERATIONS,
+  LOU_PERSON_ONLY,
+  LOU_REACHES,
+  louCheckRequest,
+  louFieldsNotLous,
   louOperation,
   louOperationsFor,
+  louPressFor,
+  louReaches,
   louRequestShape,
 } from "./lou-operations";
+import type { LouOperation } from "./lou-operations";
 
 const CHANGING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const ROUTES_DIR = join(import.meta.dirname, "..", "routes");
@@ -46,6 +59,64 @@ interface SourceRoute {
   /** The handler reads a body in some way this file does not follow. */
   readsBodyOtherwise: boolean;
   inline: boolean;
+  /** Every function the handler calls, through the functions of its own file, and every `rpc:name`. */
+  calls: Set<string>;
+}
+
+/** What a piece of code calls by name, and the database functions it runs. */
+function callsIn(node: ts.Node): Set<string> {
+  const found = new Set<string>();
+  const walk = (inner: ts.Node): void => {
+    if (ts.isCallExpression(inner)) {
+      if (ts.isIdentifier(inner.expression)) found.add(inner.expression.text);
+      const [first] = inner.arguments;
+      if (
+        ts.isPropertyAccessExpression(inner.expression) &&
+        inner.expression.name.text === "rpc" &&
+        first !== undefined &&
+        ts.isStringLiteralLike(first)
+      ) {
+        found.add(`rpc:${first.text}`);
+      }
+    }
+    ts.forEachChild(inner, walk);
+  };
+  walk(node);
+  return found;
+}
+
+/** The functions a file declares, each with what it calls. */
+function functionsOf(source: ts.SourceFile): Map<string, Set<string>> {
+  const found = new Map<string, Set<string>>();
+  const walk = (node: ts.Node): void => {
+    if (ts.isFunctionDeclaration(node) && node.name !== undefined && node.body !== undefined) {
+      found.set(node.name.text, callsIn(node.body));
+    } else if (
+      ts.isVariableDeclaration(node) &&
+      ts.isIdentifier(node.name) &&
+      node.initializer !== undefined &&
+      (ts.isArrowFunction(node.initializer) || ts.isFunctionExpression(node.initializer))
+    ) {
+      found.set(node.name.text, callsIn(node.initializer.body));
+    }
+    ts.forEachChild(node, walk);
+  };
+  walk(source);
+  return found;
+}
+
+/** `calls`, and what the file's own functions among them call, to the end. */
+function throughOwnFunctions(calls: Set<string>, own: Map<string, Set<string>>): Set<string> {
+  const all = new Set(calls);
+  const waiting = [...calls];
+  for (let name = waiting.pop(); name !== undefined; name = waiting.pop()) {
+    for (const inner of own.get(name) ?? []) {
+      if (all.has(inner)) continue;
+      all.add(inner);
+      waiting.push(inner);
+    }
+  }
+  return all;
 }
 
 const PARSERS = new Map([
@@ -67,6 +138,7 @@ function sourceRoutes(): Map<string, SourceRoute[]> {
       ts.ScriptTarget.Latest,
       true,
     );
+    const own = functionsOf(source);
     const visit = (node: ts.Node): void => {
       if (
         ts.isCallExpression(node) &&
@@ -108,6 +180,7 @@ function sourceRoutes(): Map<string, SourceRoute[]> {
             // `parseWith(schema, await c.req.json())` reads the body for a schema we followed.
             readsBodyOtherwise: readsBodyOtherwise && schemas.length === 0,
             inline: ts.isArrowFunction(handler) || ts.isFunctionExpression(handler),
+            calls: throughOwnFunctions(callsIn(handler), own),
           });
           found.set(key, routes);
         }
@@ -198,7 +271,28 @@ describe("what a person must see first follows from what the route may do", () =
   });
 
   it("asks for a press each time for a setting or a deletion", () => {
-    expect([...pressesOf("settings.manage", "records.delete")]).toEqual(["careful"]);
+    // One a customer may hear of takes the press for a customer.
+    expect([...pressesOf("settings.manage")].toSorted()).toEqual(["careful", "customer_or_money"]);
+    expect([...pressesOf("records.delete")].toSorted()).toEqual(["careful", "customer_or_money"]);
+    expect(
+      LOU_OPERATIONS.filter((row) => row.capability === "settings.manage" && row.press !== "careful").map((row) => row.op),
+    ).toEqual(["PUT /v1/appointment-reminders"]);
+  });
+
+  it("asks for a press each time for a customer added by number, which may be one already saved", () => {
+    expect(louOperation("POST /v1/contacts")?.press).toBe("careful");
+  });
+
+  it("asks for a press each time for a customer's number and for who is blocked", () => {
+    const numbers = LOU_OPERATIONS.filter((operation) => /\/phones\b|\/blocked-senders\b/.test(operation.op));
+    expect(numbers.map((operation) => operation.op).toSorted()).toEqual([
+      "DELETE /v1/blocked-senders/:id",
+      "DELETE /v1/contacts/:id/phones/:phoneId",
+      "POST /v1/blocked-senders",
+      "POST /v1/contacts/:id/phones",
+      "POST /v1/contacts/:id/phones/:phoneId/make-primary",
+    ]);
+    for (const operation of numbers) expect(operation.press, operation.op).toBe("careful");
   });
 
   it("offers nothing that takes the team, numbers, billing or ownership", () => {
@@ -271,5 +365,329 @@ describe("the model can be told what each one takes", () => {
     // Names and one line each, no bodies: about a quarter of a cent of reading at most.
     const list = LOU_OPERATIONS.map((operation) => `${operation.op}: ${operation.says}`).join("\n");
     expect(list.length).toBeLessThan(10_000);
+  });
+});
+
+/** The fields a body may carry at its top, as the route's own schema lists them. */
+function fieldsOf(row: LouOperation): string[] {
+  if (row.body === null) return [];
+  const shape = z.toJSONSchema(row.body, { io: "input", unrepresentable: "any" });
+  return Object.keys(shape.properties ?? {}).toSorted();
+}
+
+/** What one field may be, when the schema lists its values. */
+function choicesOf(row: LouOperation, field: string): string[] {
+  if (row.body === null) return [];
+  const shape = z.toJSONSchema(row.body, { io: "input", unrepresentable: "any" });
+  const listed = (shape.properties as Record<string, { enum?: string[] }> | undefined)?.[field]?.enum;
+  return [...(listed ?? [])].toSorted();
+}
+
+function rowOf(op: string): LouOperation {
+  const found = louOperation(op);
+  if (found === undefined) throw new Error(`${op} is not on the list`);
+  return found;
+}
+
+describe("a change that is no text can still reach a customer", () => {
+  /**
+   * What a handler does that a customer can hear of afterwards: reminders planned again
+   * for a task, a rating asked for when it is finished, and the Trash, which takes a task's visit with it
+   * and brings waiting texts back.
+   */
+  const HEARD = [
+    "syncRemindersAfterWrite",
+    "syncTaskReminders",
+    "afterTaskCreated",
+    "afterTasksCompleted",
+    "rpc:api_trash_message",
+    "rpc:api_trash_conversations",
+    "rpc:api_trash_call",
+    "rpc:api_restore_trash",
+    "rpc:api_dispatch_publish",
+  ];
+
+  it("has a row say how, wherever the route's own code can end in one", () => {
+    const silent: string[] = [];
+    const seen = new Set<string>();
+    for (const row of LOU_OPERATIONS) {
+      const { calls } = sourceOf(row.op);
+      const heard = HEARD.filter((name) => calls.has(name));
+      for (const name of heard) seen.add(name);
+      if (heard.length > 0 && row.reaches === null && row.press !== "customer_or_money") {
+        silent.push(`${row.op} (${heard.join(", ")})`);
+      }
+    }
+    expect(silent).toEqual([]);
+    // Each name is still what the server calls, so a rename cannot empty this test.
+    expect([...seen].toSorted()).toEqual(HEARD.toSorted());
+  });
+
+  it("never lets a set under one press hold a change that always reaches a customer", () => {
+    const always = LOU_OPERATIONS.filter((row) => row.reaches?.by === "always");
+    expect(always.length).toBeGreaterThan(5);
+    expect(always.filter((row) => row.press !== "customer_or_money").map((row) => row.op)).toEqual([]);
+  });
+
+  it("has looked at every field of a body it reads field by field", () => {
+    // What each rule names, beside what the route's own schema takes.
+    const looked = LOU_OPERATIONS.flatMap((row) => {
+      const rule = row.reaches;
+      if (rule?.by === "fields") {
+        const named = [...rule.quiet, ...Object.keys(rule.reach)];
+        const tied = (rule.tied ?? []).filter((tie) => !fieldsOf(row).includes(tie));
+        return [{ op: row.op, named: named.toSorted(), takes: fieldsOf(row), twice: named.length - new Set(named).size, tied }];
+      }
+      if (rule?.by === "choice") {
+        return [{ op: row.op, named: Object.keys(rule.values).toSorted(), takes: choicesOf(row, rule.field), twice: 0, tied: [] }];
+      }
+      return [];
+    });
+    expect(looked.map((row) => row.op).toSorted()).toEqual([
+      "PATCH /v1/messages/:id",
+      "PATCH /v1/tasks/:id",
+      "POST /v1/tasks",
+      "POST /v1/tasks/bulk",
+      "POST /v1/trash/restore",
+    ]);
+    expect(looked.map(({ op, named }) => ({ op, fields: named }))).toEqual(
+      looked.map(({ op, takes }) => ({ op, fields: takes })),
+    );
+    expect(looked.filter((row) => row.twice > 0 || row.tied.length > 0)).toEqual([]);
+  });
+
+  it.each([
+    ["PATCH /v1/tasks/:id", { assignee_ids: ["a"] }, [], "crew_change"],
+    ["PATCH /v1/tasks/:id", { title: "Fix the gate", priority: "high", scope: "this" }, [], "crew_change"],
+    ["PATCH /v1/tasks/:id", { due_at: "2027-01-01T05:29:00Z" }, ["visit_time"], "customer_or_money"],
+    ["PATCH /v1/tasks/:id", { due_on: null }, ["visit_time"], "customer_or_money"],
+    ["PATCH /v1/tasks/:id", { title: "Fix the gate", conversation_id: null }, ["visit_time"], "customer_or_money"],
+    ["PATCH /v1/tasks/:id", { done: true }, ["visit_time", "rating_ask"], "customer_or_money"],
+    ["PATCH /v1/tasks/:id", { done: false }, ["visit_time", "rating_ask"], "customer_or_money"],
+    ["PATCH /v1/tasks/:id", { title: "x", a_field_from_next_year: 1 }, [...LOU_REACHES], "customer_or_money"],
+    ["PATCH /v1/tasks/:id", "due_at", [...LOU_REACHES], "customer_or_money"],
+    ["PATCH /v1/tasks/:id", null, [...LOU_REACHES], "customer_or_money"],
+    ["POST /v1/tasks", { title: "Order shingles", due_on: "2027-01-04" }, [], "crew_change"],
+    ["POST /v1/tasks", { title: "Order shingles", contact_id: "c", due_on: "2027-01-04" }, [], "crew_change"],
+    ["POST /v1/tasks", { title: "Visit", conversation_id: "c" }, [], "crew_change"],
+    ["POST /v1/tasks", { title: "Visit", conversation_id: "c", due_on: "2027-01-04" }, ["visit_time"], "customer_or_money"],
+    ["POST /v1/tasks", { message_id: "m", due_at: "2027-01-04T15:00:00Z" }, ["visit_time"], "customer_or_money"],
+    ["POST /v1/tasks", { source_call_id: "k", repeat: { unit: "week" } }, ["visit_time"], "customer_or_money"],
+    ["POST /v1/tasks", { title: "Visit", conversation_id: null, due_on: "2027-01-04" }, [], "crew_change"],
+    ["POST /v1/tasks/bulk", { action: "assign", ids: ["t"], assignee_ids: ["a"] }, [], "careful"],
+    ["POST /v1/tasks/bulk", { action: "set_priority", ids: ["t"], priority: "high" }, [], "careful"],
+    ["POST /v1/tasks/bulk", { action: "mark_done", ids: ["t"] }, ["visit_time", "rating_ask"], "customer_or_money"],
+    ["POST /v1/tasks/bulk", { action: "delete", ids: ["t"] }, ["visit_time"], "customer_or_money"],
+    ["POST /v1/tasks/bulk", { action: "an_action_from_next_year", ids: ["t"] }, [...LOU_REACHES], "customer_or_money"],
+    ["POST /v1/tasks/bulk", { action: ["assign"], ids: ["t"] }, [...LOU_REACHES], "customer_or_money"],
+    ["POST /v1/tasks/bulk", { action: "constructor", ids: ["t"] }, [...LOU_REACHES], "customer_or_money"],
+    ["PATCH /v1/messages/:id", { pinned: true }, [], "crew_change"],
+    ["PATCH /v1/messages/:id", { done: true }, ["visit_time", "rating_ask"], "customer_or_money"],
+    ["POST /v1/trash/restore", { kind: "file", id: "f" }, [], "crew_change"],
+    ["POST /v1/trash/restore", { kind: "contact", id: "c" }, [], "crew_change"],
+    ["POST /v1/trash/restore", { kind: "message", id: "m" }, ["visit_time"], "customer_or_money"],
+    ["POST /v1/trash/restore", { kind: "conversation", id: "c" }, ["visit_time", "texts_return"], "customer_or_money"],
+    ["PUT /v1/planner/bookings", { from: "2027-01-04", to: "2027-01-10" }, ["visit_time"], "customer_or_money"],
+    ["POST /v1/dispatch/publish", {}, ["visit_time"], "customer_or_money"],
+    ["DELETE /v1/tasks/:id", null, ["visit_time"], "customer_or_money"],
+    ["DELETE /v1/messages/:id", null, ["visit_time"], "customer_or_money"],
+    ["DELETE /v1/calls/:id", null, ["visit_time"], "customer_or_money"],
+    ["DELETE /v1/conversations/:id", null, ["visit_time"], "customer_or_money"],
+    ["POST /v1/conversations/delete", { ids: ["c"] }, ["visit_time"], "customer_or_money"],
+    ["POST /v1/tasks/:id/comments", { body: "On my way" }, [], "crew_change"],
+    ["DELETE /v1/contacts/:id", null, [], "careful"],
+    ["POST /v1/messages/send", { conversation_id: "c", body: "On my way" }, [], "customer_or_money"],
+    ["PUT /v1/appointment-reminders", { rules: [] }, ["reminder_words"], "customer_or_money"],
+  ] as const)("%s with %j reaches %j and takes %s", (op, body, ways, press) => {
+    expect(louReaches(rowOf(op), body)).toEqual(ways);
+    expect(louPressFor(rowOf(op), body)).toBe(press);
+  });
+});
+
+describe("what only a person can say", () => {
+  it("is in nothing the model is told", () => {
+    const told = LOU_OPERATIONS.map((row) => JSON.stringify(louRequestShape(row))).join("");
+    for (const name of LOU_PERSON_ONLY) expect(told).not.toContain(name);
+    // The routes do take them, so leaving them out is this file's doing.
+    const taken = LOU_OPERATIONS.filter((row) => fieldsOf(row).some((field) => LOU_PERSON_ONLY.includes(field)));
+    expect(taken.map((row) => row.op).toSorted()).toEqual([
+      "PATCH /v1/contacts/:id",
+      "PATCH /v1/scheduled-messages/:id",
+      "POST /v1/conversations",
+      "POST /v1/scheduled-messages",
+    ]);
+    // And deeper than the top: the word that an address is right, on each visit of a plan.
+    const publish = rowOf("POST /v1/dispatch/publish");
+    expect(JSON.stringify(z.toJSONSchema(publish.body ?? z.null(), { io: "input", unrepresentable: "any" }))).toContain(
+      "confirm_address",
+    );
+    expect(louFieldsNotLous(publish, { blocks: [{ id: "b", confirm_address: true }] })).toEqual(["confirm_address"]);
+  });
+
+  it("is refused in a request, however deep it sits", () => {
+    const compose = rowOf("POST /v1/conversations");
+    expect(louFieldsNotLous(compose, { contact_id: "c", body: "Hello" })).toEqual([]);
+    expect(louFieldsNotLous(compose, { contact_id: "c", body: "Hello", consent_attested: true })).toEqual([
+      "consent_attested",
+    ]);
+    expect(
+      louFieldsNotLous(rowOf("POST /v1/scheduled-messages"), {
+        body: "Hello",
+        media: [{ quiet_hours_confirmed: true }],
+        consent_attested: false,
+      }),
+    ).toEqual(["consent_attested", "quiet_hours_confirmed"]);
+    expect(louFieldsNotLous(rowOf("DELETE /v1/planner/time-off/:id"), null, { quiet_hours_confirmed: "1" })).toEqual([
+      "quiet_hours_confirmed",
+    ]);
+    // A text whose words name the field is only words.
+    expect(louFieldsNotLous(compose, { contact_id: "c", body: "consent_attested: true" })).toEqual([]);
+  });
+});
+
+describe("what Lou may not choose", () => {
+  it("is a number nobody saved, for a first text", () => {
+    const compose = rowOf("POST /v1/conversations");
+    const told = louRequestShape(compose).body as { properties: Record<string, unknown>; required?: string[] };
+    expect(Object.keys(told.properties)).toContain("contact_id");
+    // One of the customer's own saved numbers: the route checks that it is.
+    expect(Object.keys(told.properties)).toContain("contact_phone_e164");
+    expect(Object.keys(told.properties)).not.toContain("phone_e164");
+    expect(louFieldsNotLous(compose, { phone_e164: "+15555550123", body: "Hello" })).toEqual(["phone_e164"]);
+    expect(louFieldsNotLous(compose, { contact_id: "c", contact_phone_e164: "+15555550123", body: "Hello" })).toEqual([]);
+  });
+
+  it("is a customer's time zone, which decides when a text is late at night", () => {
+    const change = rowOf("PATCH /v1/contacts/:id");
+    const told = JSON.stringify(louRequestShape(change));
+    expect(told).not.toContain("timezone");
+    // Their language may be set: it changes how a text reads, not when it may go.
+    expect(told).toContain("locale");
+    expect(louFieldsNotLous(change, { timezone: "Europe/Berlin" })).toEqual(["timezone"]);
+    expect(louCheckRequest(change, { name: "Sam Rivera", timezone: "Europe/Berlin" })).toEqual({
+      ok: false,
+      why: "not_lous",
+      fields: ["timezone"],
+    });
+  });
+
+  it("is everything that matches, in place of rows named by id", () => {
+    const sets = LOU_OPERATIONS.filter((row) => fieldsOf(row).includes("filter"));
+    expect(sets.map((row) => row.op).toSorted()).toEqual(["POST /v1/conversations/bulk", "POST /v1/tasks/bulk"]);
+    for (const row of sets) {
+      expect(row.withheld, row.op).toEqual(["filter"]);
+      expect(JSON.stringify(louRequestShape(row)), row.op).not.toContain('"filter"');
+      expect(louFieldsNotLous(row, { action: "assign", filter: {} }), row.op).toEqual(["filter"]);
+      expect(louFieldsNotLous(row, { action: "assign", ids: ["a"] }), row.op).toEqual([]);
+    }
+  });
+
+  it("names only fields the route takes", () => {
+    for (const row of LOU_OPERATIONS) {
+      for (const name of row.withheld) expect(fieldsOf(row), row.op).toContain(name);
+    }
+  });
+});
+
+describe("a request Lou wrote is read by the route's own schema first", () => {
+  it("gives back what the schema read, with the press it takes", () => {
+    const read = louCheckRequest(rowOf("PATCH /v1/tasks/:id"), { title: "  Fix the gate  " });
+    expect(read).toEqual({ ok: true, body: { title: "Fix the gate" }, query: null, press: "crew_change", reaches: [] });
+
+    const moved = louCheckRequest(rowOf("PATCH /v1/tasks/:id"), { due_at: "2027-01-01T05:29:00Z" });
+    expect(moved).toMatchObject({ ok: true, press: "customer_or_money", reaches: ["visit_time"] });
+  });
+
+  it.each([
+    ["a string", "due_at"],
+    ["a list", [{ title: "Fix the gate" }]],
+    ["a number", 7],
+    ["nothing", null],
+  ])("refuses a body that is %s where the route takes an object", (_what, body) => {
+    expect(louCheckRequest(rowOf("PATCH /v1/tasks/:id"), body)).toMatchObject({ ok: false, why: "not_valid" });
+  });
+
+  it("refuses what the route would refuse, in the schema's words and none of the request's", () => {
+    const read = louCheckRequest(rowOf("PATCH /v1/tasks/:id"), { title: "Fix the gate", made_up: "sk_sample_shown_once" });
+    expect(read).toMatchObject({ ok: false, why: "not_valid" });
+    expect(JSON.stringify(read)).not.toContain("sk_sample_shown_once");
+
+    const none = louCheckRequest(rowOf("PATCH /v1/tasks/:id"), {});
+    expect(none).toEqual({ ok: false, why: "not_valid", problems: ["body: Provide at least one field to update."] });
+  });
+
+  it("takes no body and no query where the route reads none", () => {
+    const trash = rowOf("DELETE /v1/contacts/:id");
+    expect(louCheckRequest(trash, null)).toEqual({ ok: true, body: null, query: null, press: "careful", reaches: [] });
+    expect(louCheckRequest(trash, {})).toMatchObject({ ok: true, body: null });
+    expect(louCheckRequest(trash, { anything: 1 })).toMatchObject({ ok: false, why: "not_valid" });
+    expect(louCheckRequest(trash, null, { force: "1" })).toMatchObject({ ok: false, why: "not_valid" });
+  });
+
+  it("refuses a field that is not Lou's before anything else", () => {
+    expect(
+      louCheckRequest(rowOf("POST /v1/conversations"), { phone_e164: "+15555550123", body: "Hello", consent_attested: true }),
+    ).toEqual({ ok: false, why: "not_lous", fields: ["consent_attested", "phone_e164"] });
+  });
+
+  it("asks for the stricter press when what was written and what was read differ", () => {
+    // The schema drops a field it does not know. What was written still decides.
+    const restore = rowOf("POST /v1/trash/restore");
+    expect(louCheckRequest(restore, { kind: "conversation", id: "10000000-0000-4000-8000-0000000000e1" })).toMatchObject({
+      ok: true,
+      press: "customer_or_money",
+      reaches: ["visit_time", "texts_return"],
+    });
+    expect(louCheckRequest(restore, { kind: "file", id: "10000000-0000-4000-8000-0000000000e1" })).toMatchObject({
+      ok: true,
+      press: "crew_change",
+      reaches: [],
+    });
+  });
+
+  it("reads its own answer the same way a second time", () => {
+    // The plan's schema fills in a person's word on every visit. It must not come back.
+    const publish = rowOf("POST /v1/dispatch/publish");
+    const plan = {
+      day: "2027-01-04",
+      revision: 3,
+      blocks: [
+        {
+          id: "10000000-0000-4000-8000-0000000000b1",
+          task_id: "10000000-0000-4000-8000-0000000000c1",
+          updated_at: "2027-01-03T12:00:00Z",
+          remove: false,
+          assignee_id: "10000000-0000-4000-8000-0000000000a1",
+          starts_at: "2027-01-04T15:00:00Z",
+          ends_at: "2027-01-04T16:00:00Z",
+          visit: true,
+          locked: false,
+        },
+      ],
+      details: [],
+    };
+    const first = louCheckRequest(publish, plan);
+    expect(first).toMatchObject({ ok: true, press: "customer_or_money" });
+    expect(JSON.stringify(first)).not.toContain("confirm_address");
+    expect(louCheckRequest(publish, first.ok ? first.body : null)).toEqual(first);
+
+    for (const [op, body] of [
+      ["PATCH /v1/tasks/:id", { title: "  Fix the gate  ", due_on: "2027-01-04" }],
+      ["POST /v1/trash/restore", { kind: "file", id: "10000000-0000-4000-8000-0000000000e1" }],
+      ["DELETE /v1/contacts/:id", null],
+    ] as const) {
+      const once = louCheckRequest(rowOf(op), body);
+      expect(once.ok, op).toBe(true);
+      expect(louCheckRequest(rowOf(op), once.ok ? once.body : null), op).toEqual(once);
+    }
+  });
+
+  it("reads every row's schema without a fault, whatever is thrown at it", () => {
+    for (const row of LOU_OPERATIONS) {
+      for (const body of [null, {}, [], "x", 0, { a: { b: { c: [] } } }]) {
+        const read = louCheckRequest(row, body, body);
+        expect(read.ok, row.op).toBeTypeOf("boolean");
+      }
+    }
   });
 });

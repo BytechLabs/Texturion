@@ -35,8 +35,6 @@ vi.mock("@/lib/api/contacts", () => ({
   useRemoveContactPhone: () => ({ isPending: false, mutate: removePhone }),
 }));
 
-vi.mock("@/components/calls/call-button", () => ({ CallButton: () => null }));
-
 vi.mock("sonner", () => ({
   toast: { error: toastError, success: vi.fn() },
 }));
@@ -59,23 +57,14 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("#291 the other numbers", () => {
-  it("PL-1: stays out of the way when there is nothing to say", () => {
-    // Nearly every customer has one line, which the header already shows. An
-    // empty "other numbers" list on every record would be a permanent question
-    // mark to serve the household with two people in it.
-    expect(
-      renderToStaticMarkup(<PhoneList contact={contact([])} canAdd={false} />),
-    ).toBe("");
-
-    const adding = renderToStaticMarkup(<PhoneList contact={contact([])} canAdd />);
-    expect(adding).toContain(PHONE_ADD_LABEL);
-    expect(adding).not.toContain("<ul");
+  it("PL-1: is one quiet button when there is nothing to say", () => {
+    render(<PhoneList contact={contact([])} />);
+    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([PHONE_ADD_LABEL]);
   });
 
   it("PL-2: shows each number with its label", () => {
     const html = renderToStaticMarkup(
       <PhoneList
-        canAdd={false}
         contact={contact([
           {
             id: "p1",
@@ -96,7 +85,7 @@ describe("#291 the other numbers", () => {
     // every inbound text and call, so the crew is told that where they are
     // deciding — otherwise the first time anyone learns it is when a message
     // arrives under a name they did not expect.
-    render(<PhoneList contact={contact([])} canAdd />);
+    render(<PhoneList contact={contact([])} />);
     expect(screen.queryByText(PHONE_MATCH_NOTE)).toBeNull();
 
     fireEvent.click(screen.getByText(PHONE_ADD_LABEL));
@@ -115,7 +104,7 @@ describe("#291 the other numbers", () => {
         422,
       ),
     );
-    render(<PhoneList contact={contact([])} canAdd />);
+    render(<PhoneList contact={contact([])} />);
     fireEvent.click(screen.getByText(PHONE_ADD_LABEL));
     fireEvent.change(screen.getByLabelText("Number"), {
       target: { value: "+14165550188" },
@@ -129,7 +118,7 @@ describe("#291 the other numbers", () => {
   it("PL-5: sends the label as null rather than an empty string", async () => {
     // An unlabelled number is unlabelled. An empty string would render as a
     // stray separator before the number on every client.
-    render(<PhoneList contact={contact([])} canAdd />);
+    render(<PhoneList contact={contact([])} />);
     fireEvent.click(screen.getByText(PHONE_ADD_LABEL));
     fireEvent.change(screen.getByLabelText("Number"), {
       target: { value: "+14165550199" },
@@ -150,7 +139,7 @@ describe("#291 the other numbers", () => {
     // unreachable through the UI. What protects the crew here is the disabled
     // button, so that is what is pinned; the return is the second line of
     // defence, kept for the same reason the address list keeps its own.
-    render(<PhoneList contact={contact([])} canAdd />);
+    render(<PhoneList contact={contact([])} />);
     fireEvent.click(screen.getByText(PHONE_ADD_LABEL));
 
     const add = screen.getByText("Add").closest("button");
@@ -172,7 +161,6 @@ describe("#291 the other numbers", () => {
   it("PL-7: removing one names it, so the wrong row cannot be clicked blind", () => {
     render(
       <PhoneList
-        canAdd={false}
         contact={contact([
           {
             id: "p1",
@@ -189,7 +177,8 @@ describe("#291 the other numbers", () => {
         ])}
       />,
     );
-    fireEvent.click(screen.getByLabelText("Remove +14165550166"));
+    fireEvent.keyDown(screen.getByRole("button", { name: "More actions for (416) 555-0166" }), { key: "Enter" });
+    fireEvent.click(screen.getByRole("menuitem", { name: "Remove (416) 555-0166" }));
     expect(removePhone).toHaveBeenCalledWith("p2");
   });
 });

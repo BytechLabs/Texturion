@@ -11792,6 +11792,8 @@ Texts, calls, notes, statuses, money, quotes, tasks and history were all in one 
 - A page says what somebody gets, in the words of their trade. What isn't in the product isn't on the page.
 - Gone from these pages: labels above titles, numbered steps, boxes with a coloured edge, text in typewriter letters, notes inside pictures and the card with both plans.
 - A Canadian sees an area code in the pictures, not whole numbers to pick from, the same as when signing up.
+
+
 ## D263 - an Android update installs itself once somebody leaves the app (amends D71)
 
 - **Nobody is asked to restart.** A new version downloads through Google Play while people work, and is installed ten minutes after they left the app. The camera, a file picker and the payment page leave it too, which is why it waits. It never installs during a call.
@@ -11827,3 +11829,16 @@ Texts, calls, notes, statuses, money, quotes, tasks and history were all in one 
 - **Bounces and spam reports from both land in one list**, and Amazon's own list is off. People can clear their address in the app, and a second list would go on refusing it.
 - Texts stay with Telnyx. Amazon's price for a text is higher.
 - Without the AWS settings everything goes through Resend, as before.
+
+## D264 - one contact is a page to read, and lists start with one row (amends D174, D181, D245)
+
+A contact's page was a form: every field open, two rows of tabs, and four places to add something. The task list and the inbox put two or three rows of controls above the first line anybody came to read.
+
+- **The page says what is known.** Name, number, what is unusual (opted out, blocked) and three buttons: the conversation, Call and New. Then only the details that are filled in, as label and value. An address opens the map, an email the mail app, another number offers to text, call or copy.
+- **One "Edit" changes everything**, in one form: names, numbers, addresses, email, notes, the workspace's own fields, tags, their time zone and language. It saves as it goes, as before. A link that asks for the time zone opens the form there.
+- **No tabs.** Tasks come next, open ones first, with when they are due and no task number. Photos and files, calls, conversations and what happened are one line each, and open in place. A line with nothing behind it isn't there. An old link to a tab opens its line. On a wide screen the tasks and the lines stand beside the details.
+- What time it is where they are shows only when it differs from the reader's. Who added and last edited a contact is in what happened, which keeps one line for each detail and never repeats old notes: an old gate code there would be read as the right one.
+- **The task list has one row under its title**: whose tasks, and search and filter. A task nobody has shows nothing where the initials go: its menu and the task itself assign it, and so does pointing at the row on a computer. Under Today and Tomorrow a row says only the time, and under Overdue only the date. Anywhere without that heading a late task says "Was due", so its colour isn't the only sign.
+- **The inbox starts with what it shows**, such as "All", in the place of a title. Saved views are in that same list, under the built-in ones, with "Save these filters" only while filters are on. The button that held them is gone. While one is on, its name says what is filtered and no second row repeats it.
+- **Unread has one sign**, the bold name with a dot by the time.
+- A row stays shaded while its menu is open, so it is clear which one the menu is for.

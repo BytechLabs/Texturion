@@ -25,84 +25,65 @@ import SwiftUI
 /// Mirrors apps/web/src/components/scheduled/scheduled-view.tsx and the Android
 /// ScheduledSheet.kt.
 @MainActor
-struct ScheduledSheet: View {
+struct ScheduledList: View {
     let rows: [ScheduledMessage]
     let loadState: LoadState<Void>
     let onRetry: @MainActor () -> Void
     let onOpenConversation: @MainActor (String) -> Void
     let onCancel: @MainActor (String) -> Void
-    var lineMenu: PhoneLineMenu? = nil
 
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.appLocale) private var appLocale
 
     private var held: [ScheduledMessage] { rows.filter(\.isHeld) }
     private var pending: [ScheduledMessage] { rows.filter { !$0.isHeld } }
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if rows.isEmpty {
-                    switch loadState {
-                    case .loading:
-                        ProgressView()
-                            .accessibilityLabel(AppStrings.translate(appLocale, "common.loading"))
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    case .failed(let message):
-                        LoadError(message: message, onRetry: onRetry)
-                    case .ready:
-                        EmptyState(
-                            title: AppStrings.translate(appLocale, "inbox.scheduledEmptyTitle"),
-                            description: ScheduledSend.copyLine(
-                                "nothing_scheduled", locale: appLocale
-                            ),
-                            systemImage: "calendar.badge.clock",
-                            fill: true
-                        )
-                    }
-                } else {
-                    List {
-                        if !held.isEmpty {
-                            Section(
-                                AppStrings.translate(appLocale, "inbox.scheduledNeedsYou")
-                            ) {
-                                ForEach(held) { row in
-                                    ScheduledSheetRow(row: row, onCancel: onCancel) {
-                                        dismiss()
-                                        onOpenConversation(row.conversation_id)
-                                    }
+        Group {
+            if rows.isEmpty {
+                switch loadState {
+                case .loading:
+                    ListSkeleton(rows: 4, lines: 2)
+                case .failed(let message):
+                    LoadError(message: message, onRetry: onRetry)
+                case .ready:
+                    EmptyState(
+                        title: AppStrings.translate(appLocale, "inbox.scheduledEmptyTitle"),
+                        description: ScheduledSend.copyLine(
+                            "nothing_scheduled", locale: appLocale
+                        ),
+                        systemImage: "calendar.badge.clock",
+                        fill: true
+                    )
+                }
+            } else {
+                List {
+                    if !held.isEmpty {
+                        Section(
+                            AppStrings.translate(appLocale, "inbox.scheduledNeedsYou")
+                        ) {
+                            ForEach(held) { row in
+                                ScheduledSheetRow(row: row, onCancel: onCancel) {
+                                    onOpenConversation(row.conversation_id)
                                 }
                             }
                         }
-                        if !pending.isEmpty {
-                            Section(
-                                AppStrings.translate(appLocale, "inbox.scheduledGoingOut")
-                            ) {
-                                ForEach(pending) { row in
-                                    ScheduledSheetRow(row: row, onCancel: onCancel) {
-                                        dismiss()
-                                        onOpenConversation(row.conversation_id)
-                                    }
+                    }
+                    if !pending.isEmpty {
+                        Section(
+                            AppStrings.translate(appLocale, "inbox.scheduledGoingOut")
+                        ) {
+                            ForEach(pending) { row in
+                                ScheduledSheetRow(row: row, onCancel: onCancel) {
+                                    onOpenConversation(row.conversation_id)
                                 }
                             }
                         }
                     }
                 }
-            }
-            .safeAreaInset(edge: .top, spacing: 0) {
-                lineMenu
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 18)
-                    .background(BrandColor.canvas)
-            }
-            .navigationTitle(AppStrings.translate(appLocale, "inbox.scheduledTitle"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                SheetDismissAction(placement: .confirmationAction) {
-                    Button(AppStrings.translate(appLocale, "inbox.done")) { dismiss() }
-                }
+                .scrollContentBackground(.hidden)
             }
         }
+        .background(BrandColor.canvas)
     }
 }
 

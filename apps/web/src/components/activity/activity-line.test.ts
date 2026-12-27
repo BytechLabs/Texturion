@@ -110,6 +110,8 @@ describe("a change to a task", () => {
     ["due", null, "2026-12-24", "Set due date to Dec 24"],
     ["priority", "normal", "urgent", "Changed priority from Normal to Urgent"],
     ["status", "open", "closed", "Changed status from Open to Closed"],
+    ["notes", "Gate code 4482", "Gate code 4417", "Changed notes"],
+    ["custom_fields", null, { gate: "4417" }, "Changed other details"],
   ])("%s reads as words, never as a code", (field, from, to, said) => {
     expect(say(edit(field, from, to))).toBe(said);
   });
@@ -140,5 +142,17 @@ describe(latestOfEach, () => {
     ];
     const newest = steps.map(([kind, payload], at) => ({ ...step(kind, payload), id: String(at) }));
     expect(latestOfEach(newest).map((item) => item.id)).toStrictEqual(["0", "2", "3", "5", "7", "8", "9", "11", "12", "13"]);
+  });
+
+  it("folds only a customer's own details, and never two of their numbers", () => {
+    const newest = [
+      step("edited", { field: "notes", to: "New" }),
+      step("edited", { field: "other_phone", change: "added" }),
+      step("edited", { field: "other_phone", change: "removed" }),
+      step("edited", { field: "notes", to: "Old" }),
+      step("completed"),
+      step("completed"),
+    ].map((item, at) => ({ ...item, id: String(at) }));
+    expect(latestOfEach(newest, "contact").map((item) => item.id)).toStrictEqual(["0", "1", "2", "4", "5"]);
   });
 });

@@ -41,7 +41,6 @@ class PageHeaderGuardTest {
         "features/calls/CallsScreen.kt" to "callsSection",
         "features/contacts/ContactsTab.kt" to "contactsTitle",
         "features/foryou/ForYouTab.kt" to "forYouTitle",
-        "features/inbox/InboxTab.kt" to "inbox.title",
         "features/tasks/TasksTab.kt" to "tasksTitle",
     )
 
@@ -51,7 +50,7 @@ class PageHeaderGuardTest {
     @Test fun `G-3 every exception gives a reason`() = guard.everyExceptionGivesAReason()
 
     @Test
-    fun `G-4 each of the five tabs titles itself with ScreenTitle, once`() {
+    fun `G-4 each tab but the inbox titles itself with ScreenTitle, once`() {
         // Read raw: a "text/*" mime string in a file opens a block comment for the
         // shared scan's comment strip.
         val root = listOf(
@@ -65,5 +64,7 @@ class PageHeaderGuardTest {
             assertEquals("$file draws its title with ScreenTitle, once", 1, calls.size)
             assertTrue("$file's ScreenTitle names $key", calls.single().contains(key))
         }
+        val inbox = File(root, "features/inbox/InboxTab.kt").readText()
+        assertTrue("the inbox's heading is its picker", Regex("""ListPicker\(\s*title = t\("inbox\.title"\)""").containsMatchIn(inbox))
     }
 }

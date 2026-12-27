@@ -3,14 +3,14 @@ import SwiftUI
 private let contactPhotosPerRow = 3
 private let contactPhotoCap = 2 * contactPhotosPerRow
 
-/// #740: the customer's newest photos and files, from every conversation and task
-/// they have. The gallery, one press away, holds the rest. The Android twin is
-/// `ContactFilesSection.kt`.
-@MainActor
+/// The customer's newest photos and files, from every conversation and task they have, behind
+/// one line. The gallery, one press away, holds the rest.
 struct ContactFilesSection: View {
     let companyId: String
     let contactId: String
     let contactName: String
+    @Binding var isOpen: Bool
+    let onReady: @MainActor () -> Void
 
     private let repo: MessagingRepository
 
@@ -22,10 +22,15 @@ struct ContactFilesSection: View {
 
     @Environment(\.appLocale) private var appLocale
 
-    init(graph: AppGraph, companyId: String, contactId: String, contactName: String) {
+    init(
+        graph: AppGraph, companyId: String, contactId: String, contactName: String,
+        isOpen: Binding<Bool>, onReady: @escaping @MainActor () -> Void
+    ) {
         self.companyId = companyId
         self.contactId = contactId
         self.contactName = contactName
+        _isOpen = isOpen
+        self.onReady = onReady
         repo = MessagingRepository(api: graph.api)
     }
 
@@ -44,7 +49,8 @@ struct ContactFilesSection: View {
                 )
         }
         .frame(maxWidth: .infinity)
-        // Signed URLs expire, so every visit reads a fresh page rather than a cache.
+        // Signed URLs expire, so opening it reads a fresh page.
+        .onChange(of: isOpen) { if isOpen { refreshKey += 1 } }
         .task(id: "\(contactId)|\(refreshKey)") { await load() }
         .fullScreenCover(isPresented: $galleryOpen, onDismiss: { refreshKey += 1 }) {
             AttachmentsGalleryView(
@@ -61,31 +67,17 @@ struct ContactFilesSection: View {
     private var content: some View {
         switch state {
         case .loading:
-            HStack {
-                Spacer()
-                ProgressView().controlSize(.small)
-                Spacer()
-            }
-            .padding(.vertical, 12)
+            // Nothing yet says there is anything to open.
+            EmptyView()
         case .failed(let message):
-            LoadError(message: message, variant: .inline) { refreshKey += 1 }
-                .padding(.horizontal, 6)
+            fold { LoadError(message: message, variant: .inline) { refreshKey += 1 } }
         case .ready(let page):
-            if page.data.isEmpty {
-                empty
-            } else {
-                newest(page)
-            }
+            if !page.data.isEmpty { fold { newest(page) } }
         }
     }
 
-    private var empty: some View {
-        EmptyState(
-            title: AppStrings.translate(appLocale, "contactsTasks.noFilesYet"),
-            description: AppStrings.translate(appLocale, "contactsTasks.noFilesYetDetail"),
-            systemImage: "photo.on.rectangle",
-            size: .panel
-        )
+    private func fold(@ViewBuilder _ list: @escaping () -> some View) -> some View {
+        ContactFold(title: AppStrings.translate(appLocale, "thread.photosAndFiles"), isOpen: $isOpen, content: list)
     }
 
     private func newest(_ page: Page<GalleryItem>) -> some View {
@@ -118,13 +110,8 @@ struct ContactFilesSection: View {
     }
 
     private func fileList(_ files: [GalleryItem]) -> some View {
-        PaperCard {
-            ForEach(files, id: \.id) { item in
-                fileRow(item)
-                if item.id != files.last?.id {
-                    RowDivider()
-                }
-            }
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(files, id: \.id) { fileRow($0) }
         }
     }
 
@@ -137,13 +124,16 @@ struct ContactFilesSection: View {
             onReport: { reporting = item },
             onNotice: { AppRouter.shared.say($0) }
         )
-        .padding(.horizontal, 15)
         .frame(minHeight: 48)
     }
 
     private func load() async {
         do {
-            state = .ready(try await repo.gallery(companyId: companyId, scope: .contact(contactId)))
+            let page = try await repo.gallery(companyId: companyId, scope: .contact(contactId))
+            var isFirst = true
+            if case .ready = state { isFirst = false }
+            state = .ready(page)
+            if isFirst { onReady() }
         } catch {
             if case .ready = state {
                 // Keep the stale list on a quiet refetch failure.
