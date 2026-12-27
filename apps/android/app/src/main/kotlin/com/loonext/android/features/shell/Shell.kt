@@ -474,7 +474,7 @@ private fun NavSlot(
     }
 }
 
-/** Live nav counts feeding screen headers ("5 things need you"). The avatar's
+/** Live nav counts. The avatar's
  *  coral dot is NOT here: it reads the shared CacheKeys.unreadNotifications
  *  predicate the notifications screen maintains (#201), never a parallel
  *  count that read mutations can't reach. */
@@ -527,9 +527,14 @@ fun ShellContent(
      * arrived at differently.
      */
     onOpenUnanswered: () -> Unit,
+    onSwitchWorkspace: (String) -> Unit,
     /** #508: the filter the inbox should land on, and the way to report it applied. */
     inboxDestination: InboxDestination?,
     onInboxDestinationConsumed: () -> Unit,
+    /** Whose tasks the Tasks tab should land on, then null once it has. */
+    tasksFor: String?,
+    onOpenTasks: (assignee: String) -> Unit,
+    onTasksShown: () -> Unit,
     onViewedConversationChanged: (conversationId: String?) -> Unit,
     selectedLine: PhoneNumberSummary? = null,
     onSelectLine: (String?) -> Unit = {},
@@ -570,6 +575,8 @@ fun ShellContent(
             onOpenTask = onOpenTask,
             onOpenNotifications = onOpenNotifications,
             onOpenUnanswered = onOpenUnanswered,
+            onOpenTasks = onOpenTasks,
+            onSwitchWorkspace = onSwitchWorkspace,
             // #503: the waiting-room card's three setup buttons. Contacts is a
             // TAB and the other two are settings sections, which is why this is
             // two callbacks rather than one.
@@ -583,6 +590,8 @@ fun ShellContent(
         ShellTab.Tasks -> TasksTab(
             graph, companyId, me, modifier,
             onOpenTask = onOpenTask,
+            startWith = tasksFor,
+            onStarted = onTasksShown,
         )
 
         ShellTab.Contacts -> ContactsTab(

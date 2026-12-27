@@ -41,7 +41,6 @@ class RetiredWordsTest {
 
     private val lineExceptions = mapOf(
         "shell.phoneLine" to "#877 groups Messages and Calls by phone line",
-        "shell.allPhoneLines" to "#877 filters Lou activity locally",
     )
 
     /** Placeholders such as `{label}` name a variable, not a word the reader sees. */

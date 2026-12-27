@@ -60,14 +60,10 @@ const DRAG_SURFACES: Record<
       "with two pointer-downs and no movement — for a tremor, a trackpad, or a " +
       "touch that never registers as a drag.",
   },
-  "components/for-you/bento-layout.tsx": {
-    pointerAlternative: [
-      "editing.onMove(cell.id, -1)",
-      "editing.onMove(cell.id, 1)",
-    ],
+  "components/for-you/arrange-page.tsx": {
+    pointerAlternative: ["onMoveTo(id, ids[at - 1])", "onMoveTo(id, ids[at + 1])"],
     why:
-      "#736: every panel being arranged has Move earlier and Move later " +
-      "buttons beside its drag handle, each one click.",
+      "#736: the menu that says how a panel shows also has Move up and Move down.",
   },
   "components/tasks/planner-views.tsx": {
     pointerAlternative: ["onClick={() => onPick(task)}", "onClick={() => onOpen(booking)}", "onClick={() => onBook(personId, date)}"],

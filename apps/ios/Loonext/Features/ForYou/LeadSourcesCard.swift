@@ -1,114 +1,57 @@
 import SwiftUI
 
-/**
- #301 — where these customers came from, on the home surface.
-
- Hand-port of `apps/web/src/components/for-you/lead-sources-card.tsx` and
- `LeadSourcesCard.kt`.
-
- # The coverage row is the design
-
- #301's fourth Acceptance line — "reporting distinguishes attributed from
- unknown, and never infers silently" — either happens on this panel or does
- not. A ranking built on a third of the conversations can be reordered
- completely by the other two thirds, and an owner acting on it spends real
- money on an artefact.
-
- So "Don't know" is a ROW, in the same list and on the same bar scale as the
- sources rather than a footnote under them. That is the only presentation in
- which an owner sees it competing with the channels they are about to spend on.
-
- # Absent rather than empty
-
- A quiet month renders NOTHING — not a zero, not an encouraging placeholder. A
- workspace that has named no sources gets one sentence about the cheapest way
- to start, because a table whose only row reads "Don't know: 40" is a scolding
- rather than a finding.
- */
+/// #301: where this month's new customers came from. How many are unknown is a row in
+/// the same list and on the same scale as the sources, never a footnote: a ranking
+/// built on a third of the customers can be reordered by the other two thirds. While
+/// most are unknown no source is named as the answer, and one line leads to the fix.
+/// A hand-port of the website's `lead-sources-card.tsx` and `LeadSourcesCard.kt`.
 struct LeadSourcesCard: View {
-    let report: LeadSourceReport?
-    /// #540: where "put a source on the numbers you advertise" happens.
-    ///
-    /// Not optional. A default of nil turns "nobody wired this" into a
-    /// silently inert card rather than a compile error, and this is the state
-    /// a NEW workspace opens on.
+    let report: LeadSourceReport
+    /// Where a number is given its source. Not optional, so nobody ships a dead row (#540).
     let onSetUpSources: @MainActor () -> Void
 
     @Environment(\.appLocale) private var appLocale
 
-    var body: some View {
-        // Loading, or a month in which nothing happened. Silence, not a zero.
-        if let report, report.total + (report.returning ?? 0) + (report.outreach ?? 0) > 0 {
-            // #540: the same heading treatment as the other three measures. Two of
-            // the four carried their title inside the card and two above it, which
-            // read as two different species of panel in one list.
-            VStack(alignment: .leading, spacing: 0) {
-            MeasureHeader(AppStrings.translate(appLocale, "inbox.leadSourcesTitle"))
-            PaperCard {
-                VStack(alignment: .leading, spacing: 0) {
-                    if let count = report.new_customer {
-                        Text(AppStrings.translate(appLocale, "inbox.leadSourcesBreakdown", [
-                            "new": String(count),
-                            "returning": String(report.returning ?? 0),
-                            "outreach": String(report.outreach ?? 0),
-                        ]))
-                        .font(.golos(13))
-                        .foregroundStyle(.secondary)
-                    }
+    private var rows: [LeadSourceRowValue] { leadSourceRows(report, locale: appLocale) }
 
-                    // #232: unless the website is answering, in which case
-                    // there IS something true to show and "you haven't set any
-                    // sources up" would be a reproach aimed at somebody whose
-                    // attribution is already working.
-                    if report.total > 0 && report.sources.isEmpty && report.widget == 0 {
-                        // Sources exist as a feature and this workspace has
-                        // set none up, so every conversation is unknown.
-                        Text(AppStrings.translate(appLocale, "inbox.leadSourcesNoneSetUp"))
-                        .font(.golos(13))
-                        .foregroundStyle(.secondary)
-                        .padding(.top, 6)
-                        // #540: the paragraph tells a new crew what to do and
-                        // web has always offered the door to do it. Both phones
-                        // printed the instruction and stopped.
-                        Button {
-                            Haptics.tap()
-                            onSetUpSources()
-                        } label: {
-                            HStack(spacing: 4) {
-                                Text(
-                                    AppStrings.translate(
-                                        appLocale, "inbox.leadSourcesSetOneUp"
-                                    )
-                                )
-                                Image(systemName: "arrow.right")
-                            }
-                        }
-                        .buttonStyle(.secondary)
-                        .controlSize(.small)
-                        .padding(.top, 8)
-                    } else if report.total > 0 {
-                        body(for: report)
-                    }
+    /// The server decides when too few are known to say which source leads.
+    private var isMostlyUnknown: Bool { report.note != nil }
+
+    private var glance: TimedText? {
+        guard !isMostlyUnknown, let first = rows.first else { return nil }
+        return plainText(first.name)
+    }
+
+    var body: some View {
+        PanelSection(
+            AppStrings.translate(appLocale, "inbox.leadSourcesTitle"),
+            glance: glance,
+            action: {
+                if !rows.isEmpty {
+                    Text(AppStrings.translate(appLocale, "inbox.pipelineWindow"))
+                        .font(.golos(10.5))
+                        .foregroundStyle(BrandColor.muted500)
                 }
-                .padding(16)
             }
-            }
-            .padding(.top, 12)
+        ) {
+            if rows.isEmpty { start } else { sources }
         }
     }
 
+    /// Nothing set up and no customers from the website: one sentence about how to start
+    /// says more than a table whose only row is a reproach.
     @ViewBuilder
-    private func body(for report: LeadSourceReport) -> some View {
-        let rows = leadSourceRows(report, locale: appLocale)
+    private var start: some View {
+        Text(AppStrings.translate(appLocale, "inbox.leadSourcesNoneSetUp"))
+            .font(.golos(13.5))
+            .foregroundStyle(BrandColor.muted600)
+            .padding(16)
+        SeeAllRow(label: AppStrings.translate(appLocale, "inbox.leadSourcesSetOneUp"), onPress: onSetUpSources)
+    }
+
+    @ViewBuilder
+    private var sources: some View {
         let max = ([report.unknown, 1] + rows.map(\.total)).max() ?? 1
-
-        if let headline = leadSourceHeadline(report, locale: appLocale) {
-            Text(headline).font(.golos(15)).padding(.top, 6)
-        }
-        if let note = report.note {
-            Text(note).font(.golos(13)).padding(.top, 8)
-        }
-
         VStack(spacing: 6) {
             ForEach(rows) { row in
                 LeadSourceRow(name: row.name, total: row.total, max: max, muted: false)
@@ -122,21 +65,9 @@ struct LeadSourcesCard: View {
                 )
             }
         }
-        .padding(.top, 10)
-
-        if report.new_customer == nil {
-            Text(
-                AppStrings.translate(
-                    appLocale,
-                    report.total == 1
-                        ? "inbox.leadSourcesFooterOne"
-                        : "inbox.leadSourcesFooterMany",
-                    ["count": String(report.total)]
-                )
-            )
-            .font(.golos(13))
-            .foregroundStyle(.secondary)
-            .padding(.top, 10)
+        .padding(16)
+        if isMostlyUnknown {
+            SeeAllRow(label: AppStrings.translate(appLocale, "inbox.leadSourcesCover"), onPress: onSetUpSources)
         }
     }
 }
@@ -209,102 +140,32 @@ struct LeadSourceRowValue: Identifiable {
     var id: String { name }
 }
 
+extension LeadSourceReport {
+    /// Nobody new got in touch this month: nothing to say, so no panel.
+    var hasCustomers: Bool { total > 0 }
+}
+
 /** How many sources get their own row before the rest are folded together. */
 private let leadSourceTopN = 4
 
-/**
- The headline, in words, or nil when no honest one exists.
-
- Silent when the leading source is under a third of the attributed work: at
- that point "most of your work came from X" is simply false, and the table says
- it better than a wrong sentence would.
- */
-/**
- Every channel this window can name, biggest first.
-
- #232 puts the website in HERE rather than pinning it under the configured
- sources. It is a channel like any other — a workspace whose site brings in most
- of the work should read that at the top of the list, and a row pinned last says
- the opposite by position while its number says otherwise. The server keeps it
- disjoint from `sources` precisely so it can be ranked against them without
- double-counting anybody.
-
- Same tie-break as the server's and as the other two clients', so equal counts
- do not shuffle between a phone and a laptop looking at the same month.
-
- `locale` is defaulted rather than required: the two callers below are a view
- that knows the locale and a test that does not care, and a new required
- parameter is how every `#Preview` in a file stops compiling.
- */
-struct RankedChannel {
-    /// The row label. A title, so it takes a capital.
-    let name: String
-    /// The same channel inside the headline sentence. "came from Your website"
-    /// is the kind of thing only a rendered picture shows you; a source the
-    /// workspace named themselves reads the same either way.
-    let sentenceName: String
-    let total: Int
-}
-
-func leadSourceChannels(
-    _ report: LeadSourceReport,
-    locale: String = "en"
-) -> [RankedChannel] {
-    var channels = report.sources.map {
-        RankedChannel(name: $0.name, sentenceName: $0.name, total: $0.total)
-    }
+/// Every channel this window can name, biggest first. The website is one of them
+/// (#232), ranked with the rest. Same tie-break as the server's and the other two
+/// clients', so equal counts do not shuffle between a phone and a laptop.
+private func leadSourceChannels(_ report: LeadSourceReport, locale: String) -> [LeadSourceRowValue] {
+    var channels = report.sources.map { LeadSourceRowValue(name: $0.name, total: $0.total) }
     if report.widget > 0 {
-        channels.append(
-            RankedChannel(
-                name: AppStrings.translate(locale, "inbox.leadSourcesWebsite"),
-                sentenceName: AppStrings.translate(locale, "inbox.leadSourcesWebsiteInline"),
-                total: report.widget
-            )
-        )
+        let site = AppStrings.translate(locale, "inbox.leadSourcesWebsite")
+        channels.append(LeadSourceRowValue(name: site, total: report.widget))
     }
-    return channels.sorted {
-        $0.total != $1.total ? $0.total > $1.total : $0.name < $1.name
-    }
-}
-
-func leadSourceHeadline(
-    _ report: LeadSourceReport,
-    locale: String = "en"
-) -> String? {
-    guard let top = leadSourceChannels(report, locale: locale).first else { return nil }
-    let attributed = report.total - report.unknown
-    guard attributed > 0 else { return nil }
-    guard Double(top.total) / Double(attributed) >= 0.34 else { return nil }
-    return AppStrings.translate(
-        locale,
-        "inbox.leadSourcesLeading",
-        [
-            "name": top.sentenceName,
-            "count": String(top.total),
-            "total": String(attributed),
-        ]
-    )
+    return channels.sorted { $0.total != $1.total ? $0.total > $1.total : $0.name < $1.name }
 }
 
 /** The rows to render: the top few, then everything else as one. */
-func leadSourceRows(
-    _ report: LeadSourceReport,
-    locale: String = "en"
-) -> [LeadSourceRowValue] {
+func leadSourceRows(_ report: LeadSourceReport, locale: String = "en") -> [LeadSourceRowValue] {
     let ranked = leadSourceChannels(report, locale: locale)
-    var rows = ranked.prefix(leadSourceTopN).map {
-        LeadSourceRowValue(name: $0.name, total: $0.total)
-    }
     let rest = ranked.dropFirst(leadSourceTopN)
-    if !rest.isEmpty {
-        rows.append(
-            LeadSourceRowValue(
-                name: AppStrings.translate(
-                    locale, "inbox.leadSourcesMore", ["count": String(rest.count)]
-                ),
-                total: rest.reduce(0) { $0 + $1.total }
-            )
-        )
-    }
-    return rows
+    guard !rest.isEmpty else { return ranked }
+    let label = AppStrings.translate(locale, "inbox.leadSourcesMore", ["count": String(rest.count)])
+    return Array(ranked.prefix(leadSourceTopN))
+        + [LeadSourceRowValue(name: label, total: rest.reduce(0) { $0 + $1.total })]
 }

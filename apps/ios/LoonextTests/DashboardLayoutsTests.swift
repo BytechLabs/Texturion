@@ -14,7 +14,7 @@ final class DashboardLayoutsTests: XCTestCase {
     private var base: DashboardLayout {
         layout([
             ("unassigned", "two_thirds"),
-            ("waiting", "third"),
+            ("tasks", "line"),
             ("recent_calls", "third"),
         ])
     }
@@ -29,6 +29,8 @@ final class DashboardLayoutsTests: XCTestCase {
                 ("recent_calls", "full"),
                 ("recent_calls", "third"),
                 ("a_panel_from_the_future", "third"),
+                // In the list of needs now, and still in some saved pages.
+                ("waiting", "two_thirds"),
                 ("pipeline", "enormous"),
             ])
         )
@@ -36,74 +38,47 @@ final class DashboardLayoutsTests: XCTestCase {
         XCTAssertNil(DashboardLayouts.normalise(nil))
     }
 
-    func testTheDefaultHasEveryPanelAndTheMostUrgentQueueWide() {
-        let page = DashboardLayouts.defaultLayout(
-            queueOrder: [.waiting, .unassigned, .tasks]
-        )
-        XCTAssertEqual(DashboardLayouts.notInLayout(page), [])
-        XCTAssertEqual(ids(page).sorted(), DashboardLayouts.panelIds.sorted())
-        XCTAssertEqual(page.panels.first { $0.id == "waiting" }?.size, "two_thirds")
-        XCTAssertEqual(page.panels.first { $0.id == "unassigned" }?.size, "third")
-        XCTAssertEqual(
-            ids(page),
-            [
-                "follow_ups", "waiting", "unassigned", "tasks", "outstanding_quotes",
-                "recent_calls", "response_time", "pipeline", "satisfaction", "lead_sources",
-            ]
-        )
+    func testItStartsWithALineForEveryPanel() {
+        XCTAssertEqual(ids(DashboardLayouts.standard), DashboardLayouts.panelIds)
+        XCTAssertTrue(DashboardLayouts.standard.panels.allSatisfy { $0.size == DashboardLayouts.line })
     }
 
-    func testMovingStopsAtTheEnds() {
+    func testAPanelIsPutWhereAnotherStands() {
         XCTAssertEqual(
-            ids(DashboardLayouts.move(base, id: "recent_calls", delta: -1)),
-            ["unassigned", "recent_calls", "waiting"]
+            ids(DashboardLayouts.move(base, id: "recent_calls", to: "tasks")),
+            ["unassigned", "recent_calls", "tasks"]
         )
-        XCTAssertEqual(DashboardLayouts.move(base, id: "unassigned", delta: -1), base)
         XCTAssertEqual(
-            ids(DashboardLayouts.move(base, id: "unassigned", delta: 9)),
-            ["waiting", "recent_calls", "unassigned"]
+            ids(DashboardLayouts.move(base, id: "unassigned", to: "recent_calls")),
+            ["tasks", "recent_calls", "unassigned"]
         )
-        XCTAssertEqual(DashboardLayouts.move(base, id: "pipeline", delta: 1), base)
+        XCTAssertEqual(DashboardLayouts.move(base, id: "pipeline", to: "tasks"), base)
+        XCTAssertEqual(DashboardLayouts.move(base, id: "tasks", to: "tasks"), base)
     }
 
-    func testADroppedPanelLandsWhereTheTargetStood() {
+    func testAPanelShowsWhereItStandsAndOneThatWasNotThereAtTheEnd() {
         XCTAssertEqual(
-            ids(DashboardLayouts.moveTo(base, id: "recent_calls", target: "unassigned")),
-            ["recent_calls", "unassigned", "waiting"]
+            DashboardLayouts.show(base, id: "tasks", size: "full").panels[1],
+            DashboardLayoutEntry(id: "tasks", size: "full")
         )
-    }
-
-    func testSizeCyclesRemoveAndAddWithoutDoubling() {
-        XCTAssertEqual(DashboardLayouts.nextSize("third"), "two_thirds")
-        XCTAssertEqual(DashboardLayouts.nextSize("full"), "third")
-        XCTAssertEqual(
-            DashboardLayouts.resize(base, id: "waiting", size: "full").panels[1],
-            DashboardLayoutEntry(id: "waiting", size: "full")
-        )
-        let without = DashboardLayouts.remove(base, id: "waiting")
+        let without = DashboardLayouts.remove(base, id: "tasks")
         XCTAssertEqual(ids(without), ["unassigned", "recent_calls"])
-        let readded = DashboardLayouts.add(without, id: "waiting")
-        XCTAssertEqual(ids(readded), ["unassigned", "recent_calls", "waiting"])
-        XCTAssertEqual(readded.panels.last?.size, "third")
-        XCTAssertEqual(DashboardLayouts.add(base, id: "waiting"), base)
+        XCTAssertEqual(
+            DashboardLayouts.show(without, id: "tasks", size: DashboardLayouts.line).panels.last,
+            DashboardLayoutEntry(id: "tasks", size: DashboardLayouts.line)
+        )
     }
 
-    func testAHideablePanelInTheHiddenSetIsHiddenAndAQueueNeverIs() {
+    func testAHideablePanelInTheHiddenSetIsHiddenAndTasksNeverAre() {
         XCTAssertTrue(DashboardLayouts.isHidden(["pipeline"], "pipeline"))
-        XCTAssertFalse(DashboardLayouts.isHidden(["waiting"], "waiting"))
-        for queue in DashboardLayouts.queueIds {
-            XCTAssertFalse(DashboardLayouts.isHideable(queue))
-        }
+        XCTAssertFalse(DashboardLayouts.isHidden(["tasks", "unassigned"], "tasks"))
+        XCTAssertFalse(DashboardLayouts.isHideable("unassigned"))
     }
 
-    func testEveryPanelHasANameAndANoteInBothLanguages() {
+    func testEveryPanelHasANameInBothLanguages() {
         for id in DashboardLayouts.panelIds {
             for locale in [nil, "fr"] as [String?] {
                 XCTAssertGreaterThan(DashboardLayouts.label(id, locale: locale).count, 2)
-                XCTAssertTrue(
-                    DashboardLayouts.note(id, locale: locale).hasSuffix("."),
-                    "the note for \(id) is not a sentence"
-                )
             }
         }
     }

@@ -98,7 +98,7 @@ export function callEndReason(
   return key ? t(key) : null;
 }
 
-/** D258: they rang, nobody picked up, and nobody has talked to them since. */
+/** D262: they rang, nobody picked up, and nobody has talked to them since. */
 export function isStillMissed(call: { direction?: string; outcome: string | null; returned?: boolean }): boolean {
   return call.outcome === "missed" && call.direction !== "outbound" && !call.returned;
 }

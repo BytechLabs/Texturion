@@ -1,13 +1,6 @@
 package com.loonext.android.features.foryou
 
-import com.loonext.android.ui.common.CopyablePhoneNumber
-import com.loonext.android.ui.common.IconSize
 import androidx.compose.foundation.clickable
-import com.loonext.android.ui.common.SegmentedSize
-import com.loonext.android.ui.common.Segment
-import com.loonext.android.ui.common.SegmentedControl
-import com.loonext.android.ui.common.PaperCard
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,7 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
-import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.TrendingDown
 import androidx.compose.material.icons.outlined.TrendingUp
 import androidx.compose.material3.HorizontalDivider
@@ -28,27 +21,26 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
 import com.loonext.android.core.format.ResponseTimeFormat
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
-import com.loonext.android.ui.common.MeasureHeader
 import com.loonext.android.core.model.ResponseTimeReport
-import com.loonext.android.ui.common.ProportionRing
+import com.loonext.android.ui.common.CopyablePhoneNumber
+import com.loonext.android.ui.common.IconSize
+import com.loonext.android.ui.common.Segment
+import com.loonext.android.ui.common.SegmentedControl
+import com.loonext.android.ui.common.SegmentedSize
 import com.loonext.android.ui.common.formatPhone
-import com.loonext.android.ui.common.asToggleButton
-import com.loonext.android.ui.theme.accentMark
+import com.loonext.android.ui.common.plainText
 
 /**
  * #239 — the response-time panel, Paper & Olive.
@@ -131,44 +123,44 @@ fun ResponseTimeCard(
      * inert row instead of a compile error (#503).
      */
     onOpenUnanswered: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
-    Column(modifier.padding(top = 14.dp)) {
-        // #540: the SHARED heading, not a second copy of it. This card and
-        // Satisfaction each carried their own Row+Text saying the same thing as
-        // MeasureHeader, which is how four cards on one screen end up two
-        // pixels apart in a list nobody can put a finger on.
-        MeasureHeader(t("inbox.responseTimeTitle")) {
-            // Segmented, not a menu: three choices are faster to hit, and the
-            // current window stays readable at a glance.
-            SegmentedControl(
-                segments = listOf(7, 30, 90).map { option ->
-                    Segment(option, t("inbox.analyticsWindowDays", "days" to option.toString()))
-                },
-                selected = days,
-                onSelect = onWindow,
-                size = SegmentedSize.Sm,
-                minSegmentWidth = 48.dp,
-            )
-        }
+    PanelSection(
+        t("inbox.responseTimeTitle"),
+        glance = report?.median_seconds?.let { plainText(ResponseTimeFormat.format(it)) },
+        action = { ReportWindow(days, onWindow) },
+    ) {
+        when {
+            report == null ->
+                Text(
+                    t("inbox.responseLoading"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(14.dp),
+                )
 
-        PaperCard(Modifier.fillMaxWidth()) {
-            when {
-                report == null ->
-                    Text(
-                        t("inbox.responseLoading"),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(14.dp),
-                    )
+            !report.hasLeads -> NoLeadHeadline(report)
 
-                report.leads == 0 && (report.missed_callers?.total ?: 0) == 0 ->
-                    NoLeadHeadline(report)
-
-                else -> ResponseTimeBody(report, onOpenUnanswered)
-            }
+            else -> ResponseTimeBody(report, onOpenUnanswered)
         }
     }
+}
+
+/** Nobody new got in touch: nothing to say, so no panel. */
+internal val ResponseTimeReport.hasLeads: Boolean
+    get() = leads > 0 || (missed_callers?.total ?: 0) > 0
+
+/** Segmented, not a menu: three choices are faster to hit, and the current one stays readable. */
+@Composable
+internal fun ReportWindow(days: Int, onWindow: (Int) -> Unit) {
+    SegmentedControl(
+        segments = listOf(7, 30, 90).map { option ->
+            Segment(option, t("inbox.analyticsWindowDays", "days" to option.toString()))
+        },
+        selected = days,
+        onSelect = onWindow,
+        size = SegmentedSize.Sm,
+        minSegmentWidth = 48.dp,
+    )
 }
 
 @Composable
@@ -195,46 +187,12 @@ private fun ResponseTimeBody(
         NoLeadHeadline(report)
     } else Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 13.dp, bottom = 10.dp)) {
         Row(verticalAlignment = Alignment.Bottom) {
-            // #540: how much of the week actually got answered, as a shape. The
-            // laptop has had this since the dashboard overhaul and the phones did
-            // not, which read as two different products. Absent when there were no
-            // new customers in the window, because an empty ring beside a dash is
-            // a picture of nothing.
-            if (report.leads > 0) {
-                ProportionRing(
-                    value = report.answered.toFloat(),
-                    total = report.leads.toFloat(),
-                    label = t(
-                        "inbox.responseRingAria",
-                        "answered" to report.answered.toString(),
-                        "leads" to report.leads.toString(),
-                    ),
-                    color = accentMark(),
-                    // #540: the same mark web draws — 40, with the count
-                    // inside it. At 22 the arc is an icon, and there is no room
-                    // for the figure that says what it is counting.
-                    size = 40.dp,
-                    centre = report.answered.toString(),
-                    modifier = Modifier.padding(bottom = 2.dp),
-                )
-            }
-            Icon(
-                Icons.Outlined.Schedule,
-                contentDescription = null,
-                // #540: PADDING FIRST, THEN SIZE. Compose applies modifiers
-                // outside-in, so `.size(IconSize.Small).padding(start = 7.dp)` gave the
-                // glyph 15 - 7 = 8dp to draw a clock face in — it rendered as an
-                // unrecognisable dot beside the number. Found by looking at a
-                // screenshot; a compile and every existing test were happy.
-                modifier = Modifier.padding(start = 7.dp, bottom = 2.dp).size(IconSize.Small),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
             Text(
                 ResponseTimeFormat.format(report.median_seconds),
                 style = MaterialTheme.typography.headlineSmall.copy(
                     fontWeight = FontWeight.SemiBold,
                 ),
-                modifier = Modifier.padding(start = 7.dp, end = 6.dp),
+                modifier = Modifier.padding(end = 6.dp),
             )
             Text(
                 t("inbox.responseToAnswer"),
@@ -292,29 +250,6 @@ private fun ResponseTimeBody(
         }
     }
 
-    if (report.unanswered > 0) {
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onOpenUnanswered)
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                buildUnansweredLine(report.unanswered, locale),
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.weight(1f),
-            )
-            Icon(
-                Icons.AutoMirrored.Outlined.ArrowForward,
-                contentDescription = null,
-                modifier = Modifier.size(IconSize.Small),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
     // #540: a disclosure control that LOOKS like one.
     //
@@ -360,24 +295,17 @@ private fun ResponseTimeBody(
     if (open) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
         Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
-            val missed = report.missed_callers
-            if (missed != null && missed.total > 0) {
-                Row(
-                    Modifier.fillMaxWidth().minimumInteractiveComponentSize().clickable(onClick = onOpenUnanswered),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        t(
-                            "inbox.responseMissedCallers",
-                            "total" to missed.total.toString(),
-                            "reached" to missed.reached.toString(),
-                            "unreached" to missed.unreached.toString(),
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null, modifier = Modifier.size(IconSize.Small))
-                }
+            if (report.unanswered > 0) InboxRow(buildUnansweredLine(report.unanswered, locale), onOpenUnanswered)
+            report.missed_callers?.takeIf { it.total > 0 }?.let { missed ->
+                InboxRow(
+                    t(
+                        "inbox.responseMissedCallers",
+                        "total" to missed.total.toString(),
+                        "reached" to missed.reached.toString(),
+                        "unreached" to missed.unreached.toString(),
+                    ),
+                    onOpenUnanswered,
+                )
             }
             DetailRow(
                 t("inbox.responseSlowest"),
@@ -441,6 +369,18 @@ fun buildUnansweredLine(count: Int, locale: String): String = AppStrings.transla
     if (count == 1) "inbox.responseUnansweredOne" else "inbox.responseUnansweredMany",
     mapOf("count" to count.toString()),
 )
+
+/** A figure somebody can act on. The leads themselves are in the list at the top of the page. */
+@Composable
+private fun InboxRow(label: String, onOpen: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().minimumInteractiveComponentSize().clickable(onClick = onOpen),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+        Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null, modifier = Modifier.size(IconSize.Small))
+    }
+}
 
 @Composable
 private fun DetailRow(label: String, value: String, phoneNumber: String? = null) {
