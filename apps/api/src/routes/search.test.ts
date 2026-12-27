@@ -58,7 +58,7 @@ describe("GET /v1/search", () => {
           matched_at: "2026-07-01T10:00:00+00:00",
           direction: "note",
           snippet: "the <b>quote</b> you asked for",
-          contact: { id: "dddddddd-1111-4222-8333-444444444444", name: "Jo" },
+          contact: { id: "dddddddd-1111-4222-8333-444444444444", name: "Jo", phone_e164: "+14155550122" },
         },
       ],
       contacts: [
@@ -100,7 +100,7 @@ describe("GET /v1/search", () => {
     );
     expect(res.status).toBe(200);
     const body = await res.json<{
-      conversations: { snippet: string; direction: string }[];
+      conversations: { snippet: string; direction: string; opted_out: boolean }[];
       contacts: { opted_out: boolean }[];
       tasks: { id: string; done: boolean }[];
       attachments: { id: string; owner_type: string }[];
@@ -112,6 +112,7 @@ describe("GET /v1/search", () => {
     expect(body.conversations[0].direction).toBe("note");
     // Who asked for no more texts is said before somebody writes one.
     expect(body.contacts.map((contact) => contact.opted_out)).toEqual([true, false]);
+    expect(body.conversations[0].opted_out).toBe(true);
     expect(body.tasks).toEqual([
       {
         id: TASK_ID,
@@ -187,8 +188,10 @@ describe("GET /v1/search", () => {
     const conversations = Array.from({ length: 3 }, (_, i) => ({
       id: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`,
       matched_at: `2026-07-01T10:00:0${5 - i}+00:00`,
+      contact: { phone_e164: "+14155550122" },
     }));
     const sb = memberStub();
+    sb.on("GET", "/rest/v1/opt_outs", () => []);
     sb.on("POST", "/rest/v1/rpc/api_search_v2", () => ({
       conversations,
       ...emptyArms(),

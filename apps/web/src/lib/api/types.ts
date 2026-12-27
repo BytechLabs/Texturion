@@ -2253,6 +2253,7 @@ export interface SearchConversationHit {
   id: string;
   status: ConversationStatus;
   is_spam: boolean;
+  opted_out?: boolean;
   last_message_at: string;
   contact: ContactSummary;
   matched_message_id: string;

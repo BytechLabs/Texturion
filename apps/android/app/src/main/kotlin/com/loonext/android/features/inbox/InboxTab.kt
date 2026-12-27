@@ -148,6 +148,7 @@ import com.loonext.android.core.model.isConversationFlaggedUrgent
 import com.loonext.android.core.model.Me
 import com.loonext.android.core.model.Member
 import com.loonext.android.core.model.SearchContactHit
+import com.loonext.android.core.model.SearchConversationHit
 import com.loonext.android.core.model.SearchResult
 import com.loonext.android.core.model.ScheduledMessage
 import com.loonext.android.core.model.Tag
@@ -2971,51 +2972,7 @@ private fun SearchResultsPane(
                     // route carries the id so the thread scrolls + flashes it.
                     onClick = { onOpenMessage(hit.id, hit.matched_message_id) },
                 ) {
-                    val name = hit.contact.name ?: formatPhone(hit.contact.phone_e164)
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 15.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.Top,
-                    ) {
-                        SearchAvatar(name, size = 40.dp)
-                        Spacer(Modifier.width(11.dp))
-                        Column(Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    name,
-                                    style = MaterialTheme.typography.titleSmall.copy(
-                                        fontSize = 13.5.sp,
-                                    ),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Timestamp(
-                                    hit.matched_at,
-                                    textStyle = MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = 11.sp,
-                                    ),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        .copy(alpha = 0.7f),
-                                )
-                            }
-                            val snippet = highlightSnippet(hit.snippet)
-                            val notePrefix = t("inbox.searchNotePrefix")
-                            Text(
-                                buildAnnotatedString {
-                                    if (hit.direction == "note") append(notePrefix)
-                                    append(snippet)
-                                },
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(top = 2.dp),
-                            )
-                        }
-                    }
+                    SearchConversationRow(hit, blocked = hit.contact.phone_e164 in controller.blockedPhones)
                 }
             }
             if (hasMore) {
@@ -3247,6 +3204,61 @@ private fun TaskRing(done: Boolean) {
         }
     } else {
         Box(ring.border(1.8.dp, MaterialTheme.colorScheme.outline, CircleShape))
+    }
+}
+
+@Composable
+internal fun SearchConversationRow(hit: SearchConversationHit, blocked: Boolean) {
+    val name = hit.contact.name ?: formatPhone(hit.contact.phone_e164)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 15.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        SearchAvatar(name, size = 40.dp)
+        Spacer(Modifier.width(11.dp))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        name,
+                        style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.5.sp),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (blocked) BlockedBadge()
+                    if (hit.opted_out) OptedOutBadge()
+                }
+                Spacer(Modifier.width(8.dp))
+                Timestamp(
+                    hit.matched_at,
+                    textStyle = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 11.sp,
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                        .copy(alpha = 0.7f),
+                )
+            }
+            val snippet = highlightSnippet(hit.snippet)
+            val notePrefix = t("inbox.searchNotePrefix")
+            Text(
+                buildAnnotatedString {
+                    if (hit.direction == "note") append(notePrefix)
+                    append(snippet)
+                },
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
     }
 }
 

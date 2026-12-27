@@ -10,6 +10,9 @@ import { SearchResults } from "./search-results";
 const { apiFetch } = vi.hoisted(() => ({ apiFetch: vi.fn() }));
 vi.mock(import("@/lib/api/client"), () => ({ apiFetch }));
 vi.mock(import("@/lib/company/provider"), () => ({ useCompanyId: () => "company" }));
+vi.mock("@/components/blocked/block-number", () => ({
+  useBlockedNumber: (number: string) => ({ blocked: number === "+14165550199" ? { id: "b" } : undefined }),
+}));
 vi.mock(import("@/components/settings/settings-link-guard"), () => ({
   useCanOpenSettings: () => () => true,
 }));
@@ -73,6 +76,18 @@ it("loads page two into the Inbox and keeps the first twenty conversations", asy
   );
   expect(screen.getAllByRole("link")).toHaveLength(21);
   expect(apiFetch.mock.calls[1][1].searchParams.cursor).toBe("page-two");
+});
+
+it("says who is blocked or opted out, on a text and on a contact", async () => {
+  openSearch({
+    ...emptyPage,
+    conversations: [conversation(1), { ...conversation(2), opted_out: true }],
+    contacts: [{ id: "pat", name: "Pat Rivera", phone_e164: "+14165550199", opted_out: false }],
+  });
+
+  expect((await screen.findByRole("link", { name: /Customer 2/ })).textContent).toContain("Opted out");
+  expect(screen.getByRole("link", { name: /Customer 1/ }).textContent).not.toContain("Opted out");
+  expect(screen.getByRole("link", { name: /Pat Rivera/ }).textContent).toContain("Blocked");
 });
 
 it("opens a matched contact's thread and shows separate task and voicemail hits", async () => {

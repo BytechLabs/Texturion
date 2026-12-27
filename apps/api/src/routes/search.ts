@@ -32,7 +32,7 @@ const CONTACT_LIMIT = 10;
 const PALETTE_ARM_LIMIT = 5;
 
 interface SearchResult {
-  conversations: { id: string; matched_at: string }[];
+  conversations: { id: string; matched_at: string; contact: { phone_e164: string } }[];
   contacts: { phone_e164: string }[];
   tasks: unknown[];
   attachments: unknown[];
@@ -82,14 +82,16 @@ searchRoutes.get("/search", requireCapability("conversations.read"), async (c) =
     "search",
   );
 
-  const optedOut = await optedOutPhones(
-    db,
-    c.get("companyId"),
-    result.contacts.map((contact) => contact.phone_e164),
-  );
   const page = buildPage(result.conversations, limit, "matched_at");
+  const optedOut = await optedOutPhones(db, c.get("companyId"), [
+    ...page.data.map((hit) => hit.contact.phone_e164),
+    ...result.contacts.map((contact) => contact.phone_e164),
+  ]);
   return c.json({
-    conversations: page.data,
+    conversations: page.data.map((hit) => ({
+      ...hit,
+      opted_out: optedOut.has(hit.contact.phone_e164),
+    })),
     contacts: result.contacts.map((contact) => ({
       ...contact,
       opted_out: optedOut.has(contact.phone_e164),

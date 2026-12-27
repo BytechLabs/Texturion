@@ -6,6 +6,7 @@ import { Lock, MessageSquarePlus, SearchX } from "lucide-react";
 import Link from "next/link";
 import { Fragment, useEffect, useRef, useState } from "react";
 
+import { ContactSigns } from "@/components/blocked/contact-signs";
 import { useCanOpenSettings } from "@/components/settings/settings-link-guard";
 import { useT } from "@/i18n/provider";
 import { useInboxSearch } from "@/lib/api/search";
@@ -200,8 +201,9 @@ export function SearchResults({
               className="flex items-center gap-3 border-b border-border-subtle px-4 py-3 transition-colors duration-150 ease-out hover:bg-app-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             >
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium text-foreground">
-                  {contactDisplayName(hit.contact)}
+                <span className="flex items-center gap-2 text-sm font-medium text-foreground">
+                  <span className="truncate">{contactDisplayName(hit.contact)}</span>
+                  <ContactSigns contact={{ ...hit.contact, opted_out: hit.opted_out }} />
                 </span>
                 <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
                   {/* The matched message is an internal note (D29 direction) —
@@ -247,8 +249,9 @@ export function SearchResults({
                   onClick={thread ? handleThreadLinkClick : undefined}
                   className="flex min-w-0 flex-1 flex-col gap-0.5 px-4 py-3 transition-colors duration-150 ease-out hover:bg-app-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                 >
-                  <span className="truncate text-sm font-medium text-foreground">
-                    {contactDisplayName(contact)}
+                  <span className="flex items-center gap-2 text-sm font-medium text-foreground">
+                    <span className="truncate">{contactDisplayName(contact)}</span>
+                    <ContactSigns contact={contact} />
                   </span>
                   <span className="truncate text-xs tabular-nums text-foreground-tertiary">
                     {contact.matched_line ?? formatPhone(contact.phone_e164)}
