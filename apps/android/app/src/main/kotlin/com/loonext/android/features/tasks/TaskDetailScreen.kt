@@ -792,6 +792,8 @@ private fun TaskDetailFields(
     val last = task.last_task?.takeUnless { task.done }?.let { one ->
         parseInstant(one.done_at)?.let { one.id to TaskWhen(it.atZone(now.zone).toLocalDate(), at = null, booked = false) }
     }
+    // What was read on another day says nothing about this one.
+    val today = task.on_my_way?.takeIf { visits.any { visit -> visit.at.toLocalDate() == now.toLocalDate() } }
     TaskFields(
         values = TaskFieldValues(
             due = due,
@@ -831,7 +833,10 @@ private fun TaskDetailFields(
         onOpenCustomer = task.contact?.let { contact -> onOpenContact?.let { open -> { open(contact.id) } } },
         onOpenConversation = (task.conversation_id ?: task.customer_conversation_id)?.takeUnless { noAccess }
             ?.let { id -> onOpenConversation?.let { open -> { open(id, null) } } },
-        reminder = { CustomerReminder(task, due, now, onChange = editor::setReminders) },
+        onMyWay = today?.takeIf { it.choices.isNotEmpty() }?.let { offer -> { OnMyWayButton(offer) { editor.sayOnMyWay(offer, it) } } },
+        told = today?.let { said -> { OnMyWayLine(said, now, choices) } },
+        // They have just heard that somebody is coming.
+        reminder = if (whoIsComing(today, now) != null) null else ({ CustomerReminder(task, due, now, onChange = editor::setReminders) }),
         references = references.takeUnless { noAccess },
         textingCustomer = task.contact?.name.orEmpty().takeIf { task.conversation_id != null },
         onAgain = editor::doAgain.takeIf { onBook != null && !noAccess },

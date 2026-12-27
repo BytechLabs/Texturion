@@ -41,6 +41,7 @@ import com.loonext.android.ui.common.pictureOfAllWindows
 import com.loonext.android.ui.common.previewMe
 import com.loonext.android.ui.theme.LoonextTheme
 import java.io.File
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -274,6 +275,76 @@ class TaskDetailTest {
         inSheet("Save").performClick()
         waitForText("Undo")
         assertEquals(listOf("b2" to "usr_1"), lastChange().save.map { it.id to it.assignee_id })
+    }
+
+    /** What the server sends on the day itself, with the rest in [said]. */
+    private fun today(said: String, who: String = "usr_1", customer: String = "Maria Alvarez"): String {
+        val start = ZonedDateTime.now().withHour(23).withMinute(30).toInstant()
+        return """"scheduled_at":"$start","visits":[{"id":"b0","starts_at":"$start","assignee_ids":["$who"]}],""" +
+            """"assignee_ids":["$who"],"contact":{"id":"c1","name":"$customer"},"conversation_id":"th1",""" +
+            """"addr_street":"1214 Cypress Ave","on_my_way":{"conversation_id":"th1",$said}"""
+    }
+
+    private val onMyWayWords = """"choices":[{"minutes":10,"text":"En route - environ 10 minutes."},{"minutes":20,"text":"En route - environ 20 minutes."}]"""
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `on the day the customer is told that somebody is on the way`() {
+        server.answers["POST /v1/messages/send"] = MockResponse(
+            code = 201,
+            body = """{"id":"m9","conversation_id":"th1","direction":"outbound","body":"","created_at":"2026-12-23T10:00:00Z"}""",
+        )
+        show(today(onMyWayWords))
+        compose.keepPicture("on-my-way")
+        press("On my way")
+        waitForText("Text them you'll arrive in")
+        compose.keepPicture("on-my-way-menu")
+        // To five minutes, as the server says it.
+        val soon = Instant.ofEpochSecond((Instant.now().epochSecond / 300 + 4) * 300)
+        server.task = TaskTestServer.task("Fix the sink", today(""""coming":{"by":"usr_1","there_at":"$soon"}"""))
+        press("20 min")
+        waitForText("You arrive about")
+        compose.keepPicture("on-the-way")
+        compose.onNodeWithText("On my way").assertDoesNotExist()
+        assertEquals(
+            listOf("""POST /v1/messages/send {"conversation_id":"th1","body":"En route - environ 20 minutes."}"""),
+            server.sent.toList(),
+        )
+    }
+
+    @Test
+    fun `a text about the way there that didn't go out is offered again`() {
+        refuseWrites()
+        show(today(onMyWayWords))
+        press("On my way")
+        press("10 min")
+        waitForText("It could not be saved.")
+        press("On my way")
+        press("10 min")
+        waitForSent(2)
+        assertEquals(1, server.sentKeys.distinct().size)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `everybody sees when somebody arrives, and the reminder makes room for it`() {
+        val soon = Instant.ofEpochSecond((Instant.now().epochSecond / 300 + 4) * 300)
+        show(
+            today(""""coming":{"by":"usr_2","there_at":"$soon"}""", who = "usr_2", customer = "Maria Alvarez-Montgomery and Sons"),
+            """"due_on":"${LocalDate.now()}","reminders":{"state":"queued"}""",
+        )
+        compose.onNodeWithText("Sam Okafor arrives about", substring = true).assertExists()
+        compose.onNodeWithText("Remind this customer").assertDoesNotExist()
+        compose.keepPicture("somebody-arrives")
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `a text about the way there that never arrived says so`() {
+        show(today(""""failed":true,$onMyWayWords""", customer = "Maria Alvarez-Montgomery and Sons"))
+        compose.onNodeWithText("Text not delivered").assertExists()
+        compose.onNodeWithText("On my way").assertExists()
+        compose.keepPicture("on-my-way-failed")
     }
 
     @Test
