@@ -975,11 +975,11 @@ private struct ThreadBody: View {
                 item: $confirmDiscardQueued,
                 // Quoting it back is the point: a queued row shows a couple of
                 // lines, and the person is about to lose whichever ones they
-                // cannot see. The quotation marks are punctuation around the
-                // customer's own words, so they stay out of the catalogue.
+                // cannot see.
                 message: { pending in
                     AppStrings.translate(appLocale, "thread.deleteQueuedBody")
-                        + "\n\n“\(pending.body)”"
+                        + "\n\n"
+                        + AppStrings.translate(appLocale, "trash.quoted", ["text": pending.body])
                 },
                 confirmLabel: AppStrings.translate(appLocale, "common.delete"),
                 cancelLabel: AppStrings.translate(appLocale, "thread.keepIt")

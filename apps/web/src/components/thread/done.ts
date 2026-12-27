@@ -25,8 +25,11 @@ export function doneEventExcerpt(body: string, t: Translate = EN): string {
   const clean = body.replaceAll(/\s+/g, " ").trim();
   // #189: MMS is not photos-only.
   if (clean === "") return t("thread.doneExcerptAttachment");
-  if (clean.length <= DONE_EXCERPT_MAX) return `"${clean}"`;
-  return `"${clean.slice(0, DONE_EXCERPT_MAX).trimEnd()}…"`;
+  const start =
+    clean.length <= DONE_EXCERPT_MAX
+      ? clean
+      : `${clean.slice(0, DONE_EXCERPT_MAX).trimEnd()}…`;
+  return t("trash.quoted", { text: start });
 }
 
 /**
@@ -35,8 +38,8 @@ export function doneEventExcerpt(body: string, t: Translate = EN): string {
  * stored excerpt (D8 PII posture). A cache-miss (the message isn't loaded, or
  * was pruned) degrades to "a message" rather than inventing text.
  *
- *   Sam marked "Can you come Thursday?" done
- *   Sam marked "Can you come Thursday?" not done
+ *   Sam marked “Can you come Thursday?” done
+ *   Sam marked “Can you come Thursday?” not done
  */
 export function doneEventSentence(
   event: Pick<ConversationEvent, "type" | "payload">,

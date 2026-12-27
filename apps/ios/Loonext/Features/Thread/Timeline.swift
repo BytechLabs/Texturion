@@ -564,8 +564,10 @@ private func excerpt(of body: String?, locale: String?) -> String {
     guard let body else { return AppStrings.translate(locale, "thread.doneExcerptMessage") }
     let words = body.split(whereSeparator: \.isWhitespace).joined(separator: " ")
     if words.isEmpty { return AppStrings.translate(locale, "thread.doneExcerptAttachment") }
-    if words.count <= excerptMax { return "\"\(words)\"" }
-    return "\"\(String(words.prefix(excerptMax)).trimmingCharacters(in: .whitespaces))…\""
+    let start = words.count <= excerptMax
+        ? words
+        : String(words.prefix(excerptMax)).trimmingCharacters(in: .whitespaces) + "…"
+    return AppStrings.translate(locale, "trash.quoted", ["text": start])
 }
 
 private let excerptMax = 48

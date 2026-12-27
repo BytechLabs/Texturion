@@ -42,6 +42,14 @@ export type Translate = ((
 ) => string) & { readonly locale: Locale };
 
 /**
+ * French puts a space inside its quotation marks, and a line must not break
+ * there. Done on the catalogue's sentence, before a customer's words go in.
+ */
+function keepQuotesWhole(sentence: string): string {
+  return sentence.replaceAll("« ", "«\u00A0").replaceAll(" »", "\u00A0»");
+}
+
+/**
  * Build the lookup for one locale.
  *
  * Exported so a server component or a test can translate without a provider —
@@ -75,10 +83,11 @@ export function makeTranslate(locale: Locale): Translate {
      * has lost a translation, and a reader meeting `payments.askAction` has
      * lost the product.
      */
-    const raw =
+    const raw = keepQuotesWhole(
       table?.[name] ??
-      (fallback[section] as Record<string, string> | undefined)?.[name] ??
-      key;
+        (fallback[section] as Record<string, string> | undefined)?.[name] ??
+        key,
+    );
     if (!vars) return raw;
     return raw.replaceAll(/\{(\w+)\}/g, (match, token: string) =>
       token in vars ? String(vars[token]) : match,

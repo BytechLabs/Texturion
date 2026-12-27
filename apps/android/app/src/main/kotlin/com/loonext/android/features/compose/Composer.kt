@@ -2348,7 +2348,8 @@ suspend fun stageMmsMedia(
         } catch (_: Exception) {
             // Name is display-only; the type and bytes below decide admission.
         }
-        val display = name?.trim()?.takeIf { it.isNotEmpty() }?.let { "\"$it\"" }
+        val display = name?.trim()?.takeIf { it.isNotEmpty() }
+            ?.let { AppStrings.translate(locale, "trash.quoted", mapOf("text" to it)) }
             ?: AppStrings.translate(locale, "thread.thatFile")
 
         val contentType = mmsTypeForFile(resolver.getType(uri), name)

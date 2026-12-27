@@ -1655,7 +1655,7 @@ private fun ThreadLoaded(
     confirmDiscardQueued?.let { pending ->
         ConfirmDialog(
             title = t("thread.deleteQueuedTitle"),
-            body = t("thread.deleteQueuedBody") + "\n\n“${pending.body}”",
+            body = t("thread.deleteQueuedBody") + "\n\n" + t("trash.quoted", "text" to pending.body),
             confirmLabel = t("common.delete"),
             onConfirm = {
                 haptics.reject()
