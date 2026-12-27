@@ -24,6 +24,8 @@ export interface JwksAuth {
   jwksUrl: string;
   privateKey: CryptoKey;
   jwk: JWK;
+  /** The private half as SIGN_IN_KEYS, for a server that signs people in itself. */
+  signInKeys: string;
   /**
    * Mint a Supabase-shaped access token. `sub` is the seeded auth.users id;
    * `issuer` MUST be `<SUPABASE_URL>/auth/v1` (jwt.ts expectedIssuer).
@@ -39,7 +41,7 @@ export interface JwksAuth {
 
 /** Boot the fake JWKS server on an ephemeral port with a fresh ES256 key. */
 export async function startFakeJwks(): Promise<JwksAuth> {
-  const { publicKey, privateKey } = await generateKeyPair("ES256");
+  const { publicKey, privateKey } = await generateKeyPair("ES256", { extractable: true });
   const kid = "e2e-es256-key";
   const jwk: JWK = {
     ...(await exportJWK(publicKey)),
@@ -67,6 +69,7 @@ export async function startFakeJwks(): Promise<JwksAuth> {
     jwksUrl: `${origin}/auth/v1/.well-known/jwks.json`,
     privateKey,
     jwk,
+    signInKeys: JSON.stringify([{ ...(await exportJWK(privateKey)), kid }]),
     async token({ sub, issuer, expiresIn = 3600, audience = "authenticated" }) {
       const now = Math.floor(Date.now() / 1000);
       return new SignJWT({})

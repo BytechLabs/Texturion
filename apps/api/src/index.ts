@@ -95,6 +95,11 @@ import { marketingRoutes } from "./routes/marketing";
 import { widgetRoutes } from "./routes/widget";
 import { contactsRoutes } from "./routes/contacts";
 import { conversationsRoutes } from "./routes/conversations";
+import { connectLive, LIVE_PATH, wayOf } from "./live/connect";
+import { passOn } from "./moving";
+import { sweepLiveUpdates, withLiveUpdates } from "./live/outbox";
+import { settleStoredFilesTotal } from "./storage/ceiling";
+import { matchStoredFiles } from "./storage/match";
 import { trashRoutes } from "./routes/trash";
 import { purgeTrash } from "./trash/purge";
 import { processCustomerErasures } from "./trash/customer-erasure";
@@ -134,6 +139,7 @@ import { appReleaseRoutes } from "./routes/app-release";
 import { appReturnRoutes } from "./routes/app-return";
 import { customerDocumentPageRoutes, customerDocumentRoutes } from "./routes/customer-document";
 import { exportDownloadRoutes } from "./routes/export-download";
+import { fileRoutes } from "./routes/files";
 import { exportsRoutes } from "./routes/exports";
 import { auditLogRoutes } from "./routes/audit-log";
 import { settingChoicesRoutes } from "./routes/setting-choices";
@@ -168,6 +174,7 @@ import { textEnablementRoutes } from "./routes/text-enablement";
 import { reportsRoutes } from "./routes/reports";
 import { rigRoutes } from "./routes/rig";
 import { usageRoutes } from "./routes/usage";
+import { signInRoutes } from "./sign-in/routes";
 import { startNextVisits } from "./crons/next-visits";
 import { expirePaymentRequests } from "./crons/payment-requests";
 import { pollPortRequests } from "./telnyx/porting";
@@ -240,6 +247,12 @@ function reportUnexpected(
 
 /** Outermost, so every request runs in its own database-pressure scope. */
 app.use("*", databasePressure(allowedOriginsOf));
+
+/** What a request saves reaches the people looking without holding up its answer. */
+app.use("*", async (c, next) => {
+  const waitUntil = waitUntilOf(c);
+  await (waitUntil === undefined ? next() : withLiveUpdates(waitUntil, next));
+});
 
 /**
  * #586 — security headers on EVERY response, before anything else is mounted.
@@ -345,6 +358,7 @@ app.get("/health/db", async (c) => {
  * Nothing here is sensitive: three version strings and a store URL, which
  * every copy of the app learns on first launch anyway.
  */
+app.route("/", signInRoutes);
 app.route("/", appReleaseRoutes);
 app.route("/", appReturnRoutes);
 // #294 — the page a customer opens with no account. Mounted at the ROOT, not
@@ -359,6 +373,7 @@ app.route("/", publicPaymentRoutes);
 // The page somebody opens from an invite link, before they have an account (D225).
 app.route("/", publicInviteRoutes);
 app.route("/", exportDownloadRoutes);
+app.route("/", fileRoutes);
 app.route("/", customerDocumentPageRoutes);
 
 /**
@@ -662,6 +677,7 @@ export const CRON_JOBS: Record<CronSchedule, readonly CronEntry[]> = {
   // The scan is a partial index over live clocks only, so a quiet minute costs
   // one indexed lookup returning nothing.
   "* * * * *": [
+    job("job:live-updates", sweepLiveUpdates),
     job("job:lead-chase", runLeadChaseJob),
     // #233: send later. Every minute for the same reason as the ladder above —
     // a coarser cadence would make "8:00am" mean "some time between 8:00 and
@@ -820,9 +836,11 @@ export const CRON_JOBS: Record<CronSchedule, readonly CronEntry[]> = {
   "25 * * * *": [
     job("job:carrier-ceiling", runCarrierCeilingJob),
     job("job:daily-call-spend", runDailyCallSpendJob),
+    job("job:stored-files-total", settleStoredFilesTotal),
   ],
   "30 15 * * *": [
     job("job:prune-webhook-events", pruneWebhookEvents),
+    job("job:match-stored-files", matchStoredFiles),
     // #581: the widget's proof-of-number rows. Beside the others because it is
     // the same kind of obligation — except these are strangers' numbers and
     // IPs rather than a customer's, which is the half nobody had a caller for.
@@ -884,6 +902,14 @@ export const handler = {
     try {
       const unready = await rigUnreadyResponse(env);
       if (unready !== null) return unready;
+      if (new URL(request.url).pathname === LIVE_PATH) {
+        const validated = getEnv(env);
+        const way = wayOf(validated);
+        if (way === null) {
+          return (await passOn(request, validated)) ?? new Response(null, { status: 404 });
+        }
+        return await connectLive(request, validated, way);
+      }
       return await appFor(request, env).fetch(request, env, ctx);
     } catch (error) {
       const rayId = request.headers.get("cf-ray") ?? undefined;
@@ -968,7 +994,9 @@ export const handler = {
     const rigRefusal = await rigDatabaseRefusal(validated);
     if (rigRefusal !== null) throw new Error(`rig cron not run: ${rigRefusal}`);
 
-    await runScheduledJobs(validated, cron, CRON_JOBS[cron], now, waitUntil);
+    await withLiveUpdates(waitUntil, () =>
+      runScheduledJobs(validated, cron, CRON_JOBS[cron], now, waitUntil),
+    );
   },
 } satisfies ExportedHandler<Bindings>;
 
@@ -1027,3 +1055,4 @@ export default handler;
  * wrapper (D146).
  */
 export { CallSessionDO } from "./calls/session-do";
+export { LiveRoomDO } from "./live/room";
