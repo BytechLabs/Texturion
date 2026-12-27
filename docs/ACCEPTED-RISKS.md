@@ -53,11 +53,9 @@ Four entries have come out since. Their numbers are not used again.
 
 - **R5, unlimited storage.** A crew's own uploads now have a ceiling by plan
   (D34).
-- **R6, up to a day of data between backups.** Not accepted any more, and not
-  closed: turning on point-in-time recovery is a purchase waiting to be made. A
-  scheduled check (`backups` in `.github/workflows/ops.yml`) reads the newest
-  backup every day and fails when it is late. `docs/DISASTER-RECOVERY.md` has the
-  figures.
+- **R6, up to a day of data between backups.** Closed. The database can go back to
+  any minute of the last 14 days (D274). `docs/DISASTER-RECOVERY.md` has the restore
+  that proved it, and a daily check fails if that stops being possible.
 - **R7, usage that didn't say its channel.** `usage_events` has had a channel
   since `supabase/migrations/20260802050000_usage_events_channel.sql`.
 - **R9, live updates after a sign-out.** Not accepted any more. Joining live

@@ -231,7 +231,7 @@ export const homeEn = {
     "We built Loonext because we watched small shops run the whole business off one person's cell. No sales team, no investors leaning on us to upsell you.",
   ctaFounderAfter: "; we answer.",
   ctaSecurityBefore:
-    "Your data is encrypted in transit and at rest, we keep message content out of our analytics and error logs, and it's stored in the United States. The details are on our",
+    "Your data is encrypted in transit and at rest, we keep message content out of our analytics and error logs, and our database is in the United States. The details are on our",
   ctaSecurity: "security page",
 } as const;
 
@@ -446,7 +446,7 @@ export const homeFr: Translated<typeof homeEn> = {
     "On a bâti Loonext parce qu'on a vu des petits commerces faire rouler toute l'entreprise sur le cellulaire d'une seule personne. Aucune équipe de vente, aucun investisseur qui nous pousse à vous vendre plus.",
   ctaFounderAfter: "; on répond.",
   ctaSecurityBefore:
-    "Vos données sont chiffrées en transit et au repos, nous gardons le contenu des messages hors de nos analyses et de nos journaux d'erreurs, et il est stocké aux États-Unis. Les détails sont sur notre",
+    "Vos données sont chiffrées en transit et au repos, nous gardons le contenu des messages hors de nos analyses et de nos journaux d'erreurs, et notre base de données est aux États-Unis. Les détails sont sur notre",
   ctaSecurity: "page sécurité",
 };
 
