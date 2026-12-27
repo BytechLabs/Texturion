@@ -6,7 +6,7 @@ import XCTest
 /// What a task in the queue says about itself. The website's `task-rows.test.tsx` covers the same cases.
 final class QueuedTaskTextTests: XCTestCase {
     /// Wednesday 23 December 2026, 10 in the morning on this phone.
-    private let now = QueuedTaskTextTests.at(23, 10)
+    private let clock = TaskClock(now: QueuedTaskTextTests.at(23, 10), in: .current)
 
     private static func at(_ day: Int, _ hour: Int) -> Date {
         Calendar(identifier: .gregorian).date(
@@ -26,7 +26,7 @@ final class QueuedTaskTextTests: XCTestCase {
     }
 
     private func timing(_ task: some QueuedTask, _ locale: String = "en") -> QueuedTaskTiming? {
-        queuedTaskTiming(task, now: now, locale: locale)
+        queuedTaskTiming(task, clock: clock, locale: locale)
     }
 
     func testMyVisitIsTheDateHoweverLateTheTaskIs() throws {

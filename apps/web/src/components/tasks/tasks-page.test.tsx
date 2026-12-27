@@ -16,6 +16,7 @@ vi.mock("@/lib/api/client", () => ({
       ? { data: [{ id: "a", title: "Fit the faucet", done: false, labels: [], assignee_ids: [] }], next_cursor: null }
       : { data: [] },
 }));
+vi.mock("@/lib/api/companies", () => ({ useCompany: () => ({ data: undefined }) }));
 vi.mock("@/lib/company/provider", () => ({
   useCompanyId: () => "c-1",
   useActiveCompany: () => ({ companyId: "c-1", role: "owner", userId: "u1" }),

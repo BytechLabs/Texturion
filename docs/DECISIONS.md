@@ -11867,6 +11867,14 @@ For you had nine headings, each with its own count and its own list, and a sente
 - **It is one line above the tab, where the other notices stand.** It covers nothing, never shows inside a conversation, and waits while the business itself needs something. After the yes the same line says when the new version installs.
 - The iPhone has no such way. The App Store updates apps overnight, and its card keeps the link.
 
+## D271 - a task's time is on the business's clock (amends D15)
+
+A visit was booked on the business's clock in Planner, but every list, page and date field read it on the clock of whatever phone was looking. Somebody away in another time zone, or whose phone was set to one, saw a different hour than the rest of the crew, and a due time they set landed at the wrong hour for everybody else.
+
+- **When a visit is, when a task is due, and which day it is listed under are read and set on the business's clock**, on the website and both phones, wherever the reader is.
+- **A phone or computer whose own clock says something else is told whose time it is**: "Fri 9 AM EST", or "HNE" in French. Planner names the time zone once, under its title, and so does every form where a time is picked. Everybody else sees only the time.
+- Times of what already happened, such as a text or a call, stay on the reader's clock. A text waiting to go out to a customer elsewhere still says both clocks.
+
 ## D266 - email moves from Resend to Amazon
 
 - **Why.** Resend's free plan stops at 100 emails a day for everybody together. One busy business can use that up with alerts about new texts, and then nobody can get a sign-in code. Amazon SES is $0.10 for 1,000 emails.

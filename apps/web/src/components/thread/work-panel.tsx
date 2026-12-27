@@ -8,6 +8,7 @@ import { TagChip } from "@/components/inbox/conversation-row";
 import { useMemberNames } from "@/components/inbox/member-avatar";
 import { LinkedTasks } from "@/components/tasks/linked-tasks";
 import { openNewTask } from "@/components/tasks/new-task";
+import { useTaskClock } from "@/components/tasks/task-clock";
 import { PriorityMark } from "@/components/tasks/task-planning-ui";
 import { taskGroup, taskWhen } from "@/components/tasks/task-when";
 import { useTaskDrawer } from "@/components/tasks/use-task-drawer";
@@ -244,11 +245,11 @@ function TaskRow({
   const t = useT();
   const { openTask } = useTaskDrawer();
   const names = useMemberNames();
-  const now = new Date();
-  const when = taskWhen(task, now);
+  const clock = useTaskClock();
+  const when = taskWhen(task, clock);
   const { userId } = useActiveCompany();
-  const tone = leadTone ?? (!task.done && taskGroup(task, when, now) === "overdue" ? "late" : undefined);
-  const line = taskLine(task, crewLine(task, names, userId, t), now, t);
+  const tone = leadTone ?? (!task.done && taskGroup(task, when, clock) === "overdue" ? "late" : undefined);
+  const line = taskLine(task, crewLine(task, names, userId, t), clock, t);
   // It can't start yet, however urgent it is.
   const blocker = task.done ? null : task.blocked_by;
   return (

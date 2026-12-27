@@ -10,6 +10,8 @@ final class NewTaskDraftTests: XCTestCase {
         )!
     }
 
+    private let clock = TaskClock(in: .current)
+
     /// Wednesday 23 December 2026, 10 in the morning on this phone.
     private var context: QuickAddContext {
         QuickAddContext(
@@ -229,7 +231,7 @@ final class NewTaskDraftTests: XCTestCase {
     func testWhatLouReadsFillsTheDateAndAddress() throws {
         let nine = encodeDueAt(at(24, 9))
         var draft = NewTaskDraft(NewTaskContext.text(try text("Come at 9"), from: "Pat", locale: nil))
-        draft.apply(try XCTUnwrap(TaskSuggestion(found(due: nine, address: napa), wanting: everything)))
+        draft.apply(try XCTUnwrap(TaskSuggestion(found(due: nine, address: napa), wanting: everything, clock: clock)))
         XCTAssertEqual(draft.address, "14 Birch Lane, Napa")
         let body = sent(draft)
         XCTAssertEqual(body["due_at"], .string(nine))
@@ -240,7 +242,7 @@ final class NewTaskDraftTests: XCTestCase {
 
     func testAChangedAddressIsNoLongerLous() throws {
         var draft = NewTaskDraft(NewTaskContext.text(try text("Come over"), from: "Pat", locale: nil))
-        draft.apply(try XCTUnwrap(TaskSuggestion(found(address: napa), wanting: everything)))
+        draft.apply(try XCTUnwrap(TaskSuggestion(found(address: napa), wanting: everything, clock: clock)))
         draft.address = "16 Birch Lane, Napa"
         XCTAssertEqual(sent(draft)["address"]?["provenance"], "manual")
         XCTAssertEqual(draft.aiOutcome(due: nil), AiOutcome.edited)
@@ -251,10 +253,10 @@ final class NewTaskDraftTests: XCTestCase {
     func testLouFillsInOnlyWhatTheBusinessLeftOn() throws {
         let dateOnly = CompanyAiSettings(enrich_task_address: false, enrich_task_due: true)
         let read = try XCTUnwrap(
-            TaskSuggestion(found(due: encodeDueAt(at(24, 9)), address: napa), wanting: dateOnly)
+            TaskSuggestion(found(due: encodeDueAt(at(24, 9)), address: napa), wanting: dateOnly, clock: clock)
         )
         XCTAssertNil(read.address)
-        XCTAssertEqual(read.due, TaskDue(at: at(24, 9)))
+        XCTAssertEqual(read.due, TaskDue(at: at(24, 9), clock: clock))
         XCTAssertNil(NewTaskDraft(NewTaskContext()).aiOutcome(due: nil))
     }
 

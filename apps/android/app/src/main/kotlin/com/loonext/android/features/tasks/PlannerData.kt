@@ -340,10 +340,6 @@ internal fun daysPicked(picked: List<String>, day: String): List<String> {
     return generateSequence(LocalDate.parse(first)) { it.plusDays(1) }.takeWhile { it <= last }.map { it.toString() }.toList()
 }
 
-/** The workspace's zone, or the phone's when the id is missing or unknown. */
-internal fun workspaceZone(id: String?): ZoneId =
-    id?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: ZoneId.systemDefault()
-
 internal fun mondayOf(date: LocalDate): LocalDate = date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
 
 internal fun PlannerWeek.task(id: String): PlannerTask? = tasks.firstOrNull { it.id == id }

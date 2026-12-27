@@ -85,15 +85,16 @@ extension ThreadWork {
         money: ThreadMoney,
         viewer: WorkViewer,
         locale: String?,
+        zone: TimeZone,
         onShowNote: @escaping @MainActor (_ noteId: String) -> Void
     ) {
-        let now = state.now
+        let clock = TaskClock(now: state.now, in: zone)
         let words = LeadWords(
-            state: state, controller: controller, money: money, viewer: viewer, locale: locale
+            state: state, controller: controller, money: money, viewer: viewer, locale: locale, clock: clock
         )
         var all: [TaskItem] = []
         if case .ready(let rows)? = controller.conversationTasks { all = rows }
-        let groups = groupTasks(all.filter { !$0.done }, now: now)
+        let groups = groupTasks(all.filter { !$0.done }, clock: clock)
         let open = groups.flatMap { group in
             group.rows.map { words.task($0.task, when: $0.when, isLate: group.group == .overdue) }
         }
@@ -106,7 +107,7 @@ extension ThreadWork {
         if news?.id == state.seenNote { news = nil }
 
         let facts = LeadFacts(
-            now: isoTimestamp(now),
+            now: isoTimestamp(clock.now),
             seen_until: controller.seenUntil,
             payments: money.payments.map(Self.fact),
             quotes: money.quotes.map(Self.fact),
@@ -136,7 +137,7 @@ extension ThreadWork {
         } else {
             lead = nil
         }
-        let finished = all.filter(\.done).map { words.task($0, when: taskWhen($0, now: now), isLate: false) }
+        let finished = all.filter(\.done).map { words.task($0, when: taskWhen($0, clock: clock), isLate: false) }
         tasks = open + finished
         let toBook = Set(money.lines.compactMap(\.toBook))
         sold = toBook.intersection(open.filter { $0.when == nil }.map(\.id))
@@ -206,6 +207,7 @@ private struct LeadWords {
     let money: ThreadMoney
     let viewer: WorkViewer
     let locale: String?
+    let clock: TaskClock
 
     private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
         AppStrings.translate(locale, key, vars)
@@ -247,7 +249,7 @@ private struct LeadWords {
         let day = when.map {
             t(
                 $0.booked ? booked : due,
-                ["when": formatWhen($0, now: state.now, underHeading: false, locale: locale)]
+                ["when": formatWhen($0, clock: clock, underHeading: false, locale: locale)]
             )
         }
         let line = [day, crew(task)].compactMap { $0 }.joined(separator: ", ")
@@ -302,7 +304,7 @@ private struct LeadWords {
         return LeadLine(
             id: row.id,
             tone: .late,
-            title: owedTitle(row, now: state.now, locale: locale),
+            title: owedTitle(row, now: clock.now, locale: locale),
             detail: row.description,
             step: step(of: row.id)
         )
@@ -345,7 +347,7 @@ private struct LeadWords {
             )
         }
         guard let when = row.when else { return nil }
-        let said = formatWhen(when, now: state.now, underHeading: false, locale: locale)
+        let said = formatWhen(when, clock: clock, underHeading: false, locale: locale)
         if lead.kind == .overdue {
             return LeadLine(
                 id: row.id,
@@ -362,7 +364,7 @@ private struct LeadWords {
             : t("contactsTasks.dueWhen", ["when": said])
         let isMine = row.task.assigneeIds.isEmpty || row.task.assigneeIds.contains(viewer.userId)
         // Whoever told them so in a text, which everybody here can see.
-        let coming = OnMyWay.onTheWay(controller.messages, now: state.now)
+        let coming = OnMyWay.onTheWay(controller.messages, now: clock.now)
         let goes = isMine && coming == nil && lead.under_way != true ? onMyWay() : nil
         // Nobody has been there yet, so there is nothing to mark done.
         let isAhead = isVisit && lead.under_way != true && coming == nil
@@ -380,7 +382,7 @@ private struct LeadWords {
     /// Who is on the way there, and about when they said they'd arrive. Nil when nobody is.
     private func onTheWay(_ coming: OnTheWay?) -> String? {
         guard let coming, coming.isDriving else { return nil }
-        let time = TimestampFormat.briefClock(coming.thereAt, locale: locale)
+        let time = taskTime(coming.thereAt, clock: clock, locale: locale)
         if coming.by == viewer.userId { return t("thread.leadYouOnTheWay", ["time": time]) }
         return t("thread.leadOnTheWay", ["name": name(coming.by), "time": time])
     }

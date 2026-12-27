@@ -8,6 +8,7 @@ import { Timestamp } from "@/components/ui/timestamp";
 import { useMemberNames } from "@/components/inbox/member-avatar";
 import { useTaskDrawer } from "@/components/tasks/use-task-drawer";
 import { useLocale } from "@/i18n/provider";
+import { useCompany } from "@/lib/api/companies";
 import { useConversationEvents } from "@/lib/api/conversations";
 import { useMessages } from "@/lib/api/messages";
 import { useConversationTasks } from "@/lib/api/tasks";
@@ -32,6 +33,7 @@ export function History({ conversationId, onJump }: { conversationId: string; on
   const { t, locale } = useLocale();
   const names = useMemberNames();
   const { openTask } = useTaskDrawer();
+  const timeZone = useCompany().data?.timezone;
   const query = useConversationEvents(conversationId);
   const messages = useMessages(conversationId);
   const bodies = useMemo(() => new Map(flattenPages(messages.data).map((m) => [m.id, m.body])), [messages.data]);
@@ -42,9 +44,9 @@ export function History({ conversationId, onJump }: { conversationId: string; on
     const memberName = (userId: string | null) => (userId ? names.get(userId) ?? t("thread.aTeammate") : null);
     return foldEvents(events.filter((event) => !isToldElsewhere(event, shown)))
       .toSorted((a, b) => b.created_at.localeCompare(a.created_at))
-      .map((event) => ({ event, sentence: eventSentence(event, memberName, (id) => bodies.get(id), t, locale) }))
+      .map((event) => ({ event, sentence: eventSentence(event, memberName, (id) => bodies.get(id), t, locale, timeZone) }))
       .filter(({ sentence }) => sentence);
-  }, [query.data, names, bodies, t, locale]);
+  }, [query.data, names, bodies, t, locale, timeZone]);
 
   if (query.isPending) return <ListSkeleton rows={4} lines={2} label={t("activity.loading")} className="p-4" />;
   if (query.isLoadingError) {

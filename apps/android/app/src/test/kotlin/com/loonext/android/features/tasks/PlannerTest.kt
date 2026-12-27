@@ -3,8 +3,10 @@ package com.loonext.android.features.tasks
 import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.activity.ComponentDialog
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOn
@@ -18,6 +20,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -33,12 +36,16 @@ import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.core.model.BookingCorrection
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.model.TaskRepeat
+import com.loonext.android.core.time.LocalWorkspaceZone
 import com.loonext.android.core.time.TimestampFormat
+import com.loonext.android.ui.common.keepPicture
+import com.loonext.android.ui.common.onAPhoneIn
 import com.loonext.android.ui.common.pictureOfAllWindows
 import com.loonext.android.ui.theme.LoonextTheme
 import java.io.File
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.temporal.TemporalAdjusters
 import java.util.concurrent.CopyOnWriteArrayList
@@ -209,10 +216,12 @@ class PlannerTest {
         server.close()
     }
 
-    private fun show(role: String = MemberRole.OWNER, me: String = "dana", bookTask: String? = null) {
+    private fun show(role: String = MemberRole.OWNER, me: String = "dana", bookTask: String? = null, timezone: String = "UTC") {
         compose.setContent {
             LoonextTheme {
-                Planner(graph, "co_1", role, me, "UTC", onClose = {}, onOpenTask = { opened += it }, bookTask = bookTask)
+                CompositionLocalProvider(LocalWorkspaceZone provides ZoneId.of(timezone)) {
+                    Planner(graph, "co_1", role, me, timezone, onClose = {}, onOpenTask = { opened += it }, bookTask = bookTask)
+                }
             }
         }
         waitFor("to book")
@@ -287,6 +296,18 @@ class PlannerTest {
         compose.onNodeWithText("Undo").performClick()
         waitForSent(2)
         assertEquals(undo, change(1))
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `a phone on another clock is told whose times these are, in the form too`() = onAPhoneIn("America/Vancouver") {
+        show(timezone = "America/Toronto")
+        compose.onNodeWithText("Eastern Time").assertExists()
+        compose.keepPicture("planner-elsewhere")
+        openPaint()
+        waitFor("Who")
+        compose.onAllNodesWithText("Eastern Time").assertCountEquals(2)
+        compose.keepPicture("booking-elsewhere")
     }
 
     @Test

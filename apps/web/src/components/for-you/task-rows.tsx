@@ -5,6 +5,8 @@ import { toast } from "sonner";
 
 import { Row, SeeAll, TickRow } from "@/components/for-you/row";
 import { Section } from "@/components/for-you/section";
+import { useTaskClock } from "@/components/tasks/task-clock";
+import type { TaskClock } from "@/components/tasks/task-clock";
 import { formatWhen, taskWhen, visitWhen } from "@/components/tasks/task-when";
 import { useTaskDrawer } from "@/components/tasks/use-task-drawer";
 import { undoableToast } from "@/components/ui/optimistic-undo";
@@ -22,20 +24,19 @@ interface Timing {
 }
 
 /** "Booked today 9 AM", "Sam is booked Fri 9 AM", "Due tomorrow". Null when nothing is planned. */
-function taskTiming(task: Partial<ForYouTask>, t: Translate): Timing | null {
+function taskTiming(task: Partial<ForYouTask>, clock: TaskClock, t: Translate): Timing | null {
   if (task.calendar_hold) return { text: t("tasks.calendarHold"), booked: false, late: true };
-  const now = new Date();
   const { teammate_visit: visit } = task;
   if (visit) {
     const text = t("inbox.forYouTeammateVisit", {
       name: visit.name ?? t("inbox.teammateFallback"),
-      when: formatWhen(visitWhen(visit.starts_at), now, t),
+      when: formatWhen(visitWhen(visit.starts_at, clock), clock, t),
     });
     return { text, booked: true, late: false };
   }
-  const when = taskWhen(task, now);
+  const when = taskWhen(task, clock);
   if (!when) return null;
-  const said = { when: formatWhen(when, now, t) };
+  const said = { when: formatWhen(when, clock, t) };
   if (when.booked) return { text: t("tasks.bookedWhen", said), booked: true, late: false };
   return task.overdue
     ? { text: t("inbox.forYouWhyOverdueSince", said), booked: false, late: true }
@@ -43,8 +44,8 @@ function taskTiming(task: Partial<ForYouTask>, t: Translate): Timing | null {
 }
 
 /** When it happens, then who and where. */
-function taskDetail(task: Partial<ForYouTask>, t: Translate): React.ReactNode {
-  const timing = taskTiming(task, t);
+function taskDetail(task: Partial<ForYouTask>, clock: TaskClock, t: Translate): React.ReactNode {
+  const timing = taskTiming(task, clock, t);
   const place = [task.customer, task.address].filter(Boolean).join(", ");
   if (!timing && !place) return null;
   return (
@@ -64,6 +65,7 @@ function taskDetail(task: Partial<ForYouTask>, t: Translate): React.ReactNode {
 /** One of the member's own tasks, ticked off where it stands. */
 export function MyTaskRow({ task }: { task: ForYouTask }) {
   const t = useT();
+  const clock = useTaskClock();
   const { openTask } = useTaskDrawer();
   const complete = useCompleteForYouTask();
   const failed = (error: Error, fallback: string) =>
@@ -90,7 +92,7 @@ export function MyTaskRow({ task }: { task: ForYouTask }) {
 
   return (
     <TickRow label={t("inbox.forYouCompleteTaskAria", { title: task.title })} busy={complete.isPending} onTick={onComplete}>
-      <Row title={task.title} detail={taskDetail(task, t)} onOpen={() => openTask(task.task_id)} className="pl-3" />
+      <Row title={task.title} detail={taskDetail(task, clock, t)} onOpen={() => openTask(task.task_id)} className="pl-3" />
     </TickRow>
   );
 }
@@ -131,6 +133,7 @@ export function OtherTasksSection({ tasks, total }: { tasks: readonly ForYouTask
 /** A task nobody has. There is no tick: the thing to do with it is give it to somebody. */
 function OpenTaskRow({ task }: { task: ForYouTriageTask }) {
   const t = useT();
+  const clock = useTaskClock();
   const { openTask } = useTaskDrawer();
-  return <Row title={task.title} detail={taskDetail(task, t)} onOpen={() => openTask(task.task_id)} />;
+  return <Row title={task.title} detail={taskDetail(task, clock, t)} onOpen={() => openTask(task.task_id)} />;
 }
