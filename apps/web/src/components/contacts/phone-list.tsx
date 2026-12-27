@@ -38,6 +38,9 @@ export function PhoneList({ contact }: { contact: ContactDetail }) {
   const [draftLabel, setDraftLabel] = useState("");
   const [draftPhone, setDraftPhone] = useState("");
 
+  const onError = (error: Error) =>
+    toast.error(error instanceof ApiError ? error.message : t("common.saveFailed"));
+
   async function submit() {
     const phone = draftPhone.trim();
     if (!phone) return;
@@ -71,8 +74,7 @@ export function PhoneList({ contact }: { contact: ContactDetail }) {
               group: "primary",
               allowed: true,
               disabled: makePrimary.isPending,
-              onSelect: () =>
-                makePrimary.mutate(entry.id, { onError: (error) => toast.error(error.message) }),
+              onSelect: () => void makePrimary.mutateAsync(entry.id).catch(onError),
             },
             {
               id: "remove",
@@ -81,7 +83,7 @@ export function PhoneList({ contact }: { contact: ContactDetail }) {
               allowed: true,
               destructive: true,
               disabled: remove.isPending,
-              onSelect: () => remove.mutate(entry.id),
+              onSelect: () => void remove.mutateAsync(entry.id).catch(onError),
             },
           ]}
         />
