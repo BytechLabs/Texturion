@@ -321,7 +321,7 @@ function ConversationRowView({
           className="mt-0.5 flex items-start gap-1 text-[13px] leading-snug text-app-muted"
         >
           {deliveryFailure && (
-            <span className="flex shrink-0 items-center gap-1 font-medium text-destructive">
+            <span className="flex shrink-0 items-center gap-1 font-medium text-app-clay">
               <TriangleAlert className="size-3" aria-hidden />
               {deliveryFailure}
             </span>

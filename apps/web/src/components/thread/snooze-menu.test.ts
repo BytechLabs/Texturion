@@ -17,7 +17,8 @@ const THURSDAY = new Date(2026, 10, 12, 8, 0);
 const LATER = new Date(2026, 10, 24, 8, 0);
 
 const time = (date: Date, locale: string) =>
-  date.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" });
+  // "15 h 30" stays on one line.
+  date.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" }).replace(" h ", "\u{A0}h\u{A0}");
 
 describe(deferralReturnLabel, () => {
   it.each(["en", "fr-CA"] as const)("says what the browser said, in %s", (locale) => {
