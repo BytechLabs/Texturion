@@ -487,11 +487,22 @@ describe("when something goes wrong", () => {
 
   it("ends as failed when no model answers, keeping what was already spent", async () => {
     const search = tool("search", async () => ({}));
-    const model = scripted(turn(null, [call("search")], 0.3), new Error("both models are down"));
+    const down = Object.assign(new Error("both models are down"), { spentCents: 0 });
+    const model = scripted(turn(null, [call("search")], 0.3), down);
     const result = await loop(model.ask, [search]);
     expect(result).toMatchObject({ outcome: "model_failed", answer: null, steps: 2 });
     expect(result.costCents).toBeCloseTo(0.3, 9);
   });
+
+  it.each([undefined, "0.01", Number.NaN, -1, null])(
+    "charges the most a turn could cost when the error says it cost %s",
+    async (spentCents) => {
+      const model = scripted(Object.assign(new Error("lost"), { spentCents }));
+      const result = await loop(model.ask, [], { worstTurnCents: () => 0.4 });
+      expect(result.outcome).toBe("model_failed");
+      expect(result.costCents).toBeCloseTo(0.4, 9);
+    },
+  );
 
   it("ends as failed when the last turn has no words", async () => {
     const model = scripted(turn(null, [call("search")]));
