@@ -73,6 +73,26 @@ final class AccessibilityAuditUITests: XCTestCase {
         }
     }
 
+    func testSigningUpGoesFromTheFirstFieldToTheButton() {
+        let app = launchEvidence("signUp", "light")
+        defer { app.terminate() }
+        let name = app.textFields["Your name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 20))
+        name.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 15))
+        // Return goes on to the next field, so nobody has to look for it under the keyboard.
+        name.typeText("Sam Rivera\n")
+        app.textFields["Email"].typeText("sam@example.com\n")
+        app.secureTextFields["Password"].typeText("shown once 26")
+
+        let create = app.buttons["Create account"]
+        XCTAssertTrue(create.waitForExistence(timeout: 10))
+        for _ in 0..<4 where !create.isHittable { app.scrollViews.firstMatch.swipeUp() }
+        attach(app, "signUp filled in", "light")
+        XCTAssertTrue(create.isHittable, "The keyboard keeps Create account out of reach")
+        XCTAssertTrue(create.isEnabled)
+    }
+
     func testDenseCardsKeepComposerReachable() {
         let app = launchEvidence("threadActionCards", "light")
         defer { app.terminate() }
