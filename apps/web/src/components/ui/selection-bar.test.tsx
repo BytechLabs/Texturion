@@ -43,11 +43,16 @@ const actions: RecordAction[] = [
 describe(SelectionBar, () => {
   it("shows the tags in the menu's own place on a phone, and stays open for several", () => {
     onAPhone();
+    const clock = vi.spyOn(performance, "now").mockReturnValue(10_000);
     render(<SelectionBar count={2} onLeave={vi.fn()} actions={actions} />);
     fireEvent.keyDown(screen.getByRole("button", { name: "More actions" }), { key: "Enter" });
     fireEvent.click(screen.getByText("Tags"));
     expect(screen.queryByText("Assign")).toBeNull();
     expect(screen.getAllByRole("menu")).toHaveLength(1);
+    // The second half of a double press lands on what stands there now.
+    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "VIP" }));
+    expect(onToggle).not.toHaveBeenCalled();
+    clock.mockReturnValue(11_000);
     fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "VIP" }));
     fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "Late payer" }));
     expect(onToggle.mock.calls.map(([tag, change]) => [tag.id, change])).toEqual([["vip", "add"], ["late", "add"]]);

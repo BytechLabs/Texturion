@@ -8,6 +8,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { MergeDialog } from "@/components/contacts/duplicate-contacts";
 import { SelectionBar } from "@/components/ui/selection-bar";
 import { TagChecklist } from "@/components/ui/tag-checklist";
+import type { ChecklistTag } from "@/components/ui/tag-checklist";
 import { undoableToast } from "@/components/ui/optimistic-undo";
 import { useT } from "@/i18n/provider";
 import { useBulkContacts } from '@/lib/api/contacts';
@@ -59,7 +60,7 @@ export function ContactsBulkBar({
   const ids = selected.map((row) => row.id);
   const tagList = tags.data?.data ?? [];
 
-  function run(request: ContactBulkRequest, onDone: (applied: string[]) => void) {
+  function run(request: ContactBulkRequest, onDone: (applied: string[]) => void, onFailed?: () => void) {
     bulk.mutate(request, {
       onSuccess: (result) => {
         if (result.failed.length > 0) {
@@ -67,15 +68,15 @@ export function ContactsBulkBar({
         }
         onDone(result.applied.map((row) => row.id));
       },
-      onError: (cause) =>
-        toast.error(
-          cause instanceof ApiError ? cause.message : t("contacts.bulkFailed"),
-        ),
+      onError: (cause) => {
+        onFailed?.();
+        toast.error(cause instanceof ApiError ? cause.message : t("contacts.bulkFailed"));
+      },
     });
   }
 
-  function changeTag(action: "add_tag" | "remove_tag", tagId: string, tagName: string) {
-    run({ action, ids, tag_id: tagId }, (applied) => {
+  function changeTag(action: "add_tag" | "remove_tag", tag: ChecklistTag, onFailed: () => void) {
+    run({ action, ids, tag_id: tag.id }, (applied) => {
       if (applied.length === 0) {
         toast(t("contacts.bulkNothingChanged"));
         return;
@@ -85,14 +86,14 @@ export function ContactsBulkBar({
         undoLabel: t("thread.undo"),
         message: t(
           action === "add_tag" ? "contacts.bulkTagged" : "contacts.bulkUntagged",
-          { count: applied.length, tag: tagName },
+          { count: applied.length, tag: tag.name },
         ),
         // Only the rows that actually changed go back, so an undo never strips
         // a tag somebody already had.
         onUndo: () =>
-          run({ action: inverse, ids: applied, tag_id: tagId }, () => undefined),
+          run({ action: inverse, ids: applied, tag_id: tag.id }, () => undefined),
       });
-    });
+    }, onFailed);
   }
 
   const mergePair: DuplicatePair | null =
@@ -163,8 +164,8 @@ export function ContactsBulkBar({
                     itemTagIds={selected.map((row) => (row.tags ?? []).map((tag) => tag.id))}
                     selectionKey={ids.join(",")}
                     emptyLabel={t("contacts.bulkNoTags")}
-                    onToggle={(tag, action) =>
-                      changeTag(action === "add" ? "add_tag" : "remove_tag", tag.id, tag.name)
+                    onToggle={(tag, action, failed) =>
+                      changeTag(action === "add" ? "add_tag" : "remove_tag", tag, failed)
                     }
                   />
                 ),

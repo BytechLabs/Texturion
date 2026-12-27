@@ -118,7 +118,7 @@ export function TaskBulkBar({
   const openIds = new Set(tasks.map((task) => task.id));
   const hasDone = [...selection].some((id) => !openIds.has(id));
 
-  function run(body: Omit<BulkTasksBody, "ids" | "filter">) {
+  function run(body: Omit<BulkTasksBody, "ids" | "filter">, onFailed?: () => void) {
     bulk.mutate({ ...body, ids: [...selection] }, {
       onSuccess: (result) => {
         const told = result.customers_told ?? 0;
@@ -131,7 +131,10 @@ export function TaskBulkBar({
         else toast.success(message);
         onSelectionChange(null);
       },
-      onError: () => toast.error(t("tasks.bulkFailed")),
+      onError: () => {
+        onFailed?.();
+        toast.error(t("tasks.bulkFailed"));
+      },
     });
   }
 
@@ -178,8 +181,8 @@ export function TaskBulkBar({
             .filter((task) => selection.has(task.id))
             .map((task) => (task.labels ?? []).map((label) => label.id))}
           selectionKey={[...selection].toSorted().join(",")}
-          onToggle={(tag, action) =>
-            run({ action: action === "add" ? "add_label" : "remove_label", tag_id: tag.id })
+          onToggle={(tag, action, failed) =>
+            run({ action: action === "add" ? "add_label" : "remove_label", tag_id: tag.id }, failed)
           }
         />
       ),

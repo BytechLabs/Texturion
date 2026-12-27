@@ -36,7 +36,8 @@ export function TagChecklist({
   /** Changes whenever the selection does, clearing remembered changes. */
   selectionKey: string;
   emptyLabel?: string;
-  onToggle: (tag: ChecklistTag, action: "add" | "remove") => void;
+  /** Call `failed` when it wasn't saved, so the tick goes back too. */
+  onToggle: (tag: ChecklistTag, action: "add" | "remove", failed: () => void) => void;
 }) {
   const [changed, setChanged] = useState<Record<string, TagSelectionState>>({});
   // A string, because callers build `itemTagIds` fresh on every render. Fresh
@@ -58,7 +59,7 @@ export function TagChecklist({
           event.preventDefault();
           const action = tagToggleAction(state);
           setChanged((prev) => ({ ...prev, [tag.id]: action === "add" ? "all" : "none" }));
-          onToggle(tag, action);
+          onToggle(tag, action, () => setChanged(({ [tag.id]: _taken, ...rest }) => rest));
         }}
       >
         {tag.name}

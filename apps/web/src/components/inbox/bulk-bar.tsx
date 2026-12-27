@@ -57,7 +57,7 @@ export function BulkBar({
   onClose: () => void;
   onSpam: () => void;
   onAssign: (userId: string | null) => void;
-  onTag: (tagId: string, action: "add" | "remove") => void;
+  onTag: (tagId: string, action: "add" | "remove", failed: () => void) => void;
   /** #713: each selected row's tag ids; null when the selection is a filter. */
   selectedTagIds: readonly (readonly string[])[] | null;
   /** #691: absent when the member cannot delete records, or the selection is
@@ -116,7 +116,7 @@ export function BulkBar({
               {name}
             </DropdownMenuItem>
           ))}
-          <DropdownMenuItem onSelect={() => onAssign(null)}>{t("inbox.bulkNobody")}</DropdownMenuItem>
+          <DropdownMenuItem inset onSelect={() => onAssign(null)}>{t("inbox.bulkNobody")}</DropdownMenuItem>
         </>
       ),
     },
@@ -131,7 +131,7 @@ export function BulkBar({
           tags={tags.data?.data ?? []}
           itemTagIds={selectedTagIds}
           selectionKey={selection.mode === "ids" ? [...selection.ids].toSorted().join(",") : "filter"}
-          onToggle={(tag, action) => onTag(tag.id, action)}
+          onToggle={(tag, action, failed) => onTag(tag.id, action, failed)}
         />
       ),
     },

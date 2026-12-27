@@ -65,6 +65,12 @@ const KITS = {
 
 const ICON_CLASS = "size-4";
 
+/** Lines up with the words beside an icon. */
+const UNDER_WORDS = "pl-8";
+
+/** A press this soon after the lines changed was meant for the line that stood there before. */
+const SETTLE_MS = 350;
+
 export function RecordMenuItems({
   actions,
   variant,
@@ -79,21 +85,32 @@ export function RecordMenuItems({
   // A phone has no room beside the menu, so there a line's choices take the menu's place.
   const inPlace = useIsBelowMd();
   const [openedId, setOpenedId] = useState<string | null>(null);
+  const turnedAt = useRef(0);
+  const turnTo = (id: string | null) => {
+    turnedAt.current = performance.now();
+    setOpenedId(id);
+  };
+  const skipStrayPress = (event: MouseEvent) => {
+    if (performance.now() - turnedAt.current < SETTLE_MS) event.stopPropagation();
+  };
   const opened = inPlace ? visible.find((action) => action.id === openedId) : undefined;
   if (opened) {
     return (
-      <>
-        <kit.Item onSelect={(event) => { event.preventDefault(); setOpenedId(null); }}>
-          <ArrowLeft className={ICON_CLASS} strokeWidth={1.75} aria-hidden />
-          <span className="font-semibold">{opened.label}</span>
-        </kit.Item>
-        <kit.Separator />
-        <Choices action={opened} variant={variant} />
-      </>
+      <div onClickCapture={skipStrayPress}>
+        {/* The way back stays in view above a long list. */}
+        <div className="sticky -top-1 z-10 -mx-1 -mt-1 bg-popover px-1 pt-1">
+          <kit.Item onSelect={(event) => { event.preventDefault(); turnTo(null); }}>
+            <ArrowLeft className={ICON_CLASS} strokeWidth={1.75} aria-hidden />
+            <span className="font-semibold">{opened.label}</span>
+          </kit.Item>
+          <kit.Separator />
+        </div>
+        <Choices action={opened} variant={variant} className={UNDER_WORDS} />
+      </div>
     );
   }
   return (
-    <>
+    <div onClickCapture={skipStrayPress}>
       {before}
       {ACTION_GROUPS.map((group, index) => {
         const inGroup = visible.filter((action) => action.group === group);
@@ -105,12 +122,12 @@ export function RecordMenuItems({
           <Fragment key={group}>
             {!first && <kit.Separator />}
             {inGroup.map((action) => (
-              <Item key={action.id} action={action} variant={variant} onOpen={inPlace ? setOpenedId : undefined} />
+              <Item key={action.id} action={action} variant={variant} onOpen={inPlace ? turnTo : undefined} />
             ))}
           </Fragment>
         );
       })}
-    </>
+    </div>
   );
 }
 
@@ -191,7 +208,12 @@ function Item({ action, variant, onOpen }: {
 }
 
 /** What is behind a line, mounted only while it is open. */
-function Choices({ action, variant }: { action: RecordAction; variant: Variant }) {
+function Choices({ action, variant, className }: {
+  action: RecordAction;
+  variant: Variant;
+  /** For the lines without an icon. */
+  className?: string;
+}) {
   const kit = KITS[variant];
   if (action.panel) return action.panel;
   if (action.inside) {
@@ -203,6 +225,7 @@ function Choices({ action, variant }: { action: RecordAction; variant: Variant }
       <kit.Item
         key={sub.id}
         data-action={`${action.id}.${sub.id}`}
+        className={SubIcon ? undefined : className}
         onSelect={() => sub.onSelect()}
       >
         {SubIcon && (
