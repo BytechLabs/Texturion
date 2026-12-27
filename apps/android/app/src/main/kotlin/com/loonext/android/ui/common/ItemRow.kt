@@ -22,11 +22,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
@@ -94,9 +96,11 @@ fun ItemRow(
                     modifier = Modifier.spokenAs(detail),
                 )
             }
-            if (value != null && largeText) RowValue(value, valueSpoken)
+            if (value != null && largeText) {
+                RowValue(value, valueSpoken, MaterialTheme.typography.bodySmall, MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
-        if (value != null && !largeText) RowValue(value, valueSpoken)
+        if (value != null && !largeText) RowValue(value, valueSpoken, MaterialTheme.typography.bodyLarge)
         if (onOpen != null) {
             val turn by animateFloatAsState(if (isExpanded == true) 180f else 0f)
             Icon(
@@ -114,8 +118,9 @@ fun ItemRow(
 }
 
 @Composable
-private fun RowValue(value: String, spoken: String?) = Text(
+private fun RowValue(value: String, spoken: String?, style: TextStyle, color: Color = Color.Unspecified) = Text(
     value,
-    style = MaterialTheme.typography.bodyLarge,
+    style = style,
+    color = color,
     modifier = Modifier.spokenAs(TimedText(value, spoken ?: value)),
 )

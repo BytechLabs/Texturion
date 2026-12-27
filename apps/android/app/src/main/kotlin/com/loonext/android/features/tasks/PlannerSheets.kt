@@ -80,6 +80,7 @@ import com.loonext.android.ui.common.SelectTrigger
 import com.loonext.android.ui.common.asHeading
 import com.loonext.android.ui.common.asToggleButton
 import com.loonext.android.ui.common.userMessage
+import com.loonext.android.ui.common.wrappedGap
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 
@@ -231,7 +232,7 @@ internal fun BookingSheet(
                 FieldLabel(t("contactsTasks.planWho"))
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(wrappedGap()),
                 ) {
                     for (person in week.people) {
                         ChoiceChip(

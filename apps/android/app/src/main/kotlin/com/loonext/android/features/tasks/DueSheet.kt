@@ -45,6 +45,7 @@ import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.TimePickerSheet
 import com.loonext.android.ui.common.asHeading
 import com.loonext.android.ui.common.rememberHaptics
+import com.loonext.android.ui.common.wrappedGap
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -114,7 +115,7 @@ internal fun DueSheet(
             FlowRow(
                 Modifier.padding(horizontal = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(wrappedGap()),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 val chosen = time

@@ -73,10 +73,11 @@ struct ItemRow<Leading: View, Sign: View>: View {
 
     @ViewBuilder private var figure: some View {
         if let value {
+            let isUnderName = textSize.isAccessibilitySize
             Text(value)
                 .accessibilityLabel(valueSpoken ?? value)
-                .font(.golos(15, weight: .medium))
-                .foregroundStyle(BrandColor.ink)
+                .font(isUnderName ? .golos(12) : .golos(15, weight: .medium))
+                .foregroundStyle(isUnderName ? BrandColor.muted600 : BrandColor.ink)
         }
     }
 

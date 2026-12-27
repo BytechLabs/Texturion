@@ -39,6 +39,7 @@ import com.loonext.android.ui.common.LoadErrorVariant
 import com.loonext.android.ui.common.SkeletonList
 import com.loonext.android.ui.common.asHeading
 import com.loonext.android.ui.common.userMessage
+import com.loonext.android.ui.common.wrappedGap
 import java.time.LocalDate
 import java.time.LocalTime
 import kotlinx.coroutines.CancellationException
@@ -133,7 +134,7 @@ internal fun FillWeekSheet(
                 FieldLabel(t("contactsTasks.planBookAllPeople"))
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(wrappedGap()),
                 ) {
                     for (person in week.people) {
                         val isOn = person.id in chosen
