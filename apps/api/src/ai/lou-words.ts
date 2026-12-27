@@ -78,6 +78,7 @@ const OPENERS = list(
    payments request requests quote quotes crew member members schedule total amount status reason answer question summary
    list result results details detail draft reply name names number numbers address phone time date day week month priority
    title description comment comments record records item items thing things person people something someone good great
+   anything anyone each either any feel hope approximately big small
    happy glad certainly unfortunately apparently overall altogether together specifically separately additionally otherwise
    instead meanwhile afterwards later soon once again above below listed shown given taken assuming depending regarding
    concerning counting adding checking reading searching going working waiting calling sending making taking giving telling

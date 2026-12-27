@@ -300,6 +300,8 @@ describe("the language of Lou's own words", () => {
         "The heat pump install is assigned to Ann Marsh, and it is due then.",
         "Ann Marsh wrote this about the tap at Birch Lane.",
         "Want me to pull up the transcript?",
+        "Anything else I can help with here?",
+        "Anyone else? Each of them? Either works. Any of these? Hope that helps.",
         "Voici ce que j'ai trouvé pour la fournaise qui fait du bruit depuis ce texto.",
         "Son dernier texto, entrant, est celui-ci :",
         "Ann Marsh paid for the duct cleaning by card.",
