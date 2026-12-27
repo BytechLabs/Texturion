@@ -45,7 +45,7 @@ export function LeadSourcesCard() {
   const names = activeSources(rows).map((source) => source.name);
 
   return (
-    <section id="lead-sources" className="rounded-lg border bg-card px-5 sm:px-6">
+    <div id="lead-sources">
       <ItemRow
         title={t("settings.leadSourcesTitle")}
         detail={names.length > 0 ? names.join(", ") : t("settings.leadSourcesEmpty")}
@@ -59,7 +59,7 @@ export function LeadSourcesCard() {
           )}
         </DialogContent>
       </Dialog>
-    </section>
+    </div>
   );
 }
 

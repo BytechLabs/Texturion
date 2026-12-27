@@ -22,10 +22,12 @@ import androidx.compose.ui.unit.dp
 import com.loonext.android.core.data.CacheKeys
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
+import com.loonext.android.core.model.Capability
 import com.loonext.android.core.model.CompanyView
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.model.MessageLocale
 import com.loonext.android.core.time.TimestampFormat
+import com.loonext.android.ui.common.ItemRow
 import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.Segment
@@ -46,7 +48,7 @@ import kotlinx.serialization.json.put
 /** The longest name the API accepts. */
 private const val COMPANY_NAME_MAX = 200
 
-/** The Workspace page: the business, first texts, what carriers hold, extra contact fields, a copy of it all, and closing it. */
+/** The Workspace page: the business, first texts, extra contact fields, then what is rarely needed. */
 @Composable
 fun WorkspaceSection(
     scope: SettingsScope,
@@ -55,12 +57,21 @@ fun WorkspaceSection(
     onOpenNumbers: () -> Unit,
     onClosed: () -> Unit,
 ) {
+    val registration = rememberCacheFirst(
+        cache = scope.graph.storeCache,
+        key = CacheKeys.workspace(scope.companyId),
+    ) { scope.repo.registration(scope.companyId) }
+    val brand = (registration as? LoadState.Ready)?.value?.brand
+    val identity = brand?.let { identityRows(it, company.country) }.orEmpty()
+
     BusinessCard(scope, company, onCompanyUpdated)
     NewCustomerCard(scope, company, onCompanyUpdated)
-    BusinessIdentificationCard(scope, company.country, onOpenNumbers)
     ContactFieldsCard(scope)
-    WorkspaceExportCard(scope)
-    if (scope.role == MemberRole.OWNER) CloseWorkspaceCard(scope, company.name, onClosed)
+    RowsCard(
+        if (identity.isEmpty()) null else ({ BusinessIdentificationRow(identity, onOpenNumbers) }),
+        if (MemberRole.has(scope.role, Capability.CONTACTS_BULK)) ({ WorkspaceExportRow(scope) }) else null,
+        if (scope.role == MemberRole.OWNER) ({ CloseWorkspaceRow(scope, company.name, onClosed) }) else null,
+    )
 }
 
 /**
@@ -211,27 +222,24 @@ private fun NewCustomerCard(
     }
 }
 
-/** What carriers have on file, once there is something on file. */
+/** What carriers have on file. */
 @Composable
-private fun BusinessIdentificationCard(
-    scope: SettingsScope,
-    country: String,
-    onOpenNumbers: () -> Unit,
-) {
-    val state = rememberCacheFirst(
-        cache = scope.graph.storeCache,
-        key = CacheKeys.workspace(scope.companyId),
-    ) { scope.repo.registration(scope.companyId) }
-    val brand = (state as? LoadState.Ready)?.value?.brand ?: return
-    val rows = identityRows(brand, country)
-    if (rows.isEmpty()) return
-
-    SettingsCard(
-        anchor = "business-identification",
+private fun BusinessIdentificationRow(details: List<Pair<String, String>>, onOpenNumbers: () -> Unit) {
+    var isOpen by remember { mutableStateOf(false) }
+    SettingsRowAnchor("business-identification") {
+        ItemRow(
+            t("settingsMore.businessIdCard"),
+            detail = plain(details.first().second),
+            onOpen = { isOpen = true },
+        )
+    }
+    if (!isOpen) return
+    SettingSheet(
         title = t("settingsMore.businessIdCard"),
-        description = t("settingsMore.businessIdCardDesc"),
+        body = plain(t("settingsMore.businessIdCardDesc")),
+        onDismiss = { isOpen = false },
     ) {
-        rows.forEach { (label, value) ->
+        details.forEach { (label, value) ->
             Row(Modifier.padding(vertical = 3.dp)) {
                 ReadOnlyLine(label, Modifier.width(110.dp))
                 Spacer(Modifier.width(12.dp))
@@ -242,7 +250,13 @@ private fun BusinessIdentificationCard(
                 )
             }
         }
-        SecondaryButton(onClick = onOpenNumbers, compact = true) { Text(t("settingsMore.manageRegistration")) }
+        SecondaryButton(
+            onClick = {
+                isOpen = false
+                onOpenNumbers()
+            },
+            modifier = Modifier.padding(top = 12.dp),
+        ) { Text(t("settingsMore.manageRegistration")) }
     }
 }
 

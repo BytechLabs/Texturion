@@ -59,9 +59,9 @@ struct NumbersSectionView: View {
                     }
                 }
                 let need = company.needs_you
-                let isRegistrationStuck = need?.kind.hasPrefix("registration_") == true
+                let isRegistrationStuck = isUnfinished && need?.kind.hasPrefix("registration_") == true
                 if isRegistrationStuck {
-                    RegistrationBlock(
+                    RegistrationCard(
                         scope: scope, company: company, registration: data.registration, onChanged: refresh
                     )
                 }
@@ -75,7 +75,7 @@ struct NumbersSectionView: View {
                 // Directly under the numbers while it is what stops them texting,
                 // and out of the way once it is done.
                 if isUnfinished && !isRegistrationStuck {
-                    RegistrationBlock(
+                    RegistrationCard(
                         scope: scope, company: company, registration: data.registration, onChanged: refresh
                     )
                 }
@@ -91,21 +91,26 @@ struct NumbersSectionView: View {
                         onChanged: refresh
                     )
                 }
-                // #232: gated on the capability the API gates the key with: a card
-                // that renders a 403 is a worse answer than no card.
-                if MemberRole.has(scope.role, Capability.settingsManage) {
-                    WebsiteWidgetCard(
-                        scope: scope,
-                        company: company,
-                        numbers: data.numbers,
-                        onCompanyUpdated: { _ in onRefreshCompany() }
-                    )
-                }
-                if let sources { LeadSourceSettingsCard(sources: sources) }
-                if !isUnfinished && !isRegistrationStuck {
-                    RegistrationBlock(
-                        scope: scope, company: company, registration: data.registration, onChanged: refresh
-                    )
+                // CA without US texting has nothing to register yet, and is offered it instead.
+                let mayEnableUs = company.country == "CA" && !company.us_texting_enabled
+                RowsCard(
+                    MemberRole.has(scope.role, Capability.settingsManage)
+                        ? AnyView(
+                            WebsiteWidgetRow(
+                                scope: scope,
+                                company: company,
+                                numbers: data.numbers,
+                                onCompanyUpdated: { _ in onRefreshCompany() }
+                            )
+                        ) : nil,
+                    sources.flatMap { $0.all == nil ? nil : AnyView(LeadSourcesRow(sources: $0)) },
+                    isUnfinished || mayEnableUs
+                        ? nil : AnyView(ApprovedRegistrationRow(registration: data.registration))
+                )
+                if mayEnableUs {
+                    // #328: `billedIn` is this workspace's own currency, or its country's when the
+                    // column was redacted for this reader.
+                    EnableUsCard(scope: scope, currency: company.billedIn, onChanged: refresh)
                 }
             }
         }
@@ -674,6 +679,14 @@ private enum AccessMode: CaseIterable {
     case admins
     case users
 
+    init(_ access: NumberAccess) {
+        switch access.access {
+        case NumberAccessKind.everyone: self = .everyone
+        case NumberAccessKind.role: self = access.role == MemberRole.admin ? .admins : .membersView
+        default: self = .users
+        }
+    }
+
     /// The catalogue key for this option's name.
     ///
     /// A KEY rather than the sentence, because an enum outside a view has no
@@ -705,6 +718,9 @@ private struct NumberAccessSheet: View {
     let onDismiss: @MainActor () -> Void
 
     @State private var loaded: LoadState<[Member]> = .loading
+    @State private var saved: NumberAccess?
+    /// Whoever was given a level of their own from the Team page.
+    @State private var differs = ""
     @State private var retryKey = 0
     @State private var mode: AccessMode = .everyone
     @State private var level = NumberAccessLevel.text
@@ -774,17 +790,15 @@ private struct NumberAccessSheet: View {
             loaded = .loading
             do {
                 let access = try await scope.repo.numberAccess(scope.companyId, numberId: number.id)
-                let members = try await scope.repo.members(scope.companyId)
-                    .data.filter { $0.deactivated_at == nil && $0.role == MemberRole.member }
-                if access.access == NumberAccessKind.everyone {
-                    mode = .everyone
-                } else if access.access == NumberAccessKind.role && access.role == MemberRole.admin {
-                    mode = .admins
-                } else if access.access == NumberAccessKind.role {
-                    mode = .membersView
-                } else {
-                    mode = .users
-                }
+                let active = try await scope.repo.members(scope.companyId).data.filter { $0.deactivated_at == nil }
+                let members = active.filter { $0.role == MemberRole.member }
+                let chosen = Set(access.people.map(\.user_id))
+                let teammate = AppStrings.translate(appLocale, "settingsMore.teammate")
+                differs = active.filter { chosen.contains($0.user_id) }
+                    .map { $0.display_name.isBlank ? teammate : $0.display_name }
+                    .joined(separator: ", ")
+                saved = access
+                mode = AccessMode(access)
                 level = access.level ?? NumberAccessLevel.text
                 pickedUserIds = Set(access.user_ids)
                 loaded = .ready(members)
@@ -805,13 +819,24 @@ private struct NumberAccessSheet: View {
                 ChoiceOption(
                     $0,
                     title: AppStrings.translate(appLocale, $0.labelKey),
-                    detail: AppStrings.translate(appLocale, $0.detailKey)
+                    detail: detail($0)
                 )
             },
             selected: mode,
             enabled: !pending,
             onSelect: { mode = $0 }
         )
+    }
+
+    private func detail(_ option: AccessMode) -> String {
+        let hint = AppStrings.translate(appLocale, option.detailKey)
+        guard let saved, option != .users, option == AccessMode(saved), !differs.isEmpty else { return hint }
+        return hint + " " + AppStrings.translate(appLocale, "settingsMore.numberAccessDiffers", ["names": differs])
+    }
+
+    private func isSaved(_ picked: [String]) -> Bool {
+        guard let saved, mode == AccessMode(saved) else { return false }
+        return mode != .users || (level == saved.level && Set(picked) == Set(saved.user_ids))
     }
 
     @ViewBuilder
@@ -867,6 +892,11 @@ private struct NumberAccessSheet: View {
         let picked = Array(pickedUserIds.intersection(activeMemberIds))
         if mode == .users && picked.isEmpty {
             error = AppStrings.translate(appLocale, "settingsMore.pickAtLeastOne")
+            return
+        }
+        // Saving who it already was would undo what was chosen for somebody on their own.
+        if isSaved(picked) {
+            onDismiss()
             return
         }
         pending = true

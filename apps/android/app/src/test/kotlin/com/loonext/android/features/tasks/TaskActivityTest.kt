@@ -1,35 +1,48 @@
 package com.loonext.android.features.tasks
 
-import com.loonext.android.core.model.TaskFeedItem
 import com.loonext.android.features.activity.ActivityActor
 import com.loonext.android.features.activity.ActivityItem
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** A task's notes and history are one list. */
+/** What happened to a task, behind its one row. */
 class TaskActivityTest {
-    private fun change(id: String, at: String, kind: String = "edited") =
-        ActivityItem(id, kind, "change", at, ActivityActor("member", "u1", "Sam"))
+    private fun change(id: String, at: String, kind: String = "edited", payload: String = "{}") =
+        ActivityItem(id, kind, "change", at, ActivityActor("member", "u1", "Sam"), Json.parseToJsonElement(payload).jsonObject)
 
-    private fun note(id: String, at: String) = TaskFeedItem(kind = "comment", id = id, created_at = at)
-
-    private fun ids(changes: List<ActivityItem>, notes: List<TaskFeedItem>) = taskActivityRows(changes, notes).map {
-        when (it) {
-            is TaskActivityRow.Change -> it.item.id
-            is TaskActivityRow.Note -> it.item.id
-        }
+    @Test
+    fun `the newest change is first`() {
+        val changes = listOf(change("due", "2026-12-20T10:00:00Z"), change("renamed", "2026-12-22T10:00:00Z"))
+        assertEquals(listOf("renamed", "due"), newestFirst(changes).map { it.id })
     }
 
     @Test
-    fun `what was written sits among the changes, the newest last`() {
-        // The server sends the changes newest first.
-        val changes = listOf(change("due", "2026-12-22T10:00:00Z"), change("made", "2026-12-20T10:00:00Z", kind = "created"))
-        assertEquals(listOf("made", "first", "due", "last"), ids(changes, listOf(note("first", "2026-12-21T10:00:00Z"), note("last", "2026-12-23T10:00:00Z"))))
-    }
-
-    @Test
-    fun `it starts with being created, even when all of it was written at once`() {
+    fun `it ends with being created, even when all of it happened at once`() {
         val at = "2026-12-20T10:00:00Z"
-        assertEquals(listOf("made", "due", "note"), ids(listOf(change("due", at), change("made", at, kind = "created")), listOf(note("note", at))))
+        assertEquals(listOf("due", "made"), newestFirst(listOf(change("made", at, kind = "created"), change("due", at))).map { it.id })
+    }
+
+    @Test
+    fun `it says how each thing stands, not every turn it took`() {
+        val steps = listOf(
+            "reopened" to "{}",
+            "completed" to "{}",
+            "edited" to """{"field":"customer","to":null}""",
+            "edited" to """{"field":"due","to":"2026-12-24"}""",
+            "edited" to """{"field":"customer","to":{"contact_id":"a1"}}""",
+            "edited" to """{"field":"link_removed","from":{"task_id":"t4"}}""",
+            "edited" to """{"field":"link_added","to":{"task_id":"t4"}}""",
+            "edited" to """{"field":"link_added","to":{"task_id":"t5"}}""",
+            "unassigned" to """{"from_user_id":"u1"}""",
+            "assigned" to """{"to_user_id":"u2"}""",
+            "assigned" to """{"to_user_id":"u1"}""",
+            "text_out" to "{}",
+            "text_out" to "{}",
+            "created" to "{}",
+        )
+        val newest = steps.mapIndexed { at, (kind, payload) -> change("$at", "2026-12-20T10:00:00Z", kind, payload) }
+        assertEquals(listOf("0", "2", "3", "5", "7", "8", "9", "11", "12", "13"), latestOfEach(newest).map { it.id })
     }
 }

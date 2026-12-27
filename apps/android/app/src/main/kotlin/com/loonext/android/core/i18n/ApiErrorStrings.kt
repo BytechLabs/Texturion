@@ -251,6 +251,7 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.personHasEveryNumber" to "Owners and admins can use every number.",
         "apiRefusals.numberGone" to "This number is no longer in your workspace.",
         "apiRefusals.personLeft" to "This person is no longer on the team.",
+        "apiRefusals.teamLinkNeedsName" to "Say who the link is for.",
         "apiRefusals.teamAdminInviteNeedsEmail" to
             "An admin can only be invited by email.",
         "apiRefusals.teamInvitePlanChanged" to
@@ -319,6 +320,7 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.paymentReminderUnavailable" to "The customer doesn't need a reminder about this right now.",
         "apiRefusals.paymentReminderFailed" to "The reminder failed. Retry it in the conversation.",
         "apiRefusals.quoteDraftLocked" to "This quote draft can no longer be changed.",
+        "apiRefusals.quoteAcceptUnavailable" to "This quote can no longer be accepted.",
         "apiRefusals.quoteDeclineUnavailable" to "This quote can no longer be declined.",
         "apiRefusals.quoteUndoUnavailable" to "This quote can no longer be reopened.",
         "apiRefusals.quoteWithdrawalUnavailable" to "This quote can no longer be withdrawn.",
@@ -681,6 +683,7 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.personHasEveryNumber" to "Les propriétaires et les administrateurs peuvent utiliser tous les numéros.",
         "apiRefusals.numberGone" to "Ce numéro ne fait plus partie de votre espace de travail.",
         "apiRefusals.personLeft" to "Cette personne ne fait plus partie de l’équipe.",
+        "apiRefusals.teamLinkNeedsName" to "Indiquez pour qui est le lien.",
         "apiRefusals.teamAdminInviteNeedsEmail" to
             "Un administrateur ne peut être invité que par courriel.",
         "apiRefusals.teamInvitePlanChanged" to
@@ -749,6 +752,7 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.paymentReminderUnavailable" to "Le client n'a pas besoin d'un rappel à ce sujet en ce moment.",
         "apiRefusals.paymentReminderFailed" to "Le rappel a échoué. Réessayez dans la conversation.",
         "apiRefusals.quoteDraftLocked" to "Ce brouillon de devis ne peut plus être modifié.",
+        "apiRefusals.quoteAcceptUnavailable" to "Ce devis ne peut plus être accepté.",
         "apiRefusals.quoteDeclineUnavailable" to "Ce devis ne peut plus être refusé.",
         "apiRefusals.quoteUndoUnavailable" to "Ce devis ne peut plus être rouvert.",
         "apiRefusals.quoteWithdrawalUnavailable" to "Ce devis ne peut plus être retiré.",

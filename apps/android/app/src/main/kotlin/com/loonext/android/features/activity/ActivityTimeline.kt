@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AlternateEmail
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.CheckCircle
@@ -31,6 +32,7 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.MergeType
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Replay
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Sell
 import androidx.compose.material.icons.outlined.Voicemail
@@ -184,14 +186,20 @@ internal fun rememberActivityPages(
     return pages
 }
 
+/** A shorter list is read faster than it is filtered. */
+private const val LONG_LIST_ROWS = 12
+
 /**
  * #714: the ONE timeline every record uses (a customer, a job, a thread, a
- * call). The server writes the rows, so this only reads them: a filter row
+ * call). The server writes the rows, so this only reads them: on a long list a
+ * filter row
  * (All, Messages, Calls, Changes, applied by the server so paging stays right),
  * day groups, per row the sentence, who did it and when, and "Show earlier".
  * A port of `apps/web/src/components/activity/activity-timeline.tsx`.
  *
- * The caller supplies the heading, so a sheet and a screen can each frame it.
+ * The caller supplies the heading, so a sheet and a screen can each frame it. A
+ * call is the exception: it has no list, and so no heading, until more happened
+ * than the call.
  * It is a plain column rather than a lazy list, so it sits inside whichever
  * scrolling container the surface already has.
  *
@@ -222,9 +230,19 @@ fun ActivityTimeline(
     }
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        ActivityFilters(pages.category, onChoose = pages::choose, modifier = Modifier.padding(horizontal = 6.dp))
-
         val items = pages.items
+        // A short list is read, so it has no filters and no day headings.
+        val isLong = pages.category != null || pages.hasEarlier || items.orEmpty().size > LONG_LIST_ROWS
+        if (recordType == ActivityRecordType.CALL) {
+            // A call's first line is the call itself, which its page has just told.
+            if (!pages.failed && !isLong && items.orEmpty().size < 2) return@Column
+            SectionHeader(t("activity.heading"))
+        }
+        // A customer's page lists their conversations and calls beside this one.
+        if (isLong && recordType != ActivityRecordType.CONTACT) {
+            ActivityFilters(pages.category, onChoose = pages::choose, modifier = Modifier.padding(horizontal = 6.dp))
+        }
+
         when {
             pages.failed -> ActivityFailed(onRetry = { scope.launch { pages.load() } })
 
@@ -235,12 +253,16 @@ fun ActivityTimeline(
             items.isEmpty() -> ActivityEmpty(filtered = pages.category != null)
 
             else -> {
-                val groups = remember(items) { groupActivityByDay(items, ActivityItem::occurred_at) }
+                val groups = remember(items, isLong) {
+                    if (isLong) groupActivityByDay(items, ActivityItem::occurred_at) else listOf(null to items)
+                }
                 groups.forEachIndexed { groupIndex, (day, rows) ->
-                    SectionHeader(
-                        activityDayLabel(day, locale),
-                        Modifier.padding(top = if (groupIndex == 0) 0.dp else 6.dp),
-                    )
+                    if (day != null) {
+                        SectionHeader(
+                            activityDayLabel(day, locale),
+                            Modifier.padding(top = if (groupIndex == 0) 0.dp else 6.dp),
+                        )
+                    }
                     PaperCard(Modifier.fillMaxWidth()) {
                         rows.forEachIndexed { index, item ->
                             key(item.id) {
@@ -274,7 +296,7 @@ fun ActivityTimeline(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun ActivityFilters(
+private fun ActivityFilters(
     chosen: ActivityCategory?,
     onChoose: (ActivityCategory?) -> Unit,
     modifier: Modifier = Modifier,
@@ -309,7 +331,7 @@ internal fun ActivityFailed(onRetry: () -> Unit, modifier: Modifier = Modifier) 
 }
 
 @Composable
-internal fun ActivityEmpty(filtered: Boolean) {
+private fun ActivityEmpty(filtered: Boolean) {
     EmptyState(
         title = t(if (filtered) "activity.emptyFiltered" else "activity.empty"),
         description = if (filtered) null else t("activity.emptyDetail"),
@@ -339,7 +361,9 @@ private fun iconFor(icon: ActivityIcon): ImageVector = when (icon) {
     ActivityIcon.PERSON -> Icons.Outlined.Person
     ActivityIcon.LINK -> Icons.Outlined.Link
     ActivityIcon.STOP -> Icons.Outlined.Block
+    ActivityIcon.ADD -> Icons.Outlined.Add
     ActivityIcon.CHECK -> Icons.Outlined.CheckCircle
+    ActivityIcon.REOPEN -> Icons.Outlined.Replay
     ActivityIcon.MERGE -> Icons.Outlined.MergeType
     ActivityIcon.TRASH -> Icons.Outlined.Delete
     ActivityIcon.MENTION -> Icons.Outlined.AlternateEmail

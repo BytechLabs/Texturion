@@ -2,9 +2,8 @@
  * @vitest-environment happy-dom
  */
 /**
- * Every inbox row builds the conversation's action list on every render. The
- * snooze and follow-up presets, and the time each one resolves to, are worked
- * out only when their submenu opens, which is one row at a time.
+ * Every inbox row builds the conversation's action list on every render. The times
+ * behind "Remind me later" are worked out only when that opens, one row at a time.
  */
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -26,16 +25,14 @@ vi.mock("@loonext/shared", async (importOriginal) => {
   const actual = await importOriginal<typeof shared>();
   return {
     ...actual,
-    snoozePresets: vi.fn(actual.snoozePresets),
-    followUpPresets: vi.fn(actual.followUpPresets),
+    laterPresets: vi.fn(actual.laterPresets),
   };
 });
 
 const t = makeTranslate("en");
-const snoozePresets = vi.mocked(shared.snoozePresets);
-const followUpPresets = vi.mocked(shared.followUpPresets);
+const laterPresets = vi.mocked(shared.laterPresets);
 
-function build() {
+function build(kind: shared.DeferralKind) {
   return buildConversationActions({
     t,
     state: {
@@ -45,15 +42,17 @@ function build() {
       unread: false,
       muted: false,
       followed: false,
+      hears: true,
+      laterKind: kind,
       snoozedUntil: null,
-      snoozeKind: null,
+      urgent: false,
       assignedUserId: null,
     },
     members: [],
     viewer: { canWrite: true, canDelete: false },
     blocked: false,
     unblocking: false,
-    surface: { openHref: "/inbox/c-1", hasGallery: false, hasCatchUp: false },
+    surface: { openHref: "/inbox/c-1", hasCatchUp: false },
     run: new Proxy({}, { get: () => () => {} }) as Parameters<
       typeof buildConversationActions
     >[0]["run"],
@@ -61,14 +60,13 @@ function build() {
 }
 
 beforeEach(() => {
-  snoozePresets.mockClear();
-  followUpPresets.mockClear();
+  laterPresets.mockClear();
 });
 afterEach(cleanup);
 
-describe("conversation snooze and follow-up submenus", () => {
-  it("are not worked out when a row builds its list or opens its menu", () => {
-    const actions = build();
+describe("Remind me later", () => {
+  it("is not worked out when a row builds its list or opens its menu", () => {
+    const actions = build("snooze");
     render(
       <RecordContextMenu actions={actions}>
         <div data-testid="row">row</div>
@@ -76,26 +74,16 @@ describe("conversation snooze and follow-up submenus", () => {
     );
     fireEvent.contextMenu(screen.getByTestId("row"));
     expect(screen.getByRole("menu")).toBeInstanceOf(Element);
-    expect(snoozePresets).not.toHaveBeenCalled();
-    expect(followUpPresets).not.toHaveBeenCalled();
+    expect(laterPresets).not.toHaveBeenCalled();
   });
 
-  it("list the presets, their times and Pick a date when opened", () => {
-    const actions = build();
-    const snooze = submenuItems(actions.find((action) => action.id === "snooze")!);
-    const followUp = submenuItems(actions.find((action) => action.id === "follow-up")!);
-    expect(snoozePresets).toHaveBeenCalledOnce();
-    expect(followUpPresets).toHaveBeenCalledOnce();
-
-    const presets = snoozePresets.mock.results[0].value as { id: string; at: number }[];
-    expect(snooze.map((item) => item.id)).toEqual([
-      ...presets.map((preset) => preset.id),
-      "custom",
+  it.each(["snooze", "follow_up"] as const)("offers the times of whose turn it is, each with its own: %s", (kind) => {
+    const later = submenuItems(build(kind).find((action) => action.id === "later")!);
+    expect(laterPresets).toHaveBeenCalledExactlyOnceWith(kind);
+    const presets = laterPresets.mock.results[0].value as { id: string; at: number }[];
+    expect(later.map((item) => item.id)).toEqual(["reply", ...presets.map((preset) => preset.id), "custom"]);
+    expect(later.map((item) => item.trailing)).toEqual([
+      undefined, ...presets.map((preset) => formatPresetHint(preset.at, t)), undefined,
     ]);
-    expect(snooze.map((item) => item.trailing)).toEqual([
-      ...presets.map((preset) => formatPresetHint(preset.at, t)),
-      undefined,
-    ]);
-    expect(followUp.at(-1)?.id).toBe("custom");
   });
 });

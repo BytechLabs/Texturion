@@ -167,6 +167,7 @@ export const settingsEn = {
   aiUsageBarAriaOff: "{label}: turned off",
   aiUsageNearCap: "Close to this month’s limit. It resets on the 1st.",
 
+
   /* Cancelling (#277).
 
      The consequence copy is a cross-client contract pinned by structural tests
@@ -230,8 +231,6 @@ export const settingsEn = {
 
   /* Closing the workspace (#341 / D48). */
   closeWorkspaceTitle: "Close this workspace",
-  closeWorkspaceDescription:
-    "Ends the account for everyone. You can reopen it for 30 days.",
   closeWorkspaceKept:
     "Your phone numbers and everything else are kept for 30 days. Sign in " +
     "before then to reopen it.",
@@ -240,7 +239,6 @@ export const settingsEn = {
   closeWorkspaceRecordsKept:
     "We keep the list of people who replied STOP and, for three years, a " +
     "record of consent with names and messages removed.",
-  closeWorkspaceAction: "Close this workspace",
   closeWorkspaceConfirmTitle: "Close {name}?",
   closeWorkspaceConfirmDescription:
     "Everyone is signed out. Texts, calls and billing stop today.",
@@ -275,19 +273,16 @@ export const settingsEn = {
   contactFieldKindDate: "Date",
   contactFieldKindSelect: "Dropdown",
   contactFieldKindCheckbox: "Yes / no",
-  contactFieldLabelLabel: "What this field is called",
+  contactFieldLabelLabel: "Name",
   contactFieldLabelPlaceholder: "Boiler model",
-  contactFieldKindLabel: "What kind of answer it takes",
-  contactFieldRemoveAria: "Remove {name}",
-  contactFieldThisField: "this field",
-  contactFieldChoicesLabel: "The choices, one per line",
+  contactFieldKindLabel: "Kind of answer",
+  contactFieldChoicesLabel: "Choices, one per line",
   contactFieldChoicesPlaceholder: "Combi\nSystem\nHeat only",
   contactFieldsAdd: "Add a field",
-  contactFieldsSave: "Save fields",
-  contactFieldsDiscard: "Discard",
-  contactFieldsNeedName: "Give every field a name first.",
-  contactFieldsSavedEmpty: "Saved. Your contacts are back to the standard fields.",
-  contactFieldsSaved: "Saved. These show on every customer.",
+  contactFieldsNeedName: "Give the field a name.",
+  contactFieldsNameTaken: "You already have a field with that name.",
+  contactFieldsRemove: "Remove",
+  contactFieldRemoveTitle: "Remove “{name}”?",
   contactFieldsSaveFailed: "That could not be saved. Try again.",
 
   /* Deleting your own account (#346). */
@@ -350,7 +345,7 @@ export const settingsEn = {
   exportDataDescription:
     "One zip file with your customers, texts, calls and tasks as spreadsheets, and " +
     "every photo, file and voicemail in a folder for each customer.",
-  exportDataAction: "Export my data",
+  exportDataAction: "Start the export",
   exportDataBuilding: "Putting it together. We'll email you when it's ready.",
   exportDataStartFailed: "Couldn't start the export. Try again in a moment.",
   exportDataFailed: "The last export didn't finish. Try again.",
@@ -358,7 +353,7 @@ export const settingsEn = {
   exportDataDownloadSize: "Download ({size})",
   exportDataDownloadPart: "Download {number} of {total} ({size})",
   exportDataKept: "Made on {made}. We delete it on {deleted}.",
-  exportDataAgain: "Make a new one",
+  exportDataAgain: "Make a new export",
   closeWorkspaceExportFirst: "Export your data first",
 
   /* A period's metered usage, as a file (#304). */
@@ -474,12 +469,6 @@ export const settingsEn = {
   leaveWorkspaceFailed: "Couldn't leave. Try again.",
 
   /* What one member reaches, and why (#348). */
-  memberAccessTitle: "Numbers {name} can reach",
-  memberAccessDescription:
-    "What they can do on each number, and the rule that decided it.",
-  memberAccessChecking: "Checking…",
-  memberAccessLoadFailed: "Couldn't load their access. Try again.",
-  memberAccessNoNumbers: "This workspace has no numbers yet.",
   memberAccessUnnamedNumber: "Number",
 
   /* Calls that arrived while the line was off (#490). */
@@ -558,10 +547,7 @@ export const settingsEn = {
 
   /* #232 — the Text-us widget's snippet. */
   widgetTitle: "Text us button for your website",
-  widgetBlurb:
-    "Visitors type a message and their number, and it lands in your inbox like " +
-    "any other text.",
-  widgetShow: "Get the code",
+  widgetPreviewOpen: "Preview",
   /** #232: the frame showing the real widget on a stand-in page. */
   widgetPreviewTitle: "A preview of your Text us button",
   widgetPreviewHint: "Your site, with the button on it.",
@@ -571,7 +557,6 @@ export const settingsEn = {
   widgetCopy: "Copy",
   widgetCopied: "Copied.",
   widgetCopyFailed: "Couldn't copy it. Select the line and copy it by hand.",
-  widgetLoadFailed: "Couldn't load your code. Try again.",
   widgetRotate: "Replace the key",
   widgetRotateWarning:
     "The button stops working on every site using the old code, " +
@@ -580,9 +565,6 @@ export const settingsEn = {
   widgetRotated: "Replaced. Paste the new code on your site.",
   /** #232 phase 3: which of the workspace's lines the website rings. */
   widgetLineLabel: "Which number website messages land on",
-  widgetLineHelp:
-    "Replies from your crew come from this number, so pick the number you watch.",
-  widgetLineDefault: "Your first number",
   widgetLineDefaultNamed: "Your first number ({number})",
   widgetLineSaved: "Website messages will land on that number.",
   widgetLineFailed: "That did not save. Try again.",
@@ -719,6 +701,7 @@ export const settingsFr: Translated<typeof settingsEn> = {
   aiUsageNearCap:
     "Proche de la limite de ce mois-ci. Elle est réinitialisée le 1er.",
 
+
   cancelTitle: "Résilier",
   cancelPortalFailed:
     "Impossible d'ouvrir le portail de facturation. Réessayez.",
@@ -768,8 +751,6 @@ export const settingsFr: Translated<typeof settingsEn> = {
   chooseNumberAction: "Utiliser ce numéro",
 
   closeWorkspaceTitle: "Fermer cet espace de travail",
-  closeWorkspaceDescription:
-    "Met fin au compte pour toute l'équipe. Vous pouvez le rouvrir pendant 30 jours.",
   closeWorkspaceKept:
     "Vos numéros de téléphone et tout le reste sont conservés pendant 30 jours. " +
     "Connectez-vous d'ici là pour rouvrir l'espace.",
@@ -778,7 +759,6 @@ export const settingsFr: Translated<typeof settingsEn> = {
   closeWorkspaceRecordsKept:
     "Nous gardons la liste des personnes qui ont répondu STOP et, pendant " +
     "trois ans, une trace du consentement sans les noms ni les textos.",
-  closeWorkspaceAction: "Fermer cet espace de travail",
   closeWorkspaceConfirmTitle: "Fermer {name} ?",
   closeWorkspaceConfirmDescription:
     "Tout le monde est déconnecté. Les textos, les appels et la facturation " +
@@ -814,20 +794,16 @@ export const settingsFr: Translated<typeof settingsEn> = {
   contactFieldKindDate: "Date",
   contactFieldKindSelect: "Liste déroulante",
   contactFieldKindCheckbox: "Oui / non",
-  contactFieldLabelLabel: "Le nom de ce champ",
+  contactFieldLabelLabel: "Nom",
   contactFieldLabelPlaceholder: "Modèle de chaudière",
-  contactFieldKindLabel: "Le type de réponse attendu",
-  contactFieldRemoveAria: "Retirer {name}",
-  contactFieldThisField: "ce champ",
-  contactFieldChoicesLabel: "Les choix, un par ligne",
+  contactFieldKindLabel: "Type de réponse",
+  contactFieldChoicesLabel: "Choix, un par ligne",
   contactFieldChoicesPlaceholder: "Combinée\nSystème\nChauffage seulement",
   contactFieldsAdd: "Ajouter un champ",
-  contactFieldsSave: "Enregistrer les champs",
-  contactFieldsDiscard: "Abandonner",
-  contactFieldsNeedName: "Donnez d'abord un nom à chaque champ.",
-  contactFieldsSavedEmpty:
-    "Enregistré. Vos clients reviennent aux champs standards.",
-  contactFieldsSaved: "Enregistré. Ces champs s'affichent pour chaque client.",
+  contactFieldsNeedName: "Donnez un nom au champ.",
+  contactFieldsNameTaken: "Vous avez déjà un champ de ce nom.",
+  contactFieldsRemove: "Retirer",
+  contactFieldRemoveTitle: "Retirer « {name} » ?",
   contactFieldsSaveFailed: "Impossible d'enregistrer. Réessayez.",
 
   deleteAccountDeleting: "Suppression…",
@@ -888,7 +864,7 @@ export const settingsFr: Translated<typeof settingsEn> = {
   exportDataDescription:
     "Un seul fichier zip : vos clients, textos, appels et tâches dans des feuilles de " +
     "calcul, et chaque photo, fichier et message vocal dans un dossier par client.",
-  exportDataAction: "Exporter mes données",
+  exportDataAction: "Lancer l'exportation",
   exportDataBuilding: "En préparation. Nous vous écrirons quand ce sera prêt.",
   exportDataStartFailed:
     "Impossible de démarrer l'exportation. Réessayez dans un moment.",
@@ -897,7 +873,7 @@ export const settingsFr: Translated<typeof settingsEn> = {
   exportDataDownloadSize: "Télécharger ({size})",
   exportDataDownloadPart: "Télécharger {number} sur {total} ({size})",
   exportDataKept: "Créée le {made}. Nous la supprimons le {deleted}.",
-  exportDataAgain: "En créer une nouvelle",
+  exportDataAgain: "Créer une nouvelle exportation",
   closeWorkspaceExportFirst: "Exporter d’abord vos données",
 
   exportUsageExpired: "Ce fichier a été supprimé après 7 jours. Demandez-en un nouveau.",
@@ -1014,14 +990,6 @@ export const settingsFr: Translated<typeof settingsEn> = {
     "Vous êtes parti. Votre travail en cours est retourné à l'équipe.",
   leaveWorkspaceFailed: "Impossible de partir. Réessayez.",
 
-  memberAccessTitle: "Numéros que {name} peut joindre",
-  memberAccessDescription:
-    "Ce que cette personne peut faire sur chaque numéro, et la règle qui l'a " +
-    "décidé.",
-  memberAccessChecking: "Vérification…",
-  memberAccessLoadFailed: "Impossible de charger son accès. Réessayez.",
-  memberAccessNoNumbers:
-    "Cet espace de travail n'a pas encore de numéros.",
   memberAccessUnnamedNumber: "Numéro",
 
   missedWhileOffOne:
@@ -1105,10 +1073,7 @@ export const settingsFr: Translated<typeof settingsEn> = {
   planChangeFailed: "Impossible de changer le forfait. Réessayez.",
 
   widgetTitle: "Bouton « Écrivez-nous » pour votre site Web",
-  widgetBlurb:
-    "Les visiteurs écrivent un message et leur numéro, et il arrive dans votre " +
-    "boîte comme n'importe quel texto.",
-  widgetShow: "Obtenir le code à coller",
+  widgetPreviewOpen: "Aperçu",
   widgetPreviewTitle: "Un aperçu de votre bouton « Écrivez-nous »",
   widgetPreviewHint: "Votre site, avec le bouton dessus.",
   widgetStepCopy: "Copiez la ligne ci-dessous.",
@@ -1119,7 +1084,6 @@ export const settingsFr: Translated<typeof settingsEn> = {
   widgetCopied: "Copié.",
   widgetCopyFailed:
     "Impossible de copier. Sélectionnez la ligne et copiez-la à la main.",
-  widgetLoadFailed: "Impossible de charger votre code. Réessayez.",
   widgetRotate: "Remplacer la clé",
   widgetRotateWarning:
     "Le bouton cessera de fonctionner sur tous les sites utilisant l'ancien " +
@@ -1128,9 +1092,6 @@ export const settingsFr: Translated<typeof settingsEn> = {
   widgetRotateConfirm: "Remplacer",
   widgetRotated: "Remplacée. Collez le nouveau code sur votre site.",
   widgetLineLabel: "Le numéro qui reçoit les messages du site web",
-  widgetLineHelp:
-    "Les réponses de votre équipe partent de ce numéro : choisissez la ligne que vous surveillez.",
-  widgetLineDefault: "Votre premier numéro",
   widgetLineDefaultNamed: "Votre premier numéro ({number})",
   widgetLineSaved: "Les messages du site web arriveront sur ce numéro.",
   widgetLineFailed: "L'enregistrement a échoué. Réessayez.",

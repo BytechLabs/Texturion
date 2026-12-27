@@ -89,6 +89,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.rowStateRead" to "Read",
         "inbox.rowPreviewNote" to "Note, {body}",
         "inbox.rowPreviewYou" to "You: {body}",
+        "inbox.rowScheduledFor" to "Scheduled: {when}",
         "inbox.rowNotDelivered" to "Not delivered",
         // Not a sentence, but it is on screen and a language that counts
         // differently would want it: "+3" beside three visible tags.
@@ -138,7 +139,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.filterUnansweredOnly" to "Unanswered only",
         "inbox.filterUnreadOnly" to "Unread only",
         "inbox.filterSpamOnly" to "Spam only",
-        "inbox.filterSnoozedOnly" to "Snoozed only",
+        "inbox.filterSnoozedOnly" to "Reminders only",
         "inbox.filtersApply" to "Show conversations",
 
         // --- Search -----------------------------------------------------------
@@ -224,7 +225,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.viewNameAssigned" to "Assigned",
         "inbox.viewNameUnread" to "Unread",
         "inbox.viewNameSpam" to "Spam",
-        "inbox.viewNameSnoozed" to "Snoozed",
+        "inbox.viewNameSnoozed" to "Reminders",
         "inbox.viewNameUnanswered" to "Unanswered",
 
         // --- Scheduled (#233) ---------------------------------------------------
@@ -273,109 +274,70 @@ object InboxStrings : AppStrings.Section {
 
         // --- The crew queue (ForYouTab.kt) ----------------------------------------
         "inbox.forYouTitle" to "For you",
-        "inbox.forYouQueuePhoneLine" to "Focus queue phone number",
         "inbox.forYouAllNumbers" to "All phone numbers",
         "inbox.forYouLineEmpty" to "No work on this phone number.",
-        "inbox.forYouLineWorkOne" to "1 thing needs you on this number.",
-        "inbox.forYouLineWorkMany" to "{count} things need you on this number.",
-        "inbox.forYouAllCaughtUp" to "You're all caught up",
-        "inbox.forYouWorkOne" to "1 thing needs you",
-        "inbox.forYouWorkMany" to "{count} things need you",
+        "inbox.forYouAllCaughtUp" to "No texts or tasks waiting for you",
         "inbox.forYouNotificationsAria" to "Notifications",
         "inbox.forYouSectionSpamReview" to "Marked spam, still texting",
-        "inbox.forYouSectionUnassigned" to "Unassigned",
-        "inbox.forYouSectionWaiting" to "Waiting on you",
-        "inbox.forYouSectionTasks" to "My tasks",
-        "inbox.forYouSectionChaseThese" to "Chase these",
-        "inbox.forYouTextAlerts" to "Text alerts",
-        "inbox.forYouOptOutHint" to "Review opt-out request",
-        "inbox.forYouTextFailed" to "Didn't go through",
+        "inbox.forYouSectionUnassigned" to "Unassigned tasks",
+        "inbox.forYouSectionTasks" to "My other tasks",
+        "inbox.forYouOptOutHint" to "May want to stop getting texts",
+        "inbox.forYouTextFailed" to "Text not delivered",
+        "inbox.forYouFinishReminder" to "Clear the reminder about {name}",
+        "inbox.forYouReminderDone" to "Reminder cleared",
         "inbox.forYouNewLead" to "New lead",
         "inbox.forYouWhyNoReply" to "No reply since {when}",
         "inbox.forYouUnknownCaller" to "Unknown",
-        "inbox.forYouWhyOverdueTask" to "Overdue task",
         "inbox.forYouWhyOverdueSince" to "Overdue since {when}",
         "inbox.forYouTeammateVisit" to "{name} is booked {when}",
-        "inbox.forYouCallsLoadFailed" to "Couldn't load recent calls.",
         "inbox.forYouRecentCalls" to "Recent calls",
-        "inbox.forYouViewAllCalls" to "View all",
-        "inbox.forYouCaughtUpHeading" to "All caught up",
-        "inbox.forYouCaughtUpBody" to
-            "Nothing needs you right now. New messages, tasks, and missed calls land here first.",
+        "inbox.forYouViewAllCalls" to "View all calls",
         "inbox.forYouNotSpam" to "Not spam",
         "inbox.forYouStillSpam" to "Still spam",
 
         // --- Arranging the For you page (#736) --------------------------------------
-        "inbox.forYouEditLayout" to "Edit layout",
-        "inbox.forYouDoneEditing" to "Done",
-        "inbox.forYouEditingHintPhone" to
-            "Move a panel, change its width, or take it off. Changes save as you go.",
-        "inbox.forYouAddPanel" to "Add a panel",
-        "inbox.forYouAddPanelNone" to "Every panel is on your page.",
+        "inbox.forYouEditLayout" to "Arrange this page",
+        "inbox.forYouHowItShows" to "How {panel} shows",
+        "inbox.forYouMovePanel" to "Move {panel}",
+        "inbox.forYouMoveUp" to "Move up",
+        "inbox.forYouMoveDown" to "Move down",
+        "inbox.forYouSizeLine" to "One line",
+        "inbox.forYouSizeThird" to "Open",
+        "inbox.forYouSizeHidden" to "Hidden",
+        "inbox.forYouPanelShows" to "{panel}, now {size}",
         "inbox.forYouResetLayout" to "Reset to default",
-        "inbox.forYouMoveEarlier" to "Move {panel} earlier",
-        "inbox.forYouMoveLater" to "Move {panel} later",
-        "inbox.forYouResizePanel" to "Change the width of {panel}, now {size}",
-        "inbox.forYouRemovePanel" to "Take {panel} off your page",
-        "inbox.forYouSizeThird" to "a third",
-        "inbox.forYouSizeTwoThirds" to "two thirds",
-        "inbox.forYouSizeFull" to "full width",
+        "inbox.forYouEmptyPart" to "A part with nothing in it isn't on the page.",
+        "inbox.forYouLate" to "{count} overdue",
+        "inbox.forYouMoreInInbox" to "{count} more in your inbox",
+        "inbox.forYouPageOptions" to "Page options",
+        "inbox.forYouShowAllNumbers" to "Showing {number}. Show all phone numbers",
+        "inbox.forYouNewLeadsHere" to "New leads will show up here.",
         "inbox.forYouPanelMoved" to "{panel} moved to position {position} of {count}",
-        "inbox.forYouPanelResized" to "{panel} is now {size}",
         "inbox.forYouPanelRemoved" to "{panel} taken off your page",
-        "inbox.forYouPanelAdded" to "{panel} added to your page",
-        "inbox.forYouPanelEmpty" to "Nothing here right now",
-        "inbox.forYouHiddenQueue" to "{panel}: {count} waiting, not on your page",
-        "inbox.forYouShowPanel" to "Put it back",
         "inbox.forYouLayoutSaveFailed" to
             "We couldn't save that. It's back the way it was. Try again in a moment.",
-        "inbox.forYouPanelNoteFollowUps" to "Quotes and conversations you asked to be reminded about.",
-        "inbox.forYouPanelNoteUnassigned" to "New conversations and tasks nobody has claimed.",
-        "inbox.forYouPanelNoteWaiting" to "Your conversations where the customer spoke last.",
-        "inbox.forYouPanelNoteTasks" to "Open tasks assigned to you.",
-        "inbox.forYouPanelNoteQuotes" to "Quotes sent and not yet answered.",
 
         // --- Where the customers came from (#301) -------------------------------------
         "inbox.leadSourcesTitle" to "Where your customers come from",
-        "inbox.leadSourcesBreakdown" to "New customers: {new}. Returning customers: {returning}. Your outreach: {outreach}.",
         "inbox.leadSourcesNoneSetUp" to
             "Add the places you advertise to see how many customers each one brings.",
         // #540: the door out of the paragraph above. Web has always had it;
         // both phones printed the instruction and offered no way to follow it.
         "inbox.leadSourcesSetOneUp" to "Set one up",
-        "inbox.leadSourcesLeading" to
-            "Most of the work you can account for came from {name}, " +
-            "{count} of {total}.",
         "inbox.leadSourcesMore" to "{count} more",
         "inbox.leadSourcesWebsite" to "Your website",
-        "inbox.leadSourcesWebsiteInline" to "your website",
         "inbox.leadSourcesUnknown" to "Don't know",
-        "inbox.leadSourcesFooterOne" to "Last 30 days, {count} conversation",
-        "inbox.leadSourcesFooterMany" to "Last 30 days, {count} conversations",
+        "inbox.leadSourcesCover" to "Say where each number is advertised",
 
         // --- The quote pipeline (#354) --------------------------------------------------
-        "inbox.pipelineTitle" to "Quotes",
+        "inbox.pipelineTitle" to "Quotes won",
         "inbox.pipelineWindow" to "last 30 days",
-        "inbox.pipelineTooEarlyOne" to "{count} quote sent. Too early to call a win rate.",
-        "inbox.pipelineTooEarlyMany" to "{count} quotes sent. Too early to call a win rate.",
-        /*
-         * #228 — ONE open quote and MANY are separate keys, like the two
-         * lines above: French agrees the noun, the article and the verb with
-         * the count.
-         */
+        "inbox.pipelineWonOf" to "{won} of {quoted} in 30 days",
         "inbox.pipelineWinRate" to
             "You win {rate}% of the quotes that get an answer.",
-        "inbox.pipelineWinRateOneOpen" to
-            "You win {rate}% of the quotes that get an answer. 1 quote is still waiting on one.",
-        "inbox.pipelineWinRateManyOpen" to
-            "You win {rate}% of the quotes that get an answer. {open} quotes are still waiting on one.",
-
-        "inbox.pipelineQuoted" to "Quoted",
-        "inbox.pipelineWon" to "Won",
-        "inbox.pipelineStillOut" to "Still out",
-        "inbox.pipelineChase" to "Waiting for follow-up ({count})",
+        "inbox.pipelineBefore" to "It was {rate}% the 30 days before.",
+        "inbox.pipelineChase" to "Waiting for follow-up",
         "inbox.pipelineOpenConversation" to "Open conversation",
-        "inbox.pipelineShareAria" to "Of {quoted} quoted, {won} won and {open} still out",
 
         // --- Response time (#239) ------------------------------------------------------------
         // Read verbatim by components/for-you/response-time-parity.test.ts.
@@ -385,7 +347,6 @@ object InboxStrings : AppStrings.Section {
         "inbox.responseNoLeads" to
             "No new customers texted you in the last {days} days, so " +
             "there is nothing to measure yet.",
-        "inbox.responseRingAria" to "{answered} of {leads} new customers answered",
         "inbox.responseToAnswer" to "to answer a new customer",
         "inbox.responseArcDown" to "Down from {previous} when you started",
         "inbox.responseArcUp" to "Up from {previous} when you started",
@@ -510,6 +471,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.rowStateRead" to "Lue",
         "inbox.rowPreviewNote" to "Note, {body}",
         "inbox.rowPreviewYou" to "Vous : {body}",
+        "inbox.rowScheduledFor" to "Programmé : {when}",
         "inbox.rowNotDelivered" to "Non livré",
         "inbox.tagOverflow" to "+{count}",
         "inbox.spamLabel" to "Pourriel",
@@ -557,7 +519,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.filterUnansweredOnly" to "Sans réponse seulement",
         "inbox.filterUnreadOnly" to "Non lues seulement",
         "inbox.filterSpamOnly" to "Pourriels seulement",
-        "inbox.filterSnoozedOnly" to "En veille seulement",
+        "inbox.filterSnoozedOnly" to "Rappels seulement",
         "inbox.filtersApply" to "Afficher les conversations",
 
         // --- Search --------------------------------------------------------------
@@ -644,7 +606,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.viewNameAssigned" to "Assignées",
         "inbox.viewNameUnread" to "Non lues",
         "inbox.viewNameSpam" to "Pourriels",
-        "inbox.viewNameSnoozed" to "En veille",
+        "inbox.viewNameSnoozed" to "Rappels",
         "inbox.viewNameUnanswered" to "Sans réponse",
 
         // --- Scheduled -------------------------------------------------------------------
@@ -689,106 +651,68 @@ object InboxStrings : AppStrings.Section {
 
         // --- The crew queue -----------------------------------------------------------------
         "inbox.forYouTitle" to "Pour vous",
-        "inbox.forYouQueuePhoneLine" to "Numéro des tâches à traiter",
         "inbox.forYouAllNumbers" to "Tous les numéros",
         "inbox.forYouLineEmpty" to "Rien à traiter sur ce numéro.",
-        "inbox.forYouLineWorkOne" to "1 chose demande votre attention sur ce numéro.",
-        "inbox.forYouLineWorkMany" to "{count} choses demandent votre attention sur ce numéro.",
-        "inbox.forYouAllCaughtUp" to "Vous êtes à jour",
-        "inbox.forYouWorkOne" to "1 chose demande votre attention",
-        "inbox.forYouWorkMany" to "{count} choses demandent votre attention",
+        "inbox.forYouAllCaughtUp" to "Aucun texto ni tâche ne vous attend",
         "inbox.forYouNotificationsAria" to "Notifications",
         "inbox.forYouSectionSpamReview" to "Marquées comme pourriel, textent encore",
-        "inbox.forYouSectionUnassigned" to "Non assignées",
-        "inbox.forYouSectionWaiting" to "En attente de vous",
-        "inbox.forYouSectionTasks" to "Mes tâches",
-        "inbox.forYouSectionChaseThese" to "À relancer",
-        "inbox.forYouTextAlerts" to "Alertes de textos",
-        "inbox.forYouOptOutHint" to "Vérifier la demande d'arrêt",
-        "inbox.forYouTextFailed" to "Échec d'envoi",
+        "inbox.forYouSectionUnassigned" to "Tâches non assignées",
+        "inbox.forYouSectionTasks" to "Mes autres tâches",
+        "inbox.forYouOptOutHint" to "Ne veut peut-être plus de textos",
+        "inbox.forYouTextFailed" to "Texto non livré",
+        "inbox.forYouFinishReminder" to "Effacer le rappel pour {name}",
+        "inbox.forYouReminderDone" to "Rappel effacé",
         "inbox.forYouNewLead" to "Nouveau",
         "inbox.forYouWhyNoReply" to "Aucune réponse depuis {when}",
         "inbox.forYouUnknownCaller" to "Inconnu",
-        "inbox.forYouWhyOverdueTask" to "Tâche en retard",
         "inbox.forYouWhyOverdueSince" to "En retard, échéance {when}",
         "inbox.forYouTeammateVisit" to "{name} y va {when}",
-        "inbox.forYouCallsLoadFailed" to "Impossible de charger les appels récents.",
         "inbox.forYouRecentCalls" to "Appels récents",
-        "inbox.forYouViewAllCalls" to "Voir tout",
-        "inbox.forYouCaughtUpHeading" to "Tout est à jour",
-        "inbox.forYouCaughtUpBody" to
-            "Rien ne demande votre attention pour l'instant. Les nouveaux textos, " +
-            "les tâches et les appels manqués arrivent ici en premier.",
+        "inbox.forYouViewAllCalls" to "Voir tous les appels",
         "inbox.forYouNotSpam" to "Pas un pourriel",
         "inbox.forYouStillSpam" to "Toujours un pourriel",
 
         // --- Arranging the For you page -----------------------------------------------------------
-        "inbox.forYouEditLayout" to "Modifier la disposition",
-        "inbox.forYouDoneEditing" to "Terminé",
-        "inbox.forYouEditingHintPhone" to
-            "Déplacez un panneau, changez sa largeur ou retirez-le. Tout est enregistré au fur et à mesure.",
-        "inbox.forYouAddPanel" to "Ajouter un panneau",
-        "inbox.forYouAddPanelNone" to "Tous les panneaux sont sur votre page.",
+        "inbox.forYouEditLayout" to "Organiser cette page",
+        "inbox.forYouHowItShows" to "Affichage de {panel}",
+        "inbox.forYouMovePanel" to "Déplacer {panel}",
+        "inbox.forYouMoveUp" to "Monter",
+        "inbox.forYouMoveDown" to "Descendre",
+        "inbox.forYouSizeLine" to "Une ligne",
+        "inbox.forYouSizeThird" to "Ouvert",
+        "inbox.forYouSizeHidden" to "Masqué",
+        "inbox.forYouPanelShows" to "{panel}, maintenant {size}",
         "inbox.forYouResetLayout" to "Rétablir la disposition par défaut",
-        "inbox.forYouMoveEarlier" to "Avancer {panel}",
-        "inbox.forYouMoveLater" to "Reculer {panel}",
-        "inbox.forYouResizePanel" to "Changer la largeur de {panel}, actuellement {size}",
-        "inbox.forYouRemovePanel" to "Retirer {panel} de votre page",
-        "inbox.forYouSizeThird" to "un tiers",
-        "inbox.forYouSizeTwoThirds" to "deux tiers",
-        "inbox.forYouSizeFull" to "pleine largeur",
+        "inbox.forYouEmptyPart" to "Une partie vide n'est pas sur la page.",
+        "inbox.forYouLate" to "{count} en retard",
+        "inbox.forYouMoreInInbox" to "{count} de plus dans votre boîte de réception",
+        "inbox.forYouPageOptions" to "Options de la page",
+        "inbox.forYouShowAllNumbers" to "Affichage de {number}. Afficher tous les numéros",
+        "inbox.forYouNewLeadsHere" to "Les nouveaux clients potentiels apparaîtront ici.",
         "inbox.forYouPanelMoved" to "{panel} déplacé en position {position} sur {count}",
-        "inbox.forYouPanelResized" to "{panel} fait maintenant {size}",
         "inbox.forYouPanelRemoved" to "{panel} retiré de votre page",
-        "inbox.forYouPanelAdded" to "{panel} ajouté à votre page",
-        "inbox.forYouPanelEmpty" to "Rien pour l’instant",
-        "inbox.forYouHiddenQueue" to "{panel} : {count} en attente, absent de votre page",
-        "inbox.forYouShowPanel" to "Le remettre",
         "inbox.forYouLayoutSaveFailed" to
             "Impossible d'enregistrer. Tout est revenu comme avant. Réessayez dans un moment.",
-        "inbox.forYouPanelNoteFollowUps" to "Les soumissions et conversations à relancer que vous avez demandées.",
-        "inbox.forYouPanelNoteUnassigned" to "Les nouvelles conversations et tâches que personne n’a prises.",
-        "inbox.forYouPanelNoteWaiting" to "Vos conversations où le client a parlé en dernier.",
-        "inbox.forYouPanelNoteTasks" to "Les tâches ouvertes qui vous sont assignées.",
-        "inbox.forYouPanelNoteQuotes" to "Les soumissions envoyées sans réponse.",
 
         // --- Where the customers came from -------------------------------------------------------
         "inbox.leadSourcesTitle" to "D'où viennent vos clients",
-        "inbox.leadSourcesBreakdown" to "Nouveaux clients : {new}. Clients de retour : {returning}. Vos prises de contact : {outreach}.",
         "inbox.leadSourcesNoneSetUp" to
             "Ajoutez les endroits où vous vous annoncez pour voir combien de clients chacun amène.",
         "inbox.leadSourcesSetOneUp" to "En configurer une",
-        "inbox.leadSourcesLeading" to
-            "La majorité du travail que vous pouvez attribuer vient de {name}, " +
-            "{count} sur {total}.",
         "inbox.leadSourcesMore" to "{count} de plus",
         "inbox.leadSourcesWebsite" to "Votre site web",
-        "inbox.leadSourcesWebsiteInline" to "votre site web",
         "inbox.leadSourcesUnknown" to "Inconnue",
-        "inbox.leadSourcesFooterOne" to "30 derniers jours, {count} conversation",
-        "inbox.leadSourcesFooterMany" to "30 derniers jours, {count} conversations",
+        "inbox.leadSourcesCover" to "Dites où chaque numéro est annoncé",
 
         // --- The quote pipeline ---------------------------------------------------------------------
-        "inbox.pipelineTitle" to "Devis",
+        "inbox.pipelineTitle" to "Devis acceptés",
         "inbox.pipelineWindow" to "30 derniers jours",
-        "inbox.pipelineTooEarlyOne" to
-            "{count} devis envoyé. Trop tôt pour parler d'un taux de réussite.",
-        "inbox.pipelineTooEarlyMany" to
-            "{count} devis envoyés. Trop tôt pour parler d'un taux de réussite.",
+        "inbox.pipelineWonOf" to "{won} sur {quoted} en 30 jours",
         "inbox.pipelineWinRate" to
             "Vous gagnez {rate} % des devis qui obtiennent une réponse.",
-        "inbox.pipelineWinRateOneOpen" to
-            "Vous gagnez {rate} % des devis qui obtiennent une réponse. 1 devis attend encore la sienne.",
-        "inbox.pipelineWinRateManyOpen" to
-            "Vous gagnez {rate} % des devis qui obtiennent une réponse. {open} devis attendent encore la leur.",
-
-        "inbox.pipelineQuoted" to "Envoyés",
-        "inbox.pipelineWon" to "Gagnés",
-        "inbox.pipelineStillOut" to "En attente",
-        "inbox.pipelineChase" to "En attente de suivi ({count})",
+        "inbox.pipelineBefore" to "C'était {rate} % les 30 jours d'avant.",
+        "inbox.pipelineChase" to "En attente de suivi",
         "inbox.pipelineOpenConversation" to "Ouvrir la conversation",
-        "inbox.pipelineShareAria" to
-            "Sur {quoted} devis envoyés, {won} gagnés et {open} en attente",
 
         // --- Response time -------------------------------------------------------------------------------
         "inbox.responseTimeTitle" to "Temps de réponse",
@@ -797,8 +721,6 @@ object InboxStrings : AppStrings.Section {
         "inbox.responseNoLeads" to
             "Aucun nouveau client ne vous a texté dans les {days} derniers jours, " +
             "alors il n'y a encore rien à mesurer.",
-        "inbox.responseRingAria" to
-            "{answered} nouveaux clients sur {leads} ont eu une réponse",
         "inbox.responseToAnswer" to "pour répondre à un nouveau client",
         "inbox.responseArcDown" to "En baisse depuis {previous} à vos débuts",
         "inbox.responseArcUp" to "En hausse depuis {previous} à vos débuts",

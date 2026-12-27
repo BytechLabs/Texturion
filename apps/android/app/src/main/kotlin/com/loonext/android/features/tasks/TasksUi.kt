@@ -58,11 +58,12 @@ internal fun DoneCircle(
     touch: Dp = 36.dp,
     /** #722: false draws the state only, for a task the server will not let this member flip. */
     enabled: Boolean = true,
+    /**
+     * What ticking it does. One name for both states: the check box says whether it is
+     * checked, so "Mark not done, check box" no longer has to be decoded as "this is done".
+     */
+    label: String = t("contactsTasks.markDone"),
 ) {
-    // Read here rather than inside the semantics lambda, which is not composition. One
-    // name for both states: the check box says whether it is checked, so "Mark not done,
-    // check box" no longer has to be decoded as "this task is done".
-    val label = t("contactsTasks.markDone")
     Box(
         modifier
             .touchTarget()

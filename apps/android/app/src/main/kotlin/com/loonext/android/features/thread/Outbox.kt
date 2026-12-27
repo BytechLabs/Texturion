@@ -1,10 +1,13 @@
 package com.loonext.android.features.thread
 
 import android.content.Context
-import com.loonext.android.core.i18n.AppStrings
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.loonext.android.core.i18n.AppStrings
+import com.loonext.android.core.model.ChecklistChange
 import com.loonext.android.core.time.parseServerTime
 import java.time.Instant
 import java.time.temporal.ChronoUnit
@@ -19,6 +22,10 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
+/** D226: what a row in the outbox is. */
+@Serializable
+enum class QueuedKind { TEXT, NOTE, DONE, CHECKLIST }
+
 /**
  * An outgoing message is saved before contacting the server. A refusal blocks
  * the row. A lost response leaves it queued with the original idempotency key.
@@ -28,6 +35,7 @@ data class QueuedSend(
     /** Also the idempotency key: one identity for the life of this message. */
     val localId: String,
     val companyId: String,
+    /** Empty for a task that has no conversation. */
     val conversationId: String,
     val body: String,
     /** ISO-8601, when the person actually pressed send. */
@@ -66,6 +74,18 @@ data class QueuedSend(
     /** Saved-reply attribution for delayed sends. */
     val templateId: String? = null,
     val templateEdited: Boolean = false,
+    val kind: QueuedKind = QueuedKind.TEXT,
+    /** The task a note is about, or the one that was ticked. */
+    val taskId: String? = null,
+    /** The message a task was made from. Its tick is kept on the message. */
+    val messageId: String? = null,
+    val done: Boolean = false,
+    /** What changed on the task's checklist. */
+    val checklist: ChecklistChange? = null,
+    val mentionUserIds: List<String> = emptyList(),
+    val workPhase: String? = null,
+    /** The note is on the server. [media] is the files it still waits for. */
+    val savedNoteId: String? = null,
 )
 
 /** One queued photo: a file in this app's storage, plus what it is. */
@@ -73,10 +93,16 @@ data class QueuedSend(
 data class QueuedMedia(
     val fileName: String,
     val contentType: String,
+    /** What the person's own file is called. Only a note's files show it. */
+    val name: String? = null,
 )
 
-/** Bytes on their way to disk — the composer's StagedPhoto, minus its Uri. */
-class OutboxMediaBytes(val contentType: String, val bytes: ByteArray)
+/** A file on its way to disk. [read] runs once per file, so ten big ones never sit in memory together. */
+class OutboxMediaBytes(val contentType: String, val name: String? = null, private val read: () -> ByteArray) {
+    constructor(contentType: String, bytes: ByteArray) : this(contentType, read = { bytes })
+
+    val bytes: ByteArray get() = read()
+}
 
 /**
  * How long a queued message keeps sending itself before it stops and asks.
@@ -170,9 +196,10 @@ interface Outbox {
 private val Context.outboxStore by preferencesDataStore(name = "outbox")
 
 @Suppress("FunctionName")
-fun Outbox(context: Context): Outbox = DataStoreOutbox(context)
+fun Outbox(context: Context, store: DataStore<Preferences> = context.outboxStore): Outbox =
+    DataStoreOutbox(context, store)
 
-private class DataStoreOutbox(private val context: Context) : Outbox {
+private class DataStoreOutbox(private val context: Context, private val store: DataStore<Preferences>) : Outbox {
     private val json = Json { ignoreUnknownKeys = true }
     private val mediaWrites = Mutex()
 
@@ -187,7 +214,7 @@ private class DataStoreOutbox(private val context: Context) : Outbox {
     private val key = stringPreferencesKey("queued")
 
     override val snapshots: Flow<List<QueuedSend>>
-        get() = context.outboxStore.data.map { prefs -> decode(prefs[key]) }
+        get() = store.data.map { prefs -> decode(prefs[key]) }
 
     override suspend fun all(): List<QueuedSend> = snapshots.first()
 
@@ -202,7 +229,7 @@ private class DataStoreOutbox(private val context: Context) : Outbox {
     }
 
     override suspend fun put(send: QueuedSend) {
-        context.outboxStore.edit { prefs ->
+        store.edit { prefs ->
             val current = decode(prefs[key])
             val next = current.filterNot { it.localId == send.localId } + send
             prefs[key] = json.encodeToString(next)
@@ -214,7 +241,7 @@ private class DataStoreOutbox(private val context: Context) : Outbox {
 
     override suspend fun replaceIfUnchanged(expected: QueuedSend, updated: QueuedSend): Boolean {
         var replaced = false
-        context.outboxStore.edit { prefs ->
+        store.edit { prefs ->
             val current = decode(prefs[key])
             if (expected in current) {
                 prefs[key] = json.encodeToString(current.map { if (it == expected) updated else it })
@@ -225,7 +252,7 @@ private class DataStoreOutbox(private val context: Context) : Outbox {
     }
 
     override suspend fun remove(localId: String) {
-        context.outboxStore.edit { prefs ->
+        store.edit { prefs ->
             val current = prefs[key]
                 ?.let { runCatching { json.decodeFromString<List<QueuedSend>>(it) }.getOrNull() }
                 ?: return@edit
@@ -254,7 +281,7 @@ private class DataStoreOutbox(private val context: Context) : Outbox {
             // adjacent (it can contain separators) and we never show it here.
             val name = "$index.bin"
             runCatching { java.io.File(dir, name).writeBytes(item.bytes) }
-                .map { QueuedMedia(fileName = name, contentType = item.contentType) }
+                .map { QueuedMedia(fileName = name, contentType = item.contentType, name = item.name) }
                 .getOrNull()
         }
     }
@@ -266,7 +293,7 @@ private class DataStoreOutbox(private val context: Context) : Outbox {
         }
 
     override suspend fun clear() = mediaWrites.withLock {
-        context.outboxStore.edit { it.clear() }
+        store.edit { it.clear() }
         // The whole directory rather than a walk over the rows: a row that failed to
         // decode is a row `all()` cannot see, and its photos would survive a per-row
         // sweep. What must not remain is the bytes.
@@ -315,6 +342,8 @@ class OutboxFlusher(
     locale: String? = null,
     private val currentLocale: suspend () -> String? = { locale },
     private val onBlocked: suspend (QueuedSend) -> Unit = {},
+    /** A text goes stale. What somebody did on a task stays true. */
+    private val agesOut: Boolean = true,
     private val send: suspend (QueuedSend) -> SendOutcome,
 ) {
     private val mutex = Mutex()
@@ -332,7 +361,7 @@ class OutboxFlusher(
                 continue
             }
             // Old enough that sending it is a decision rather than a delivery.
-            if (!item.staleAcknowledged && agedOut(item, now())) {
+            if (agesOut && !item.staleAcknowledged && agedOut(item, now())) {
                 val updated = item.copy(blocked = true, lastError = outboxStaleMessage(currentLocale()))
                 if (outbox.replaceIfUnchanged(item, updated)) {
                     blocked += item.localId
@@ -347,19 +376,21 @@ class OutboxFlusher(
                 }
                 is SendOutcome.Refused -> {
                     // An answer. Stop retrying and let the row explain itself.
-                    val updated = item.copy(
+                    val now = outcome.progress ?: item
+                    val updated = now.copy(
                         attempts = item.attempts + 1,
                         lastError = outcome.message,
                         blocked = true,
                     )
-                    if (outbox.replaceIfUnchanged(item, updated)) {
+                    if (outbox.replaceIfUnchanged(now, updated)) {
                         blocked += item.localId
                         if (accepts(updated)) onBlocked(updated)
                     }
                 }
                 is SendOutcome.Unreachable -> {
-                    val updated = item.copy(attempts = item.attempts + 1, lastError = outcome.message)
-                    if (outbox.replaceIfUnchanged(item, updated)) queued += item.localId
+                    val now = outcome.progress ?: item
+                    val updated = now.copy(attempts = item.attempts + 1, lastError = outcome.message)
+                    if (outbox.replaceIfUnchanged(now, updated)) queued += item.localId
                     // Stop the pass: the network is down for this one, so it is
                     // down for the rest, and hammering it would only burn
                     // battery in the exact place battery matters.
@@ -387,9 +418,9 @@ private fun agedOut(item: QueuedSend, now: Instant): Boolean {
 sealed interface SendOutcome {
     data object Sent : SendOutcome
 
-    /** The server answered no. Not retried automatically. */
-    data class Refused(val message: String) : SendOutcome
+    /** The server answered no. Not retried automatically. [progress] is the row as the send left it. */
+    data class Refused(val message: String, val progress: QueuedSend? = null) : SendOutcome
 
     /** We never got an answer. Stays queued. */
-    data class Unreachable(val message: String) : SendOutcome
+    data class Unreachable(val message: String, val progress: QueuedSend? = null) : SendOutcome
 }

@@ -1,47 +1,173 @@
 package com.loonext.android.features.thread
 
 import android.util.Base64
+import com.loonext.android.core.data.SavedTick
+import com.loonext.android.core.model.Attachment
+import com.loonext.android.core.model.ChecklistChange
 import com.loonext.android.core.model.Message
 import com.loonext.android.core.model.MessageLocale
 import com.loonext.android.core.model.OutboundMedia
 import com.loonext.android.core.net.ApiErrorCode
 import com.loonext.android.core.net.ApiException
+import com.loonext.android.features.contacts.MultipartClient
+import com.loonext.android.features.tasks.TaskMutations
 import com.loonext.android.ui.common.userMessage
+import java.time.Instant
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 
-data class OutboxDelivery(val row: QueuedSend, val message: Message)
+/** Something of [row] reached the server: its text or note, or one [file] for a note already there. */
+data class OutboxDelivery(val row: QueuedSend, val message: Message? = null, val file: Attachment? = null)
 
 class OutboxCoordinator(
     val store: Outbox,
     private val repository: MessagingRepository,
+    private val tasks: TaskMutations,
+    private val files: MultipartClient,
     private val activeUserId: suspend () -> String?,
     private val locale: suspend () -> String?,
-    notice: suspend (QueuedSend) -> Unit = {},
+    private val notice: suspend (QueuedSend) -> Unit = {},
 ) {
     private val delivered = MutableSharedFlow<OutboxDelivery>(extraBufferCapacity = 16)
     val deliveries = delivered.asSharedFlow()
     val rows get() = store.snapshots
 
-    private val flusher = OutboxFlusher(
-        outbox = store,
-        currentLocale = locale,
-        onBlocked = notice,
-        send = ::send,
+    /**
+     * D226: one line for each kind, so a tick or a text to a customer never waits
+     * behind ten photos on a weak signal.
+     */
+    private val flushers = mapOf(
+        QueuedKind.TEXT to flusher(agesOut = true, onBlocked = notice, send = ::sendText),
+        QueuedKind.DONE to flusher(agesOut = false, onBlocked = ::tickRefused, send = ::sendTick),
+        QueuedKind.NOTE to flusher(agesOut = false, onBlocked = notice, send = ::sendNote),
+        QueuedKind.CHECKLIST to flusher(agesOut = false, onBlocked = ::tickRefused, send = ::sendChecklist),
     )
 
-    suspend fun flush(): FlushResult {
+    /** Ticks somebody is still looking at. They are told on the screen, not by a notification. */
+    private val watched = ConcurrentHashMap.newKeySet<String>()
+    private val refusals = ConcurrentHashMap<String, Exception>()
+
+    private fun flusher(
+        agesOut: Boolean,
+        onBlocked: suspend (QueuedSend) -> Unit,
+        send: suspend (QueuedSend) -> SendOutcome,
+    ) = OutboxFlusher(
+        outbox = store,
+        currentLocale = locale,
+        onBlocked = onBlocked,
+        agesOut = agesOut,
+        send = send,
+    )
+
+    suspend fun flush(): FlushResult = coroutineScope {
+        val results = QueuedKind.entries.map { kind -> async { flush(kind) } }.awaitAll()
+        FlushResult(
+            sent = results.flatMap { it.sent },
+            blocked = results.flatMap { it.blocked },
+            stillQueued = results.flatMap { it.stillQueued },
+        )
+    }
+
+    private suspend fun flush(kind: QueuedKind): FlushResult {
         val userId = activeUserId() ?: return FlushResult()
-        return flusher.flush { row ->
-            (row.ownerUserId == null || row.ownerUserId == userId) && activeUserId() == userId
+        return flushers.getValue(kind).flush { row ->
+            row.kind == kind && (row.ownerUserId == null || row.ownerUserId == userId) && activeUserId() == userId
         }
     }
 
-    suspend fun enqueue(row: QueuedSend, photos: List<OutboxMediaBytes>): Boolean =
+    /** False when the phone could not keep it. The person still has what they wrote. */
+    suspend fun keep(row: QueuedSend, photos: List<OutboxMediaBytes>): Boolean = try {
         row.ownerUserId != null && row.ownerUserId == activeUserId() && store.enqueue(row, photos)
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        false
+    }
 
-    private suspend fun send(row: QueuedSend): SendOutcome {
+    /** Asks again for a row that was turned down. */
+    suspend fun retry(localId: String) {
+        val row = store.all().firstOrNull { it.localId == localId } ?: return
+        // Photos whose files are gone are dropped HERE rather than at flush, because the row
+        // said so and this is the person taking it up. Leaving them on would make the next
+        // flush refuse for the same reason and the button do nothing.
+        val surviving = row.media.filter { store.readMedia(localId, it) != null }
+        // They have been told it is old and chose to send it, so it must not stop again for that.
+        store.put(row.copy(blocked = false, lastError = null, media = surviving, staleAcknowledged = true))
+        flush(row.kind)
+    }
+
+    /**
+     * Ticks a task, or takes the tick back. It returns once the server has it or the phone has
+     * kept it for later, and throws only when the server said no.
+     */
+    suspend fun setTaskDone(companyId: String, taskId: String?, messageId: String?, done: Boolean, conversationId: String = "") {
+        val row = QueuedSend(
+            localId = UUID.randomUUID().toString(),
+            companyId = companyId,
+            conversationId = conversationId,
+            body = "",
+            createdAt = Instant.now().toString(),
+            ownerUserId = activeUserId(),
+            kind = QueuedKind.DONE,
+            taskId = taskId,
+            messageId = messageId,
+            done = done,
+        )
+        // Only the last answer counts.
+        store.all().filter { it.kind == QueuedKind.DONE && sameTask(it, row) }.forEach { store.remove(it.localId) }
+        sendNow(row)
+    }
+
+    /** D236: one change to a task's checklist, kept for later the way a tick is. */
+    suspend fun changeChecklist(companyId: String, taskId: String, change: ChecklistChange) = sendNow(
+        QueuedSend(
+            localId = UUID.randomUUID().toString(),
+            companyId = companyId,
+            conversationId = "",
+            body = "",
+            createdAt = Instant.now().toString(),
+            ownerUserId = activeUserId(),
+            kind = QueuedKind.CHECKLIST,
+            taskId = taskId,
+            checklist = change,
+        ),
+    )
+
+    private suspend fun sendNow(row: QueuedSend) {
+        watched += row.localId
+        try {
+            store.put(row)
+            flush(row.kind)
+            refusals.remove(row.localId)?.let { throw it }
+        } finally {
+            watched -= row.localId
+        }
+    }
+
+    /** The ticks the server has not heard about, for what the app reads meanwhile. */
+    suspend fun savedTicks(): List<SavedTick> {
+        val userId = activeUserId() ?: return emptyList()
+        return store.all()
+            .filter { it.kind == QueuedKind.DONE || it.kind == QueuedKind.CHECKLIST }
+            .filter { !it.blocked && it.ownerUserId == userId }
+            .map { SavedTick(it.taskId, it.messageId, it.done, it.createdAt, it.checklist) }
+    }
+
+    private fun sameTask(a: QueuedSend, b: QueuedSend): Boolean =
+        (a.taskId != null && a.taskId == b.taskId) || (a.messageId != null && a.messageId == b.messageId)
+
+    private suspend fun tickRefused(row: QueuedSend) {
+        store.remove(row.localId)
+        if (row.localId !in watched) notice(row)
+    }
+
+    private suspend fun sendText(row: QueuedSend): SendOutcome {
         val media = row.media.mapNotNull { queued ->
             store.readMedia(row.localId, queued)?.let { bytes ->
                 OutboundMedia(
@@ -52,7 +178,7 @@ class OutboxCoordinator(
         }
         if (media.size != row.media.size) return SendOutcome.Refused(outboxMediaLostMessage(locale()))
 
-        return try {
+        return attempt {
             val message = repository.send(
                 companyId = row.companyId,
                 conversationId = row.conversationId,
@@ -64,19 +190,104 @@ class OutboxCoordinator(
                 expectedUserId = row.ownerUserId,
             )
             delivered.tryEmit(OutboxDelivery(row, message))
-            SendOutcome.Sent
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (cause: Exception) {
-            val code = (cause as? ApiException)?.code
-            val message = cause.userMessage(locale() ?: MessageLocale.EN)
-            if (code == ApiErrorCode.NETWORK || code == ApiErrorCode.UNAUTHORIZED ||
-                code == ApiErrorCode.MFA_REQUIRED
-            ) {
-                SendOutcome.Unreachable(message)
-            } else {
-                SendOutcome.Refused(message)
+        }
+    }
+
+    private suspend fun sendTick(row: QueuedSend): SendOutcome = attempt(
+        onRefused = { cause -> if (row.localId in watched) refusals[row.localId] = cause },
+    ) {
+        tasks.setTaskDone(row.companyId, row.taskId, row.messageId, row.done, expectedUserId = row.ownerUserId)
+    }
+
+    private suspend fun sendChecklist(row: QueuedSend): SendOutcome = attempt(
+        onRefused = { cause -> if (row.localId in watched) refusals[row.localId] = cause },
+    ) {
+        tasks.changeChecklist(row.companyId, requireNotNull(row.taskId), requireNotNull(row.checklist), row.ownerUserId)
+    }
+
+    /** The note first, then its files. What is already there is crossed off, so nothing goes twice. */
+    private suspend fun sendNote(row: QueuedSend): SendOutcome {
+        var now = row
+        suspend fun crossOff(next: QueuedSend): Boolean {
+            if (!store.replaceIfUnchanged(now, next)) return false
+            now = next
+            return true
+        }
+        // A task with no conversation keeps its notes itself.
+        val inThread = row.conversationId.isNotEmpty()
+        return attempt(progress = { now }) {
+            // It is being tried, so it no longer reads as waiting for a signal.
+            if (row.lastError != null && !crossOff(row.copy(lastError = null))) return@attempt
+            if (now.savedNoteId == null) {
+                val noteId = if (inThread) {
+                    val note = repository.createNote(
+                        companyId = row.companyId,
+                        conversationId = row.conversationId,
+                        body = row.body,
+                        taskId = row.taskId,
+                        mentionUserIds = row.mentionUserIds,
+                        workPhase = row.workPhase,
+                        idempotencyKey = row.localId,
+                        expectedUserId = row.ownerUserId,
+                    )
+                    delivered.tryEmit(OutboxDelivery(row, note))
+                    note.id
+                } else {
+                    tasks.addComment(
+                        row.companyId, requireNotNull(row.taskId), row.body, row.localId, row.ownerUserId,
+                    ).id
+                }
+                if (!crossOff(now.copy(savedNoteId = noteId))) return@attempt
             }
+            val noteId = requireNotNull(now.savedNoteId)
+            var turnedDown: ApiException? = null
+            for (file in now.media) {
+                val bytes = store.readMedia(row.localId, file)
+                    ?: return SendOutcome.Refused(outboxMediaLostMessage(locale()), now)
+                val saved = try {
+                    files.uploadNoteFile(
+                        companyId = row.companyId,
+                        noteId = noteId,
+                        fileName = file.name ?: file.fileName,
+                        contentType = file.contentType,
+                        bytes = bytes,
+                        ownerType = if (inThread) "note" else "task_comment",
+                        expectedUserId = row.ownerUserId,
+                    )
+                } catch (cause: ApiException) {
+                    if (cause.isOutOfReach()) throw cause
+                    // One file the server won't take must not hold back the others.
+                    turnedDown = cause
+                    continue
+                }
+                if (inThread) delivered.tryEmit(OutboxDelivery(now, file = saved))
+                // Taken back meanwhile: the files left stay on the phone.
+                if (!crossOff(now.copy(media = now.media - file))) return@attempt
+            }
+            turnedDown?.let { throw it }
+        }
+    }
+
+    private suspend inline fun attempt(
+        progress: () -> QueuedSend? = { null },
+        onRefused: (Exception) -> Unit = {},
+        send: () -> Unit,
+    ): SendOutcome = try {
+        send()
+        SendOutcome.Sent
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (cause: Exception) {
+        val message = cause.userMessage(locale() ?: MessageLocale.EN)
+        if ((cause as? ApiException)?.isOutOfReach() == true) {
+            SendOutcome.Unreachable(message, progress())
+        } else {
+            onRefused(cause)
+            SendOutcome.Refused(message, progress())
         }
     }
 }
+
+/** Nobody answered, or the person has to sign in first. Either way it is worth asking again later. */
+private fun ApiException.isOutOfReach(): Boolean =
+    code == ApiErrorCode.NETWORK || code == ApiErrorCode.UNAUTHORIZED || code == ApiErrorCode.MFA_REQUIRED

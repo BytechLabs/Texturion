@@ -7,6 +7,41 @@ let whatsNewGeneratedEntries: [WhatsNewEntry] = [
         body: "whatsNew.plannerOpensAheadBody"
     ),
     WhatsNewEntry(
+        date: "2026-12-27",
+        title: "whatsNew.yesOnThePhoneTitle",
+        body: "whatsNew.yesOnThePhoneBody"
+    ),
+    WhatsNewEntry(
+        date: "2026-12-26",
+        title: "whatsNew.forYouInOneListTitle",
+        body: "whatsNew.forYouInOneListBody"
+    ),
+    WhatsNewEntry(
+        date: "2026-12-26",
+        title: "whatsNew.inviteWithALinkTitle",
+        body: "whatsNew.inviteWithALinkBody"
+    ),
+    WhatsNewEntry(
+        date: "2026-12-26",
+        title: "whatsNew.whatTheyNeedFirstTitle",
+        body: "whatsNew.whatTheyNeedFirstBody"
+    ),
+    WhatsNewEntry(
+        date: "2026-12-26",
+        title: "whatsNew.taskChecklistsTitle",
+        body: "whatsNew.taskChecklistsBody"
+    ),
+    WhatsNewEntry(
+        date: "2026-12-26",
+        title: "whatsNew.anyTextLaterTitle",
+        body: "whatsNew.anyTextLaterBody"
+    ),
+    WhatsNewEntry(
+        date: "2026-12-26",
+        title: "whatsNew.quoteFromTheirPageTitle",
+        body: "whatsNew.quoteFromTheirPageBody"
+    ),
+    WhatsNewEntry(
         date: "2026-12-26",
         title: "whatsNew.planTheWeekTitle",
         body: "whatsNew.planTheWeekBody"
@@ -25,40 +60,5 @@ let whatsNewGeneratedEntries: [WhatsNewEntry] = [
         date: "2026-12-24",
         title: "whatsNew.bookedVisitsReachCustomersTitle",
         body: "whatsNew.bookedVisitsReachCustomersBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-12-24",
-        title: "whatsNew.leadSourcesCardTitle",
-        body: "whatsNew.leadSourcesCardBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-12-24",
-        title: "whatsNew.setupInTheAppTitle",
-        body: "whatsNew.setupInTheAppBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-12-24",
-        title: "whatsNew.moreOnThePhoneTitle",
-        body: "whatsNew.moreOnThePhoneBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-12-24",
-        title: "whatsNew.teamJoinAndLeaveTitle",
-        body: "whatsNew.teamJoinAndLeaveBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-12-24",
-        title: "whatsNew.exportRecordsTitle",
-        body: "whatsNew.exportRecordsBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-12-24",
-        title: "whatsNew.prepaidYearOnPhonesTitle",
-        body: "whatsNew.prepaidYearOnPhonesBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-12-24",
-        title: "whatsNew.emailCodesTitle",
-        body: "whatsNew.emailCodesBody"
     ),
 ]

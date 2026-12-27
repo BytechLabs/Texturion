@@ -70,7 +70,8 @@ export const appShellEn = {
   contactNoTasks: "No tasks yet",
   contactNoTasksDetail: "Tasks made from this contact's texts or notes show up here.",
   contactNoFiles: "No files yet",
-  contactNoFilesDetail: "Photos and files shared in this contact's conversation are collected here.",
+  contactSeeAllFiles: "See all photos and files",
+  contactNoFilesDetail: "Photos and files from their texts, notes and tasks show here.",
   contactName: "Name",
   contactNamePlaceholder: "Add a name",
   contactBusiness: "Business",
@@ -334,14 +335,12 @@ export const appShellEn = {
   // ── Settings › Team ───────────────────────────────────────────────────────
   teamTitle: "Team",
   teamLoading: "Loading team",
-  teamMembersTitle: "Members",
   teamFallbackName: "Teammate",
   teamYouSuffix: "(you)",
   teamRemovedAgo: "Removed {when}",
-  teamRemovedHeading: "Removed teammates",
+  teamRemovedCount: "Removed ({count})",
   teamNumbersAction: "Numbers they can use",
   teamRemoveAction: "Remove from team",
-  teamRoleForAria: "Role for {name}",
   teamRoleChangeFailed: "Couldn't change the role. Try again.",
   teamOwnersOnly: "Only owners and admins can invite or remove teammates.",
   roleOwner: "Owner",
@@ -370,28 +369,37 @@ export const appShellEn = {
   countCharacterOne: "character",
   countCharacterMany: "characters",
   teamInvitesTitle: "Invite a teammate",
-  teamPendingHeading: "Not joined yet",
+  teamInviteWaiting: "Waiting",
   teamInviteExpired: "Expired",
+  /** Tells two links apart in the list. */
+  teamInviteWorksUntil: "Works until {when}.",
+  teamLinkWorksUntil: "The link works once, until {when}.",
+  teamInviteName: "Name",
+  teamInviteNameRequired: "Enter their name.",
+  teamNewLinkStops: "A new link stops this one.",
+  teamInviteExpiredOn: "Expired on {when}.",
   teamCopyLink: "Copy link",
-  teamInviteLinkCopied: "Invite link copied.",
+  teamCopyALink: "Copy a link",
+  teamCopyNewLink: "Copy a new link",
+  teamInviteLinkCopied: "Link copied. Text it to them.",
   teamInviteLinkCopyFailed: "Couldn't copy the link.",
   teamRevoke: "Cancel invite",
   teamInviteRevoked: "Invite cancelled.",
-  teamResendInvite: "Resend",
-  teamResendInviteAria: "Resend invite for {email}",
-  teamInviteResent: "Invite resent.",
-  teamInviteResendFailed: "Couldn’t resend the invite.",
+  teamResendInvite: "Send again",
+  teamInviteResent: "Invite sent again.",
+  teamInviteResendFailed: "Couldn't send the invite again.",
   teamInviteRevokeFailed: "Couldn't cancel the invite. Try again.",
   teamSeatsFull: "All {limit} seats are in use.",
   teamSeatsFullTopPlan:
     "All {limit} seats are in use. Remove a teammate or cancel an invite first.",
   teamSeePlans: "See plans",
+  teamInviteByEmail: "Invite by email",
+  teamUseLink: "Use a link instead",
+  teamNoNumbers: "This workspace has no numbers yet.",
   teamEmailLabel: "Email",
   teamRoleLabel: "Role",
   teamAddNote: "Add a note",
   teamNoteLabel: "Note",
-  teamNotePlaceholder:
-    "What they'll be doing, or anything they should know on day one.",
   /**
    * #521: the same sentence on all three clients, pinned by
    * `packages/shared/src/member-orientation-copy.test.ts`, which reads this
@@ -405,8 +413,10 @@ export const appShellEn = {
    */
   teamNoteDescription: "They see it once, when they join.",
   teamNoteCharactersLeft: "{characters} left",
-  teamInviteAction: "Invite",
-  teamSendingInvite: "Sending…",
+  teamLinkInvite: "Invite link",
+  teamLinkRules: "Text them the link. It works once, for 7 days.",
+  teamInviteRoleFailed: "Couldn't change the role. Try again.",
+  teamSendInvite: "Send invite",
   teamInviteSent: "Invite sent to {email}.",
   teamInviteEmailFailed:
     "The invite is saved, but we couldn't email {email}. Send them the link yourself.",
@@ -420,19 +430,12 @@ export const appShellEn = {
 
   // ── Settings › Templates & tags ───────────────────────────────────────────
   templatesTitle: "Templates & tags",
-  templatesDescription:
-    "Saved replies your team can send in one tap, and the tags they file work " +
-    "under.",
   templatesLoading: "Loading templates",
   templatesReadOnlyNote:
     "Anyone can send these. Type / in the composer. Only an owner or admin " +
     "can add or change them.",
-  templatesEmpty:
-    "No templates yet. Save a reply you type all the time, then insert it " +
-    "with / in the composer.",
+  templatesEmpty: "No templates yet. Save a reply you type all the time.",
   templateNew: "New template",
-  templateUpdatedAgo: "Updated {when}",
-  templateUpdatedBy: " by {name}",
   templateDeleteTitle: "Delete \"{name}\"?",
   templateDeleteBody:
     "It disappears from the composer's / picker for the whole team. This " +
@@ -458,7 +461,6 @@ export const appShellEn = {
   templateCategoryOptional: "(optional)",
   templateMessageLabel: "Message",
   templateMessagePlaceholder: "On our way. See you in about 20 minutes.",
-  templateVariablesHeading: "Variables: tap to insert",
   templatePreviewFor: "Preview (for {name})",
   templateYourBusiness: "your business",
   templateCreateAction: "Create template",
@@ -495,7 +497,7 @@ export const appShellEn = {
   workspaceTitle: "Workspace",
   workspaceLoading: "Loading workspace settings",
   workspaceBusinessTitle: "Your business",
-  workspaceNameTitle: "Company name",
+  workspaceNameTitle: "Business name",
   workspaceNameSaved: "Company name saved.",
   workspaceNameSaveFailed: "Couldn't save the name. Try again.",
   workspaceIdentityTitle: "Business identification",
@@ -567,7 +569,8 @@ export const appShellFr: Translated<typeof appShellEn> = {
   contactNoTasks: "Aucune tâche pour l'instant",
   contactNoTasksDetail: "Les tâches créées à partir des textos ou des notes de ce contact apparaissent ici.",
   contactNoFiles: "Aucun fichier pour l'instant",
-  contactNoFilesDetail: "Les photos et fichiers partagés dans la conversation de ce contact sont regroupés ici.",
+  contactSeeAllFiles: "Voir les photos et fichiers",
+  contactNoFilesDetail: "Les photos et fichiers de leurs textos, notes et tâches s’affichent ici.",
   contactName: "Nom",
   contactNamePlaceholder: "Ajouter un nom",
   contactBusiness: "Entreprise",
@@ -851,14 +854,12 @@ export const appShellFr: Translated<typeof appShellEn> = {
   // ── Paramètres › Équipe ───────────────────────────────────────────────────
   teamTitle: "Équipe",
   teamLoading: "Chargement de l'équipe",
-  teamMembersTitle: "Membres",
   teamFallbackName: "Collègue",
   teamYouSuffix: "(vous)",
   teamRemovedAgo: "Retiré {when}",
-  teamRemovedHeading: "Anciens coéquipiers",
+  teamRemovedCount: "Retirés ({count})",
   teamNumbersAction: "Numéros accessibles",
   teamRemoveAction: "Retirer de l'équipe",
-  teamRoleForAria: "Rôle de {name}",
   teamRoleChangeFailed: "Impossible de changer le rôle. Réessayez.",
   teamOwnersOnly: "Seuls les propriétaires et les administrateurs peuvent inviter ou retirer des collègues.",
   roleOwner: "Propriétaire",
@@ -891,32 +892,42 @@ export const appShellFr: Translated<typeof appShellEn> = {
   countCharacterOne: "caractère",
   countCharacterMany: "caractères",
   teamInvitesTitle: "Inviter un coéquipier",
-  teamPendingHeading: "Pas encore arrivés",
+  teamInviteWaiting: "En attente",
   teamInviteExpired: "Expirée",
+  teamInviteWorksUntil: "Valide jusqu'au {when}.",
+  teamLinkWorksUntil: "Le lien est valide une seule fois, jusqu'au {when}.",
+  teamInviteName: "Nom",
+  teamInviteNameRequired: "Entrez son nom.",
+  teamNewLinkStops: "Un nouveau lien remplace celui-ci.",
+  teamInviteExpiredOn: "Expirée depuis le {when}.",
   teamCopyLink: "Copier le lien",
-  teamInviteLinkCopied: "Lien d'invitation copié.",
+  teamCopyALink: "Copier un lien",
+  teamCopyNewLink: "Copier un nouveau lien",
+  teamInviteLinkCopied: "Lien copié. Envoyez-le par texto.",
   teamInviteLinkCopyFailed: "Impossible de copier le lien.",
   teamRevoke: "Annuler l'invitation",
   teamInviteRevoked: "Invitation annulée.",
   teamResendInvite: "Renvoyer",
-  teamResendInviteAria: "Renvoyer l’invitation à {email}",
   teamInviteResent: "Invitation renvoyée.",
-  teamInviteResendFailed: "Impossible de renvoyer l’invitation.",
+  teamInviteResendFailed: "Impossible de renvoyer l'invitation.",
   teamInviteRevokeFailed: "Impossible d'annuler l'invitation. Réessayez.",
   teamSeatsFull: "Les {limit} places sont toutes occupées.",
   teamSeatsFullTopPlan:
     "Les {limit} places sont toutes occupées. Retirez d'abord un coéquipier ou annulez une invitation.",
   teamSeePlans: "Voir les forfaits",
+  teamInviteByEmail: "Inviter par courriel",
+  teamUseLink: "Utiliser plutôt un lien",
+  teamNoNumbers: "Cet espace de travail n'a encore aucun numéro.",
   teamEmailLabel: "Courriel",
   teamRoleLabel: "Rôle",
   teamAddNote: "Ajouter une note",
   teamNoteLabel: "Note",
-  teamNotePlaceholder:
-    "Ce qu'elle fera, ou tout ce qu'elle devrait savoir dès le premier jour.",
   teamNoteDescription: "Affichée une seule fois, à son arrivée.",
   teamNoteCharactersLeft: "{characters} restants",
-  teamInviteAction: "Inviter",
-  teamSendingInvite: "Envoi…",
+  teamLinkInvite: "Lien d'invitation",
+  teamLinkRules: "Envoyez-lui le lien par texto. Il fonctionne une seule fois, pendant 7 jours.",
+  teamInviteRoleFailed: "Impossible de changer le rôle. Réessayez.",
+  teamSendInvite: "Envoyer l'invitation",
   teamInviteSent: "Invitation envoyée à {email}.",
   teamInviteEmailFailed:
     "L'invitation est enregistrée, mais nous n'avons pas pu écrire à {email}. Envoyez-lui le lien vous-même.",
@@ -926,19 +937,14 @@ export const appShellFr: Translated<typeof appShellEn> = {
 
   // ── Paramètres › Modèles et étiquettes ────────────────────────────────────
   templatesTitle: "Modèles et étiquettes",
-  templatesDescription:
-    "Des réponses enregistrées que votre équipe peut envoyer en une touche, " +
-    "et les étiquettes sous lesquelles elle classe le travail.",
   templatesLoading: "Chargement des modèles",
   templatesReadOnlyNote:
     "Tout le monde peut les envoyer. Tapez / dans la zone de rédaction. Seul " +
     "un propriétaire ou un administrateur peut en ajouter ou en modifier.",
   templatesEmpty:
     "Aucun modèle pour l'instant. Enregistrez une réponse que vous écrivez " +
-    "tout le temps, puis insérez-la avec / dans la zone de rédaction.",
+    "tout le temps.",
   templateNew: "Nouveau modèle",
-  templateUpdatedAgo: "Mis à jour {when}",
-  templateUpdatedBy: " par {name}",
   templateDeleteTitle: "Supprimer « {name} » ?",
   templateDeleteBody:
     "Il disparaît du sélecteur / de la zone de rédaction pour toute l'équipe. " +
@@ -962,7 +968,6 @@ export const appShellFr: Translated<typeof appShellEn> = {
   templateCategoryOptional: "(facultatif)",
   templateMessageLabel: "Message",
   templateMessagePlaceholder: "En route. On arrive dans une vingtaine de minutes.",
-  templateVariablesHeading: "Variables : touchez pour insérer",
   templatePreviewFor: "Aperçu (pour {name})",
   templateYourBusiness: "votre entreprise",
   templateCreateAction: "Créer le modèle",

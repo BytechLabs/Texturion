@@ -598,6 +598,8 @@ export {
   daysUntilNextMonday,
   FOLLOW_UP_PRESET_LABELS,
   followUpPresets,
+  laterKind,
+  laterPresets,
   isSnoozeTargetValid,
   SNOOZE_AFTERNOON_HOUR,
   SNOOZE_EVENING_HOUR,
@@ -752,6 +754,8 @@ export {
   ON_MY_WAY_TEMPLATE,
   type OnMyWayKey,
 } from "./on-my-way";
+export { onTheWay } from "./on-the-way";
+export type { OnTheWay } from "./on-the-way";
 export type { OnMyWayPreset } from "./on-my-way";
 export {
   CONTACT_FIELDS_CAP,
@@ -922,6 +926,9 @@ export {
   type ContactRelationshipKey,
   type SayRelationship,
 } from "./contact-relationship";
+export { conversationLead, LINES_IN_SIGHT, linesOf, QUIET_LEADS, WORK_UNDER_WAY_MINUTES } from "./conversation-lead";
+export type { Lead, LeadFacts, LeadKind } from "./conversation-lead";
+export { resentTexts, type SentText } from "./resent-texts";
 export {
   ATTRIBUTION_PARAMS,
   ATTRIBUTION_PATH_MAX,
@@ -1073,15 +1080,14 @@ export {
 } from "./porting";
 
 
-// #540: which queue the For you page leads with, on the laptop and both phones.
-export { AGED_MILLIS, queueOrder, type QueueId, type QueueOrderInput, type QueueRow } from "./queue-order";
+// D262: what needs the member, as one list, on the website and both phones.
+export { firstNeeds, type Need, type NeedKind, needsInOrder, NEEDS_SHOWN } from "./needs-you";
 
 // #540: which panels a member has put away, and the line between a preference
 // and missing a customer — the queue is not in the hideable set.
 export {
   DASHBOARD_PANEL_IDS,
   DASHBOARD_PANEL_LABELS,
-  DASHBOARD_PANEL_NOTES,
   DASHBOARD_PANELS_DEFAULT,
   type DashboardPanelId,
   isPanelVisible,
@@ -1091,25 +1097,21 @@ export {
 // #736: the For you page as panels a member arranges, packed without holes.
 export {
   type DashboardLayout,
-  defaultDashboardLayout,
+  DEFAULT_DASHBOARD_LAYOUT,
   LAYOUT_PANEL_IDS,
   type LayoutEntry,
   type LayoutPanelId,
-  addPanel,
-  movePanel,
   movePanelTo,
-  nextPanelSize,
   normaliseDashboardLayout,
   PANEL_SIZES,
   PANEL_SPAN,
   type PanelBox,
   type PanelPlacement,
   type PanelSize,
-  panelsNotInLayout,
   placePanels,
-  QUEUE_PANEL_IDS,
   removePanel,
-  resizePanel,
+  showPanel,
+  STORED_PANEL_IDS,
 } from "./dashboard-layout";
 
 // #539: one instant, two wall clocks — say both, but only when they differ.
@@ -1117,7 +1119,6 @@ export {
 // date formatter.
 export {
   bothClocks,
-  bothClocksSpoken,
   CLOCK_CHOICE_DEFAULT,
   CLOCK_CHOICE_LABELS,
   CLOCK_HERE,

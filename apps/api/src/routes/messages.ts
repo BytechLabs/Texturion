@@ -11,7 +11,9 @@
  *        signed media_urls.
  *   POST /v1/messages/:id/retry   re-send a `failed` outbound ONLY while
  *        telnyx_message_id IS NULL (the API call failed before an id was
- *        assigned); carrier-finalized failures → 409 `conflict`. Also accepts
+ *        assigned); carrier-finalized failures → 409 `conflict`, except a text
+ *        with a private link, which goes out as a new text with new links,
+ *        since nobody can write that link again by hand. Also accepts
  *        a `queued` outbound stuck without a telnyx_message_id beyond the
  *        #20 safety window (a send that crashed before the Telnyx call).
  *        The requeue is ATOMIC (#19/#47): the claim_message_retry RPC
@@ -35,7 +37,7 @@
  *        carry `file_name` too.
  */
 
-import { stateMachines } from "@loonext/shared";
+import { estimateSegments, sendFailureAction, stateMachines } from "@loonext/shared";
 import { Hono } from "hono";
 import type { Context } from "hono";
 import { z } from "zod";
@@ -79,6 +81,7 @@ import {
   requireActiveSendingNumber,
 } from "../messaging/send-text";
 import type { AttachmentSummary, MessageRow } from "../messaging/types";
+import { remintOutboundLinks } from "../public-links/outbound";
 import {
   assertBodyWithinLimit,
   executionCtxOf,
@@ -388,9 +391,12 @@ messageRoutes.post("/messages/:id/retry", requireCapability("conversations.send"
         c.get("role"),
       )
       .includes("retry") || stuckQueued;
+  const needsNewLinks = message.status === "failed" && message.telnyx_message_id !== null &&
+    (message.public_link_ids ?? []).length > 0 && (message.media_count ?? 0) === 0 &&
+    sendFailureAction(message.error_reason, message.error_code) === "send_again";
   if (
     message.direction !== "outbound" ||
-    message.telnyx_message_id !== null ||
+    (message.telnyx_message_id !== null && !needsNewLinks) ||
     !mayRetry
   ) {
     throw new ApiError(
@@ -420,6 +426,41 @@ messageRoutes.post("/messages/:id/retry", requireCapability("conversations.send"
     undefined,
     message.automated ? undefined : "manual",
   );
+
+  if (needsNewLinks) {
+    const text = await remintOutboundLinks(db, env.APP_ORIGIN, message);
+    // Keyed on the text that failed, so two presses are one new text.
+    const { message: fresh, existing } = await gateOutboundSend(db, {
+      env,
+      companyId,
+      conversationId: message.conversation_id,
+      senderUserId: c.get("userId"),
+      body: text,
+      idempotencyKey: message.id,
+      segmentsEstimate: estimateSegments(text).segments,
+    });
+    // The quote or the payment request is now carried by the new text.
+    const at = new Date().toISOString();
+    for (const [table, patch] of [
+      ["quotes", { message_id: fresh.id, sent_at: at }],
+      ["payment_requests", { message_id: fresh.id }],
+    ] as const) {
+      unwrap(
+        await db.from(table).update({ ...patch, updated_at: at })
+          .eq("company_id", companyId).eq("message_id", message.id).select("id"),
+        `${table} resend`,
+      );
+    }
+    if (existing) return c.json(messageJson(fresh, []));
+    const resent = await dispatchOutbound(env, db, fresh, {
+      from: fromNumber,
+      to: view.contact_phone_e164,
+      text,
+      mediaUrls: [],
+      clearance,
+    });
+    return c.json(messageJson(resent, []));
+  }
 
   // Stored outbound media, loaded up front so its signed URLs can be re-minted
   // BEFORE the atomic claim (below). #97: a picture re-send is ungated — it

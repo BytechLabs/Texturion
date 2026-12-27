@@ -17,7 +17,9 @@ import {
 } from "@/components/settings/number-list";
 import { PortRow } from "@/components/settings/port-row";
 import {
+  ApprovedRegistrationRow,
   isRegistrationUnfinished,
+  needsRegistration,
   RegistrationSection,
 } from "@/components/settings/registration-section";
 import { SettingsPage } from "@/components/settings/section";
@@ -99,8 +101,9 @@ function Numbers({
   const canEdit = roleHasCapability(role, "settings.manage");
   const inUse = all.filter((number) => number.status !== "released");
   const isUnfinished = isRegistrationUnfinished(company, registration.data);
+  const isRegistered = needsRegistration(company) && !isUnfinished;
   const needs = company.needs_you;
-  const isRegistrationStuck = isRegistrationNeed(needs);
+  const isRegistrationStuck = isUnfinished && isRegistrationNeed(needs);
   // A number nobody has picked yet goes above the ones that work.
   const rows = numbersWithCard(inUse).toSorted(
     (a, b) => Number(needsNumberChoice(b)) - Number(needsNumberChoice(a)),
@@ -203,9 +206,14 @@ function Numbers({
         <AddNumberCard company={company} numbersInUse={inUse.length} />
       )}
       {/* #232: gated on the capability the API gates the key with. */}
-      {canEdit && <WebsiteWidgetCard appOrigin={widgetOrigin()} />}
-      {canEdit && <LeadSourcesCard />}
-      {!isUnfinished && !isRegistrationStuck && <RegistrationSection company={company} />}
+      {(canEdit || isRegistered) && (
+        <section className="divide-y divide-border-subtle rounded-lg border bg-card px-5 sm:px-6">
+          {canEdit && <WebsiteWidgetCard appOrigin={widgetOrigin()} />}
+          {canEdit && <LeadSourcesCard />}
+          {isRegistered && <ApprovedRegistrationRow />}
+        </section>
+      )}
+      {!needsRegistration(company) && <RegistrationSection company={company} />}
     </div>
   );
 }

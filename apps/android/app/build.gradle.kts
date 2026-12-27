@@ -313,6 +313,7 @@ dependencies {
     // Initialized manually from BuildConfig when the founder provisions
     // Firebase (no google-services plugin) — no-ops gracefully until then.
     implementation(libs.firebase.messaging)
+    implementation(libs.play.app.update)
     implementation(libs.posthog.android)
     debugImplementation(libs.compose.ui.tooling)
     implementation(libs.compose.ui.tooling.preview)

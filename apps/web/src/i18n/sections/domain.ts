@@ -33,7 +33,6 @@ export const domainEn = {
   twoClocksChoiceYours: CLOCK_CHOICE_LABELS.yours,
   twoClocksChoiceTheirs: CLOCK_CHOICE_LABELS.theirs,
   twoClocksLine: "{there} their time, {here} yours",
-  twoClocksSpoken: "{there} their time, which is {here} yours",
   hiddenNumbersOne: "One more number is on this account that is not shared with you. Ask an owner if you need it.",
   hiddenNumbersMany: "{count} more numbers are on this account that are not shared with you. Ask an owner if you need them.",
   /* #228 — taking powers off yourself (#538). Written as things they DO:
@@ -62,8 +61,7 @@ export const domainEn = {
      the first is what a Quebec tech says, the second is a translation of
      the English idiom. */
   onMyWayAction: "On my way",
-  onMyWayPrompt: "How long?",
-  onMyWayGatedNote: "Sends straight away, and follows the same rules as any text.",
+  onMyWayPrompt: "Text them you'll arrive in",
   /* #228 — before/after on a job's photos. Both phones have had these. */
   workPhaseBefore: "Before",
   workPhaseAfter: "After",
@@ -110,15 +108,10 @@ export const domainEn = {
    * #540 — the dashboard panels a member may put away, and what each one answers. Both phones have said these since #228 reached them; the web imported the shared tables and rendered whatever English came back.
    */
   panelLeadSources: "Where your customers come from",
-  panelLeadSourcesNote: "Which channels are actually bringing work in.",
-  panelPipeline: "Quotes",
-  panelPipelineNote: "What you quoted this month, and how much of it landed.",
+  panelPipeline: "Quotes won",
   panelRecentCalls: "Recent calls",
-  panelRecentCallsNote: "The last few calls, in and out.",
   panelResponseTime: "Response time",
-  panelResponseTimeNote: "How fast new customers got an answer this week.",
   panelSatisfaction: "Satisfaction",
-  panelSatisfactionNote: "Whether the people you answered were happy.",
 
 
   /*
@@ -242,6 +235,7 @@ export const domainEn = {
    */
   and: "and",
   numberAccessAdmins: "Admins reach every number",
+  numberAccessCanRead: "Can read",
   numberAccessCanText: "Can text",
   numberAccessHidden: "Hidden",
   numberAccessNoMatchThem: "This number has rules, and none of them include them",
@@ -277,7 +271,7 @@ export const domainEn = {
   clockWorkspaceTime: "your workspace's time, because we don't know theirs",
   scheduledCancelled: "Cancelled. That text will not go out.",
   scheduledEmptyTitle: "Nothing is waiting to send.",
-  scheduledHoldCustomerReplied: "They replied after you scheduled this, so we held it rather than talk over them. Send it anyway, or cancel it.",
+  scheduledHoldCustomerReplied: "They wrote back first, so this text hasn't gone out.",
   scheduledHoldUsageCap: "The workspace spending cap has been reached.",
   scheduledHoldRateLimit: "The workspace has reached its hourly texting limit.",
   scheduledHoldQuietHours: "This text is waiting until the customer's quiet hours end.",
@@ -297,8 +291,8 @@ export const domainEn = {
   scheduledNothingWaiting: "Nothing is waiting to send. Anything you schedule shows up here.",
   scheduledPickerReassurance: "You can change or cancel it any time before it goes.",
   scheduledPresetCustom: "Pick a time",
-  scheduledPresetMonday: "Monday, 8:00am",
-  scheduledPresetTomorrow: "Tomorrow, 8:00am",
+  scheduledPresetMonday: "Monday, 8:00 AM",
+  scheduledPresetTomorrow: "Tomorrow, 8:00 AM",
   scheduledQuietHoursChoice: "You can send it anyway, or pick a time in their morning.",
   scheduledQuietHoursUnknown: "That time is inside this customer's quiet hours.",
 
@@ -402,7 +396,6 @@ export const domainFr: Translated<typeof domainEn> = {
   twoClocksChoiceYours: "Votre heure locale",
   twoClocksChoiceTheirs: "Son heure locale",
   twoClocksLine: "{there} à leur heure, {here} à la vôtre",
-  twoClocksSpoken: "{there} à leur heure, ce qui fait {here} à la vôtre",
   hiddenNumbersOne: "Un autre numéro se trouve sur ce compte sans être partagé avec vous. Demandez-le à un propriétaire si vous en avez besoin.",
   hiddenNumbersMany: "{count} autres numéros se trouvent sur ce compte sans être partagés avec vous. Demandez-les à un propriétaire si vous en avez besoin.",
   capBilling: "le forfait et la facturation",
@@ -424,8 +417,7 @@ export const domainFr: Translated<typeof domainEn> = {
   markupSave: "Terminé",
   markupUndo: "Annuler",
   onMyWayAction: "En route",
-  onMyWayPrompt: "Dans combien de temps ?",
-  onMyWayGatedNote: "S'envoie immédiatement, et suit les mêmes règles que n'importe quel texto.",
+  onMyWayPrompt: "Leur texter que vous arrivez dans",
   workPhaseBefore: "Avant",
   workPhaseAfter: "Après",
   workPhaseUnset: "Ni un avant ni un après",
@@ -457,15 +449,10 @@ export const domainFr: Translated<typeof domainEn> = {
   contactConversationOne: "1 conversation",
   contactConversationMany: "{count} conversations",
   panelLeadSources: "D'où viennent vos clients",
-  panelLeadSourcesNote: "Quels canaux amènent réellement du travail.",
-  panelPipeline: "Devis",
-  panelPipelineNote: "Ce que vous avez proposé en devis ce mois-ci, et quelle part vous avez décrochée.",
+  panelPipeline: "Devis acceptés",
   panelRecentCalls: "Appels récents",
-  panelRecentCallsNote: "Les derniers appels, entrants et sortants.",
   panelResponseTime: "Temps de réponse",
-  panelResponseTimeNote: "À quelle vitesse les nouveaux clients ont eu une réponse cette semaine.",
   panelSatisfaction: "Satisfaction",
-  panelSatisfactionNote: "Si les personnes à qui vous avez répondu étaient satisfaites.",
 
 
   onCallBannerClaim: "Je m'en occupe",
@@ -561,13 +548,14 @@ export const domainFr: Translated<typeof domainEn> = {
 
   and: "et",
   numberAccessAdmins: "Les administrateurs peuvent utiliser tous les numéros",
+  numberAccessCanRead: "Peut lire",
   numberAccessCanText: "Peut texter",
   numberAccessHidden: "Masqué",
   numberAccessNoMatchThem: "Ce numéro a des règles, et aucune n'inclut cette personne",
   numberAccessNoMatchYou: "Ce numéro a des règles, et aucune ne vous inclut",
   numberAccessNotMemberThem: "Ne fait plus partie de cet espace de travail",
   numberAccessNotMemberYou: "Vous ne faites plus partie de cet espace de travail",
-  numberAccessNoteOnly: "Consultation et notes seulement",
+  numberAccessNoteOnly: "Lecture et notes",
   numberAccessOwners: "Les propriétaires peuvent utiliser tous les numéros",
   numberAccessRuleForEveryone: "Une règle pour tout le monde",
   numberAccessRuleForRole: "Une règle pour le rôle {role}",
@@ -588,7 +576,7 @@ export const domainFr: Translated<typeof domainEn> = {
   clockWorkspaceTime: "l'heure de votre espace de travail, car nous ne connaissons pas la sienne",
   scheduledCancelled: "Annulé. Ce texto ne partira pas.",
   scheduledEmptyTitle: "Rien n'attend d'être envoyé.",
-  scheduledHoldCustomerReplied: "Le client a répondu après votre programmation, alors nous avons retenu le message plutôt que de lui couper la parole. Envoyez-le quand même, ou annulez-le.",
+  scheduledHoldCustomerReplied: "Le client a écrit entre-temps, alors ce texto n'est pas parti.",
   scheduledHoldUsageCap: "Le plafond de dépenses de l’espace a été atteint.",
   scheduledHoldRateLimit: "L’espace a atteint sa limite horaire de textos.",
   scheduledHoldQuietHours: "Ce texto attend la fin des heures de tranquillité du client.",

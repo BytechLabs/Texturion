@@ -12,7 +12,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AddTask
 import androidx.compose.material.icons.outlined.EditCalendar
 import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -46,6 +45,7 @@ import com.loonext.android.core.model.canDeleteRecords
 import com.loonext.android.core.net.ApiException
 import com.loonext.android.features.shell.LocalShellPageActive
 import com.loonext.android.ui.common.AppSnackbarHost
+import com.loonext.android.ui.common.DropdownMenu
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.MainActionButton
@@ -79,6 +79,9 @@ fun TasksTab(
     me: Me,
     modifier: Modifier = Modifier,
     onOpenTask: (taskId: String) -> Unit,
+    /** Whose tasks to land on, for somebody sent here from a shorter list of them. */
+    startWith: String? = null,
+    onStarted: () -> Unit = {},
 ) {
     val cache = graph.storeCache
     val mutations = remember(companyId) { TaskMutations(graph.api) }
@@ -121,6 +124,12 @@ fun TasksTab(
     }
     val openTasks = rememberLastLoaded(open, companyId)?.data
 
+    LaunchedEffect(startWith) {
+        if (startWith == null) return@LaunchedEffect
+        search = ""
+        filters = TaskListFilters(assignee = startWith)
+        onStarted()
+    }
     LaunchedEffect(search) {
         val q = search.trim()
         if (q == filters.q) return@LaunchedEffect
@@ -181,7 +190,7 @@ fun TasksTab(
         val moved = listOf(task.copy(done = isDone))
         show(TaskStatus.OPEN) { rows -> rows.filterNot { it.id == task.id } + moved.filterNot { isDone } }
         show(TaskStatus.DONE) { rows -> moved.filter { isDone } + rows.filterNot { it.id == task.id } }
-        return save { mutations.setTaskDone(companyId, task.id, task.message_id, isDone) }
+        return save { graph.outbox.setTaskDone(companyId, task.id, task.message_id, isDone) }
     }
 
     fun toggleDone(task: Task, isDone: Boolean) {

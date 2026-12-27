@@ -1244,12 +1244,23 @@ describe("GET /v1/conversations/:id/tasks — checklist", () => {
       taskRow({ id: TASK_ID, messages: { id: MESSAGE_ID, done_at: null } }),
     ]);
     const union = unionStubs();
+    const link = (title: string, over: object = {}) => ({
+      to_task_id: TASK_ID,
+      blocker: { title, deleted_at: null, done_state: null, conversation: null, ...over },
+    });
+    const links = stubRoute(restMatch(env, "GET", "task_links"), () => [
+      link("Pick up the keys", { done_state: "2026-07-02T13:00:00.000Z" }),
+      link("Old one", { deleted_at: "2026-07-02T13:00:00.000Z" }),
+      link("Order the lumber"),
+      link("Book the crane"),
+    ]);
     stubFetch(
       jwksRoute(auth),
       membersRoute(),
       numberAccessRoute(),
       convCheck.route,
       list.route,
+      links.route,
       union.mms.route,
       union.noteLinks.route,
       union.noteAttach.route,
@@ -1273,12 +1284,14 @@ describe("GET /v1/conversations/:id/tasks — checklist", () => {
       done: false,
       status: "open",
       attachment_count: 3,
+      // The first open one it waits for.
+      blocked_by: "Order the lumber",
     });
     // Checklist read is company-scoped + live-only, ordered created_at asc.
     const q = list.calls[0].url.searchParams;
     // A visit today leads the conversation, so each one says when it is.
     expect(q.get("select")).toContain("scheduled_at:task_scheduled_start");
-    expect(q.get("conversation_id")).toBe(`eq.${CONVERSATION_ID}`);
+    expect(q.get("conversation_id")).toBe(`in.(${CONVERSATION_ID})`);
     expect(q.get("deleted_at")).toBe("is.null");
     expect(q.get("order")).toContain("created_at.asc");
     // Both generic arms count LIVE rows only.
@@ -1287,6 +1300,33 @@ describe("GET /v1/conversations/:id/tasks — checklist", () => {
     );
     expect(union.legacyAttach.calls[0].url.searchParams.get("deleted_at")).toBe(
       "is.null",
+    );
+  });
+
+  it("lists the customer's other tasks too, from every conversation this person may see and from none", async () => {
+    const [other, hidden] = ["c0000000-0000-4000-8000-0000000000d1", "c0000000-0000-4000-8000-0000000000d2"];
+    const hiddenNumber = "90000000-0000-4000-8000-0000000000d3";
+    const conversations = stubRoute(restMatch(env, "GET", "conversations"), (call) =>
+      call.url.searchParams.has("contact_id")
+        ? [
+            { id: CONVERSATION_ID, phone_number_id: null },
+            { id: other, phone_number_id: null },
+            { id: hidden, phone_number_id: hiddenNumber },
+          ]
+        : [{ id: CONVERSATION_ID, contact_id: CONTACT_ID }],
+    );
+    const list = stubRoute(restMatch(env, "GET", "tasks"), () => []);
+    stubFetch(
+      jwksRoute(auth),
+      membersRoute("member"),
+      numberAccessRoute([{ phone_number_id: hiddenNumber, level: "none" }]),
+      conversations.route,
+      list.route,
+    );
+    const response = await request("GET", `/v1/conversations/${CONVERSATION_ID}/tasks`);
+    expect(response.status).toBe(200);
+    expect(list.calls[0].url.searchParams.get("or")).toBe(
+      `(conversation_id.in.(${CONVERSATION_ID},${other}),and(contact_id.eq.${CONTACT_ID},conversation_id.is.null))`,
     );
   });
 
@@ -1450,6 +1490,11 @@ describe("GET /v1/tasks/:id — detail + activity", () => {
     const profiles = stubRoute(restMatch(env, "GET", "profiles"), () => []);
     const empty = (table: string) => stubRoute(restMatch(env, "GET", table), () => []);
     const events = empty("conversation_events");
+    // The newest is on the number this caller is denied, so theirs is the one before.
+    const conversations = stubRoute(restMatch(env, "GET", "conversations"), () => [
+      { id: "b0000000-0000-4000-8000-0000000000b1", phone_number_id: "f0000000-0000-4000-8000-0000000000f1" },
+      { id: "b0000000-0000-4000-8000-0000000000b2", phone_number_id: null },
+    ]);
     stubFetch(
       jwksRoute(auth),
       membersRoute(),
@@ -1459,6 +1504,7 @@ describe("GET /v1/tasks/:id — detail + activity", () => {
       ]),
       subscriptionRoute(),
       detail.route,
+      conversations.route,
       profiles.route,
       empty("attachments").route,
       empty("message_attachments").route,
@@ -1476,6 +1522,7 @@ describe("GET /v1/tasks/:id — detail + activity", () => {
       conversation_id: null,
       viewer_level: "text",
       contact: { id: MATCHED_CONTACT_ID, name: "Pat Plumber" },
+      customer_conversation_id: "b0000000-0000-4000-8000-0000000000b2",
     });
     expect(body.allowed_actions).toContain("share_photos");
     // Task events are only written on a task's conversation, so one with none

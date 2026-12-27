@@ -646,6 +646,7 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
       // Which conversations hold the message, and whether it was done there.
       const owners = new Set<string>();
       let wasDone: boolean | undefined;
+      let wasFailed: boolean | undefined;
       for (const query of queryClient
         .getQueryCache()
         .findAll({ queryKey: keys.threads(companyId) })) {
@@ -657,6 +658,7 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
         // keys.thread(companyId, id) === [companyId, "messages", id]
         owners.add(query.queryKey[2] as string);
         wasDone ??= cached.done_at != null;
+        wasFailed ??= cached.status === "failed";
       }
       for (const query of queryClient
         .getQueryCache()
@@ -668,6 +670,7 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
         if (!detail || !cached) continue;
         owners.add(detail.id);
         wasDone ??= cached.done_at != null;
+        wasFailed ??= cached.status === "failed";
       }
 
       // Delivery, done and pin state never move the bell; a done change refreshes the queue below.
@@ -717,6 +720,13 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
           if (listed !== nowPinned) {
             void queryClient.invalidateQueries({ queryKey: query.queryKey });
           }
+        }
+      }
+      // A quote or a payment request says whether the text with it arrived.
+      if (wasFailed !== undefined && (patch.status === "failed") !== wasFailed) {
+        for (const conversationId of owners) {
+          refreshSoon(keys.quotes.forConversation(companyId, conversationId));
+          refreshSoon(keys.payments.requests(companyId, conversationId));
         }
       }
       // AUDITABLE (§4.2/§4.3): a done toggle writes a message_done /
@@ -785,16 +795,19 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
       // TASKS.md T1.3: a task metadata change (create / assign / due / delete)
       // by ANY crew member — the ID-only payload carries just the source
       // conversation_id (D9). Refetch the two derived task reads through the
-      // API so authorization stays server-side: the affected conversation's
-      // checklist (the context-panel Tasks list) and the /tasks page lists root
+      // API so authorization stays server-side: the checklists (the
+      // context-panel Tasks list, which also has the customer's tasks from outside
+      // the conversation) and the /tasks page lists root
       // (every filter combination — List/Board/Calendar/Map). This is the exact
       // invalidation the acting client's own mutation hooks run (lib/api/tasks.ts
       // invalidateTasks), now driven cross-client off the broadcast. Done toggles
       // are NOT this event (they ride message.status), so the derived done-state
       // on the checklist already updates via that path.
-      refreshSoon(keys.tasks.checklist(companyId, event.conversation_id));
+      refreshSoon(keys.tasks.checklists(companyId));
       refreshSoon(keys.tasks.lists(companyId));
       refreshSoon(keys.tasks.plannerWeeks(companyId));
+      // D223: an accepted quote offers to book its task until the task has a day.
+      refreshSoon(keys.quotes.forConversation(companyId, event.conversation_id));
       // #89: refresh the /for-you "Your tasks" section DIRECTLY (a teammate
       // assigning ME a task must move it into my For-you at once). We no longer
       // lean on useForYouNotificationsRealtime's cache-subscription for this: it
@@ -865,6 +878,7 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
         queryKey: keys.payments.requests(companyId, event.conversation_id),
         refetchType: "active",
       });
+      void queryClient.invalidateQueries({ queryKey: keys.payments.owed(companyId), refetchType: "active" });
       // AND THE TIMELINE, because the same insert is also an audit row and both
       // halves are on the screen at once (#607 A3). Leaving it out put "Paid"
       // above a composer whose transcript still had no line saying so until the
@@ -879,7 +893,7 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
       // screens. All three clients now say the same five sentences, so the
       // refetch buys the line it always should have.
       //
-      // Two invalidations and no detail fetch: no message was written (the
+      // Three invalidations and no detail fetch: no message was written (the
       // request went out as a text when it was ASKED for, which
       // `message.created` already covered) and the conversation row is
       // untouched, so the third round trip would buy nothing.

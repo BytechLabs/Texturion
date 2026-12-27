@@ -114,17 +114,18 @@ func callWhyLine(_ call: Call, _ locale: String? = nil) -> String? {
 }
 
 /// The row's plain-language outcome line (web parity). Outbound speaks from
-/// the crew's side ("You called…", "No answer" — nothing was missed by the
+/// the crew's side ("You called…", "Called, no answer" — nothing was missed by the
 /// crew). A null outcome is a session still in flight. #191: an answered call
 /// names the acting member (placer/answerer) when the server resolved one, so a
 /// crew's log doesn't mis-attribute every member's call to the viewer.
-func callOutcomeLabel(_ call: Call, locale: String? = nil) -> String {
+/// `withReason` is false for a blocked caller, where why nobody answered is no news.
+func callOutcomeLabel(_ call: Call, locale: String? = nil, withReason: Bool = true) -> String {
     let outbound = call.direction == "outbound"
     let duration = call.forward_seconds > 0
         ? ", \(formatCallDuration(call.forward_seconds, locale: locale))"
         : ""
     let actor = call.answered_by_name
-    let why = callWhyLine(call, locale).map { ". \($0)" } ?? ""
+    let why = withReason ? callWhyLine(call, locale).map { ". \($0)" } ?? "" : ""
     func say(_ key: String, _ vars: [String: String] = [:]) -> String {
         AppStrings.translate(locale, key, vars)
     }
@@ -145,46 +146,26 @@ func callOutcomeLabel(_ call: Call, locale: String? = nil) -> String {
     }
 }
 
-/// #734: the ONE action a call row draws inline. A missed inbound call or a
-/// voicemail wants a call back; an answered or outbound one wants a message.
-/// Everything else is in the row's long-press menu. Mirrors the web's
-/// callPrimaryAction: when the preferred action cannot be done the other one
-/// stands in, and a caller we cannot reach at all gets none.
-enum CallRowAction: Hashable, Sendable {
-    case message
-    case callBack
-}
-
 /// Message goes to the thread, or starts a text to the number.
 func callCanMessage(_ call: Call) -> Bool {
     call.conversation_id != nil || (call.caller_e164.map { !$0.isBlank } ?? false)
 }
 
-/// Call back goes through the dialer, so it needs a number.
+/// Call back rings the conversation, the contact, or the number.
 func callCanCallBack(_ call: Call) -> Bool {
     // #722: and the server's list, when the row carries one, must offer it.
-    (call.caller_e164.map { !$0.isBlank } ?? false) && call.allowed_actions.allows("call_back")
+    let canReach = call.conversation_id != nil || call.contact_id != nil || !(call.caller_e164?.isBlank ?? true)
+    return canReach && call.allowed_actions.allows("call_back")
 }
 
-func callPrimaryAction(_ call: Call) -> CallRowAction? {
-    let canMessage = callCanMessage(call)
-    let canCallBack = callCanCallBack(call)
-    let wantsCallBack = call.direction != "outbound"
+/// #734: whether a row draws Call back. A missed call or a voicemail wants one
+/// until somebody has talked to them; any other call opens its page. Mirrors the
+/// web's callWantsCallBack.
+func callWantsCallBack(_ call: Call) -> Bool {
+    call.direction != "outbound"
         && (call.outcome == CallOutcome.missed || call.outcome == CallOutcome.voicemail)
-    if wantsCallBack {
-        if canCallBack { return .callBack }
-        return canMessage ? CallRowAction.message : nil
-    }
-    if canMessage { return .message }
-    return canCallBack ? .callBack : nil
-}
-
-/// The catalogue key naming an action for VoiceOver; it takes the caller's {name}.
-func callRowActionLabelKey(_ action: CallRowAction) -> String {
-    switch action {
-    case .message: "shell.callActionMessageFor"
-    case .callBack: "shell.callActionCallBackFor"
-    }
+        && call.returned != true
+        && callCanCallBack(call)
 }
 
 /// #725: the reasons the calls list can be narrowed to: every routing and every
@@ -216,39 +197,23 @@ func callEffectCount(_ effects: CallEffects?, _ reason: String) -> Int {
     effects?.counts[reason] ?? 0
 }
 
-/// What the call page says happened, in the owner's words (web `outcomeLine`).
-func callOutcomeLineKey(_ call: Call) -> String {
-    guard let outcome = call.outcome else { return "shell.outcomeInProgress" }
-    if call.direction == "outbound" {
-        return outcome == CallOutcome.answered
-            ? "shell.outcomeAnswered"
-            : "shell.outcomeNoAnswer"
-    }
-    switch outcome {
-    case CallOutcome.answered: return "shell.outcomeAnswered"
-    case CallOutcome.voicemail: return "shell.outcomeLeftVoicemail"
-    default: return "shell.outcomeMissed"
-    }
-}
-
 /// The honest transcript state (web `transcriptState`): the words when there
 /// are some, else which of the four not-transcribed sentences is true. `muted`
-/// means the page is talking, not the caller.
+/// means the page is talking, not the caller. Nil when the call left no voicemail:
+/// the page draws no card to say so.
 struct CallTranscriptState: Equatable {
     let key: String?
     let text: String?
     let muted: Bool
 }
 
-func callTranscriptState(_ call: Call) -> CallTranscriptState {
+func callTranscriptState(_ call: Call) -> CallTranscriptState? {
     if let words = call.voicemail_transcript, !words.isBlank {
         return CallTranscriptState(key: nil, text: words, muted: false)
     }
     if call.has_voicemail != true {
-        let key = call.outcome == CallOutcome.voicemail
-            ? "shell.transcriptRecordingLost"
-            : "shell.transcriptNoVoicemail"
-        return CallTranscriptState(key: key, text: nil, muted: true)
+        guard call.outcome == CallOutcome.voicemail else { return nil }
+        return CallTranscriptState(key: "shell.transcriptRecordingLost", text: nil, muted: true)
     }
     let key = call.voicemail_transcript_attempted_at != nil
         ? "shell.transcriptNoWords"
@@ -256,9 +221,16 @@ func callTranscriptState(_ call: Call) -> CallTranscriptState {
     return CallTranscriptState(key: key, text: nil, muted: true)
 }
 
-/// An INBOUND miss is the row's one urgent element (amber); nothing else is.
+/// Which way the call went, and a voicemail's own sign.
+func callDirectionSymbol(_ call: Call) -> String {
+    if call.direction == "outbound" { return "phone.arrow.up.right" }
+    if call.outcome == CallOutcome.missed { return "phone.down" }
+    return call.outcome == CallOutcome.voicemail ? "recordingtape" : "phone.arrow.down.left"
+}
+
+/// D262: they rang, nobody picked up, and nobody has talked to them since. The row's one red thing.
 func isActionableMiss(_ call: Call) -> Bool {
-    call.outcome == CallOutcome.missed && call.direction != "outbound"
+    call.outcome == CallOutcome.missed && call.direction != "outbound" && call.returned != true
 }
 
 private func isSpamLikelyWord(_ value: String) -> Bool {
@@ -297,8 +269,8 @@ func callLooksSpam(_ result: String?, callerName: String?) -> Bool {
 }
 
 /// The carrier's spam verdict as a label (web parity); anything else shows nothing.
-func screeningLabel(_ result: String?, callerName: String?) -> String? {
-    callLooksSpam(result, callerName: callerName) ? "Spam likely" : nil
+func screeningLabel(_ result: String?, callerName: String?, locale: String? = nil) -> String? {
+    callLooksSpam(result, callerName: callerName) ? AppStrings.translate(locale, "shell.spamLikely") : nil
 }
 
 /// "0:42" / "12:04" / "1:02:33" — the live in-call timer.

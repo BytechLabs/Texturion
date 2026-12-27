@@ -11,7 +11,7 @@ import {
 import { usePathname } from "next/navigation";
 
 import { useT } from "@/i18n/provider";
-import { useIsXl } from "@/lib/use-is-xl";
+import { useHasPanelBeside } from "@/lib/use-is-xl";
 
 import { TaskDetailPanel } from "./task-detail-panel";
 import { useTaskDrawer } from "./use-task-drawer";
@@ -42,7 +42,7 @@ function TaskDrawerHostInner() {
   // #718: on a wide screen a thread docks the task in its own side panel
   // (thread-view.tsx), so the drawer stays out of the way there.
   const onThread = /^\/inbox\/[^/]+/.test(usePathname());
-  const wide = useIsXl();
+  const wide = useHasPanelBeside();
   const open = openTaskId !== null && !(onThread && wide);
 
   return (

@@ -37,8 +37,8 @@ describe("references stay out of texts to customers", () => {
       "components/tasks/field-row.tsx",
       "components/tasks/task-composer.tsx",
       "components/tasks/task-detail-panel.tsx",
-      "components/tasks/task-feed.tsx",
       "components/tasks/task-links-section.tsx",
+      "components/tasks/task-notes.tsx",
       "components/thread/composer.tsx",
       "components/thread/message-bubble.tsx",
     ]);

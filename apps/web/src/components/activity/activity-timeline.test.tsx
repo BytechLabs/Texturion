@@ -152,9 +152,9 @@ describe(groupByDay, () => {
   it("keeps the order given and groups by local calendar day", () => {
     const groups = groupByDay(
       [
-        { type: "extra", at: "2026-11-10T20:00:00", key: "a", extra: { id: "a", occurred_at: "", node: null } },
-        { type: "extra", at: "2026-11-10T08:00:00", key: "b", extra: { id: "b", occurred_at: "", node: null } },
-        { type: "extra", at: "2026-11-09T08:00:00", key: "c", extra: { id: "c", occurred_at: "", node: null } },
+        item({ kind: "edited", occurred_at: "2026-11-10T20:00:00" }),
+        item({ kind: "edited", occurred_at: "2026-11-10T08:00:00" }),
+        item({ kind: "edited", occurred_at: "2026-11-09T08:00:00" }),
       ],
       "en",
     );
@@ -172,9 +172,29 @@ describe("ActivityTimeline (#714)", () => {
     fetchNextPage: vi.fn(),
   };
 
-  it("shows the filter row, the date jump, the actor and a source link", () => {
+  it("offers no filters, date jump or day headings on a short list", () => {
+    hook.mockReturnValue({ ...base, data: { pages: [{ data: [item({ kind: "created" })], next_cursor: null }] } });
+    const html = renderToStaticMarkup(<ActivityTimeline recordType="contact" recordId="c1" />);
+    expect(html).toContain("Created");
+    expect(html).not.toContain('type="date"');
+    expect(html).not.toContain("data-timeline-day");
+  });
+
+  it("stays off a call's page until there is more than the call itself", () => {
+    const page = (kinds: string[]) => ({
+      ...base,
+      data: { pages: [{ data: kinds.map((kind) => item({ id: kind, kind })), next_cursor: null }] },
+    });
+    hook.mockReturnValue(page(["call"]));
+    expect(renderToStaticMarkup(<ActivityTimeline recordType="call" recordId="k1" />)).toBe("");
+    hook.mockReturnValue(page(["call", "task_created"]));
+    expect(renderToStaticMarkup(<ActivityTimeline recordType="call" recordId="k1" />)).toContain("Activity");
+  });
+
+  it("shows the filter row, the date jump, the actor and a source link on a long list", () => {
     hook.mockReturnValue({
       ...base,
+      hasNextPage: true,
       data: {
         pages: [
           {
@@ -190,13 +210,13 @@ describe("ActivityTimeline (#714)", () => {
         ],
       },
     });
-    const html = renderToStaticMarkup(<ActivityTimeline recordType="contact" recordId="c1" />);
+    const html = renderToStaticMarkup(<ActivityTimeline recordType="call" recordId="c1" />);
     for (const label of ["All", "Messages", "Calls", "Changes"]) expect(html).toContain(label);
     expect(html).toContain('type="date"');
     expect(html).toContain("Text sent");
     expect(html).toContain("Sam Ortiz");
     expect(html).toContain('href="/inbox/conv-1?message=m1"');
-    expect(hook).toHaveBeenCalledWith("contact", "c1", null);
+    expect(hook).toHaveBeenCalledWith("call", "c1", null);
   });
 
   it("#725: names the automation behind a change instead of a person", () => {
@@ -221,34 +241,23 @@ describe("ActivityTimeline (#714)", () => {
     }
   });
 
-  it("folds a surface's own rows in by time, oldest first when asked", () => {
+  it("is a plain list behind a row on another page, with Created last", () => {
+    const at = "2026-11-10T10:00:00.000Z";
     hook.mockReturnValue({
       ...base,
-      data: {
-        pages: [
-          {
-            data: [item({ kind: "created", occurred_at: "2026-11-10T10:00:00.000Z" })],
-            next_cursor: null,
-          },
-        ],
-      },
+      hasNextPage: true,
+      data: { pages: [{ data: [item({ kind: "created", occurred_at: at }), item({ kind: "assigned", occurred_at: at })], next_cursor: null }] },
     });
-    const html = renderToStaticMarkup(
-      <ActivityTimeline
-        recordType="task"
-        recordId="t1"
-        oldestFirst
-        extraItems={[
-          { id: "k1", occurred_at: "2026-11-10T12:00:00.000Z", node: <p>A comment</p> },
-        ]}
-      />,
-    );
-    expect(html.indexOf("Created")).toBeLessThan(html.indexOf("A comment"));
+    const html = renderToStaticMarkup(<ActivityTimeline recordType="task" recordId="t1" compact hideHeading />);
+    expect(html.indexOf("Assigned")).toBeLessThan(html.indexOf("Created"));
+    expect(html).not.toContain("data-timeline-day");
+    expect(html).not.toContain('role="group"');
+    expect(html).toContain("Show earlier");
   });
 
   it("says so when there is nothing yet", () => {
     hook.mockReturnValue({ ...base, data: { pages: [{ data: [], next_cursor: null }] } });
-    const html = renderToStaticMarkup(<ActivityTimeline recordType="call" recordId="k1" />);
+    const html = renderToStaticMarkup(<ActivityTimeline recordType="contact" recordId="k1" />);
     expect(html).toContain("Nothing here yet");
   });
 });

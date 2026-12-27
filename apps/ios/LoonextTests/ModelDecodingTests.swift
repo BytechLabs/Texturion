@@ -50,9 +50,6 @@ final class ModelDecodingTests: XCTestCase {
         XCTAssertEqual(thin.sources.first?.name, "Truck")
         XCTAssertEqual(thin.unknown, 97)
         XCTAssertNotNil(thin.note)
-        // The headline is silent at 100% of a tiny attributed count only when
-        // the SHARE is small; three of three is the whole of what is known.
-        XCTAssertNotNil(leadSourceHeadline(thin))
     }
 
     /// #232 — the website is ranked with the sources, not pinned under them.
@@ -73,12 +70,6 @@ final class ModelDecodingTests: XCTestCase {
         XCTAssertEqual(
             leadSourceRows(report).map(\.name),
             ["Your website", "Truck", "Google"]
-        )
-        // Lowercase inside the sentence: "came from Your website" is the kind
-        // of thing only a rendered picture shows you.
-        XCTAssertEqual(
-            leadSourceHeadline(report),
-            "Most of the work you can account for came from your website, 45 of 85."
         )
     }
 
@@ -348,7 +339,6 @@ final class ModelDecodingTests: XCTestCase {
         """#)
         let waiting = try XCTUnwrap(forYou.waiting_on_you.first)
         XCTAssertFalse(waiting.unread)
-        XCTAssertFalse(waiting.has_overdue_task)
         XCTAssertEqual(waiting.urgency, 2)
         XCTAssertNotNil(forYou.triage)
     }

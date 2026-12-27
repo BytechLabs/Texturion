@@ -49,24 +49,16 @@ object SettingsStrings : AppStrings.Section {
 private val CLOSED_DATES_EN = mapOf(
     "settings.closedDatesTitle" to "Closed dates",
     "settings.widgetTitle" to "Text us button for your website",
-    "settings.widgetBlurb" to "Visitors type a message and their number, and it lands in your inbox like any other text.",
-    "settings.widgetShow" to "Get the code",
-    "settings.widgetLoading" to "Loading…",
     "settings.widgetStepCopy" to "Copy the line below.",
     "settings.widgetStepPaste" to "Paste it into your website, just before </body>.",
     "settings.widgetStepSave" to "Save and reload your site. The button appears bottom right.",
     "settings.widgetCopy" to "Copy",
     "settings.widgetCopied" to "Copied.",
-    "settings.widgetLoadFailed" to "Couldn't load your code. Try again.",
     "settings.widgetRotate" to "Replace the key",
     "settings.widgetRotateWarning" to "The button stops working on every site using the old code, immediately. You'll need to paste the new one everywhere you installed it.",
     "settings.widgetRotateConfirm" to "Replace it",
-    "settings.widgetRotated" to "Replaced. Paste the new code on your site.",
     "settings.widgetLineLabel" to "Which number website messages land on",
-    "settings.widgetLineHelp" to "Replies from your crew come from this number, so pick the number you watch.",
-    "settings.widgetLineDefault" to "Your first number",
     "settings.widgetLineDefaultNamed" to "Your first number ({number})",
-    "settings.widgetLineSaved" to "Website messages will land on that number.",
     "settings.closedDatesIntro" to "Holidays and days off. You're closed all day on these dates.",
     "settings.closedDatesEmpty" to "No closed dates yet.",
     "settings.closedDatesRange" to "{from} to {to}",
@@ -84,24 +76,16 @@ private val CLOSED_DATES_EN = mapOf(
 private val CLOSED_DATES_FR = mapOf(
     "settings.closedDatesTitle" to "Dates de fermeture",
     "settings.widgetTitle" to "Bouton « Écrivez-nous » pour votre site Web",
-    "settings.widgetBlurb" to "Les visiteurs écrivent un message et leur numéro, et il arrive dans votre boîte comme n'importe quel texto.",
-    "settings.widgetShow" to "Obtenir le code à coller",
-    "settings.widgetLoading" to "Chargement…",
     "settings.widgetStepCopy" to "Copiez la ligne ci-dessous.",
     "settings.widgetStepPaste" to "Collez-la dans votre site, juste avant </body>.",
     "settings.widgetStepSave" to "Enregistrez et rechargez votre site. Le bouton apparaît en bas à droite.",
     "settings.widgetCopy" to "Copier",
     "settings.widgetCopied" to "Copié.",
-    "settings.widgetLoadFailed" to "Impossible de charger votre code. Réessayez.",
     "settings.widgetRotate" to "Remplacer la clé",
     "settings.widgetRotateWarning" to "Le bouton cessera de fonctionner sur tous les sites utilisant l'ancien code, immédiatement. Vous devrez coller le nouveau partout où vous l'avez installé.",
     "settings.widgetRotateConfirm" to "Remplacer",
-    "settings.widgetRotated" to "Remplacée. Collez le nouveau code sur votre site.",
     "settings.widgetLineLabel" to "Le numéro qui reçoit les messages du site web",
-    "settings.widgetLineHelp" to "Les réponses de votre équipe partent de ce numéro : choisissez la ligne que vous surveillez.",
-    "settings.widgetLineDefault" to "Votre premier numéro",
     "settings.widgetLineDefaultNamed" to "Votre premier numéro ({number})",
-    "settings.widgetLineSaved" to "Les messages du site web arriveront sur ce numéro.",
     "settings.closedDatesIntro" to
         "Jours fériés et congés. Vous êtes fermé toute la journée à ces dates.",
     "settings.closedDatesEmpty" to "Aucune date de fermeture pour l'instant.",
@@ -128,7 +112,6 @@ private val CLOSED_DATES_FR = mapOf(
  * fork the thing that test exists to keep single.
  */
 private val CONTACT_FIELDS_EN = mapOf(
-    "settings.contactFieldsLoading" to "Loading…",
     // #228 — the five sentences that used to live in packages/shared.
     "settings.contactFieldsHeading" to "Your own contact fields",
     "settings.contactFieldsIntro" to
@@ -138,21 +121,23 @@ private val CONTACT_FIELDS_EN = mapOf(
         "Don't keep card numbers, government IDs or health information here.",
     "settings.contactFieldsCapReached" to "That is all {count} fields. Remove one to add another.",
     "settings.contactFieldsDeleteWarning" to "Removing a field hides it everywhere. What your crew typed into it stays on each customer until you edit them.",
-    "settings.contactFieldsNameLabel" to "Field name",
-    "settings.contactFieldsNamePlaceholder" to "Boiler model",
+    "settings.contactFieldLabelLabel" to "Name",
+    "settings.contactFieldLabelPlaceholder" to "Boiler model",
+    "settings.contactFieldKindLabel" to "Kind of answer",
+    "settings.contactFieldKindText" to "Text",
+    "settings.contactFieldKindNumber" to "Number",
+    "settings.contactFieldKindDate" to "Date",
+    "settings.contactFieldKindSelect" to "Dropdown",
+    "settings.contactFieldKindCheckbox" to "Yes / no",
     "settings.contactFieldsRemove" to "Remove",
-    "settings.contactFieldsChoices" to "The choices, one per line",
+    "settings.contactFieldRemoveTitle" to "Remove “{name}”?",
+    "settings.contactFieldChoicesLabel" to "Choices, one per line",
     "settings.contactFieldsAdd" to "Add a field",
-    "settings.contactFieldsSave" to "Save fields",
-    "settings.contactFieldsDiscard" to "Discard",
-    "settings.contactFieldsNeedName" to "Give every field a name first.",
-    "settings.contactFieldsSavedEmpty" to
-        "Saved. Your contacts are back to the standard fields.",
-    "settings.contactFieldsSaved" to "Saved. These show on every customer.",
+    "settings.contactFieldsNeedName" to "Give the field a name.",
+    "settings.contactFieldsNameTaken" to "You already have a field with that name.",
 )
 
 private val CONTACT_FIELDS_FR = mapOf(
-    "settings.contactFieldsLoading" to "Chargement…",
     "settings.contactFieldsHeading" to "Vos propres champs de contact",
     "settings.contactFieldsIntro" to
         "Des détails de plus à garder pour chaque client, comme un code de " +
@@ -162,18 +147,20 @@ private val CONTACT_FIELDS_FR = mapOf(
         "renseignements médicaux.",
     "settings.contactFieldsCapReached" to "Vous avez vos {count} champs. Retirez-en un pour en ajouter un autre.",
     "settings.contactFieldsDeleteWarning" to "Retirer un champ le masque partout. Ce que votre équipe y a inscrit reste sur chaque client jusqu'à ce que vous les modifiiez.",
-    "settings.contactFieldsNameLabel" to "Nom du champ",
-    "settings.contactFieldsNamePlaceholder" to "Modèle de chaudière",
+    "settings.contactFieldLabelLabel" to "Nom",
+    "settings.contactFieldLabelPlaceholder" to "Modèle de chaudière",
+    "settings.contactFieldKindLabel" to "Type de réponse",
+    "settings.contactFieldKindText" to "Texte",
+    "settings.contactFieldKindNumber" to "Nombre",
+    "settings.contactFieldKindDate" to "Date",
+    "settings.contactFieldKindSelect" to "Liste déroulante",
+    "settings.contactFieldKindCheckbox" to "Oui / non",
     "settings.contactFieldsRemove" to "Retirer",
-    "settings.contactFieldsChoices" to "Les choix, un par ligne",
+    "settings.contactFieldRemoveTitle" to "Retirer « {name} » ?",
+    "settings.contactFieldChoicesLabel" to "Choix, un par ligne",
     "settings.contactFieldsAdd" to "Ajouter un champ",
-    "settings.contactFieldsSave" to "Enregistrer les champs",
-    "settings.contactFieldsDiscard" to "Abandonner",
-    "settings.contactFieldsNeedName" to "Donnez d'abord un nom à chaque champ.",
-    "settings.contactFieldsSavedEmpty" to
-        "Enregistré. Vos clients affichent de nouveau les champs standards.",
-    "settings.contactFieldsSaved" to
-        "Enregistré. Ces champs apparaissent sur chaque client.",
+    "settings.contactFieldsNeedName" to "Donnez un nom au champ.",
+    "settings.contactFieldsNameTaken" to "Vous avez déjà un champ de ce nom.",
 )
 
 // ---------------------------------------------------------------------------
@@ -188,9 +175,6 @@ private val LEAVE_EN = mapOf(
         "to invite you again.",
     "settings.leaveStay" to "Stay",
     "settings.closeWorkspaceTitle" to "Close this workspace",
-    "settings.closeWorkspaceDescription" to
-        "Ends the account for everyone. You can reopen it for 30 days.",
-    "settings.closeWorkspaceAction" to "Close this workspace",
     "settings.closeWorkspaceConfirmTitle" to "Close {name}?",
     "settings.closeWorkspaceConfirmDescription" to
         "Everyone is signed out. Texts, calls and billing stop today.",
@@ -216,10 +200,6 @@ private val LEAVE_FR = mapOf(
         "l'équipe. Pour revenir, quelqu'un devra vous réinviter.",
     "settings.leaveStay" to "Rester",
     "settings.closeWorkspaceTitle" to "Fermer cet espace de travail",
-    "settings.closeWorkspaceDescription" to
-        "Met fin au compte pour toute l'équipe. Vous pouvez le rouvrir pendant " +
-        "30 jours.",
-    "settings.closeWorkspaceAction" to "Fermer cet espace de travail",
     "settings.closeWorkspaceConfirmTitle" to "Fermer {name} ?",
     "settings.closeWorkspaceConfirmDescription" to
         "Tout le monde est déconnecté. Les textos, les appels et la facturation " +
@@ -765,6 +745,7 @@ private val BILLING_EN = mapOf(
     "settings.billingOpening" to "Opening…",
     "settings.billingPortalTitle" to "Payment and invoices",
 
+
     "settings.cancelTitle" to "Cancel",
 
     /*
@@ -1096,6 +1077,7 @@ private val BILLING_FR = mapOf(
         "Seuls les propriétaires et les administrateurs peuvent modifier la facturation.",
     "settings.billingOpening" to "Ouverture…",
     "settings.billingPortalTitle" to "Paiement et factures",
+
 
     "settings.cancelTitle" to "Résilier",
 

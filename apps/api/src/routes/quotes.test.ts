@@ -80,7 +80,7 @@ describe("GET /v1/quotes", () => {
       });
       const body = await res.json<{ data: { allowed_actions: string[] }[] }>();
       expect(body.data[0].allowed_actions, role).toEqual(draftActions);
-      expect(body.data[1].allowed_actions, `${role}, sent`).toEqual(role === "member" ? ["remind", "revise", "withdraw", "decline"] : []);
+      expect(body.data[1].allowed_actions, `${role}, sent`).toEqual(role === "member" ? ["remind", "revise", "withdraw", "accept", "decline"] : []);
       vi.unstubAllGlobals();
     }
   });
@@ -99,6 +99,44 @@ describe("GET /v1/quotes", () => {
     const { data } = await res.json<{ data: { id: string; allowed_actions: string[] }[] }>();
     expect(data.filter((quote) => quote.allowed_actions.includes("remind")).map((quote) => quote.id)).toEqual(["waiting"]);
     expect(data.find((quote) => quote.id === "lapsed")?.allowed_actions).toEqual(["revise"]);
+  });
+
+  it("says when the text with the quote never arrived, and whether sending it again can help", async () => {
+    const failed = { status: "failed", error_reason: "content_blocked", error_code: "40002" };
+    const landline = { status: "failed", error_reason: "unreachable", error_code: "40012" };
+    const sb = stubWithRole("member");
+    sb.on("GET", "/rest/v1/quotes", () => [
+      row({ id: "not-delivered", message_id: "m-1", message: failed }),
+      row({ id: "refused-at-once", status: "draft", message_id: "m-2", message: failed }),
+      row({ id: "landline", message_id: "m-3", message: landline }),
+      row({ id: "arrived", message_id: "m-4", message: { ...failed, status: "delivered" } }),
+      row({ id: "opened", status: "viewed", message_id: "m-5", message: failed }),
+    ]);
+    stubFetch(jwksRoute(auth), sb.route);
+    const res = await apiRequest(app, env, await auth.token(), "/v1/quotes", { companyId: COMPANY_ID });
+    const { data } = await res.json<{ data: { id: string; failed_text: unknown }[] }>();
+    expect(data.map((quote) => [quote.id, quote.failed_text])).toEqual([
+      ["not-delivered", { message_id: "m-1", send_again: true }],
+      ["refused-at-once", { message_id: "m-2", send_again: true }],
+      ["landline", { message_id: "m-3", send_again: false }],
+      ["arrived", null],
+      ["opened", null],
+    ]);
+    expect(data[0]).not.toHaveProperty("message");
+  });
+
+  it("lets a draft be changed when its text never arrived, and not while it is on its way", async () => {
+    const sb = stubWithRole("member");
+    sb.on("GET", "/rest/v1/quotes", () => ["failed", "queued"].map((status) =>
+      row({ id: status, status: "draft", message_id: "m-1", message: { status, error_reason: null, error_code: "10009" } })
+    ));
+    stubFetch(jwksRoute(auth), sb.route);
+    const res = await apiRequest(app, env, await auth.token(), "/v1/quotes", { companyId: COMPANY_ID });
+    const { data } = await res.json<{ data: { id: string; allowed_actions: string[] }[] }>();
+    expect(data.map((quote) => [quote.id, quote.allowed_actions])).toEqual([
+      ["failed", ["send", "edit", "delete"]],
+      ["queued", ["send"]],
+    ]);
   });
 
   it("leaves out a quote another one replaced, and says which work still needs a day", async () => {
@@ -310,21 +348,81 @@ describe("quote draft mutations", () => {
       status: "eq.draft", sending_at: "is.null", message_id: "is.null",
     });
   });
+
+  it.each(["PATCH", "DELETE"] as const)("lets go of the text that never arrived on %s, so its link opens nothing", async (method) => {
+    const sb = stubWithRole("owner");
+    const message = { status: "failed", error_reason: null, error_code: "10009" };
+    sb.on("GET", "/rest/v1/quotes", () => [row({ status: "draft", message_id: "m-1", message })]);
+    sb.on(method, "/rest/v1/quotes", () => [row({ status: "draft" })]);
+    sb.on("PATCH", "/rest/v1/public_links", () => [{ id: "l-1" }]);
+    sb.on("PATCH", "/rest/v1/messages", () => [{ id: "m-1" }]);
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const response = await apiRequest(app, env, await auth.token(), `/v1/quotes/${QUOTE_ID}`, {
+      method, companyId: COMPANY_ID, ...(method === "PATCH" ? { body: { amount_cents: 46_000 } } : {}),
+    });
+    expect(response.status).toBe(200);
+    const changed = sb.calls.find((call) => call.method === method && call.url.pathname === "/rest/v1/quotes");
+    expect(changed?.url.searchParams.get("message_id")).toBe("eq.m-1");
+    const [{ url, body }] = sb.find("PATCH", "/rest/v1/public_links");
+    expect(url.searchParams.get("subject_id")).toBe(`eq.${QUOTE_ID}`);
+    expect(body).toMatchObject({ revoke_reason: "quote changed" });
+    // The next send is a new text with the new price, not the old one again.
+    expect(sb.find("PATCH", "/rest/v1/messages")[0].body).toEqual({ idempotency_key: null });
+  });
 });
 
 describe("quote decisions", () => {
-  it.each(["owner", "admin", "member", "read_only"])("only lets owners and admins undo acceptance (%s)", async (role) => {
+  it.each([
+    ["owner", null, true],
+    ["admin", null, true],
+    ["member", null, false],
+    ["member", "somebody here", true],
+    ["read_only", "somebody here", false],
+  ])("lets a %s take back a yes recorded by %s: %s", async (role, recordedBy, allowed) => {
     const sb = stubWithRole(role);
-    sb.on("GET", "/rest/v1/quotes", () => [row({ status: "accepted" })]);
+    sb.on("GET", "/rest/v1/quotes", () => [row({ status: "accepted", decided_by_user_id: recordedBy })]);
     sb.on("POST", "/rest/v1/rpc/api_undo_quote_acceptance", () => true);
     stubFetch(jwksRoute(auth), sb.route);
 
     const response = await apiRequest(app, env, await auth.token(), `/v1/quotes/${QUOTE_ID}/undo-acceptance`, {
       method: "POST", companyId: COMPANY_ID,
     });
-    const allowed = role === "owner" || role === "admin";
     expect(response.status).toBe(allowed ? 200 : 403);
     expect(sb.find("POST", "/rest/v1/rpc/api_undo_quote_acceptance")).toHaveLength(allowed ? 1 : 0);
+  });
+
+  it("records a yes heard on the phone, and makes the task to book", async () => {
+    const sb = stubWithRole("member");
+    sb.on("GET", "/rest/v1/quotes", () => [row({ message_id: "m-1", description: "Replace the heater" })]);
+    sb.on("POST", "/rest/v1/rpc/api_record_quote_decision", () => true);
+    sb.on("POST", "/rest/v1/rpc/create_task", () => ({ outcome: "created", task: { id: "t-1" } }));
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const response = await apiRequest(app, env, await auth.token(), `/v1/quotes/${QUOTE_ID}/accept`, {
+      method: "POST", companyId: COMPANY_ID,
+    });
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(sb.find("POST", "/rest/v1/rpc/api_record_quote_decision")[0]?.body).toMatchObject({
+      p_quote_id: QUOTE_ID, p_actor: auth.subject, p_decision: "accepted", p_link_id: null, p_name: null,
+    });
+    expect(sb.find("POST", "/rest/v1/rpc/create_task")[0]?.body).toMatchObject({
+      p_message_id: "m-1", p_title: "Replace the heater", p_actor_user_id: auth.subject,
+    });
+  });
+
+  it("makes no task when the quote was answered in the meantime", async () => {
+    const sb = stubWithRole("member");
+    sb.on("GET", "/rest/v1/quotes", () => [row({ message_id: "m-1" })]);
+    sb.on("POST", "/rest/v1/rpc/api_record_quote_decision", () => false);
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const response = await apiRequest(app, env, await auth.token(), `/v1/quotes/${QUOTE_ID}/accept`, {
+      method: "POST", companyId: COMPANY_ID,
+    });
+    expect(response.status).toBe(409);
+    await expect(response.json()).resolves.toMatchObject({ error: { message_key: "apiRefusals.quoteAcceptUnavailable" } });
+    expect(sb.find("POST", "/rest/v1/rpc/create_task")).toHaveLength(0);
   });
 
   it("records a crew decline with its trimmed reason", async () => {

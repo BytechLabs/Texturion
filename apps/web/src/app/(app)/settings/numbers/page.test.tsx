@@ -133,7 +133,10 @@ vi.mock("@/components/settings/landline-row", () => ({
 }));
 vi.mock("@/components/settings/registration-section", () => ({
   RegistrationSection: () => <div>registration</div>,
+  ApprovedRegistrationRow: () => <div>approved</div>,
   isRegistrationUnfinished: () => state.registrationUnfinished,
+  needsRegistration: ({ country, us_texting_enabled }: CompanyView) =>
+    country !== "CA" || us_texting_enabled,
 }));
 
 function company(overrides: Partial<CompanyView> = {}): CompanyView {
@@ -340,12 +343,26 @@ describe("the order of the page", () => {
     );
   });
 
-  it("moves it to the end once approved", () => {
+  it("ends in one card of rows, with the approved registration last in it", () => {
     state.numbers = [activeNumber()];
     const html = render();
-    expect(html.indexOf("registration")).toBeGreaterThan(
-      html.indexOf("Add a number"),
-    );
+    const last = html.slice(html.lastIndexOf("<section"));
+    const rows = ["Text us button for your website", "Where customers come from", "approved"];
+    expect(order(last, ...rows.toReversed())).toEqual(rows);
+    expect(html).not.toContain("registration");
+  });
+
+  it("offers US texting where Canada has not turned it on, and claims no approval", () => {
+    state.company = company({ country: "CA", us_texting_enabled: false });
+    const html = render();
+    expect(html.indexOf("registration")).toBeGreaterThan(html.indexOf("Where customers come from"));
+    expect(html).not.toContain("approved");
+  });
+
+  it("draws no empty card for somebody with nothing in it", () => {
+    state.role = "member";
+    state.company = company({ country: "CA", us_texting_enabled: false });
+    expect(render()).not.toContain("<section");
   });
 
   it("draws nothing until every part has loaded, so nothing jumps", () => {

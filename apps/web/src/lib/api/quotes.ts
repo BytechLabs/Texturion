@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { QUOTE_EXPIRY_DAYS } from "@loonext/shared";
 import type { QuoteStatus } from "@loonext/shared";
 
 import { useCompanyId } from "@/lib/company/provider";
 
 import { apiFetch } from "./client";
-import { keys } from "./keys";
+import { keys, taskMetadataInvalidationKeys } from "./keys";
 
 /**
  * #287 — quotes, from the crew's side.
@@ -38,20 +39,14 @@ export interface Quote {
   viewed_at: string | null;
   decided_at: string | null;
   created_at: string;
-}
-
-/**
- * What `POST /quotes/:id/send` returns.
- *
- * NO TOKENS. The server composes the text and dispatches it now, so the accept
- * token is the customer's to receive once, in a text they already have —
- * handing a copy back to the sender is a credential with nothing to do. It used
- * to return them for "whoever composes the text", and nobody did: the quote
- * read "Waiting" and the customer got nothing.
- */
-export interface SentQuote extends Quote {
-  /** The outbound message that carried it. The receipt, and the thread's copy. */
-  message_id: string;
+  /** The text with it never arrived, and whether sending it again can help. */
+  failed_text?: { message_id: string; send_again: boolean } | null;
+  /** D223: when the customer was last texted a reminder. */
+  reminded_at?: string | null;
+  /** Who it is for. Only the list answers it. */
+  contact?: { name: string | null; phone_e164: string } | null;
+  /** The task an accepted quote became, and whether it has a day yet. */
+  task?: { id: string; booked: boolean } | null;
 }
 
 export function useQuotes(conversationId: string, enabled = true) {
@@ -95,6 +90,8 @@ export function useCreateQuote(conversationId: string) {
       amountCents: number;
       description: string;
       expiresAt: string;
+      /** The quote this one stands in for. */
+      replaces?: string;
     }) =>
       apiFetch<Quote>("/v1/quotes", {
         method: "POST",
@@ -110,6 +107,7 @@ export function useCreateQuote(conversationId: string) {
           // the business cannot take payment for.
           description: args.description,
           expires_at: args.expiresAt,
+          replaces_quote_id: args.replaces,
         },
       }),
     onSuccess: () => {
@@ -123,26 +121,61 @@ export function useCreateQuote(conversationId: string) {
   });
 }
 
-export function useSendQuote(conversationId: string) {
+/**
+ * D233: a quote from the customer's own page. The server picks the conversation,
+ * or starts one. A price that was saved but could not be texted comes back with
+ * the reason, since it waits in that conversation with its Send button.
+ */
+export function useQuoteCustomer(contactId: string) {
+  const companyId = useCompanyId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (args: { amountCents: number; description: string; sendNow: boolean }) => {
+      const quote = await apiFetch<Quote>("/v1/quotes", {
+        method: "POST",
+        companyId,
+        body: {
+          contact_id: contactId,
+          amount_cents: args.amountCents,
+          description: args.description,
+          expires_at: new Date(Date.now() + QUOTE_EXPIRY_DAYS * 24 * 60 * 60 * 1000).toISOString(),
+        },
+      });
+      if (!args.sendNow) return { quote, sendError: null };
+      try {
+        await apiFetch<Quote>(`/v1/quotes/${quote.id}/send`, { method: "POST", companyId });
+        return { quote, sendError: null };
+      } catch (error) {
+        return { quote, sendError: error };
+      }
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: keys.quotes.all(companyId) });
+      void queryClient.invalidateQueries({ queryKey: keys.conversations.lists(companyId) });
+    },
+  });
+}
+
+/** Puts the customer's text in the thread, and the quote where its new state belongs. */
+function useQuoteText(action: "send" | "remind") {
   const companyId = useCompanyId();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (quoteId: string) =>
-      apiFetch<SentQuote>(`/v1/quotes/${quoteId}/send`, {
-        method: "POST",
-        companyId,
-      }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: keys.quotes.forConversation(companyId, conversationId),
-      });
-      // Sending moves a draft into the outstanding queue, which is a different
-      // list on a different screen.
-      void queryClient.invalidateQueries({
-        queryKey: keys.quotes.outstanding(companyId),
-      });
+      apiFetch<Quote>(`/v1/quotes/${quoteId}/${action}`, { method: "POST", companyId }),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: keys.quotes.all(companyId) });
     },
   });
+}
+
+export function useSendQuote() {
+  return useQuoteText("send");
+}
+
+/** D223: text the customer again about a quote they have not answered. */
+export function useRemindAboutQuote() {
+  return useQuoteText("remind");
 }
 
 export function useChangeQuoteDraft(conversationId: string) {
@@ -161,7 +194,7 @@ export function useChangeQuoteDraft(conversationId: string) {
   });
 }
 
-export type QuoteDecisionAction = "withdraw" | "decline" | "undo-acceptance";
+export type QuoteDecisionAction = "accept" | "withdraw" | "decline" | "undo-acceptance";
 
 export function useQuoteDecision(conversationId: string) {
   const companyId = useCompanyId();
@@ -173,11 +206,16 @@ export function useQuoteDecision(conversationId: string) {
         companyId,
         body: reason === undefined ? undefined : { reason },
       }),
-    onSuccess: async () => {
+    onSuccess: async (_, { action }) => {
+      // A yes makes a task, and taking it back removes it.
+      const changed = action === "accept" || action === "undo-acceptance"
+        ? [...taskMetadataInvalidationKeys(companyId), ["source-tasks", companyId, conversationId]]
+        : [];
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: keys.quotes.forConversation(companyId, conversationId) }),
-        queryClient.invalidateQueries({ queryKey: keys.quotes.outstanding(companyId) }),
-      ]);
+        keys.quotes.forConversation(companyId, conversationId),
+        keys.quotes.outstanding(companyId),
+        ...changed,
+      ].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
     },
   });
 }

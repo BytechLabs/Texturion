@@ -10,6 +10,7 @@ import {
   assertEgressWithinAllowance,
   companyPlanRow,
 } from "../../attachments/egress";
+import { resolveNumberAccess } from "../../auth/number-access";
 import type { AppEnv } from "../../context";
 import type { getDb } from "../../db";
 import { encodeCursor } from "../../http/pagination";
@@ -68,6 +69,58 @@ function beforeCursor(row: { created_at: string; id: string }, cursor: Cursor): 
   return row.id < cursor.id;
 }
 
+/** Whose photos and files a page holds, by id. */
+interface GalleryOwners {
+  conversationIds: string[];
+  taskIds: string[];
+}
+
+/** How many of a customer's conversations and unlinked tasks the files list reads. */
+const CUSTOMER_FILES_CEILING = 200;
+
+/**
+ * Everything a customer has with the business. One who wrote in again after a
+ * closed conversation, or to another number, has more than one conversation, and
+ * a task made without a conversation keeps its photos on itself. Conversations on
+ * a number the caller can't see are left out.
+ */
+export async function customerFiles(
+  c: Context<AppEnv>,
+  db: ReturnType<typeof getDb>,
+  contactId: string,
+): Promise<GalleryOwners> {
+  const companyId = c.get("companyId");
+  const [access, conversations, tasks] = await Promise.all([
+    resolveNumberAccess(db, { companyId, userId: c.get("userId"), role: c.get("role") }),
+    db
+      .from("conversations")
+      .select("id,phone_number_id")
+      .eq("company_id", companyId)
+      .eq("contact_id", contactId)
+      .is("deleted_at", null)
+      .order("last_message_at", { ascending: false })
+      .limit(CUSTOMER_FILES_CEILING),
+    db
+      .from("tasks")
+      .select("id")
+      .eq("company_id", companyId)
+      .eq("contact_id", contactId)
+      .is("conversation_id", null)
+      .is("deleted_at", null)
+      .order("created_at", { ascending: false })
+      .limit(CUSTOMER_FILES_CEILING),
+  ]);
+  return {
+    conversationIds: unwrap<{ id: string; phone_number_id: string | null }[]>(
+      conversations,
+      "customer files conversations",
+    )
+      .filter((row) => access.levelFor(row.phone_number_id) !== "none")
+      .map((row) => row.id),
+    taskIds: unwrap<{ id: string }[]>(tasks, "customer files tasks").map((row) => row.id),
+  };
+}
+
 /**
  * Arm 1 (MMS): message_attachments JOINed through messages for the
  * conversation scope (message_attachments has no conversation_id column).
@@ -82,12 +135,14 @@ function beforeCursor(row: { created_at: string; id: string }, cursor: Cursor): 
 export async function galleryPage(
   c: Context<AppEnv>,
   db: ReturnType<typeof getDb>,
-  scope: { conversationIds: string[]; taskIds?: string[] },
+  { conversationIds, taskIds }: GalleryOwners,
 ) {
   const companyId = c.get("companyId");
   const limit = parseLimit(c, 25, 100);
   const cursor = parseCursor(c);
-  const { conversationIds, taskIds = [] } = scope;
+  if (conversationIds.length === 0 && taskIds.length === 0) {
+    return c.json({ data: [], next_cursor: null });
+  }
 
   // Over-fetch limit+1 per arm so the merged, sliced result is correct
   // regardless of how the page boundary falls across the two arms.
@@ -245,14 +300,16 @@ export async function galleryPage(
       contentType: row.content_type,
     })),
   );
-  const data = pageRows.map((row, index) => {
+  const data = pageRows.flatMap((row, index) => {
     const result = signed[index];
     if ("error" in result) {
-      throw new Error(
-        `gallery signed URL failed (${row.bucket}/${row.renderPath}): ${result.error}`,
-      );
+      const reason = `gallery signed URL failed (${row.bucket}/${row.renderPath}): ${result.error}`;
+      if (!result.isGone) throw new Error(reason);
+      // One lost file must not take every other photo with it.
+      console.error(reason);
+      return [];
     }
-    return {
+    return [{
       id: row.id,
       source: row.source,
       kind: attachmentKind(row.content_type),
@@ -268,7 +325,7 @@ export async function galleryPage(
       // will cost), so a client opening a lightbox needs this to know the
       // grid's URL is not the full-size bytes.
       variant: row.renderPath === row.objectPath ? "original" : "preview",
-    };
+    }];
   });
 
   return c.json({ data, next_cursor: nextCursor });

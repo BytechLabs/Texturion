@@ -19,7 +19,7 @@ import { useMe } from "@/lib/api/me";
 import { useCreateTask } from "@/lib/api/tasks";
 import type { BusinessHours } from "@/lib/api/types";
 import { useActiveCompany } from "@/lib/company/provider";
-import { browserTimezone, formatScheduleDay } from "@/lib/format/time";
+import { browserTimezone } from "@/lib/format/time";
 import { replaceSearch } from "@/lib/url/search-state";
 
 import { BookingForm } from "./booking-form";
@@ -27,7 +27,7 @@ import type { BookingStart } from "./booking-form";
 import { dayKey, mondayOf, todayInZone } from "./day-keys";
 import { FillWeekForm } from "./fill-week-form";
 import { MoveDayForm } from "./move-day-form";
-import { changeFor, usePlannerWeek, useSaveBookings, useSaveHours, useTimeOff, usualTimes, visitOf } from "./planner-data";
+import { bookedMessage, changeFor, usePlannerWeek, useSaveBookings, useSaveHours, useTimeOff, usualTimes, visitOf } from "./planner-data";
 import type { BookingChoice, PlannerBooking, PlannerPerson, PlannerWeek, TimeOff } from "./planner-data";
 import { DayList, ToBookLine, WeekGrid, WeekNav } from "./planner-views";
 import { NO_CONVERSATION } from "./task-format";
@@ -69,15 +69,6 @@ export function Planner() {
   const week = query.data;
 
   const goTo = (day: string) => replaceSearch(day === (start ?? today) ? "" : `?day=${day}`);
-  const nameOf = (id: string) => week?.people.find((person) => person.id === id)?.name ?? t("tasks.teammate");
-
-  function bookedMessage(people: string[], dates: string[]) {
-    const when = dates.length === 1 ? formatScheduleDay(dates[0], t.locale) : t("tasks.planDayCount", { count: dates.length });
-    if (people.length === 0) return t("tasks.planBookedNobody", { when });
-    return t("tasks.planBooked", {
-      who: new Intl.ListFormat(t.locale, { style: "long", type: "conjunction" }).format(people.map(nameOf)), when,
-    });
-  }
 
   async function book(choice: BookingChoice, days: PlannerWeek) {
     let { taskId } = choice;
@@ -89,7 +80,7 @@ export function Planner() {
         return;
       }
     }
-    save(changeFor(days, { ...choice, taskId }, form?.booking && visitOf(days, form.booking)), bookedMessage(choice.assigneeIds, choice.dates));
+    save(changeFor(days, { ...choice, taskId }, form?.booking && visitOf(days, form.booking)), bookedMessage(t, days, choice));
     setForm(null);
     goTo(choice.dates[0]);
   }
@@ -99,7 +90,7 @@ export function Planner() {
     const task = week.tasks.find((candidate) => candidate.id === taskId);
     const assigneeIds = personId ? [personId] : [];
     const times = usualTimes(week, task, assigneeIds[0], [day]);
-    save(changeFor(week, { taskId, assigneeIds, dates: [day], ...times }), bookedMessage(assigneeIds, [day]));
+    save(changeFor(week, { taskId, assigneeIds, dates: [day], ...times }), bookedMessage(t, week, { assigneeIds, dates: [day] }));
   }
 
   function move(bookingId: string, personId: string | null, day: string) {
@@ -107,7 +98,7 @@ export function Planner() {
     if (!week || !booking || (booking.assignee_id === personId && booking.date === day)) return;
     const assigneeIds = personId ? [personId] : [];
     const choice = { taskId: booking.task_id, assigneeIds, dates: [day], start: booking.start, end: booking.end };
-    save(changeFor(week, choice, [booking]), bookedMessage(assigneeIds, [day]));
+    save(changeFor(week, choice, [booking]), bookedMessage(t, week, choice));
   }
 
   function remove(bookings: PlannerBooking[], later: boolean) {

@@ -40,6 +40,7 @@ const DEFAULT_EXCEPTIONS: Record<string, string> = {
   "components/contacts/import-contacts-dialog.tsx": "import step: a file or this phone",
   "components/contacts/import-csv-steps.tsx": "import step: what each column is",
   "components/contacts/new-contact-dialog.tsx": "form: a new contact",
+  "components/contacts/quote-customer.tsx": "form: a price for this customer",
   "components/tasks/time-off-form.tsx": "picker: the days somebody is away",
   "components/onboarding/member-orientation.tsx":
     "welcome: a new teammate reads it, and nothing is being confirmed",
@@ -49,8 +50,11 @@ const DEFAULT_EXCEPTIONS: Record<string, string> = {
   "components/settings/change-plan-dialog.tsx":
     "plan change: proration notices and a prepaid-year acknowledgement",
   "components/settings/choose-number-dialog.tsx": "picker: a business number",
+  "components/settings/contact-fields-card.tsx": "form: a contact field",
   "components/settings/email-row.tsx": "form: a new email address",
   "components/settings/greeting-recorder.tsx": "form: a phone number to call",
+  "components/settings/invite-row.tsx": "an invite: its role, its numbers and sending it again",
+  "components/settings/invite-teammate.tsx": "form: who to invite, and what they can do",
   "components/settings/number-access-dialog.tsx": "form: who may use a number",
   "components/settings/number-hours-dialog.tsx": "form: a number's hours",
   "components/settings/number-identity-dialog.tsx": "form: a number's name",

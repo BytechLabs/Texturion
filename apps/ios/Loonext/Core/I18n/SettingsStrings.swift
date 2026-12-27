@@ -126,24 +126,16 @@ private let settingsStringsFrench: [String: String] = settingsStringsFolded([
 private let settingsClosedDatesEn: [String: String] = [
     "settings.closedDatesTitle": "Closed dates",
     "settings.widgetTitle": "Text us button for your website",
-    "settings.widgetBlurb": "Visitors type a message and their number, and it lands in your inbox like any other text.",
-    "settings.widgetShow": "Get the code",
-    "settings.widgetLoading": "Loading…",
     "settings.widgetStepCopy": "Copy the line below.",
     "settings.widgetStepPaste": "Paste it into your website, just before </body>.",
     "settings.widgetStepSave": "Save and reload your site. The button appears bottom right.",
     "settings.widgetCopy": "Copy",
     "settings.widgetCopied": "Copied.",
-    "settings.widgetLoadFailed": "Couldn't load your code. Try again.",
     "settings.widgetRotate": "Replace the key",
     "settings.widgetRotateWarning": "The button stops working on every site using the old code, immediately. You'll need to paste the new one everywhere you installed it.",
     "settings.widgetRotateConfirm": "Replace it",
-    "settings.widgetRotated": "Replaced. Paste the new code on your site.",
     "settings.widgetLineLabel": "Which number website messages land on",
-    "settings.widgetLineHelp": "Replies from your crew come from this number, so pick the number you watch.",
-    "settings.widgetLineDefault": "Your first number",
     "settings.widgetLineDefaultNamed": "Your first number ({number})",
-    "settings.widgetLineSaved": "Website messages will land on that number.",
     "settings.closedDatesIntro":
         "Holidays and days off. You're closed all day on these dates.",
     "settings.closedDatesEmpty": "No closed dates yet.",
@@ -162,24 +154,16 @@ private let settingsClosedDatesEn: [String: String] = [
 private let settingsClosedDatesFr: [String: String] = [
     "settings.closedDatesTitle": "Dates de fermeture",
     "settings.widgetTitle": "Bouton « Écrivez-nous » pour votre site Web",
-    "settings.widgetBlurb": "Les visiteurs écrivent un message et leur numéro, et il arrive dans votre boîte comme n'importe quel texto.",
-    "settings.widgetShow": "Obtenir le code à coller",
-    "settings.widgetLoading": "Chargement…",
     "settings.widgetStepCopy": "Copiez la ligne ci-dessous.",
     "settings.widgetStepPaste": "Collez-la dans votre site, juste avant </body>.",
     "settings.widgetStepSave": "Enregistrez et rechargez votre site. Le bouton apparaît en bas à droite.",
     "settings.widgetCopy": "Copier",
     "settings.widgetCopied": "Copié.",
-    "settings.widgetLoadFailed": "Impossible de charger votre code. Réessayez.",
     "settings.widgetRotate": "Remplacer la clé",
     "settings.widgetRotateWarning": "Le bouton cessera de fonctionner sur tous les sites utilisant l'ancien code, immédiatement. Vous devrez coller le nouveau partout où vous l'avez installé.",
     "settings.widgetRotateConfirm": "Remplacer",
-    "settings.widgetRotated": "Remplacée. Collez le nouveau code sur votre site.",
     "settings.widgetLineLabel": "Le numéro qui reçoit les messages du site web",
-    "settings.widgetLineHelp": "Les réponses de votre équipe partent de ce numéro : choisissez la ligne que vous surveillez.",
-    "settings.widgetLineDefault": "Votre premier numéro",
     "settings.widgetLineDefaultNamed": "Votre premier numéro ({number})",
-    "settings.widgetLineSaved": "Les messages du site web arriveront sur ce numéro.",
     "settings.closedDatesIntro":
         "Jours fériés et congés. Vous êtes fermé toute la journée à ces dates.",
     "settings.closedDatesEmpty": "Aucune date de fermeture pour l'instant.",
@@ -204,7 +188,6 @@ private let settingsClosedDatesFr: [String: String] = [
 /// word-for-word against the web and Android cards. Copying them into this
 /// catalogue would fork the thing that test exists to keep single.
 private let settingsContactFieldsEn: [String: String] = [
-    "settings.contactFieldsLoading": "Loading…",
     // #228 — the five sentences that used to live in packages/shared.
     "settings.contactFieldsHeading": "Your own contact fields",
     "settings.contactFieldsIntro":
@@ -214,23 +197,24 @@ private let settingsContactFieldsEn: [String: String] = [
         "Don't keep card numbers, government IDs or health information here.",
     "settings.contactFieldsCapReached": "That is all {count} fields. Remove one to add another.",
     "settings.contactFieldsDeleteWarning": "Removing a field hides it everywhere. What your crew typed into it stays on each customer until you edit them.",
-    "settings.contactFieldsNameLabel": "Field name",
-    "settings.contactFieldsNamePlaceholder": "Boiler model",
-    "settings.contactFieldsTypeLabel": "Type",
+    "settings.contactFieldLabelLabel": "Name",
+    "settings.contactFieldLabelPlaceholder": "Boiler model",
+    "settings.contactFieldKindLabel": "Kind of answer",
+    "settings.contactFieldKindText": "Text",
+    "settings.contactFieldKindNumber": "Number",
+    "settings.contactFieldKindDate": "Date",
+    "settings.contactFieldKindSelect": "Dropdown",
+    "settings.contactFieldKindCheckbox": "Yes / no",
     "settings.contactFieldsRemove": "Remove",
-    "settings.contactFieldsChoices": "The choices, one per line",
-    "settings.contactFieldsChoicesPlaceholder": "Combi\nSystem\nHeat only",
+    "settings.contactFieldRemoveTitle": "Remove “{name}”?",
+    "settings.contactFieldChoicesLabel": "Choices, one per line",
+    "settings.contactFieldChoicesPlaceholder": "Combi\nSystem\nHeat only",
     "settings.contactFieldsAdd": "Add a field",
-    "settings.contactFieldsSave": "Save fields",
-    "settings.contactFieldsDiscard": "Discard",
-    "settings.contactFieldsNeedName": "Give every field a name first.",
-    "settings.contactFieldsSavedEmpty":
-        "Saved. Your contacts are back to the standard fields.",
-    "settings.contactFieldsSaved": "Saved. These show on every customer.",
+    "settings.contactFieldsNeedName": "Give the field a name.",
+    "settings.contactFieldsNameTaken": "You already have a field with that name.",
 ]
 
 private let settingsContactFieldsFr: [String: String] = [
-    "settings.contactFieldsLoading": "Chargement…",
     "settings.contactFieldsHeading": "Vos propres champs de contact",
     "settings.contactFieldsIntro":
         "Des détails de plus à garder pour chaque client, comme un code de "
@@ -240,20 +224,21 @@ private let settingsContactFieldsFr: [String: String] = [
         + "renseignements médicaux.",
     "settings.contactFieldsCapReached": "Vous avez vos {count} champs. Retirez-en un pour en ajouter un autre.",
     "settings.contactFieldsDeleteWarning": "Retirer un champ le masque partout. Ce que votre équipe y a inscrit reste sur chaque client jusqu'à ce que vous les modifiiez.",
-    "settings.contactFieldsNameLabel": "Nom du champ",
-    "settings.contactFieldsNamePlaceholder": "Modèle de chaudière",
-    "settings.contactFieldsTypeLabel": "Type",
+    "settings.contactFieldLabelLabel": "Nom",
+    "settings.contactFieldLabelPlaceholder": "Modèle de chaudière",
+    "settings.contactFieldKindLabel": "Type de réponse",
+    "settings.contactFieldKindText": "Texte",
+    "settings.contactFieldKindNumber": "Nombre",
+    "settings.contactFieldKindDate": "Date",
+    "settings.contactFieldKindSelect": "Liste déroulante",
+    "settings.contactFieldKindCheckbox": "Oui / non",
     "settings.contactFieldsRemove": "Retirer",
-    "settings.contactFieldsChoices": "Les choix, un par ligne",
-    "settings.contactFieldsChoicesPlaceholder": "Mixte\nSystème\nChauffage seulement",
+    "settings.contactFieldRemoveTitle": "Retirer « {name} » ?",
+    "settings.contactFieldChoicesLabel": "Choix, un par ligne",
+    "settings.contactFieldChoicesPlaceholder": "Mixte\nSystème\nChauffage seulement",
     "settings.contactFieldsAdd": "Ajouter un champ",
-    "settings.contactFieldsSave": "Enregistrer les champs",
-    "settings.contactFieldsDiscard": "Abandonner",
-    "settings.contactFieldsNeedName": "Donnez d'abord un nom à chaque champ.",
-    "settings.contactFieldsSavedEmpty":
-        "Enregistré. Vos clients affichent de nouveau les champs standards.",
-    "settings.contactFieldsSaved":
-        "Enregistré. Ces champs apparaissent sur chaque client.",
+    "settings.contactFieldsNeedName": "Donnez un nom au champ.",
+    "settings.contactFieldsNameTaken": "Vous avez déjà un champ de ce nom.",
 ]
 
 // ---------------------------------------------------------------------------
@@ -269,9 +254,6 @@ private let settingsLeaveEn: [String: String] = [
         + "to invite you again.",
     "settings.leaveStay": "Stay",
     "settings.closeWorkspaceTitle": "Close this workspace",
-    "settings.closeWorkspaceDescription":
-        "Ends the account for everyone. You can reopen it for 30 days.",
-    "settings.closeWorkspaceAction": "Close this workspace",
     "settings.closeWorkspaceConfirmTitle": "Close {name}?",
     "settings.closeWorkspaceConfirmDescription":
         "Everyone is signed out. Texts, calls and billing stop today.",
@@ -298,10 +280,6 @@ private let settingsLeaveFr: [String: String] = [
         + "l'équipe. Pour revenir, quelqu'un devra vous réinviter.",
     "settings.leaveStay": "Rester",
     "settings.closeWorkspaceTitle": "Fermer cet espace de travail",
-    "settings.closeWorkspaceDescription":
-        "Met fin au compte pour toute l'équipe. Vous pouvez le rouvrir pendant "
-        + "30 jours.",
-    "settings.closeWorkspaceAction": "Fermer cet espace de travail",
     "settings.closeWorkspaceConfirmTitle": "Fermer {name} ?",
     "settings.closeWorkspaceConfirmDescription":
         "Tout le monde est déconnecté. Les textos, les appels et la facturation "
@@ -887,6 +865,7 @@ private let settingsBillingEn: [String: String] = [
         "Saved. We'll send this once to each customer who texts you.",
     "settings.offRampSaveFailed": "Couldn't save that. Try again.",
 
+
     "settings.cancelTitle": "Cancel",
     "settings.cancelWhyAsk": "Tell us why (optional)",
     "settings.cancelDetailLabel": "Anything else worth telling us?",
@@ -1023,6 +1002,7 @@ private let settingsBillingFr: [String: String] = [
     "settings.offRampSaved":
         "Enregistré. Nous l'enverrons une fois à chaque client qui vous écrit.",
     "settings.offRampSaveFailed": "Impossible d'enregistrer. Réessayez.",
+
 
     "settings.cancelTitle": "Résilier",
     "settings.cancelWhyAsk": "Dites-nous pourquoi (facultatif)",
@@ -1432,7 +1412,7 @@ private let settingsCoreEn: [String: String] = [
             + "your number.",
     "settingsMore.usedOfCap": "{used} of {cap}",
     "settingsMore.websiteLabel": "Website",
-    "settingsMore.workspaceName": "Company name",
+    "settingsMore.workspaceName": "Business name",
     "settingsMore.workspaceBusinessTitle": "Your business",
     "settingsMore.workspaceNameSaved": "Company name saved.",
 ]

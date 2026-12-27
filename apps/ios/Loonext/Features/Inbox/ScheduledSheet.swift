@@ -145,7 +145,7 @@ private struct ScheduledSheetRow: View {
                             .monospacedDigit()
                             .foregroundStyle(row.isHeld ? NoteAmber.ink : BrandColor.muted500)
                     }
-                    Text(row.body)
+                    Text([row.body, scheduledMediaLabel(row) ?? ""].filter { !$0.isEmpty }.joined(separator: ", "))
                         .font(.golos(12))
                         .foregroundStyle(BrandColor.muted500)
                         .lineLimit(1)

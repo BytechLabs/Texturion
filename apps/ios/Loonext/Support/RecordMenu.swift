@@ -14,10 +14,12 @@ import SwiftUI
 ///
 /// `exactTime` is the record's exact time with its zone (#720). A row that opens
 /// this menu on long-press cannot also pop the time's own popover from the same
-/// press, so the time is the menu's first line instead.
+/// press, so the time is the menu's first line instead. `details` is that line
+/// already written out, for a record that has more to say there than its time.
 struct RecordMenuContent: View {
     let actions: [RecordAction]
     var exactTime: String?
+    var details: String?
     let onSelect: @MainActor (_ actionId: String, _ subId: String?) -> Void
 
     @Environment(\.appLocale) private var appLocale
@@ -30,6 +32,9 @@ struct RecordMenuContent: View {
     }
 
     var body: some View {
+        if let details, !groups.isEmpty {
+            Section { Text(details) }
+        }
         if let exactTime, !exactTime.isEmpty, !groups.isEmpty {
             Section {
                 Label(
@@ -61,6 +66,21 @@ struct RecordMenuContent: View {
 
     @ViewBuilder
     private func row(_ action: RecordAction) -> some View {
+        if !action.inside.isEmpty {
+            Menu {
+                ForEach(action.inside) { inner in
+                    plainRow(inner)
+                }
+            } label: {
+                Label(title(action), systemImage: recordActionSymbol(action.id))
+            }
+        } else {
+            plainRow(action)
+        }
+    }
+
+    @ViewBuilder
+    private func plainRow(_ action: RecordAction) -> some View {
         if action.note {
             // Says something rather than doing something: not a control.
             Text(title(action))
@@ -106,22 +126,24 @@ func recordActionSymbol(_ id: String) -> String {
     case "mark-unread": return "envelope.badge"
     case "catch-up": return "circle.dotted"
     case "assign": return "person.badge.plus"
-    case "close": return "checkmark"
+    case "close": return "checkmark.circle"
     case "reopen": return "arrow.uturn.backward"
+    case "stop-waiting": return "bubble.left"
+    case "not-urgent": return "exclamationmark.triangle"
     case "pin": return "pin"
-    case "new-task", "make-task": return "checklist"
-    case "snooze": return "moon.zzz"
+    case "make-task": return "checklist"
+    case "open-task": return "arrow.up.right.square"
+    case "find": return "magnifyingglass"
+    case "later": return "alarm"
     case "unsnooze": return "alarm.slash"
-    case "follow-up": return "bell.and.waves.left.and.right"
     case "mute": return "bell.slash"
     case "unmute": return "bell"
     case "follow": return "bell.badge"
-    case "attachments": return "photo.on.rectangle"
     case "add-files": return "paperclip"
     case "spam": return "exclamationmark.octagon"
-    case "block": return "hand.raised"
+    case "block", "stop-block-delete": return "nosign"
     case "unblock", "opt-in": return "arrow.uturn.backward"
-    case "opt-out": return "nosign"
+    case "opt-out": return "bubble.left.and.exclamationmark.bubble.right"
     case "copy-text": return "doc.on.doc"
     case "select-text": return "text.cursor"
     case "copy-link", "link": return "link"
@@ -160,6 +182,7 @@ extension View {
     func recordContextMenu(
         _ actions: [RecordAction],
         exactTime: String? = nil,
+        details: String? = nil,
         onSelect: @escaping @MainActor (_ actionId: String, _ subId: String?) -> Void
     ) -> some View {
         if actions.visible.isEmpty {
@@ -167,7 +190,7 @@ extension View {
         } else {
             environment(\.recordMenuOwnsLongPress, true)
                 .contextMenu {
-                    RecordMenuContent(actions: actions, exactTime: exactTime, onSelect: onSelect)
+                    RecordMenuContent(actions: actions, exactTime: exactTime, details: details, onSelect: onSelect)
                 }
         }
     }

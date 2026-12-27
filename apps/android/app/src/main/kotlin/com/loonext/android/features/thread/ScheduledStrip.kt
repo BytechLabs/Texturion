@@ -1,7 +1,5 @@
 package com.loonext.android.features.thread
 
-import com.loonext.android.core.time.parseServerTime
-import com.loonext.android.ui.common.IconSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,14 +11,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -33,121 +27,121 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
-import com.loonext.android.core.time.TwoClocks
-import com.loonext.android.core.model.allows
 import com.loonext.android.core.model.DestinationClock
 import com.loonext.android.core.model.ScheduledMessage
+import com.loonext.android.core.model.allows
 import com.loonext.android.core.scheduled.ScheduledSend
-import com.loonext.android.features.compose.NoteAmber
+import com.loonext.android.core.time.TimestampFormat
+import com.loonext.android.core.time.TwoClocks
+import com.loonext.android.core.time.parseServerTime
 import com.loonext.android.features.compose.QuietHoursScheduleDialog
 import com.loonext.android.features.compose.ScheduleOutcome
-import com.loonext.android.features.compose.ScheduleQuietHoursConfirmation
 import com.loonext.android.features.compose.SendLaterPicker
+import com.loonext.android.features.compose.attachmentLabel
+import com.loonext.android.features.compose.clockOf
+import com.loonext.android.features.compose.mmsKindOf
 import com.loonext.android.features.compose.sendAtLabel
-import com.loonext.android.ui.common.ActionGroup
+import com.loonext.android.features.compose.sharedMmsKind
+import com.loonext.android.features.tasks.TaskWhen
+import com.loonext.android.features.tasks.formatWhen
+import com.loonext.android.features.tasks.warningInk
+import com.loonext.android.ui.common.ActionMenu
 import com.loonext.android.ui.common.ConfirmDialog
-import com.loonext.android.ui.common.RecordAction
-import com.loonext.android.ui.common.RecordMenu
+import com.loonext.android.ui.common.IconSize
+import com.loonext.android.ui.common.LineAction
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.rememberHaptics
 import java.time.Instant
 import java.time.ZoneId
+import java.time.ZonedDateTime
 import kotlinx.coroutines.launch
 
-private val scheduledActions = listOf(
-    RecordAction("edit", "thread.scheduledEditText", ActionGroup.STATE),
-    RecordAction("change_time", "thread.scheduledChangeTime", ActionGroup.STATE),
+/** What to change about a waiting text. [sendNow] goes by the server's clock. */
+data class ScheduledTextChange(
+    val body: String? = null,
+    val at: Instant? = null,
+    val sendNow: Boolean = false,
+    val quietHoursConfirmed: Boolean = false,
 )
 
+/** Below this many, all of them show. */
+private const val FOLDS_FROM = 3
+
 /**
- * #233 — what this thread is about to say, before it says it.
+ * #233: what this conversation is about to say, under what it has said. An outlined
+ * text on our side, with a clock and when it goes out, so it can't be taken for one
+ * that went. Pressing it changes or stops it.
  *
- * Design notes, and the principles behind them:
- *
- * - **It sits with the COMPOSER, not in the message history.** A scheduled
- *   message is not a message; it has no delivery status and may never become
- *   one. Putting it in the transcript would mean a reader has to check a badge
- *   before believing that anything above the fold was actually sent, which is
- *   the failure the separate table exists to prevent.
- * - A row opens to show the full text. The strip hides when the queue is empty.
- * - **Disclosure is the point.** A held message says WHY in the API's own
- *   words, in the amber this product already uses for "needs a human".
- *   `docs/DECISIONS.md` makes that binding: silent disappearance is the one
- *   unacceptable option, and a strip showing only a time would be silent about
- *   the only state that matters.
- * - Cancel takes effect immediately. The snackbar offers Undo.
- *
- * Mirrors apps/web/src/components/thread/scheduled-strip.tsx line for line.
+ * A held one says why in the words the server chose, in amber, with the way out under
+ * it (docs/DECISIONS.md: a text never disappears in silence).
  */
 @Composable
 fun ScheduledStrip(
     rows: List<ScheduledMessage>,
     clock: DestinationClock?,
-    onUpdate: suspend (String, String?, String?, Boolean) -> ScheduleOutcome,
+    onUpdate: suspend (String, ScheduledTextChange) -> ScheduleOutcome,
     onCancel: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // No skeleton and no empty state. This is a strip that is usually absent,
-    // and reserving space for it on every thread would be a permanent cost paid
-    // for a rare event.
     if (rows.isEmpty()) return
+    var all by remember { mutableStateOf(false) }
+    val next = rows.firstOrNull { it.status != "held" }
+    // One that is stuck is never folded away.
+    val shown = if (all || rows.size < FOLDS_FROM) rows else rows.filter { it === next || it.status == "held" }
 
     Column(
-        modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier.fillMaxWidth().padding(start = 16.dp + OTHER_SIDE, end = 16.dp, top = 4.dp),
+        horizontalAlignment = Alignment.End,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        rows.forEach { row ->
+        shown.forEach { row ->
             key(row.id) {
-                ScheduledRow(
-                    row,
-                    clock,
-                    onUpdate = { body, at, confirmed -> onUpdate(row.id, body, at, confirmed) },
-                    onCancel = { onCancel(row.id) },
-                )
+                ScheduledText(row, clock, onUpdate = { onUpdate(row.id, it) }, onCancel = { onCancel(row.id) })
+            }
+        }
+        if (shown.size < rows.size) {
+            SecondaryButton(onClick = { all = true }, compact = true) {
+                Text(t("quotes.showAll", "count" to rows.size.toString()))
             }
         }
     }
 }
 
 @Composable
-private fun ScheduledRow(
+private fun ScheduledText(
     row: ScheduledMessage,
     clock: DestinationClock?,
-    onUpdate: suspend (String?, String?, Boolean) -> ScheduleOutcome,
+    onUpdate: suspend (ScheduledTextChange) -> ScheduleOutcome,
     onCancel: () -> Unit,
 ) {
     val haptics = rememberHaptics()
     val scope = rememberCoroutineScope()
     val locale = LocalAppLocale.current
+    val scheme = MaterialTheme.colorScheme
     val held = row.status == "held"
     val canEdit = row.allowed_actions.allows("edit")
-    val accent = if (held) NoteAmber.ink() else MaterialTheme.colorScheme.onSurfaceVariant
+    val mediaLabel = scheduledMediaLabel(row)
     var menu by remember { mutableStateOf(false) }
-    var expanded by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf<String?>(null) }
     var pickingTime by remember { mutableStateOf(false) }
-    var quietTime by remember { mutableStateOf<ScheduleQuietHoursConfirmation?>(null) }
+    // What was asked for, and the hour it is there, until somebody confirms it.
+    var late by remember { mutableStateOf<Pair<ScheduledTextChange, Int?>?>(null) }
     var saving by remember { mutableStateOf(false) }
 
-    fun save(body: String? = null, at: Instant? = null, confirmed: Boolean = false) {
+    fun save(change: ScheduledTextChange) {
         if (saving) return
         saving = true
         scope.launch {
             try {
-                when (val outcome = onUpdate(body, at?.toString(), confirmed)) {
+                when (val outcome = onUpdate(change)) {
                     ScheduleOutcome.Scheduled -> draft = null
-                    is ScheduleOutcome.NeedsQuietHoursConfirm -> {
-                        quietTime = at?.let { ScheduleQuietHoursConfirmation(it, outcome.localHour) }
-                    }
+                    is ScheduleOutcome.NeedsQuietHoursConfirm -> late = change to outcome.localHour
                     ScheduleOutcome.Failed -> Unit
                 }
             } finally {
@@ -156,110 +150,74 @@ private fun ScheduledRow(
         }
     }
 
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .background(
-                if (held) NoteAmber.bg() else MaterialTheme.colorScheme.surfaceVariant,
-                RoundedCornerShape(10.dp),
-            )
-            .border(
-                1.dp,
-                if (held) NoteAmber.line() else MaterialTheme.colorScheme.outlineVariant,
-                RoundedCornerShape(10.dp),
-            )
-            .padding(start = 10.dp, top = 8.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Icon(
-            if (held) Icons.Outlined.WarningAmber else Icons.Outlined.Schedule,
-            contentDescription = null,
-            tint = accent,
-            modifier = Modifier
-                .padding(top = 1.dp)
-                .size(IconSize.Small),
-        )
-        Column(Modifier.weight(1f)) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .clickable(role = Role.Button) { expanded = !expanded },
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                Text(
-                    buildString {
-                        append(if (held) t("thread.scheduledWaiting") else sendAtOf(row, locale))
-                        append(". ")
-                        append(row.body)
-                    },
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = if (expanded) Int.MAX_VALUE else 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            // The reason, in the API's own words. Not paraphrased here: three
-            // clients paraphrasing one sentence is how one of them ends up
-            // saying nothing at all.
-            // #228: the key where this build has words for it, the stored
-            // English otherwise.
-            val reason = ScheduledSend.holdText(
-                row.held_reason_key, row.held_reason, locale,
-            )
-            if (held && !reason.isNullOrBlank()) {
-                Text(
-                    reason,
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                    color = NoteAmber.ink(),
-                )
-            } else if (!held) {
-                Text(
-                    ScheduledSend.clockProvenance(row.clock_source, locale),
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            if (held && canEdit) {
-                SecondaryButton(onClick = { pickingTime = true }, enabled = !saving, compact = true) {
-                    Text(t("thread.pickAnotherTime"))
-                }
-            }
-        }
+    val actions = buildList {
         if (canEdit) {
-            Box {
-                IconButton(onClick = { menu = true }, enabled = !saving) {
-                    Icon(Icons.Filled.MoreVert, contentDescription = t("thread.scheduledActions"))
-                }
-                RecordMenu(
-                    expanded = menu,
-                    actions = scheduledActions,
-                    onDismiss = { menu = false },
-                    onSelect = { action, _ ->
-                        when (action) {
-                            "edit" -> draft = row.body
-                            "change_time" -> pickingTime = true
-                            else -> Unit
-                        }
-                    },
-                )
-            }
+            add(LineAction(t("thread.sendNow")) { save(ScheduledTextChange(sendNow = true)) })
+            add(LineAction(t("thread.scheduledEditText")) { draft = row.body })
+            add(LineAction(t("thread.scheduledChangeTime")) { pickingTime = true })
         }
         // #722: no cancel where the server will not take it.
-        if (row.allowed_actions.allows("cancel")) IconButton(enabled = !saving, onClick = {
-            haptics.tap()
-            onCancel()
-        }) {
-            Icon(
-                Icons.Filled.Close,
-                contentDescription = t(
-                    "thread.cancelScheduledAria",
-                    "when" to sendAtSpokenOf(row, locale),
-                ),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(IconSize.Small),
+        if (row.allowed_actions.allows("cancel")) {
+            add(
+                LineAction(t("thread.scheduledDontSend"), destructive = true) {
+                    haptics.tap()
+                    onCancel()
+                },
             )
+        }
+    }
+
+    val opens = Modifier.clickable(enabled = !saving, onClickLabel = t("thread.more"), role = Role.Button) { menu = true }
+    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Box {
+            Column(
+                Modifier
+                    .clip(OUTBOUND_SHAPE)
+                    .background(scheme.surface)
+                    .border(1.dp, if (held) warningInk() else scheme.onSurfaceVariant, OUTBOUND_SHAPE)
+                    .then(if (actions.isEmpty()) Modifier else opens)
+                    .heightIn(min = 48.dp)
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                if (row.body.isNotBlank()) {
+                    Text(
+                        row.body,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = scheme.onSurface,
+                        maxLines = 4,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                mediaLabel?.let {
+                    Text(
+                        it,
+                        style = if (row.body.isBlank()) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodySmall,
+                        color = if (row.body.isBlank()) scheme.onSurface else scheme.onSurfaceVariant,
+                    )
+                }
+            }
+            ActionMenu(expanded = menu, onDismiss = { menu = false }, actions = actions)
+        }
+        Row(
+            Modifier.padding(horizontal = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            val ink = if (held) warningInk() else scheme.onSurfaceVariant
+            Icon(
+                if (held) Icons.Outlined.WarningAmber else Icons.Outlined.Schedule,
+                contentDescription = null,
+                tint = ink,
+                modifier = Modifier.padding(top = 1.dp).size(IconSize.Small),
+            )
+            Text(scheduledWords(row, locale), style = MaterialTheme.typography.bodySmall, color = ink)
+        }
+        if (held && canEdit) {
+            SecondaryButton(
+                onClick = { save(ScheduledTextChange(sendNow = true)) },
+                enabled = !saving,
+                compact = true,
+            ) { Text(t("thread.sendNow")) }
         }
     }
 
@@ -268,9 +226,9 @@ private fun ScheduledRow(
             title = t("thread.scheduledEditText"),
             body = "",
             confirmLabel = t("common.save"),
-            confirmEnabled = text.isNotBlank(),
+            confirmEnabled = text.isNotBlank() || mediaLabel != null,
             pending = saving,
-            onConfirm = { save(body = text) },
+            onConfirm = { save(ScheduledTextChange(body = text)) },
             onDismiss = { draft = null },
             extraContent = {
                 OutlinedTextField(
@@ -284,23 +242,43 @@ private fun ScheduledRow(
     if (pickingTime) {
         SendLaterPicker(clock, onConfirm = { at ->
             pickingTime = false
-            save(at = at)
+            save(ScheduledTextChange(at = at))
         }, onDismiss = { pickingTime = false })
     }
-    quietTime?.let { pending ->
+    late?.let { (change, hour) ->
         QuietHoursScheduleDialog(
-            localHour = pending.localHour,
+            localHour = hour,
+            now = change.sendNow,
             onConfirm = {
-                quietTime = null
-                save(at = pending.sendAt, confirmed = true)
+                late = null
+                save(change.copy(quietHoursConfirmed = true))
             },
             onDismiss = {
-                quietTime = null
-                pickingTime = true
+                late = null
+                pickingTime = !change.sendNow
             },
         )
     }
 }
+
+/** When it goes out, or why it hasn't. */
+@Composable
+private fun scheduledWords(row: ScheduledMessage, locale: String): String {
+    if (row.status == "held") {
+        // #228: the key where this build has words for it, the stored English otherwise.
+        return ScheduledSend.holdText(row.held_reason_key, row.held_reason, locale)?.takeIf { it.isNotBlank() }
+            ?: t("thread.scheduledWaiting")
+    }
+    val at = parseServerTime(row.send_at) ?: return t("thread.scheduledWaiting")
+    if (!at.isAfter(Instant.now())) return t("thread.scheduledGoingOut")
+    return t("thread.scheduledGoesOut", "when" to sendAtOf(row, locale, inSentence = true))
+}
+
+/** "2 photos", or null when the text is only words. */
+internal fun scheduledMediaLabel(row: ScheduledMessage): String? =
+    row.media.takeIf { it.isNotEmpty() }?.let { files ->
+        attachmentLabel(sharedMmsKind(files.map { mmsKindOf(it.content_type) }), files.size)
+    }
 
 /**
  * "Tue, 8:00 AM" in the DESTINATION's zone — and this device's, when they differ.
@@ -320,17 +298,22 @@ private fun ScheduledRow(
  * the label stays quiet — rather than inventing a third clock and announcing a
  * difference about nothing.
  */
-internal fun sendAtOf(row: ScheduledMessage, locale: String): String = sendAtParts(row, locale).first
-
-/** The same, spelled out, for TalkBack. */
-internal fun sendAtSpokenOf(row: ScheduledMessage, locale: String): String = sendAtParts(row, locale).second
-
-private fun sendAtParts(row: ScheduledMessage, locale: String): Pair<String, String> {
-    val at = parseServerTime(row.send_at)
-        ?: return "Scheduled" to "Scheduled"
+internal fun sendAtOf(row: ScheduledMessage, locale: String, inSentence: Boolean = false): String {
+    val at = parseServerTime(row.send_at) ?: return "Scheduled"
     val here = ZoneId.systemDefault()
     val zone = runCatching { ZoneId.of(row.clock_timezone) }.getOrElse { here }
-    val there = sendAtLabel(at, zone)
-    val mine = sendAtLabel(at, here)
-    return TwoClocks.bothClocks(there, mine, locale) to TwoClocks.bothClocksSpoken(there, mine, locale)
+    fun said(on: ZonedDateTime) =
+        if (inSentence) formatWhen(TaskWhen(on.toLocalDate(), on, booked = false), ZonedDateTime.now(on.zone), locale)
+        else sendAtLabel(at, on.zone)
+    val theirs = at.atZone(zone)
+    val ours = at.atZone(here)
+    val there = said(theirs)
+    if (TwoClocks.sameClock(there, said(ours))) return there
+    // The day is said once when it is the same day for both.
+    val mine = when {
+        theirs.toLocalDate() != ours.toLocalDate() -> said(ours)
+        inSentence -> TimestampFormat.shortClock(ours, locale)
+        else -> clockOf(at, here)
+    }
+    return TwoClocks.bothClocks(there, mine, locale)
 }

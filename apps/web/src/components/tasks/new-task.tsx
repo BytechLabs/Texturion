@@ -145,7 +145,7 @@ function NewTaskForm({ context, onDone }: { context: NewTaskContext; onDone: () 
   );
   const [findingThread, setFindingThread] = useState(false);
   const create = useCreateTask(customer?.conversationId ?? NO_CONVERSATION);
-  const addLabel = useAddTaskLabel(customer?.conversationId ?? NO_CONVERSATION);
+  const addLabel = useAddTaskLabel();
 
   const [title, setTitle] = useState(context.title ?? "");
   // #689: a date, a person or a tag in the title fills in its field. Words a customer wrote are left alone.

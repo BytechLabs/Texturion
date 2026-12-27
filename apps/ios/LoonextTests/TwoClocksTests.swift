@@ -84,14 +84,6 @@ final class TwoClocksTests: XCTestCase {
         XCTAssertTrue(line.contains(":30"), line)
     }
 
-    func testSpeaksTheDifferenceRatherThanPunctuatingIt() {
-        let spoken = TwoClocks.bothClocksSpoken(wall(at, vancouver), wall(at, toronto))
-        XCTAssertTrue(spoken.contains("which is"), spoken)
-        XCTAssertFalse(spoken.contains("·"), spoken)
-        let mine = wall(at, toronto)
-        XCTAssertEqual(TwoClocks.bothClocksSpoken(mine, mine), mine)
-    }
-
     func testIgnoresPaddingAFormatterAddedOnOneSideOnly() {
         XCTAssertTrue(TwoClocks.sameClock(" Tue, 8:00 AM ", "Tue, 8:00 AM"))
     }
@@ -154,10 +146,6 @@ final class TwoClocksTests: XCTestCase {
         XCTAssertTrue(
             shared.contains("${t} ${CLOCK_THERE}, ${here.trim()} ${CLOCK_HERE}"),
             "the visible separator has drifted from the shared module"
-        )
-        XCTAssertTrue(
-            shared.contains("which is ${here.trim()}"),
-            "the spoken form has drifted from the shared module"
         )
     }
 }

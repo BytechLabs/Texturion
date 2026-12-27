@@ -252,6 +252,7 @@ enum ApiErrorStrings {
             "apiRefusals.personHasEveryNumber": "Owners and admins can use every number.",
             "apiRefusals.numberGone": "This number is no longer in your workspace.",
             "apiRefusals.personLeft": "This person is no longer on the team.",
+            "apiRefusals.teamLinkNeedsName": "Say who the link is for.",
             "apiRefusals.teamAdminInviteNeedsEmail":
                 "An admin can only be invited by email.",
             "apiRefusals.teamInvitePlanChanged":
@@ -320,6 +321,7 @@ enum ApiErrorStrings {
             "apiRefusals.paymentReminderUnavailable": "The customer doesn't need a reminder about this right now.",
             "apiRefusals.paymentReminderFailed": "The reminder failed. Retry it in the conversation.",
             "apiRefusals.quoteDraftLocked": "This quote draft can no longer be changed.",
+            "apiRefusals.quoteAcceptUnavailable": "This quote can no longer be accepted.",
             "apiRefusals.quoteDeclineUnavailable": "This quote can no longer be declined.",
             "apiRefusals.quoteUndoUnavailable": "This quote can no longer be reopened.",
             "apiRefusals.quoteWithdrawalUnavailable": "This quote can no longer be withdrawn.",
@@ -683,6 +685,7 @@ enum ApiErrorStrings {
             "apiRefusals.personHasEveryNumber": "Les propriétaires et les administrateurs peuvent utiliser tous les numéros.",
             "apiRefusals.numberGone": "Ce numéro ne fait plus partie de votre espace de travail.",
             "apiRefusals.personLeft": "Cette personne ne fait plus partie de l’équipe.",
+            "apiRefusals.teamLinkNeedsName": "Indiquez pour qui est le lien.",
             "apiRefusals.teamAdminInviteNeedsEmail":
                 "Un administrateur ne peut être invité que par courriel.",
             "apiRefusals.teamInvitePlanChanged":
@@ -751,6 +754,7 @@ enum ApiErrorStrings {
             "apiRefusals.paymentReminderUnavailable": "Le client n'a pas besoin d'un rappel à ce sujet en ce moment.",
             "apiRefusals.paymentReminderFailed": "Le rappel a échoué. Réessayez dans la conversation.",
             "apiRefusals.quoteDraftLocked": "Ce brouillon de devis ne peut plus être modifié.",
+            "apiRefusals.quoteAcceptUnavailable": "Ce devis ne peut plus être accepté.",
             "apiRefusals.quoteDeclineUnavailable": "Ce devis ne peut plus être refusé.",
             "apiRefusals.quoteUndoUnavailable": "Ce devis ne peut plus être rouvert.",
             "apiRefusals.quoteWithdrawalUnavailable": "Ce devis ne peut plus être retiré.",

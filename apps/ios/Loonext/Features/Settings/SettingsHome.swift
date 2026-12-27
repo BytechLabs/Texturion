@@ -151,7 +151,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         // A card is what somebody pays US with; a dollar sign is money coming
         // IN. The neighbouring rows have to be told apart at a glance, which is
         // the whole reason they are neighbours.
-        case .payments: "dollarsign.circle"
+        case .payments: "banknote"
         case .notifications: "bell"
         case .account: "person.crop.circle"
         case .devices: "laptopcomputer.and.iphone"
@@ -362,10 +362,6 @@ struct SettingsHome: View {
                         )
                     } else {
                         identityCard(company)
-                        // Directly under the identity card and tight against it, because it
-                        // belongs to "you are signed in as this person" — which is the
-                        // thought somebody is having when they hand the phone on.
-                        handOverRow
                         workspacePicker
                         // #515: a handover addressed to the reader, above the section
                         // list they may not be able to use. The index is the one
@@ -412,49 +408,41 @@ struct SettingsHome: View {
         .toolbar(.hidden, for: .navigationBar)
     }
 
-    /// #330 — the handover, on the screen every role lands on.
-    ///
-    /// ## Evaluation
-    ///
-    /// D12's customer is a crew texting from personal handsets, and a spare phone
-    /// lives in the truck. Handing it to whoever is covering the evening meant
-    /// Settings, Profile, a scroll and "Sign out on this device" — four steps against
-    /// a fast path of just passing the phone over still signed in, which attributes
-    /// every reply to the wrong person and gives them permissions that are not theirs.
-    ///
-    /// ## What binds it
-    ///
-    /// *Prioritize Intent* — the label is the sentence already in somebody's head.
-    /// "Sign out on this device" describes the mechanism; this describes the act.
-    ///
-    /// *Relationship Strength* — directly under the identity card and tight against
-    /// it, because it belongs to "you are signed in as this person".
-    ///
-    /// *Zen of Clarity* — one quiet row, not a card. Findable in a second, and not
-    /// competing with the workspace settings that fill this screen.
-    ///
-    /// *Ethical Friction, and only as much as it earns* — one confirmation, because a
-    /// mis-tap on a job site costs a full sign-in. It says what leaves the phone, and
-    /// counts anything that would be discarded with it.
+    /// Who is signed in, the number customers text, and passing the phone to somebody else.
+    private func identityCard(_ company: CompanyView) -> some View {
+        let name = me.display_name.isBlank ? company.name : me.display_name
+        let role = roleLine(company)
+        return PaperCard {
+            VStack(spacing: 0) {
+                ItemRow(title: name, detail: TimedText(visible: role, spoken: role)) {
+                    InitialsAvatar(name: name, size: identityIconWidth)
+                } sign: {
+                    EmptyView()
+                }
+                .padding(.horizontal, 15)
+                if let number = activeNumber(company) {
+                    RowDivider()
+                    CopyNumberRow(number: number)
+                }
+                RowDivider()
+                handOverRow
+            }
+        }
+    }
+
+    /// #330: signing out, named for what somebody is about to do. It asks once, because a press by
+    /// mistake costs a full sign-in, and says what would be lost with it.
     private var handOverRow: some View {
         Button {
-            // Read when the sheet opens rather than on every redraw of the hub: this
-            // touches disk, and the number is only shown inside the confirmation.
             unsentAtHandover = Outbox().all().count
             askingToHandOver = true
         } label: {
-            HStack(spacing: 9) {
-                Image(systemName: "rectangle.portrait.and.arrow.right")
-                    .font(.scaled(IconSize.standard))
-                    .foregroundStyle(BrandColor.muted600)
-                Text(HandOverPhone.localizedAction(locale: appLocale))
-                    .font(.golos(13))
-                    .foregroundStyle(BrandColor.muted600)
-                Spacer(minLength: 0)
+            ItemRow(title: HandOverPhone.localizedAction(locale: appLocale)) {
+                IdentityIcon(name: "rectangle.portrait.and.arrow.right")
+            } sign: {
+                EmptyView()
             }
-            .padding(.horizontal, 6)
-            .padding(.vertical, 9)
-            .contentShape(Rectangle())
+            .padding(.horizontal, 15)
         }
         .buttonStyle(.plain)
         .confirmDialog(
@@ -470,61 +458,6 @@ struct SettingsHome: View {
         ) {
             onSignOut()
         }
-    }
-
-    /// Spec-28 ink identity card: who you are, your role, and the workspace
-    /// number one tap from the clipboard.
-    private func identityCard(_ company: CompanyView) -> some View {
-        let summary = HStack(spacing: 13) {
-            InitialsAvatar(
-                name: me.display_name.isBlank ? company.name : me.display_name,
-                size: 46,
-                glyph: 13,
-                typeface: .golos,
-                tint: BrandColor.paper.opacity(0.14),
-                content: BrandColor.paper
-            )
-            VStack(alignment: .leading, spacing: 2) {
-                Text(me.display_name.isBlank ? company.name : me.display_name)
-                    .font(.golos(15, weight: .semibold))
-                    .foregroundStyle(BrandColor.paper)
-                    .lineLimit(1)
-                Text(roleLine(company))
-                    .font(.golos(11.5))
-                    .foregroundStyle(BrandColor.paper.opacity(0.55))
-                    .lineLimit(2)
-            }
-        }
-        return Group {
-            if let number = activeNumber(company) {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 8) {
-                        summary.fixedSize(horizontal: true, vertical: false)
-                        Spacer(minLength: 0)
-                        identityNumber(number).fixedSize()
-                    }
-                    VStack(alignment: .leading, spacing: 8) {
-                        summary
-                        identityNumber(number)
-                    }
-                }
-            } else {
-                summary
-            }
-        }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(BrandColor.ink, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-    }
-
-    private func identityNumber(_ number: String) -> some View {
-        CopyablePhoneNumber(number: number)
-            .font(.golos(11, weight: .semibold))
-            .monospacedDigit()
-            .foregroundStyle(BrandColor.paper)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 7)
-            .background(BrandColor.paper.opacity(0.1), in: Capsule())
     }
 
     private func roleLine(_ company: CompanyView) -> String {
@@ -753,6 +686,50 @@ private struct SettingsSectionRow: View {
             }
         }
         .padding(.horizontal, 15)
+    }
+}
+
+/// The avatar's width, which the icons under it share so the words line up.
+private let identityIconWidth: CGFloat = 40
+
+private struct IdentityIcon: View {
+    let name: String
+
+    var body: some View {
+        Image(systemName: name)
+            .font(.scaled(IconSize.standard))
+            .foregroundStyle(BrandColor.muted900)
+            .frame(width: identityIconWidth)
+            .accessibilityHidden(true)
+    }
+}
+
+private struct CopyNumberRow: View {
+    let number: String
+
+    @State private var isCopied = false
+
+    @Environment(\.appLocale) private var appLocale
+
+    var body: some View {
+        Button {
+            copyPhoneNumber(number, locale: appLocale)
+            isCopied = true
+        } label: {
+            ItemRow(title: formatPhone(number)) {
+                IdentityIcon(name: isCopied ? "checkmark" : "doc.on.doc")
+            } sign: {
+                EmptyView()
+            }
+            .padding(.horizontal, 15)
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(AppStrings.translate(appLocale, "contactsTasks.copyNumber"))
+        .task(id: isCopied) {
+            guard isCopied else { return }
+            try? await Task.sleep(for: .seconds(1.8))
+            isCopied = false
+        }
     }
 }
 

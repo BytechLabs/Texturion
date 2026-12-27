@@ -29,10 +29,7 @@ export function useContactLanguageLabel(locale: string | null | undefined): stri
   const t = useT();
   const company = useCompany();
   if (isLocale(locale)) return LOCALE_LABELS[locale];
-  return workspaceDefaultLabel(
-    isLocale(company.data?.locale) ? company.data.locale : null,
-    t,
-  );
+  return isLocale(company.data?.locale) ? LOCALE_LABELS[company.data.locale] : workspaceDefaultLabel(null, t);
 }
 
 /**

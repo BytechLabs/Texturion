@@ -38,7 +38,7 @@ export const inboxEn = {
 
   // --- Empty states (empty-states.tsx) --------------------------------------
   emptyEveryoneAnswered: "Everyone has been answered.",
-  emptyNothingSnoozed: "Nothing snoozed.",
+  emptyNothingSnoozed: "No reminders set.",
   emptyNothingWaiting: "Nothing waiting on you.",
   activationCheckoutOwner:
     "One step left: finish checkout to get your business number and start texting.",
@@ -67,10 +67,10 @@ export const inboxEn = {
   rowAriaUrgent: ", urgent",
   rowAriaUnread: ", unread",
   rowAriaPinned: ", pinned",
+  rowAriaBlocked: ", blocked",
   rowAriaInternalNote: ", internal note",
   rowAriaAssignedTo: ", assigned to {name}",
   rowAriaSpam: ", spam",
-  rowAriaSnoozed: ", snoozed, {until}",
   rowAriaMuted: ", muted",
   rowAriaTags: ", tagged {tags}",
   rowMutedAria: "Muted",
@@ -82,7 +82,7 @@ export const inboxEn = {
   shortcutMoveUp: "Previous conversation",
   shortcutOpen: "Open the conversation",
   shortcutClose: "Close the conversation",
-  shortcutSnooze: "Snooze",
+  shortcutSnooze: "Remind me later",
   shortcutAssign: "Assign",
   shortcutTag: "Add a tag",
   shortcutReply: "Reply",
@@ -91,7 +91,6 @@ export const inboxEn = {
   shortcutFocusNotifications: "Focus the notifications and Undo actions",
   shortcutHelp: "Show this list",
   shortcutEnter: "Enter",
-  shortcutPickSnooze: "Snooze until",
   shortcutPickAssign: "Assign to",
   shortcutPickTag: "Add a tag",
   shortcutUnassigned: "Unassigned",
@@ -99,6 +98,7 @@ export const inboxEn = {
   shortcutFailed: "Couldn't do that.",
   rowAriaWithAttachment: ", with {label}",
   rowPreviewYou: "You: ",
+  rowScheduledFor: "Scheduled: {when}",
   rowNotDelivered: "Not delivered",
   rowPinnedAria: "Pinned",
   rowNoteAria: "Note",
@@ -107,23 +107,22 @@ export const inboxEn = {
 
   // --- The status pill (status-pill.tsx) ------------------------------------
   /*
-   * Shorter than the filter chips above on purpose: a pill sits inside a row
-   * that already says who and when, so `statusWaitingOnThem`'s extra words
-   * would push the name out (phone-header-is-full).
+   * "Waiting" alone, under a customer's name, reads as the customer waiting for
+   * us. So it says who waits for whom, as the filter above does.
    */
   pillNew: "New",
   pillOpen: "Open",
-  pillWaiting: "Waiting",
+  pillWaiting: "Waiting on them",
   pillClosed: "Closed",
   /*
-   * The same four INSIDE a sentence — "Sam marked this waiting" (the thread's
+   * The same four INSIDE a sentence — "Sam marked this waiting on them" (the thread's
    * system lines). A lowercased pill label is the version that breaks: French
    * capitalises differently and a `.toLowerCase()` over translated copy is a
    * rule about English hiding in a helper.
    */
   pillNewInSentence: "new",
   pillOpenInSentence: "open",
-  pillWaitingInSentence: "waiting",
+  pillWaitingInSentence: "waiting on them",
   pillClosedInSentence: "closed",
 
   // --- The virtualized list (conversation-list.tsx) -------------------------
@@ -170,7 +169,7 @@ export const inboxEn = {
   chipTag: "Tag",
   chipUnread: "Unread",
   chipSpam: "Spam",
-  chipSnoozed: "Snoozed",
+  chipSnoozed: "Reminders",
   chipUnanswered: "Unanswered",
   clearAll: "Clear all",
   removeFilterAria: "Remove {label} filter",
@@ -251,13 +250,14 @@ export const inboxEn = {
     "Add a short message. The first text in a new conversation can't be just " +
     "an attachment.",
   composeLocalTimeQuiet:
-    "It's {time} for this customer. We'll ask before sending this late.",
+    "It's {time} for this customer. We'll ask before sending.",
   composeLocalTime: "It's {time} for them.",
   composeQuietTitle: "It's {time} for this customer.",
   composeQuietTitleUnknown: "It's late where this customer is.",
   composeQuietBody: "Send anyway?",
   composeQuietWait: "Wait",
   composeSend: "Send",
+  composeSendLater: "Send later",
   composeSending: "Sending…",
   composeFileReadFailed: "Couldn't read that file. Try attaching it again.",
   composeSendFailed: "That didn't send. Check your connection and try again.",
@@ -311,71 +311,47 @@ export const inboxEn = {
 
   // --- The crew queue (for-you-view.tsx) ------------------------------------
   forYouTitle: "For you",
-  forYouQueuePhoneLine: "Focus queue phone number",
   forYouAllNumbers: "All phone numbers",
   forYouLineEmpty: "No work on this phone number.",
-  forYouLineWorkOne: "1 thing needs you on this number.",
-  forYouLineWorkMany: "{count} things need you on this number.",
-  forYouWorkOne: "{count} thing needs you",
-  forYouWorkMany: "{count} things need you",
-  forYouAllCaughtUp: "You're all caught up.",
+  forYouAllCaughtUp: "No texts or tasks waiting for you",
   forYouSearchAria: "Search",
-  forYouWhyOverdueTask: "Overdue task",
   forYouWhyOverdueSince: "Overdue since {when}",
-  forYouWhyFollowUpNote: "{note}, asked {when}",
   forYouWhyNoReply: "No reply since {when}",
   forYouTeammateVisit: "{name} is booked {when}",
   forYouCompleteTaskAria: "Complete task: {title}",
-  forYouOpenConversationAria: "Open conversation",
   forYouTaskCompleteFailed: "Couldn't complete the task.",
   forYouTaskCompleted: "Task completed",
   forYouUndoFailed: "Couldn't undo.",
   forYouNewLead: "New lead",
   forYouRecentCalls: "Recent calls",
   forYouViewAllCalls: "View all calls",
-  forYouOverflowShowing: "Showing {shown} of ",
-  forYouOverflowLabel: ", {label}",
-  forYouOverflowUnassignedConversations:
-    "unassigned conversations in the inbox",
-  forYouOverflowAllTasks: "all tasks",
-  forYouOverflowRestInInbox: "see the rest in your inbox",
-  forYouOverflowOpenTasks: "see all your open tasks",
-  forYouSectionUnassigned: "Unassigned",
-  forYouSectionWaiting: "Waiting on you",
-  forYouSectionTasks: "My tasks",
-  forYouSectionUnread: "Unread",
-  forYouSectionChaseThese: "Chase these",
-  forYouTextAlerts: "Text alerts",
-  forYouOptOutHint: "Review opt-out request",
-  forYouTextFailed: "Didn't go through",
+  forYouSectionUnassigned: "Unassigned tasks",
+  forYouSectionTasks: "My other tasks",
+  forYouLate: "{count} overdue",
+  forYouMoreInInbox: "{count} more in your inbox",
+  forYouPageOptions: "Page options",
+  forYouShowAllNumbers: "Showing {number}. Show all phone numbers",
+  forYouOptOutHint: "May want to stop getting texts",
+  forYouTextFailed: "Text not delivered",
+  forYouFinishReminder: "Clear the reminder about {name}",
+  forYouReminderDone: "Reminder cleared",
+  forYouReminderFailed: "Couldn't clear the reminder.",
   forYouSectionSpamReview: "Marked spam, still texting",
   /** #736: arranging the page. */
-  forYouEditLayout: "Edit layout",
-  forYouDoneEditing: "Done",
-  forYouEditingHint: "Drag a panel, change its width, or take it off. Changes save as you go.",
-  forYouAddPanel: "Add a panel",
-  forYouAddPanelNone: "Every panel is on your page.",
+  forYouEditLayout: "Arrange this page",
+  forYouHowItShows: "How {panel} shows",
+  forYouMovePanel: "Move {panel}",
+  forYouMoveUp: "Move up",
+  forYouMoveDown: "Move down",
+  forYouSizeLine: "One line",
+  forYouSizeThird: "Open",
+  forYouSizeTwoThirds: "Open, wide",
+  forYouSizeHidden: "Hidden",
+  forYouPanelShows: "{panel}, now {size}",
   forYouResetLayout: "Reset to default",
-  forYouDragPanel: "Drag {panel}",
-  forYouMoveEarlier: "Move {panel} earlier",
-  forYouMoveLater: "Move {panel} later",
-  forYouResizePanel: "Change the width of {panel}, now {size}",
-  forYouRemovePanel: "Take {panel} off your page",
-  forYouSizeThird: "a third",
-  forYouSizeTwoThirds: "two thirds",
-  forYouSizeFull: "full width",
+  forYouEmptyPart: "A part with nothing in it isn't on the page.",
   forYouPanelMoved: "{panel} moved to position {position} of {count}",
-  forYouPanelResized: "{panel} is now {size}",
   forYouPanelRemoved: "{panel} taken off your page",
-  forYouPanelAdded: "{panel} added to your page",
-  forYouPanelEmpty: "Nothing here right now",
-  forYouHiddenQueue: "{panel}: {count} waiting, not on your page",
-  forYouShowPanel: "Put it back",
-  forYouPanelNoteFollowUps: "Quotes and conversations you asked to be reminded about.",
-  forYouPanelNoteUnassigned: "New conversations and tasks nobody has claimed.",
-  forYouPanelNoteWaiting: "Your conversations where the customer spoke last.",
-  forYouPanelNoteTasks: "Open tasks assigned to you.",
-  forYouPanelNoteQuotes: "Quotes sent and not yet answered.",
   forYouSpamWhyTexted: "You texted them before this was marked",
   forYouSpamWhySustained: "Still texting {when}, over several days",
   forYouSpamWhyCount: "{count} messages since it was marked",
@@ -386,45 +362,27 @@ export const inboxEn = {
   forYouLeftAsSpam: "Left as spam.",
   forYouSaveFailed: "Couldn't save that.",
   forYouNewLeadsHere: "New leads will show up here.",
-  forYouOpenInbox: "Open the inbox",
   forYouLoadFailed:
     "We couldn't load your queue. Check your connection and try again.",
 
   // --- Where the customers came from (lead-sources-card.tsx) ----------------
   leadSourcesTitle: "Where your customers come from",
-  leadSourcesBreakdown: "New customers: {new}. Returning customers: {returning}. Your outreach: {outreach}.",
-  leadSourcesLeading:
-    "Most of the work you can account for came from {name}, {count} of {total}.",
   leadSourcesMore: "{count} more",
   leadSourcesNoneSetUp:
     "Add the places you advertise to see how many customers each one brings.",
   leadSourcesSetOneUp: "Set one up",
   /** #232: the widget on the workspace's own site, ranked with the rest. */
   leadSourcesWebsite: "Your website",
-  /** The same channel INSIDE the headline sentence, where a capital reads wrong. */
-  leadSourcesWebsiteInline: "your website",
   leadSourcesUnknown: "Don't know",
-  leadSourcesFooterOne: "Last 30 days, {count} conversation",
-  leadSourcesFooterMany: "Last 30 days, {count} conversations",
+  leadSourcesCover: "Say where each number is advertised",
 
   // --- The quote pipeline (pipeline-card.tsx) -------------------------------
-  pipelineTitle: "Quotes",
+  pipelineTitle: "Quotes won",
   pipelineWindow: "last 30 days",
-  pipelineTooEarlyOne: "{count} quote sent. Too early to call a win rate.",
-  pipelineTooEarlyMany: "{count} quotes sent. Too early to call a win rate.",
-  /* #228 — the insight the report card leads with. ONE open quote and MANY
-     are separate keys: French agrees the noun, the article and the verb
-     with the count, so "quote is"/"quotes are" cannot be substituted. */
+  pipelineWonOf: "{won} of {quoted} in 30 days",
   pipelineWinRate: "You win {rate}% of the quotes that get an answer.",
-  pipelineWinRateOneOpen: "You win {rate}% of the quotes that get an answer. 1 quote is still waiting on one.",
-  pipelineWinRateManyOpen: "You win {rate}% of the quotes that get an answer. {open} quotes are still waiting on one.",
-
-  pipelineDeltaPoints: "{delta} pts",
-  pipelineQuoted: "Quoted",
-  pipelineWon: "Won",
-  pipelineStillOut: "Still out",
-  pipelineShareAria: "Of {quoted} quoted, {won} won and {open} still out",
-  pipelineChase: "Waiting for follow-up ({count})",
+  pipelineBefore: "It was {rate}% the 30 days before.",
+  pipelineChase: "Waiting for follow-up",
   pipelineOpenConversation: "Open conversation",
 
   // --- Response time (response-time-card.tsx) -------------------------------
@@ -437,7 +395,6 @@ export const inboxEn = {
   responseNoLeads:
     "No new customers texted you in the last {days} days, so there is nothing " +
     "to measure yet.",
-  responseRingAria: "{answered} of {leads} new customers answered",
   responseToAnswer: "to answer a new customer",
   responseArcDown: "Down from {previous} when you started",
   responseArcUp: "Up from {previous} when you started",
@@ -564,7 +521,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
 
   // --- Empty states ----------------------------------------------------------
   emptyEveryoneAnswered: "Tout le monde a reçu une réponse.",
-  emptyNothingSnoozed: "Rien en veille.",
+  emptyNothingSnoozed: "Aucun rappel prévu.",
   emptyNothingWaiting: "Rien n'attend après vous.",
   activationCheckoutOwner:
     "Une étape reste : terminez le paiement pour obtenir votre numéro " +
@@ -591,10 +548,10 @@ export const inboxFr: Translated<typeof inboxEn> = {
   rowAriaUrgent: ", urgente",
   rowAriaUnread: ", non lue",
   rowAriaPinned: ", épinglée",
+  rowAriaBlocked: ", bloquée",
   rowAriaInternalNote: ", note interne",
   rowAriaAssignedTo: ", assignée à {name}",
   rowAriaSpam: ", pourriel",
-  rowAriaSnoozed: ", en veille, {until}",
   rowAriaMuted: ", en sourdine",
   rowAriaTags: ", étiquetée {tags}",
   rowMutedAria: "En sourdine",
@@ -606,7 +563,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
   shortcutMoveUp: "Conversation précédente",
   shortcutOpen: "Ouvrir la conversation",
   shortcutClose: "Fermer la conversation",
-  shortcutSnooze: "Reporter",
+  shortcutSnooze: "Me le rappeler plus tard",
   shortcutAssign: "Assigner",
   shortcutTag: "Ajouter une étiquette",
   shortcutReply: "Répondre",
@@ -615,7 +572,6 @@ export const inboxFr: Translated<typeof inboxEn> = {
   shortcutFocusNotifications: "Placer le focus sur les notifications et les actions Annuler",
   shortcutHelp: "Afficher cette liste",
   shortcutEnter: "Entrée",
-  shortcutPickSnooze: "Reporter jusqu'à",
   shortcutPickAssign: "Assigner à",
   shortcutPickTag: "Ajouter une étiquette",
   shortcutUnassigned: "Non assignée",
@@ -623,6 +579,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
   shortcutFailed: "Impossible de le faire.",
   rowAriaWithAttachment: ", avec {label}",
   rowPreviewYou: "Vous : ",
+  rowScheduledFor: "Programmé : {when}",
   rowNotDelivered: "Non livré",
   rowPinnedAria: "Épinglée",
   rowNoteAria: "Note",
@@ -632,11 +589,11 @@ export const inboxFr: Translated<typeof inboxEn> = {
   // --- The status pill -------------------------------------------------------
   pillNew: "Nouvelle",
   pillOpen: "Ouverte",
-  pillWaiting: "En attente",
+  pillWaiting: "En attente du client",
   pillClosed: "Fermée",
   pillNewInSentence: "nouvelle",
   pillOpenInSentence: "ouverte",
-  pillWaitingInSentence: "en attente",
+  pillWaitingInSentence: "en attente du client",
   pillClosedInSentence: "fermée",
 
   // --- The virtualized list --------------------------------------------------
@@ -683,7 +640,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
   chipTag: "Étiquette",
   chipUnread: "Non lues",
   chipSpam: "Pourriels",
-  chipSnoozed: "En veille",
+  chipSnoozed: "Rappels",
   chipUnanswered: "Sans réponse",
   clearAll: "Tout effacer",
   removeFilterAria: "Retirer le filtre {label}",
@@ -761,14 +718,14 @@ export const inboxFr: Translated<typeof inboxEn> = {
     "Ajoutez un court message. Le premier texto d'une nouvelle conversation " +
     "ne peut pas être seulement une pièce jointe.",
   composeLocalTimeQuiet:
-    "Il est {time} chez ce client. Nous demanderons confirmation avant " +
-    "d'envoyer aussi tard.",
+    "Il est {time} chez ce client. Nous demanderons avant d'envoyer.",
   composeLocalTime: "Il est {time} chez lui.",
   composeQuietTitle: "Il est {time} chez ce client.",
   composeQuietTitleUnknown: "Il est tard là où se trouve ce client.",
   composeQuietBody: "Envoyer quand même ?",
   composeQuietWait: "Attendre",
   composeSend: "Envoyer",
+  composeSendLater: "Envoyer plus tard",
   composeSending: "Envoi…",
   composeFileReadFailed:
     "Impossible de lire ce fichier. Essayez de le joindre à nouveau.",
@@ -823,70 +780,46 @@ export const inboxFr: Translated<typeof inboxEn> = {
 
   // --- The crew queue --------------------------------------------------------
   forYouTitle: "Pour vous",
-  forYouQueuePhoneLine: "Numéro des tâches à traiter",
   forYouAllNumbers: "Tous les numéros",
   forYouLineEmpty: "Rien à traiter sur ce numéro.",
-  forYouLineWorkOne: "1 chose demande votre attention sur ce numéro.",
-  forYouLineWorkMany: "{count} choses demandent votre attention sur ce numéro.",
-  forYouWorkOne: "{count} chose demande votre attention",
-  forYouWorkMany: "{count} choses demandent votre attention",
-  forYouAllCaughtUp: "Vous êtes à jour.",
+  forYouAllCaughtUp: "Aucun texto ni tâche ne vous attend",
   forYouSearchAria: "Rechercher",
-  forYouWhyOverdueTask: "Tâche en retard",
   forYouWhyOverdueSince: "En retard, échéance {when}",
-  forYouWhyFollowUpNote: "{note}, demandé {when}",
   forYouWhyNoReply: "Aucune réponse depuis {when}",
   forYouTeammateVisit: "{name} y va {when}",
   forYouCompleteTaskAria: "Terminer la tâche : {title}",
-  forYouOpenConversationAria: "Ouvrir la conversation",
   forYouTaskCompleteFailed: "Impossible de terminer la tâche.",
   forYouTaskCompleted: "Tâche terminée",
   forYouUndoFailed: "Impossible d'annuler.",
   forYouNewLead: "Nouveau",
   forYouRecentCalls: "Appels récents",
   forYouViewAllCalls: "Voir tous les appels",
-  forYouOverflowShowing: "Affichage de {shown} sur ",
-  forYouOverflowLabel: ", {label}",
-  forYouOverflowUnassignedConversations:
-    "conversations non assignées dans la boîte de réception",
-  forYouOverflowAllTasks: "toutes les tâches",
-  forYouOverflowRestInInbox: "voir le reste dans votre boîte de réception",
-  forYouOverflowOpenTasks: "voir toutes vos tâches ouvertes",
-  forYouSectionUnassigned: "Non assignées",
-  forYouSectionWaiting: "En attente de vous",
-  forYouSectionTasks: "Mes tâches",
-  forYouSectionUnread: "Non lues",
-  forYouSectionChaseThese: "À relancer",
-  forYouTextAlerts: "Alertes de textos",
-  forYouOptOutHint: "Vérifier la demande d'arrêt",
-  forYouTextFailed: "Échec d'envoi",
+  forYouSectionUnassigned: "Tâches non assignées",
+  forYouSectionTasks: "Mes autres tâches",
+  forYouLate: "{count} en retard",
+  forYouMoreInInbox: "{count} de plus dans votre boîte de réception",
+  forYouPageOptions: "Options de la page",
+  forYouShowAllNumbers: "Affichage de {number}. Afficher tous les numéros",
+  forYouOptOutHint: "Ne veut peut-être plus de textos",
+  forYouTextFailed: "Texto non livré",
+  forYouFinishReminder: "Effacer le rappel pour {name}",
+  forYouReminderDone: "Rappel effacé",
+  forYouReminderFailed: "Impossible d'effacer le rappel.",
   forYouSectionSpamReview: "Marquées comme pourriel, textent encore",
-  forYouEditLayout: "Modifier la disposition",
-  forYouDoneEditing: "Terminé",
-  forYouEditingHint: "Glissez un panneau, changez sa largeur ou retirez-le. Tout est enregistré au fur et à mesure.",
-  forYouAddPanel: "Ajouter un panneau",
-  forYouAddPanelNone: "Tous les panneaux sont sur votre page.",
+  forYouEditLayout: "Organiser cette page",
+  forYouHowItShows: "Affichage de {panel}",
+  forYouMovePanel: "Déplacer {panel}",
+  forYouMoveUp: "Monter",
+  forYouMoveDown: "Descendre",
+  forYouSizeLine: "Une ligne",
+  forYouSizeThird: "Ouvert",
+  forYouSizeTwoThirds: "Ouvert, large",
+  forYouSizeHidden: "Masqué",
+  forYouPanelShows: "{panel}, maintenant {size}",
   forYouResetLayout: "Rétablir la disposition par défaut",
-  forYouDragPanel: "Glisser {panel}",
-  forYouMoveEarlier: "Avancer {panel}",
-  forYouMoveLater: "Reculer {panel}",
-  forYouResizePanel: "Changer la largeur de {panel}, actuellement {size}",
-  forYouRemovePanel: "Retirer {panel} de votre page",
-  forYouSizeThird: "un tiers",
-  forYouSizeTwoThirds: "deux tiers",
-  forYouSizeFull: "pleine largeur",
+  forYouEmptyPart: "Une partie vide n'est pas sur la page.",
   forYouPanelMoved: "{panel} déplacé en position {position} sur {count}",
-  forYouPanelResized: "{panel} fait maintenant {size}",
   forYouPanelRemoved: "{panel} retiré de votre page",
-  forYouPanelAdded: "{panel} ajouté à votre page",
-  forYouPanelEmpty: "Rien pour l’instant",
-  forYouHiddenQueue: "{panel} : {count} en attente, absent de votre page",
-  forYouShowPanel: "Le remettre",
-  forYouPanelNoteFollowUps: "Les soumissions et conversations à relancer que vous avez demandées.",
-  forYouPanelNoteUnassigned: "Les nouvelles conversations et tâches que personne n’a prises.",
-  forYouPanelNoteWaiting: "Vos conversations où le client a parlé en dernier.",
-  forYouPanelNoteTasks: "Les tâches ouvertes qui vous sont assignées.",
-  forYouPanelNoteQuotes: "Les soumissions envoyées sans réponse.",
   forYouSpamWhyTexted: "Vous leur avez texté avant ce marquage",
   forYouSpamWhySustained: "Textent encore {when}, sur plusieurs jours",
   forYouSpamWhyCount: "{count} messages depuis le marquage",
@@ -897,7 +830,6 @@ export const inboxFr: Translated<typeof inboxEn> = {
   forYouLeftAsSpam: "Laissée comme pourriel.",
   forYouSaveFailed: "Impossible d'enregistrer.",
   forYouNewLeadsHere: "Les nouveaux clients potentiels apparaîtront ici.",
-  forYouOpenInbox: "Ouvrir la boîte de réception",
   forYouLoadFailed:
     "Impossible de charger votre file. Vérifiez votre connexion et réessayez.",
 
@@ -905,38 +837,21 @@ export const inboxFr: Translated<typeof inboxEn> = {
 
   // --- Where the customers came from -----------------------------------------
   leadSourcesTitle: "D'où viennent vos clients",
-  leadSourcesBreakdown: "Nouveaux clients : {new}. Clients de retour : {returning}. Vos prises de contact : {outreach}.",
-  leadSourcesLeading:
-    "La majorité du travail que vous pouvez attribuer vient de {name}, " +
-    "{count} sur {total}.",
   leadSourcesMore: "{count} de plus",
   leadSourcesNoneSetUp:
     "Ajoutez les endroits où vous vous annoncez pour voir combien de clients chacun amène.",
   leadSourcesSetOneUp: "En configurer une",
   leadSourcesWebsite: "Votre site web",
-  leadSourcesWebsiteInline: "votre site web",
   leadSourcesUnknown: "Inconnue",
-  leadSourcesFooterOne: "30 derniers jours, {count} conversation",
-  leadSourcesFooterMany: "30 derniers jours, {count} conversations",
+  leadSourcesCover: "Dites où chaque numéro est annoncé",
 
   // --- The quote pipeline ----------------------------------------------------
-  pipelineTitle: "Devis",
+  pipelineTitle: "Devis acceptés",
   pipelineWindow: "30 derniers jours",
-  pipelineTooEarlyOne:
-    "{count} devis envoyé. Trop tôt pour parler d'un taux de réussite.",
-  pipelineTooEarlyMany:
-    "{count} devis envoyés. Trop tôt pour parler d'un taux de réussite.",
+  pipelineWonOf: "{won} sur {quoted} en 30 jours",
   pipelineWinRate: "Vous gagnez {rate} % des devis qui obtiennent une réponse.",
-  pipelineWinRateOneOpen: "Vous gagnez {rate} % des devis qui obtiennent une réponse. 1 devis attend encore la sienne.",
-  pipelineWinRateManyOpen: "Vous gagnez {rate} % des devis qui obtiennent une réponse. {open} devis attendent encore la leur.",
-
-  pipelineDeltaPoints: "{delta} pts",
-  pipelineQuoted: "Envoyés",
-  pipelineWon: "Gagnés",
-  pipelineStillOut: "En attente",
-  pipelineShareAria:
-    "Sur {quoted} devis envoyés, {won} gagnés et {open} en attente",
-  pipelineChase: "En attente de suivi ({count})",
+  pipelineBefore: "C'était {rate} % les 30 jours d'avant.",
+  pipelineChase: "En attente de suivi",
   pipelineOpenConversation: "Ouvrir la conversation",
 
   // --- Response time ---------------------------------------------------------
@@ -947,7 +862,6 @@ export const inboxFr: Translated<typeof inboxEn> = {
   responseNoLeads:
     "Aucun nouveau client ne vous a texté dans les {days} derniers jours, " +
     "alors il n'y a encore rien à mesurer.",
-  responseRingAria: "{answered} nouveaux clients sur {leads} ont eu une réponse",
   responseToAnswer: "pour répondre à un nouveau client",
   responseArcDown: "En baisse depuis {previous} à vos débuts",
   responseArcUp: "En hausse depuis {previous} à vos débuts",

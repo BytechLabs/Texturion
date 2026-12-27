@@ -4,15 +4,15 @@ package com.loonext.android.features.settings
 /** Newest first, the newest 12. */
 val WHATS_NEW_ENTRIES: List<WhatsNewEntry> = listOf(
     WhatsNewEntry("2026-12-27", "whatsNew.plannerOpensAheadTitle", "whatsNew.plannerOpensAheadBody"),
+    WhatsNewEntry("2026-12-27", "whatsNew.yesOnThePhoneTitle", "whatsNew.yesOnThePhoneBody"),
+    WhatsNewEntry("2026-12-26", "whatsNew.forYouInOneListTitle", "whatsNew.forYouInOneListBody"),
+    WhatsNewEntry("2026-12-26", "whatsNew.inviteWithALinkTitle", "whatsNew.inviteWithALinkBody"),
+    WhatsNewEntry("2026-12-26", "whatsNew.whatTheyNeedFirstTitle", "whatsNew.whatTheyNeedFirstBody"),
+    WhatsNewEntry("2026-12-26", "whatsNew.taskChecklistsTitle", "whatsNew.taskChecklistsBody"),
+    WhatsNewEntry("2026-12-26", "whatsNew.anyTextLaterTitle", "whatsNew.anyTextLaterBody"),
+    WhatsNewEntry("2026-12-26", "whatsNew.quoteFromTheirPageTitle", "whatsNew.quoteFromTheirPageBody"),
     WhatsNewEntry("2026-12-26", "whatsNew.planTheWeekTitle", "whatsNew.planTheWeekBody"),
     WhatsNewEntry("2026-12-24", "whatsNew.tasksOneListTitle", "whatsNew.tasksOneListBody"),
     WhatsNewEntry("2026-12-24", "whatsNew.plannerOneWeekTitle", "whatsNew.plannerOneWeekBody"),
     WhatsNewEntry("2026-12-24", "whatsNew.bookedVisitsReachCustomersTitle", "whatsNew.bookedVisitsReachCustomersBody"),
-    WhatsNewEntry("2026-12-24", "whatsNew.leadSourcesCardTitle", "whatsNew.leadSourcesCardBody"),
-    WhatsNewEntry("2026-12-24", "whatsNew.setupInTheAppTitle", "whatsNew.setupInTheAppBody"),
-    WhatsNewEntry("2026-12-24", "whatsNew.moreOnThePhoneTitle", "whatsNew.moreOnThePhoneBody"),
-    WhatsNewEntry("2026-12-24", "whatsNew.teamJoinAndLeaveTitle", "whatsNew.teamJoinAndLeaveBody"),
-    WhatsNewEntry("2026-12-24", "whatsNew.exportRecordsTitle", "whatsNew.exportRecordsBody"),
-    WhatsNewEntry("2026-12-24", "whatsNew.prepaidYearOnPhonesTitle", "whatsNew.prepaidYearOnPhonesBody"),
-    WhatsNewEntry("2026-12-24", "whatsNew.emailCodesTitle", "whatsNew.emailCodesBody"),
 )

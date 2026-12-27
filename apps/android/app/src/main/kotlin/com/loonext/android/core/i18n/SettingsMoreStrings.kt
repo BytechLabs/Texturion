@@ -426,7 +426,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.codeFromEmail" to "Code from the email",
 
         // -- US carrier registration (10DLC) ---------------------------------
-        "settingsMore.textingRegistration" to "Texting registration",
+        "settingsMore.regSectionTitle" to "US texting registration",
         "settingsMore.textingRegistrationDesc" to
             "US carriers must approve your business before you can text US numbers. " +
             "It usually takes a few days.",
@@ -445,25 +445,24 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.regApproved" to "Approved",
         "settingsMore.regRejected" to "Rejected",
         "settingsMore.regInReview" to "In review",
+        "settingsMore.regInReviewSince" to "In review since {date}, usually 3 to 7 business days.",
         "settingsMore.regSuspended" to "US texts stopped",
         "settingsMore.regSuspendedDetail" to "The carriers stopped them. We're sorting it out, and we'll tell you when they're back. Canadian texts and calls still work.",
         "settingsMore.regSuspendedReason" to "What they told us: {reason}",
-        "settingsMore.regApprovedOn" to "Approved {date}. You can text US customers.",
-        "settingsMore.regLive" to "US texting is live.",
+        "settingsMore.regApprovedOn" to "Approved {date}",
+        "settingsMore.regLive" to "Approved",
         "settingsMore.regDeactivated" to
             "US texting is paused while your subscription is inactive. Resubscribing restarts " +
             "carrier approval automatically.",
         "settingsMore.regDraftLine" to "Not sent yet",
-        "settingsMore.regWaitsForBusiness" to "Carriers read these once your business is approved",
         "settingsMore.agoSuffix" to " {ago}",
         "settingsMore.submittedSuffix" to ", sent {ago}",
-        "settingsMore.solePropPin" to
-            "We texted a 6-digit code to your mobile. Enter it to finish registering.",
-        "settingsMore.sixDigitPin" to "6-digit code",
+        "settingsMore.regOtpLead" to "Enter the code we texted to {phone}.",
+        "settingsMore.regOtpCodeInvalid" to "Enter the 6-digit code from the text.",
         "settingsMore.otpVerified" to "Verified. Carriers are reviewing your registration.",
         "settingsMore.verify" to "Verify",
-        "settingsMore.newPinSent" to "A new code is on its way.",
-        "settingsMore.resendPin" to "Send a new code",
+        "settingsMore.regOtpResent" to "New code sent.",
+        "settingsMore.regOtpResend" to "Send a new code",
 
         // -- The registration form -------------------------------------------
         "settingsMore.editDetails" to "Edit your details",
@@ -628,28 +627,25 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.searchPlaceholder" to "Search settings",
         "settingsMore.searchClear" to "Clear search",
         "settingsMore.searchEmpty" to "No setting matches \"{query}\".",
-        "settingsMore.groupWorkspace" to "Business",
+        "settingsMore.groupWorkspace" to "Your business",
         "settingsMore.groupMessages" to "Messages",
         "settingsMore.groupPhone" to "Calls and numbers",
         "settingsMore.groupBilling" to "Billing and payments",
-        "settingsMore.groupYou" to "You",
+        "settingsMore.groupYou" to "Your account",
         "settingsMore.groupDevelopers" to "Developers",
-        "settingsMore.groupSupport" to "Help and what's new",
+        "settingsMore.groupSupport" to "Help and audit log",
         "settingsMore.sectionWhatsNew" to "What's new",
 
         // -- Tags ------------------------------------------------------------
         "settingsMore.tagsTitle" to "Tags",
-        "settingsMore.tagsDesc" to
-            "What the crew has been tagging, and how often. The " +
-            "quiet ones at the bottom are usually duplicates of something above.",
         "settingsMore.merge" to "Merge",
+        "settingsMore.mergeInto" to "Merge into another tag",
         "settingsMore.merging" to "Merging…",
-        "settingsMore.tagDescriptionLabel" to "What does this one mean?",
-        // "never used" reads as a verdict; "0 threads" reads as a loading state.
-        "settingsMore.tagNeverUsed" to "never used",
+        "settingsMore.tagDescriptionLabel" to "Meaning",
+        // "Never used" reads as a verdict; "0 threads" reads as a loading state.
+        "settingsMore.tagNeverUsed" to "Never used",
         "settingsMore.tagOneThread" to "1 conversation",
         "settingsMore.tagThreads" to "{count} conversations",
-        "settingsMore.tagLastUsed" to ", last {ago}",
         "settingsMore.mergeTitle" to "Merge \"{tag}\" into another tag",
         "settingsMore.mergeBody" to
             "Every conversation tagged \"{tag}\" keeps its place under " +
@@ -663,8 +659,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.tagLockSupporting" to "Everyone can still use the tags you have.",
 
         // -- The team --------------------------------------------------------
-        "settingsMore.members" to "Members",
-        "settingsMore.removedHeading" to "Removed teammates",
+        "settingsMore.removedCount" to "Removed ({count})",
         "settingsMore.onlyAdminsInvite" to
             "Only owners and admins can invite or remove teammates.",
         "settingsMore.roleOwner" to "Owner",
@@ -699,56 +694,53 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.email" to "Email",
         "settingsMore.inviteAddNote" to "Add a note",
         "settingsMore.inviteNoteLabel" to "Note",
-        "settingsMore.inviteNotePlaceholder" to
-            "You'll be running the Bathurst jobs. Text Dave before quoting anything big.",
         "settingsMore.inviteNoteOneShot" to "They see it once, when they join.",
         "settingsMore.enterTeammateEmail" to "Enter the teammate's email address.",
         "settingsMore.inviteEmailFailed" to
             "We couldn't email {email}. The invite link is copied, so you can send it " +
             "yourself.",
+        "settingsMore.shareInviteLink" to "Share a link",
+        "settingsMore.shareNewLink" to "Share a new link",
+        "settingsMore.inviteByEmail" to "Invite by email",
+        "settingsMore.useLinkInstead" to "Use a link instead",
+        "settingsMore.linkRules" to "Text them the link. It works once, for 7 days.",
+        "settingsMore.sendInvite" to "Send invite",
+        "settingsMore.inviteShareText" to "Join {company} on Loonext: {link}",
         "settingsMore.inviteSentTo" to "Invite sent to {email}.",
-        "settingsMore.inviting" to "Inviting…",
-        "settingsMore.invite" to "Invite",
         "settingsMore.seatsFull" to "All {limit} seats are in use.",
         "settingsMore.seatsFullTopPlan" to
             "All {limit} seats are in use. Remove a teammate or cancel an invite first.",
-        "settingsMore.pendingInvites" to "Not joined yet",
+        "settingsMore.inviteWaiting" to "Waiting",
         "settingsMore.inviteExpired" to "Expired",
+        "settingsMore.inviteWorksUntil" to "Works until {when}.",
+        "settingsMore.linkWorksUntil" to "The link works once, until {when}.",
+        "settingsMore.inviteName" to "Name",
+        "settingsMore.inviteNameRequired" to "Enter their name.",
+        "settingsMore.newLinkStops" to "A new link stops this one.",
+        "settingsMore.noNumbersInWorkspace" to "This workspace has no numbers yet.",
+        "settingsMore.inviteExpiredOn" to "Expired on {when}.",
         "settingsMore.inviteLinkClipLabel" to "Invite link",
-        "settingsMore.inviteLinkCopied" to "Invite link copied.",
+        "settingsMore.inviteLinkCopied" to "Link copied. Text it to them.",
         "settingsMore.copyLink" to "Copy link",
         "settingsMore.inviteRevoked" to "Invite cancelled.",
-        "settingsMore.resendInvite" to "Resend",
-        "settingsMore.inviteResent" to "Invite resent.",
+        "settingsMore.resendInvite" to "Send again",
+        "settingsMore.inviteResent" to "Invite sent again.",
         "settingsMore.revoke" to "Cancel invite",
-        "settingsMore.done" to "Done",
-        "settingsMore.memberNumbersTitle" to "Numbers {name} can reach",
-        "settingsMore.memberNumbersDesc" to
-            "What they can do on each number, and the rule that decided it.",
-        "settingsMore.memberAccessFailed" to "Couldn't load their access. Try again.",
-        "settingsMore.noNumbersInWorkspace" to "This workspace has no numbers yet.",
+        "settingsMore.numberAccessDiffers" to "Different for {names}.",
 
         // -- Saved replies ---------------------------------------------------
         // The merge-field chips are `MergeFields.VARIABLES`', in the composer.
-        "settingsMore.templatesIntro" to
-            "Replies you type all the time, saved once. Tap Templates in the composer " +
-            "to insert one.",
-        "settingsMore.savedReplies" to "Saved replies",
         "settingsMore.noTemplatesYet" to
-            "No templates yet. Save a reply you send often, then insert " +
-            "it from Templates in the composer.",
+            "No templates yet. Save a reply you type all the time.",
         "settingsMore.newTemplate" to "New template",
         "settingsMore.editTemplate" to "Edit template",
         "settingsMore.createTemplate" to "Create template",
-        "settingsMore.updatedOn" to "Updated {when}",
-        "settingsMore.updatedBy" to "{line} by {editor}",
         "settingsMore.templateName" to "Name",
         "settingsMore.templateNameSample" to "On my way",
         "settingsMore.templateMessage" to "Message",
         "settingsMore.templateMessageSample" to
             "On our way. See you in about 20 minutes.",
         "settingsMore.templateCategory" to "Category (optional)",
-        "settingsMore.variablesTapToInsert" to "Variables: tap to insert",
         "settingsMore.previewFor" to "Preview for {name}",
         "settingsMore.templateCreated" to "Template created.",
         "settingsMore.templateSaved" to "Template saved.",
@@ -911,14 +903,14 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.exportDataDescription" to
             "One zip file with your contacts, texts, calls and tasks as spreadsheets, and every " +
             "photo, file and voicemail in a folder for each contact.",
-        "settingsMore.exportDataAction" to "Export my data",
+        "settingsMore.exportDataAction" to "Start the export",
         "settingsMore.exportDataBuilding" to "Putting it together. We'll email you when it's ready.",
         "settingsMore.exportDataFailed" to "The last export didn't finish. Try again.",
         "settingsMore.exportDataDownload" to "Download",
         "settingsMore.exportDataDownloadSize" to "Download ({size})",
         "settingsMore.exportDataDownloadPart" to "Download {number} of {total} ({size})",
         "settingsMore.exportDataKept" to "Made on {made}. We delete it on {deleted}.",
-        "settingsMore.exportDataAgain" to "Make a new one",
+        "settingsMore.exportDataAgain" to "Make a new export",
 
         // -- Usage -----------------------------------------------------------
         "settingsMore.usageWithinFairUse" to "Within fair use",
@@ -1030,7 +1022,7 @@ object SettingsMoreStrings : AppStrings.Section {
         // `{business_name}` in the description below is a MERGE FIELD, not an
         // interpolation: it is what an owner types into a text, so it stays
         // spelled exactly that way in both languages.
-        "settingsMore.workspaceName" to "Company name",
+        "settingsMore.workspaceName" to "Business name",
         "settingsMore.workspaceBusinessTitle" to "Your business",
         "settingsMore.workspaceNameSaved" to "Company name saved.",
         "settingsMore.businessIdCard" to "Business identification",
@@ -1323,7 +1315,7 @@ object SettingsMoreStrings : AppStrings.Section {
             "propriétaires ou admins.",
         "settingsMore.teammate" to "Coéquipier",
         "settingsMore.levelText" to "Peut texter",
-        "settingsMore.levelNote" to "Consultation et notes seulement",
+        "settingsMore.levelNote" to "Lecture et notes",
         "settingsMore.pickAtLeastOne" to
             "Choisissez au moins une personne, ou sélectionnez Tout le monde.",
         "settingsMore.accessUpdated" to "L'accès à {number} a été mis à jour.",
@@ -1558,7 +1550,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.codeFromEmail" to "Code reçu par courriel",
 
         // -- US carrier registration (10DLC) ---------------------------------
-        "settingsMore.textingRegistration" to "Inscription pour les textos",
+        "settingsMore.regSectionTitle" to "Inscription pour les textos américains",
         "settingsMore.textingRegistrationDesc" to
             "Les fournisseurs américains doivent approuver votre entreprise avant " +
             "que vous puissiez texter des numéros américains. Cela prend " +
@@ -1578,28 +1570,24 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.regApproved" to "Approuvé",
         "settingsMore.regRejected" to "Refusé",
         "settingsMore.regInReview" to "En révision",
+        "settingsMore.regInReviewSince" to "En révision depuis le {date}, habituellement de 3 à 7 jours ouvrables.",
         "settingsMore.regSuspended" to "Textos vers les États-Unis arrêtés",
         "settingsMore.regSuspendedDetail" to "Les fournisseurs les ont arrêtés. Nous nous en occupons et vous avertirons de leur retour. Les textos canadiens et les appels fonctionnent toujours.",
         "settingsMore.regSuspendedReason" to "Leur explication : {reason}",
-        "settingsMore.regApprovedOn" to
-            "Approuvée le {date}. Vous pouvez texter vos clients américains.",
-        "settingsMore.regLive" to "Les textos américains sont en service.",
+        "settingsMore.regApprovedOn" to "Approuvée le {date}",
+        "settingsMore.regLive" to "Approuvée",
         "settingsMore.regDeactivated" to
             "Les textos américains sont en pause pendant que votre abonnement est inactif. Vous " +
             "réabonner relance automatiquement l'approbation des fournisseurs.",
         "settingsMore.regDraftLine" to "Pas encore envoyé",
-        "settingsMore.regWaitsForBusiness" to
-            "Les opérateurs les lisent une fois votre entreprise approuvée",
         "settingsMore.agoSuffix" to " {ago}",
         "settingsMore.submittedSuffix" to ", envoyé {ago}",
-        "settingsMore.solePropPin" to
-            "Nous avons envoyé un code à 6 chiffres à votre mobile. Entrez-le pour " +
-            "terminer l'inscription.",
-        "settingsMore.sixDigitPin" to "Code à 6 chiffres",
+        "settingsMore.regOtpLead" to "Entrez le code envoyé par texto au {phone}.",
+        "settingsMore.regOtpCodeInvalid" to "Entrez le code à 6 chiffres reçu par texto.",
         "settingsMore.otpVerified" to "Vérifié. Les fournisseurs examinent votre inscription.",
         "settingsMore.verify" to "Vérifier",
-        "settingsMore.newPinSent" to "Un nouveau code est en route.",
-        "settingsMore.resendPin" to "Envoyer un nouveau code",
+        "settingsMore.regOtpResent" to "Nouveau code envoyé.",
+        "settingsMore.regOtpResend" to "Envoyer un nouveau code",
 
         // -- The registration form -------------------------------------------
         "settingsMore.editDetails" to "Modifier vos renseignements",
@@ -1770,27 +1758,24 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.searchPlaceholder" to "Rechercher dans les paramètres",
         "settingsMore.searchClear" to "Effacer la recherche",
         "settingsMore.searchEmpty" to "Aucun paramètre ne correspond à « {query} ».",
-        "settingsMore.groupWorkspace" to "Entreprise",
+        "settingsMore.groupWorkspace" to "Votre entreprise",
         "settingsMore.groupMessages" to "Messages",
         "settingsMore.groupPhone" to "Appels et numéros",
         "settingsMore.groupBilling" to "Facturation et paiements",
-        "settingsMore.groupYou" to "Vous",
+        "settingsMore.groupYou" to "Votre compte",
         "settingsMore.groupDevelopers" to "Développeurs",
-        "settingsMore.groupSupport" to "Aide et nouveautés",
+        "settingsMore.groupSupport" to "Aide et journal d'audit",
         "settingsMore.sectionWhatsNew" to "Nouveautés",
 
         // -- Tags ------------------------------------------------------------
         "settingsMore.tagsTitle" to "Étiquettes",
-        "settingsMore.tagsDesc" to
-            "Ce que l'équipe étiquette, et à quelle fréquence. Celles qui " +
-            "traînent en bas sont souvent des doublons de quelque chose plus haut.",
         "settingsMore.merge" to "Fusionner",
+        "settingsMore.mergeInto" to "Fusionner avec une autre étiquette",
         "settingsMore.merging" to "Fusion…",
-        "settingsMore.tagDescriptionLabel" to "Qu'est-ce que celle-ci veut dire ?",
-        "settingsMore.tagNeverUsed" to "jamais utilisée",
+        "settingsMore.tagDescriptionLabel" to "Signification",
+        "settingsMore.tagNeverUsed" to "Jamais utilisée",
         "settingsMore.tagOneThread" to "1 conversation",
         "settingsMore.tagThreads" to "{count} conversations",
-        "settingsMore.tagLastUsed" to ", dernière fois {ago}",
         "settingsMore.mergeTitle" to "Fusionner « {tag} » avec une autre étiquette",
         "settingsMore.mergeBody" to
             "Chaque conversation étiquetée « {tag} » garde sa place sous " +
@@ -1805,8 +1790,7 @@ object SettingsMoreStrings : AppStrings.Section {
             "Tout le monde peut encore utiliser les étiquettes existantes.",
 
         // -- The team --------------------------------------------------------
-        "settingsMore.members" to "Membres",
-        "settingsMore.removedHeading" to "Anciens coéquipiers",
+        "settingsMore.removedCount" to "Retirés ({count})",
         "settingsMore.onlyAdminsInvite" to
             "Seuls les propriétaires et les administrateurs peuvent inviter ou retirer " +
             "des collègues.",
@@ -1842,61 +1826,55 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.email" to "Courriel",
         "settingsMore.inviteAddNote" to "Ajouter une note",
         "settingsMore.inviteNoteLabel" to "Note",
-        "settingsMore.inviteNotePlaceholder" to
-            "Tu t'occuperas des chantiers de Bathurst. Écris à Dave avant de " +
-            "donner un gros prix.",
         "settingsMore.inviteNoteOneShot" to "Affichée une seule fois, à son arrivée.",
         "settingsMore.enterTeammateEmail" to
             "Entrez l'adresse courriel du coéquipier.",
         "settingsMore.inviteEmailFailed" to
             "Nous n'avons pas pu écrire à {email}. Le lien d'invitation est copié, vous " +
             "pouvez l'envoyer vous-même.",
+        "settingsMore.shareInviteLink" to "Partager un lien",
+        "settingsMore.shareNewLink" to "Partager un nouveau lien",
+        "settingsMore.inviteByEmail" to "Inviter par courriel",
+        "settingsMore.useLinkInstead" to "Utiliser plutôt un lien",
+        "settingsMore.linkRules" to "Envoyez-lui le lien par texto. Il fonctionne une seule fois, pendant 7 jours.",
+        "settingsMore.sendInvite" to "Envoyer l'invitation",
+        "settingsMore.inviteShareText" to "Rejoignez {company} sur Loonext : {link}",
         "settingsMore.inviteSentTo" to "Invitation envoyée à {email}.",
-        "settingsMore.inviting" to "Invitation…",
-        "settingsMore.invite" to "Inviter",
         "settingsMore.seatsFull" to "Les {limit} places sont toutes occupées.",
         "settingsMore.seatsFullTopPlan" to
             "Les {limit} places sont toutes occupées. Retirez d'abord un coéquipier ou " +
             "annulez une invitation.",
-        "settingsMore.pendingInvites" to "Pas encore arrivés",
+        "settingsMore.inviteWaiting" to "En attente",
         "settingsMore.inviteExpired" to "Expirée",
+        "settingsMore.inviteWorksUntil" to "Valide jusqu'au {when}.",
+        "settingsMore.linkWorksUntil" to "Le lien est valide une seule fois, jusqu'au {when}.",
+        "settingsMore.inviteName" to "Nom",
+        "settingsMore.inviteNameRequired" to "Entrez son nom.",
+        "settingsMore.newLinkStops" to "Un nouveau lien remplace celui-ci.",
+        "settingsMore.noNumbersInWorkspace" to "Cet espace de travail n'a encore aucun numéro.",
+        "settingsMore.inviteExpiredOn" to "Expirée depuis le {when}.",
         "settingsMore.inviteLinkClipLabel" to "Lien d'invitation",
-        "settingsMore.inviteLinkCopied" to "Lien d'invitation copié.",
+        "settingsMore.inviteLinkCopied" to "Lien copié. Envoyez-le par texto.",
         "settingsMore.copyLink" to "Copier le lien",
         "settingsMore.inviteRevoked" to "Invitation annulée.",
         "settingsMore.resendInvite" to "Renvoyer",
         "settingsMore.inviteResent" to "Invitation renvoyée.",
         "settingsMore.revoke" to "Annuler l'invitation",
-        "settingsMore.done" to "Terminé",
-        "settingsMore.memberNumbersTitle" to "Numéros que {name} peut joindre",
-        "settingsMore.memberNumbersDesc" to
-            "Ce que cette personne peut faire sur chaque numéro, et la règle qui " +
-            "l'a décidé.",
-        "settingsMore.memberAccessFailed" to
-            "Impossible de charger son accès. Réessayez.",
-        "settingsMore.noNumbersInWorkspace" to
-            "Cet espace de travail n'a encore aucun numéro.",
+        "settingsMore.numberAccessDiffers" to "Différent pour {names}.",
 
         // -- Saved replies ---------------------------------------------------
-        "settingsMore.templatesIntro" to
-            "Les réponses que vous tapez tout le temps, enregistrées une fois. " +
-            "Touchez Modèles dans le composeur pour en insérer une.",
-        "settingsMore.savedReplies" to "Réponses enregistrées",
         "settingsMore.noTemplatesYet" to
-            "Aucun modèle pour l'instant. Enregistrez une réponse que vous envoyez " +
-            "souvent, puis insérez-la depuis Modèles dans le composeur.",
+            "Aucun modèle pour l'instant. Enregistrez une réponse que vous écrivez " +
+            "tout le temps.",
         "settingsMore.newTemplate" to "Nouveau modèle",
         "settingsMore.editTemplate" to "Modifier le modèle",
         "settingsMore.createTemplate" to "Créer le modèle",
-        "settingsMore.updatedOn" to "Mis à jour {when}",
-        "settingsMore.updatedBy" to "{line} par {editor}",
         "settingsMore.templateName" to "Nom",
         "settingsMore.templateNameSample" to "En route",
         "settingsMore.templateMessage" to "Message",
         "settingsMore.templateMessageSample" to
             "Nous sommes en route. On arrive dans une vingtaine de minutes.",
         "settingsMore.templateCategory" to "Catégorie (facultatif)",
-        "settingsMore.variablesTapToInsert" to "Variables : touchez pour insérer",
         "settingsMore.previewFor" to "Aperçu pour {name}",
         "settingsMore.templateCreated" to "Modèle créé.",
         "settingsMore.templateSaved" to "Modèle enregistré.",
@@ -2067,7 +2045,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.exportDataDescription" to
             "Un fichier zip avec vos clients, textos, appels et tâches en feuilles de calcul, et " +
             "chaque photo, fichier et message vocal dans un dossier par client.",
-        "settingsMore.exportDataAction" to "Exporter mes données",
+        "settingsMore.exportDataAction" to "Lancer l'exportation",
         "settingsMore.exportDataBuilding" to "En préparation. Nous vous écrirons quand ce sera prêt.",
         "settingsMore.exportDataFailed" to
             "La dernière exportation ne s'est pas terminée. Réessayez.",
@@ -2075,7 +2053,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.exportDataDownloadSize" to "Télécharger ({size})",
         "settingsMore.exportDataDownloadPart" to "Télécharger {number} sur {total} ({size})",
         "settingsMore.exportDataKept" to "Créée le {made}. Nous la supprimons le {deleted}.",
-        "settingsMore.exportDataAgain" to "En créer une nouvelle",
+        "settingsMore.exportDataAgain" to "Créer une nouvelle exportation",
 
         // -- Usage -----------------------------------------------------------
         "settingsMore.usageWithinFairUse" to "Dans les limites de l'utilisation équitable",

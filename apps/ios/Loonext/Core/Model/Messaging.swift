@@ -155,6 +155,8 @@ struct ConversationListItem: Codable, Sendable {
     @Default<DefaultEmptyList<Tag>> var tags: [Tag]
     @Default<DefaultFalse> var unread: Bool
     let last_message: ConversationSnippet?
+    /// When the first text goes, on a conversation that has none yet.
+    var first_text_at: String? = nil
     /// #293: when THIS member's deferral brings the thread back, and why they
     /// deferred it. Nil for everyone else — the snooze is mine, the
     /// conversation is the crew's — and nil once the return time has passed,
@@ -203,7 +205,7 @@ struct Message: Codable, Sendable {
     let id: String
     let conversation_id: String
     let direction: String
-    let body: String
+    var body: String
     /// nil iff direction='note'.
     ///
     /// `var` so a merge can keep a status a stale page would otherwise walk
@@ -247,6 +249,13 @@ struct Message: Codable, Sendable {
     var reaction_to_message_id: String? = nil
     var reaction_emoji: String? = nil
     @Default<DefaultFalse> var reaction_removed: Bool = false
+    /// When its author last changed a note.
+    var edited_at: String? = nil
+    /// A quote, a payment request or photos went with it as a private link.
+    var public_link_ids: [String?]? = nil
+
+    /// Its link can't be written again by hand, so the server sends this text again with a new one.
+    var isResentByServer: Bool { public_link_ids?.isEmpty == false }
 
     /// The one retry affordance rule: API-level failure only (no carrier id),
     /// and never a carrier opt-out block. #722: and the server's list, when the
@@ -322,6 +331,8 @@ struct ConversationDetail: Codable, Sendable {
     let status: String
     let is_spam: Bool
     let assigned_user_id: String?
+    /// When this member last had it open. Nil when they never did.
+    var last_read_at: String? = nil
     let pinned_at: String?
     let pinned_by_user_id: String?
     let last_message_at: String
@@ -477,9 +488,15 @@ struct ScheduledMessage: Codable, Sendable, Identifiable {
     var conversations: ScheduledConversation? = nil
     /// #722: What this member may do to the text now (edit, cancel). Nil from an older API, and nil keeps the screen's own check.
     var allowed_actions: [String]? = nil
+    /// What goes with the words. Nil from an older API.
+    var media: [ScheduledMedia]? = nil
 
     var rung: String { clock_source ?? "company" }
     var isHeld: Bool { status == "held" }
+}
+
+struct ScheduledMedia: Codable, Sendable {
+    let content_type: String
 }
 
 struct ScheduledConversation: Codable, Sendable {
@@ -565,7 +582,8 @@ struct ReadReceipt: Codable, Sendable {
 /// POST /v1/conversations (compose) response.
 struct ComposeResult: Codable, Sendable {
     let conversation: Conversation
-    let message: Message
+    /// Nil when the text was scheduled rather than sent.
+    let message: Message?
 }
 
 struct Template: Codable, Sendable {
@@ -615,7 +633,7 @@ struct Attachment: Codable, Sendable {
     var uploaded_by_user_id: String? = nil
 }
 
-/// One item from GET /v1/conversations/:id/attachments (gallery).
+/// One item from GET /v1/conversations/:id/attachments or /v1/contacts/:id/attachments.
 struct GalleryItem: Codable, Sendable {
     let id: String
     let source: String

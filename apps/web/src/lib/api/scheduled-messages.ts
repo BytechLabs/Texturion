@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
+import { mmsMediaKind } from "@loonext/shared";
 import type { ScheduledMessageStatus } from "@loonext/shared";
 
 import { undoableToast } from "@/components/ui/optimistic-undo";
@@ -10,6 +11,8 @@ import { useT } from "@/i18n/provider";
 
 import { apiFetch } from "./client";
 import type { ApiError } from "./error";
+import type { OutboundMedia } from "./messages";
+import { attachmentLabel, sharedMediaKind } from "@/lib/attachments/media-label";
 import { useCompanyId } from "@/lib/company/provider";
 
 /**
@@ -41,6 +44,8 @@ export interface ScheduledMessage {
   sent_message_id: string | null;
   created_by: string;
   created_at: string;
+  /** What goes with the words. Absent from an older server. */
+  media?: readonly { content_type: string; size_bytes: number }[];
   /**
    * #722: what this member may do to it in its state (`edit`, `cancel`), from
    * the shared machine. Absent from an older server, which allowed both.
@@ -69,6 +74,12 @@ export function scheduledQuietHour(error: ApiError): number | null {
   if (rawHour === undefined || !/^\d{1,2}$/.test(rawHour)) return null;
   const hour = Number(rawHour);
   return hour <= 23 ? hour : null;
+}
+
+/** "2 photos", or null when the text is only words. */
+export function scheduledMediaLabel(row: ScheduledMessage): string | null {
+  const kinds = (row.media ?? []).map((file) => mmsMediaKind(file.content_type));
+  return kinds.length === 0 ? null : attachmentLabel(sharedMediaKind(kinds), kinds.length);
 }
 
 /** The customer's name, their number, or an honest fallback. */
@@ -132,6 +143,7 @@ export interface ScheduleInput {
    * ahead. Mirrors compose's flag — #225 ask 2 is warned, never blocked.
    */
   quietHoursConfirmed?: boolean;
+  media?: OutboundMedia[];
 }
 
 export function useScheduleMessage() {
@@ -152,6 +164,7 @@ export function useScheduleMessage() {
             ...(input.quietHoursConfirmed
               ? { quiet_hours_confirmed: true }
               : {}),
+            ...(input.media?.length ? { media: input.media } : {}),
           },
         },
       ),
@@ -164,16 +177,19 @@ export function useScheduleMessage() {
   });
 }
 
+/** What can be changed about a waiting text. `send_now` goes by the server's clock. */
+export interface ScheduledTextPatch {
+  body?: string;
+  send_at?: string;
+  send_now?: true;
+  quiet_hours_confirmed?: boolean;
+}
+
 export function useUpdateScheduledMessage() {
   const companyId = useCompanyId();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, ...body }: {
-      id: string;
-      body?: string;
-      send_at?: string;
-      quiet_hours_confirmed?: boolean;
-    }) => apiFetch<{ scheduled_message: ScheduledMessage }>(`/v1/scheduled-messages/${id}`, {
+    mutationFn: ({ id, ...body }: ScheduledTextPatch & { id: string }) => apiFetch<{ scheduled_message: ScheduledMessage }>(`/v1/scheduled-messages/${id}`, {
       method: "PATCH",
       companyId,
       body,

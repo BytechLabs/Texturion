@@ -37,7 +37,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function memberStub(): SupabaseStub {
+function memberStub(conversations: Record<string, unknown>[] = [{ id: CONV_ID }]): SupabaseStub {
   const sb = supabaseStub(env);
   sb.on(
     "POST",
@@ -47,7 +47,7 @@ function memberStub(): SupabaseStub {
   // #106: no access rules → the member caller is unrestricted.
   sb.on("POST", "/rest/v1/rpc/member_number_levels", () => []);
   // The conversation existence gate (findConversation).
-  sb.on("GET", "/rest/v1/conversations", () => [{ id: CONV_ID }]);
+  sb.on("GET", "/rest/v1/conversations", () => conversations);
   // #16 egress-claim stubs every non-empty page needs (mirrors the
   // egressStubs helper in routes/attachments.test.ts).
   sb.on("GET", "/rest/v1/companies", () => [
@@ -535,36 +535,44 @@ describe("GET /v1/conversations/:id/attachments (gallery union)", () => {
     expect(signedObjects(sb)).toEqual([`attachments/${COMPANY_ID}/note/n/same.png`]);
   });
 
-  it("fails the page when Storage cannot sign one of its objects", async () => {
+  /** Two photos on notes: `gone.png` has no object in Storage, `here.png` has. */
+  async function openWithOneLost(sign: (paths: string[]) => unknown) {
     const sb = memberStub();
     sb.on("GET", "/rest/v1/message_attachments", () => []);
-    sb.on("POST", FILES_RPC, () => [
-      {
-        id: "20000000-0000-4000-8000-000000000002",
+    sb.on("POST", FILES_RPC, () =>
+      ["gone.png", "here.png"].map((name, index) => ({
+        id: `20000000-0000-4000-8000-00000000000${index}`,
         owner_type: "note",
-        storage_path: `${COMPANY_ID}/note/n/gone.png`,
-        file_name: "gone.png",
+        storage_path: `${COMPANY_ID}/note/n/${name}`,
+        file_name: name,
         content_type: "image/png",
         size_bytes: 1,
-        created_at: "2026-07-02T13:00:00+00:00",
-      },
-    ]);
-    sb.on("POST", /^\/storage\/v1\/object\/sign\/[^/]+$/, (call) =>
-      (call.body as { paths: string[] }).paths.map((path) => ({
-        error: "Either the object does not exist",
-        path,
-        signedURL: null,
+        created_at: `2026-07-0${index + 1}T13:00:00+00:00`,
       })),
     );
+    sb.on("POST", /^\/storage\/v1\/object\/sign\/[^/]+$/, (call) => sign((call.body as { paths: string[] }).paths));
     stubFetch(jwksRoute(auth), sb.route);
+    return apiRequest(app, env, await auth.token(), `/v1/conversations/${CONV_ID}/attachments`, { companyId: COMPANY_ID });
+  }
 
-    const res = await apiRequest(
-      app,
-      env,
-      await auth.token(),
-      `/v1/conversations/${CONV_ID}/attachments`,
-      { companyId: COMPANY_ID },
+  it("shows the other photos when one object is lost", async () => {
+    const logged = vi.spyOn(console, "error").mockReturnValue(undefined);
+    const res = await openWithOneLost((paths) =>
+      paths.map((path) =>
+        path.endsWith("gone.png")
+          ? { error: "Either the object does not exist or you do not have access to it", path, signedURL: null }
+          : { error: null, path, signedURL: `/object/sign/attachments/${path}?token=sig` },
+      ),
     );
+    expect(res.status).toBe(200);
+    const body = await res.json<{ data: { file_name: string }[] }>();
+    expect(body.data.map((file) => file.file_name)).toEqual(["here.png"]);
+    expect(logged).toHaveBeenCalledOnce();
+    logged.mockRestore();
+  });
+
+  it("fails the page when Storage itself doesn't answer, so nobody thinks the photos are lost", async () => {
+    const res = await openWithOneLost(() => new Response("{}", { status: 503 }));
     expect(res.status).toBe(500);
   });
 });
@@ -685,5 +693,33 @@ describe("the gallery serves derivatives", () => {
     );
     const body = await res.json<{ data: { variant: string }[] }>();
     expect(body.data[0].variant).toBe("original");
+  });
+
+  it("holds the customer's files from their tasks and other conversations too", async () => {
+    const contactId = "dddddddd-1111-4222-8333-444444444444";
+    const earlierId = "bbbbbbbb-1111-4222-8333-444444444444";
+    const taskId = "cccccccc-1111-4222-8333-444444444444";
+    const sb = memberStub([
+      { id: CONV_ID, contact_id: contactId, phone_number_id: null },
+      { id: earlierId, contact_id: contactId, phone_number_id: null },
+    ]);
+    sb.on("GET", "/rest/v1/tasks", () => [{ id: taskId }]);
+    sb.on("GET", "/rest/v1/message_attachments", () => []);
+    sb.on("POST", FILES_RPC, () => []);
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const res = await apiRequest(
+      app,
+      env,
+      await auth.token(),
+      `/v1/conversations/${CONV_ID}/attachments`,
+      { companyId: COMPANY_ID },
+    );
+    expect(res.status).toBe(200);
+    expect(sb.find("GET", "/rest/v1/tasks")[0].url.searchParams.get("contact_id")).toBe(`eq.${contactId}`);
+    expect(sb.find("POST", FILES_RPC)[0].body).toMatchObject({
+      p_conversation_ids: [CONV_ID, earlierId],
+      p_task_ids: [taskId],
+    });
   });
 });

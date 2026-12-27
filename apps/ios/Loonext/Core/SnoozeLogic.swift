@@ -202,6 +202,43 @@ func followUpPresets(
     }
 }
 
+/// One time "Remind me later" offers.
+struct LaterTime: Equatable, Sendable {
+    let label: String
+    let at: Date
+}
+
+/// Which ladder "Remind me later" offers, so nobody has to choose between two. With our
+/// text the last one, somebody is waiting for their answer and will chase them in days.
+/// With theirs the last one, they are waiting for ours.
+func laterKind(_ lastDirection: String?) -> DeferralKind {
+    lastDirection == MessageDirection.outbound ? .followUp : .snooze
+}
+
+/// The times of one ladder, soonest first. On a Friday "In 3 days" and "Next week" are one
+/// Monday, offered once.
+func laterPresets(
+    _ kind: DeferralKind,
+    now: Date = Date(),
+    calendar: Calendar = .current,
+    locale: String? = nil
+) -> [LaterTime] {
+    var times: [LaterTime] = []
+    switch kind {
+    case .followUp:
+        for preset in followUpPresets(now: now, calendar: calendar, locale: locale) {
+            times.append(LaterTime(label: preset.label, at: preset.at))
+        }
+    case .snooze:
+        for preset in snoozePresets(now: now, calendar: calendar, locale: locale) {
+            times.append(LaterTime(label: preset.label, at: preset.at))
+        }
+    }
+    var offered = Set<Date>()
+    // Two at one moment keep the order they came in: the sort is stable.
+    return times.sorted { $0.at < $1.at }.filter { offered.insert($0.at).inserted }
+}
+
 /// Is a custom instant one the API will accept?
 ///
 /// Mirrors the route's two gates so the picker can say so before the round trip
@@ -271,21 +308,15 @@ func isSnoozed(_ snoozedUntil: String?, now: Date = Date()) -> Bool {
     return until > now
 }
 
-/// What the return time is said for. Each lead is a whole phrase, because
-/// French has no "Back" to swap.
+/// The sentences a time can stand in: on a conversation, and in the message that
+/// says it was set.
 enum SnoozeLead: String {
     case back = "thread.snoozeLeadBack"
-    case chase = "thread.snoozeLeadChase"
-    case snoozedToast = "thread.snoozeLeadSnoozedToast"
-    case remindToast = "thread.snoozeLeadRemindToast"
-
-    static func of(_ snoozeKind: String?) -> SnoozeLead {
-        snoozeKind == DeferralKind.followUp.rawValue ? .chase : .back
-    }
+    case toast = "thread.snoozeLeadToast"
 }
 
-/// "Back at 3:00 PM" / "Chase tomorrow, 8:00 AM" / "Back Thursday, 8:00 AM" /
-/// "Back Aug 12".
+/// "Reminder at 3:00 PM" / "Reminder tomorrow, 8:00 AM" / "Reminder Thursday,
+/// 8:00 AM" / "Reminder Aug 12".
 ///
 /// No `locale` means the reader's, as in `TimestampFormat`.
 func snoozeReturnLabel(

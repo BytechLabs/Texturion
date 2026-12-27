@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  alertSign,
   assigneeNames,
   isAssignedTo,
   MAX_ASSIGNEES,
@@ -33,6 +34,22 @@ describe(isAssignedTo, () => {
     const task = { assigned_user_id: A, assignee_ids: [A, B] };
     expect(isAssignedTo(task, B)).toBe(true);
     expect(isAssignedTo(task, C)).toBe(false);
+  });
+});
+
+describe(alertSign, () => {
+  const task = (subscribed: boolean) => ({ created_by_user_id: A, assigned_user_id: B, assignee_ids: [B], subscribed });
+
+  it("says nothing to whoever made the task or is on it, who hear about it anyway", () => {
+    expect(alertSign(task(true), A)).toBeNull();
+    expect(alertSign(task(true), B)).toBeNull();
+    expect(alertSign(task(false), C)).toBeNull();
+  });
+
+  it("says so to somebody who chose otherwise", () => {
+    expect(alertSign(task(false), A)).toBe("muted");
+    expect(alertSign(task(false), B)).toBe("muted");
+    expect(alertSign(task(true), C)).toBe("following");
   });
 });
 

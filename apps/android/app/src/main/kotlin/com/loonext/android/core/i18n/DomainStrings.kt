@@ -98,6 +98,7 @@ object DomainStrings : AppStrings.Section {
 
         // ── What one member reaches on one number, and why (#348/#286) ───────
         "domain.numberAccessCanText" to "Can text",
+        "domain.numberAccessCanRead" to "Can read",
         "domain.numberAccessNoteOnly" to "Read and notes only",
         "domain.numberAccessHidden" to "Hidden",
         // `{role}` is the wire value the rule named — a role, never translated,
@@ -466,8 +467,7 @@ object DomainStrings : AppStrings.Section {
             "Calendar sync is disconnected or has not checked in recently, so this " +
             "reminder is waiting. It will send after sync is verified again.",
         "domain.scheduledHoldCustomerReplied" to
-            "They replied after you scheduled this, so we held it rather than talk " +
-            "over them. Send it anyway, or cancel it.",
+            "They wrote back first, so this text hasn't gone out.",
         "domain.scheduledHoldOptedOut" to
             "They replied STOP after you scheduled this, so it was not sent. Only " +
             "they can undo that.",
@@ -494,7 +494,7 @@ object DomainStrings : AppStrings.Section {
         "domain.clockTheirTimeContact" to "their time, set on their contact",
         "domain.clockTheirTimeAreaCode" to "their time, from their area code",
         "domain.clockWorkspaceTime" to "your workspace's time, because we don't know theirs",
-        "domain.scheduledPresetTomorrow" to "Tomorrow, 8:00am",
+        "domain.scheduledPresetTomorrow" to "Tomorrow, 8:00 AM",
         // #228 — the relationship line and its months.
         "domain.monthJanuary" to "January",
         "domain.monthFebruary" to "February",
@@ -511,7 +511,7 @@ object DomainStrings : AppStrings.Section {
         "domain.contactSince" to "Customer since {since}, {conversations}",
         "domain.contactConversationOne" to "1 conversation",
         "domain.contactConversationMany" to "{count} conversations",
-        "domain.scheduledPresetMonday" to "Monday, 8:00am",
+        "domain.scheduledPresetMonday" to "Monday, 8:00 AM",
         "domain.scheduledPresetCustom" to "Pick a time",
 
         // ── Referring another business (#288/#399) ───────────────────────────
@@ -541,20 +541,10 @@ object DomainStrings : AppStrings.Section {
         // The label has to be the heading shown on the screen, or the switch is
         // a guess.
         "domain.panelResponseTime" to "Response time",
-        "domain.panelPipeline" to "Quotes",
+        "domain.panelPipeline" to "Quotes won",
         "domain.panelSatisfaction" to "Satisfaction",
         "domain.panelLeadSources" to "Where your customers come from",
         "domain.panelRecentCalls" to "Recent calls",
-        "domain.panelResponseTimeNote" to
-            "How fast new customers got an answer this week.",
-        "domain.panelPipelineNote" to
-            "What you quoted this month, and how much of it landed.",
-        "domain.panelSatisfactionNote" to
-            "Whether the people you answered were happy.",
-        "domain.panelLeadSourcesNote" to
-            "Which channels are actually bringing work in.",
-        "domain.panelRecentCallsNote" to "The last few calls, in and out.",
-
         // ── Confirming a handover of the business (#537) ─────────────────────
         "domain.handoverTitle" to "Confirm it's you",
         // Two sentences rather than one that covers both: "enter your code" is
@@ -586,8 +576,7 @@ object DomainStrings : AppStrings.Section {
         // ── Before and after (#294) ──────────────────────────────────────────
         // #228 — the on-my-way control.
         "domain.onMyWayAction" to "On my way",
-        "domain.onMyWayPrompt" to "How long?",
-        "domain.onMyWayGatedNote" to "Sends straight away, and follows the same rules as any text.",
+        "domain.onMyWayPrompt" to "Text them you'll arrive in",
         "domain.workPhaseBefore" to "Before",
         "domain.workPhaseAfter" to "After",
         // Named rather than "None": most notes are neither, and "None" invites a
@@ -610,7 +599,7 @@ object DomainStrings : AppStrings.Section {
         "domain.snoozePresetNextWeek" to "Next week",
         "domain.followUpPresetThreeDays" to "In 3 days",
         "domain.followUpPresetTwoWeeks" to "In 2 weeks",
-        "domain.snoozeFallback" to "Snoozed",
+        "domain.snoozeFallback" to "Reminder set",
 
         // ── How long before an appointment a reminder goes (#237) ────────────
         "domain.reminderOffsetDayBefore" to "The day before",
@@ -625,9 +614,6 @@ object DomainStrings : AppStrings.Section {
         "domain.twoClocksThere" to "their time",
         "domain.twoClocksHere" to "yours",
         "domain.twoClocksLine" to "{there} their time, {here} yours",
-        // A middot is announced as "middle dot" or skipped entirely, so the
-        // spoken form spells the two facts out.
-        "domain.twoClocksSpoken" to "{there} their time, which is {here} yours",
         "domain.twoClocksChoiceTheirs" to "Their time",
         "domain.twoClocksChoiceYours" to "Your time",
 
@@ -688,7 +674,8 @@ object DomainStrings : AppStrings.Section {
 
         // ── What one member reaches on one number, and why (#348/#286) ───────
         "domain.numberAccessCanText" to "Peut texter",
-        "domain.numberAccessNoteOnly" to "Consultation et notes seulement",
+        "domain.numberAccessCanRead" to "Peut lire",
+        "domain.numberAccessNoteOnly" to "Lecture et notes",
         "domain.numberAccessHidden" to "Masqué",
         "domain.numberAccessRuleNamingYou" to "Une règle qui vous nomme",
         "domain.numberAccessRuleNamingThem" to "Une règle qui nomme cette personne",
@@ -1077,9 +1064,7 @@ object DomainStrings : AppStrings.Section {
             "vérifiée récemment, alors ce rappel est en attente. Il partira après " +
             "une nouvelle vérification.",
         "domain.scheduledHoldCustomerReplied" to
-            "Le client a répondu après votre programmation, alors nous avons retenu " +
-            "le message plutôt que de lui couper la parole. Envoyez-le quand même, " +
-            "ou annulez-le.",
+            "Le client a écrit entre-temps, alors ce texto n'est pas parti.",
         // STOP is the carrier's keyword and never translated: the customer types
         // the same five letters in Montreal as in Denver.
         "domain.scheduledHoldOptedOut" to
@@ -1154,21 +1139,10 @@ object DomainStrings : AppStrings.Section {
 
         // ── Which measures a member may put away (#540) ──────────────────────
         "domain.panelResponseTime" to "Temps de réponse",
-        "domain.panelPipeline" to "Devis",
+        "domain.panelPipeline" to "Devis acceptés",
         "domain.panelSatisfaction" to "Satisfaction",
         "domain.panelLeadSources" to "D'où viennent vos clients",
         "domain.panelRecentCalls" to "Appels récents",
-        "domain.panelResponseTimeNote" to
-            "À quelle vitesse les nouveaux clients ont eu une réponse cette semaine.",
-        "domain.panelPipelineNote" to
-            "Ce que vous avez proposé en devis ce mois-ci, et quelle part vous avez " +
-            "décrochée.",
-        "domain.panelSatisfactionNote" to
-            "Si les personnes à qui vous avez répondu étaient satisfaites.",
-        "domain.panelLeadSourcesNote" to
-            "Quels canaux amènent réellement du travail.",
-        "domain.panelRecentCallsNote" to "Les derniers appels, entrants et sortants.",
-
         // ── Confirming a handover of the business (#537) ─────────────────────
         "domain.handoverTitle" to "Confirmez votre identité",
         "domain.handoverWhereAuthenticator" to
@@ -1194,8 +1168,7 @@ object DomainStrings : AppStrings.Section {
 
         // ── Before and after (#294) ──────────────────────────────────────────
         "domain.onMyWayAction" to "En route",
-        "domain.onMyWayPrompt" to "Dans combien de temps ?",
-        "domain.onMyWayGatedNote" to "S'envoie immédiatement, et suit les mêmes règles que n'importe quel texto.",
+        "domain.onMyWayPrompt" to "Leur texter que vous arrivez dans",
         "domain.workPhaseBefore" to "Avant",
         "domain.workPhaseAfter" to "Après",
         "domain.workPhaseUnset" to "Ni un avant ni un après",
@@ -1212,7 +1185,7 @@ object DomainStrings : AppStrings.Section {
         "domain.snoozePresetNextWeek" to "Semaine prochaine",
         "domain.followUpPresetThreeDays" to "Dans 3 jours",
         "domain.followUpPresetTwoWeeks" to "Dans 2 semaines",
-        "domain.snoozeFallback" to "Reportée",
+        "domain.snoozeFallback" to "Rappel prévu",
 
         // ── How long before an appointment a reminder goes (#237) ────────────
         "domain.reminderOffsetDayBefore" to "La veille",
@@ -1225,8 +1198,6 @@ object DomainStrings : AppStrings.Section {
         "domain.twoClocksThere" to "à leur heure",
         "domain.twoClocksHere" to "à la vôtre",
         "domain.twoClocksLine" to "{there} à leur heure, {here} à la vôtre",
-        "domain.twoClocksSpoken" to
-            "{there} à leur heure, ce qui fait {here} à la vôtre",
         "domain.twoClocksChoiceTheirs" to "Son heure locale",
         "domain.twoClocksChoiceYours" to "Votre heure locale",
 

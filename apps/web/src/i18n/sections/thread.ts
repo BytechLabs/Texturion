@@ -86,6 +86,7 @@ export const threadEn = {
   // The coarse media kinds a non-image MMS chip is labelled with (#189).
   mediaImage: "Image",
   mediaAudio: "Audio",
+  mediaPhoto: "Photo",
   mediaVideo: "Video",
   mediaContactCard: "Contact card",
   mediaCalendarInvite: "Calendar invite",
@@ -96,36 +97,33 @@ export const threadEn = {
 
   // --- The attachments gallery (attachments-gallery.tsx) --------------------
   attachments: "Attachments",
-  galleryDescription: "Photos and files shared in the conversation with {name}.",
-  tabImages: "Images",
+  galleryDescription: "Photos and files from {name}.",
+  tabImages: "Photos",
   tabFiles: "Files",
   galleryLoadFailed: "We couldn't load the attachments.",
   loadMore: "Load more",
   loadingMore: "Loading…",
-  noPhotosYet: "No photos shared in this conversation yet.",
-  noFilesYet: "No files shared in this conversation yet.",
-  openGalleryPhotoAria: "Open {source} photo from {when}",
-  viewAllAttachmentsAria: "View all attachments ({count})",
+  noPhotosYet: "No photos yet",
+  noFilesYet: "No files yet",
+  openGalleryPhotoAria: "Open photo from {when}",
+  fileOfType: "{type} file",
 
   // --- One message bubble (message-bubble.tsx) ------------------------------
   deliverySending: "Sending…",
   deliverySent: "Sent",
   deliveryDelivered: "Delivered",
-  /** Screen-reader words for the same three states, read after the time. */
-  srSending: "sending",
-  srSent: "sent",
+  /** Read after the last text of ours that arrived. */
   srDelivered: "delivered",
   retry: "Retry",
   retrying: "Retrying…",
   sendAgain: "Send again",
   finishCurrentDraft: "Finish or clear your current draft first.",
   editFailedDraft: "Edit",
-  pinned: "Pinned",
-  pinnedSrSuffix: ", pinned message",
+  pinnedOnTop: "Pinned to the top",
+  pinnedInInbox: "Pinned in the inbox",
   done: "Done",
   task: "Task",
   openTaskAria: "Open the task: {title}",
-  noteOnTask: "on: {title}",
   internalNote: "Internal note",
   /** #725: who wrote an automated text, in place of the owner's name. */
   sentAutomatically: "Sent automatically",
@@ -147,8 +145,6 @@ export const threadEn = {
   jumpToLatest: "Jump to latest",
   dismissNotice: "Dismiss",
   newMessage: "New message",
-  showingFilter: "Showing {kinds}",
-  showingFilterAria: "Showing {kinds} only. Show everything.",
   messagesWithAria: "Messages with {name}",
   messageAuthorPrefix: "{name}: ",
   conversationPaneAria: "Conversation",
@@ -161,7 +157,6 @@ export const threadEn = {
   jumpToPinnedAria: "Jump to pinned message: {snippet}",
   /** #716: the count on a collapsed stack of pins. */
   pinnedCount: "Pinned ({count})",
-  pinnedJump: "Jump to pinned message",
   jump: "Jump",
 
   // --- The catch-up card (thread-summary-card.tsx) --------------------------
@@ -187,8 +182,6 @@ export const threadEn = {
     "binding however it is worded.",
 
   // --- The catch-up offer beside the Lou orb (catch-up-hint.tsx) ------------
-  catchUpHint: "Catch up on this conversation?",
-  catchUpRecap: "Recap",
   notNow: "Not now",
 
   // --- "This looks like spam" (spam-suspected-banner.tsx) -------------------
@@ -225,7 +218,7 @@ export const threadEn = {
     "This customer texted STOP, so their carrier is blocking your texts. " +
     "Only they can undo it, by texting START to your number.",
   bannerOptedOut:
-    "This customer is marked opted out. You can undo that on their contact.",
+    "This customer is marked opted out.",
   bannerPastDue: "Update your payment method to send messages.",
   updatePayment: "Update payment",
   opening: "Opening…",
@@ -262,18 +255,11 @@ export const threadEn = {
   capRaiseFailed: "Couldn't raise the cap.",
 
   // --- The composer (composer.tsx) ------------------------------------------
-  composerModeAria: "Composer mode",
-  modeText: "Text",
-  modeNote: "Note",
   fileFallbackName: "File",
   removeAria: "Remove {name}",
   unsentNotice:
     "We couldn’t confirm this send. Press send to try again. It won’t send twice.",
   sendsAs: "Sends as:",
-  attachFilesAria: "Attach files",
-  attachTooltip: "Attach up to {count} files, 1 MB each",
-  savedReplyAria: "Insert a saved reply",
-  savedReplyTooltip: "Saved replies, or type “/”",
   draftWithLou: "Draft with Lou",
   finishWithLou: "Finish with Lou",
   addToMessageAria: "Add to message",
@@ -281,7 +267,6 @@ export const threadEn = {
   savedReply: "Saved reply",
   attachNoteFilesAria: "Attach files to this note",
   attachNoteTooltip: "Attach up to {count} files, 25 MB each",
-  notePlaceholder: "Write an internal note…",
   textPlaceholder: "Text message",
   noteAria: "Internal note",
   messageAria: "Message",
@@ -310,14 +295,17 @@ export const threadEn = {
   noteFilesSomeFailed:
     "Your note was saved, but {failed} of {total} files didn't upload. Add " +
     "them again from the note's menu.",
+  editNote: "Edit note",
   changeNoteFiles: "Add or remove files",
   noteFilesTitle: "Files on this note",
   fileReadFailed: "Couldn't read that file. Try attaching it again.",
   sendFailedConnection: "That didn't send. Check your connection and try again.",
   scheduledFor: "Scheduled for {when}. You can cancel it any time before it goes.",
   scheduleFailed: "That could not be scheduled. Try again.",
-  scheduledNoPhotos: "A scheduled text can't carry photos yet.",
-  scheduledActions: "Scheduled text actions",
+  scheduledGoesOut: "Goes out {when}",
+  scheduledGoingOut: "Going out now",
+  sendNow: "Send now",
+  scheduledDontSend: "Don't send",
   scheduledEditText: "Edit text",
   scheduledChangeTime: "Change time",
   scheduledUpdateFailed: "That scheduled text could not be updated. Try again.",
@@ -383,6 +371,7 @@ export const threadEn = {
   findNext: "Next match",
   findClose: "Close search",
   makeATask: "Make a task",
+  makeAnotherTask: "Make another task",
   copyText: "Copy text",
   retrySend: "Retry send",
   copied: "Copied to clipboard.",
@@ -418,9 +407,10 @@ export const threadEn = {
   create: "Create",
 
   // --- Send later (send-later-menu.tsx) -------------------------------------
-  theirClock: "Their clock: {source}",
+  theirClock: "Send later, {source}",
   yourWorkspaceTime: "Your workspace's time",
   pickATime: "Pick a time…",
+  sendLaterYours: "{time} for you",
   sendLater: "Send later",
   pickWhichClock: "Pick which clock you mean. They are {delta}.",
   clocksSame: "on the same clock",
@@ -450,69 +440,36 @@ export const threadEn = {
 
   // --- Snooze and follow-up (snooze-menu.tsx) -------------------------------
   cancelTheReminder: "Cancel the reminder",
-  bringBackNow: "Bring back now",
-  snoozeUntilMenu: "Snooze until…",
-  /** #710: what Snooze does, beside Mute, which sounds like the same thing. */
-  snoozeHint: "Hides it from your inbox until then",
-  remindMeToChaseMenu: "Remind me to chase…",
   pickADate: "Pick a date…",
-  remindMeToChaseTitle: "Remind me to chase",
-  snoozeUntilTitle: "Snooze until",
-  followUpDescription:
-    "It comes back then as something to chase, unless they reply first, in " +
-    "which case there is nothing to chase and the reminder disappears.",
-  snoozeDescription:
-    "It comes back to your inbox then, and immediately if the customer " +
-    "replies before that.",
+  laterDescription: "It leaves your inbox until then, or until they write back.",
   returnDateAria: "Return date and time",
   whyPlaceholder: "Why? (optional)",
-  whySnoozingAria: "Why you are snoozing this",
   remindMe: "Remind me",
-  snooze: "Snooze",
-  /*
-   * The return time, in two halves.
-   *
-   * The WHEN-clause is built first and a whole LEAD sentence wraps it, rather
-   * than one label having its first word swapped out
-   * (`label.replace(/^Back/, "Chase")`). That splice is a rule about English
-   * grammar written in a regex: it does nothing at all once the label is
-   * French, and it fails silently — the chip keeps saying "back" where it means
-   * "chase" and nothing in the type system notices.
-   */
   snoozeWhenAt: "at {time}",
   snoozeWhenTomorrow: "tomorrow, {time}",
   snoozeWhenWeekday: "{weekday}, {time}",
   snoozeWhenDate: "{date}",
-  snoozeLeadBack: "Back {when}",
-  snoozeLeadChase: "Chase {when}",
-  snoozeLeadSnoozedToast: "Snoozed, back {when}",
-  snoozeLeadRemindToast: "I'll remind you, back {when}",
+  snoozeLeadBack: "Reminder {when}",
+  snoozeLeadToast: "I'll remind you {when}",
   /** A stored return time this build cannot read. Never a blank chip. */
-  snoozedFallback: "Snoozed",
+  snoozedFallback: "Reminder set",
 
   // --- The thread header and its menus (thread-header.tsx) ------------------
   backToInbox: "Back to inbox",
-  viewContactAria: "View contact details for {name}, {phone}",
+  viewContactAria: "Open {name}, {phone}",
   addAName: "Add a name",
-  copyPhoneAria: "Copy phone number",
   numberCopied: "Number copied.",
-  bringBackTitle: "Bring this back to your inbox now",
-  statusAria: "Status: {status}. Change status",
-  assignAria: "Assign",
-  assignedToAria: "Assigned to {name}. Reassign",
   assignTo: "Assign to",
   assignedTo: "Assigned to {name}",
+  assignedToYou: "Assigned to you",
+  you: "you",
   teammateLower: "teammate",
   assignFailed: "Couldn't assign.",
-  hideInfoAria: "Hide conversation info",
-  showInfoAria: "Show conversation info",
   conversationInfo: "Conversation info",
-  showLabel: "Show",
   markUnread: "Mark unread",
   markedUnread: "Marked unread",
   markUnreadFailed: "Couldn't mark this unread.",
   spam: "Spam",
-  viewAttachments: "View attachments",
   statusUpdateFailed: "Couldn't update the status.",
   conversationClosed: "Conversation closed",
   undoFailed: "Couldn't undo.",
@@ -520,17 +477,16 @@ export const threadEn = {
   markedAsSpam: "Marked as spam",
   markedAsNotSpam: "Marked as not spam",
   reminderSetFailed: "Couldn't set that reminder.",
-  snoozeFailed: "Couldn't snooze this conversation.",
   muteMenu: "Mute notifications",
-  muteHint: "Keeps it in your inbox, without alerts",
   mute1h: "For 1 hour",
   mute8h: "For 8 hours",
   mute1w: "For 1 week",
   muteForever: "Until I unmute",
   unmute: "Unmute notifications",
-  mutedBadge: "Muted",
   mutedUntil: "Muted until {when}",
-  mutedIndefinitely: "Muted until you unmute",
+  mutedBadge: "Muted",
+  following: "Following",
+  notUrgentToast: "Not urgent any more",
   mutedToast: "Muted. @mentions and assignments still reach you.",
   unmutedToast: "Notifications back on for this conversation",
   muteFailed: "Couldn't mute this conversation.",
@@ -540,9 +496,8 @@ export const threadEn = {
   followedToast: "Following. You will hear about every new message.",
   unfollowedToast: "No longer following",
   followFailed: "Couldn't update following.",
-  bringBackFailed: "Couldn't bring this back.",
+  reminderCancelFailed: "Couldn't cancel that reminder.",
   reminderCancelled: "Reminder cancelled",
-  backInYourInbox: "Back in your inbox",
   pinUpdateFailed: "Couldn't update pin.",
   conversationPinned: "Conversation pinned",
   conversationUnpinned: "Conversation unpinned",
@@ -552,12 +507,12 @@ export const threadEn = {
   markOptedInAgain: "Mark opted in again",
   markedOptedInAgain: "Marked opted in again.",
   optOutUpdateFailed: "Couldn't update opt-out.",
-  optOutContact: "Opt out of texts",
+  optOutContact: "Stop texting them",
   optOutTitle: "Stop texts to {name} at this number?",
   optOutDescription:
     "This blocks future texts to this number and records the opt-out in the conversation.",
   optingOut: "Opting out…",
-  optOut: "Opt out",
+  optOut: "Stop texting",
   contactOptedOut: "Number opted out.",
   optOutFailed: "Couldn't opt out this number.",
 
@@ -565,25 +520,52 @@ export const threadEn = {
   conversationNotFound: "This conversation doesn't exist or was removed.",
   conversationInfoForAria: "Conversation info for {name}",
   resizePanelAria: "Resize contact panel",
-  panelWidthLabel: "Panel width",
-  panelOptionsAria: "Panel options",
   panelWidthAria: "{pixels} pixels",
-  /** #723: the preset widths, listed in the panel's ⋯ menu (#742). */
-  panelWidthNarrow: "Narrow",
-  panelWidthDefault: "Default",
-  panelWidthWide: "Wide",
 
-  // --- In-thread filter (thread-filter.ts) ----------------------------------
-  categoryMessages: "Messages",
-  categoryNotes: "Notes",
-  categoryEvents: "Events",
+  // --- What was said, and the work behind it (D245) -------------------------
+  noteForTheCrew: "Note for the crew",
+  notePlaceholder: "Note",
+  noteHeading: "Note, only your crew sees it",
+  backToTexting: "Back to texting",
+  noteFrom: "Note from {name}",
+  /** The customer's own hour, in a message's details, when it isn't ours. */
+  sentTheirTime: "{time} their time",
+  openTask: "Open task",
+  leadPaid: "{amount} paid",
+  leadDisputed: "Disputed {amount}",
+  leadSaidYes: "Said yes to {amount}",
+  leadSaidNo: "Said no to {amount}",
+  leadWithdrawn: "Quote for {amount}, withdrawn",
+  leadExpired: "Quote for {amount}, expired",
+  leadNotSent: "Quote for {amount}, not\u00A0sent",
+  leadQuoteFailed: "Quote for {amount}, not\u00A0delivered",
+  leadRequestFailed: "Request for {amount}, not\u00A0delivered",
+  leadNoAnswer: "Quote for {amount}, no answer yet",
+  leadOwedDay: "{amount} owed for 1 day",
+  leadOwedDays: "{amount} owed for {days} days",
+  /** Under everything somebody owes, when that is more than one amount. */
+  leadAndMore: "{what}, and {count} more",
+  leadOnTheWay: "{name} is on the way, about {time}",
+  leadYouOnTheWay: "You're on the way, about {time}",
+  leadWasBooked: "Was booked {when}",
+  leadWasDue: "Was due {when}",
+  openWorkAria: "{line}. Open money, tasks and notes",
+  workMoney: "Money",
+  workTasks: "Tasks",
+  workNotes: "Notes",
+  showDone: "Show {count} done",
+  hideDone: "Hide what's done",
+  addMoneyAria: "Send a quote or ask for a payment",
+  photosAndFiles: "Photos and files",
+  whatHappened: "What happened",
+  nothingHappened: "Nothing yet.",
+  customerDetails: "Customer details",
+  inTheirDetails: "In their details",
+  hidePinned: "Show only the newest pinned message",
 
-  // --- The empty timeline, per filter (thread-filter.ts) --------------------
+  // --- The empty conversation -----------------------------------------------
   emptyAll: "No messages yet. Say hello below.",
-  emptyMessages: "No messages yet.",
-  emptyNotes: "No internal notes on this conversation.",
-  emptyEvents: "Nothing has happened on this conversation yet.",
-  emptyFiltered: "Nothing to show with the current filters.",
+
 
   // --- Done, on one message (done.ts) ---------------------------------------
   markDone: "Mark done",
@@ -653,6 +635,9 @@ export const threadEn = {
   sysPaymentRequestedGeneric: "{by} asked for a payment",
   sysPaymentPaid: "They paid {amount}",
   sysPaymentPaidGeneric: "They paid",
+  sysPaymentByHand: "{by} recorded a {amount} payment, {how}",
+  sysPaymentOwed: "{by} noted that {amount} is owed",
+  sysPaymentReopened: "{by} marked {amount} as not paid",
   sysPaymentCancelled: "{by} called off the {amount} request",
   sysPaymentCancelledGeneric: "{by} called off the request",
   sysPaymentRefunded: "{amount} went back to them",
@@ -666,7 +651,15 @@ export const threadEn = {
    * is one rule for the call lines. Kept as its own key so a language that
    * punctuates an apposition differently can say so.
    */
-  sysPaymentWithDescription: "{line}: {description}",
+  sysPaymentWithDescription: "{line}, {description}",
+  sysQuoteSent: "{by} sent a quote",
+  sysQuoteAccepted: "They said yes to the quote",
+  sysQuoteAcceptedBy: "{by} noted that they said yes",
+  sysQuoteDeclined: "They said no to the quote",
+  sysQuoteDeclinedBy: "{by} noted that they said no",
+  sysQuoteWithdrawn: "{by} withdrew the quote",
+  sysQuoteReopened: "{by} reopened the quote",
+  sysQuoteDetail: "{line}: {amount}, {description}",
   // #317: a file we would not store. Every arm ends in what to DO about it,
   // because that is the only part the crew can act on between jobs.
   /*
@@ -711,8 +704,6 @@ export const threadEn = {
   sysAnswered: "Call answered",
   /** A call line and how long it lasted, joined. */
   sysWithDuration: "{line}, {duration}",
-  openTheTaskAria: "{sentence}. Open the task",
-  goToThatMessageAria: "{sentence}. Go to that message",
 
   // --- Dictating a wrap-up: why the mic did not open (use-wrap-up-recorder) --
   micNotFound:
@@ -824,7 +815,6 @@ export const threadEn = {
      carrying its own "25" would drift the day that changes. */
   retrySendFailed: "Couldn't retry that message. Try again.",
   scheduledCancelled: "Cancelled. That text will not go out.",
-  scheduledCancelAria: "Cancel the message scheduled for {when}",
   scheduledFallback: "Scheduled",
   stagedFileFallbackName: "File",
   stagedFileMarkUpAria: "Draw on {name}",
@@ -901,6 +891,7 @@ export const threadFr: Translated<typeof threadEn> = {
 
   mediaImage: "Image",
   mediaAudio: "Audio",
+  mediaPhoto: "Photo",
   mediaVideo: "Vidéo",
   mediaContactCard: "Fiche de contact",
   mediaCalendarInvite: "Invitation au calendrier",
@@ -912,35 +903,32 @@ export const threadFr: Translated<typeof threadEn> = {
   // --- The attachments gallery ---------------------------------------------
   attachments: "Pièces jointes",
   galleryDescription:
-    "Photos et fichiers partagés dans la conversation avec {name}.",
-  tabImages: "Images",
+    "Photos et fichiers de {name}.",
+  tabImages: "Photos",
   tabFiles: "Fichiers",
   galleryLoadFailed: "Impossible de charger les pièces jointes.",
   loadMore: "Afficher plus",
   loadingMore: "Chargement…",
-  noPhotosYet: "Aucune photo partagée dans cette conversation pour l'instant.",
-  noFilesYet: "Aucun fichier partagé dans cette conversation pour l'instant.",
-  openGalleryPhotoAria: "Ouvrir la photo {source} du {when}",
-  viewAllAttachmentsAria: "Voir toutes les pièces jointes ({count})",
+  noPhotosYet: "Aucune photo pour l'instant",
+  noFilesYet: "Aucun fichier pour l'instant",
+  openGalleryPhotoAria: "Ouvrir la photo du {when}",
+  fileOfType: "Fichier {type}",
 
   // --- One message bubble ---------------------------------------------------
   deliverySending: "Envoi…",
   deliverySent: "Envoyé",
   deliveryDelivered: "Livré",
-  srSending: "envoi en cours",
-  srSent: "envoyé",
   srDelivered: "livré",
   retry: "Réessayer",
   retrying: "Nouvel essai…",
   sendAgain: "Renvoyer",
   finishCurrentDraft: "Terminez ou effacez d’abord votre brouillon.",
   editFailedDraft: "Modifier",
-  pinned: "Épinglé",
-  pinnedSrSuffix: ", message épinglé",
+  pinnedOnTop: "Épinglé en haut",
+  pinnedInInbox: "Épinglée dans la boîte de réception",
   done: "Fait",
   task: "Tâche",
   openTaskAria: "Ouvrir la tâche : {title}",
-  noteOnTask: "sur : {title}",
   internalNote: "Note interne",
   sentAutomatically: "Envoyé automatiquement",
   sentAutomaticallyBy: "Envoyé automatiquement : {automation}",
@@ -960,8 +948,6 @@ export const threadFr: Translated<typeof threadEn> = {
   jumpToLatest: "Aller au plus récent",
   dismissNotice: "Fermer",
   newMessage: "Nouveau message",
-  showingFilter: "Affichage : {kinds}",
-  showingFilterAria: "Affichage de {kinds} seulement. Tout afficher.",
   messagesWithAria: "Messages avec {name}",
   messageAuthorPrefix: "{name} : ",
   conversationPaneAria: "Conversation",
@@ -973,7 +959,6 @@ export const threadFr: Translated<typeof threadEn> = {
   pinnedMessagesAria: "Messages épinglés",
   jumpToPinnedAria: "Aller au message épinglé : {snippet}",
   pinnedCount: "Épinglés ({count})",
-  pinnedJump: "Aller au message épinglé",
   jump: "Aller",
 
   // --- The catch-up card ----------------------------------------------------
@@ -999,8 +984,6 @@ export const threadFr: Translated<typeof threadEn> = {
     "Cette demande est contraignante, peu importe la formulation.",
 
   // --- The catch-up offer beside the Lou orb ---------------------------------
-  catchUpHint: "Résumer cette conversation ?",
-  catchUpRecap: "Résumé",
   notNow: "Pas maintenant",
 
   // --- "This looks like spam" ------------------------------------------------
@@ -1029,8 +1012,7 @@ export const threadFr: Translated<typeof threadEn> = {
     "Ce client a texté STOP : son fournisseur bloque vos textos. Lui seul " +
     "peut annuler ce blocage, en textant START à votre numéro.",
   bannerOptedOut:
-    "Ce client est marqué comme désabonné. Vous pouvez annuler cela dans sa " +
-    "fiche de contact.",
+    "Ce client est marqué comme désabonné.",
   bannerPastDue: "Mettez à jour votre moyen de paiement pour envoyer des messages.",
   updatePayment: "Mettre à jour le paiement",
   opening: "Ouverture…",
@@ -1072,19 +1054,12 @@ export const threadFr: Translated<typeof threadEn> = {
   capRaiseFailed: "Impossible de relever le plafond.",
 
   // --- The composer ---------------------------------------------------------
-  composerModeAria: "Mode de rédaction",
-  modeText: "Texto",
-  modeNote: "Note",
   fileFallbackName: "Fichier",
   removeAria: "Retirer {name}",
   unsentNotice:
     "L’envoi n’a pas été confirmé. Appuyez sur Envoyer pour réessayer. " +
     "Le message ne partira pas deux fois.",
   sendsAs: "Sera envoyé ainsi :",
-  attachFilesAria: "Joindre des fichiers",
-  attachTooltip: "Joignez jusqu'à {count} fichiers, 1 Mo chacun",
-  savedReplyAria: "Insérer une réponse enregistrée",
-  savedReplyTooltip: "Réponses enregistrées, ou tapez « / »",
   draftWithLou: "Rédiger avec Lou",
   finishWithLou: "Terminer avec Lou",
   addToMessageAria: "Ajouter au message",
@@ -1092,7 +1067,6 @@ export const threadFr: Translated<typeof threadEn> = {
   savedReply: "Réponse enregistrée",
   attachNoteFilesAria: "Joindre des fichiers à cette note",
   attachNoteTooltip: "Joignez jusqu'à {count} fichiers, 25 Mo chacun",
-  notePlaceholder: "Rédiger une note interne…",
   textPlaceholder: "Texto",
   noteAria: "Note interne",
   messageAria: "Message",
@@ -1122,6 +1096,7 @@ export const threadFr: Translated<typeof threadEn> = {
   noteFilesSomeFailed:
     "Votre note est enregistrée, mais {failed} fichiers sur {total} n'ont " +
     "pas été téléversés. Ajoutez-les de nouveau depuis le menu de la note.",
+  editNote: "Modifier la note",
   changeNoteFiles: "Ajouter ou retirer des fichiers",
   noteFilesTitle: "Fichiers de cette note",
   fileReadFailed: "Impossible de lire ce fichier. Joignez-le de nouveau.",
@@ -1130,8 +1105,10 @@ export const threadFr: Translated<typeof threadEn> = {
   scheduledFor:
     "Programmé pour {when}. Vous pouvez l'annuler à tout moment avant l'envoi.",
   scheduleFailed: "Impossible de programmer cet envoi. Réessayez.",
-  scheduledNoPhotos: "Un texto programmé ne peut pas encore contenir de photos.",
-  scheduledActions: "Actions du texto programmé",
+  scheduledGoesOut: "Part {when}",
+  scheduledGoingOut: "Part maintenant",
+  sendNow: "Envoyer maintenant",
+  scheduledDontSend: "Ne pas envoyer",
   scheduledEditText: "Modifier le texte",
   scheduledChangeTime: "Changer l’heure",
   scheduledUpdateFailed: "Impossible de modifier ce texto programmé. Réessayez.",
@@ -1200,6 +1177,7 @@ export const threadFr: Translated<typeof threadEn> = {
   findNext: "Résultat suivant",
   findClose: "Fermer la recherche",
   makeATask: "Créer une tâche",
+  makeAnotherTask: "Créer une autre tâche",
   copyText: "Copier le texte",
   retrySend: "Renvoyer",
   copied: "Copié dans le presse-papiers.",
@@ -1237,9 +1215,10 @@ export const threadFr: Translated<typeof threadEn> = {
   create: "Créer",
 
   // --- Send later -----------------------------------------------------------
-  theirClock: "Leur heure : {source}",
+  theirClock: "Envoyer plus tard, {source}",
   yourWorkspaceTime: "L'heure de votre espace de travail",
   pickATime: "Choisir une heure…",
+  sendLaterYours: "{time} pour vous",
   sendLater: "Envoyer plus tard",
   pickWhichClock: "Choisissez de quelle heure vous parlez. Elles sont {delta}.",
   clocksSame: "à la même heure",
@@ -1271,58 +1250,35 @@ export const threadFr: Translated<typeof threadEn> = {
 
   // --- Snooze and follow-up -------------------------------------------------
   cancelTheReminder: "Annuler le rappel",
-  bringBackNow: "Ramener maintenant",
-  snoozeUntilMenu: "Reporter jusqu'à…",
-  snoozeHint: "Le retire de votre boîte jusque-là",
-  remindMeToChaseMenu: "Me rappeler de relancer…",
   pickADate: "Choisir une date…",
-  remindMeToChaseTitle: "Me rappeler de relancer",
-  snoozeUntilTitle: "Reporter jusqu'à",
-  followUpDescription:
-    "La conversation revient alors comme une relance à faire, sauf si le " +
-    "client répond avant, auquel cas il n'y a plus rien à relancer et le " +
-    "rappel disparaît.",
-  snoozeDescription:
-    "La conversation revient alors dans votre boîte de réception, et " +
-    "immédiatement si le client répond avant.",
+  laterDescription: "Elle quitte votre boîte jusque-là, ou jusqu'à la réponse du client.",
   returnDateAria: "Date et heure de retour",
   whyPlaceholder: "Pourquoi ? (facultatif)",
-  whySnoozingAria: "Pourquoi vous reportez cette conversation",
   remindMe: "Me rappeler",
-  snooze: "Reporter",
   snoozeWhenAt: "à {time}",
   snoozeWhenTomorrow: "demain, {time}",
   snoozeWhenWeekday: "{weekday}, {time}",
   snoozeWhenDate: "le {date}",
-  snoozeLeadBack: "De retour {when}",
-  snoozeLeadChase: "Relancer {when}",
-  snoozeLeadSnoozedToast: "Reportée, de retour {when}",
-  snoozeLeadRemindToast: "Je vous le rappellerai, de retour {when}",
-  snoozedFallback: "Reportée",
+  snoozeLeadBack: "Rappel {when}",
+  snoozeLeadToast: "Je vous le rappellerai {when}",
+  snoozedFallback: "Rappel prévu",
 
   // --- The thread header and its menus --------------------------------------
   backToInbox: "Retour à la boîte de réception",
-  viewContactAria: "Voir la fiche de contact de {name}, {phone}",
+  viewContactAria: "Ouvrir {name}, {phone}",
   addAName: "Ajouter un nom",
-  copyPhoneAria: "Copier le numéro de téléphone",
   numberCopied: "Numéro copié.",
-  bringBackTitle: "Ramener ceci dans votre boîte de réception maintenant",
-  statusAria: "Statut : {status}. Changer le statut",
-  assignAria: "Assigner",
-  assignedToAria: "Assignée à {name}. Réassigner",
   assignTo: "Assigner à",
   assignedTo: "Assignée à {name}",
+  assignedToYou: "Assignée à vous",
+  you: "vous",
   teammateLower: "un membre de l'équipe",
   assignFailed: "Impossible d'assigner.",
-  hideInfoAria: "Masquer les détails de la conversation",
-  showInfoAria: "Afficher les détails de la conversation",
   conversationInfo: "Détails de la conversation",
-  showLabel: "Afficher",
   markUnread: "Marquer comme non lue",
   markedUnread: "Marquée comme non lue",
   markUnreadFailed: "Impossible de marquer ceci comme non lu.",
   spam: "Pourriel",
-  viewAttachments: "Voir les pièces jointes",
   statusUpdateFailed: "Impossible de mettre à jour le statut.",
   conversationClosed: "Conversation fermée",
   undoFailed: "Impossible d'annuler.",
@@ -1330,17 +1286,16 @@ export const threadFr: Translated<typeof threadEn> = {
   markedAsSpam: "Marquée comme pourriel",
   markedAsNotSpam: "N'est plus marquée comme pourriel",
   reminderSetFailed: "Impossible de créer ce rappel.",
-  snoozeFailed: "Impossible de reporter cette conversation.",
   muteMenu: "Mettre les notifications en sourdine",
-  muteHint: "Le garde dans votre boîte, sans alertes",
   mute1h: "Pendant 1 heure",
   mute8h: "Pendant 8 heures",
   mute1w: "Pendant 1 semaine",
   muteForever: "Jusqu'à ce que je les réactive",
   unmute: "Réactiver les notifications",
-  mutedBadge: "En sourdine",
   mutedUntil: "En sourdine jusqu'à {when}",
-  mutedIndefinitely: "En sourdine jusqu'à ce que vous les réactiviez",
+  mutedBadge: "En sourdine",
+  following: "Conversation suivie",
+  notUrgentToast: "Ce n'est plus urgent",
   mutedToast: "En sourdine. Les @mentions et les assignations vous parviennent toujours.",
   unmutedToast: "Notifications réactivées pour cette conversation",
   muteFailed: "Impossible de mettre cette conversation en sourdine.",
@@ -1350,9 +1305,8 @@ export const threadFr: Translated<typeof threadEn> = {
   followedToast: "Vous suivez cette conversation. Vous serez averti de chaque nouveau message.",
   unfollowedToast: "Vous ne suivez plus cette conversation",
   followFailed: "Impossible de modifier le suivi.",
-  bringBackFailed: "Impossible de ramener cette conversation.",
+  reminderCancelFailed: "Impossible d'annuler ce rappel.",
   reminderCancelled: "Rappel annulé",
-  backInYourInbox: "De retour dans votre boîte de réception",
   pinUpdateFailed: "Impossible de mettre à jour l'épinglage.",
   conversationPinned: "Conversation épinglée",
   conversationUnpinned: "Conversation désépinglée",
@@ -1362,12 +1316,12 @@ export const threadFr: Translated<typeof threadEn> = {
   markOptedInAgain: "Marquer comme réabonné",
   markedOptedInAgain: "Marqué comme réabonné.",
   optOutUpdateFailed: "Impossible de mettre à jour le désabonnement.",
-  optOutContact: "Désabonner des textos",
+  optOutContact: "Ne plus leur envoyer de textos",
   optOutTitle: "Arrêter les textos à ce numéro pour {name} ?",
   optOutDescription:
     "Les prochains textos à ce numéro seront bloqués. Le désabonnement sera inscrit dans la conversation.",
   optingOut: "Désabonnement…",
-  optOut: "Désabonner",
+  optOut: "Arrêter les textos",
   contactOptedOut: "Numéro désabonné.",
   optOutFailed: "Impossible de désabonner ce numéro.",
 
@@ -1375,24 +1329,49 @@ export const threadFr: Translated<typeof threadEn> = {
   conversationNotFound: "Cette conversation n'existe pas ou a été supprimée.",
   conversationInfoForAria: "Détails de la conversation avec {name}",
   resizePanelAria: "Redimensionner le panneau du contact",
-  panelWidthLabel: "Largeur du panneau",
-  panelOptionsAria: "Options du panneau",
   panelWidthAria: "{pixels} pixels",
-  panelWidthNarrow: "Étroit",
-  panelWidthDefault: "Par défaut",
-  panelWidthWide: "Large",
 
-  // --- In-thread filter -----------------------------------------------------
-  categoryMessages: "Messages",
-  categoryNotes: "Notes",
-  categoryEvents: "Événements",
+  // --- What was said, and the work behind it (D245) -------------------------
+  noteForTheCrew: "Note pour l'équipe",
+  notePlaceholder: "Note",
+  noteHeading: "Note, visible par votre équipe seulement",
+  backToTexting: "Revenir au texto",
+  noteFrom: "Note de {name}",
+  sentTheirTime: "{time} chez le client",
+  openTask: "Ouvrir la tâche",
+  leadPaid: "{amount} payés",
+  leadDisputed: "{amount} contestés",
+  leadSaidYes: "A dit oui à {amount}",
+  leadSaidNo: "A dit non à {amount}",
+  leadWithdrawn: "Devis de {amount}, retiré",
+  leadExpired: "Devis de {amount}, expiré",
+  leadNotSent: "Devis de {amount}, pas\u00A0envoyé",
+  leadQuoteFailed: "Devis de {amount}, non\u00A0livré",
+  leadRequestFailed: "Demande de {amount}, non\u00A0livrée",
+  leadNoAnswer: "Devis de {amount}, sans réponse",
+  leadOwedDay: "{amount} dus depuis 1 jour",
+  leadOwedDays: "{amount} dus depuis {days} jours",
+  leadAndMore: "{what}, et {count} de plus",
+  leadOnTheWay: "{name} est en route, vers {time}",
+  leadYouOnTheWay: "Vous êtes en route, vers {time}",
+  leadWasBooked: "Était prévu {when}",
+  leadWasDue: "Était à faire {when}",
+  openWorkAria: "{line}. Ouvrir l'argent, les tâches et les notes",
+  workMoney: "Argent",
+  workTasks: "Tâches",
+  workNotes: "Notes",
+  showDone: "Afficher les terminées ({count})",
+  hideDone: "Masquer les terminées",
+  addMoneyAria: "Envoyer un devis ou demander un paiement",
+  photosAndFiles: "Photos et fichiers",
+  whatHappened: "Ce qui s'est passé",
+  nothingHappened: "Rien pour l'instant.",
+  customerDetails: "Détails du client",
+  inTheirDetails: "Dans les détails du client",
+  hidePinned: "Montrer seulement le dernier message épinglé",
 
-  // --- The empty timeline, per filter ---------------------------------------
+  // --- The empty conversation -----------------------------------------------
   emptyAll: "Aucun message pour l'instant. Dites bonjour ci-dessous.",
-  emptyMessages: "Aucun message pour l'instant.",
-  emptyNotes: "Aucune note interne sur cette conversation.",
-  emptyEvents: "Rien ne s'est encore passé sur cette conversation.",
-  emptyFiltered: "Rien à afficher avec les filtres actuels.",
 
   // --- Done, on one message -------------------------------------------------
   markDone: "Marquer comme fait",
@@ -1436,13 +1415,24 @@ export const threadFr: Translated<typeof threadEn> = {
   sysPaymentRequestedGeneric: "{by} a demandé un paiement",
   sysPaymentPaid: "Le client a payé {amount}",
   sysPaymentPaidGeneric: "Le client a payé",
+  sysPaymentByHand: "{by} a noté un paiement de {amount}, {how}",
+  sysPaymentOwed: "{by} a noté que {amount} reste à payer",
+  sysPaymentReopened: "{by} a indiqué que {amount} n'est pas payé",
   sysPaymentCancelled: "{by} a annulé la demande de {amount}",
   sysPaymentCancelledGeneric: "{by} a annulé la demande",
   sysPaymentRefunded: "{amount} lui a été remboursé",
   sysPaymentRefundedGeneric: "L'argent lui a été remboursé",
   sysPaymentDisputed: "Sa banque a repris {amount}",
   sysPaymentDisputedGeneric: "Sa banque a repris ce paiement",
-  sysPaymentWithDescription: "{line} : {description}",
+  sysPaymentWithDescription: "{line}, {description}",
+  sysQuoteSent: "{by} a envoyé un devis",
+  sysQuoteAccepted: "Le client a dit oui au devis",
+  sysQuoteAcceptedBy: "{by} a noté que le client a dit oui",
+  sysQuoteDeclined: "Le client a dit non au devis",
+  sysQuoteDeclinedBy: "{by} a noté que le client a dit non",
+  sysQuoteWithdrawn: "{by} a retiré le devis",
+  sysQuoteReopened: "{by} a rouvert le devis",
+  sysQuoteDetail: "{line} : {amount}, {description}",
   sysMediaDownloadFailed: "Impossible de télécharger une pièce jointe. Demandez à la personne de la renvoyer.",
   sysMediaTooLarge:
     "Un fichier envoyé par ce client était trop gros pour être conservé. " +
@@ -1481,8 +1471,6 @@ export const threadFr: Translated<typeof threadEn> = {
   sysAnsweredBy: "Appel répondu par {name}",
   sysAnswered: "Appel répondu",
   sysWithDuration: "{line}, {duration}",
-  openTheTaskAria: "{sentence}. Ouvrir la tâche",
-  goToThatMessageAria: "{sentence}. Aller à ce message",
 
   // --- Dictating a wrap-up: why the mic did not open -------------------------
   micNotFound:
@@ -1587,7 +1575,6 @@ export const threadFr: Translated<typeof threadEn> = {
   // --- Sending, and what a file is allowed to be ----------------------------
   retrySendFailed: "Impossible de renvoyer ce message. Réessayez.",
   scheduledCancelled: "Annulé. Ce texto ne partira pas.",
-  scheduledCancelAria: "Annuler le message programmé pour {when}",
   scheduledFallback: "Programmé",
   stagedFileFallbackName: "Fichier",
   stagedFileMarkUpAria: "Annoter {name}",

@@ -152,7 +152,7 @@ final class ContactTimelineTests: XCTestCase {
         )
         XCTAssertEqual(
             timelineDetail(entry(kind: "call", status: "missed", talk: 0)),
-            "No answer"
+            "Called, no answer"
         )
         XCTAssertEqual(timelineTitle(entry(kind: "call", status: "answered")), "Call answered")
         XCTAssertEqual(timelineTitle(entry(kind: "call", status: "voicemail")), "Voicemail")

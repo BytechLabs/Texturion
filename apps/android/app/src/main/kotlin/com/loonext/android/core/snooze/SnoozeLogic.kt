@@ -1,6 +1,7 @@
 package com.loonext.android.core.snooze
 
 import com.loonext.android.core.i18n.AppStrings
+import com.loonext.android.core.model.MessageDirection
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.core.time.parseServerTime
 import java.time.DayOfWeek
@@ -195,6 +196,32 @@ fun followUpPresets(
         }
 }
 
+/** One time "Remind me later" offers. */
+data class LaterTime(val label: String, val at: Long)
+
+/**
+ * Which ladder "Remind me later" offers, so nobody has to choose between two. With our
+ * text the last one, somebody is waiting for their answer and will chase them in days.
+ * With theirs the last one, they are waiting for ours.
+ */
+fun laterKind(lastDirection: String?): String =
+    if (lastDirection == MessageDirection.OUTBOUND) DeferralKind.FOLLOW_UP else DeferralKind.SNOOZE
+
+/** The times of one ladder, soonest first. On a Friday "In 3 days" and "Next week" are one Monday, offered once. */
+fun laterPresets(
+    kind: String,
+    now: Instant = Instant.now(),
+    zone: ZoneId = ZoneId.systemDefault(),
+    locale: String? = null,
+): List<LaterTime> {
+    val times = if (kind == DeferralKind.FOLLOW_UP) {
+        followUpPresets(now, zone, locale).map { LaterTime(it.label, it.at) }
+    } else {
+        snoozePresets(now, zone, locale).map { LaterTime(it.label, it.at) }
+    }
+    return times.sortedBy { it.at }.distinctBy { it.at }
+}
+
 /**
  * Is a custom instant one the API will accept?
  *
@@ -245,23 +272,15 @@ fun isSnoozed(snoozedUntil: String?, nowMs: Long = System.currentTimeMillis()): 
     return until.toEpochMilli() > nowMs
 }
 
-/** What the return time is said for. Each lead is a whole phrase, because French has no "Back" to swap. */
+/** The sentences a time can stand in: on a conversation, and in the message that says it was set. */
 enum class SnoozeLead(val key: String) {
     BACK("thread.snoozeLeadBack"),
-    CHASE("thread.snoozeLeadChase"),
-    SNOOZED_TOAST("thread.snoozeLeadSnoozedToast"),
-    REMIND_TOAST("thread.snoozeLeadRemindToast"),
-    ;
-
-    companion object {
-        fun of(snoozeKind: String?): SnoozeLead =
-            if (snoozeKind == DeferralKind.FOLLOW_UP) CHASE else BACK
-    }
+    TOAST("thread.snoozeLeadToast"),
 }
 
 /**
- * "Back at 3:00 PM" / "Chase tomorrow, 8:00 AM" / "Back Thursday, 8:00 AM" /
- * "Back Aug 12".
+ * "Reminder at 3:00 PM" / "Reminder tomorrow, 8:00 AM" / "Reminder Thursday,
+ * 8:00 AM" / "Reminder Aug 12".
  *
  * No [locale] means the reader's, as in [TimestampFormat].
  */

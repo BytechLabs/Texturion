@@ -274,10 +274,10 @@ class ComposerBannerTest {
         val (title, body) = bannerCopy(ComposerBanner.RegistrationSuspended)
         assertEquals("US texting is paused", title)
         // It must not send the reader hunting for a form to fill in.
-        assertFalse(body.contains("resubmit"))
-        assertFalse(body.contains("reviewing"))
+        assertFalse(body.orEmpty().contains("resubmit"))
+        assertFalse(body.orEmpty().contains("reviewing"))
         // And it says who is acting on it, because they cannot fix it.
-        assertTrue(body.contains("we're on it"))
+        assertTrue(body.orEmpty().contains("we're on it"))
     }
 
     @Test
@@ -429,14 +429,15 @@ class ComposerBannerTest {
         val (_, body) = bannerCopy(ComposerBanner.NumberAccess)
         assertTrue(
             "the note-only banner must mention calls: ${'$'}body",
-            body.contains("ring", ignoreCase = true),
+            body.orEmpty().contains("ring", ignoreCase = true),
         )
     }
 
     @Test
-    fun `only an opt-out the team recorded can be removed here`() {
-        assertEquals(BannerFix.RemoveOptOut, bannerFix(ComposerBanner.OptedOut(carrierBlocked = false), "member", null))
-        assertNull(bannerFix(ComposerBanner.OptedOut(carrierBlocked = true), "owner", null))
+    fun `an opt-out the team recorded is in the header, and one from the carrier says how it ends`() {
+        assertTrue(ComposerBanner.OptedOut(carrierBlocked = false).isInHeader)
+        assertFalse(ComposerBanner.OptedOut(carrierBlocked = true).isInHeader)
+        assertFalse(ComposerBanner.UsageCap.isInHeader)
     }
 
     @Test
@@ -467,7 +468,7 @@ class ComposerBannerTest {
     @Test
     fun `the owner is told to raise the cap, not that it has to be raised`() {
         val (_, body) = bannerCopy(ComposerBanner.UsageCap, fix = BannerFix.RaiseCap)
-        assertTrue(body.contains("Raise the cap"))
-        assertFalse(bannerCopy(ComposerBanner.UsageCap).second.contains("Raise the cap"))
+        assertTrue(body.orEmpty().contains("Raise the cap"))
+        assertFalse(bannerCopy(ComposerBanner.UsageCap).second.orEmpty().contains("Raise the cap"))
     }
 }

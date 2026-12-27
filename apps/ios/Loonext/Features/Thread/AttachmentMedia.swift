@@ -71,12 +71,6 @@ struct SignedAudioAttachment: View {
                 ProgressView(value: min(max(progress, 0), 1))
                     .tint(BrandColor.accentMark)
                     .frame(height: 2)
-                let size = formatBytes(attachment.size_bytes)
-                if !size.isEmpty {
-                    Text(size)
-                        .font(.golos(10.5))
-                        .foregroundStyle(BrandColor.muted500)
-                }
             }
             Spacer(minLength: 0)
             AttachmentSaveButton(
@@ -197,6 +191,8 @@ struct AttachmentFileChip: View {
     let mintUrl: @MainActor (String, String) async throws -> String
     let onOpen: @MainActor () -> Void
     var onDelete: (@MainActor () -> Void)?
+    /// False where holding it opens a menu with that.
+    var offersSave = true
 
     @Environment(\.appLocale) private var appLocale
     @State private var openVideo = false
@@ -212,7 +208,7 @@ struct AttachmentFileChip: View {
     var body: some View {
         HStack(spacing: 0) {
             openButton
-            if kind != .video {
+            if kind != .video, offersSave {
                 AttachmentSaveButton(
                     fileName: attachmentFileName(attachment),
                     mintOriginal: mintOriginal,
@@ -246,18 +242,10 @@ struct AttachmentFileChip: View {
                 Image(systemName: kind == .video ? "play" : kind.symbolName)
                     .font(.scaled(IconSize.small, weight: .medium))
                     .foregroundStyle(BrandColor.muted700)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(label)
-                        .font(.golos(12.5, weight: .medium))
-                        .foregroundStyle(BrandColor.ink)
-                        .lineLimit(1)
-                    let size = formatBytes(attachment.size_bytes)
-                    if !size.isEmpty {
-                        Text(size)
-                            .font(.golos(10.5))
-                            .foregroundStyle(BrandColor.muted500)
-                    }
-                }
+                Text(label)
+                    .font(.golos(12.5, weight: .medium))
+                    .foregroundStyle(BrandColor.ink)
+                    .lineLimit(1)
                 Spacer(minLength: 0)
                 Image(systemName: kind == .video ? "chevron.right" : "arrow.up.right")
                     .font(.scaled(IconSize.small))
