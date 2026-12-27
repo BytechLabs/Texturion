@@ -706,6 +706,24 @@ describe("facts come from the lookups, not from the model", () => {
     expect(answer.costCents).toBeCloseTo(0.3, 10);
   });
 
+  it("keeps a sum it worked out when the words around it could not be shown", async () => {
+    const said = [{ role: "user", content: "If we charge 85 an hour, what is three and a half hours?" }];
+    // Seen on a real model: the sum was right every time, and a number typed beside it sent the answer back until none was left.
+    const script = scripted(
+      turn("((85 × 3.5 = 297.50)) That would be 297.50.", [], 0.1),
+      turn("((297.50)) is what 85 an hour comes to.", [], 0.1),
+      turn("((85 × 3.5 = 297.50))\n\nThere is nothing in your records about it.", [], 0.1),
+    );
+    const answer = await run(script, WHO, undefined, said);
+    expect(answer).toMatchObject({ outcome: "answered", answer: "85 × 3.5 = 297.50 (my own working, not read from your records)", lookedAt: [] });
+    expect(answer.parts.map((part) => part.kind)).toEqual(["own"]);
+    // A note that could not have been shown alone is not kept, and after a lookup the plain list is the answer.
+    const wrong = turn("((You have 14 open tasks.)) You have 14.", [], 0.1);
+    await expect(run(scripted(wrong, wrong, wrong))).resolves.toMatchObject({ outcome: "not_shown", answer: null });
+    const looked = turn("((85 × 3.5 = 297.50)) You have 14.", [], 0.1);
+    expect((await run(scripted(lookUp, looked, looked, looked), WHO, undefined, said)).outcome).toBe("found_only");
+  });
+
   it("takes no number from the clock: the date and time go in by reference like any fact", async () => {
     // It is 14:05 on the 27th. Neither number stands behind a count.
     for (const count of ["14", "27", "2026"]) {

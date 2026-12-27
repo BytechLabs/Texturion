@@ -16,8 +16,8 @@ import type { getDb } from "../db";
 import type { Env } from "../env";
 import { louQuestionEmbedder } from "./lou-embed";
 import type { LouQuestionEmbedder } from "./lou-embed";
-import { louCheckAnswer, louDraftKept, louFound, louKept, LouLedger } from "./lou-facts";
-import type { LouLocale, LouLookedAt, LouPart } from "./lou-facts";
+import { louCheckAnswer, louDraftKept, louFound, louKept, LouLedger, louNotesKept } from "./lou-facts";
+import type { LouFound, LouLocale, LouLookedAt, LouPart } from "./lou-facts";
 import { runLouLoop } from "./lou-loop";
 import type { LouOutcome, LouTool } from "./lou-loop";
 import { askLou, LOU_DEFAULT_MODELS, louTokensIn, louWorstTurnCents } from "./lou-model";
@@ -377,6 +377,7 @@ export async function louAnswer(
   };
   let shown: readonly LouPart[] = [];
   let draft: readonly LouPart[] = [];
+  let worked: LouFound | null = null;
   let spent = taken.takenCents;
   try {
     const result = await runLouLoop<LouContext>({
@@ -392,7 +393,11 @@ export async function louAnswer(
         const checked = louCheckAnswer(text, ledger, heard);
         if (checked.ok) shown = checked.parts;
         // The draft of an answer that is not shown is kept for the plain list, when the draft itself was sound.
-        else draft = louDraftKept(text, ledger, heard);
+        else {
+          draft = louDraftKept(text, ledger, heard);
+          // And so is what it worked out with nothing looked up: a sum is the answer, whatever stood around it.
+          worked = louNotesKept(text, ledger, heard) ?? worked;
+        }
         return checked;
       },
       ...(deps.onToolError ? { onToolError: deps.onToolError } : {}),
@@ -404,6 +409,8 @@ export async function louAnswer(
     }
     // Its words could not be stood behind. What it found can be: the person gets that, as it is.
     const found = louFound(ledger, draft);
+    const sum = worked as LouFound | null;
+    if (found === null && sum !== null) return { outcome: "answered", answer: sum.text, parts: sum.parts, ...told };
     if (found === null) return { outcome: "not_shown", answer: null, parts: [], ...told };
     return { outcome: "found_only", answer: found.text, parts: found.parts, ...told };
   } finally {

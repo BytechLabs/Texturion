@@ -1863,6 +1863,18 @@ export interface LouFound {
 }
 
 /**
+ * What Lou worked out itself, from an answer that was not shown: its notes alone, if they
+ * would have been shown alone, which after a lookup they never are. Asked what 85 an hour makes for three
+ * and a half hours, the sum is the answer, whatever else stood around it.
+ */
+export function louNotesKept(template: string, ledger: LouLedger, heard: LouHeard): LouFound | null {
+  const notes = voiced(template, "own").filter((note) => note.trim() !== "");
+  if (notes.length === 0) return null;
+  const checked = louCheckAnswer(notes.map((note) => `((${note.trim()}))`).join("\n"), ledger, heard);
+  return checked.ok ? { text: checked.text, parts: checked.parts } : null;
+}
+
+/**
  * What was found, as it is, with no words of the model's: for when its answer could not
  * be shown. Null when nothing was looked up. A draft that {@link louDraftKept} let through
  * goes under it, marked as a draft.
