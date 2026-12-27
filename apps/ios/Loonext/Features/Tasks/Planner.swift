@@ -10,6 +10,8 @@ struct Planner: View {
     let onTask: @MainActor (String) -> Void
 
     @State private var date: String
+    /// The first answer says which day to open on, unless a day or a task was asked for.
+    @State private var hasOpened: Bool
     @State private var week: PlannerWeek?
     @State private var failure: String?
     @State private var refreshKey = 0
@@ -43,6 +45,7 @@ struct Planner: View {
         self.initialTask = initialTask
         self.onTask = onTask
         _date = State(initialValue: day ?? Self.today(me))
+        _hasOpened = State(initialValue: day != nil || initialTask != nil)
     }
 
     private static func today(_ me: Me) -> String {
@@ -373,11 +376,18 @@ struct Planner: View {
             let fresh = try await loadWeek(asked)
             guard !Task.isCancelled, !saving.contains(asked) else { return }
             week = fresh
+            openOnFirstDay(fresh)
             offerInitialTask()
         } catch {
             guard !Task.isCancelled else { return }
             failure = error.userMessage
         }
+    }
+
+    private func openOnFirstDay(_ fresh: PlannerWeek) {
+        guard !hasOpened else { return }
+        hasOpened = true
+        date = fresh.openingDay(from: date)
     }
 
     private func offerInitialTask() {

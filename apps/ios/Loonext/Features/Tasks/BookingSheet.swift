@@ -19,6 +19,7 @@ struct BookingSheet: View {
     /// A visit already booked is moved: another day or person takes the place of the one chosen.
     @State private var adding: Bool
     private let hadCrew: Bool
+    @State private var opensWith: FilledIn
     @State private var more: [PlannerWeek] = []
     /// Nil until someone sets a time, so the usual times follow the day and the person.
     @State private var typedTimes: BookingTimes?
@@ -55,7 +56,26 @@ struct BookingSheet: View {
         hadCrew = start.booking.map { week.visit(of: $0).count > 1 } ?? false
         _adding = State(initialValue: start.booking == nil)
         _dates = State(initialValue: [date])
-        _typedTimes = State(initialValue: start.booking.map { BookingTimes(start: $0.start, end: $0.end) })
+        let typed = start.booking.map { BookingTimes(start: $0.start, end: $0.end) }
+        _typedTimes = State(initialValue: typed)
+        _opensWith = State(initialValue: FilledIn(people: likely, dates: [date], times: typed))
+    }
+
+    private struct FilledIn: Equatable {
+        var people: [String]
+        var dates: [String]
+        var times: BookingTimes?
+        var texts: Bool?
+        var later = false
+        var repeats: TaskRepeatChoice?
+    }
+
+    /// With something to save, nothing here leads away from it.
+    private var changed: Bool {
+        let now = FilledIn(
+            people: people, dates: dates, times: typedTimes, texts: textsCustomer, later: changesLater, repeats: repeats
+        )
+        return now != opensWith
     }
 
     /// Every day loaded so far.
@@ -88,9 +108,6 @@ struct BookingSheet: View {
                         if let customer { customerToggle(customer) }
                         if start.booking != nil, alreadyRepeats { laterToggle }
                         InlineError(failure)
-                        if start.booking == nil, let task {
-                            linkButton(text("contactsTasks.planOpenTask")) { onOpenTask(task.id) }
-                        }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -132,16 +149,50 @@ struct BookingSheet: View {
 
     // MARK: - The task's name, and what else can be done with the visit
 
-    /// In full here, where the bar above has no room for it.
+    /// In full here, where the bar above has no room for it. Pressing it opens the task.
     private var titleRow: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text(task?.title ?? "")
-                .font(.golos(20, weight: .semibold))
-                .foregroundStyle(BrandColor.ink)
-                .accessibilityAddTraits(.isHeader)
+            if let task { titleButton(task) }
             Spacer(minLength: 0)
             if let booking = start.booking, let task { visitMenu(booking, task) }
         }
+    }
+
+    @ViewBuilder
+    private func titleButton(_ task: PlannerTask) -> some View {
+        if changed {
+            titleLabel(task).accessibilityAddTraits(.isHeader)
+        } else {
+            Button { onOpenTask(task.id) } label: { titleLabel(task) }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityHint(text("contactsTasks.planOpenTask"))
+        }
+    }
+
+    private func titleLabel(_ task: PlannerTask) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(task.title)
+                    .font(.golos(20, weight: .semibold))
+                    .foregroundStyle(BrandColor.ink)
+                    .multilineTextAlignment(.leading)
+                if !changed {
+                    Image(systemName: "chevron.right")
+                        .font(.scaled(IconSize.small, weight: .semibold))
+                        .foregroundStyle(BrandColor.muted600)
+                        .accessibilityHidden(true)
+                }
+            }
+            if let place = task.placeLine {
+                Text(place)
+                    .font(.golos(15))
+                    .foregroundStyle(BrandColor.muted600)
+                    .multilineTextAlignment(.leading)
+            }
+        }
+        .frame(minHeight: 44, alignment: .leading)
+        .contentShape(Rectangle())
     }
 
     private func visitMenu(_ booking: PlannerBooking, _ task: PlannerTask) -> some View {
@@ -149,7 +200,6 @@ struct BookingSheet: View {
         let addKey = week.people.count > 1 ? "contactsTasks.planAddDayOrPerson" : "contactsTasks.planAddDay"
         return Menu {
             if !adding { Button(text(addKey)) { adding = true } }
-            Button(text("contactsTasks.planOpenTask")) { onOpenTask(task.id) }
             Button(text("contactsTasks.planRemove")) { onRemove(visit, false) }
             if alreadyRepeats {
                 Button(text("contactsTasks.planRemoveLater")) { onRemove(visit, true) }
@@ -353,6 +403,7 @@ struct BookingSheet: View {
             )
         }
         .buttonStyle(.plain)
+        .disabled(changed)
     }
 
     private var repeatSection: some View {
@@ -393,13 +444,6 @@ struct BookingSheet: View {
     }
 
     // MARK: - Actions
-
-    private func linkButton(_ title: String, action: @escaping @MainActor () -> Void) -> some View {
-        Button(title, action: action)
-            .buttonStyle(.secondary)
-            .controlSize(.small)
-            .frame(minHeight: 44)
-    }
 
     private func book() {
         guard let taskId else { return }
