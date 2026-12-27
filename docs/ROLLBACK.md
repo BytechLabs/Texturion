@@ -160,7 +160,7 @@ It takes effect at once, without a deploy. Everybody signs in again, because eac
 knows its own sign-ins. Later than that, mend it at Amazon.
 
 **Data was lost or damaged at Amazon.** The database can go back to any minute of the last
-14 days. That makes a second database beside the first, so nothing is overwritten:
+35 days. That makes a second database beside the first, so nothing is overwritten:
 
 ```bash
 aws rds restore-db-instance-to-point-in-time --region us-east-2 \
@@ -172,8 +172,7 @@ aws rds restore-db-instance-to-point-in-time --region us-east-2 \
   --enable-cloudwatch-logs-exports '["postgresql"]'
 ```
 
-**From before those 14 days** there is a copy of every Sunday for 4 weeks and of the last day of
-each month for 3 months. List them, and use the ARN of the one you want:
+**From before those 35 days** there is a copy of every Sunday, kept for 90 days. List them, and use the ARN of the one you want:
 
 ```bash
 aws backup list-recovery-points-by-backup-vault --region us-east-2 --backup-vault-name loonext \

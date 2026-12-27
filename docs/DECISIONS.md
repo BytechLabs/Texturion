@@ -11907,10 +11907,10 @@ Claude and ChatGPT, Zapier, a company's own bot, today's API keys and webhooks a
 - **A yes or no that differs is not copied**, because "Dog: No" under a customer who has one is worse than nothing.
 - Undo takes all of it away again.
 
-## D305 - backups: any minute of two weeks, then weekly, then monthly (amends D274)
+## D305 - backups: any minute of 35 days, then one a week for 90 days (amends D274)
 
-- **Any minute of the last 14 days**, as before.
-- **One copy a week, kept for 4 weeks, and one from the last day of each month, kept for 3 months.** Damage found late can still be undone, only less exactly. Each copy deletes itself.
+- **Any minute of the last 35 days**, which is the most Amazon keeps. It was 14.
+- **One copy a week, kept for 90 days.** Damage found late can still be undone, and at most a week of work before it is lost. Month-end copies would lose up to a month. Each copy deletes itself.
 - **The copy from before the move deletes itself after 7 days.** It holds nothing the new database doesn't.
 - **The legal pages say it**: deleted data can be in a backup copy for about three months, and the copies are only used to recover the database or a customer's account.
 - **The daily check notices a missing copy**, not only a missing setting.

@@ -52,7 +52,7 @@ still exist.
 
 Reversal is possible at any point in phase 1 and impossible once phase 2 starts.
 
-Backup copies of the database still hold what was erased, for 92 days at most (D305). The
+Backup copies of the database still hold what was erased, for 90 days at most (D305). The
 legal pages say so. If a whole database is ever restored from one, erase again what was erased
 since that copy.
 

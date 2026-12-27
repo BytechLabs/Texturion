@@ -131,15 +131,14 @@ Resources:
       PubliclyAccessible: true
       VPCSecurityGroups: [!Ref Door]
       DBParameterGroupName: !Ref Settings
-      # Any minute of the last 14 days can be restored.
-      BackupRetentionPeriod: 14
+      # Any minute of the last 35 days can be restored, which is as many as Amazon allows.
+      BackupRetentionPeriod: 35
       PreferredBackupWindow: 08:00-08:30
       PreferredMaintenanceWindow: sun:09:00-sun:09:30
       CopyTagsToSnapshot: true
       DeletionProtection: true
 
-  # Older days than the 14 above: one a week for 4 weeks, and the last day of each month
-  # for 3 months (D305). Each is a snapshot that deletes itself, and only what changed
+  # Older days than the 35 above: one a week, kept for 90 days (D305). Each is a snapshot that deletes itself, and only what changed
   # since the one before is stored. The hours keep clear of the daily backup and Sunday's
   # maintenance, because two at once make a copy that shares nothing with the others.
   Copies:
@@ -160,13 +159,7 @@ Resources:
             ScheduleExpression: cron(0 4 ? * SUN *)
             StartWindowMinutes: 60
             CompletionWindowMinutes: 180
-            Lifecycle: { DeleteAfterDays: 28 }
-          - RuleName: end-of-month
-            TargetBackupVault: !Ref Copies
-            ScheduleExpression: cron(0 12 L * ? *)
-            StartWindowMinutes: 60
-            CompletionWindowMinutes: 180
-            Lifecycle: { DeleteAfterDays: 92 }
+            Lifecycle: { DeleteAfterDays: 90 }
 
   CopyRole:
     Type: AWS::IAM::Role

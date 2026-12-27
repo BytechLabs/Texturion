@@ -70,9 +70,9 @@ guarantees.
 
 | Question | Answer | Source |
 |---|---|---|
-| What is your RPO? | **About 5 minutes.** Every change of the last 14 days is kept, and the database can go back to any minute of them. Beside that there is one copy a week for 4 weeks and one from the end of each month for 3 months. | `docs/DISASTER-RECOVERY.md` §1 |
+| What is your RPO? | **About 5 minutes.** Every change of the last 35 days is kept, and the database can go back to any minute of them. Beside that there is one copy a week, kept for 90 days. | `docs/DISASTER-RECOVERY.md` §1 |
 | Evidence for that? | A restore of the production database on **2026-12-27**, to a minute 8 minutes earlier. It answered after 11 minutes and every row of every table was the same. | `docs/DISASTER-RECOVERY.md` §2 |
-| Is that re-checked? | Yes. A scheduled check asks every day how far back the database can go, and fails when it is under 14 days, the newest minute is over an hour old, or a weekly or monthly copy is missing. | `backups` in `.github/workflows/ops.yml` |
+| Is that re-checked? | Yes. A scheduled check asks every day how far back the database can go, and fails when it is under 35 days, the newest minute is over an hour old, or the weekly copy is missing. | `backups` in `.github/workflows/ops.yml` |
 | Is there a documented recovery procedure? | Yes, including the state that is not in Postgres: stored files, Durable Objects, Stripe, and Telnyx numbers, registrations and in-flight ports. | `docs/DISASTER-RECOVERY.md` §§3-4 |
 | Has recovery been rehearsed? | Yes, on **2026-12-27**, on the production database. Quote the date, and don't imply a schedule. | `docs/DISASTER-RECOVERY.md` |
 

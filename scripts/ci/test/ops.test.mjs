@@ -49,7 +49,7 @@ function checkBackups({ database = {}, vaultDaysOld = 100, copies = [] }) {
   const daysAgo = (days) => new Date(Date.now() - days * 86_400_000).toISOString().replace("Z", "+00:00");
   const answers = {
     "describe-db-instances": {
-      BackupRetentionPeriod: 14,
+      BackupRetentionPeriod: 35,
       DeletionProtection: true,
       StorageEncrypted: true,
       LatestRestorableTime: daysAgo(0.003),
@@ -77,9 +77,9 @@ function checkBackups({ database = {}, vaultDaysOld = 100, copies = [] }) {
   return { ok: run.status === 0, says: run.stdout + run.stderr };
 }
 
-test("the backups are fine when both kinds of copy are there", () => {
-  const run = checkBackups({ copies: [[1, 28], [8, 28], [20, 92]] });
-  assert.equal(run.says, "The database can go back to any minute of the last 14 days, and to its weekly and end-of-month copies.\n");
+test("the backups are fine with a copy from this week", () => {
+  const run = checkBackups({ copies: [[1, 90], [8, 90]] });
+  assert.equal(run.says, "The database can go back to any minute of the last 35 days, and to its weekly copies.\n");
   assert.ok(run.ok);
 });
 
@@ -87,20 +87,19 @@ test("a new vault has until its first copy is due", () => {
   assert.ok(checkBackups({ vaultDaysOld: 5 }).ok);
 });
 
-test("a missing, old or failed copy is noticed", () => {
-  const none = checkBackups({});
-  assert.ok(!none.ok);
-  assert.match(none.says, /no weekly copy of the last 8 days, there is no end-of-month copy of the last 32 days/);
-  assert.match(checkBackups({ copies: [[9, 28], [3, 92]] }).says, /look: there is no weekly copy of the last 8 days\.\n/);
-  assert.match(checkBackups({ copies: [[1, 28], [33, 92]] }).says, /look: there is no end-of-month copy/);
-  assert.ok(!checkBackups({ copies: [[1, 28, "PARTIAL"], [3, 92]] }).ok);
+test("a missing, old, failed or short-lived copy is noticed", () => {
+  for (const copies of [[], [[9, 90]], [[1, 90, "PARTIAL"]], [[1, 7]]]) {
+    const run = checkBackups({ copies });
+    assert.ok(!run.ok);
+    assert.match(run.says, /look: there is no weekly copy of the last 8 days\.\n/);
+  }
 });
 
 test("the database's own backups are still looked at", () => {
   const run = checkBackups({
-    database: { BackupRetentionPeriod: 7, LatestRestorableTime: undefined },
-    copies: [[1, 28], [3, 92]],
+    database: { BackupRetentionPeriod: 14, LatestRestorableTime: undefined },
+    copies: [[1, 90]],
   });
   assert.ok(!run.ok);
-  assert.match(run.says, /only 7 days are kept, the newest moment it can go back to is \d+ minutes ago/);
+  assert.match(run.says, /only 14 days are kept, the newest moment it can go back to is \d+ minutes ago/);
 });
