@@ -117,6 +117,7 @@ afterEach(() => {
   vi.useRealTimers();
   onJump.mockReset();
   openTask.mockReset();
+  undoableToast.mockClear();
 });
 
 it("isn't there when nothing is open", async () => {
@@ -326,6 +327,39 @@ it("offers the booking with the quote they said yes to, in the words of the line
   const booked = await show({ quotes: [quote({ task: { id: "t9", booked: true } })], tasks: [{ ...wanted, scheduled_at: from(30) }] });
   await expect(booked.panel.findByText("Repipe the bath")).resolves.toBeInstanceOf(Element);
   expect(booked.panel.queryByRole("button", { name: "Book the work" })).toBeNull();
+});
+
+it("says when a quote reminds them by itself, and stops it with a way back", async () => {
+  const day = new Date(Date.now() + 2 * 86_400_000);
+  const waiting = quote({
+    status: "sent", effective_status: "sent", task: null, allowed_actions: ["revise", "remind"], next_reminder_at: day.toISOString(),
+  });
+  const { bar, panel } = await show({ quotes: [waiting] });
+  const line = await panel.findByRole("button", { name: /^Quote for/ });
+  const stands = `Not opened yet, reminder ${day.toLocaleDateString("en", { weekday: "short" })}`;
+  // Apart from the work, and the same words in the conversation.
+  expect(panel.getByText(stands)).toBeInstanceOf(Element);
+  expect(panel.getByText(waiting.description)).toBeInstanceOf(Element);
+  expect(bar.getByText(stands)).toBeInstanceOf(Element);
+  // It goes out by itself, so sending one now moves out of the button.
+  expect(panel.queryByRole("button", { name: "Send a reminder" })).toBeNull();
+  fireEvent.keyDown(line, { key: "Enter" });
+  await expect(screen.findByRole("menuitem", { name: "Send a reminder" })).resolves.toBeDefined();
+  fireEvent.click(screen.getByRole("menuitem", { name: "Stop reminders" }));
+  await waitFor(() => expect(undoableToast).toHaveBeenCalledOnce());
+  const path = "/v1/quotes/q1/reminders";
+  expect(apiFetch).toHaveBeenCalledWith(path, expect.objectContaining({ body: { on: false } }));
+  undoableToast.mock.calls[0][0].onUndo();
+  await waitFor(() => expect(apiFetch).toHaveBeenCalledWith(path, expect.objectContaining({ body: { on: true } })));
+});
+
+it("says when the second reminder goes, not that the first one went", async () => {
+  const day = new Date(Date.now() + 4 * 86_400_000);
+  const { panel } = await show({ quotes: [quote({
+    status: "viewed", effective_status: "viewed", task: null, allowed_actions: ["revise"], reminded_at: from(-1), next_reminder_at: day.toISOString(),
+  })] });
+  await expect(panel.findByText(`Opened, no answer, reminder ${day.toLocaleDateString("en", { weekday: "short" })}`)).resolves.toBeInstanceOf(Element);
+  expect(panel.queryByText(/Reminded/)).toBeNull();
 });
 
 it("notes a yes heard on the phone, and takes back a slip", async () => {

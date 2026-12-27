@@ -51,6 +51,9 @@ enum Quotes {
     /// The expiry a crew member does not have to think about.
     static let expiryDays = 14
 
+    /// Days after sending that a quote reminds the customer by itself (D274).
+    static let reminderDays = (first: 3, last: 7)
+
     static func defaultExpiry(from now: Date = Date()) -> String {
         ISO8601DateFormatter().string(from: now.addingTimeInterval(TimeInterval(expiryDays * 24 * 60 * 60)))
     }
@@ -134,6 +137,9 @@ struct Quote: Codable, Sendable, Identifiable {
     var failed_text: FailedText? = nil
     /// D223: when the customer was last texted a reminder.
     var reminded_at: String? = nil
+    /// D274: whether it reminds the customer by itself, and when it does next.
+    @Default<DefaultFalse> var auto_remind: Bool
+    var next_reminder_at: String? = nil
     /// Who it is for.
     var contact: QuoteContact? = nil
     /// The task an accepted quote became.
@@ -141,6 +147,13 @@ struct Quote: Codable, Sendable, Identifiable {
 
     func shownStatus(now: Date = Date()) -> String {
         Quotes.effectiveStatus(status: status, expiresAt: expires_at, now: now)
+    }
+
+    /// When it reminds them by itself next, while they haven't answered. Until then nobody has to.
+    func nextReminder(now: Date = Date()) -> Date? {
+        guard failed_text == nil, Quotes.isOutstanding(status: status, expiresAt: expires_at, now: now),
+              let next = Quotes.isoDate(next_reminder_at), next > now else { return nil }
+        return next
     }
 
     /// Falls back to USD for a value we do not bill in, the same fail-to-default
@@ -183,6 +196,10 @@ struct SentQuote: Codable, Sendable {
     var message_id: String?
 }
 
+private struct LastQuoteChoice: Codable, Sendable {
+    @Default<DefaultFalse> var auto_remind: Bool
+}
+
 struct QuotesApi: Sendable {
     let api: ApiClient
 
@@ -215,6 +232,7 @@ struct QuotesApi: Sendable {
         amountCents: Int,
         description: String,
         expiresAt: String,
+        autoRemind: Bool,
         /// The quote this one stands in for, withdrawn once this one is sent.
         replaces: String? = nil
     ) async throws -> Quote {
@@ -226,6 +244,7 @@ struct QuotesApi: Sendable {
             "amount_cents": .number(Double(amountCents)),
             "description": .string(description),
             "expires_at": .string(expiresAt),
+            "auto_remind": .bool(autoRemind),
         ]
         if let replaces { body["replaces_quote_id"] = .string(replaces) }
         return try await api.post("/v1/quotes", body: JSONValue.object(body), companyId: companyId)
@@ -237,7 +256,8 @@ struct QuotesApi: Sendable {
         contactId: String,
         amountCents: Int,
         description: String,
-        expiresAt: String
+        expiresAt: String,
+        autoRemind: Bool
     ) async throws -> Quote {
         try await api.post(
             "/v1/quotes",
@@ -246,8 +266,22 @@ struct QuotesApi: Sendable {
                 "amount_cents": .number(Double(amountCents)),
                 "description": .string(description),
                 "expires_at": .string(expiresAt),
+                "auto_remind": .bool(autoRemind),
             ]),
             companyId: companyId
+        )
+    }
+
+    /// Whether a new quote starts out reminding the customer by itself: as the last one did.
+    func lastReminded(companyId: String) async throws -> Bool {
+        let last: LastQuoteChoice = try await api.get("/v1/quotes/last-choice", companyId: companyId)
+        return last.auto_remind
+    }
+
+    /// Stop the reminders a quote sends by itself, or start them again.
+    func setReminders(companyId: String, quoteId: String, on: Bool) async throws {
+        let _: Quote = try await api.post(
+            "/v1/quotes/\(quoteId)/reminders", body: JSONValue.object(["on": .bool(on)]), companyId: companyId
         )
     }
 
@@ -266,7 +300,8 @@ struct QuotesApi: Sendable {
         quoteId: String,
         amountCents: Int,
         description: String,
-        expiresAt: String
+        expiresAt: String,
+        autoRemind: Bool
     ) async throws -> Quote {
         try await api.patch(
             "/v1/quotes/\(quoteId)",
@@ -274,6 +309,7 @@ struct QuotesApi: Sendable {
                 "amount_cents": .number(Double(amountCents)),
                 "description": .string(description),
                 "expires_at": .string(expiresAt),
+                "auto_remind": .bool(autoRemind),
             ]),
             companyId: companyId
         )

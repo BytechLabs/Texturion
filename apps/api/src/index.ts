@@ -35,6 +35,7 @@ import { servesRigRoutes } from "./environments/policy";
 import { callerNetwork } from "./public-links/guard";
 import { geocodeContactsJob, geocodeTasksJob } from "./geocode/jobs";
 import { runLeadChaseJob } from "./notifications/lead-chase";
+import { runQuoteReminderJob } from "./messaging/quote-reminders";
 import { runScheduledSendJob } from "./messaging/scheduled-send";
 import { runPendingInboundNotifications } from "./notifications/pending-inbound";
 import { runBatchFlush } from "./notifications/batch-flush";
@@ -703,6 +704,7 @@ export const CRON_JOBS: Record<CronSchedule, readonly CronEntry[]> = {
     // gets failed out by the next job in the SAME tick rather than waiting.
     job("job:retry-interrupted-sends", retryInterruptedSends),
     job("job:fail-stuck-sends", failStuckOutboundSends),
+    job("job:quote-reminders", runQuoteReminderJob),
     job("job:sweep-stuck-provisioning", sweepStuckProvisioning),
     // #245: provider notifications only accelerate this durable drain. The
     // five-minute poll remains the proof when a watch expires or goes silent.

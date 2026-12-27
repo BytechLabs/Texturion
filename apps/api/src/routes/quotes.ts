@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import { z } from "zod";
 
-import { billingCurrencyOf, canRemindAboutQuote, effectiveQuoteStatus, estimateSegments, isQuoteOutstanding, QUOTE_STATUSES, quoteReminderSms, quoteSms, resolveLocale, roleHasCapability, stateMachines } from '@loonext/shared';
+import { billingCurrencyOf, canRemindAboutQuote, effectiveQuoteStatus, estimateSegments, isQuoteOutstanding, QUOTE_STATUSES, quoteSms, roleHasCapability, stateMachines } from '@loonext/shared';
 import type { MemberRole, QuoteState } from '@loonext/shared';
 
 import { getDb } from "../db";
@@ -15,10 +15,11 @@ import {
   resolveNumberAccess,
 } from "../auth/number-access";
 import { ApiError, errorResponse } from "../http/errors";
-import { mintPublicLink } from "../public-links/tokens";
 import { claimMessageRetry, dispatchOutbound, gateOutboundSend, runPreSendGates, STUCK_SEND_SECONDS } from "../messaging/send";
 import { CARRIED_BY_EMBED, failedText } from "../messaging/failed-text";
 import type { CarriedBy } from "../messaging/failed-text";
+import { planQuoteReminders } from "../messaging/quote-reminder-plan";
+import { loadQuoteSendView, mintQuoteText, textQuoteReminder } from "../messaging/quote-texts";
 import { startQuotedWork } from "../tasks/quoted-work";
 import { conversationForContact } from "./compose";
 import { insertConversationEvents } from "./core/events";
@@ -51,7 +52,7 @@ import { parseJsonBody, pathUuid, unwrap } from "./core/http";
 const QUOTE_COLUMNS =
   "id,conversation_id,contact_id,amount_cents,currency,description," +
   "status,expires_at,sent_at,viewed_at,decided_at,decided_by_name,decided_by_user_id,decline_reason,created_by,created_at,updated_at," +
-  `sending_at,message_id,reminded_at,replaces_quote_id,${CARRIED_BY_EMBED}`;
+  `sending_at,message_id,reminded_at,replaces_quote_id,auto_remind,next_reminder_at,${CARRIED_BY_EMBED}`;
 
 /** Who it is for, so a list of quotes reads as a list of people. */
 const CONTACT_EMBED = "contact:contacts!contact_id(name,phone_e164)";
@@ -78,18 +79,10 @@ interface QuoteRow extends QuoteState {
   sent_at: string | null;
   reminded_at: string | null;
   replaces_quote_id: string | null;
+  auto_remind: boolean;
+  next_reminder_at: string | null;
   decided_by_user_id: string | null;
   [key: string]: unknown;
-}
-
-/** What the send needs about the thread: who it goes to, and from where. */
-interface SendView {
-  id: string;
-  contact_phone_e164: string;
-  /** #228: the customer's own language, when they have one. */
-  contacts: { locale: string | null } | null;
-  phone_numbers: { number_e164: string | null; status: string };
-  companies: { name: string; locale: string | null };
 }
 
 /**
@@ -118,6 +111,8 @@ function withEffectiveStatus(
   return {
     ...row,
     effective_status: status,
+    // What was planned before they answered is no longer coming.
+    next_reminder_at: isQuoteOutstanding(row, now) ? row.next_reminder_at : null,
     failed_text: failed,
     allowed_actions: actions.filter((action) =>
       !(locked && (action === "edit" || action === "delete")) &&
@@ -162,9 +157,12 @@ export const createSchema = z.object({
   expires_at: z.iso.datetime(),
   /** The quote this one stands in for, withdrawn once this one is sent (D223). */
   replaces_quote_id: z.uuid().optional(),
+  /** Remind the customer by itself while they haven't answered (D274). */
+  auto_remind: z.boolean().optional(),
 });
 
 export const editDraftSchema = createSchema.omit({ conversation_id: true, contact_id: true, replaces_quote_id: true }).partial().strict();
+export const remindersSchema = z.object({ on: z.boolean() });
 export const declineSchema = z.object({ reason: z.string().trim().min(1).max(500) });
 
 /**
@@ -183,65 +181,6 @@ async function releaseSend(db: ReturnType<typeof getDb>, companyId: string, id: 
     .eq("id", id)
     .eq("status", "draft");
   if (error) console.error(`quote send release failed: ${error.message}`);
-}
-
-/** The thread a quote goes into, and the number it goes out from. */
-async function loadSendView(
-  db: ReturnType<typeof getDb>,
-  companyId: string,
-  conversationId: string,
-): Promise<{ view: SendView; fromNumber: string }> {
-  const [view] = unwrap<unknown>(
-    await db
-      .from("conversations")
-      .select(
-        "id,contact_phone_e164,phone_numbers(number_e164,status)," +
-          // #228: the two rungs of the customer's language — their own
-          // setting, then the workspace's. Read here rather than derived
-          // later, because the text is composed from this one row.
-          "companies(name,locale),contacts(locale)",
-      )
-      .eq("company_id", companyId)
-      .eq("id", conversationId)
-      .limit(1),
-    "quote send conversation",
-  ) as SendView[];
-  if (!view) throw new ApiError("not_found", "no such conversation");
-  const fromNumber = view.phone_numbers.number_e164;
-  if (!fromNumber || view.phone_numbers.status !== "active") {
-    throw new ApiError("conflict", "this conversation's number can't send texts right now");
-  }
-  return { view, fromNumber };
-}
-
-/** What a quote's text says, the first one or a reminder, with a link of its own. */
-async function mintQuoteText(
-  db: ReturnType<typeof getDb>,
-  args: { appOrigin: string; companyId: string; actorUserId: string; row: QuoteRow; view: SendView },
-  compose: typeof quoteSms,
-): Promise<string> {
-  const { row, view } = args;
-  const link = await mintPublicLink(db, {
-    companyId: args.companyId,
-    purpose: "quote_view",
-    subjectType: "quote",
-    subjectId: row.id,
-    expiresAt: new Date(row.expires_at),
-    actorUserId: args.actorUserId,
-  });
-  return compose({
-    // #228: what the CUSTOMER reads, not what the crew does. A quote is the
-    // first thing many of these people ever receive from the business, and
-    // an English sentence around a French workspace's price is the version
-    // of this feature that gets forwarded to a competitor.
-    locale: resolveLocale(view.contacts?.locale ?? null, view.companies.locale ?? null),
-    businessName: view.companies.name,
-    amountCents: row.amount_cents,
-    currency: billingCurrencyOf(row.currency),
-    description: row.description,
-    // The carrier receives the live link. The app and integrations see a placeholder.
-    url: `${args.appOrigin.replace(/\/$/, "")}/q/${link.token}`,
-  });
 }
 
 /**
@@ -459,7 +398,7 @@ quotesRoutes.post("/quotes/:id/undo-acceptance", requireCapability("conversation
  * The outstanding queue, and the rest on request.
  *
  * `?status=outstanding` is the one the owner opens every morning: money asked
- * for and not yet answered. Filter by status and expiry before counting or
+ * for, not yet answered, and with no reminder still to go out by itself. Filter by status and expiry before counting or
  * taking the oldest rows.
  */
 quotesRoutes.get("/quotes", requireCapability("conversations.read"), async (c) => {
@@ -516,6 +455,7 @@ quotesRoutes.get("/quotes", requireCapability("conversations.read"), async (c) =
 
   query = outstanding
     ? query.in("status", ["sent", "viewed"]).gt("expires_at", now.toISOString())
+      .is("next_reminder_at", null)
       .order("sent_at", { ascending: true, nullsFirst: false }).order("id")
     : query.order("created_at", { ascending: false });
   const result = await query.limit(500);
@@ -539,6 +479,17 @@ quotesRoutes.get("/quotes", requireCapability("conversations.read"), async (c) =
     ...(outstanding ? { total: result.count ?? filtered.length } : {}),
     next_cursor: null,
   });
+});
+
+/** Whether the last quote reminded by itself, so the next one starts the same way: this member's own first. */
+quotesRoutes.get("/quotes/last-choice", requireCapability("conversations.send"), async (c) => {
+  const db = getDb(getEnv(c.env));
+  const last = () => db.from("quotes").select("auto_remind")
+    .eq("company_id", c.get("companyId")).not("sent_at", "is", null)
+    .order("sent_at", { ascending: false }).limit(1);
+  const mine = unwrap<{ auto_remind: boolean }[]>(await last().eq("created_by", c.get("userId")), "own last quote");
+  const [choice] = mine.length > 0 ? mine : unwrap<{ auto_remind: boolean }[]>(await last(), "last quote");
+  return c.json({ auto_remind: choice?.auto_remind ?? false });
 });
 
 quotesRoutes.get("/quotes/:id", requireCapability("conversations.read"), async (c) => {
@@ -683,6 +634,7 @@ quotesRoutes.post("/quotes", requireCapability("conversations.send"), async (c) 
         status: "draft",
         expires_at: body.expires_at,
         created_by: c.get("userId"),
+        auto_remind: body.auto_remind ?? false,
         ...(body.replaces_quote_id ? { replaces_quote_id: body.replaces_quote_id } : {}),
       })
       .select(QUOTE_COLUMNS),
@@ -749,7 +701,7 @@ quotesRoutes.post(
      * BEFORE anything is minted: a quote that cannot be sent must not leave a
      * live accept link behind, and the cheapest refusals come first.
      */
-    const { view, fromNumber } = await loadSendView(db, companyId, row.conversation_id);
+    const { view, fromNumber } = await loadQuoteSendView(db, companyId, row.conversation_id);
 
     // The customer may have said yes to the earlier price while this one was being written.
     if (row.replaces_quote_id) {
@@ -919,8 +871,13 @@ quotesRoutes.post(
       });
     });
 
+    const nextReminderAt = await planQuoteReminders(db, companyId, id).catch((error: unknown) => {
+      void reportHandledFailure(env, "quote-reminder-plan", error, { ids: { quoteId: id } });
+      return null;
+    });
+
     return c.json({
-      ...withEffectiveStatus(sent[0], new Date(), c.get("role")),
+      ...withEffectiveStatus({ ...sent[0], next_reminder_at: nextReminderAt }, new Date(), c.get("role")),
       message_id: message.id,
     });
   },
@@ -946,46 +903,37 @@ quotesRoutes.post("/quotes/:id/remind", requireCapability("conversations.send"),
     });
   if (!row || !canRemindAboutQuote(row, now)) return refuse();
 
-  const { view, fromNumber } = await loadSendView(db, companyId, row.conversation_id);
-  const clearance = await runPreSendGates(env, companyId, view.contact_phone_e164);
-
-  const claim = db.from("quotes").update({ reminded_at: now.toISOString() })
-    .eq("company_id", companyId).eq("id", id).in("status", ["sent", "viewed"]);
-  const claimed = unwrap<QuoteRow[]>(
-    await (row.reminded_at === null ? claim.is("reminded_at", null) : claim.eq("reminded_at", row.reminded_at))
-      .select(QUOTE_COLUMNS),
-    "quote reminder claim",
-  );
-  if (claimed.length === 0) return refuse();
-
+  const { view, fromNumber } = await loadQuoteSendView(db, companyId, row.conversation_id);
+  const claimed: QuoteRow[] = [];
+  const claim = async () => {
+    const mine = db.from("quotes").update({ reminded_at: now.toISOString() })
+      .eq("company_id", companyId).eq("id", id).in("status", ["sent", "viewed"]);
+    const rows = unwrap<QuoteRow[]>(
+      await (row.reminded_at === null ? mine.is("reminded_at", null) : mine.eq("reminded_at", row.reminded_at))
+        .select(QUOTE_COLUMNS),
+      "quote reminder claim",
+    );
+    claimed.push(...rows);
+    return rows.length > 0;
+  };
   const release = async () => {
+    if (claimed.length === 0) return;
     const { error } = await db.from("quotes").update({ reminded_at: row.reminded_at })
       .eq("company_id", companyId).eq("id", id).eq("reminded_at", now.toISOString());
     if (error) console.error(`quote reminder release failed: ${error.message}`);
   };
   try {
-    const text = await mintQuoteText(
-      db,
-      { appOrigin: env.APP_ORIGIN, companyId, actorUserId: c.get("userId"), row, view },
-      quoteReminderSms,
-    );
-    const { message } = await gateOutboundSend(db, {
-      env,
+    const sent = await textQuoteReminder(env, db, {
       companyId,
-      conversationId: row.conversation_id,
+      row,
+      view,
+      fromNumber,
       senderUserId: c.get("userId"),
-      body: text,
       idempotencyKey: crypto.randomUUID(),
-      segmentsEstimate: estimateSegments(text).segments,
+      claim,
     });
-    const dispatched = await dispatchOutbound(env, db, message, {
-      from: fromNumber,
-      to: view.contact_phone_e164,
-      text,
-      mediaUrls: [],
-      clearance,
-    });
-    if (!dispatched.telnyx_message_id) {
+    if (!sent.claimed) return refuse();
+    if (!sent.gone) {
       await release();
       return errorResponse(c, "conflict", "The quote text failed. Retry it in the conversation.", {
         key: "apiRefusals.quoteTextRetry",
@@ -996,4 +944,25 @@ quotesRoutes.post("/quotes/:id/remind", requireCapability("conversations.send"),
     throw error;
   }
   return c.json(withEffectiveStatus(claimed[0], now, c.get("role")));
+});
+
+/** Whether reminders still to come go out by themselves (D274). */
+quotesRoutes.post("/quotes/:id/reminders", requireCapability("conversations.send"), async (c) => {
+  const { db, companyId, id } = await requireQuoteTextAccess(c);
+  const { on } = await parseJsonBody(c, remindersSchema);
+  const [saved] = unwrap<unknown>(
+    // Stopped for this customer only: the next quote still starts the way this one did.
+    await db.from("quotes").update({ next_reminder_at: null, ...(on ? { auto_remind: true } : {}) })
+      .eq("company_id", companyId).eq("id", id).in("status", ["sent", "viewed"])
+      .select(QUOTE_COLUMNS),
+    "quote reminders",
+  ) as QuoteRow[];
+  if (!saved) {
+    return errorResponse(c, "conflict", "The customer doesn't need a reminder about this quote right now.", {
+      key: "apiRefusals.quoteReminderUnavailable",
+    });
+  }
+  const now = new Date();
+  const next = on ? await planQuoteReminders(db, companyId, id, now) : null;
+  return c.json(withEffectiveStatus({ ...saved, next_reminder_at: next }, now, c.get("role")));
 });

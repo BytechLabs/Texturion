@@ -11834,7 +11834,7 @@ For you had nine headings, each with its own count and its own list, and a sente
 - **The number beside For you is the length of that list**, and in the apps the tab has a mark while there is something in it. Tasks with no day, or for later, no longer count.
 - **Showing one phone number and arranging the page are behind one button.** A page showing one number says so, with a cross to show them all.
 - **Arranging stays** (#736), as one list of every part of the page: drag one to its place, or press its handle to move it up or down, and choose whether it is a line, stays open or is hidden. A computer can also keep one open and wide, under the list of needs. One kept open stands where it was put. Nobody has to arrange anything, and the list of needs can't be taken off or moved. "Waiting on you" and "Chase these" are no longer panels. A saved page that names them still opens, and phones that aren't updated yet keep theirs.
-- **Nothing is on the page twice.** A task for today isn't in "My other tasks", a missed call somebody still has to answer isn't in "Recent calls", and "Quotes won" names only customers somebody marked as quoted by hand, since a quote sent from here is in "Quotes with no answer". How many have no answer is said there and nowhere else. A call to a customer that nobody picked up has its own sign and says "Called, no answer", and a voicemail has one too.
+- **Nothing is on the page twice.** A task for today isn't in "My other tasks", a missed call somebody still has to answer isn't in "Recent calls", and "Quotes won" names only customers somebody marked as quoted by hand, since a quote sent from here is in "Quotes to follow up". How many have no answer is said there and nowhere else. A call to a customer that nobody picked up has its own sign and says "Called, no answer", and a voicemail has one too.
 - **One sign means one thing, here and in a conversation.** A bell is a reminder of your own. A reminder sent to a customer has the sign of a sent text.
 - A line with nothing behind it isn't there. With nothing at all, the page says so once.
 - The rules for what is in the list and in what order are in `packages/shared/src/needs-you.ts`, with one set of examples all three apps run.
@@ -11948,3 +11948,16 @@ A contact's page was a form: every field open, two rows of tabs, and four places
 - **The inbox starts with what it shows**, such as "All", in the place of a title. Saved views are in that same list, under the built-in ones, with "Save these filters" only while filters are on. The button that held them is gone. While one is on, its name says what is filtered and no second row repeats it.
 - **Unread has one sign**, the bold name with a dot by the time.
 - A row stays shaded while its menu is open, so it is clear which one the menu is for.
+
+## D274 - a quote reminds the customer by itself (amends D223)
+
+Quotes are won by whoever follows up, and following up meant opening For you every day and pressing the same button for each one. A crew on a roof doesn't.
+
+- **One box in the form where a quote is written: "Remind them after 3 and 7 days".** It starts as this person's last quote did, or else the workspace's last one. It is off until somebody ticks it, and there is nothing in Settings about it.
+- **A reminder goes at 10:00 on the customer's own clock**, never in their quiet hours, and never in the last day before the price expires. It is the text a crew member would have sent by pressing "Send a reminder", with a link of its own.
+- **It stops when the customer does anything**: writes, calls, says yes or no. It also stops when the quote is withdrawn, replaced or expired, and when they opt out.
+- **Nobody hears from the business twice in a day because of it.** When somebody has texted the customer in the last 20 hours, that reminder is left out. One that is more than a day late is left out too.
+- **A quote that will remind them is nobody's next step.** "Send a reminder" moves into its menu, where "Stop reminders" is too, it no longer leads the conversation as unanswered, and it leaves the list in For you. It comes back there when the last reminder has gone, or when one couldn't be sent. That list is called "Quotes to follow up" now, since it no longer holds every quote without an answer.
+- **Where a quote or a payment stands has a line of its own**: "Opened, no answer, reminder Wed", and the work under it. In one sentence it read as if the work was on Wednesday. The conversation says the same words under "Quote for $1,850", so nobody chases a customer who is about to hear from us.
+- The conversation says that the text went by itself: "Sent automatically: Quote reminder".
+- It counts as a text like any other, and the same rules decide whether it may go.

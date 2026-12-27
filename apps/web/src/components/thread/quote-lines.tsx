@@ -14,12 +14,14 @@ import {
 import type { QuoteStatus } from "@loonext/shared";
 
 import { BookTaskDialog } from "@/components/tasks/book-task-dialog";
+import { RemindChoice } from "@/components/thread/remind-choice";
 import type { LineAction, MoneyLine } from "@/components/thread/use-money";
 import { useRecordYes } from "@/components/thread/use-record-yes";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { undoableToast } from "@/components/ui/optimistic-undo";
 import { Textarea } from "@/components/ui/textarea";
 import { useLocale, useT } from "@/i18n/provider";
 import { useCompany } from "@/lib/api/companies";
@@ -27,14 +29,18 @@ import { ApiError } from "@/lib/api/error";
 import { useRetryMessage } from "@/lib/api/messages";
 import { usePayoutAccount } from "@/lib/api/payments";
 import {
+  nextReminder,
   useChangeQuoteDraft,
   useCreateQuote,
+  useLastQuoteReminded,
   useQuoteDecision,
+  useQuoteReminders,
   useQuotes,
   useRemindAboutQuote,
   useSendQuote,
 } from "@/lib/api/quotes";
 import type { Quote, QuoteDecisionAction } from "@/lib/api/quotes";
+import { formatWeekday } from "@/lib/format/time";
 
 const DECISION_COPY = {
   withdraw: { title: "quotes.withdrawTitle", description: "quotes.withdrawDetail", label: "quotes.withdraw" },
@@ -111,6 +117,7 @@ export function useQuoteLines({
   const company = useCompany();
   const send = useSendQuote();
   const remind = useRemindAboutQuote();
+  const reminders = useQuoteReminders();
   const retry = useRetryMessage();
   const decision = useQuoteDecision();
   const yes = useRecordYes();
@@ -118,6 +125,8 @@ export function useQuoteLines({
 
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
+  /** Null until somebody presses it. */
+  const [remindChoice, setRemindChoice] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
   /** Every answer but a yes is asked about first. */
   const [quoteDecision, setQuoteDecision] = useState<{ id: string; action: Exclude<QuoteDecisionAction, "accept"> } | null>(null);
@@ -131,6 +140,7 @@ export function useQuoteLines({
     input?.closest("[data-quote-form]")?.scrollIntoView({ block: "start" });
   }, []);
   const showForm = canSend && (draftOpen || editId !== null || revising !== null);
+  const lastReminded = useLastQuoteReminded(showForm);
   const decisionCopy = quoteDecision && DECISION_COPY[quoteDecision.action];
 
   const now = Date.now();
@@ -140,10 +150,11 @@ export function useQuoteLines({
 
   const account = usePayoutAccount(canSend && rows.some((quote) => quote.effective_status === "accepted"));
   const canCharge = account.data?.charges_enabled === true;
-  const textError = send.error ?? remind.error ?? yes.error ?? (quoteDecision ? null : decision.error);
+  const textError = send.error ?? remind.error ?? reminders.error ?? yes.error ?? (quoteDecision ? null : decision.error);
   const saving = create.isPending || changeDraft.isPending || send.isPending;
   const typedCents = parseMoneyInputToCents(amount, locale);
   const formQuote = quotes.data?.data.find((quote) => quote.id === (editId ?? revising?.id));
+  const autoRemind = remindChoice ?? formQuote?.auto_remind ?? lastReminded;
   const formCurrency = billingCurrencyOf(formQuote?.currency ?? company.data?.billing_currency);
   const typedAmount = typedCents !== null && typedCents > 0
     ? formatMoney(typedCents, formCurrency, formCurrency, locale)
@@ -154,6 +165,7 @@ export function useQuoteLines({
   function openForm(quote: Quote) {
     setAmount((quote.amount_cents / 100).toFixed(2));
     setDescription(quote.description);
+    setRemindChoice(null);
     setError(null);
   }
 
@@ -164,11 +176,22 @@ export function useQuoteLines({
     mutation.mutate(quoteId);
   }
 
+  function stopReminders(id: string) {
+    reminders.mutate({ id, on: false }, {
+      onSuccess: () => undoableToast({
+        message: t("quotes.remindersStopped"),
+        undoLabel: t("thread.undo"),
+        onUndo: () => reminders.mutate({ id, on: true }),
+      }),
+    });
+  }
+
   function closeForm() {
     setEditId(null);
     setRevising(null);
     setAmount("");
     setDescription("");
+    setRemindChoice(null);
     setError(null);
     onCloseDraft();
   }
@@ -193,7 +216,7 @@ export function useQuoteLines({
     if (editId) {
       changeDraft.mutate({
         id: editId,
-        draft: { amount_cents: amountCents, description: description.trim(), expires_at: expiresAt },
+        draft: { amount_cents: amountCents, description: description.trim(), expires_at: expiresAt, auto_remind: autoRemind },
       }, {
         onSuccess: () => finish(editId),
         onError: () => setError(t("quotes.editDraftFailed")),
@@ -205,6 +228,7 @@ export function useQuoteLines({
         amountCents,
         description: description.trim(),
         expiresAt,
+        autoRemind,
         replaces: revising?.id,
       },
       {
@@ -231,7 +255,8 @@ export function useQuoteLines({
     const toBook = canSend && quote.task && !quote.task.booked ? quote.task.id : null;
     const booked = status === "accepted" && quote.task?.booked === true;
     const failed = quote.failed_text;
-    const waiting = open && !failed && quote.reminded_at && !allows("remind");
+    const reminder = nextReminder(quote, now);
+    const waiting = open && !failed && quote.reminded_at && !allows("remind") && !reminder;
 
     // The first of these is the next step, the rest are in the menu.
     const steps: LineAction[] = [];
@@ -241,7 +266,7 @@ export function useQuoteLines({
     if (failed?.send_again && canSend) step("again", t("thread.sendAgain"), () => retry.mutate({ conversationId, messageId: failed.message_id }));
     // A text that never arrived is sent again, or can't be. Nothing else about it can go out.
     if (allows("send") && !failed) step("send", t("quotes.sendFor", { amount: price }), () => textCustomer(send, quote.id));
-    if (allows("remind") && !failed) step("remind", t("quotes.remind"), () => textCustomer(remind, quote.id));
+    if (allows("remind") && !failed && !reminder) step("remind", t("quotes.remind"), () => textCustomer(remind, quote.id));
     if (status === "accepted" && canSend && account.data) {
       step(
         "ask",
@@ -250,6 +275,8 @@ export function useQuoteLines({
       );
     }
     const next = steps.length;
+    // It reminds them by itself, so doing it now is no longer the next step.
+    if (reminder && allows("remind")) step("remind", t("quotes.remind"), () => textCustomer(remind, quote.id));
     if (allows("revise")) {
       step("revise", t(open ? "quotes.change" : "quotes.quoteAgain"), () => {
         setEditId(null);
@@ -266,6 +293,10 @@ export function useQuoteLines({
     }
     if (allows("accept")) step("accept", t("quotes.markAccepted"), () => void yes.record(quote));
     for (const action of ["decline", "withdraw", "undo_acceptance"] as const) {
+      // Away from "Send a reminder", which a slip would text the customer with.
+      if (action === "withdraw" && reminder && canSend) {
+        step("stop-reminders", t("quotes.stopReminders"), () => stopReminders(quote.id));
+      }
       // Taking back a yes was never tied to being able to text (D223).
       if (action === "undo_acceptance" ? quote.allowed_actions?.includes(action) : allows(action)) {
         const decide = DECISION_IDS[action];
@@ -285,7 +316,12 @@ export function useQuoteLines({
     // Nobody presses "Change" next: only quoting again is a step of its own.
     const hasNext = next > 0 || steps[0]?.id === "revise" && !open;
     const [first, ...rest] = steps;
-    const since = [waiting && t("quotes.reminded"), booked && t("quotes.booked"), open && !failed && !waiting && t(QUOTE_STATUS_KEYS[status])];
+    const since = [
+      waiting && t("quotes.reminded"),
+      booked && t("quotes.booked"),
+      open && !failed && !waiting && t(QUOTE_STATUS_KEYS[status]),
+      reminder && t("quotes.reminderOn", { day: formatWeekday(reminder, t.locale) }),
+    ];
     const busy = (failed && retry.isPending && retry.variables.messageId === failed.message_id) || (send.isPending && send.variables === quote.id) || (remind.isPending && remind.variables === quote.id);
     return {
       id: quote.id,
@@ -293,7 +329,8 @@ export function useQuoteLines({
       icon: failed ? CircleAlert : iconOf(status, booked, Boolean(waiting)),
       tone: failed ? "failed" : (status === "accepted" ? "good" : undefined),
       title: t(failed ? "thread.leadQuoteFailed" : TITLES[status], { amount: price }),
-      detail: [...since, quote.description].filter(Boolean).join(", "),
+      state: since.filter(Boolean).join(", "),
+      detail: quote.description,
       toBook: toBook ?? undefined,
       main: hasNext ? { label: busy ? t("quotes.sending") : first.label, busy, actions: [first] } : undefined,
       more: hasNext ? rest : steps,
@@ -411,6 +448,8 @@ export function useQuoteLines({
             {t("quotes.expiresInDays", { days: String(QUOTE_EXPIRY_DAYS) })}
             {revising?.open && ` ${t("quotes.replaces")}`}
           </p>
+
+          <RemindChoice id="quote-line-remind" checked={autoRemind} onCheckedChange={setRemindChoice} />
 
           {error && (
             <p role="alert" className="text-[13px] text-destructive">

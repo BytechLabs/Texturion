@@ -58,6 +58,9 @@ object Quotes {
     /** The expiry a crew member does not have to think about. */
     const val EXPIRY_DAYS = 14L
 
+    /** Days after sending that a quote reminds the customer by itself (D274). */
+    val REMINDER_DAYS = listOf(3, 7)
+
     fun defaultExpiry(nowMillis: Long): String =
         Instant.ofEpochMilli(nowMillis).plus(EXPIRY_DAYS, ChronoUnit.DAYS).toString()
 
@@ -124,6 +127,9 @@ data class Quote(
     val failed_text: FailedText? = null,
     /** D223: when the customer was last texted a reminder. */
     val reminded_at: String? = null,
+    /** D274: whether it reminds the customer by itself, and when it does next. */
+    val auto_remind: Boolean = false,
+    val next_reminder_at: String? = null,
     /** Who it is for. */
     val contact: QuoteContact? = null,
     /** The task an accepted quote became. */
@@ -131,6 +137,12 @@ data class Quote(
 ) {
     fun shownStatus(nowMillis: Long): String =
         Quotes.effectiveStatus(status, expires_at, nowMillis)
+
+    /** When it reminds them by itself next, while they haven't answered. Until then nobody has to. */
+    fun nextReminder(nowMillis: Long): Instant? =
+        parseServerTime(next_reminder_at)?.takeIf {
+            it.toEpochMilli() > nowMillis && failed_text == null && Quotes.isOutstanding(status, expires_at, nowMillis)
+        }
 
     /**
      * The money THIS quote is in, not the workspace's plan currency: a quote is
@@ -160,6 +172,7 @@ private data class CreateQuoteBody(
     val amount_cents: Int,
     val description: String,
     val expires_at: String,
+    val auto_remind: Boolean,
     val replaces_quote_id: String? = null,
 )
 
@@ -168,7 +181,14 @@ private data class EditQuoteBody(
     val amount_cents: Int,
     val description: String,
     val expires_at: String,
+    val auto_remind: Boolean,
 )
+
+@Serializable
+private data class RemindersBody(val on: Boolean)
+
+@Serializable
+private data class LastQuoteChoice(val auto_remind: Boolean = false)
 
 /**
  * What `POST /v1/quotes/{id}/send` returns.
@@ -213,6 +233,7 @@ class QuotesRepository(private val api: ApiClient) {
         amountCents: Int,
         description: String,
         expiresAt: String,
+        autoRemind: Boolean,
         /** The quote this one stands in for, withdrawn once this one is sent. */
         replaces: String? = null,
     ): Quote = api.post(
@@ -222,6 +243,7 @@ class QuotesRepository(private val api: ApiClient) {
             amount_cents = amountCents,
             description = description,
             expires_at = expiresAt,
+            auto_remind = autoRemind,
             replaces_quote_id = replaces,
         ),
         companyId = companyId,
@@ -234,6 +256,7 @@ class QuotesRepository(private val api: ApiClient) {
         amountCents: Int,
         description: String,
         expiresAt: String,
+        autoRemind: Boolean,
     ): Quote = api.post(
         "/v1/quotes",
         body = CreateQuoteBody(
@@ -241,6 +264,7 @@ class QuotesRepository(private val api: ApiClient) {
             amount_cents = amountCents,
             description = description,
             expires_at = expiresAt,
+            auto_remind = autoRemind,
         ),
         companyId = companyId,
     )
@@ -248,6 +272,14 @@ class QuotesRepository(private val api: ApiClient) {
     /** D223: text the customer again about a quote they have not answered. */
     suspend fun remind(companyId: String, quoteId: String): Quote =
         api.post("/v1/quotes/${pathSegment(quoteId)}/remind", companyId = companyId)
+
+    /** Whether a new quote starts out reminding the customer by itself: as the last one did. */
+    suspend fun lastReminded(companyId: String): Boolean =
+        api.get<LastQuoteChoice>("/v1/quotes/last-choice", companyId = companyId).auto_remind
+
+    /** Stop the reminders a quote sends by itself, or start them again. */
+    suspend fun setReminders(companyId: String, quoteId: String, on: Boolean): Quote =
+        api.post("/v1/quotes/${pathSegment(quoteId)}/reminders", body = RemindersBody(on), companyId = companyId)
 
     suspend fun send(companyId: String, quoteId: String): SentQuote =
         api.post("/v1/quotes/${pathSegment(quoteId)}/send", companyId = companyId)
@@ -258,9 +290,10 @@ class QuotesRepository(private val api: ApiClient) {
         amountCents: Int,
         description: String,
         expiresAt: String,
+        autoRemind: Boolean,
     ): Quote = api.patch(
         "/v1/quotes/${pathSegment(quoteId)}",
-        body = EditQuoteBody(amountCents, description, expiresAt),
+        body = EditQuoteBody(amountCents, description, expiresAt, autoRemind),
         companyId = companyId,
     )
 

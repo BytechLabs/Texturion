@@ -270,6 +270,7 @@ export const keys = {
     forConversation: (companyId: string, conversationId: string) =>
       [companyId, "quotes", "conversation", conversationId] as const,
     outstanding: (companyId: string) => [companyId, "quotes", "outstanding"] as const,
+    lastChoice: (companyId: string) => [companyId, "quotes", "last-choice"] as const,
   },
 
   payments: {

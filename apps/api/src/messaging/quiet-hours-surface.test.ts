@@ -123,6 +123,15 @@ const SEND_SITES: Record<string, { shape: string; why: string }> = {
       "hatch rather than a hole. If quotes ever gain a way to originate a " +
       "thread, that path is human-initiating and needs compose.ts's 409",
   },
+  "messaging/quote-texts.ts": {
+    shape: "automated-and-held",
+    why:
+      "D274: a quote's reminder. Pressed by a person it is routes/quotes.ts's " +
+      "shape, at most once a day. Sent by itself it is ours to answer for, so " +
+      "messaging/quote-reminders.ts plans it for 10:00 on the customer's own " +
+      "clock, reads that clock again before the send, and holds the text to " +
+      "the next open hour when it is quiet there. Off unless a person ticks it",
+  },
   "routes/payments.ts": {
     shape: "reply-exempt",
     why:

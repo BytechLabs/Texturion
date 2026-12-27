@@ -268,7 +268,7 @@ class ForYouPageTest {
     fun `what somebody owes is in the line, and a row says what to do about it`() {
         open()
         assertShown("$1,835")
-        press("Quotes with no answer")
+        press("Quotes to follow up")
         scrollTo("Ada Bell")
         press("Ada Bell")
         press("Send a reminder")
@@ -283,7 +283,7 @@ class ForYouPageTest {
     @Test
     fun `a quote that never arrived is sent again from its row`() {
         open()
-        press("Quotes with no answer")
+        press("Quotes to follow up")
         scrollTo("Nina Cole")
         assertShown("Not delivered")
         press("Nina Cole")
@@ -299,7 +299,7 @@ class ForYouPageTest {
         val list = CompletableDeferred<Unit>()
         readAgain = { list.await(); shown = shown.copy(quotes = shown.quotes.map { it.copy(failed_text = null) }) }
         open()
-        press("Quotes with no answer")
+        press("Quotes to follow up")
         scrollTo("Nina Cole")
         press("Nina Cole")
         press("Send again")
@@ -339,7 +339,7 @@ class ForYouPageTest {
     @Test
     fun `a yes heard on the phone is noted from the row, and taken back`() {
         open()
-        press("Quotes with no answer")
+        press("Quotes to follow up")
         scrollTo("Ada Bell")
         press("Ada Bell")
         press("They said yes")
@@ -368,7 +368,7 @@ class ForYouPageTest {
     fun `somebody who can't text isn't offered to send again`() {
         val day = fullDay()
         open(day.copy(quotes = day.quotes.map { it.copy(allowed_actions = emptyList()) }), canText = false)
-        press("Quotes with no answer")
+        press("Quotes to follow up")
         scrollTo("Nina Cole")
         press("Nina Cole")
         assertEquals(listOf("conversation c-q4"), pressed)
@@ -531,7 +531,7 @@ class ForYouPageTest {
         press("Unassigned tasks")
         press("My other tasks")
         press("Money you're owed")
-        press("Quotes with no answer")
+        press("Quotes to follow up")
         press("Recent calls")
         shoot("for-you-opened")
     }
