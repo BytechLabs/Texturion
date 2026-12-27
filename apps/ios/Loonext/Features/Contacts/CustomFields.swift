@@ -97,7 +97,7 @@ struct CustomFields: View {
 
     @ViewBuilder
     private func reason(_ def: ContactFieldDef) -> some View {
-        if let reason = errors[def.key] { ContactFormError(text: reason) }
+        if let reason = errors[def.key] { ContactFieldError(text: reason) }
     }
 
     private func text(_ key: String) -> String {

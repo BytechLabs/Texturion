@@ -51,125 +51,128 @@ struct ContactPanelSheet: View {
         // once answered it is a setting, and joins Preferences.
         let asksForSource =
             leadSources.contains { $0.archived_at == nil } && detail.lead_source_id == nil
-        return ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                VStack(alignment: .leading, spacing: 10) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        PanelAutosaveField(
-                            label: AppStrings.translate(appLocale, "thread.fieldName"),
-                            initial: contact?.name ?? detail.contact.name ?? "",
-                            maxLength: contactNameMax,
-                            placeholder: AppStrings.translate(appLocale, "thread.addName"),
-                            multiline: false,
-                            large: true,
-                            saves: saves,
-                            name: "name"
-                        ) { value in
-                            try await controller.saveContactField("name", value)
+        return ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            PanelAutosaveField(
+                                label: AppStrings.translate(appLocale, "thread.fieldName"),
+                                initial: contact?.name ?? detail.contact.name ?? "",
+                                maxLength: contactNameMax,
+                                placeholder: AppStrings.translate(appLocale, "thread.addName"),
+                                multiline: false,
+                                large: true,
+                                saves: saves,
+                                name: "name"
+                            ) { value in
+                                try await controller.saveContactField("name", value)
+                            }
+                            .id("\(detail.contact_id)|name")
+                            CopyablePhoneNumber(
+                                number: detail.contact.phone_e164,
+                                label: contact?.opted_out == true ? "\(phone), \(optedOut)" : phone
+                            )
+                            .font(.golos(14))
+                            .monospacedDigit()
+                            .foregroundStyle(BrandColor.muted500)
                         }
-                        .id("\(detail.contact_id)|name")
-                        CopyablePhoneNumber(
-                            number: detail.contact.phone_e164,
-                            label: contact?.opted_out == true ? "\(phone), \(optedOut)" : phone
+                        // The same auto-saving fields as the contact screen.
+                        PanelAutosaveField(
+                            label: AppStrings.translate(appLocale, "thread.fieldAddress"),
+                            initial: contact?.address ?? detail.contact.address ?? "",
+                            maxLength: contactAddressMax,
+                            placeholder: AppStrings.translate(appLocale, "thread.addAddress"),
+                            multiline: false,
+                            saves: saves,
+                            name: "address"
+                        ) { value in
+                            try await controller.saveContactField("address", value)
+                        }
+                        .id("\(detail.contact_id)|address")
+                        PanelAutosaveField(
+                            label: AppStrings.translate(appLocale, "thread.fieldNotes"),
+                            initial: contact?.notes ?? detail.contact.notes ?? "",
+                            maxLength: contactNotesMax,
+                            placeholder: AppStrings.translate(appLocale, "thread.notesPlaceholder"),
+                            multiline: true,
+                            saves: saves,
+                            name: "notes"
+                        ) { value in
+                            try await controller.saveContactField("notes", value)
+                        }
+                        .id("\(detail.contact_id)|notes")
+                    }
+
+                    ThreadTagsRow(
+                        tags: detail.tags,
+                        onManage: onManageTags,
+                        onRemove: { controller.detachTag($0) }
+                    )
+
+                    // #301: where this customer came from, only while it is a
+                    // question somebody ASKS in the first minute of a call.
+                    if asksForSource {
+                        RecordSection(
+                            label: AppStrings.translate(
+                                appLocale, "thread.sectionLeadSource"
+                            )
+                        ) {
+                            LeadSourcePicker(
+                                controller: controller,
+                                detail: detail,
+                                sources: leadSources,
+                                canAdd: canAddLeadSource,
+                                onAdded: addLeadSource
+                            )
+                        }
+                    }
+
+                    RecordSection(
+                        label: AppStrings.translate(appLocale, "thread.sectionConsent")
+                    ) {
+                        Text(
+                            consentLine(
+                                consentSource: contact?.consent_source
+                                    ?? detail.contact.consent_source,
+                                consentAt: contact?.consent_at ?? detail.contact.consent_at,
+                                consentAttestedBy: contact?.consent_attested_by,
+                                memberName: memberName,
+                                locale: appLocale
+                            )
                         )
                         .font(.golos(14))
-                        .monospacedDigit()
-                        .foregroundStyle(BrandColor.muted500)
+                        .foregroundStyle(.secondary)
                     }
-                    // The same auto-saving fields as the contact screen.
-                    PanelAutosaveField(
-                        label: AppStrings.translate(appLocale, "thread.fieldAddress"),
-                        initial: contact?.address ?? detail.contact.address ?? "",
-                        maxLength: contactAddressMax,
-                        placeholder: AppStrings.translate(appLocale, "thread.addAddress"),
-                        multiline: false,
-                        saves: saves,
-                        name: "address"
-                    ) { value in
-                        try await controller.saveContactField("address", value)
-                    }
-                    .id("\(detail.contact_id)|address")
-                    PanelAutosaveField(
-                        label: AppStrings.translate(appLocale, "thread.fieldNotes"),
-                        initial: contact?.notes ?? detail.contact.notes ?? "",
-                        maxLength: contactNotesMax,
-                        placeholder: AppStrings.translate(appLocale, "thread.notesPlaceholder"),
-                        multiline: true,
-                        saves: saves,
-                        name: "notes"
-                    ) { value in
-                        try await controller.saveContactField("notes", value)
-                    }
-                    .id("\(detail.contact_id)|notes")
-                }
 
-                ThreadTagsRow(
-                    tags: detail.tags,
-                    onManage: onManageTags,
-                    onRemove: { controller.detachTag($0) }
-                )
-
-                // #301: where this customer came from, only while it is a
-                // question somebody ASKS in the first minute of a call.
-                if asksForSource {
-                    RecordSection(
-                        label: AppStrings.translate(
-                            appLocale, "thread.sectionLeadSource"
-                        )
-                    ) {
-                        LeadSourcePicker(
-                            controller: controller,
-                            detail: detail,
-                            sources: leadSources,
-                            canAdd: canAddLeadSource,
-                            onAdded: addLeadSource
-                        )
-                    }
-                }
-
-                RecordSection(
-                    label: AppStrings.translate(appLocale, "thread.sectionConsent")
-                ) {
-                    Text(
-                        consentLine(
-                            consentSource: contact?.consent_source
-                                ?? detail.contact.consent_source,
-                            consentAt: contact?.consent_at ?? detail.contact.consent_at,
-                            consentAttestedBy: contact?.consent_attested_by,
-                            memberName: memberName,
-                            locale: appLocale
-                        )
+                    OtherConversationsSection(
+                        state: controller.otherConversations,
+                        onOpen: onOpenConversation
                     )
-                    .font(.golos(14))
-                    .foregroundStyle(.secondary)
-                }
 
-                OtherConversationsSection(
-                    state: controller.otherConversations,
-                    onOpen: onOpenConversation
-                )
-
-                PreferencesSection(
-                    controller: controller,
-                    detail: detail,
-                    withSource: !asksForSource,
-                    leadSources: leadSources,
-                    canAddLeadSource: canAddLeadSource,
-                    onLeadSourceAdded: addLeadSource
-                )
-                VStack(spacing: 0) {
-                    MoreRow(
-                        label: AppStrings.translate(appLocale, "thread.openContact"),
-                        inset: 0
-                    ) {
-                        onOpenContact(detail.contact_id)
+                    PreferencesSection(
+                        controller: controller,
+                        detail: detail,
+                        withSource: !asksForSource,
+                        leadSources: leadSources,
+                        canAddLeadSource: canAddLeadSource,
+                        onLeadSourceAdded: addLeadSource
+                    )
+                    VStack(spacing: 0) {
+                        MoreRow(
+                            label: AppStrings.translate(appLocale, "thread.openContact"),
+                            inset: 0
+                        ) {
+                            onOpenContact(detail.contact_id)
+                        }
                     }
                 }
+                .padding(.horizontal, 20)
+                .padding(.top, 18)
+                .padding(.bottom, 24)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 18)
-            .padding(.bottom, 24)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .showsFormErrors(proxy)
         }
         .background(BrandColor.canvas.ignoresSafeArea())
         .task(id: detail.id) {

@@ -44,6 +44,7 @@ struct ContactEditSheet: View {
                         .contentMaxWidth()
                 }
                 .scrollDismissesKeyboard(.interactively)
+                .showsFormErrors(proxy)
                 .onChange(of: unsaved) { _, field in
                     if let field { withAnimation { proxy.scrollTo(fieldId(field), anchor: .center) } }
                 }

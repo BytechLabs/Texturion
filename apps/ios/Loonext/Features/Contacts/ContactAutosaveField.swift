@@ -64,7 +64,7 @@ struct ContactAutosaveField: View {
                 .textInputAutocapitalization(keyboard == .emailAddress ? .never : .sentences)
                 .accessibilityLabel(label)
             if saveState == .failed {
-                ContactFormError(text: AppStrings.translate(appLocale, "contactsTasks.saveFailed"))
+                ContactFieldError(text: AppStrings.translate(appLocale, "contactsTasks.saveFailed"))
             }
         }
         .onChange(of: initial) { previous, latest in
@@ -123,7 +123,9 @@ struct ContactFormField<Content: View>: View {
     }
 }
 
-struct ContactFormError: View {
+/// What is wrong with one field, under it. It moves nothing, because by then somebody can be
+/// typing in the next one.
+struct ContactFieldError: View {
     let text: String
 
     var body: some View {
@@ -134,8 +136,39 @@ struct ContactFormError: View {
     }
 }
 
+/// Why something that was pressed didn't work, brought into view: what was pressed can be the
+/// last thing on the screen, with this under its edge.
+struct ContactFormError: View {
+    let text: String
+
+    @State private var place = UUID()
+    @Environment(\.bringIntoView) private var bringIntoView
+
+    var body: some View {
+        ContactFieldError(text: text)
+            .id(place)
+            .task(id: text) { bringIntoView(place) }
+    }
+}
+
+private struct BringIntoViewKey: EnvironmentKey {
+    static let defaultValue: @MainActor @Sendable (UUID) -> Void = { _ in }
+}
+
+extension EnvironmentValues {
+    var bringIntoView: @MainActor @Sendable (UUID) -> Void {
+        get { self[BringIntoViewKey.self] }
+        set { self[BringIntoViewKey.self] = newValue }
+    }
+}
+
 extension View {
     func contactFormInput() -> some View {
         font(.golos(15)).textFieldStyle(.roundedBorder)
+    }
+
+    /// Lets each `ContactFormError` in this scroll view scroll to itself.
+    func showsFormErrors(_ proxy: ScrollViewProxy) -> some View {
+        environment(\.bringIntoView, { place in withAnimation { proxy.scrollTo(place) } })
     }
 }
