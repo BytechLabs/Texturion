@@ -118,7 +118,7 @@ export async function runLeadChaseJob(
       // which is the outcome we wanted).
       if (!claimed.has(row.conversation_id)) continue;
       try {
-        await sendChase(env, db, row, failures);
+        await sendChase(env, db, row, now, failures);
         sent += 1;
       } catch (error) {
         failures.push(error);
@@ -139,6 +139,7 @@ async function sendChase(
   env: Env,
   db: SupabaseClient,
   row: DueRow,
+  now: Date,
   failures: unknown[],
 ): Promise<void> {
   // #106 first, exactly as the inbound pipeline does it: who is even allowed
@@ -177,6 +178,7 @@ async function sendChase(
   if (pushUsers.length === 0) return;
 
   const contactName = row.contact_name?.trim() || row.contact_phone;
+  const waited = (now.getTime() - new Date(row.awaiting_since).getTime()) / 60_000;
 
   await deliverPush(env, db, {
     category: "messages_all",
@@ -186,7 +188,7 @@ async function sendChase(
     // the only thing of theirs in it, and the setting keeps names.
     content: { written: "us" },
     web: (locale) => {
-      const copy = leadChaseNotification(2, contactName, locale);
+      const copy = leadChaseNotification(2, contactName, locale, waited);
       return {
         title: copy.title,
         body: copy.body,
