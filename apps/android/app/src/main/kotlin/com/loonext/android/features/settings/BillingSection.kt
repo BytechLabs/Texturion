@@ -60,6 +60,7 @@ import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.BillingModule
 import com.loonext.android.core.model.CompanyView
+import com.loonext.android.core.model.MoneyBack
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.core.model.allows
 import com.loonext.android.core.model.NumberStatus
@@ -180,7 +181,13 @@ fun BillingSection(
         onRefreshCompany()
     }
 
-    StatusNotices(scope, company, canManage)
+    // The answer is known before the workspace has been read again.
+    var askedNow by remember(company.money_back) { mutableStateOf<MoneyBack?>(null) }
+    val moneyBack = askedNow ?: company.money_back
+    val moneyBackAskedAt = moneyBack?.asked_at
+    val isEnding = company.cancel_at_period_end || moneyBackAskedAt != null
+
+    StatusNotices(scope, company, canManage, moneyBackAskedAt)
     // #490: directly under the notice that says the line is off, because it is
     // the consequence of that sentence rather than a separate topic.
     MissedWhileOffNote(scope, company)
@@ -201,6 +208,7 @@ fun BillingSection(
         onPauseChanged,
         onRetryPause = { pauseReads++ },
         onOpenNumbers = onOpenNumbers,
+        moneyBackAskedAt = moneyBackAskedAt,
     )
     // #523 IS STILL NOT A CARD HERE, and the reason is the rule directly above
     // [CancelCard]: nothing new renders between landing on this screen and the
@@ -224,8 +232,17 @@ fun BillingSection(
     if (canManage) {
         // Once a cancellation is scheduled, the notice at the top says so instead.
         // After a failed payment it stays: leaving is never harder than putting a new card in.
-        if ((company.subscriptionActive || company.hasFailedPayment) && !company.cancel_at_period_end) {
+        if ((company.subscriptionActive || company.hasFailedPayment) && !isEnding) {
             CancelCard(scope, company, onRefreshCompany, onOpenHelp, pause, onPauseChanged)
+        }
+        // Once asked, the plan card says so, for as long as there is one.
+        if (moneyBackAskedAt == null || company.subscription_status == SubscriptionStatus.CANCELED) {
+            moneyBack?.let { offer ->
+                MoneyBackCard(scope, offer, onAsked = {
+                    askedNow = it
+                    onRefreshCompany()
+                })
+            }
         }
         // Below the way out: it arrives late, and above it would push that button away from a
         // thumb already on its way there.
@@ -237,12 +254,12 @@ fun BillingSection(
         // that should not have been drawn. `isRunning` rather than `!isPaused`: an
         // unanswered read is not permission to sell something.
         if (company.billing_writes_enabled && company.plan != null &&
-            company.subscriptionActive && pause.isRunning
+            company.subscriptionActive && moneyBackAskedAt == null && pause.isRunning
         ) {
             ModulesCard(scope)
         }
         if (company.plan != null && company.subscriptionActive) {
-            PrepaidYearCard(scope, canBuy = company.billing_writes_enabled && !company.cancel_at_period_end)
+            PrepaidYearCard(scope, canBuy = company.billing_writes_enabled && !isEnding)
         }
         // #288/#399: the referral link, on the billing screen because the reward
         // is a month off the invoice, and behind the same billing.manage gate for
@@ -255,7 +272,7 @@ fun BillingSection(
         // between a thumb and that button. An invitation to go and recommend us is
         // the last thing that should stand between an owner and leaving.
         // On an ending plan, "Keep my plan" is the only choice about it.
-        if (company.plan != null && company.subscriptionActive && !company.cancel_at_period_end) {
+        if (company.plan != null && company.subscriptionActive && !isEnding) {
             ReferralCardSection(scope)
         }
     } else {
@@ -987,7 +1004,7 @@ private fun MissedWhileOffNote(scope: SettingsScope, company: CompanyView) {
 }
 
 @Composable
-private fun StatusNotices(scope: SettingsScope, company: CompanyView, canManage: Boolean) {
+private fun StatusNotices(scope: SettingsScope, company: CompanyView, canManage: Boolean, moneyBackAskedAt: String?) {
     if (company.hasFailedPayment) {
         val button: (@Composable () -> Unit)? =
             if (asksForCard(company, canManage)) {
@@ -1002,7 +1019,8 @@ private fun StatusNotices(scope: SettingsScope, company: CompanyView, canManage:
         PlanEndedNotice(scope, company, canManage)
         return
     }
-    if (!company.subscriptionActive || !company.cancel_at_period_end) return
+    // With the money asked back it ends sooner, and the plan card says so.
+    if (!company.subscriptionActive || !company.cancel_at_period_end || moneyBackAskedAt != null) return
 
     val date = fullDate(company.current_period_end)
     val release = releaseDate(company.current_period_end, LocalAppLocale.current)
@@ -1185,6 +1203,7 @@ private fun PlanCard(
     onPauseChanged: (PauseState) -> Unit = {},
     onRetryPause: () -> Unit = {},
     onOpenNumbers: (() -> Unit)? = null,
+    moneyBackAskedAt: String? = null,
 ) {
     val context = LocalContext.current
     val coroutines = rememberCoroutineScope()
@@ -1233,7 +1252,8 @@ private fun PlanCard(
     val unknown = pause is PauseRead.Loading || pause is PauseRead.Failed
     // The notices already give the date of a plan that is ending or changing.
     val nextBill = fullDate(company.current_period_end).takeIf {
-        company.subscriptionActive && !company.cancel_at_period_end && company.pending_plan == null
+        company.subscriptionActive && !company.cancel_at_period_end && company.pending_plan == null &&
+            moneyBackAskedAt == null
     }
     var keepingPro by remember(company.id) { mutableStateOf(false) }
 
@@ -1337,7 +1357,8 @@ private fun PlanCard(
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
-        val starterDate = fullDate(company.pending_plan_effective_at)
+        moneyBackAskedAt?.let { MoneyBackAsked(it) }
+        val starterDate = fullDate(company.pending_plan_effective_at).takeIf { moneyBackAskedAt == null }
         if (canManage && company.pending_plan == "starter" && starterDate != null) {
             val keptPro = t("settings.keepingPro")
             Text(t("settings.starterStarts", "date" to starterDate))
@@ -1366,7 +1387,8 @@ private fun PlanCard(
         // the read landed, which is why the gate is `running` rather than "no
         // pause in hand". The paused note says the same thing in advance.
         if (canManage && company.billing_writes_enabled && company.subscriptionActive &&
-            !company.cancel_at_period_end && (running || unknown) && company.pending_plan == null
+            !company.cancel_at_period_end && (running || unknown) && company.pending_plan == null &&
+            moneyBackAskedAt == null
         ) {
             Box(Modifier.holdSpace(unknown)) {
                 ChangePlanControl(scope, company, onRefreshCompany)

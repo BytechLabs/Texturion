@@ -1829,7 +1829,7 @@ final class CancelOneActionTests: XCTestCase {
         }
         for needle in [
             // the call site
-            "if (company.subscriptionActive || company.hasFailedPayment) && !company.cancel_at_period_end {",
+            "if (company.subscriptionActive || company.hasFailedPayment) && !isEnding {",
             "if canCancel {",                   // the card
             exitLabel,                          // the block that holds the exit
             "guard canCancel else",             // what the press reaches

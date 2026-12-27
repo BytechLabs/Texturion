@@ -171,6 +171,7 @@ vi.mock("@/lib/api/billing", () => ({
     return stated;
   },
   useDismissWinback: () => dismiss,
+  useAskMoneyBack: () => ({ mutate: vi.fn(), isPending: false }),
   usePauseOffer: (enabled: boolean) => {
     // ACCUMULATES, never overwrites. Two surfaces share this key — the paused
     // card and the cancel card — and react-query fires the request if EITHER
@@ -2484,6 +2485,30 @@ describe("#277 the billing screen while paused", () => {
       expect(screen.queryByText(/Next bill/), JSON.stringify(ending)).toBeNull();
       cleanup();
     }
+  });
+
+  it("says the money back was asked for in the plan, with nothing left about keeping it", () => {
+    const next = { current_period_end: "2026-01-20T12:00:00Z" };
+    const money_back = { until: "2026-01-31T12:00:00Z", asked_at: "2026-01-10T12:00:00Z" };
+    renderBilling(() => { pause.data = running(); }, { ...next, money_back });
+    expect(document.querySelector("#plan")!.textContent).toContain(
+      "You asked for your money back on January 10, 2026.",
+    );
+    expect(document.querySelector("#money-back")).toBeNull();
+    expect(screen.queryByText(/Next bill/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Switch to Starter" })).toBeNull();
+    expect(screen.queryByRole("button", { name: CANCEL_ACTION })).toBeNull();
+    cleanup();
+
+    renderBilling(() => { pause.data = running(); }, { ...next, money_back, cancel_at_period_end: true });
+    expect(screen.queryByRole("button", { name: "Keep my plan" })).toBeNull();
+    cleanup();
+
+    // The plan is over, so there is no plan to say it in.
+    renderBilling(() => { pause.data = undefined; }, {
+      ...next, money_back, subscription_status: "canceled", canceled_at: "2026-01-11T12:00:00Z",
+    });
+    expect(document.querySelector("#money-back")!.textContent).toContain("You asked for your money back");
   });
 
   it("PAGE-PAUSE-1a: nothing that is only true of a RUNNING plan survives an unread pause", () => {

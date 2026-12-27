@@ -15,6 +15,7 @@ import { AttentionNotice } from "@/components/settings/attention-notice";
 import { CancelSubscriptionCard } from "@/components/settings/cancel-subscription-card";
 import { PlanEndedNotice, WinbackAnswer } from "@/components/settings/cancellation-answer";
 import { ChangePlanDialog } from "@/components/settings/change-plan-dialog";
+import { MoneyBackAsked, MoneyBackCard } from "@/components/settings/money-back-card";
 import { HeldNumbersCard } from "@/components/settings/held-numbers-card";
 import { MissedWhileOff } from "@/components/settings/missed-while-off";
 import { OffRampCard } from "@/components/settings/off-ramp-card";
@@ -45,16 +46,12 @@ import { useExportContacts } from "@/lib/api/contacts-export-hook";
 import { ApiError } from "@/lib/api/error";
 import type { CompanyView } from "@/lib/api/types";
 import { useActiveCompany } from "@/lib/company/provider";
+import { formatLongDate } from "@/lib/format/time";
 
 import { planFactsFor } from "./plan-facts";
 
 function fullDate(iso: string | null, locale: string): string | null {
-  if (!iso) return null;
-  return new Date(iso).toLocaleDateString(locale, {
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  });
+  return iso ? formatLongDate(iso, locale) : null;
 }
 
 function PendingStarterNotice({ effectiveAt }: { effectiveAt: string }) {
@@ -200,8 +197,9 @@ function StatusNotices({
       </AttentionNotice>
     );
   }
-  // Stripe keeps the subscription active until the period ends.
-  if (company.subscription_status === "active" && company.cancel_at_period_end) {
+  // Stripe keeps the subscription active until the period ends. With the money asked back it ends
+  // sooner, and the plan card says so.
+  if (company.subscription_status === "active" && company.cancel_at_period_end && !company.money_back?.asked_at) {
     const release = numberReleaseAt(company.current_period_end);
     return (
       <AttentionNotice
@@ -303,8 +301,10 @@ export default function BillingSettingsPage() {
    * on this card to be misled about.
    */
   const showsPlanTerms = readSaysRunning(pause) || pause.state === "unasked";
+  const moneyBackAskedAt = company.data?.money_back?.asked_at ?? null;
   // The notices already give the date of a plan that is ending or changing.
   const nextBill =
+    moneyBackAskedAt === null &&
     company.data?.subscription_status === "active" &&
     !company.data.cancel_at_period_end &&
     !company.data.pending_plan
@@ -313,7 +313,7 @@ export default function BillingSettingsPage() {
 
   const paymentRow = canManage ? <PaymentRow /> : null;
   // On an ending plan, "Keep my plan" is the only choice about it.
-  const isEnding = company.data?.cancel_at_period_end ?? false;
+  const isEnding = moneyBackAskedAt !== null || (company.data?.cancel_at_period_end ?? false);
 
   return (
     <SettingsPage title={t("appShell.billingTitle")}>
@@ -421,9 +421,13 @@ export default function BillingSettingsPage() {
                     {t("appShell.billingNextBill", { date: nextBill })}
                   </p>
                 )}
-                {canManage && company.data.pending_plan === "starter" && company.data.pending_plan_effective_at && (
-                  <PendingStarterNotice effectiveAt={company.data.pending_plan_effective_at} />
-                )}
+                {moneyBackAskedAt !== null && <MoneyBackAsked at={moneyBackAskedAt} />}
+                {canManage &&
+                  moneyBackAskedAt === null &&
+                  company.data.pending_plan === "starter" &&
+                  company.data.pending_plan_effective_at && (
+                    <PendingStarterNotice effectiveAt={company.data.pending_plan_effective_at} />
+                  )}
           {/* #277: only on a plan we have been TOLD is running. `POST
               /v1/billing/change-plan` answers 409 while `paused_at` is set and
               names the two steps instead ("resume first, then switch plans"),
@@ -495,6 +499,7 @@ export default function BillingSettingsPage() {
           {canManage &&
             company.data.plan !== null &&
             company.data.subscription_status === "active" &&
+            moneyBackAskedAt === null &&
             readSaysRunning(pause) && <PlanModulesCard />}
 
           {canManage ? (
@@ -508,6 +513,12 @@ export default function BillingSettingsPage() {
                     isOwner={role === "owner"}
                     company={company.data}
                   />
+                )}
+
+              {/* Once asked, the plan card says so, for as long as there is one. */}
+              {company.data.money_back &&
+                (moneyBackAskedAt === null || company.data.subscription_status === "canceled") && (
+                  <MoneyBackCard moneyBack={company.data.money_back} />
                 )}
 
               {/* #399: the referral link. On the billing screen because the
