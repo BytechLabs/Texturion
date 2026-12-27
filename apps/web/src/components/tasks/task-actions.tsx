@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useT } from '@/i18n/provider';
 import type { Translate } from '@/i18n/provider';
+import { sendEach } from "@/lib/api/send-each";
 import { useDeleteTask, useUpdateTask } from "@/lib/api/tasks";
 import type { Task, TaskRelation } from "@/lib/api/types";
 import { useActiveMembers } from "@/lib/api/team";
@@ -252,7 +253,8 @@ export function useTaskRowActions(task: Task) {
       },
       toggleDone: () => tick(task),
       toggleAssignee: (userId) =>
-        update.mutate(
+        sendEach(
+          update,
           { taskId: task.id, assignee_ids: toggleAssignee(onTask, userId) },
           { onError: () => toast.error(t("tasks.reassignFailed")) },
         ),

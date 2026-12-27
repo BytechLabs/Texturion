@@ -26,7 +26,8 @@ struct Planner: View {
     /// Shown once the sheet about the customer's text is closed, which would cover it.
     @State private var waitingNotice: ThreadNotice?
     @State private var notice: ThreadNotice?
-    @State private var noticeSeq: Int64 = 0
+    /// What is saved after the planner closed is said over the screen behind.
+    @State private var isShown = true
     @State private var noticeDismissTask: Task<Void, Never>?
 
     @Environment(\.appLocale) private var appLocale
@@ -113,6 +114,7 @@ struct Planner: View {
             form = BookingStart(from: max(date, today))
         }
         .overlay(alignment: .bottom) { noticeToast }
+        .onDisappear { isShown = false }
         .task(id: "\(monday):\(refreshKey)") { await load() }
         .task(id: companyId) {
             for await event in await graph.realtime.events()
@@ -430,22 +432,24 @@ struct Planner: View {
                 )
                 finishSaving(day)
                 show(saved.week)
-                correction = saved.correction
+                let correction = saved.correction
+                if isShown { self.correction = correction }
                 if let message {
+                    let told = isShown ? nil : correction.map { $0.queuedLine(locale: appLocale) }
                     let undoable = Toast.undoable(
-                        id: nextNotice(),
-                        text: saved.news(message, locale: appLocale),
+                        id: AppRouter.newNoticeId(),
+                        text: [saved.news(message, locale: appLocale), told].compactMap(\.self).joined(separator: " "),
                         locale: appLocale
                     ) {
                         save(saved.undo, in: day, message: nil)
                     }
-                    if correction == nil { present(undoable) } else { waitingNotice = undoable }
+                    if correction == nil || !isShown { present(undoable) } else { waitingNotice = undoable }
                 }
             } catch {
                 finishSaving(day)
                 if let before, week?.days == before.days { week = before }
                 refreshKey += 1
-                present(ThreadNotice(id: nextNotice(), text: error.userMessage))
+                present(ThreadNotice(id: AppRouter.newNoticeId(), text: error.userMessage))
             }
         }
     }
@@ -478,12 +482,12 @@ struct Planner: View {
     }
 
     private func presentUndoable(_ message: String, undo: @escaping @MainActor () async throws -> Void) {
-        present(Toast.undoable(id: nextNotice(), text: message, locale: appLocale) {
+        present(Toast.undoable(id: AppRouter.newNoticeId(), text: message, locale: appLocale) {
             Task {
                 do {
                     try await undo()
                 } catch {
-                    present(ThreadNotice(id: nextNotice(), text: error.userMessage))
+                    present(ThreadNotice(id: AppRouter.newNoticeId(), text: error.userMessage))
                 }
             }
         })
@@ -560,11 +564,6 @@ struct Planner: View {
 
     // MARK: - Notice
 
-    private func nextNotice() -> Int64 {
-        noticeSeq += 1
-        return noticeSeq
-    }
-
     private func showWaitingNotice() {
         guard let waitingNotice else { return }
         self.waitingNotice = nil
@@ -572,6 +571,10 @@ struct Planner: View {
     }
 
     private func present(_ shown: ThreadNotice) {
+        guard isShown else {
+            AppRouter.shared.notice = shown
+            return
+        }
         notice = shown
         noticeDismissTask?.cancel()
         noticeDismissTask = Task {

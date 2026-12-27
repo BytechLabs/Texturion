@@ -7,6 +7,7 @@ import type { Translate } from "@/i18n/translate";
 import { useT } from "@/i18n/provider";
 import { apiFetch } from "@/lib/api/client";
 import { keys } from "@/lib/api/keys";
+import { sendEach } from "@/lib/api/send-each";
 import type { BookingCorrection, BusinessHours, TaskRepeat } from "@/lib/api/types";
 import { useActiveCompany } from "@/lib/company/provider";
 import { browserTimezone, formatScheduleDay, formatTimestamp, formatWallTimes } from "@/lib/format/time";
@@ -104,6 +105,9 @@ export interface BookingChange {
   later?: boolean;
   /** Make the task repeat from this visit. Without a unit, only in Undo: the task stops and is due when it was before. */
   repeat?: { task_id: string; unit?: RepeatUnit; every?: number; due_on?: string | null; due_at?: string | null };
+  /** Only in Undo, sent back as it came: what each repeat said before, and when that was saved. */
+  series?: unknown;
+  saved_at?: string;
 }
 
 interface SavedBookings {
@@ -568,7 +572,7 @@ export function useSaveBookings(monday: string, task?: string) {
   });
 
   function save(change: BookingChange, message: string, onSaved?: () => void) {
-    mutation.mutate(change, {
+    sendEach(mutation, change, {
       onSuccess: ({ text, repeated, undo }) => {
         onSaved?.();
         undoableToast({

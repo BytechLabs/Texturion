@@ -9,8 +9,8 @@ import { TaskBlockers, TaskLinksSection } from "./task-links-section";
 const { links, remove } = vi.hoisted(() => ({ links: vi.fn<() => unknown>(), remove: vi.fn<(link: unknown) => void>() }));
 vi.mock("@/lib/api/task-links", () => ({
   useTaskLinks: () => ({ data: { data: links() } }),
-  useRemoveTaskLink: () => ({ mutate: (link: unknown) => { remove(link); } }),
-  useAddTaskLink: () => ({ mutate: vi.fn() }),
+  useRemoveTaskLink: () => ({ mutateAsync: remove }),
+  useAddTaskLink: () => ({ mutateAsync: vi.fn() }),
 }));
 
 const link = (relation: TaskLink["relation"], done: boolean): TaskLink =>
