@@ -47,18 +47,18 @@ let whatsNewGeneratedEntries: [WhatsNewEntry] = [
         body: "whatsNew.quotesFollowUpBody"
     ),
     WhatsNewEntry(
-        date: "2026-12-26",
+        date: "2026-12-27",
         title: "whatsNew.forYouInOneListTitle",
         body: "whatsNew.forYouInOneListBody"
     ),
     WhatsNewEntry(
-        date: "2026-12-26",
+        date: "2026-12-27",
         title: "whatsNew.inviteWithALinkTitle",
         body: "whatsNew.inviteWithALinkBody"
     ),
     WhatsNewEntry(
-        date: "2026-12-26",
-        title: "whatsNew.whatTheyNeedFirstTitle",
-        body: "whatsNew.whatTheyNeedFirstBody"
+        date: "2026-12-27",
+        title: "whatsNew.olderIphonesTitle",
+        body: "whatsNew.olderIphonesBody"
     ),
 ]
