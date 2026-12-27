@@ -464,17 +464,17 @@ export function CommandPalette() {
                 onSelect={() => go(`/contacts/${contact.id}`)}
               >
                 <Users className="size-4" strokeWidth={1.75} />
-                <span className="min-w-0 flex-1 truncate">
-                  <span className="font-medium">
-                    {contactDisplayName(contact)}
+                <span className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-2">
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className="truncate font-medium">{contactDisplayName(contact)}</span>
+                    <ContactSigns contact={contact} />
                   </span>
                   {contact.name && (
-                    <span className="block text-muted-foreground tabular-nums sm:ml-2 sm:inline">
+                    <span className="block shrink-0 text-muted-foreground tabular-nums">
                       {formatPhone(contact.phone_e164)}
                     </span>
                   )}
                 </span>
-                <ContactSigns contact={contact} />
                 <CopyablePhoneNumber number={contact.phone_e164} iconOnly inRow className="p-1.5" />
               </CommandItem>
             ))}
