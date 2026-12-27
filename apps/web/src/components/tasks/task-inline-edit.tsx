@@ -1,7 +1,7 @@
 "use client";
 
 import { roleHasCapability } from "@loonext/shared";
-import { CalendarPlus } from "lucide-react";
+import { CalendarPlus, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -23,32 +23,46 @@ import { formatWhen, taskWhen } from "./task-when";
 
 const WHEN_CLASS =
   "tap-target inline-flex min-h-6 items-center whitespace-nowrap rounded-app-ctrl px-1.5 text-[13px] tabular-nums text-app-muted transition-colors hover:text-app-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
-/** Shown on the row under the pointer. A touch screen has the date inside the task. */
+/** Shown on the row under the pointer. A touch screen has it inside the task. */
 const REVEAL_CLASS =
   "opacity-0 focus-visible:opacity-100 data-[state=open]:opacity-100 group-hover/task:opacity-100 [@media(hover:none)]:hidden";
 
 export function InlineAssignee({ task }: { task: Task }) {
   const t = useT();
   const update = useUpdateTask();
+  const assigneeIds = taskAssigneeIds(task);
   return (
     <AssigneeField
       compact
       ariaLabel={t("tasks.assignee")}
-      value={taskAssigneeIds(task)}
+      value={assigneeIds}
       onCommit={(ids) =>
         update.mutate(
           { taskId: task.id, assignee_ids: ids },
           { onError: () => toast.error(t("tasks.reassignFailed")) },
         )
       }
-    />
+    >
+      {assigneeIds.length === 0 ? (
+        <button
+          type="button"
+          aria-label={t("tasks.assignSomeone")}
+          title={t("tasks.assignSomeone")}
+          aria-haspopup="listbox"
+          onClick={(event) => event.stopPropagation()}
+          className={cn(WHEN_CLASS, REVEAL_CLASS)}
+        >
+          <UserPlus className="size-4" strokeWidth={1.75} aria-hidden />
+        </button>
+      ) : undefined}
+    </AssigneeField>
   );
 }
 
 interface WhenProps {
   task: Task;
   clock: TaskClock;
-  /** The list says "Today" or "Tomorrow" above this row. */
+  /** The list says "Overdue", "Today" or "Tomorrow" above this row. */
   underHeading?: boolean;
 }
 
@@ -78,8 +92,10 @@ function InlineDue({ task, clock, underHeading }: WhenProps) {
   const update = useUpdateTask();
   const overdue = isOverdue(task, clock);
   const due = taskDue(task, clock);
-  const shown = due && formatWhen(dueWhen(due, clock), clock, t, { underHeading });
-  const label = due ? t("tasks.dueWhen", { when: formatWhen(dueWhen(due, clock), clock, t) }) : t("tasks.addDueDate");
+  const shown = due && formatWhen(dueWhen(due, clock), clock, t, { underHeading: underHeading && !overdue });
+  const label = due
+    ? t(overdue ? "thread.leadWasDue" : "tasks.dueWhen", { when: formatWhen(dueWhen(due, clock), clock, t) })
+    : t("tasks.addDueDate");
 
   return (
     <DueField
@@ -91,12 +107,12 @@ function InlineDue({ task, clock, underHeading }: WhenProps) {
     >
       <button
         type="button"
-        aria-label={shown ? undefined : label}
+        aria-label={label}
         title={shown ? undefined : label}
         onClick={(event) => event.stopPropagation()}
         className={cn(WHEN_CLASS, overdue && "text-warning hover:text-warning", !shown && REVEAL_CLASS)}
       >
-        {shown ? t("tasks.dueWhen", { when: shown }) : <CalendarPlus className="size-4" strokeWidth={1.75} aria-hidden />}
+        {shown ? (underHeading ? shown.charAt(0).toUpperCase() + shown.slice(1) : label) : <CalendarPlus className="size-4" strokeWidth={1.75} aria-hidden />}
       </button>
     </DueField>
   );

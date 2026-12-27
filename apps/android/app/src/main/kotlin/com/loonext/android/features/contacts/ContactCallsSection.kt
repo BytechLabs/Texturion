@@ -2,11 +2,7 @@ package com.loonext.android.features.contacts
 
 import com.loonext.android.ui.common.IconSize
 import android.media.AudioAttributes
-import com.loonext.android.ui.common.EmptyStateSize
-import com.loonext.android.ui.common.EmptyState
-import com.loonext.android.ui.common.PaperCard
 import com.loonext.android.ui.common.SecondaryButton
-import com.loonext.android.ui.common.SkeletonList
 import com.loonext.android.ui.common.LoadErrorVariant
 import com.loonext.android.ui.common.LoadError
 import android.media.MediaPlayer
@@ -16,15 +12,15 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Message
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
@@ -45,11 +41,12 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.loonext.android.AppGraph
@@ -59,345 +56,151 @@ import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.Call
 import com.loonext.android.core.model.CallOutcome
-import com.loonext.android.core.model.allows
-import com.loonext.android.features.tasks.CallTaskButton
+import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.features.calls.directionIcon
 import com.loonext.android.features.calls.isActionableMiss
 import com.loonext.android.features.calls.missedInk
 import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.ResyncOnResume
-import com.loonext.android.ui.common.RowDivider
-import com.loonext.android.ui.common.SectionHeader
-import com.loonext.android.ui.common.SwipeAction
-import com.loonext.android.ui.common.SwipeActionRow
 import com.loonext.android.ui.common.pressScale
 import com.loonext.android.ui.common.Timestamp
 import com.loonext.android.ui.common.rememberCacheFirst
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.userMessage
 import com.loonext.android.ui.common.VoicemailTranscript
+import com.loonext.android.ui.common.valueOrNull
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * The contact detail's generic section scaffold (#205): a [SectionHeader]
- * over slotted content. Calls is the first tenant; per-contact tasks and
- * activity slot in later with the same shape — build against this, not
- * against the calls instance.
+ * The customer's calls, newest first, behind one line of their page. A voicemail plays
+ * where it stands. Nothing at all when there are none.
  */
 @Composable
-internal fun ContactSection(
-    title: String?,
-    modifier: Modifier = Modifier,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    Column(modifier.fillMaxWidth()) {
-        if (title != null) SectionHeader(title)
-        content()
-    }
-}
-
-/**
- * The contact's call history (#205): GET /v1/calls?contact_id=X newest-first,
- * day-grouped in the call log's grammar, cache-first (#176) with realtime
- * call.updated revalidation, voicemail playback inline, tap-through to the
- * conversation where one exists, and a quiet "Show more" past the first page.
- */
-@Composable
-internal fun ContactCallsSection(
+internal fun ContactCallsFold(
     graph: AppGraph,
     mutations: ContactMutations,
     companyId: String,
     contactId: String,
-    onCallBack: (() -> Unit)?,
     onOpenConversation: ((conversationId: String) -> Unit)?,
-    modifier: Modifier = Modifier,
-    /** #740: the Calls tab names the list, so it draws no heading of its own. */
-    showHeading: Boolean = true,
 ) {
-    var showAll by remember(contactId) { mutableStateOf(false) }
     var refreshKey by remember(contactId) { mutableIntStateOf(0) }
     var loadingMore by remember(contactId) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val haptics = rememberHaptics()
 
-    // #176 cache-first: a reopened contact paints its call history instantly
-    // from StoreCache while the first page revalidates silently; the skeleton
-    // is the true first in-process fetch only. The merge keeps any deeper
-    // pages the user already loaded (same semantics as the call log).
+    // Reading the first page again keeps the older pages somebody has already loaded.
     val cacheKey = CacheKeys.contactCalls(companyId, contactId)
-    val state = rememberCacheFirst(
-        cache = graph.storeCache,
-        key = cacheKey,
-        refreshKey = refreshKey,
-    ) {
+    val state = rememberCacheFirst(graph.storeCache, cacheKey, refreshKey) {
         mergeContactCallsFirstPage(
             graph.storeCache.flowOf<ContactCallsLog>(cacheKey).value,
             mutations.calls(companyId, contactId),
         )
     }
-    // Realtime: call.updated broadcasts (ID-only) on every session change —
-    // refetch the first page; ditto after a socket re-join.
     LaunchedEffect(contactId) {
-        graph.realtime.events.collect { event ->
-            if (event.event == "call.updated") refreshKey++
-        }
+        graph.realtime.events.collect { if (it.event == "call.updated") refreshKey++ }
     }
     LaunchedEffect(contactId) {
         graph.realtime.reconnected.collect { refreshKey++ }
     }
-    // #215: heal a call.updated frame missed while backgrounded/blurred by
-    // revalidating on return to the foreground.
     ResyncOnResume(contactId) { refreshKey++ }
 
-    ContactSection(if (showHeading) t("contactsTasks.callsSection") else null, modifier) {
-        when (val current = state) {
-            is LoadState.Loading -> PaperCard(Modifier.fillMaxWidth()) {
-                SkeletonList(rows = 2, avatar = false)
+    fun loadMore(log: ContactCallsLog) {
+        loadingMore = true
+        scope.launch {
+            try {
+                val page = mutations.calls(companyId, contactId, cursor = log.nextCursor)
+                // The first page may have been read again since the press.
+                val base = graph.storeCache.flowOf<ContactCallsLog>(cacheKey).value ?: log
+                graph.storeCache.put(cacheKey, appendContactCallsPage(base, page))
+            } catch (cause: CancellationException) {
+                throw cause
+            } catch (_: Exception) {
+                // What is loaded stays, and so does the button.
+            } finally {
+                loadingMore = false
             }
+        }
+    }
 
-            is LoadState.Failed -> LoadError(
-                current.message,
-                onRetry = {
-                    haptics.tap()
-                    refreshKey++
-                },
-                variant = LoadErrorVariant.Inline,
-            )
-
-            is LoadState.Ready -> {
-                if (current.value.calls.isEmpty()) {
-                    EmptyState(
-                        title = t("contactsTasks.noCallsYet"),
-                        size = EmptyStateSize.Panel,
-                    )
-                } else {
-                    // #740: the first few calls, with "Show all" for the rest.
-                    val shownCalls = cappedRows(current.value.calls, showAll)
-                    val capped = shownCalls.size < current.value.calls.size
-                    val groups = remember(shownCalls) {
-                        groupContactCallsByDay(shownCalls)
-                    }
-                    groups.forEachIndexed { groupIndex, (label, calls) ->
-                        SectionHeader(
-                            label,
-                            Modifier.padding(top = if (groupIndex == 0) 0.dp else 10.dp),
-                            count = calls.size,
-                        )
-                        PaperCard(Modifier.fillMaxWidth()) {
-                            calls.forEachIndexed { index, call ->
-                                key(call.id) {
-                                    ContactCallRow(
-                                        call = call,
-                                        mutations = mutations,
-                                        companyId = companyId,
-                                        onOpen = call.conversation_id
-                                            ?.takeIf { onOpenConversation != null }
-                                            ?.let { id -> { onOpenConversation?.invoke(id) } },
-                                        onCallBack = onCallBack?.takeIf { call.allowed_actions.allows("call_back") },
-                                        makeTask = call.conversation_id
-                                            ?.takeIf { call.outcome == CallOutcome.ANSWERED }
-                                            ?.let { conversationId ->
-                                                {
-                                                    CallTaskButton(
-                                                        graph = graph,
-                                                        companyId = companyId,
-                                                        conversationId = conversationId,
-                                                        callerName = call.displayName
-                                                            ?: t("contactsTasks.callUnknownCaller"),
-                                                        callId = call.id,
-                                                    )
-                                                }
-                                            },
-                                    )
-                                    if (index < calls.lastIndex) RowDivider()
-                                }
-                            }
-                        }
-                    }
-                    if (capped) {
-                        SecondaryButton(compact = true, onClick = {
-                            haptics.tap()
-                            showAll = true
-                        }) {
-                            Text(
-                                t(
-                                    "contactsTasks.showAll",
-                                    "count" to current.value.calls.size.toString(),
-                                ),
-                            )
-                        }
-                    } else if (current.value.nextCursor != null) {
-                        Box(
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(top = 4.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            if (loadingMore) {
-                                LoadingIndicator(Modifier.size(28.dp))
-                            } else {
-                                SecondaryButton(compact = true, onClick = {
-                                    val cursor = current.value.nextCursor
-                                        ?: return@SecondaryButton
-                                    haptics.tap()
-                                    loadingMore = true
-                                    scope.launch {
-                                        try {
-                                            val page = mutations.calls(
-                                                companyId,
-                                                contactId,
-                                                cursor = cursor,
-                                            )
-                                            // Append onto whatever the cache holds
-                                            // NOW (a silent revalidate may have
-                                            // landed since the tap).
-                                            val base = graph.storeCache
-                                                .flowOf<ContactCallsLog>(cacheKey).value
-                                                ?: current.value
-                                            graph.storeCache.put(
-                                                cacheKey,
-                                                appendContactCallsPage(base, page),
-                                            )
-                                        } catch (_: Exception) {
-                                            // Keep what's loaded; the button stays.
-                                        } finally {
-                                            loadingMore = false
-                                        }
-                                    }
-                                }) { Text(t("contactsTasks.showMore")) }
-                            }
-                        }
-                    }
-                }
+    val log = state.valueOrNull()
+    if (state is LoadState.Loading || log?.calls?.isEmpty() == true) return
+    ContactFold(t("contactsTasks.callsSection")) {
+        if (state is LoadState.Failed) {
+            LoadError(state.message, onRetry = { refreshKey++ }, Modifier.padding(horizontal = CONTACT_SIDE), variant = LoadErrorVariant.Inline)
+        }
+        if (log == null) return@ContactFold
+        var showsAll by rememberSaveable { mutableStateOf(false) }
+        cappedRows(log.calls, showsAll).forEach { call ->
+            key(call.id) {
+                ContactCallRow(
+                    call = call,
+                    mutations = mutations,
+                    companyId = companyId,
+                    onOpen = call.conversation_id?.let { id -> onOpenConversation?.let { go -> { go(id) } } },
+                )
             }
+        }
+        if (!showsAll && log.calls.size > CONTACT_LIST_CAP) {
+            ShowAllButton(log.calls.size) { showsAll = true }
+        } else if (log.nextCursor != null) {
+            SecondaryButton(
+                onClick = { loadMore(log) },
+                Modifier.padding(horizontal = CONTACT_SIDE),
+                enabled = !loadingMore,
+                compact = true,
+            ) { Text(t(if (loadingMore) "contactsTasks.loading" else "contactsTasks.showMore")) }
         }
     }
 }
 
-/**
- * One call row in the detail's Calls section. Grammar REPLICATED from the
- * call log's row (features/calls/CallsScreen.kt CallRow) minus the avatar and
- * caller name — the whole screen is this contact, so the outcome line leads.
- * Swipe shortcuts keep the log's action semantics: right = call back
- * (confirm haptic), left = text back (the same conversation the row tap
- * opens); both stay reachable by tap, so the swipe is never the only door.
- */
+/** How a call went and when. Pressing it opens the conversation it is in. */
 @Composable
 private fun ContactCallRow(
     call: Call,
     mutations: ContactMutations,
     companyId: String,
     onOpen: (() -> Unit)?,
-    onCallBack: (() -> Unit)?,
-    /** D64: "Make a task", offered on an answered call that has a conversation. */
-    makeTask: (@Composable () -> Unit)? = null,
 ) {
-    val haptics = rememberHaptics()
     val miss = isActionableMiss(call)
-    Column(Modifier.fillMaxWidth()) {
-        SwipeActionRow(
-            modifier = Modifier.fillMaxWidth(),
-            startAction = onCallBack?.let { back ->
-                SwipeAction(
-                    icon = Icons.Outlined.Call,
-                    label = t("contactsTasks.callBack"),
-                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                    container = MaterialTheme.colorScheme.secondaryContainer,
-                    onCommit = {
-                        haptics.confirm()
-                        back()
-                    },
-                )
-            },
-            endAction = onOpen?.let { open ->
-                SwipeAction(
-                    icon = Icons.AutoMirrored.Outlined.Message,
-                    label = t("contactsTasks.textBack"),
-                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
-                    container = MaterialTheme.colorScheme.tertiaryContainer,
-                    onCommit = {
-                        haptics.tap()
-                        open()
-                    },
-                )
-            },
-        ) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .then(
-                        if (onOpen != null) {
-                            Modifier.clickable {
-                                haptics.tap()
-                                onOpen()
-                            }
-                        } else {
-                            Modifier
-                        },
-                    )
-                    .padding(start = 15.dp, end = 15.dp, top = 11.dp, bottom = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(11.dp),
-            ) {
-                Icon(
-                    directionIcon(call),
-                    contentDescription = null,
-                    tint = if (miss) missedInk() else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(IconSize.Default),
-                )
-                Text(
-                    contactCallOutcomeLabel(call, LocalAppLocale.current),
-                    fontSize = 13.sp,
-                    // Coral for the actionable inbound miss — the row's one
-                    // tinted element; everything else stays quiet.
-                    fontWeight = if (miss) FontWeight.SemiBold else FontWeight.Medium,
-                    color = if (miss) missedInk() else MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                Timestamp(
-                    call.started_at,
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                makeTask?.invoke()
-                if (onCallBack != null) {
-                    val callBackInteraction = remember { MutableInteractionSource() }
-                    Surface(
-                        onClick = {
-                            haptics.tap()
-                            onCallBack()
-                        },
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                        interactionSource = callBackInteraction,
-                        modifier = Modifier
-                            .size(34.dp)
-                            .pressScale(callBackInteraction),
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                Icons.Outlined.Call,
-                                contentDescription = t("contactsTasks.callBack"),
-                                modifier = Modifier.size(IconSize.Small),
-                            )
-                        }
-                    }
-                }
-            }
-        }
-        if (call.outcome == CallOutcome.VOICEMAIL && (call.voicemail_seconds ?: 0) > 0) {
-            ContactVoicemailPlayerRow(
-                mutations = mutations,
-                companyId = companyId,
-                sessionId = call.call_session_id,
-                seconds = call.voicemail_seconds ?: 0,
-                storedTranscript = call.voicemail_transcript?.takeIf { it.isNotBlank() },
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .then(if (onOpen == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onOpen))
+            .heightIn(min = 48.dp)
+            .padding(horizontal = CONTACT_SIDE, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(CONTACT_ICON_COLUMN), contentAlignment = Alignment.Center) {
+            Icon(
+                directionIcon(call),
+                contentDescription = null,
+                tint = if (miss) missedInk() else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(IconSize.Large),
             )
         }
+        Column {
+            Text(
+                contactCallOutcomeLabel(call, LocalAppLocale.current),
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (miss) missedInk() else MaterialTheme.colorScheme.onSurface,
+            )
+            Timestamp(
+                call.started_at,
+                style = TimestampFormat.Style.LONG,
+                textStyle = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+    if (call.outcome == CallOutcome.VOICEMAIL && (call.voicemail_seconds ?: 0) > 0) {
+        ContactVoicemailPlayerRow(
+            mutations = mutations,
+            companyId = companyId,
+            sessionId = call.call_session_id,
+            seconds = call.voicemail_seconds ?: 0,
+            storedTranscript = call.voicemail_transcript?.takeIf { it.isNotBlank() },
+        )
     }
 }
 
@@ -496,7 +299,7 @@ private fun ContactVoicemailPlayerRow(
         }
     }
 
-    Column(Modifier.padding(start = 42.dp, end = 15.dp, bottom = 12.dp)) {
+    Column(Modifier.padding(start = CONTACT_SIDE + CONTACT_ICON_COLUMN, end = CONTACT_SIDE, bottom = 12.dp)) {
         Surface(
             shape = CircleShape,
             color = MaterialTheme.colorScheme.surfaceContainer,

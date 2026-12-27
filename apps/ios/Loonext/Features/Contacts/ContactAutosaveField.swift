@@ -1,0 +1,133 @@
+import SwiftUI
+
+/// One detail in the Edit form. It saves by itself a moment after the last keystroke, and a
+/// blank one clears what was there.
+struct ContactAutosaveField: View {
+    private enum SaveState {
+        case idle, saving, saved, failed
+    }
+
+    let label: String
+    let initial: String
+    let maxLength: Int
+    let placeholder: String
+    let multiline: Bool
+    let keyboard: UIKeyboardType
+    private let writeField: (String?) async throws -> Void
+
+    @State private var value: String
+    @State private var autosave: DebouncedTextSave
+    @State private var saveState: SaveState = .idle
+
+    @Environment(\.appLocale) private var appLocale
+    @Environment(\.scenePhase) private var scenePhase
+
+    init(
+        label: String,
+        initial: String,
+        maxLength: Int,
+        placeholder: String,
+        multiline: Bool = false,
+        keyboard: UIKeyboardType = .default,
+        save: @escaping (String?) async throws -> Void
+    ) {
+        self.label = label
+        self.initial = initial
+        self.maxLength = maxLength
+        self.placeholder = placeholder
+        self.multiline = multiline
+        self.keyboard = keyboard
+        writeField = save
+        _value = State(initialValue: initial)
+        _autosave = State(initialValue: DebouncedTextSave(initial))
+    }
+
+    var body: some View {
+        ContactFormField(label: label, status: statusLine) {
+            TextField(placeholder, text: Binding(
+                get: { value },
+                set: { next in
+                    value = String(next.prefix(maxLength))
+                    autosave.schedule(value, save: persist)
+                }
+            ), axis: multiline ? .vertical : .horizontal)
+                .contactFormInput()
+                .lineLimit(multiline ? 3 ... 8 : 1 ... 1)
+                .keyboardType(keyboard)
+                .textInputAutocapitalization(keyboard == .emailAddress ? .never : .sentences)
+                .accessibilityLabel(label)
+            if saveState == .failed {
+                ContactFormError(text: AppStrings.translate(appLocale, "contactsTasks.saveFailed"))
+            }
+        }
+        .onChange(of: initial) { previous, latest in
+            guard saveState == .idle, value == previous else { return }
+            value = latest
+            autosave = DebouncedTextSave(latest)
+        }
+        .onDisappear { autosave.flush() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background { autosave.flush() }
+        }
+    }
+
+    private func persist(_ value: String) async -> Bool {
+        saveState = .saving
+        do {
+            try await writeField(value.isEmpty ? nil : value)
+            saveState = .saved
+            return true
+        } catch {
+            saveState = .failed
+            return false
+        }
+    }
+
+    private var statusLine: String? {
+        switch saveState {
+        case .idle, .failed: nil
+        case .saving: AppStrings.translate(appLocale, "common.saving")
+        case .saved: AppStrings.translate(appLocale, "common.saved")
+        }
+    }
+}
+
+/// A field in the Edit form: what it is, how its saving goes, and the control.
+struct ContactFormField<Content: View>: View {
+    let label: String
+    var status: String?
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                FieldLabel(label)
+                Spacer(minLength: 0)
+                if let status {
+                    Text(status)
+                        .font(.golos(12))
+                        .foregroundStyle(BrandColor.muted500)
+                }
+            }
+            content
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+struct ContactFormError: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.golos(13))
+            .foregroundStyle(BrandColor.destructive)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+extension View {
+    func contactFormInput() -> some View {
+        font(.golos(15)).textFieldStyle(.roundedBorder)
+    }
+}

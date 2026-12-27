@@ -70,10 +70,6 @@ object DomainStrings : AppStrings.Section {
         "domain.voicemailIntakeName" to "Name",
 
         // ── Whose clock a contact is on (#539) ───────────────────────────────
-        "domain.contactClockSetByCrew" to "Set by your crew",
-        "domain.contactClockFromAreaCode" to "From their area code",
-        "domain.contactClockUnknown" to
-            "Their area code doesn't say, so this is your time",
 
         // ── Following the workspace's language (#228) ────────────────────────
         // Names the language when it is known, because "same as workspace" on
@@ -495,20 +491,6 @@ object DomainStrings : AppStrings.Section {
         "domain.clockTheirTimeAreaCode" to "their time, from their area code",
         "domain.clockWorkspaceTime" to "your workspace's time, because we don't know theirs",
         "domain.scheduledPresetTomorrow" to "Tomorrow, 8:00 AM",
-        // #228 — the relationship line and its months.
-        "domain.monthJanuary" to "January",
-        "domain.monthFebruary" to "February",
-        "domain.monthMarch" to "March",
-        "domain.monthApril" to "April",
-        "domain.monthMay" to "May",
-        "domain.monthJune" to "June",
-        "domain.monthJuly" to "July",
-        "domain.monthAugust" to "August",
-        "domain.monthSeptember" to "September",
-        "domain.monthOctober" to "October",
-        "domain.monthNovember" to "November",
-        "domain.monthDecember" to "December",
-        "domain.contactSince" to "Customer since {since}, {conversations}",
         "domain.contactConversationOne" to "1 conversation",
         "domain.contactConversationMany" to "{count} conversations",
         "domain.scheduledPresetMonday" to "Monday, 8:00 AM",
@@ -650,10 +632,6 @@ object DomainStrings : AppStrings.Section {
 
         // ── Whose clock a contact is on (#539) ───────────────────────────────
         // Copied from web's `appShell.ts`: the same three rungs, the same words.
-        "domain.contactClockSetByCrew" to "Défini par votre équipe",
-        "domain.contactClockFromAreaCode" to "D'après son indicatif régional",
-        "domain.contactClockUnknown" to
-            "Son indicatif régional ne le dit pas, voici donc votre heure",
 
         // ── Following the workspace's language (#228) ────────────────────────
         "domain.localeSameAsWorkspace" to "Langue de l'espace de travail",
@@ -1097,19 +1075,6 @@ object DomainStrings : AppStrings.Section {
         "domain.clockWorkspaceTime" to
             "l'heure de votre espace de travail, car nous ne connaissons pas la sienne",
         "domain.scheduledPresetTomorrow" to "Demain, 8 h",
-        "domain.monthJanuary" to "janvier",
-        "domain.monthFebruary" to "février",
-        "domain.monthMarch" to "mars",
-        "domain.monthApril" to "avril",
-        "domain.monthMay" to "mai",
-        "domain.monthJune" to "juin",
-        "domain.monthJuly" to "juillet",
-        "domain.monthAugust" to "août",
-        "domain.monthSeptember" to "septembre",
-        "domain.monthOctober" to "octobre",
-        "domain.monthNovember" to "novembre",
-        "domain.monthDecember" to "décembre",
-        "domain.contactSince" to "Client depuis {since}, {conversations}",
         "domain.contactConversationOne" to "1 conversation",
         "domain.contactConversationMany" to "{count} conversations",
         "domain.scheduledPresetMonday" to "Lundi, 8 h",

@@ -122,6 +122,24 @@ final class TaskWhenTests: XCTestCase {
         XCTAssertEqual(said(task("a", on: "2026-11-20")), "Nov 20")
     }
 
+    func testARowSaysWhenATaskIsDueAndAVisitOnlyItsTime() {
+        func words(_ task: TaskItem, underHeading: Bool = false, locale: String? = MessageLocale.en) -> String? {
+            DatedTask(task, clock: clock).whenWords(clock: clock, underHeading: underHeading, locale: locale)
+        }
+        XCTAssertEqual(words(task("a", due: at(25, 15))), "Due Fri 3 PM")
+        XCTAssertEqual(words(task("a", booked: at(24, 9))), "tomorrow 9 AM")
+        XCTAssertEqual(words(task("a", due: at(23, 8))), "Was due today 8 AM")
+        XCTAssertEqual(words(task("a", due: at(23, 8)), underHeading: true), "Today 8 AM")
+        XCTAssertNil(words(task("a")))
+        XCTAssertEqual(words(task("a", booked: at(24, 9)), locale: MessageLocale.frCA), "demain 9 h")
+    }
+
+    func testOnlyADueDateThatHasPassedIsLate() {
+        XCTAssertTrue(DatedTask(task("a", on: "2026-12-20"), clock: clock).isLate)
+        XCTAssertFalse(DatedTask(task("a", booked: at(21, 9)), clock: clock).isLate)
+        XCTAssertFalse(DatedTask(task("a"), clock: clock).isLate)
+    }
+
     func testAnUntimedTaskUnderItsOwnDaySaysNothing() {
         XCTAssertEqual(said(task("a", on: "2026-12-24"), underHeading: true), "")
     }

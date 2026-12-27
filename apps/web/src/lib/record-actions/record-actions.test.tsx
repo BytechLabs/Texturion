@@ -338,12 +338,17 @@ describe("#712 task", () => {
     clock: { now: new Date("2026-11-10T12:00:00Z") },
     run: noopRun() as Parameters<typeof buildTaskActions>[0]["run"],
   };
-  const row = { ...base, openHref: "/tasks?task=t-1", canCopyLink: true };
+  const row = {
+    ...base,
+    openHref: "/tasks?task=t-1",
+    canCopyLink: true,
+    people: [{ id: "u1", name: "Dana", isOn: false }, { id: "u2", name: "Sam", isOn: true }],
+  };
   expectOneList("owner on a row", buildTaskActions({ ...row, hasAccess: true, canDelete: true }), [
-    "open", "copy-link", "done", "due", "delete",
+    "open", "copy-link", "done", "assign", "due", "delete",
   ]);
   expectOneList("member on a row", buildTaskActions({ ...row, hasAccess: true, canDelete: false }), [
-    "open", "copy-link", "done", "due",
+    "open", "copy-link", "done", "assign", "due",
   ]);
   expectOneList(
     "member without access to the source thread (#107)",
@@ -365,6 +370,24 @@ describe("#712 task", () => {
     buildTaskActions({ ...base, hasAccess: false, canDelete: false, canCopyLink: false }),
     [],
   );
+});
+
+it("a task is given to somebody, or taken off them, from its menu", () => {
+  const toggleAssignee = vi.fn();
+  const assign = buildTaskActions({
+    t,
+    task: { done: false, due_on: null, due_at: null },
+    hasAccess: true,
+    canDelete: false,
+    canCopyLink: false,
+    deleting: false,
+    clock: { now: new Date("2026-11-10T12:00:00Z") },
+    people: [{ id: "u1", name: "Dana", isOn: false }, { id: "u2", name: "Sam", isOn: true }],
+    run: { toggleAssignee } as unknown as Parameters<typeof buildTaskActions>[0]["run"],
+  }).find((action) => action.id === "assign");
+  expect(assign?.inside?.map(({ label, checked }) => [label, checked])).toStrictEqual([["Dana", false], ["Sam", true]]);
+  void assign?.inside?.[0].onSelect?.();
+  expect(toggleAssignee).toHaveBeenCalledWith("u1");
 });
 
 describe("#712 task: due date without dragging (WCAG 2.5.7)", () => {

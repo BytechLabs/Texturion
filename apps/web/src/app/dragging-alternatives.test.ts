@@ -66,7 +66,7 @@ const DRAG_SURFACES: Record<
       "#736: the menu that says how a panel shows also has Move up and Move down.",
   },
   "components/tasks/planner-views.tsx": {
-    pointerAlternative: ["onClick={() => onPick(task)}", "onClick={() => onOpen(booking)}", "onClick={() => onBook(personId, date)}"],
+    pointerAlternative: ["onClick={() => onPick(task)}", "onClick={() => onOpen(booking)}", "onClick={() => onBook(ids, date)}"],
     why: "Pressing a task, a booking or an empty day opens a form with the same people, days and times that dragging sets.",
   },
   "components/thread/panel-width.tsx": {

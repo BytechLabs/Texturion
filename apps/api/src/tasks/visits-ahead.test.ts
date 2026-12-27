@@ -6,12 +6,12 @@ import type { TaskBooking } from "./visits-ahead";
 const booking = (id: string, day: number, assignee_id: string | null, more: Partial<TaskBooking> = {}): TaskBooking => ({
   id,
   assignee_id,
-  starts_at: `2026-12-${day}T16:00:00+00:00`,
-  ends_at: `2026-12-${day}T18:00:00+00:00`,
+  starts_at: `2026-11-${day}T16:00:00+00:00`,
+  ends_at: `2026-11-${day}T18:00:00+00:00`,
   member: assignee_id ? { deactivated_at: null } : null,
   ...more,
 });
-const eight = (day: number) => `2026-12-${day}T16:00:00.000Z`;
+const eight = (day: number) => `2026-11-${day}T16:00:00.000Z`;
 
 describe(visitsOf, () => {
   it("lists each visit once, soonest first, with everybody who is going", () => {
@@ -24,7 +24,7 @@ describe(visitsOf, () => {
   it("keeps people apart who don't work the same hours, and visits nobody is going to yet", () => {
     const visits = visitsOf([
       booking("b1", 28, "sam"),
-      booking("b2", 28, "dana", { ends_at: "2026-12-28T20:00:00+00:00" }),
+      booking("b2", 28, "dana", { ends_at: "2026-11-28T20:00:00+00:00" }),
       booking("b3", 28, null),
       booking("b4", 28, null),
     ]);

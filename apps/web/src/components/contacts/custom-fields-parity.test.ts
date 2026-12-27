@@ -66,6 +66,15 @@ const CATALOGUES: Record<string, string> = {
   ios: join(REPO_ROOT, "apps/ios/Loonext/Core/I18n/SettingsStrings.swift"),
 };
 
+/** The phones' words for an answer nobody has given. */
+const ANSWER_CATALOGUES: Record<string, string> = {
+  android: join(
+    REPO_ROOT,
+    "apps/android/app/src/main/kotlin/com/loonext/android/core/i18n/ContactsTasksStrings.kt",
+  ),
+  ios: join(REPO_ROOT, "apps/ios/Loonext/Core/I18n/ContactsTasksStrings.swift"),
+};
+
 /** Where the values are filled in on a contact. */
 const VALUE_SURFACES: Record<string, string> = {
   web: join(REPO_ROOT, "apps/web/src/components/contacts/custom-fields.tsx"),
@@ -193,9 +202,11 @@ describe("#291 the contact fields read the same everywhere", () => {
     // A yes/no field that has never been answered is not a no. Collapsing the
     // two makes somebody ask a customer a question they already answered.
     for (const [platform, path] of Object.entries(VALUE_SURFACES)) {
-      const text = platform === "web" ? WEB_WORDS : code(path);
-      expect(text, `${platform}: Not asked`).toContain("Not asked");
-      expect(text, `${platform}: Not set`).toContain("Not set");
+      const words = platform === "web" ? WEB_WORDS : code(ANSWER_CATALOGUES[platform]);
+      for (const [key, said] of [["notAsked", "Not asked"], ["notSet", "Not set"]]) {
+        expect(code(path), `${platform}: shows ${said}`).toMatch(new RegExp(`contacts(?:Tasks)?\\.${key}"`));
+        expect(words, `${platform}: says ${said}`).toContain(said);
+      }
     }
   });
 });

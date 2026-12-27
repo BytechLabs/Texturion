@@ -100,7 +100,7 @@ describe("the groups", () => {
     team.timezone = "Asia/Tokyo";
     server.open = [task("a", { due_at: "2026-12-23T23:00:00Z" })];
     renderList();
-    expect(within(await section("Tomorrow")).getByText("Due 8 AM GMT+9")).toBeDefined();
+    expect(within(await section("Tomorrow")).getByText("8 AM GMT+9")).toBeDefined();
   });
 
   it("reads every page before grouping, and shows 20 of a long group", async () => {
@@ -137,12 +137,12 @@ describe("a row", () => {
   it("leaves people out when there is only one", async () => {
     server.open = [task("a")];
     renderList();
-    await expect(screen.findByText("Assign")).resolves.toBeDefined();
+    await expect(screen.findByRole("button", { name: "Assign someone" })).resolves.toBeDefined();
     cleanup();
     team.members = [DANA];
     renderList();
     await screen.findByText("Task a");
-    expect(screen.queryByText("Assign")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Assign someone" })).toBeNull();
   });
 });
 
