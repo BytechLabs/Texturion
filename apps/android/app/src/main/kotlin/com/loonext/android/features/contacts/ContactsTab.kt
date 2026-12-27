@@ -45,7 +45,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -153,6 +152,7 @@ import com.loonext.android.ui.common.SectionHeader
 import com.loonext.android.ui.common.Timestamp
 import com.loonext.android.ui.common.announcesChanges
 import com.loonext.android.ui.common.asHeading
+import com.loonext.android.ui.common.rememberListFromTop
 import com.loonext.android.ui.common.showOpen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -497,16 +497,14 @@ private fun ContactListScreen(
 
     // Two contacts that look like one person, for people who can merge them. Nobody asked for
     // this, so nobody is told when it doesn't load.
-    val listState = rememberLazyListState()
     var duplicates by remember(companyId) { mutableStateOf<List<DuplicatePair>>(emptyList()) }
     var duplicatesKey by remember { mutableIntStateOf(0) }
     LaunchedEffect(companyId, canImport, duplicatesKey) {
         if (!canImport) return@LaunchedEffect
-        val found = runCatching { mutations.duplicates(companyId).data }.getOrDefault(emptyList())
-        // The list holds on to its first row, which would leave this one hidden above it.
-        if (found.isNotEmpty() && !listState.canScrollBackward) listState.requestScrollToItem(0)
-        duplicates = found
+        duplicates = runCatching { mutations.duplicates(companyId).data }.getOrDefault(emptyList())
     }
+    val showsDuplicates = duplicates.isNotEmpty() && !narrowed && debouncedQ.isEmpty()
+    val listState = rememberListFromTop(if (showsDuplicates) "duplicates" else rows.firstOrNull()?.id)
     // Saved, because the system's file screen can close this app behind it.
     var exportingIds by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
     BackHandler(enabled = selecting && LocalShellPageActive.current, onBack = selection::clear)
@@ -859,7 +857,7 @@ private fun ContactListScreen(
                                 // Room for the round button, so it never sits on the last row.
                                 contentPadding = PaddingValues(bottom = maxOf(96.dp, barHeight)),
                             ) {
-                                if (duplicates.isNotEmpty() && !narrowed && debouncedQ.isEmpty()) {
+                                if (showsDuplicates) {
                                     item(key = "duplicates") {
                                         DuplicateContacts(
                                             duplicates,
