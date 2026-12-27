@@ -272,7 +272,7 @@ function ConversationRowView({
             <CopyablePhoneNumber
               number={conversation.contact.phone_e164}
               iconOnly
-              className={cn("relative z-[1] mr-auto size-6 shrink-0 justify-center text-app-muted", phoneCopyOnHover)}
+              className={cn("relative z-[1] -my-0.5 mr-auto hidden size-6 shrink-0 justify-center text-app-muted [@media(hover:hover)]:inline-flex", phoneCopyOnHover)}
             />
           )}
           <span aria-hidden className="flex shrink-0 items-center gap-1.5">

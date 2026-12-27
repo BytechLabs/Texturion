@@ -46,8 +46,8 @@ private fun SignBadge(icon: ImageVector, label: String, modifier: Modifier) {
             )
             Text(
                 label,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
+                // The tag chips' type, so a sign beside a tag is the same height.
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
             )

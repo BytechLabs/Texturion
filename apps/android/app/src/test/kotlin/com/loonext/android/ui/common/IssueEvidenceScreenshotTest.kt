@@ -417,7 +417,7 @@ class IssueEvidenceScreenshotTest {
             row("3", "Priya Raman", "Sounds good, see you then.", 3, by = "usr_2"),
             row("4", null, "Do you do gutters?", 5, unread = true),
             row("5", "Birch Lane Property Group", "The quote looks fine. When could you start on the third floor?", 26, by = "usr_1"),
-            row("6", "Marcus Bell", "Thanks, the tap works now.", 50),
+            row("6", "Marcus Bell", "Please stop texting me.", 50).copy(opted_out = true),
             row("7", "Lena Fischer", "Photo", 74),
             row("8", "Tom Alvarado", "Is Friday still on?", 98, by = "usr_3"),
         )
@@ -1859,7 +1859,7 @@ class IssueEvidenceScreenshotTest {
             person("p3", "Aaron Whitfield", "0118", 26, "Property manager", "Net 30", "Gate code"),
             person("p4", "Sam Okafor", "0188", 30, optedOut = true),
             person("p5", null, "0199", 51),
-            person("p6", "Marcus Bell", "0142", 75),
+            person("p6", "Marcus Bell", "0142", 75, optedOut = true),
             person("p7", "Dana Reyes", "0105", 120),
             person("p8", "Lena Fischer", "0121", 160, "Commercial"),
             person("p9", "Tom Alvarado", "0163", 220),
