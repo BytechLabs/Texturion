@@ -133,6 +133,8 @@ export type LouPart =
 
 interface Words {
   readonly ops: Readonly<Record<string, string>>;
+  /** The same comparisons of a time or a day, which is before or after and never above or below. */
+  readonly whenOps: Readonly<Record<string, string>>;
   readonly tables: Readonly<Record<string, string>>;
   readonly all: (table: string) => string;
   readonly where: (table: string, conditions: string) => string;
@@ -182,6 +184,7 @@ const WORDS: Readonly<Record<LouLocale, Words>> = {
       empty: "is empty",
       filled: "is not empty",
     },
+    whenOps: { "<": "is before", "<=": "is no later than", ">": "is after", ">=": "is no earlier than" },
     tables: {
       calls: "calls",
       contacts: "customers",
@@ -240,6 +243,7 @@ const WORDS: Readonly<Record<LouLocale, Words>> = {
       empty: "est vide",
       filled: "n'est pas vide",
     },
+    whenOps: { "<": "est avant", "<=": "est au plus tard", ">": "est après", ">=": "est au plus tôt" },
     tables: {
       calls: "appels",
       contacts: "clients",
@@ -440,7 +444,9 @@ export function louLookupWords(lookup: Pick<LouLookup, "tool" | "input">, showin
     const column = String(condition.column);
     // "empty" with false is the lookup tool's way of asking for rows that have something there.
     if (condition.op === "empty") return `${named(column, showing)} ${condition.value === false ? words.ops.filled : words.ops.empty}`;
-    const op = words.ops[String(condition.op)] ?? said(condition.op);
+    const { kind } = columnOf(typeof input.table === "string" ? input.table : null, column);
+    const when = kind === "time" || kind === "date" ? words.whenOps[String(condition.op)] : undefined;
+    const op = when ?? words.ops[String(condition.op)] ?? said(condition.op);
     return `${named(column, showing)} ${op} ${compared(column, condition.value, showing, nameOf)}`;
   });
   const looked = conditions.length === 0 ? words.all(table) : words.where(table, conditions.join(words.and));
@@ -683,6 +689,9 @@ export type LouRendered =
 const REFERENCE = /\[\[([^\]\n]{1,200})\]\]/g;
 /** What the model says of its own knowledge or working: shown marked as its own. */
 const OWN = /\(\(([\s\S]{1,600}?)\)\)/g;
+/** What Lou may call a draft of its own, in the sentence right over it. */
+const DRAFT_WORDS = ["draft", "brouillon"];
+
 /** A line of a draft: it starts with `>`. */
 const DRAFT_LINE = /^[ \t]{0,3}>[ \t]?/;
 const ROW_FIELD = /^(L\d{1,2})\.(\d{1,3})\.([a-z][a-z0-9_.]{0,79})$/;
@@ -1163,6 +1172,7 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
   let standing: string[] = [];
   /** Lou's words that stand over the next finding as its heading: a line that no full stop ended. */
   let heading = "";
+  let overDraft = false;
   /**
    * What the records shown stand behind in Lou's words: what they are called, a column that
    * holds a value in every row shown, a status every row shown has, and what the lookup
@@ -1293,6 +1303,8 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
       last = { ref: one.ref, row: "*", columns: new Set(sentence.map((shown) => shown.column)) };
     }
     let trailing = false;
+    // What Lou writes next is a draft, and its own words may say so.
+    if (overDraft) for (const word of DRAFT_WORDS) backing.add(word);
     if (ledger.lookups.length > 0) {
       // A sentence that only confirms, or opens by it: "You do.", "You do, and the next is ...".
       if (LOU_AGREES_SHORT.test(wrote.text)) problem(LOU_AGREE_PROBLEM);
@@ -1483,9 +1495,18 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
     );
   };
 
-  for (const piece of pieces(template)) {
+  const all = pieces(template);
+  for (const [index, piece] of all.entries()) {
     let from = 0;
-    const wording = (text: string): void => {
+    // Where the last sentence of Lou's before a draft begins: it may call what follows a draft.
+    let tail = Number.POSITIVE_INFINITY;
+    if (piece.voice === "lou" && all[index + 1]?.voice === "draft") {
+      const body = piece.text.trimEnd();
+      tail = 0;
+      for (const end of body.matchAll(SENTENCE_END)) if (end.index + end[0].length < body.length) tail = end.index + end[0].length;
+    }
+    let began = 0;
+    const wording = (text: string, at: number): void => {
       if (text === "") return;
       if (/\[\[|\]\]/.test(text) || (piece.voice === "lou" && /\(\(|\)\)/.test(text))) {
         problem("Double brackets were left open or written in a way that cannot be read. Write each reference as [[L1.1.title]] and each note of your own as ((...)).");
@@ -1496,19 +1517,22 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
       for (const end of text.matchAll(SENTENCE_END)) {
         const to = end.index + end[0].length;
         if (mine) wrote.text += text.slice(open, to);
+        overDraft = began >= tail;
         closed();
+        overDraft = false;
         open = to;
+        began = at + to;
       }
       if (mine) wrote.text += text.slice(open);
       parts.push({ kind: piece.voice, text });
     };
     for (const match of piece.text.matchAll(REFERENCE)) {
-      wording(piece.text.slice(from, match.index));
+      wording(piece.text.slice(from, match.index), from);
       fill((match[1] ?? "").trim());
       if (piece.voice === "lou") wrote.text += FINDING;
       from = match.index + match[0].length;
     }
-    wording(piece.text.slice(from));
+    wording(piece.text.slice(from), from);
     if (piece.voice !== "lou") closed();
     // A heading that a draft follows stood over no finding: it is a sentence of Lou's own.
     if (piece.voice === "draft" && ledger.lookups.length > 0) {
@@ -1631,16 +1655,22 @@ export function louCheckAnswer(written: string, ledger: LouLedger, heard: LouHea
 }
 
 /**
- * The draft in an answer that was not shown, when the draft itself could have been: it fills
- * nothing in, and its words pass what every draft's words pass. It goes under the plain list
+ * The draft in an answer that was not shown, when the draft itself could have been: what it
+ * fills in is there to fill in, and its words pass what every draft's words pass. It goes under the plain list
  * of what was found, so the person still reads what it was written from before it.
  */
 export function louDraftKept(template: string, ledger: LouLedger, heard: LouHeard): readonly LouPart[] {
-  const drafts = pieces(template).filter((piece) => piece.voice === "draft");
-  if (drafts.length === 0 || drafts.some((draft) => draft.text.includes("[["))) return [];
+  const only = template
+    .split("\n")
+    .filter((line) => DRAFT_LINE.test(line))
+    .join("\n");
+  if (only === "") return [];
+  // Read as an answer that is the draft alone: what it fills in is filled in, and refused, the same way.
+  const rendered = louRender(only, ledger, heard.names);
+  if (!rendered.ok) return [];
   const read = { texts: ledger.texts(), numbers: ledger.numbers(), lookups: ledger.lookups.length };
-  if (drafts.some((draft) => louWordProblems("draft", draft.text, read, heard).length > 0)) return [];
-  return [{ kind: "draft", text: drafts.map((draft) => draft.text.trimEnd()).join("\n") }];
+  if (voiced(only, "draft").some((draft) => louWordProblems("draft", draft, read, heard).length > 0)) return [];
+  return rendered.parts;
 }
 
 export interface LouFound {

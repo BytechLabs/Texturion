@@ -251,6 +251,39 @@ describe("the select Lou's query tool writes", () => {
     );
   });
 
+  it("refuses a stretch that leaves no room, and says how one day is asked for", () => {
+    const stretch = (column: string, low: [string, unknown], high: [string, unknown]): string =>
+      refusal({ table: "tasks", columns: ["id"], where: [{ column, op: high[0], value: high[1] }, { column, op: low[0], value: low[1] }] });
+    // After the whole of Monday and before Tuesday is no time at all.
+    expect(stretch("due_at", [">", "2027-03-15"], ["<", "2027-03-16"])).toBe(
+      "The conditions on due_at leave no room: nothing is > 2027-03-15 and < 2027-03-16. A day written alone means the whole day. " +
+        'For one day, use = with the day alone, as in {"column":"due_at","op":"=","value":"2027-03-15"}. For several days, use >= the first and <= the last.',
+    );
+    expect(stretch("due_at", [">", "2027-03-15"], ["<=", "2027-03-15"])).toMatch(/leave no room/);
+    expect(stretch("due_at", [">=", "2027-03-16"], ["<", "2027-03-16"])).toMatch(/leave no room/);
+    expect(stretch("created_at", [">", "2027-03-15T10:00"], ["<", "2027-03-15T09:00"])).toMatch(/leave no room/);
+    expect(stretch("created_at", [">", "2027-03-15T10:00"], ["<", "2027-03-15T10:00"])).toMatch(/leave no room/);
+    expect(stretch("occurrence_on", [">", "2027-03-15"], ["<", "2027-03-16"])).toMatch(/leave no room/);
+    expect(stretch("number", [">", 5], ["<", 3])).toBe("The conditions on number leave no room: no number is > 5 and < 3.");
+    expect(stretch("number", [">=", 5], ["<", 5])).toMatch(/leave no room/);
+    // A stretch with room in it is run as it is.
+    for (const [low, high] of [
+      [[">=", "2027-03-15"], ["<", "2027-03-16"]],
+      [[">=", "2027-03-15"], ["<=", "2027-03-15"]],
+      [[">", "2027-03-15"], ["<", "2027-03-17"]],
+      [[">", "2027-03-15"], ["<", "2027-03-16T09:00"]],
+      [[">", "2027-03-15T09:00"], ["<", "2027-03-15T17:00"]],
+      [[">=", "2027-03-15T09:00"], ["<=", "2027-03-15T09:00"]],
+    ] as const) {
+      expect(stretch("due_at", [...low], [...high])).toBe("was not refused");
+    }
+    expect(stretch("number", [">=", 5], ["<=", 5])).toBe("was not refused");
+    // Bounds on two columns have nothing to do with each other.
+    expect(
+      refusal({ table: "tasks", columns: ["id"], where: [{ column: "due_at", op: ">", value: "2027-03-15" }, { column: "created_at", op: "<", value: "2027-03-01" }] }),
+    ).toBe("was not refused");
+  });
+
   it("refuses more columns or conditions than it allows, and no columns at all", () => {
     const many = Object.keys(LOU_READABLE.tasks ?? {});
     expect(many.length).toBeGreaterThan(LOU_QUERY_COLUMNS);

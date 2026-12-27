@@ -416,6 +416,46 @@ function meant(table: string, raw: unknown, zone: string): Meant {
   }
 }
 
+/** A day, some days on. */
+function daysOn(day: string, days: number): string {
+  return new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+}
+
+/**
+ * Two conditions on one column that no value could meet together, such as after the whole of
+ * Monday and before Tuesday, are a slip in how a stretch was written. Run, they would find
+ * nothing, and "nothing found" would read as an answer to what was meant. So they are sent back.
+ */
+function roomLeft(asked: readonly Meant[], zone: string): void {
+  for (const low of asked) {
+    if (low.op !== ">" && low.op !== ">=") continue;
+    for (const high of asked) {
+      if ((high.op !== "<" && high.op !== "<=") || keyOf(high.path) !== keyOf(low.path)) continue;
+      const column = keyOf(low.path);
+      const strict = low.op === ">" || high.op === "<";
+      const [from, to] = [low.value, high.value];
+      if (typeof from === "number" && typeof to === "number") {
+        if (from > to || (from === to && strict)) refuse(`The conditions on ${column} leave no room: no number is ${low.op} ${from} and ${high.op} ${to}.`);
+        continue;
+      }
+      const clock = low.path.kind === "time" || low.path.kind === "date" || own(own(DAY_OF, low.path.table), low.path.column) !== undefined;
+      if (!clock || typeof from !== "string" || typeof to !== "string") continue;
+      // The first day a value could fall on, and the last. A day written alone is the whole day.
+      const first = DAY_ONLY.test(from) ? daysOn(from, low.op === ">" ? 1 : 0) : dayIn(Date.parse(from), zone);
+      const last = DAY_ONLY.test(to) ? daysOn(to, high.op === "<" ? -1 : 0) : dayIn(Date.parse(to), zone);
+      const times = !DAY_ONLY.test(from) && !DAY_ONLY.test(to);
+      const crossed = times && (Date.parse(from) > Date.parse(to) || (Date.parse(from) === Date.parse(to) && strict));
+      if (first > last || crossed) {
+        const day = DAY_ONLY.test(from) ? from : first;
+        refuse(
+          `The conditions on ${column} leave no room: nothing is ${low.op} ${from} and ${high.op} ${to}. A day written alone means the whole day. ` +
+            `For one day, use = with the day alone, as in {"column":"${column}","op":"=","value":"${day}"}. For several days, use >= the first and <= the last.`,
+        );
+      }
+    }
+  }
+}
+
 function condition(table: string, raw: unknown, zone: string): LouQuery {
   const { path: at, op, value } = meant(table, raw, zone);
   const col = louName(at.column);
@@ -505,10 +545,9 @@ export function louQueryUnderstood(given: Record<string, unknown>, zone = "UTC")
   }
 
   if (conditions.length > 0) {
-    out.where = conditions.map((raw) => {
-      const { path: at, op, value } = meant(table, raw, zone);
-      return { column: keyOf(at), op, value };
-    });
+    const asked = conditions.map((raw) => meant(table, raw, zone));
+    roomLeft(asked, zone);
+    out.where = asked.map(({ path: at, op, value }) => ({ column: keyOf(at), op, value }));
   }
 
   const orders = listOf(given.order, "order is a list of columns to order by.");

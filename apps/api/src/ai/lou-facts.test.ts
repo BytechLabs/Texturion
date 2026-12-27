@@ -268,7 +268,7 @@ describe("a value as a person reads it", () => {
       },
     };
     expect(louLookupWords(lookup, TORONTO)).toBe(
-      "calls where outcome is “voicemail” and started at is at least Sunday, December 27, 2026 at 12:00 a.m. and voicemail transcript is not empty and contact is empty",
+      "calls where outcome is “voicemail” and started at is no earlier than Sunday, December 27, 2026 at 12:00 a.m. and voicemail transcript is not empty and contact is empty",
     );
     expect(louLookupWords(lookup, MONTREAL)).toContain("appels où outcome est « voicemail » et ");
     expect(louLookupWords(lookup, MONTREAL)).toContain("voicemail transcript n'est pas vide et contact est vide");
@@ -835,6 +835,12 @@ describe("Lou's words beside a finding", () => {
     expect(refused("[[L1.1.status]]\nRiley settled it:", ledger).join(" ")).toMatch(speaks);
     expect(refused("[[L1.1.status]]\nRiley settled it:\n> Hi Riley, thanks.", ledger).join(" ")).toMatch(speaks);
     expect(shown("[[L1.1.description]]: [[L1.1.status]].\nHere is a draft:\n> Hi, a reminder about your request.", ledger)).toContain("Here is a draft:");
+    // The sentence right over a draft may call it one, beside a finding too. Anywhere else "draft" would be said of a record.
+    expect(shown("A draft for [[L1.1.contact_id.name]]:\n\n> Hi, a reminder about your request.", ledger)).toContain("A draft for “Riley Marsh”");
+    expect(shown("[[L1.1.description]]: [[L1.1.status]]. Un brouillon pour [[L1.1.contact_id.name]] :\n> Bonjour, un rappel.", ledger)).toContain("Un brouillon pour");
+    expect(refused("A draft for [[L1.1.contact_id.name]]: [[L1.1.status]]", ledger).join(" ")).toMatch(joins);
+    expect(refused("The draft is [[L1.1.description]]. Here it is:\n> Hi, a reminder about your request.", ledger).join(" ")).toMatch(joins);
+    expect(refused("A draft for [[L1.1.contact_id.name]]:\n[[L1.1.description]] is a draft.\n\nWant me to send it?", ledger).join(" ")).toMatch(joins);
     // It names only what the sentence before it showed.
     expect(shown("[[L1.1.description]]: [[L1.1.status]]. Want me to remind Riley?", ledger)).toContain("remind Riley?");
     expect(refused("[[L1.1.description]]: [[L1.1.status]]. Want me to remind Dana?", ledger, ["And Dana?"]).join(" ")).toContain("neither the row shown");
@@ -1113,7 +1119,7 @@ describe("none is the server's to say", () => {
     expect(refused("Nothing is before it. The task is [[L2.1.title]].", ledger).join(" ")).toContain('Your own words say "nothing"');
     expect(refused("There aren't tasks before it. The task is [[L2.1.title]].", ledger).join(" ")).toContain("say that something is not so");
     expect(shown("[[none L1]] The task is [[L2.1.title]].", ledger)).toBe(
-      "Nothing found for tasks where due at is below Sunday, December 27, 2026 at 12:00 a.m. There are 4 in all without that condition. The task is “Fix the tap”.",
+      "Nothing found for tasks where due at is before Sunday, December 27, 2026 at 12:00 a.m. There are 4 in all without that condition. The task is “Fix the tap”.",
     );
   });
 
