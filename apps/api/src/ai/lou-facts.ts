@@ -840,7 +840,7 @@ function pieces(template: string): Piece[] {
   const within = (line: number): boolean => {
     let next = line;
     while (next < lines.length && (lines[next] ?? "").trim() === "") next += 1;
-    return next > line && next < lines.length && DRAFT_LINE.test(lines[next] ?? "");
+    return next < lines.length && DRAFT_LINE.test(lines[next] ?? "");
   };
   while (at < lines.length) {
     const draft = DRAFT_LINE.test(lines[at] ?? "");

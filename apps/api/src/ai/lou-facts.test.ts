@@ -1844,7 +1844,7 @@ describe("a draft, which a customer would read", () => {
     }
     expect(shown("[[L1.1.title]]\n\n> Hi Jordan, your visit is confirmed.", ledger, ["Is that right? The visit is confirmed. Draft a text to Jordan."])).toContain("is confirmed.");
     // Said three messages back, it was said of something else.
-    expect(refused("[[L1.1.title]]\n\n> Hi Jordan, your visit is confirmed.", ledger, ["Is it confirmed?", "Thanks.", "Hello.", "Draft a text to Jordan."]).join(" ")).toMatch(claim);
+    expect(refused("[[L1.1.title]]\n\n> Hi Jordan, your visit is confirmed.", ledger, ["The visit is confirmed.", "Thanks.", "Hello.", "Draft a text to Jordan."]).join(" ")).toMatch(claim);
     // And so is what a value filled into the draft says.
     const paid = new LouLedger(TORONTO);
     paid.record("query", { table: "payment_requests", columns: ["description", "status", "contact_id.name"] }, { rows: [{ description: "Duct cleaning", status: "paid", "contact_id.name": "Riley Marsh" }], more: false });

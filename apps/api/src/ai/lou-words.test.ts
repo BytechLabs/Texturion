@@ -357,6 +357,7 @@ describe("the language of Lou's own words", () => {
   it("takes as said what the person stated, and not what they asked", () => {
     expect(louStated(["Has Avery paid? Draft a text.", "Avery has paid. Can you thank her?"])).toEqual([" Draft a text.", "Avery has paid.", " Can you thank her?"].filter((one) => !one.includes("?")));
     expect(louStated(["has Avery paid, draft a text", "is it confirmed\nDraft a text", "Quand a-t-elle payé"])).toEqual(["Draft a text"]);
+    expect(louStated(["And Avery paid? Draft a text."])).toEqual([" Draft a text."]);
     expect(louStated([])).toEqual([]);
   });
 
