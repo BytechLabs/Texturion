@@ -250,11 +250,11 @@ class IssueEvidenceScreenshotTest {
     private var conversationsJson = CONVERSATIONS_JSON
     private var tasksDelaySeconds = 0L
 
-    /** Bodies for the paths a test adds, over the ones below. */
-    private val extraJson = mutableMapOf<String, String>()
+    /** Bodies for the paths a test adds, over the ones below. The server reads them on its own thread. */
+    private val extraJson = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     /** The same for a write the server turns down. */
-    private val refusals = mutableMapOf<String, String>()
+    private val refusals = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     @Before
     fun setUp() {
