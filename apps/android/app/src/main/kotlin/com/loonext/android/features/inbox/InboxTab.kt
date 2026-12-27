@@ -3279,10 +3279,10 @@ internal fun SearchContactRow(
 ) {
     val name = contact.name ?: formatPhone(contact.phone_e164)
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 15.dp, vertical = 11.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 15.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SearchAvatar(name, size = 38.dp)
+        SearchAvatar(name, size = 40.dp)
         Spacer(Modifier.width(11.dp))
         Column {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {

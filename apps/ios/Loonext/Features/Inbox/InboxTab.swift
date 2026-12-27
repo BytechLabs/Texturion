@@ -2365,11 +2365,18 @@ private struct InboxFilterSheet: View {
 
 // MARK: - Search results
 
-/// ts_headline wraps matches in <b>…</b>; render plain on mobile.
-private func stripHighlight(_ snippet: String) -> String {
-    snippet
-        .replacingOccurrences(of: "<b>", with: "")
-        .replacingOccurrences(of: "</b>", with: "")
+/// The server wraps what matched in <b>…</b>. It is shown in bold, so a found text says why it was found.
+private func foundText(_ snippet: String) -> AttributedString {
+    var shown = AttributedString()
+    for (index, part) in snippet.replacingOccurrences(of: "</b>", with: "<b>").components(separatedBy: "<b>").enumerated() {
+        var piece = AttributedString(part)
+        if index % 2 == 1 {
+            piece.font = Font.golos(12, weight: .semibold)
+            piece.foregroundColor = BrandColor.ink
+        }
+        shown += piece
+    }
+    return shown
 }
 
 @MainActor
@@ -2544,7 +2551,7 @@ private struct SearchResultsPane: View {
                                 )
                                 .font(.golos(13, weight: .semibold))
                                 .foregroundStyle(BrandColor.ink)
-                                Text(stripHighlight(hit.snippet))
+                                Text(foundText(hit.snippet))
                                     .font(.golos(12))
                                     .foregroundStyle(BrandColor.muted600)
                                     .lineLimit(2)
@@ -2567,7 +2574,7 @@ private struct SearchResultsPane: View {
                                 Text(hit.name)
                                     .font(.golos(13, weight: .semibold))
                                     .foregroundStyle(BrandColor.ink)
-                                Text(stripHighlight(hit.snippet))
+                                Text(foundText(hit.snippet))
                                     .font(.golos(12))
                                     .foregroundStyle(BrandColor.muted600)
                                     .lineLimit(2)
@@ -2608,12 +2615,12 @@ private struct SearchResultsPane: View {
                         if hit.opted_out == true { OptedOutBadge() }
                     }
                     Text(
-                        (
+                        AttributedString(
                             hit.direction == "note"
                                 ? AppStrings.translate(appLocale, "inbox.searchNotePrefix")
                                 : ""
                         )
-                            + stripHighlight(hit.snippet)
+                            + foundText(hit.snippet)
                     )
                     .font(.golos(12))
                     .foregroundStyle(BrandColor.muted600)
@@ -2655,7 +2662,7 @@ private struct SearchResultsPane: View {
                     Text(contact.matched_line ?? formatPhone(contact.phone_e164))
                         .font(.golos(11.5))
                         .monospacedDigit()
-                        .foregroundStyle(BrandColor.muted400)
+                        .foregroundStyle(BrandColor.muted600)
                         .lineLimit(1)
                 }
                 Spacer()

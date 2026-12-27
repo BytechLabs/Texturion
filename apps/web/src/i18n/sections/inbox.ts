@@ -25,6 +25,7 @@ import type { Translated } from "../translated";
 export const inboxEn = {
   // --- The list pane's own chrome (inbox-pane.tsx) --------------------------
   title: "Inbox",
+  searchTitle: "Search",
   displayOptions: "Display options",
   displayPreview: "Preview",
   displayCompact: "Compact",
@@ -297,7 +298,7 @@ export const inboxEn = {
   searchScopeTexts: "Texts",
   searchMore: "More results",
   searchConversationsAria: "Matching conversations",
-  searchConversationsHeading: "Conversations",
+  searchConversationsHeading: "Texts",
   searchContactsAria: "Matching contacts",
   searchContactsHeading: "Contacts",
 
@@ -544,6 +545,7 @@ export const inboxEn = {
 export const inboxFr: Translated<typeof inboxEn> = {
   // --- The list pane's own chrome -------------------------------------------
   title: "Boîte de réception",
+  searchTitle: "Rechercher",
   displayOptions: "Options d’affichage",
   displayPreview: "Aperçu",
   displayCompact: "Compact",
@@ -800,7 +802,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
   searchScopeTexts: "Textos",
   searchMore: "Plus de résultats",
   searchConversationsAria: "Conversations correspondantes",
-  searchConversationsHeading: "Conversations",
+  searchConversationsHeading: "Textos",
   searchContactsAria: "Contacts correspondants",
   searchContactsHeading: "Contacts",
 

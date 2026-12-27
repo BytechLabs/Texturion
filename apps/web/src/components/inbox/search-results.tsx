@@ -214,7 +214,7 @@ export function SearchResults({
                       aria-label={t("inbox.rowNoteAria")}
                     />
                   )}
-                  <span className="min-w-0 truncate">
+                  <span className="line-clamp-2 min-w-0">
                     {renderSnippet(hit.snippet)}
                   </span>
                 </span>
@@ -222,7 +222,7 @@ export function SearchResults({
               <Timestamp
                 at={hit.matched_at}
                 style="short"
-                className="shrink-0 self-start text-xs text-foreground-tertiary"
+                className="shrink-0 self-start text-xs text-muted-foreground"
               />
             </Link>
           ))}
@@ -251,7 +251,7 @@ export function SearchResults({
                     <span className="truncate">{contactDisplayName(contact)}</span>
                     <ContactSigns contact={contact} />
                   </span>
-                  <span className="truncate text-xs tabular-nums text-foreground-tertiary">
+                  <span className="truncate text-xs tabular-nums text-muted-foreground">
                     {contact.matched_line ?? formatPhone(contact.phone_e164)}
                   </span>
                 </Link>

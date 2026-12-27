@@ -29,7 +29,6 @@ import { useTags } from "@/lib/api/tags";
 import { useMembers } from "@/lib/api/team";
 import type { ConversationStatus } from "@/lib/api/types";
 import { useActiveCompany } from "@/lib/company/provider";
-import { cn } from "@/lib/utils";
 
 import { activeChips, applySegment, clearAllFilters, clearSecondary, INBOX_SEGMENTS, isSearchingInbox, segmentOf, STATUS_CHIP_KEYS } from './filter-url';
 import type { ActiveChip, InboxUrlFilters, SecondaryFilterKey } from './filter-url';
@@ -75,8 +74,8 @@ export function FilterBar({
     number_e164 ? [{ id, label: formatNanpNumber(number_e164) }] : [],
   ) ?? [];
   const selectedLine = lines.find((line) => line.id === filters.line);
-  // #548: a search reads every conversation, so while one runs the bar says "All" and shows no
-  // filters. They stay in the address and are back once the search is cleared.
+  // #548: a search reads every conversation, so while one runs the bar shows neither the
+  // list's name nor its filters. They stay in the address and are back once the search is cleared.
   const searching = isSearchingInbox(filters);
   const chips = activeChips(filters);
   // A saved view's name already says what is filtered.
@@ -87,38 +86,40 @@ export function FilterBar({
     <div className="space-y-2 border-b border-app-line px-3.5 py-2.5">
       <PageHeader
         className="flex-nowrap"
-        title={t("inbox.title")}
+        title={searching ? t("inbox.searchTitle") : t("inbox.title")}
         picking={picking}
         shown={
-          <ListShownPicker
-            surface="conversations"
-            name={t("inbox.statusTablistAria")}
-            disabled={searching}
-            queues={INBOX_SEGMENTS.map(({ id, labelKey }) => ({ id, label: t(labelKey) }))}
-            queue={searching ? "all" : segmentOf(filters)}
-            onQueue={(id, leavesView) => onChange(applySegment(leavesView ? clearAllFilters() : filters, id))}
-            isCurrent={(view) => !searching && viewMatchesUrl(view, filters)}
-            onApply={(view) => onChange(viewFiltersToUrl(view, filters))}
-            currentFilters={() => urlFiltersToView(filters)}
-            suggestName={() => suggestViewName(filters, {
-              unassigned: t("inbox.shortcutUnassigned"),
-              line: selectedLine?.label ?? t("inbox.filterGroupLine"),
-            })}
-            hasFilters={chips.length > 0}
-            saveDescription={t("inbox.viewSaveDescription")}
-            shareNote={t("inbox.viewShareNote")}
-          />
+          !searching && (
+            <ListShownPicker
+              surface="conversations"
+              name={t("inbox.statusTablistAria")}
+              queues={INBOX_SEGMENTS.map(({ id, labelKey }) => ({ id, label: t(labelKey) }))}
+              queue={segmentOf(filters)}
+              onQueue={(id, leavesView) => onChange(applySegment(leavesView ? clearAllFilters() : filters, id))}
+              isCurrent={(view) => viewMatchesUrl(view, filters)}
+              onApply={(view) => onChange(viewFiltersToUrl(view, filters))}
+              currentFilters={() => urlFiltersToView(filters)}
+              suggestName={() => suggestViewName(filters, {
+                unassigned: t("inbox.shortcutUnassigned"),
+                line: selectedLine?.label ?? t("inbox.filterGroupLine"),
+              })}
+              hasFilters={chips.length > 0}
+              saveDescription={t("inbox.viewSaveDescription")}
+              shareNote={t("inbox.viewShareNote")}
+            />
+          )
         }
         secondary={
           <>
             {search}
-            <FilterPopover
-              filters={filters}
-              lines={lines}
-              activeCount={isSavedView || searching ? 0 : chips.length}
-              onChange={onChange}
-              disabled={searching}
-            />
+            {!searching && (
+              <FilterPopover
+                filters={filters}
+                lines={lines}
+                activeCount={isSavedView ? 0 : chips.length}
+                onChange={onChange}
+              />
+            )}
             {menu}
           </>
         }
@@ -348,13 +349,11 @@ function FilterPopover({
   lines,
   activeCount,
   onChange,
-  disabled,
 }: {
   filters: InboxUrlFilters;
   lines: readonly InboxLine[];
   activeCount: number;
   onChange: (next: InboxUrlFilters) => void;
-  disabled: boolean;
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -381,7 +380,7 @@ function FilterPopover({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <FilterButton compact count={activeCount} disabled={disabled} />
+        <FilterButton compact count={activeCount} />
       </PopoverTrigger>
       <PopoverContent
         align="end"
