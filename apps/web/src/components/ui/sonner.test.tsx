@@ -6,7 +6,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { LocaleProvider } from "@/i18n/provider";
 
 import { UNDO_DURATION_MS, undoableToast } from "./optimistic-undo";
-import { Toaster } from "./sonner";
+import { showNoticesAtTopOf, Toaster } from "./sonner";
 
 afterEach(async () => {
   await act(async () => {
@@ -119,4 +119,30 @@ it("stays above the tab bar at every width that shows it", async () => {
   expect(list?.style.getPropertyValue("--offset-bottom")).toBe("var(--toast-bottom)");
   expect(list?.style.getPropertyValue("--mobile-offset-bottom")).toBe("var(--toast-bottom)");
   expect(list?.className).toContain("lg:[--toast-bottom:24px]");
+});
+
+it("stands at the top of an open conversation on a small screen, and goes back when it closes", async () => {
+  vi.useFakeTimers();
+  let measured = () => {};
+  vi.stubGlobal("ResizeObserver", class {
+    constructor(changed: () => void) { measured = changed; }
+    observe = vi.fn();
+    disconnect = vi.fn();
+  });
+  vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
+  render(<Toaster position="bottom-left" />);
+  await act(async () => {
+    toast.error("Couldn't save that. Try again.");
+    await vi.advanceTimersByTimeAsync(50);
+  });
+  const side = () => screen.getByText("Couldn't save that. Try again.").closest("li")?.dataset.yPosition;
+  expect(side()).toBe("bottom");
+
+  const conversation = document.createElement("div");
+  const close = showNoticesAtTopOf(conversation);
+  act(measured);
+  expect(side()).toBe("top");
+  act(close);
+  expect(side()).toBe("bottom");
+  vi.unstubAllGlobals();
 });

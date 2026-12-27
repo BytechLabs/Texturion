@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
+import java.io.File
 
 /**
  * The activity, with any sheet or menu window drawn over it. `captureToImage` reads the
@@ -33,7 +34,7 @@ fun AndroidComposeTestRule<*, out ComponentActivity>.pictureOfAllWindows(): Bitm
             // Nothing lays a dialog's own window out here, so it is dimmed and centred as a phone does.
             val params = window.layoutParams as? WindowManager.LayoutParams
             val isDialog = params?.type == WindowManager.LayoutParams.TYPE_APPLICATION &&
-                window.width < base.width && window.height < base.height
+                window.height < base.height - top
             if (isDialog) {
                 canvas.drawColor(android.graphics.Color.argb(0.6f, 0f, 0f, 0f))
                 at[0] = (base.width - window.width) / 2
@@ -46,4 +47,11 @@ fun AndroidComposeTestRule<*, out ComponentActivity>.pictureOfAllWindows(): Bitm
         }
     }
     return Bitmap.createBitmap(base, 0, top, base.width, base.height - top)
+}
+
+/** Keeps that picture with the build's own, for a pull request. */
+fun AndroidComposeTestRule<*, out ComponentActivity>.keepPicture(name: String) {
+    waitForIdle()
+    val file = File("build/screenshots/evidence/$name.png").apply { parentFile?.mkdirs() }
+    file.outputStream().use { pictureOfAllWindows().compress(Bitmap.CompressFormat.PNG, 100, it) }
 }

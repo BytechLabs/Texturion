@@ -11783,6 +11783,13 @@ Texts, calls, notes, statuses, money, quotes, tasks and history were all in one 
 - **A new task is started from the plus beside Tasks**, not from a second place in the menu.
 - **A task's page follows the same rule.** The crew's notes stand on their own, oldest first and before the text it came from and the photos, because a gate code is what somebody at the gate opens it for. From six, the older ones fold. What happened is one closed line at the end, newest first, and it says how each thing stands, not every turn it took. "Done" is the circle beside the name, not a second time in the menu. What is out of the ordinary stands first, right under its name: "Urgent", with the sign it has over a conversation, and "Blocked by" with the task it waits on, until that is done. An urgent task says so in the customer's list too, unless it waits for another: then it names that one, since nobody can start it yet. A visit the customer said yes to says "Confirmed", and somebody who follows a task that isn't theirs, or muted one that is, sees that under its name. Its customer is taken off from the menu, with Undo, never from a cross beside the button that opens their conversation. A file opens when it is pressed, and pressing and holding saves or deletes it.
 - A customer who opted out has no "Report this": there is nothing wrong to report.
+## D261 - the iPhone app runs on iOS 17 and later (amends D44)
+
+- **iOS 17 is the oldest iOS we support, not iOS 26.** D44 asked for iOS 26 so that Apple's glass was there everywhere. Only three places used something from iOS 26, and the price was every phone that can't have it.
+- **Glass stays on iOS 26.** Before it, a floating notice sits on the blurred background our other notices have. Whatever only a newer iOS has goes behind `if #available`, and has an answer for iOS 17.
+- **Nothing is missing on iOS 17.** A feature that needs a newer iOS isn't built until there is a way to do it on 17.
+- The compiler checks this on every pull request. The tests also run on an iPhone with iOS 17 when the app changes on main, and before each release.
+- We move the oldest iOS up when a dependency needs it or almost nobody is left on it, not for looks.
 
 ## D258 - feature, trade and country pages are one short shape (amends COPY-V2, D254)
 
@@ -11845,6 +11852,12 @@ One vendor held the database, sign-in, files and live updates, with one ceiling 
 - **Both Amazon projects have a spend limit** (D266), email and the database apart, so that a flood of email can't pause the database.
 - **One setting switches everybody at once.** While `SUPABASE_URL` is Supabase's address, the server works as before and passes the new addresses on. When it is our own, everything is answered here. Nothing is written in two places, so no two copies can disagree.
 - Supabase's copy is deleted once the new places have proved themselves. Until then the vendor list says that it exists.
+
+## D297 - a reminder names the right day, and a yes lets the next one go (amends D158)
+
+- **A reminder that falls in the customer's night goes at the first allowed hour of the same day**, when that is still an hour before the visit. "The day before" then stays the day before. Only when it can't does it go the evening before, as D158 says.
+- **When the night moves a text to another day, "today" and "tomorrow" in it become the visit's day**, in the owner's own words too. A text at 7 PM that says "today" about 8 AM the next morning sends a customer home for nothing.
+- **"C" to one reminder doesn't hold the next.** A reminder waits when the customer wrote after it was planned, so it can't talk over them. The yes it asked for is no such thing. Anything they write after that still holds it.
 
 ## D275 - one way to connect anything to Loonext
 
