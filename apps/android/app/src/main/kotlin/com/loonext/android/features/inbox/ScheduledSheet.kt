@@ -2,9 +2,7 @@ package com.loonext.android.features.inbox
 
 import androidx.compose.material.icons.outlined.SpeakerNotesOff
 import com.loonext.android.features.thread.isOptedOut
-import com.loonext.android.ui.common.CopyablePhoneNumber
 import com.loonext.android.ui.common.IconSize
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.getValue
@@ -13,12 +11,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.loonext.android.ui.common.RecordMenu
 import com.loonext.android.ui.common.ScheduledActionId
-import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.UnsentTextIcon
 import com.loonext.android.ui.common.rememberExactTime
 import com.loonext.android.ui.common.scheduledActions
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -44,11 +42,11 @@ import androidx.compose.ui.unit.sp
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
-import com.loonext.android.core.model.allows
 import com.loonext.android.core.model.ScheduledMessage
 import com.loonext.android.core.scheduled.ScheduledSend
 import com.loonext.android.features.compose.NoteAmber
 import com.loonext.android.features.thread.scheduledMediaLabel
+import com.loonext.android.features.thread.scheduledWords
 import com.loonext.android.features.thread.sendAtOf
 import com.loonext.android.ui.common.AppSheet
 import com.loonext.android.ui.common.CenteredLoading
@@ -170,8 +168,8 @@ private fun ScheduledSheetRow(
     // D317: it only waits for somebody to send it, which is done in the conversation where all of it can be read.
     val unasked = held && row.needs_yes
     val ink = if (held && !unasked) NoteAmber.ink() else MaterialTheme.colorScheme.onSurfaceVariant
-    // #712: the scheduled text's one action list. The Cancel button on the row and
-    // its long-press menu both run it.
+    // #712: the scheduled text's one action list. Its long-press menu runs it, and so
+    // does the text itself in the conversation (D286).
     var menuOpen by remember { mutableStateOf(false) }
     val actions = scheduledActions(allowedActions = row.allowed_actions)
     Box {
@@ -188,7 +186,7 @@ private fun ScheduledSheetRow(
                 },
                 onLongClickLabel = t("recordMenu.moreActions"),
             )
-            .padding(start = 20.dp, top = 11.dp, bottom = 11.dp, end = 8.dp),
+            .padding(start = 20.dp, top = 11.dp, bottom = 11.dp, end = 20.dp),
         verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -206,26 +204,26 @@ private fun ScheduledSheetRow(
                 .size(IconSize.Default),
         )
         Column(Modifier.weight(1f)) {
-            Row(
+            // A long time goes under the name rather than cutting the name short.
+            FlowRow(
                 Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                CopyablePhoneNumber(
-                    row.conversations?.contacts?.takeIf { it.name.isNullOrBlank() }?.phone_e164,
-                    label = scheduledRecipient(row, locale),
+                Text(
+                    scheduledRecipient(row, locale),
                     style = MaterialTheme.typography.bodyMedium.copy(
                         fontSize = 13.5.sp,
                         fontWeight = FontWeight.Medium,
                     ),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.padding(end = 12.dp),
                 )
                 Text(
-                    if (held) t("inbox.scheduledWaiting") else sendAtOf(row, locale),
+                    sendAtOf(row, locale).replaceFirstChar(Char::titlecase),
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp),
-                    color = ink,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             Text(
@@ -235,36 +233,13 @@ private fun ScheduledSheetRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            // The reason, in the API's own words. Not paraphrased per surface:
-            // two surfaces paraphrasing one sentence is how they end up
-            // disagreeing about why a text did not go.
-            // #228: the key where this build has words for it, the stored
-            // English otherwise.
-            val reason = ScheduledSend.holdText(
-                row.held_reason_key, row.held_reason, locale,
-            )
-            if (held && !reason.isNullOrBlank()) {
+            if (held) {
                 Text(
-                    reason,
+                    scheduledWords(row, locale),
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                     color = ink,
                     modifier = Modifier.padding(top = 2.dp),
                 )
-            } else if (!held) {
-                Text(
-                    ScheduledSend.clockProvenance(row.clock_source, locale),
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
-            }
-        }
-        if (row.allowed_actions.allows("cancel")) {
-            SecondaryButton(compact = true, onClick = {
-                haptics.tap()
-                onCancel(row.id)
-            }) {
-                Text(t("common.cancel"), style = MaterialTheme.typography.labelMedium)
             }
         }
     }

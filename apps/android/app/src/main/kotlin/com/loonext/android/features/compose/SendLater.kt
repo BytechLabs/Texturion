@@ -334,10 +334,6 @@ private fun yourTime(at: Instant, theirs: ZoneId): String? {
 internal fun clockOf(at: Instant, zone: ZoneId): String =
     TimestampFormat.clock(at, zone)
 
-/** "Tue 8:00 AM" — enough to recognise what you picked, and no more. */
-internal fun sendAtLabel(at: Instant, zone: ZoneId, now: Instant = Instant.now()): String =
-    TimestampFormat.label(at.toString(), TimestampFormat.Style.LONG, now = now, zone = zone)
-
 /** The destination's zone, falling back to this device's when unresolved. */
 internal fun destinationZone(clock: DestinationClock?): ZoneId =
     workspaceZone(clock?.timezone)

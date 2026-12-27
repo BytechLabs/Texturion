@@ -1995,7 +1995,7 @@ private struct ConversationRow: View {
 
     private var snippet: String {
         if let firstTextAt {
-            return AppStrings.translate(appLocale, "inbox.rowScheduledFor", ["when": sendAtLabel(firstTextAt, in: .current)])
+            return AppStrings.translate(appLocale, "inbox.rowScheduledFor", ["when": sendAtLabel(firstTextAt, locale: appLocale)])
         }
         return messagePreview(row.last_message, locale: appLocale)
     }
