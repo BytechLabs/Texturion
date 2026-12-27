@@ -398,7 +398,10 @@ struct Planner: View {
         guard let week else { return nil }
         form = nil
         if let first = choice.dates.min() { date = first }
-        save(days.change(for: choice, editing: editing.map(days.visit) ?? []), in: week.days[0], message: week.bookedMessage(choice, locale: appLocale))
+        save(
+            days.change(for: choice, editing: editing.map(days.visit) ?? []), in: week.days[0],
+            message: week.bookedMessage(choice, was: editing, locale: appLocale)
+        )
         return nil
     }
 

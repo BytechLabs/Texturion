@@ -130,7 +130,7 @@ internal fun BookTaskSheet(
         loadWeek = planner::week,
         onDismiss = onClose,
         onBook = { choice, days ->
-            save(days.changeFor(choice, visit?.let(days::visitOf).orEmpty()), bookedMessage(choice, days, locale))
+            save(days.changeFor(choice, visit?.let(days::visitOf).orEmpty()), bookedMessage(choice, days, locale, visit))
         },
         onRemove = { bookings, later ->
             save(removalOf(bookings, later), AppStrings.translate(locale, "contactsTasks.planRemoved"))

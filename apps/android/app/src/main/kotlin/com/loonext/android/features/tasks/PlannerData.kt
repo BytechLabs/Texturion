@@ -441,9 +441,15 @@ internal fun PlannerTask.customerToText(dates: List<String>, start: String, edit
     return customer_text?.takeIf { "${first}T$start" > it.from }
 }
 
-/** "Sam is booked for Thu, Jan 2." */
-internal fun bookedMessage(choice: BookingChoice, week: PlannerWeek, locale: String): String {
-    val days = choice.dates.singleOrNull()?.let { TimestampFormat.weekdayDate(LocalDate.parse(it), false, locale) }
+/** "Booked Sam for Thu Jan 2.", or where the visit in [was] went: "Moved to Thu Jan 2, 9 – 11 AM." */
+internal fun bookedMessage(choice: BookingChoice, week: PlannerWeek, locale: String, was: PlannerBooking? = null): String {
+    val day = choice.dates.singleOrNull()
+    val dayName = day?.let { TimestampFormat.weekdayDate(LocalDate.parse(it), false, locale) }
+    if (was != null && dayName != null && (was.date != day || was.start != choice.start || was.end != choice.end)) {
+        val times = TimestampFormat.timeRange(LocalTime.parse(choice.start), LocalTime.parse(choice.end), locale)
+        return AppStrings.translate(locale, "contactsTasks.planMoved", mapOf("when" to "$dayName, $times"))
+    }
+    val days = dayName
         ?: AppStrings.translate(locale, "contactsTasks.planDayCount", mapOf("count" to choice.dates.size.toString()))
     if (choice.assigneeIds.isEmpty()) {
         return AppStrings.translate(locale, "contactsTasks.planBookedNobody", mapOf("when" to days))

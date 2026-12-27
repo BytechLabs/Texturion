@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeTranslate } from "@/i18n/translate";
 
 import cases from "../../../../../packages/shared/vectors/planner-rows.json";
-import { addMinutes, changeFor, clashOf, customerToText, hasWork, minutesBetween, nextWorkingDay, rowsOf, textNews, usualTimes, visitOf, visitsLeft, withDaysOf } from "./planner-data";
+import { addMinutes, bookedMessage, changeFor, clashOf, customerToText, hasWork, minutesBetween, nextWorkingDay, rowsOf, textNews, usualTimes, visitOf, visitsLeft, withDaysOf } from "./planner-data";
 import type { PlannerBooking, PlannerPerson, PlannerTask, PlannerWeek } from "./planner-data";
 
 const DAYS = ["2026-12-21", "2026-12-22", "2026-12-23"];
@@ -138,6 +138,20 @@ describe("telling the customer", () => {
     expect(changeFor(week(), { ...choice, text: true })).toMatchObject({ reminders: [{ task_id: "paint", on: true }], texts: ["paint"] });
     expect(changeFor(week(), { ...choice, text: false })).toMatchObject({ reminders: [{ task_id: "paint", on: false }], texts: [] });
     expect(changeFor(week(), choice)).not.toHaveProperty("texts");
+  });
+});
+
+describe(bookedMessage, () => {
+  const said = (choice: Partial<Parameters<typeof bookedMessage>[2]>, was?: PlannerBooking) =>
+    bookedMessage(makeTranslate("en"), week(), { assigneeIds: ["sam"], dates: ["2026-12-22"], start: "09:00", end: "11:00", ...choice }, was)
+      .replaceAll(/\s/gu, " ");
+
+  it("says who is booked, and for a visit that moves where it went", () => {
+    expect(said({})).toBe("Booked sam for Tue, Dec 22.");
+    expect(said({ assigneeIds: ["sam", "mia"] }, booking("b"))).toBe("Booked sam and mia for Tue, Dec 22.");
+    expect(said({ dates: ["2026-12-23"] }, booking("b"))).toBe("Moved to Wed, Dec 23, 9 – 11 AM.");
+    expect(said({ start: "13:00", end: "15:00", assigneeIds: [] }, booking("b"))).toBe("Moved to Tue, Dec 22, 1 – 3 PM.");
+    expect(said({ dates: ["2026-12-22", "2026-12-23"] }, booking("b"))).toBe("Booked sam for 2 days.");
   });
 });
 

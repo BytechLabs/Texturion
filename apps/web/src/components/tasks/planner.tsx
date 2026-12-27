@@ -83,7 +83,7 @@ export function Planner() {
         return;
       }
     }
-    save(changeFor(days, { ...choice, taskId }, form?.booking && visitOf(days, form.booking)), bookedMessage(t, days, choice));
+    save(changeFor(days, { ...choice, taskId }, form?.booking && visitOf(days, form.booking)), bookedMessage(t, days, choice, form?.booking));
     setForm(null);
     goTo(choice.dates[0]);
   }
@@ -92,7 +92,8 @@ export function Planner() {
     if (!week) return;
     const task = week.tasks.find((candidate) => candidate.id === taskId);
     const times = usualTimes(week, task, assigneeIds[0], [day]);
-    save(changeFor(week, { taskId, assigneeIds, dates: [day], ...times }), bookedMessage(t, week, { assigneeIds, dates: [day] }));
+    const choice = { taskId, assigneeIds, dates: [day], ...times };
+    save(changeFor(week, choice), bookedMessage(t, week, choice));
   }
 
   function move(bookingIds: string[], assigneeIds: string[], day: string) {
@@ -102,7 +103,7 @@ export function Planner() {
     const goesTo = booking.assignee_id === null ? assigneeIds.length === 0 : assigneeIds.includes(booking.assignee_id);
     if (goesTo && booking.date === day) return;
     const choice = { taskId: booking.task_id, assigneeIds, dates: [day], start: booking.start, end: booking.end };
-    save(changeFor(week, choice, bookings), bookedMessage(t, week, choice));
+    save(changeFor(week, choice, bookings), bookedMessage(t, week, choice, booking));
   }
 
   function remove(bookings: PlannerBooking[], later: boolean) {

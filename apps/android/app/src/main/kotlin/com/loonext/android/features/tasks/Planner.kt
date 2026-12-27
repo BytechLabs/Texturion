@@ -230,7 +230,7 @@ internal fun Planner(
             }
             booking = null
             choice.dates.minOrNull()?.let { picked = LocalDate.parse(it) }
-            save(current.changeFor(choice.copy(taskId = taskId), editing?.let(current::visitOf).orEmpty()), bookedMessage(choice, current, locale))
+            save(current.changeFor(choice.copy(taskId = taskId), editing?.let(current::visitOf).orEmpty()), bookedMessage(choice, current, locale, editing))
         }
     }
 

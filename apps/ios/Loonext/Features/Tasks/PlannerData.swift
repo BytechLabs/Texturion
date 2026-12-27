@@ -244,8 +244,18 @@ struct SavedBookings: Decodable, Sendable {
 }
 
 extension PlannerWeek {
-    /// "Sam is booked for Thu Jan 2."
-    func bookedMessage(_ choice: BookingChoice, locale: String?) -> String {
+    /// "Booked Sam for Thu Jan 2.", or where the visit in `was` went: "Moved to Thu Jan 2, 9 – 11 AM."
+    func bookedMessage(_ choice: BookingChoice, was: PlannerBooking? = nil, locale: String?) -> String {
+        if let was, choice.dates.count == 1,
+           was.date != choice.dates[0] || was.start != choice.times.start || was.end != choice.times.end {
+            let day = TimestampFormat.weekdayDate(
+                PlannerClock.day(choice.dates[0]), includeYear: false, locale: locale, timeZone: .gmt
+            )
+            let times = TimestampFormat.clockRange(
+                wallClockDate(choice.times.start), wallClockDate(choice.times.end), locale: locale, timeZone: .gmt
+            )
+            return AppStrings.translate(locale, "contactsTasks.planMoved", ["when": "\(day), \(times)"])
+        }
         var when = AppStrings.translate(locale, "contactsTasks.planDayCount", ["count": String(choice.dates.count)])
         if choice.dates.count == 1 {
             let day = PlannerClock.day(choice.dates[0])

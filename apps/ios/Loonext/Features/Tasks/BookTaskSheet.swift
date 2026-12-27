@@ -83,7 +83,7 @@ struct BookTaskSheet: View {
         let visits = visit.map(days.visit) ?? []
         return await finish(
             days.change(for: choice, editing: visits),
-            message: days.bookedMessage(choice, locale: appLocale)
+            message: days.bookedMessage(choice, was: visit, locale: appLocale)
         )
     }
 

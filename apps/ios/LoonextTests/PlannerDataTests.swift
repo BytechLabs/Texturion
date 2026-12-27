@@ -252,6 +252,22 @@ final class PlannerDataTests: XCTestCase {
         XCTAssertNil(week.clash(of: choice("roof", ["ana"], ["2026-12-24"]), editing: [visit]))
     }
 
+    func testTheNoticeSaysWhereAVisitWent() {
+        let week = makeWeek()
+        let visit = week.bookings[0]
+        func said(_ dates: [String], start: String = "08:00", end: String = "13:00", people: [String] = ["ana"]) -> String {
+            let choice = BookingChoice(
+                taskId: "roof", assigneeIds: people, dates: dates, times: BookingTimes(start: start, end: end)
+            )
+            return week.bookedMessage(choice, was: visit, locale: "en")
+        }
+        let moved = said(["2026-12-28"])
+        XCTAssertTrue(moved.hasPrefix("Moved to Mon Dec 28, 8"), moved)
+        XCTAssertTrue(said(["2026-12-24"], start: "09:00", end: "14:00").hasPrefix("Moved to Thu Dec 24, 9"))
+        XCTAssertTrue(said(["2026-12-24"], people: ["ben"]).hasSuffix("for Thu Dec 24."))
+        XCTAssertFalse(week.bookedMessage(choice("roof", ["ana"], ["2026-12-28"]), locale: "en").contains("Moved"))
+    }
+
     // MARK: What is saved
 
     func testACrewOverSeveralDaysIsOneBookingEach() {
