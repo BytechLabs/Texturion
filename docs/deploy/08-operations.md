@@ -227,44 +227,18 @@ affected leg (e.g. a Stripe test event after rotating the webhook secret).
 
 ---
 
-## 6. Backups & restore (Supabase)
+## 6. Backups & restore
 
-> **The runbook is `docs/DISASTER-RECOVERY.md`.** What follows is the Supabase
-> half only. Postgres is **not** all our state — R2, Durable Object call state,
-> Stripe and Telnyx do not roll back with it, and restoring the database alone
-> leaves us inconsistent with all four. The runbook covers the reconciliation,
-> the RPO/RTO targets (D74), the migration-after-restore question, and the
-> measured drill. Read it before restoring anything.
+> **The runbook is `docs/DISASTER-RECOVERY.md`.** Postgres is **not** all our state: files,
+> live calls, Stripe and Telnyx don't go back with it. Read it before restoring anything.
 
-- **Automated backups** ship with Supabase **Pro** — daily backups, with
-  **Point-in-Time Recovery (PITR)** available as a paid add-on. **Checked
-  2026-07-29: PITR is OFF**, so the real RPO is **up to 24 hours**, not D74's
-  original 5 minutes. Recorded as a dated fact in `docs/DISASTER-RECOVERY.md` §2.
-- **Check it rather than assume it:** `node scripts/ops/verify-backup-posture.mjs`
-  asks the Management API directly (read-only, needs `SUPABASE_ACCESS_TOKEN` and
-  `SUPABASE_PROJECT_REF`) and prints PITR status, the backup count and the age of
-  the newest snapshot. It **exits non-zero while PITR is off**, so the tighter
-  claim cannot drift back into a document. Run it before answering any question
-  about RPO — including a security questionnaire.
-- **Drill it:** `node scripts/ops/backup-drill.mjs` dumps, restores into a
-  scratch database and verifies every per-table row count, timing each phase.
-  Last run 2026-07-30: 2.0s for the full schema, all counts matched. An
-  untested backup is a belief.
-- **Restore: there is no restore-to-a-timestamp.** PITR is **off** on production
-  (verified; `scripts/ops/verify-backup-posture.mjs`), so the restore points are
-  the daily physical snapshots and the real RPO is up to 24 hours.
-  `docs/DISASTER-RECOVERY.md` is the runbook; this bullet is only the pointer.
-  For a full environment rebuild, migrations are the source of truth — a fresh
-  project + `supabase db push` reproduces the schema exactly (CI proves this on
-  every run via `supabase db reset`, `.github/workflows/checks.yml:49-50` in the
-  SQL-tests job, repeated by the E2E job).
-- **Object storage** (the `mms-media` bucket and the generic `attachments`
-  bucket, §4) is not covered by DB PITR. Treat MMS media as reconstructable from
-  Telnyx where possible; the generic attachments bucket holds note/task files
-  with no upstream source, so for critical retention configure separate object
-  backup if your compliance posture requires it.
-- **Do not** manually edit the schema in the dashboard — always add a migration under
-  `supabase/migrations/` so `db push` and CI stay authoritative.
+- Amazon keeps every change of the last 14 days. A check asks every day whether that is
+  still so (`bash scripts/amazon/check-backups.sh`).
+- A restore makes a second database beside the first. It was tried on production on
+  2026-12-27.
+- Before a move or a risky change, a whole copy goes to the `loonext-backups` bucket.
+- **Don't change the schema by hand.** Always add a migration under `supabase/migrations/`.
+  A new environment gets its schema from those alone, and CI proves that on every run.
 
 ---
 

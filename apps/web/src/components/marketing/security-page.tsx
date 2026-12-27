@@ -14,7 +14,7 @@ import {
 import { JsonLd } from "./ui/json-ld";
 import { localizedPath } from "@/lib/marketing/translated-pages";
 
-const AWS_REGION = "us-east-1";
+const AWS_REGION = "us-east-2";
 
 function Tick() {
   return (

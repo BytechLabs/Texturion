@@ -4,7 +4,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/i18n/provider";
 
-/** Whether a quote reminds the customer by itself while they haven't answered (D274). */
+/** Whether a quote reminds the customer by itself while they haven't answered (D290). */
 export function RemindChoice({ id, checked, onCheckedChange }: {
   id: string;
   checked: boolean;

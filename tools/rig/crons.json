@@ -20,7 +20,7 @@
       "config": "apps/api/wrangler.jsonc",
       "cron": "* * * * *",
       "class": "run",
-      "jobs": ["job:lead-chase", "job:escalation-sweep", "job:batch-flush", "job:pending-inbound-notifications", "job:scheduled-send"],
+      "jobs": ["job:live-updates", "job:lead-chase", "job:escalation-sweep", "job:batch-flush", "job:pending-inbound-notifications", "job:scheduled-send"],
       "note": "Database scans plus pushes and texts through the guard. Scheduled sends pass the outbound destination gate, which refuses a destination outside the partition with rig_destination_refused before any request leaves. S05 and S25 depend on this cron."
     },
     {
@@ -151,7 +151,7 @@
       "config": "apps/api/wrangler.jsonc",
       "cron": "25 * * * *",
       "class": "run",
-      "jobs": ["job:carrier-ceiling", "job:daily-call-spend"],
+      "jobs": ["job:carrier-ceiling", "job:daily-call-spend", "job:stored-files-total"],
       "note": "Database read plus one warning email per crew per day; S26 judges its 80% alert. daily-call-spend sums the day's outbound calls and notifies the team; it makes no carrier request."
     },
     {
@@ -248,6 +248,7 @@
       "class": "run",
       "jobs": [
         "job:prune-webhook-events",
+        "job:match-stored-files",
         "job:prune-widget-verifications",
         "job:prune-webhook-deliveries",
         "job:prune-audit-log",

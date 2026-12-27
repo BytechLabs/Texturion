@@ -5,7 +5,7 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 
 /**
- * Where the clocks stopped changing, and what they stayed on (D281).
+ * Where the clocks stopped changing, and what they stayed on (D293).
  *
  * A phone gets these rules in a system update. One that no longer gets updates still
  * turns the clock back each autumn, and showed a 9 AM visit in Vancouver at 8. Where

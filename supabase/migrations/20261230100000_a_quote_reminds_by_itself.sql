@@ -1,4 +1,4 @@
--- D274: a quote can remind the customer by itself while they haven't answered.
+-- D290: a quote can remind the customer by itself while they haven't answered.
 alter table public.quotes
   add column auto_remind boolean not null default false,
   add column next_reminder_at timestamptz,
