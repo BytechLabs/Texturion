@@ -1557,6 +1557,8 @@ export interface PhotoShare {
 
 /** GET /v1/tasks/:id — the full detail (row + resolved profiles + source). */
 export interface TaskDetail extends Task {
+  /** When each visit still ahead starts, soonest first. Withheld at 'none'. Optional for older servers. */
+  visits?: string[];
   reminders?: {
     state:
       | "none_configured"

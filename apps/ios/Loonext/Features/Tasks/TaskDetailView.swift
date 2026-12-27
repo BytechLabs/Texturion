@@ -10,7 +10,7 @@ struct TaskDetailView: View {
     private let onOpenConversation: (@MainActor (_ conversationId: String, _ messageId: String?) -> Void)?
 
     @State private var model: TaskDetailModel
-    @State private var bookingOpen = false
+    @State private var openBooking: OpenBooking?
     @State private var linkingOpen = false
     @State private var linkRelation = TaskRelation.blockedBy
     /// Set when a note is posted, until the list has it and scrolls to it.
@@ -40,9 +40,9 @@ struct TaskDetailView: View {
     var body: some View {
         screen
             .modifier(TaskDetailQuestions(model: model, onClose: { dismiss() }))
-            .sheet(isPresented: $bookingOpen) {
+            .sheet(item: $openBooking) { open in
                 BookTaskSheet(
-                    graph: graph, companyId: companyId, me: me, taskId: taskId, visitAt: visitAhead, onSaved: booked
+                    graph: graph, companyId: companyId, me: me, taskId: taskId, visitAt: open.visit, onSaved: booked
                 )
             }
             .referencePickerSheet(
@@ -248,12 +248,6 @@ struct TaskDetailView: View {
         .id(model.resets)
     }
 
-    /// The visit it has ahead of it. One that is over stays as it was, and the next is booked.
-    private var visitAhead: Date? {
-        guard let booking = model.task?.booking(clock), booking.day >= clock.today else { return nil }
-        return booking.at
-    }
-
     private func booked(_ news: String, undo: @escaping @MainActor () async throws -> Void) {
         model.refresh()
         AppRouter.shared.notice = Toast.undoable(id: AppRouter.newNoticeId(), text: news, locale: appLocale) {
@@ -287,7 +281,7 @@ struct TaskDetailView: View {
         guard !task.isHidden else { return actions }
         if !hasChecklist(task) { actions.addChecklist = { startsChecklist = true } }
 
-        if !task.done, canWriteNotes { actions.book = { bookingOpen = true } }
+        if !task.done, canWriteNotes { actions.book = { openBooking = OpenBooking(visit: $0) } }
         if let conversationId = task.conversation_id ?? task.customer_conversation_id, let onOpenConversation {
             actions.openConversation = { onOpenConversation(conversationId, nil) }
         }
@@ -446,6 +440,12 @@ struct TaskDetailView: View {
             break
         }
     }
+}
+
+/// The visit whose form is open. Nil in it books another.
+private struct OpenBooking: Identifiable {
+    let id = UUID()
+    let visit: Date?
 }
 
 /// What a change can ask before it goes through, and the text a customer gets about it.

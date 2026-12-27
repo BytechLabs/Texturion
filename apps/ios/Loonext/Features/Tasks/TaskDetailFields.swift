@@ -10,6 +10,12 @@ extension TaskDetail {
     func due(_ clock: TaskClock) -> TaskDue? { TaskDue(dueOn: due_on, dueAt: due_at, clock: clock) }
 
     func booking(_ clock: TaskClock) -> TaskWhen? { visitWhen(scheduled_at, clock: clock) }
+
+    /// The visits after the next one. A task that is done shows only when it was booked.
+    func laterVisits(_ clock: TaskClock) -> [TaskWhen] {
+        guard !done, !isHidden, let next = booking(clock), next.day >= clock.today, let from = next.at else { return [] }
+        return (visits ?? []).compactMap { visitWhen($0, clock: clock) }.filter { ($0.at ?? from) > from }
+    }
 }
 
 extension TaskFeedItem {
@@ -24,6 +30,7 @@ extension TaskFieldValues {
         let isOverdue = !task.done && due?.isPast(clock) == true
         self.init(
             booked: booked,
+            laterVisits: task.laterVisits(clock),
             isVisitOver: !task.done && booked.map { $0.day < clock.today } == true,
             due: due,
             isOverdue: isOverdue,

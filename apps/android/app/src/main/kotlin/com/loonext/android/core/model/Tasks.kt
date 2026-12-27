@@ -351,6 +351,8 @@ data class TaskDetail(
     val due_on: String? = null,
     val due_time_set: Boolean? = null,
     val scheduled_at: String? = null,
+    /** When each visit still ahead starts, soonest first. Withheld at 'none'. */
+    val visits: List<String> = emptyList(),
     val calendar_hold: Boolean = false,
     val created_by_user_id: String,
     val created_at: String,

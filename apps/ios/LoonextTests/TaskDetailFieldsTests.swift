@@ -50,6 +50,14 @@ final class TaskDetailFieldsTests: XCTestCase {
         XCTAssertFalse(rows(try task()).isVisitOver)
     }
 
+    func testEveryVisitStillAheadHasALineOfItsOwn() throws {
+        let days = [24, 26, 28].map { "\"\(encodeDueAt(at($0, 9)))\"" }
+        let json = "\"scheduled_at\":\(days[0]),\"visits\":[\(days.joined(separator: ","))]"
+        XCTAssertEqual(rows(try task(json)).laterVisits.map(\.day), ["2026-12-26", "2026-12-28"])
+        XCTAssertEqual(rows(try task(json, done: true)).laterVisits, [])
+        XCTAssertEqual(rows(try task("\"scheduled_at\":\(days[0])")).laterVisits, [])
+    }
+
     /// Its visit is on a number they can't see, so there is nothing to press.
     func testAHiddenTaskKeepsItsVisitToItself() throws {
         let hidden = rows(try task("\"viewer_level\":\"none\",\"scheduled_at\":\"\(encodeDueAt(at(22, 9)))\""))

@@ -287,6 +287,8 @@ struct TaskDetail: Codable, Sendable {
     var due_on: String? = nil
     var due_time_set: Bool? = nil
     var scheduled_at: String? = nil
+    /// When each visit still ahead starts, soonest first. Withheld at 'none'.
+    var visits: [String]? = nil
     var calendar_hold: Bool?
     let created_by_user_id: String
     let created_at: String

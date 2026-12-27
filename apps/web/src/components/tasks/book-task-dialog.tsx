@@ -26,8 +26,11 @@ export interface VisitStart {
 
 /** The visit a task has ahead of it. One that is over stays as it was, and the next is booked. */
 export function visitAhead(task: Pick<Task, "scheduled_at" | "done">, clock: TaskClock): VisitStart | undefined {
-  if (!task.scheduled_at || task.done || !hasVisitAhead(task, clock)) return undefined;
-  const wall = zonedWallClock(task.scheduled_at, clock.timeZone ?? browserTimezone() ?? "UTC");
+  return task.scheduled_at && !task.done && hasVisitAhead(task, clock) ? visitStart(task.scheduled_at, clock) : undefined;
+}
+
+export function visitStart(at: string, clock: TaskClock): VisitStart | undefined {
+  const wall = zonedWallClock(at, clock.timeZone ?? browserTimezone() ?? "UTC");
   return wall ? { date: wall.date, time: [wall.hour, wall.minute].map((part) => String(part).padStart(2, "0")).join(":") } : undefined;
 }
 
