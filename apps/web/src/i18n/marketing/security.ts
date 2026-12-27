@@ -5,7 +5,7 @@ import type { MarketingLocale } from "./footer";
 export const securityEn = {
   metadataTitle: "Security",
   metadataDescription:
-    "How Loonext protects your data, in plain terms: encryption in transit and at rest, message content kept out of analytics and error logs, data stored in the United States, sub-processors listed publicly, and documented 30-day data handling on cancellation.",
+    "How Loonext protects your data, in plain terms: encryption in transit and at rest, message content kept out of analytics and error logs, a database in the United States, sub-processors listed publicly, and documented 30-day data handling on cancellation.",
   home: "Home",
   breadcrumb: "Security",
   dateline: "ENCRYPTED IN TRANSIT AND AT REST",
@@ -14,14 +14,14 @@ export const securityEn = {
     "Every item on this page is something the product does today. No certifications we don't hold, and questions go to a person:",
   claimEncryptionTitle: "Encrypted in transit and at rest",
   claimEncryptionBody:
-    "Traffic to Loonext runs over HTTPS/TLS, and your data, the messages, contacts, and attachments, is encrypted at rest by our infrastructure providers. Message attachments live in a private, per-business storage bucket and are served only through short-lived signed links.",
+    "Traffic to Loonext runs over HTTPS/TLS, and your data, the messages, contacts, and attachments, is encrypted at rest by our infrastructure providers. Message attachments are in private storage, kept apart for each business, and are served only through short-lived signed links.",
   claimLogsTitle: "Message content stays out of analytics and error logs",
   claimLogsBody:
     "We keep message content, names, addresses, and phone numbers out of our error monitoring and product analytics (PostHog). Error reports strip request and response bodies and redact phone-number and email-address patterns; analytics record events, counts, and IDs only, never message text.",
-  claimRegionTitle: "Your data is stored in the United States",
+  claimRegionTitle: "Where your data is stored",
   claimRegionBefore:
-    "Loonext processes and stores data in the United States: our database, authentication, and file storage run on Supabase in the AWS",
-  claimRegionAfter: "region. How we handle personal information is in our",
+    "Our database and sign-in run in the United States, on Amazon Web Services in the",
+  claimRegionAfter: "region. Stored files, such as photos and voicemails, are kept with Cloudflare in eastern North America. Supabase, which we used before, keeps a copy until we delete it. How we handle personal information is in our",
   privacyLink: "privacy policy",
   claimSubprocessorsTitle: "Sub-processors listed publicly",
   claimSubprocessorsBefore:
@@ -65,7 +65,7 @@ export const securityEn = {
 export const securityFr: Translated<typeof securityEn> = {
   metadataTitle: "Sécurité",
   metadataDescription:
-    "Comment Loonext protège vos données : chiffrement en transit et au repos, contenu des messages exclu des analyses et journaux d'erreurs, données stockées aux États-Unis, sous-traitants publiés et traitement documenté pendant 30 jours après l'annulation.",
+    "Comment Loonext protège vos données : chiffrement en transit et au repos, contenu des messages exclu des analyses et journaux d'erreurs, base de données aux États-Unis, sous-traitants publiés et traitement documenté pendant 30 jours après l'annulation.",
   home: "Accueil",
   breadcrumb: "Sécurité",
   dateline: "CHIFFRÉ EN TRANSIT ET AU REPOS",
@@ -74,16 +74,16 @@ export const securityFr: Translated<typeof securityEn> = {
     "Chaque élément de cette page décrit ce que le produit fait aujourd'hui. Aucune certification que nous ne détenons pas, et vos questions vont à une personne :",
   claimEncryptionTitle: "Chiffré en transit et au repos",
   claimEncryptionBody:
-    "Le trafic vers Loonext passe par HTTPS/TLS. Vos données, y compris les messages, contacts et pièces jointes, sont chiffrées au repos par nos fournisseurs d'infrastructure. Les pièces jointes vivent dans un espace de stockage privé propre à chaque entreprise et ne sont servies qu'au moyen de liens signés de courte durée.",
+    "Le trafic vers Loonext passe par HTTPS/TLS. Vos données, y compris les messages, contacts et pièces jointes, sont chiffrées au repos par nos fournisseurs d'infrastructure. Les pièces jointes sont dans un stockage privé, séparées pour chaque entreprise, et ne sont servies qu'au moyen de liens signés de courte durée.",
   claimLogsTitle:
     "Le contenu des messages reste hors des analyses et des journaux d'erreurs",
   claimLogsBody:
     "Nous excluons le contenu des messages, les noms, les adresses et les numéros de téléphone de la surveillance des erreurs et de l'analyse du produit (PostHog). Les rapports d'erreur retirent le corps des requêtes et réponses et masquent les formes de numéros et d'adresses courriel; les analyses enregistrent seulement des événements, des comptes et des identifiants, jamais le texte des messages.",
-  claimRegionTitle: "Vos données sont stockées aux États-Unis",
+  claimRegionTitle: "Où vos données sont stockées",
   claimRegionBefore:
-    "Loonext traite et stocke les données aux États-Unis : la base de données, l'authentification et les fichiers fonctionnent sur Supabase dans la région AWS",
+    "La région",
   claimRegionAfter:
-    "Notre façon de traiter les renseignements personnels est décrite dans notre",
+    "d'Amazon Web Services, aux États-Unis, garde notre base de données et l'authentification. Les fichiers stockés, comme les photos et les messages vocaux, sont chez Cloudflare, dans l'est de l'Amérique du Nord. Supabase, que nous utilisions auparavant, garde une copie jusqu'à ce que nous la supprimions. Notre façon de traiter les renseignements personnels est décrite dans notre",
   privacyLink: "politique de confidentialité",
   claimSubprocessorsTitle: "La liste des sous-traitants est publique",
   claimSubprocessorsBefore:

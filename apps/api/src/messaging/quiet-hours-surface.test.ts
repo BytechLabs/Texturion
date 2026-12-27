@@ -133,7 +133,7 @@ const SEND_SITES: Record<string, { shape: string; why: string }> = {
   "messaging/quote-texts.ts": {
     shape: "automated-and-held",
     why:
-      "D274: a quote's reminder. Pressed by a person it is routes/quotes.ts's " +
+      "D290: a quote's reminder. Pressed by a person it is routes/quotes.ts's " +
       "shape, at most once a day. Sent by itself it is ours to answer for, so " +
       "messaging/quote-reminders.ts plans it for 10:00 on the customer's own " +
       "clock, reads that clock again before the send, and holds the text to " +

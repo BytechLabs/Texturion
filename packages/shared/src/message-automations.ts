@@ -15,7 +15,7 @@
  * - `missed_call_text`: the text-back after a missed call.
  * - `job_rating`: the ask for a rating after a job is done.
  * - `reminder`: a task's reminder to the customer.
- * - `quote_reminder`: a reminder about a quote they have not answered (D274).
+ * - `quote_reminder`: a reminder about a quote they have not answered (D290).
  */
 export const MESSAGE_AUTOMATIONS = [
   "away_reply",

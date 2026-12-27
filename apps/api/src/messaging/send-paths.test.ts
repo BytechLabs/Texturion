@@ -99,7 +99,7 @@ describe("the outbound gate cannot be bypassed (#331)", () => {
       "messaging/auto-send.ts",
       // The missed-call text-back's own dispatch.
       "messaging/missed-call.ts",
-      // D274: a reminder about a quote, pressed or sent by itself, through the same gates.
+      // D290: a reminder about a quote, pressed or sent by itself, through the same gates.
       "messaging/quote-texts.ts",
       // #411: the stuck-send auto-retry. Reaches the carrier, so it is named
       // here — and it mints its clearance through runPreSendGates like every
