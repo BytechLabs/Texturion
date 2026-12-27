@@ -72,6 +72,14 @@ begin
     or (mine -> 3 #>> '{teammate_visit,starts_at}')::timestamptz is distinct from '2027-03-04 16:00:00+00'
   then raise exception 'It does not say Sam is going: %', mine -> 3; end if;
 
+  -- What repeats months from now isn't ahead of her yet. Within two weeks it is.
+  perform public.api_set_task_repeat(company, t.id, dana, '{"kind": "schedule", "unit": "year"}') from public.tasks t
+    where t.company_id = company and t.title = 'Friday at noon';
+  if pg_temp.titles(pg_temp.queue(company, dana, wednesday) -> 'my_tasks') is distinct from pg_temp.titles(mine)
+  then raise exception 'Next year''s occurrence is among her tasks today'; end if;
+  if (pg_temp.queue(company, dana, wednesday - interval '20 days') -> 'my_tasks')::text like '%Friday at noon%'
+  then raise exception 'A repeating task is there three weeks ahead'; end if;
+
   -- The title is already hidden for a number she cannot see.
   mine := pg_temp.queue(company, dana, wednesday, array[line]) -> 'my_tasks' -> 1;
   if mine -> 'customer' is distinct from 'null'::jsonb or mine -> 'address' is distinct from 'null'::jsonb

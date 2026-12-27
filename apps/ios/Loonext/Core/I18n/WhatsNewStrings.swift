@@ -3,6 +3,8 @@ enum WhatsNewStrings {
     static let section = AppStrings.Section(
         name: "WhatsNewStrings",
         en: [
+            "whatsNew.doThisAgainTitle": "Yearly work comes back by itself",
+            "whatsNew.doThisAgainBody": "Finished a yearly service? Open the task, press Do this again and pick every 3 months, every 6 months or every year. It comes back by itself with the customer and the address, and opens the last one with its photos.",
             "whatsNew.weekCarriesOnTitle": "Next week from last week",
             "whatsNew.weekCarriesOnBody": "Work that ran for several days goes on. Open next week in the Planner and press Book all: those tasks come first, with the same days, hours and people. Untick what is finished, and book the rest in one press.",
             "whatsNew.clocksThatStoppedTitle": "The right hour in Western Canada",
@@ -25,10 +27,10 @@ enum WhatsNewStrings {
             "whatsNew.quotesFollowUpBody": "Tick “Remind them after 3 and 7 days” when you write a quote. The reminders stop when the customer answers. If they say yes in a call, press the quote and choose “They said yes”.",
             "whatsNew.forYouInOneListTitle": "For you is one short list",
             "whatsNew.forYouInOneListBody": "What needs you now is on top: a text that didn’t go, today’s visits, a new customer, a late task, somebody who called. Everything else is one line, such as the money you’re owed. Press a line to open it.",
-            "whatsNew.inviteWithALinkTitle": "Invite somebody with a link",
-            "whatsNew.inviteWithALinkBody": "On the Team page, type a name and text them the link, no email needed. Choose their role and which numbers they can use before they join, and change it any time by pressing their name.",
         ],
         frCA: [
+            "whatsNew.doThisAgainTitle": "L’entretien annuel revient tout seul",
+            "whatsNew.doThisAgainBody": "Un entretien annuel est terminé? Ouvrez la tâche, touchez Refaire cette tâche, puis tous les 3 mois, tous les 6 mois ou chaque année. Elle revient avec le client et l’adresse, et ouvre la dernière avec ses photos.",
             "whatsNew.weekCarriesOnTitle": "La semaine prochaine, comme celle d’avant",
             "whatsNew.weekCarriesOnBody": "Un travail de plusieurs jours continue. Ouvrez la semaine prochaine dans le Planificateur et touchez Tout planifier : mêmes jours, mêmes heures, mêmes personnes. Décochez ce qui est terminé et planifiez le reste.",
             "whatsNew.clocksThatStoppedTitle": "La bonne heure dans l’Ouest canadien",
@@ -51,8 +53,6 @@ enum WhatsNewStrings {
             "whatsNew.quotesFollowUpBody": "Cochez « Envoyer un rappel après 3 et 7 jours » en écrivant un devis. Les rappels s’arrêtent quand le client répond. S’il dit oui au téléphone, touchez le devis et choisissez « Le client a dit oui ».",
             "whatsNew.forYouInOneListTitle": "Pour vous tient en une courte liste",
             "whatsNew.forYouInOneListBody": "Ce qui vous attend est en haut : un texto non envoyé, les visites du jour, un nouveau client, une tâche en retard, un appel manqué. Le reste tient en une ligne, comme l’argent qu’on vous doit. Touchez-la pour l’ouvrir.",
-            "whatsNew.inviteWithALinkTitle": "Invitez quelqu’un avec un lien",
-            "whatsNew.inviteWithALinkBody": "Dans Équipe, entrez un nom et textez-lui le lien, sans courriel. Choisissez son rôle et les numéros qu’il peut utiliser avant son arrivée, et changez-les quand vous voulez en touchant son nom.",
         ]
     )
 }
