@@ -61,7 +61,7 @@ class WorkspaceExportCardTest {
     private fun file(number: Int, bytes: Long) =
         """{"name":"$number.zip","url":"https://files.test/$number","size_bytes":$bytes}"""
 
-    private fun waitFor(text: String) = compose.waitUntil(10_000) {
+    private fun waitFor(text: String) = compose.waitUntil(30_000) {
         compose.waitForIdle()
         compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
     }

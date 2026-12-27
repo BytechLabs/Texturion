@@ -23,14 +23,16 @@ on top.
 1. This is a project of its own, apart from the one with the database, so that neither can
    pause the other. Create a **new** AWS account at <https://aws.amazon.com> with the normal sign-up, not
    the advanced one. An account you already have can't get a spend limit. Move it to the
-   Paid Plan, then open **AWS Settings → Billing → Cost by project → Set limit** and
+   Paid Plan, turn on two-step sign-in for its root user, then open **AWS Settings → Billing → Cost by project → Set limit** and
    enter 20.
 2. Make a password for the bounce reports with `openssl rand -hex 32`.
 3. In the AWS console open **CloudFormation → Create stack → Upload a template file** and
    choose [`amazon-email.yaml`](./amazon-email.yaml). Name the stack `loonext-email`,
-   paste the password under `EventsKey`, and allow it to create IAM resources.
-4. The stack's **Outputs** tab shows three DNS records. Add them in Cloudflare as CNAME
-   records with the proxy off. They sit beside Resend's records and replace nothing.
+   paste the password under `EventsKey`, and allow it to create IAM resources. Under
+   `SenderAddress` goes the address in `RESEND_FROM`: Amazon refuses any other sender.
+4. The stack's **Outputs** tab shows five DNS records. Add them in Cloudflare, the
+   three CNAME records with the proxy off. They sit beside Resend's records and replace
+   nothing.
 5. In **SES → Account dashboard** request production access. Choose transactional, and
    say that businesses get email about their account, and about texts from their customers. Until Amazon says
    yes, it only sends to addresses you verified there.
@@ -58,3 +60,6 @@ sub-processors, and that the region it names there is the one in the stack's Out
 ## Turning it off
 
 `pnpm exec wrangler secret delete SES_ACCESS_KEY_ID`. Everything goes through Resend again.
+
+The key still works at Amazon after that. If it leaked, deactivate it first, in
+**IAM → Users → loonext-email-sender → Security credentials**.
