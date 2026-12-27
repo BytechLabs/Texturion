@@ -1,6 +1,7 @@
 import {
   useInfiniteQuery,
   useMutation,
+  useMutationState,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
@@ -12,7 +13,7 @@ import { useEffect, useMemo } from "react";
 import { useT } from "@/i18n/provider";
 import { THREAD_MESSAGE_PARAM } from "@/lib/inbox/thread-href";
 import { useActiveCompany, useCompanyId } from "@/lib/company/provider";
-import { clearSendAttempt, restoreComposerDraft, saveFailedSend } from "@/lib/messaging/composer-drafts";
+import { clearSendAttempt, keepUnsentText, loadUnsentTexts, restoreComposerDraft, saveFailedSend } from "@/lib/messaging/composer-drafts";
 
 import { detailInversePatch, detailPatchMessage, doneMutationPatch, listApplyConversation, pinMutationPatch, snippetFromMessage, threadInversePatch, threadPatchMessage,threadUpsertMessages } from './cache';
 import type { ThreadData } from './cache';
@@ -235,6 +236,16 @@ export function sentConversationPatch(
   };
 }
 
+const sendTextKey = (conversationId: string) => ["send-text", conversationId];
+
+/** The Idempotency-Keys of this conversation's texts that are on their way. */
+export function useSendingKeys(conversationId: string): (string | undefined)[] {
+  return useMutationState({
+    filters: { mutationKey: sendTextKey(conversationId), status: "pending" },
+    select: ({ state }) => (state.variables as { idempotencyKey?: string } | undefined)?.idempotencyKey,
+  });
+}
+
 /**
  * POST /v1/messages/send with a client-generated UUID Idempotency-Key
  * (SPEC §7). The API inserts the queued row before calling Telnyx — that row
@@ -247,6 +258,7 @@ export function useSendMessage(conversationId: string) {
   const router = useRouter();
   const t = useT();
   return useMutation({
+    mutationKey: sendTextKey(conversationId),
     mutationFn: (input: {
       body: string;
       media?: OutboundMedia[];
@@ -290,11 +302,12 @@ export function useSendMessage(conversationId: string) {
       }),
     onError: (error, input) => {
       if (input.draftSignature === undefined || !input.idempotencyKey) return;
-      saveFailedSend(conversationId, {
-        signature: input.draftSignature,
-        key: input.idempotencyKey,
-      });
-      restoreComposerDraft(conversationId, input.body, "sms");
+      const { idempotencyKey: key, draftSignature: signature } = input;
+      const isWaiting = loadUnsentTexts(userId, conversationId).some((text) => text.key === key);
+      if (!isWaiting) saveFailedSend(conversationId, { signature, key });
+      if (isWaiting || !restoreComposerDraft(conversationId, input.body, "sms")) {
+        keepUnsentText(userId, conversationId, key, error instanceof ApiError ? error.message : undefined);
+      }
       toast.error(
         error instanceof ApiError ? error.message : t("thread.sendFailedConnection"),
         {

@@ -133,22 +133,42 @@ export function clearDraft(conversationId: string): void {
   saveDraft(conversationId, "");
 }
 
+/** What did not go out, on its way back to the box it was written in. */
+interface ReturnedDraft {
+  conversationId: string;
+  text: string;
+  mode: ComposerDraftMode;
+  mentions: readonly StoredMention[];
+}
+
+/** False when other words are in the box: they stay, and these need another place. */
 export function restoreComposerDraft(
   conversationId: string,
   text: string,
   mode: ComposerDraftMode,
   mentions: readonly StoredMention[] = [],
-): void {
+): boolean {
   const current = loadDraft(conversationId);
-  if (current.trim() !== "" && current !== text) return;
+  if (current.trim() !== "" && current !== text) return false;
+  // Asked first: the box on screen is ahead of storage, which is written a moment after typing.
+  const taken = window.dispatchEvent(new CustomEvent<ReturnedDraft>(DRAFT_RESTORED, {
+    detail: { conversationId, text, mode, mentions },
+    cancelable: true,
+  }));
+  if (!taken) return false;
   saveDraft(conversationId, text, mode);
   saveDraftMentions(conversationId, mentions);
-  window.dispatchEvent(new CustomEvent(DRAFT_RESTORED, { detail: conversationId }));
+  return true;
 }
 
-export function onComposerDraftRestored(conversationId: string, listener: () => void): () => void {
+/** The listener answers whether its box took the words. */
+export function onComposerDraftRestored(
+  conversationId: string,
+  listener: (draft: ReturnedDraft) => boolean,
+): () => void {
   const onRestore = (event: Event) => {
-    if (event instanceof CustomEvent && event.detail === conversationId) listener();
+    if (event instanceof CustomEvent && event.detail?.conversationId === conversationId &&
+        !listener(event.detail)) event.preventDefault();
   };
   window.addEventListener(DRAFT_RESTORED, onRestore);
   return () => window.removeEventListener(DRAFT_RESTORED, onRestore);
@@ -312,34 +332,88 @@ interface StoredSendMedia {
   base64: string;
 }
 
-interface StoredSendAttempt extends StoredFailedSend {
+export interface StoredSendAttempt extends StoredFailedSend {
   body: string;
   media: StoredSendMedia[];
   templateId?: string;
   templateEdited?: boolean;
+  /** It did not go out and other words are in the box, so it waits in the conversation. */
+  waiting?: true;
+  /** Why the server refused it. */
+  reason?: string;
 }
 
 function sendAttemptKey(userId: string, conversationId: string): string {
   return `${SEND_ATTEMPT_PREFIX}${userId}:${conversationId}`;
 }
 
-export function loadSendAttempt(userId: string, conversationId: string): StoredSendAttempt | null {
+const attemptWatchers = new Set<() => void>();
+
+/** Calls back when a text starts or stops waiting in a conversation, in this tab or another. */
+export function watchUnsentTexts(listener: () => void): () => void {
+  const onStorage = (event: StorageEvent) => {
+    if (event.key?.startsWith(SEND_ATTEMPT_PREFIX)) listener();
+  };
+  attemptWatchers.add(listener);
+  window.addEventListener("storage", onStorage);
+  return () => {
+    attemptWatchers.delete(listener);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+function isSendAttempt(value: unknown): value is StoredSendAttempt {
+  const row = value as StoredSendAttempt | null;
+  return typeof row === "object" && row !== null &&
+    typeof row.body === "string" && typeof row.key === "string" && row.key !== "" &&
+    typeof row.signature === "string" && Array.isArray(row.media) &&
+    row.media.length <= MMS_MAX_MEDIA_ITEMS &&
+    row.media.every((file) =>
+      file && typeof file.name === "string" && typeof file.content_type === "string" &&
+      isMmsMediaType(file.content_type) && typeof file.base64 === "string" &&
+      file.base64.length <= Math.ceil(MMS_MAX_MEDIA_BYTES / 3) * 4
+    );
+}
+
+/** Every text this person sent here that has no answer: the box's own, then those that wait. */
+function loadSendAttempts(userId: string, conversationId: string): StoredSendAttempt[] {
   try {
     const raw = storage()?.getItem(sendAttemptKey(userId, conversationId));
-    if (!raw) return null;
-    const row = JSON.parse(raw) as StoredSendAttempt;
-    if (typeof row.body !== "string" || typeof row.key !== "string" || !row.key ||
-        typeof row.signature !== "string" || !Array.isArray(row.media) ||
-        row.media.length > MMS_MAX_MEDIA_ITEMS ||
-        !row.media.every((file) =>
-          file && typeof file.name === "string" && typeof file.content_type === "string" &&
-          isMmsMediaType(file.content_type) && typeof file.base64 === "string" &&
-          file.base64.length <= Math.ceil(MMS_MAX_MEDIA_BYTES / 3) * 4
-        )) return null;
-    return row;
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    // One attempt on its own is how it was kept before several could wait.
+    return (Array.isArray(parsed) ? parsed : [parsed]).filter(isSendAttempt);
   } catch {
-    return null;
+    return [];
   }
+}
+
+function writeSendAttempts(
+  userId: string,
+  conversationId: string,
+  attempts: readonly StoredSendAttempt[],
+): boolean {
+  try {
+    const store = storage();
+    if (!store) return false;
+    const key = sendAttemptKey(userId, conversationId);
+    if (attempts.length === 0) store.removeItem(key);
+    else store.setItem(key, JSON.stringify(attempts));
+  } catch {
+    return false;
+  }
+  for (const changed of attemptWatchers) changed();
+  return true;
+}
+
+/** The attempt the box stands for. */
+export function loadSendAttempt(userId: string, conversationId: string): StoredSendAttempt | null {
+  return loadSendAttempts(userId, conversationId).find((attempt) => !attempt.waiting) ?? null;
+}
+
+/** The texts that wait in the conversation, oldest first. */
+export function loadUnsentTexts(userId: string, conversationId: string): StoredSendAttempt[] {
+  return loadSendAttempts(userId, conversationId).filter((attempt) => attempt.waiting);
 }
 
 export function saveSendAttempt(
@@ -347,24 +421,23 @@ export function saveSendAttempt(
   conversationId: string,
   attempt: StoredSendAttempt,
 ): boolean {
-  try {
-    const store = storage();
-    if (!store) return false;
-    store.setItem(sendAttemptKey(userId, conversationId), JSON.stringify(attempt));
-    return true;
-  } catch {
-    return false;
-  }
+  const waiting = loadUnsentTexts(userId, conversationId).filter((row) => row.key !== attempt.key);
+  return writeSendAttempts(userId, conversationId, [...waiting, attempt]);
+}
+
+/** Out of the box and into the conversation. Again for one already there: why it failed this time. */
+export function keepUnsentText(userId: string, conversationId: string, key: string, reason?: string): void {
+  const attempts = loadSendAttempts(userId, conversationId);
+  if (!attempts.some((attempt) => attempt.key === key)) return;
+  writeSendAttempts(userId, conversationId, attempts.map((attempt) =>
+    attempt.key === key ? { ...attempt, waiting: true, reason } : attempt));
+  if (loadFailedSend(conversationId)?.key === key) clearFailedSend(conversationId);
 }
 
 export function clearSendAttempt(userId: string, conversationId: string, key: string): void {
-  try {
-    if (loadSendAttempt(userId, conversationId)?.key === key) {
-      storage()?.removeItem(sendAttemptKey(userId, conversationId));
-    }
-  } catch {
-    // Storage may become unavailable after dispatch.
-  }
+  const attempts = loadSendAttempts(userId, conversationId);
+  if (!attempts.some((attempt) => attempt.key === key)) return;
+  writeSendAttempts(userId, conversationId, attempts.filter((attempt) => attempt.key !== key));
 }
 
 /**

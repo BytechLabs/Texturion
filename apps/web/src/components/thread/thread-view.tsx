@@ -77,6 +77,7 @@ import { ThreadBodySkeleton, ThreadSkeleton } from "./thread-skeleton";
 import { useCatchUp } from "./use-catch-up";
 import { useMoney } from "./use-money";
 import { useWork } from "./use-work";
+import { UnsentTexts, useUnsentTexts } from "./unsent-texts";
 import { WorkBar } from "./work-bar";
 import { WorkPanel } from "./work-panel";
 
@@ -425,6 +426,7 @@ function ThreadLoaded({
   const work = useWork({ conversation, money, contactLocale, canText, wide, onShowNote: jumpTo });
   const files = useAttachmentGallery({ conversationId });
   const waiting = useScheduledMessages(conversationId).data ?? [];
+  const unsent = useUnsentTexts(conversationId);
 
   const threadNotices = (
     <AlertBanner
@@ -543,7 +545,12 @@ function ThreadLoaded({
           }
           callSessionId={callSessionId}
           findHit={findHit}
-          waiting={waiting.length > 0 && <ScheduledStrip rows={waiting} clock={conversation.destination_clock} />}
+          waiting={(unsent.length > 0 || waiting.length > 0) && (
+            <>
+              {unsent.length > 0 && <UnsentTexts conversationId={conversationId} texts={unsent} canSend={canText} />}
+              {waiting.length > 0 && <ScheduledStrip rows={waiting} clock={conversation.destination_clock} />}
+            </>
+          )}
           onJumpToLatest={jumpToLatest}
           onSelectPhone={canLinkPhones ? setMessagePhone : undefined}
           allowFailureActions={canText}

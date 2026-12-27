@@ -196,13 +196,16 @@ function messageDetails(message: Message, author: string, t: Translate, elsewher
   return parts.join(", ");
 }
 
+/** They never got it, so it isn't one of ours in the talk. */
+export const FAILED_FILL =
+  "border-2 border-dashed border-destructive/60 bg-app-paper text-app-ink [border-bottom-right-radius:5px]";
+
 const FILL = {
   inbound: "bg-app-bubble-in text-app-ink [border-bottom-left-radius:5px]",
   // The utility carries its own theme-paired text color (#26).
   outbound: "app-bubble-out [border-bottom-right-radius:5px]",
   note: "w-full bg-app-note text-app-note-ink",
-  /** They never got it, so it isn't one of ours in the talk. */
-  failed: "border-2 border-dashed border-destructive/60 bg-app-paper text-app-ink [border-bottom-right-radius:5px]",
+  failed: FAILED_FILL,
 } as const;
 
 /**

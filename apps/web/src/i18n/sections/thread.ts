@@ -117,6 +117,7 @@ export const threadEn = {
   retry: "Retry",
   retrying: "Retrying…",
   sendAgain: "Send again",
+  outboxNotSent: "Not sent",
   finishCurrentDraft: "Finish or clear your current draft first.",
   editFailedDraft: "Edit",
   pinnedOnTop: "Pinned to the top",
@@ -150,6 +151,8 @@ export const threadEn = {
   conversationPaneAria: "Conversation",
   newMessageAnnouncement: "New message from {name}: {body}",
   attachmentWord: "attachment",
+  oneAttachment: "1 attachment",
+  manyAttachments: "{count} attachments",
   aTeammate: "A teammate",
 
   // --- The pinned strip (pinned-banner.tsx) ---------------------------------
@@ -921,6 +924,7 @@ export const threadFr: Translated<typeof threadEn> = {
   retry: "Réessayer",
   retrying: "Nouvel essai…",
   sendAgain: "Renvoyer",
+  outboxNotSent: "Non envoyé",
   finishCurrentDraft: "Terminez ou effacez d’abord votre brouillon.",
   editFailedDraft: "Modifier",
   pinnedOnTop: "Épinglé en haut",
@@ -952,6 +956,8 @@ export const threadFr: Translated<typeof threadEn> = {
   conversationPaneAria: "Conversation",
   newMessageAnnouncement: "Nouveau message de {name} : {body}",
   attachmentWord: "pièce jointe",
+  oneAttachment: "1 pièce jointe",
+  manyAttachments: "{count} pièces jointes",
   aTeammate: "Un membre de l'équipe",
 
   // --- The pinned strip -----------------------------------------------------
