@@ -431,7 +431,7 @@ struct QuoteFormView: View {
 
 /// Everything a quote's line can ask for.
 enum QuoteStep {
-    case book(String), send, sendAgain(messageId: String), remind, askForPayment, revise, edit, withdraw, decline, undo, delete
+    case book(String), send, sendAgain(messageId: String), remind, askForPayment, revise, edit, saidYes, withdraw, decline, undo, delete
 }
 
 /// One quote and what to do next with it, from the day it goes out to the day it is paid (D223).
@@ -484,8 +484,9 @@ func quoteLine(
     var rest: [LineAction] = []
     if allowed("revise"), isOpen { rest.append(action("revise", t("quotes.change"), .revise)) }
     if allowed("edit") { rest.append(action("edit", t("quotes.change"), .edit)) }
-    if allowed("withdraw") { rest.append(action("withdraw", t("quotes.withdraw"), .withdraw)) }
+    if allowed("accept") { rest.append(action("accept", t("quotes.markAccepted"), .saidYes)) }
     if allowed("decline") { rest.append(action("decline", t("quotes.markDeclined"), .decline)) }
+    if allowed("withdraw") { rest.append(action("withdraw", t("quotes.withdraw"), .withdraw)) }
     if canUndo { rest.append(action("undo", t("quotes.undoAcceptance"), .undo)) }
     if allowed("delete") { rest.append(action("delete", t("quotes.deleteDraft"), .delete, isDestructive: true)) }
 

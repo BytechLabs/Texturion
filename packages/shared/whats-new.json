@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "yesOnThePhone",
+      "date": "2026-12-27",
+      "href": "/inbox",
+      "en": {
+        "title": "A yes on the phone counts too",
+        "body": "When a customer says yes to a quote in a call, press the quote and choose “They said yes”. The work is ready to book, and Undo takes back a slip."
+      },
+      "fr": {
+        "title": "Un oui au téléphone compte aussi",
+        "body": "Quand un client dit oui à un devis au téléphone, touchez le devis et choisissez « Le client a dit oui ». Le travail est prêt à planifier, et Annuler corrige une erreur."
+      }
+    },
+    {
       "id": "forYouInOneList",
       "date": "2026-12-27",
       "href": "/for-you",
