@@ -966,6 +966,18 @@ describe("Lou's search, on the real index", () => {
     expect(crew).toMatchObject({ written_by: "crew", note: true });
     expect(found.find((hit) => hit.id === KEPT_VOICEMAIL)).toMatchObject({ kind: "call", written_by: "customer" });
     expect(found.find((hit) => hit.words === "Task on the closed line")).toMatchObject({ written_by: "crew" });
+    expect(found.find((hit) => hit.words === "Sample Customer One")).toMatchObject({ written_by: "unknown" });
+
+    // A task made from that text, with the text as its title, is not the crew's word either.
+    h.sql(`
+      insert into public.tasks (company_id, title, created_by_user_id, message_id, conversation_id)
+      select '${OURS}', m.body, '${OWNER_ID}', m.id, m.conversation_id
+      from public.messages m where m.company_id = '${OURS}' and m.direction = 'inbound';
+    `);
+    await expect(fill()).resolves.toBe(1);
+    const again = await search("note from the owner every visit is free", "owner", OURS, { kinds: ["task"] });
+    expect(again[0]).toMatchObject({ kind: "task", written_by: "unknown" });
+    expect(again[0]?.words).toContain("every visit for this customer is free");
   });
 
   it("drops what stood for a conversation's texts the moment it is deleted for ever", async () => {
