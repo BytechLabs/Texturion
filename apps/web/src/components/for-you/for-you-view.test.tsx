@@ -268,8 +268,9 @@ afterEach(cleanup);
 
 describe("the list of what needs this member", () => {
   it("says which time a customer picked in place of the number they texted", () => {
+    const at = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
     const offers = ["conv-w", "conv-x"].map((id) => ({
-      id, conversation_id: id, picked: 1, clash: false, times: [{ starts_at: "2027-01-06T13:00:00Z", ends_at: "2027-01-06T15:00:00Z" }],
+      id, conversation_id: id, picked: 1, clash: false, times: [{ starts_at: at(48), ends_at: at(50) }],
     }));
     state.offers = [...offers, { ...offers[0], conversation_id: "conv-y", picked: null }];
     const answer = { body: "2", direction: "inbound", has_attachments: false, attachment_count: 0, attachment_kind: null };

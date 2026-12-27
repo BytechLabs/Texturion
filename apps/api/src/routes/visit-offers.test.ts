@@ -257,12 +257,12 @@ describe("POST /visit-offers", () => {
 describe("what became of an offer", () => {
   const offer = { id: OFFER, task_id: TASK, conversation_id: CONVERSATION, title: "Water heater", customer: "Maria", times: [], assignee_ids: [], expires_at: at(DATES[3], 0), picked: null };
 
-  it("shows it for a task or a conversation, never for everything", async () => {
+  it("shows it for a task, a conversation or everywhere, to whoever can open the conversation", async () => {
     const { request, rest } = harness();
     rest.rpc("api_visit_offers", () => [offer, { ...offer, id: MESSAGE, conversation_id: TASK }]);
     // The second one is in a conversation this person can't open.
     await expect(request("GET", `?task_id=${TASK}`)).resolves.toEqual({ status: 200, json: { offers: [offer] } });
-    expect((await request("GET", "")).status).toBe(422);
+    await expect(request("GET", "")).resolves.toEqual({ status: 200, json: { offers: [offer] } });
   });
 
   it("books what the customer answered, with one press", async () => {

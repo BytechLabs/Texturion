@@ -47,8 +47,8 @@ export const sendOffer = z.object({
   text: z.string().max(1600),
 });
 
-const listQuery = z.object({ task_id: id.optional(), conversation_id: id.optional() })
-  .refine((query) => query.task_id !== undefined || query.conversation_id !== undefined);
+/** Left out: every offer the person may see, which For you asks for. */
+const listQuery = z.object({ task_id: id.optional(), conversation_id: id.optional() });
 
 /** Longer than sending one text takes. */
 const SENDING_MS = 60_000;
@@ -110,7 +110,7 @@ const isOnTeam = (plan: TaskToOffer["plan"], ids: string[]) =>
 
 export const visitOfferRoutes = new Hono<AppEnv>();
 
-/** What is still going on with the times offered for a task or in a conversation. */
+/** What is still going on with the times offered for a task, in a conversation or anywhere. */
 visitOfferRoutes.get("/visit-offers", requireCapability("conversations.read"), async (c) => {
   const query = parseWith(listQuery, c.req.query());
   const db = getDb(getEnv(c.env));
