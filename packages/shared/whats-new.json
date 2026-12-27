@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "weekCarriesOn",
+      "date": "2026-12-27",
+      "href": "/tasks/planner",
+      "en": {
+        "title": "Next week from last week",
+        "body": "Work that ran for several days goes on. Open next week in the Planner and press Book all: those tasks come first, with the same days, hours and people. Untick what is finished, and book the rest in one press."
+      },
+      "fr": {
+        "title": "La semaine prochaine, comme celle d’avant",
+        "body": "Un travail de plusieurs jours continue. Ouvrez la semaine prochaine dans le Planificateur et touchez Tout planifier : mêmes jours, mêmes heures, mêmes personnes. Décochez ce qui est terminé et planifiez le reste."
+      }
+    },
+    {
       "id": "clocksThatStopped",
       "date": "2026-12-27",
       "href": "/tasks",

@@ -2,6 +2,8 @@
 import type { Translated } from "../translated";
 
 export const whatsNewEn = {
+  weekCarriesOnTitle: "Next week from last week",
+  weekCarriesOnBody: "Work that ran for several days goes on. Open next week in the Planner and press Book all: those tasks come first, with the same days, hours and people. Untick what is finished, and book the rest in one press.",
   clocksThatStoppedTitle: "The right hour in Western Canada",
   clocksThatStoppedBody: "British Columbia, Alberta, Manitoba and Yukon no longer change their clocks. An older Android phone could show a visit there an hour early. It shows the right hour now.",
   addADayTitle: "One more day in one press",
@@ -24,11 +26,11 @@ export const whatsNewEn = {
   forYouInOneListBody: "What needs you now is on top: a text that didn’t go, today’s visits, a new customer, a late task, somebody who called. Everything else is one line, such as the money you’re owed. Press a line to open it.",
   inviteWithALinkTitle: "Invite somebody with a link",
   inviteWithALinkBody: "On the Team page, type a name and text them the link, no email needed. Choose their role and which numbers they can use before they join, and change it any time by pressing their name.",
-  whatTheyNeedFirstTitle: "See what a customer needs first",
-  whatTheyNeedFirstBody: "A line under the customer’s name says it: a quote to answer, money owed, a visit today. Press it for their tasks, notes, photos and files. The texts below are only what was said.",
 };
 
 export const whatsNewFr: Translated<typeof whatsNewEn> = {
+  weekCarriesOnTitle: "La semaine prochaine, comme celle d’avant",
+  weekCarriesOnBody: "Un travail de plusieurs jours continue. Ouvrez la semaine prochaine dans le Planificateur et touchez Tout planifier : mêmes jours, mêmes heures, mêmes personnes. Décochez ce qui est terminé et planifiez le reste.",
   clocksThatStoppedTitle: "La bonne heure dans l’Ouest canadien",
   clocksThatStoppedBody: "La Colombie-Britannique, l’Alberta, le Manitoba et le Yukon ne changent plus d’heure. Un ancien téléphone Android pouvait y afficher une visite une heure trop tôt. Il affiche maintenant la bonne heure.",
   addADayTitle: "Un jour de plus en un geste",
@@ -51,6 +53,4 @@ export const whatsNewFr: Translated<typeof whatsNewEn> = {
   forYouInOneListBody: "Ce qui vous attend est en haut : un texto non envoyé, les visites du jour, un nouveau client, une tâche en retard, un appel manqué. Le reste tient en une ligne, comme l’argent qu’on vous doit. Touchez-la pour l’ouvrir.",
   inviteWithALinkTitle: "Invitez quelqu’un avec un lien",
   inviteWithALinkBody: "Dans Équipe, entrez un nom et textez-lui le lien, sans courriel. Choisissez son rôle et les numéros qu’il peut utiliser avant son arrivée, et changez-les quand vous voulez en touchant son nom.",
-  whatTheyNeedFirstTitle: "Voyez d’abord ce qu’il faut au client",
-  whatTheyNeedFirstBody: "Une ligne sous son nom le dit : devis sans réponse, argent dû, visite du jour. Touchez-la pour ses tâches, notes, photos et fichiers. En dessous, il ne reste que ce que vous vous êtes dit.",
 };
