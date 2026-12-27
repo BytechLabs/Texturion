@@ -794,8 +794,8 @@ private let settingsBillingEn: [String: String] = [
 
     "settings.changePlanUpgradeTitle": "Upgrade to Pro?",
     "settings.changePlanUpgradeBody":
-        "The upgrade happens right away. You're charged the prorated difference for "
-        + "the rest of this period, and your allowances go up immediately.",
+        "You have Pro right away. Today you pay the difference for the rest of "
+        + "this billing period.",
     "settings.changePlanUpgradeAction": "Upgrade now",
     "settings.changePlanDowngradeTitle": "Switch to Starter?",
     "settings.changePlanDowngradeBody":
@@ -816,8 +816,7 @@ private let settingsBillingEn: [String: String] = [
         "✗ Starter includes {seats} members; you have {have} active. Deactivate "
         + "{excess} under Settings › Team first.",
     "settings.downgradeTiming":
-        "The change happens at the end of your current period. You keep Pro until "
-        + "then, and nothing is refunded mid-period.",
+        "You keep Pro until this billing period ends. Nothing is refunded.",
 
     "settings.prepaidPaidUpFront": "Paid up front: {amount}",
     "settings.prepaidMonthsUsed": "Months used: {months} of 12",
@@ -925,9 +924,8 @@ private let settingsBillingFr: [String: String] = [
 
     "settings.changePlanUpgradeTitle": "Passer à Pro ?",
     "settings.changePlanUpgradeBody":
-        "La mise à niveau se fait immédiatement. Vous êtes facturé la différence au "
-        + "prorata pour le reste de cette période, et vos allocations augmentent tout "
-        + "de suite.",
+        "Vous avez Pro tout de suite. Aujourd'hui, vous payez la différence pour "
+        + "le reste de cette période de facturation.",
     "settings.changePlanUpgradeAction": "Passer à Pro maintenant",
     "settings.changePlanDowngradeTitle": "Passer à Starter ?",
     "settings.changePlanDowngradeBody":
@@ -949,8 +947,8 @@ private let settingsBillingFr: [String: String] = [
         "✗ Starter comprend {seats} membres ; vous en avez {have} actifs. "
         + "Désactivez-en {excess} sous Paramètres › Équipe d'abord.",
     "settings.downgradeTiming":
-        "Le changement prend effet à la fin de votre période en cours. Vous gardez "
-        + "Pro jusque-là, et rien n'est remboursé en cours de période.",
+        "Vous gardez Pro jusqu'à la fin de cette période de facturation. Rien "
+        + "n'est remboursé.",
 
     "settings.prepaidPaidUpFront": "Payé d'avance : {amount}",
     "settings.prepaidMonthsUsed": "Mois utilisés : {months} sur 12",

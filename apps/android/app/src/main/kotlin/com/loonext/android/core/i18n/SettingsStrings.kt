@@ -1017,8 +1017,8 @@ private val BILLING_EN = mapOf(
 
     "settings.changePlanUpgradeTitle" to "Upgrade to Pro?",
     "settings.changePlanUpgradeBody" to
-        "The upgrade happens right away. You're charged the prorated difference for " +
-        "the rest of this period, and your allowances go up immediately.",
+        "You have Pro right away. Today you pay the difference for the rest of " +
+        "this billing period.",
     "settings.changePlanUpgradeAction" to "Upgrade now",
     "settings.changePlanDowngradeTitle" to "Switch to Starter?",
     "settings.changePlanDowngradeBody" to
@@ -1039,8 +1039,7 @@ private val BILLING_EN = mapOf(
         "✗ Starter includes {seats} members; you have {have} active. Deactivate " +
         "{excess} under Settings › Team first.",
     "settings.downgradeTiming" to
-        "The change happens at the end of your current period. You keep Pro until " +
-        "then, and nothing is refunded mid-period.",
+        "You keep Pro until this billing period ends. Nothing is refunded.",
 
     "settings.prepaidPaidUpFront" to "Paid up front: {amount}",
     "settings.prepaidMonthsUsed" to "Months used: {months} of 12",
@@ -1310,9 +1309,8 @@ private val BILLING_FR = mapOf(
 
     "settings.changePlanUpgradeTitle" to "Passer à Pro ?",
     "settings.changePlanUpgradeBody" to
-        "La mise à niveau se fait immédiatement. Vous êtes facturé la différence au " +
-        "prorata pour le reste de cette période, et vos allocations augmentent tout " +
-        "de suite.",
+        "Vous avez Pro tout de suite. Aujourd'hui, vous payez la différence pour " +
+        "le reste de cette période de facturation.",
     "settings.changePlanUpgradeAction" to "Passer à Pro maintenant",
     "settings.changePlanDowngradeTitle" to "Passer à Starter ?",
     "settings.changePlanDowngradeBody" to
@@ -1335,8 +1333,8 @@ private val BILLING_FR = mapOf(
         "✗ Starter comprend {seats} membres ; vous en avez {have} actifs. " +
         "Désactivez-en {excess} sous Paramètres › Équipe d'abord.",
     "settings.downgradeTiming" to
-        "Le changement prend effet à la fin de votre période en cours. Vous gardez " +
-        "Pro jusque-là, et rien n'est remboursé en cours de période.",
+        "Vous gardez Pro jusqu'à la fin de cette période de facturation. Rien " +
+        "n'est remboursé.",
 
     "settings.prepaidPaidUpFront" to "Payé d'avance : {amount}",
     "settings.prepaidMonthsUsed" to "Mois utilisés : {months} sur 12",
