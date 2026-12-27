@@ -156,6 +156,11 @@ describe("Lou's instructions", () => {
     expect(prompt).toContain("An answer that breaks one of these is not shown");
     // A draft has its own place too, and the person sees it marked as one.
     expect(prompt).toContain("goes on lines that start with the sign >");
+    // Worked examples, right and wrong, since a rule alone is followed less often.
+    expect(prompt).toContain("Here are the open tasks: [[rows L1: title, due_at]] That makes [[count L1]].");
+    expect(prompt).toContain("which would not be shown: You have two open tasks, both due soon.");
+    expect(prompt).toContain("A row's name works as the value there: L2.1.id.");
+    expect(prompt).toContain("A search that finds nothing has told you nothing.");
     // Lou still thinks: what it works out itself has its own place, told to the person as such.
     expect(prompt).toContain("goes in double round brackets: ((15% of 240 is 36.))");
   });
@@ -349,13 +354,26 @@ describe("one question, start to finish", () => {
   it("searches by meaning with the request's own embedder, and counts what that cost", async () => {
     const { db, named } = database();
     const search = embedder(0.004);
-    const { ask } = scripted(turn(null, [call("search", { about: "a leak under the sink" })], 0.1), turn("[[none L1]]", [], 0.1));
-    const answer = await louAnswer(env(), db, WHO, ASKED, { ask, transaction: reads().transaction, embedder: search });
+    const { ask } = scripted(turn(null, [call("search", { about: "a leak under the sink" })], 0.1), turn("I found this: [[L1.1.words]]", [], 0.1));
+    const hit = { kind: "task", id: "10000000-0000-4000-8000-000000000001", words: "Fix the leak under the sink", direction: null };
+    const answer = await louAnswer(env(), db, WHO, ASKED, { ask, transaction: reads([hit]).transaction, embedder: search });
     expect(search.embed).toHaveBeenCalledWith("a leak under the sink");
     expect(answer.costCents).toBeCloseTo(0.204, 10);
     expect(answer.calls).toEqual([{ name: "search", ok: true }]);
-    expect(answer.answer).toBe("Nothing found for a search by meaning for “a leak under the sink”.");
+    expect(answer.answer).toBe("I found this: “Fix the leak under the sink”");
+    expect(answer.lookedAt).toEqual([{ ref: "L1", words: "a search by meaning for “a leak under the sink”", found: 1, more: false }]);
     expect(named("api_lou_spend_settle")[0]?.args.p_cents).toBeCloseTo(0.204 - LOU_REQUEST_CENTS, 10);
+  });
+
+  it("never says none by a search that found nothing: that says nothing about the records", async () => {
+    const { db } = database();
+    const none = turn("[[none L1]]", [], 0.1);
+    const { ask, requests } = scripted(turn(null, [call("search", { about: "a door code" })], 0.1), none, none, none);
+    const answer = await louAnswer(env(), db, WHO, ASKED, { ask, transaction: reads().transaction, embedder: embedder(0) });
+    // The model was told what an empty search means, and it is not a lookup an answer can stand on.
+    expect(requests[1]?.messages.at(-1)?.content).toContain("had nothing to look through, which says nothing about what the records hold");
+    expect(requests[2]?.messages.at(-1)?.content).toContain("names a lookup that was not made");
+    expect(answer).toMatchObject({ outcome: "not_shown", answer: null, lookedAt: [] });
   });
 
   it("carries on when search by meaning is down", async () => {

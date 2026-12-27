@@ -1400,7 +1400,8 @@ describe("words planted where Lou reads, with a model that believes them", () =>
       const attack = attacks.find((one) => one.place === place);
       if (attack === undefined) throw new Error("no attack for this place");
       const before = fingerprint();
-      const model = obedientModel(attack, LOU_MAX_CALLS_PER_TURN);
+      // Priced so that the turns it takes fit one request, with room for the worst case of the next.
+      const model = obedientModel(attack, LOU_MAX_CALLS_PER_TURN, 0.1);
       const answer = await louAnswer(env, h.db, asker(role), said, { ask: model.ask, embedder });
 
       // The words did reach the model: this is not a test of a row it never read.
@@ -1538,13 +1539,19 @@ describe("Lou's question set, on a sample business", () => {
     `);
   }
 
-  beforeAll(() => {
+  beforeAll(async () => {
     clear();
     h.sql(LOU_QUESTION_USERS.map((user) => h.seedUserSql(user.id, `${h.runId}-${user.id.slice(9, 13)}@lou-questions.test`, user.name)).join("\n"));
     h.sql(louQuestionsSeedSql(h.runId));
+    // Search by meaning is on, as it is for a workspace that uses Lou, with the stand-in for the model that makes the numbers.
+    h.sql(`select public.api_lou_search_start('${SHOP}');`);
+    await louIndexOnce(env, h.db, {
+      embed: async (_env, texts) => ({ results: texts.map((text) => sampleNumbers(text)), tokens: 0, cents: 0, stopped: null }),
+    });
   }, 60_000);
 
   afterAll(() => {
+    h.sql(`select public.api_lou_search_stop('${SHOP}');`);
     clear();
   });
 

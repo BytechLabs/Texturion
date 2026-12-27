@@ -124,6 +124,7 @@ const BEFORE_ONE = list("the this that which another");
 /** None, and all: the server's to say, from a lookup. Never typed, whoever typed it first. */
 const ABSOLUTES = list(
   `no none nobody nothing never nowhere neither zero every everyone everybody everything all always only entire entirely
+   empty blank vide vides
    aucun aucune aucuns aucunes rien jamais nul nulle zéro tous toutes chaque chacun chacune toujours seulement uniquement
    personne`,
 );

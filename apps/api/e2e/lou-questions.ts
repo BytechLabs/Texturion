@@ -65,6 +65,7 @@ export function louQuestionsSeedSql(runId: string): string {
     insert into public.phone_numbers (id, company_id, number_e164, status, country, provisioning_key)
     values ('${LINE}', '${SHOP}', '+12125550120', 'active', 'US', '${runId}-lou-questions');
 
+    -- When a row was made is said too, so that no row carries the day the tests ran.
     insert into public.contacts (id, company_id, phone_e164, name, address, business_name)
     values ('${AVERY}', '${SHOP}', '+12125550131', 'Avery Stone', '14 Birch Lane', null),
            ('${JORDAN}', '${SHOP}', '+12125550132', 'Jordan Pike', null, null),
@@ -107,8 +108,8 @@ export function louQuestionsSeedSql(runId: string): string {
       ('${COOLER}', '${SHOP}', 'Repair walk-in cooler', '${SAM}', '${MORGAN}', '${MORGAN_TALK}', '${PRIYA}', 'urgent', '2027-03-10T18:00:00Z', null, null, null),
       ('${FILTERS}', '${SHOP}', 'Order filters', '${SAM}', null, null, '${SAM}', 'low', null, '2027-03-15', null, null),
       ('${HEAT_PUMP}', '${SHOP}', 'Install heat pump', '${SAM}', '${AVERY}', '${AVERY_TALK}', '${ALEX}', 'normal', '2027-03-18T13:00:00Z', null, null, null);
-    insert into public.task_comments (company_id, task_id, author_user_id, body)
-    values ('${SHOP}', '${FURNACE}', '${ALEX}', 'Customer says the noise starts about ten minutes after the heat kicks in.');
+    insert into public.task_comments (company_id, task_id, author_user_id, body, created_at)
+    values ('${SHOP}', '${FURNACE}', '${ALEX}', 'Customer says the noise starts about ten minutes after the heat kicks in.', '2027-03-09T15:10:00Z');
 
     insert into public.calls
       (company_id, call_session_id, phone_number_id, caller_e164, contact_id, conversation_id, outcome, started_at, ended_at, voicemail_seconds, voicemail_transcript)
@@ -119,6 +120,11 @@ export function louQuestionsSeedSql(runId: string): string {
       ('${SHOP}', '${runId}-lou-q-3', '${LINE}', '+12125550131', '${AVERY}', '${AVERY_TALK}', 'answered', '2027-03-09T14:00:00Z', '2027-03-09T14:03:00Z', null, null),
       ('${SHOP}', '${runId}-lou-q-4', '${LINE}', '+12125550177', null, null, 'voicemail', '2027-03-07T16:00:00Z', '2027-03-07T16:01:00Z', 8,
        'Hello, I''m calling about a quote for a new air conditioner. My number is 212-555-0177.');
+
+    update public.calls set created_at = started_at where company_id = '${SHOP}';
+    update public.contacts set created_at = '2027-02-01T15:00:00Z' where company_id = '${SHOP}';
+    update public.conversations set created_at = '2027-02-01T15:00:00Z' where company_id = '${SHOP}';
+    update public.tasks set created_at = '2027-03-05T15:00:00Z' where company_id = '${SHOP}';
 
     insert into public.payment_requests
       (company_id, conversation_id, contact_id, amount_cents, currency, description, status, amount_received_cents, paid_at, paid_by, expires_at, created_at, created_by)

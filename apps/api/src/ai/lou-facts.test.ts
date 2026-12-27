@@ -86,6 +86,18 @@ describe("what the model is handed for a lookup", () => {
     expect(ledger.record("query", { table: "quotes" }, { rows: [], more: false })).toEqual({ lookup: "L2", rows: [], more: false });
   });
 
+  it("does not keep a search that found nothing: it says nothing about the records", () => {
+    const ledger = new LouLedger(TORONTO);
+    const handed = ledger.record("search", { about: "a door code" }, { found: [] }) as { found: unknown[]; note: string };
+    expect(handed.found).toEqual([]);
+    expect(handed.note).toContain("says nothing about what the records hold");
+    expect(handed.note).toContain("Use query with contains");
+    expect(ledger.lookups).toEqual([]);
+    expect(refused("[[none L1]]", ledger)[0]).toContain("names a lookup that was not made");
+    // The next lookup is the first one kept.
+    expect(ledger.record("query", TASKS, { rows: TASK_ROWS })).toMatchObject({ lookup: "L1" });
+  });
+
   it("takes only so many lookups for one answer", () => {
     const ledger = new LouLedger(TORONTO);
     for (let made = 0; made < LOU_FACTS_LOOKUPS; made += 1) ledger.record("query", TASKS, { rows: [] });
@@ -125,6 +137,33 @@ describe("a tool whose results are kept", () => {
     await kept.run({ table: "calls" }, context);
     await kept.run({ table: "calls", count: true, where: VOICEMAILS.where }, context);
     expect(asked).toHaveLength(1);
+  });
+
+  it("puts a value of a row read earlier where a condition names it, so a record can be followed", async () => {
+    const ledger = new LouLedger(TORONTO);
+    const id = "10000000-0000-4000-8000-000000000031";
+    ledger.record("query", { table: "contacts" }, { rows: [{ id, name: "Sample Customer One", email: null }] });
+    const ran: unknown[] = [];
+    const kept = louKept(
+      tool(async (input) => {
+        ran.push(input);
+        return { rows: [{ body: "See you then." }], more: false };
+      }),
+      ledger,
+    );
+    await kept.run({ table: "conversations", where: [{ column: "contact_id", op: "=", value: "L1.1.id" }] }, context);
+    await kept.run({ table: "conversations", where: [{ column: "contact_id", op: "in", value: ["[[L1.1.id]]", "kept as typed"] }] }, context);
+    expect(ran).toEqual([
+      { table: "conversations", where: [{ column: "contact_id", op: "=", value: id }] },
+      { table: "conversations", where: [{ column: "contact_id", op: "in", value: [id, "kept as typed"] }] },
+    ]);
+    // What was looked at is said with the value put in, and never shows the id.
+    expect(ledger.lookedAt()[1]?.words).toBe("conversations where contact is one chosen record");
+    // A row that was read without that column, or holds nothing there, cannot be followed.
+    for (const value of ["L1.1.phone_e164", "L1.1.email", "L1.2.id", "L7.1.id"]) {
+      await expect(kept.run({ table: "conversations", where: [{ column: "contact_id", op: "=", value }] }, context)).rejects.toThrow(LouToolRefusalError);
+    }
+    expect(ran).toHaveLength(2);
   });
 
   it("says nothing of how much there is when that cannot be read", async () => {
@@ -351,6 +390,8 @@ describe("filling an answer in from the lookups", () => {
     expect(refused("[[count L9]]", ledger)[0]).toContain("was not made");
     expect(refused("[[sum L1: title]]", ledger)[0]).toContain("not a number in every row");
     expect(refused("[[anything else]]", ledger)[0]).toContain("not one of the six kinds");
+    expect(refused("[[L1.1.title|Fix the tap]]", ledger)[0]).toContain("Nothing else goes inside them.");
+    expect(refused("See [[L1.1]] and [[L1]].", ledger)[0]).toContain("named a row or a lookup and no column");
     // The date and time are the server's to say, and only when it was given them.
     expect(refused("It is [[now]].", ledger)[0]).toContain("not one of the six kinds");
     const dated = new LouLedger({ ...TORONTO, now: new Date("2026-12-27T19:05:00Z") });
@@ -653,7 +694,7 @@ describe("what was found, with no words of the model's", () => {
         "I could not word this in a way I can stand behind, so here is exactly what I found.",
         "Nothing found for calls where outcome is “voicemail”. There are 2 in all without that condition.",
         "tasks, all of them: 4",
-        "customers, all of them:\n- name: “Sample Customer One”, phone e164: “+12125550101”\n- and more that were not read",
+        "customers, all of them:\n- name: “Sample Customer One”, phone: “+12125550101”\n- and more that were not read",
       ].join("\n\n"),
     );
     // Every piece is the server's own or a record's: none is the model's.

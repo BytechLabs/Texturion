@@ -205,8 +205,11 @@ export function louQuerySql(input: Record<string, unknown>): { query: LouQuery; 
   if (asked.length === 0 || asked.length > LOU_QUERY_COLUMNS) {
     return refuse(`Name one to ${LOU_QUERY_COLUMNS} columns. This table has: ${Object.keys(columns).join(", ")}.`);
   }
+  const named = asked.map((column) => known(columns, tidy(column)));
+  // An amount is never read without its currency, so that none has to be guessed when it is shown.
+  if (named.some((column) => column.endsWith("_cents")) && Object.hasOwn(columns, "currency")) named.push("currency");
   const select = joined(
-    [...new Set(asked.map((column) => known(columns, tidy(column))))].map((column) => louSql`${louName(column)}`),
+    [...new Set(named)].map((column) => louSql`${louName(column)}`),
     louSql`, `,
   );
 

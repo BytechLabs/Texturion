@@ -269,9 +269,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** A column's name the way a person would say it. */
+/** A column's name the way a person would say it: `amount_cents` is the amount, `phone_e164` the phone. */
 function said(column: unknown): string {
-  return String(column).replaceAll("_", " ").trim().slice(0, 60);
+  return String(column)
+    .replace(/_(?:cents|e164)$/, "")
+    .replaceAll("_", " ")
+    .trim()
+    .slice(0, 60);
 }
 
 /** An id means nothing to a person, so it is never shown. */
@@ -457,6 +461,16 @@ export class LouLedger {
     const hits = Array.isArray(given.found) ? given.found : [];
     const rows = (Array.isArray(given.rows) ? given.rows : hits).filter((row) => isRecord(row));
     const more = given.more === true;
+    if (tool === "search" && rows.length === 0) {
+      // A search by meaning returns what is nearest. Finding nothing means there was nothing to search,
+      // which says nothing about the records. It is not kept, so no answer can say "none" by it.
+      return {
+        found: [],
+        note:
+          "This search had nothing to look through, which says nothing about what the records hold. " +
+          "It is not a lookup you can reference. Use query with contains for a word, a name or a number.",
+      };
+    }
     const grouped = input.count_by !== undefined;
     const counted = !grouped && input.count === true && rows.length === 1 && typeof rows[0]?.count === "number" ? rows[0].count : null;
     if (counted !== null) {
@@ -509,6 +523,33 @@ export class LouLedger {
   }
 }
 
+/** A value of a row read earlier, named where a condition's value goes: `L2.1.id`. */
+const ROW_VALUE = /^(?:\[\[)?(L\d{1,2})\.(\d{1,3})\.([a-z][a-z0-9_]{0,59})(?:\]\])?$/;
+
+/**
+ * A lookup's conditions with each row value named in them put in from that row, so that
+ * the model can follow a record to what belongs to it without copying an id out.
+ */
+function pointed(input: Input, ledger: LouLedger): Input {
+  if (!Array.isArray(input.where)) return input;
+  const one = (value: unknown): unknown => {
+    const pointing = typeof value === "string" ? ROW_VALUE.exec(value.trim()) : null;
+    if (pointing === null) return value;
+    const [, ref = "", index = "", column = ""] = pointing;
+    const row = ledger.get(ref)?.rows[Number(index) - 1];
+    const held = row !== undefined && Object.hasOwn(row, column) ? row[column] : null;
+    if (held === null || held === undefined) {
+      throw new LouToolRefusalError(`${ref}.${index} was read without ${column}. Look it up again with that column, then use it here.`);
+    }
+    return held;
+  };
+  const where = input.where.map((condition: unknown) => {
+    if (!isRecord(condition)) return condition;
+    return { ...condition, value: Array.isArray(condition.value) ? condition.value.map((value) => one(value)) : one(condition.value) };
+  });
+  return { ...input, where };
+}
+
 /**
  * Wrap a tool so that what it returns is kept, and the model reads it with references.
  * `countAll` says how many rows there are without the conditions, for a lookup that
@@ -521,7 +562,8 @@ export function louKept<C>(
 ): LouTool<C> {
   return {
     spec: tool.spec,
-    async run(input, context) {
+    async run(asked, context) {
+      const input = pointed(asked, ledger);
       let result: unknown;
       try {
         result = await tool.run(input, context);
@@ -796,7 +838,12 @@ export function louRender(template: string, ledger: LouLedger): LouRendered {
       parts.push(server(louShown(showing.now, showing)));
       return;
     }
-    return problem("A reference in double square brackets was not one of the six kinds.");
+    if (/^L\d{1,2}(?:\.\d{1,3})?$/.test(reference)) {
+      return problem("A reference named a row or a lookup and no column, which shows nothing. Name the column, as in [[L1.1.title]], or list rows with [[rows L1: title]].");
+    }
+    return problem(
+      "A reference in double square brackets was not one of the six kinds: [[L1.1.title]], [[rows L1: title, due_at]], [[count L1]], [[sum L1: amount_cents]], [[none L1]], [[now]]. Nothing else goes inside them.",
+    );
   };
 
   for (const piece of pieces(template)) {

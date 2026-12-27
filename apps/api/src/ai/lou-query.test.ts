@@ -130,6 +130,15 @@ describe("the select Lou's query tool writes", () => {
     expect(refusal({ table: "tasks", columns: ["title"], order: [{ column: "title]" }] })).toMatch(noColumn);
   });
 
+  it("never reads an amount without its currency", () => {
+    expect(louQuerySql({ table: "payment_requests", columns: ["description", "amount_cents"] }).query.text).toBe(
+      'select "description", "amount_cents", "currency" from "payment_requests" limit $1',
+    );
+    // Asked for already, it is read once. And a table with no amounts is read as asked.
+    expect(louQuerySql({ table: "quotes", columns: ["currency", "amount_cents"] }).query.text).toBe('select "currency", "amount_cents" from "quotes" limit $1');
+    expect(louQuerySql({ table: "tasks", columns: ["title"] }).query.text).toBe('select "title" from "tasks" limit $1');
+  });
+
   it("counts, and counts by a column", () => {
     expect(louQuerySql({ table: "tasks", count: true, where: [{ column: "done_at", op: "empty", value: false }] }).query.text).toBe(
       'select count(*)::int as count from "tasks" where "done_at" is not null',

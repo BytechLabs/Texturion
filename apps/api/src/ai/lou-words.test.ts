@@ -83,7 +83,7 @@ describe("Lou's plain words around the facts", () => {
 
   it("may not say that there is none, or that something holds for all", () => {
     const why = "is not yours to say";
-    expect(letThrough(["You have no voicemails.", "None of them paid.", "Nobody called.", "Nothing is late.", "She never replied.", "Everyone has paid.", "All tasks are done.", "Every customer was texted.", "It is always like that.", "Only Ann is waiting.", "That is the entire list."], why)).toEqual([]);
+    expect(letThrough(["You have no voicemails.", "None of them paid.", "Nobody called.", "Nothing is late.", "She never replied.", "Everyone has paid.", "All tasks are done.", "Every customer was texted.", "It is always like that.", "Only Ann is waiting.", "That is the entire list.", "Their notes are empty.", "The address is blank."], why)).toEqual([]);
     expect(letThrough(["Aucun client n'attend.", "Personne n'a appelé.", "Rien n'est en retard.", "Tous ont payé.", "Chaque tâche est faite.", "Il n'a jamais répondu.", "Seulement Ann attend."], why)).toEqual([]);
     // Even when the person typed the word: it is still a claim.
     expect(letThrough(["Nobody called."], why, ["Did nobody call?"])).toEqual([]);
