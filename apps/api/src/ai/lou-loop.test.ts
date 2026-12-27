@@ -315,6 +315,54 @@ describe("the time one request may take", () => {
     }
   });
 
+  it("does not wait for a tool that is still going when the time is up", async () => {
+    vi.useFakeTimers({ now: Date.UTC(2026, 11, 27, 9, 0, 0) });
+    try {
+      const stuck = tool("search", () => new Promise(() => {}));
+      const model = scripted(turn(null, [call("search", {}, "a"), call("search", {}, "b")]), turn("Never reached."));
+      const running = loop(model.ask, [stuck], { maxMs: 300 });
+      await vi.advanceTimersByTimeAsync(300);
+      const result = await running;
+      expect(result).toMatchObject({ outcome: "out_of_time", steps: 1 });
+      expect(stuck.run).toHaveBeenCalledOnce();
+      expect(result.calls).toEqual([{ name: "search", ok: false }]);
+      expect(result.messages.filter((message) => message.role === "tool").map((m) => m.content)).toEqual([
+        JSON.stringify({ error: "That took too long." }),
+        JSON.stringify({ error: "Not run." }),
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not wait for a model that is still going when the time is up, and charges the turn", async () => {
+    vi.useFakeTimers({ now: Date.UTC(2026, 11, 27, 9, 0, 0) });
+    try {
+      const ask = vi.fn(() => new Promise<never>(() => {}));
+      const running = loop(ask, [], { maxMs: 300, worstTurnCents: () => 0.4 });
+      await vi.advanceTimersByTimeAsync(300);
+      const result = await running;
+      expect(result).toMatchObject({ outcome: "out_of_time", steps: 1, answer: null });
+      expect(result.costCents).toBeCloseTo(0.4, 9);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([0, -1, Number.NaN, Number.NEGATIVE_INFINITY])("takes %s for the time to mean none is left", async (maxMs) => {
+    const model = scripted(turn("Never reached."));
+    const result = await loop(model.ask, [], { maxMs });
+    expect(result).toMatchObject({ outcome: "out_of_time", steps: 0, costCents: 0 });
+    expect(model.ask).not.toHaveBeenCalled();
+  });
+
+  it.each([0, -1, 0.5, Number.NaN])("takes %s for the turns to mean none is left", async (maxSteps) => {
+    const model = scripted(turn("Never reached."));
+    const result = await loop(model.ask, [], { maxSteps });
+    expect(result).toMatchObject({ outcome: "out_of_turns", steps: 0, costCents: 0 });
+    expect(model.ask).not.toHaveBeenCalled();
+  });
+
   it("gives a model no longer than what is left", async () => {
     const model = scripted(turn("Four."));
     await loop(model.ask, [], { maxMs: 3000 });
@@ -339,14 +387,42 @@ describe("the time one request may take", () => {
 
 describe("when something goes wrong", () => {
   it("tells the model a tool does not exist and carries on", async () => {
+    const search = tool("search", async () => ({}));
     const model = scripted(turn(null, [call("delete_everything")]), turn("I cannot do that."));
-    const result = await loop(model.ask, []);
-    expect(result).toMatchObject({ outcome: "answered", answer: "I cannot do that." });
-    // The made-up name is not kept, so a model cannot write into the record.
+    const result = await loop(model.ask, [search]);
+    expect(result).toMatchObject({ outcome: "answered", answer: "I cannot do that.", steps: 2 });
+    // The made-up name is not kept, so a model cannot write into the record or the conversation.
     expect(result.calls).toEqual([{ name: "unknown", ok: false }]);
-    expect(result.messages.find((message) => message.role === "tool")?.content).toBe(
-      JSON.stringify({ error: "There is no such tool." }),
-    );
+    expect(JSON.stringify(result.messages)).not.toContain("delete_everything");
+    expect(result.messages.filter((message) => message.role === "tool")).toEqual([]);
+    expect(result.messages.at(-2)).toEqual({
+      role: "system",
+      content: "There is no such tool. The tools are: search.",
+    });
+  });
+
+  it("runs the real calls of a turn and keeps none of the made-up ones", async () => {
+    const search = tool("search", async () => ({ found: 1 }));
+    const long = "x".repeat(5000);
+    const model = scripted(turn(null, [call(long, {}, "a"), call("search", {}, "b")]), turn("Done."));
+    const result = await loop(model.ask, [search]);
+    expect(result.outcome).toBe("answered");
+    expect(search.run).toHaveBeenCalledOnce();
+    expect(result.calls).toEqual([
+      { name: "search", ok: true },
+      { name: "unknown", ok: false },
+    ]);
+    expect(JSON.stringify(result.messages)).not.toContain("xxxx");
+    const said = result.messages.find((message) => message.role === "assistant");
+    expect(said?.role === "assistant" ? said.toolCalls?.map((kept) => kept.id) : []).toEqual(["b"]);
+  });
+
+  it("goes on to a last turn when a model keeps asking for a tool that is not there", async () => {
+    const search = tool("search", async () => ({}));
+    const model = scripted(turn(null, [call("nope")]), turn(null, [call("nope")]), turn("I could not look that up."));
+    const result = await loop(model.ask, [search], { maxSteps: 3 });
+    expect(result).toMatchObject({ outcome: "answered", steps: 3 });
+    expect(model.asked[2]?.tools).toEqual([]);
   });
 
   it("does not run a tool whose input was not JSON", async () => {

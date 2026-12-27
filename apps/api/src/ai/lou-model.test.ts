@@ -12,8 +12,10 @@ import {
   askLou,
   askLouModel,
   chooseLouModels,
+  LOU_CALL_NAME_CHARS,
   LOU_CLOUDFLARE_GEMMA,
   LOU_DEFAULT_MODELS,
+  LOU_FIRST_MODEL_SHARE,
   LOU_TELNYX_GLM,
   LOU_TYPICAL_USAGE,
   louCostCents,
@@ -230,8 +232,20 @@ describe("reading an answer", () => {
       const turn = readLouTurn(LOU_CLOUDFLARE_GEMMA, raw);
       expect(turn.text).toBe("Sam is free.");
       expect(turn.toolCalls).toEqual([{ id: "call_0", name: "search", input: { words: "Sam" } }]);
-      expect(turn.usage).toEqual({ in: 0, cachedIn: 0, out: 0 });
+      // It counted nothing, so what it wrote is worked out from its length.
+      expect(turn.usage).toMatchObject({ in: 0, cachedIn: 0 });
+      expect(turn.usage.out).toBeGreaterThan(louTokensIn("Sam is free."));
+      expect(turn.estimated).toBe(true);
     }
+  });
+
+  it("keeps no more of a tool call's name and id than a name needs", () => {
+    const long = "n".repeat(5000);
+    const turn = readLouTurn(
+      LOU_TELNYX_GLM,
+      chatAnswer({ tool_calls: [{ id: long, type: "function", function: { name: long, arguments: "{}" } }] }),
+    );
+    expect(turn.toolCalls).toEqual([{ id: "n".repeat(LOU_CALL_NAME_CHARS), name: "n".repeat(LOU_CALL_NAME_CHARS), input: {} }]);
   });
 
   it("charges in full what the provider did not count as cached", () => {
@@ -413,6 +427,27 @@ describe("asking Cloudflare", () => {
   });
 });
 
+describe("how many tokens a text is, at most", () => {
+  it.each([
+    ["", 0],
+    ["abcd", 2],
+    ["abc", 2],
+    // A token a byte for what is not plain: an accent is two, an emoji four.
+    ["é", 2],
+    ["😀", 4],
+    ["ab😀", 5],
+    ["你好", 6],
+  ])("%j is %i", (text, tokens) => {
+    expect(louTokensIn(text)).toBe(tokens);
+  });
+
+  it("is never under what rows of ids and times come to", () => {
+    // Measured at about 2.1 characters a token with public tokenizers.
+    const row = '{"id":"10000000-0000-4000-8000-0000000000a1","due_at":"2027-01-04T15:00:00+00:00"}';
+    expect(louTokensIn(row)).toBeGreaterThanOrEqual(Math.ceil(row.length / 2.1));
+  });
+});
+
 describe("the most a turn could cost", () => {
   it("counts the whole request at full price and the most the model may write", () => {
     const sent = JSON.stringify(REQUEST.tools).length;
@@ -456,6 +491,14 @@ describe("an answer that does not say what it cost", () => {
     expect(turn.costCents).toBeGreaterThan(0);
   });
 
+  it("is charged for what it wrote by its length when only what it read was counted", async () => {
+    const words = "Sam is free on Friday afternoon. ".repeat(60);
+    answering(chatAnswer({ content: words }, { prompt_tokens: 120 }));
+    const turn = await askLouModel(envWith({ TELNYX_AI_API_KEY: AI_KEY }), LOU_TELNYX_GLM, REQUEST);
+    expect(turn.usage).toEqual({ in: 120, cachedIn: 0, out: louTokensIn(words) + louTokensIn("[]") });
+    expect(turn.estimated).toBe(true);
+  });
+
   it("is charged as counted when the provider did count", async () => {
     answering(chatAnswer({ content: "Four." }, { prompt_tokens: 120, completion_tokens: 3 }));
     const turn = await askLouModel(envWith({ TELNYX_AI_API_KEY: AI_KEY }), LOU_TELNYX_GLM, REQUEST);
@@ -486,6 +529,33 @@ describe("a turn that gave nothing", () => {
     await expect(
       askLouModel(envWith({ TELNYX_AI_API_KEY: AI_KEY }), LOU_TELNYX_GLM, REQUEST),
     ).rejects.toMatchObject({ reason: "unreadable", spentCents: worst() });
+  });
+
+  it("is charged the most it could cost when the answer is cut off or is not JSON", async () => {
+    for (const body of ['{"choices":[{"message":{"content":"Sam is fr', "<html>Bad gateway</html>", ""]) {
+      vi.stubGlobal("fetch", vi.fn<typeof fetch>(async () => new Response(body, { status: 200 })));
+      await expect(
+        askLouModel(envWith({ TELNYX_AI_API_KEY: AI_KEY }), LOU_TELNYX_GLM, REQUEST),
+      ).rejects.toMatchObject({ reason: "failed", spentCents: worst() });
+    }
+  });
+
+  it("is charged the most it could cost when the line dropped, because nobody knows how far it got", async () => {
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>(async () => {
+      throw new TypeError("Network connection lost.");
+    }));
+    await expect(
+      askLouModel(envWith({ TELNYX_AI_API_KEY: AI_KEY }), LOU_TELNYX_GLM, REQUEST),
+    ).rejects.toMatchObject({ reason: "failed", spentCents: worst(), detail: "the request failed" });
+  });
+
+  it("is charged the most it could cost when Cloudflare's binding throws", async () => {
+    const run = vi.fn(async () => {
+      throw new Error("3040: Capacity temporarily exceeded");
+    });
+    await expect(
+      askLouModel(envWith({ AI: { run } }), LOU_CLOUDFLARE_GEMMA, REQUEST),
+    ).rejects.toMatchObject({ reason: "failed", spentCents: louWorstModelCents(LOU_CLOUDFLARE_GEMMA, REQUEST) });
   });
 
   it("is charged the most it could cost when it ran out of time", async () => {
@@ -536,6 +606,70 @@ describe("the second model", () => {
       louWorstModelCents(LOU_TELNYX_GLM, REQUEST) + louCostCents(LOU_CLOUDFLARE_GEMMA, { in: 100, cachedIn: 0, out: 10 }),
       12,
     );
+  });
+
+  it("shares one turn's time with the first, and gets no more than what is left", async () => {
+    vi.useFakeTimers({ now: Date.UTC(2026, 11, 27, 9, 0, 0) });
+    try {
+      const waits: number[] = [];
+      vi.stubGlobal("fetch", vi.fn<typeof fetch>((_url, init) => new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(init.signal?.reason as Error));
+      })));
+      const run = vi.fn(() => {
+        waits.push(Date.now());
+        return new Promise(() => {});
+      });
+      const started = Date.now();
+      const asked = askLou(envWith({ TELNYX_AI_API_KEY: AI_KEY, AI: { run } }), LOU_DEFAULT_MODELS, REQUEST).catch(
+        (error: unknown) => error,
+      );
+      await vi.advanceTimersByTimeAsync(REQUEST.timeoutMs);
+      await expect(asked).resolves.toMatchObject({ reason: "timed_out", model: LOU_TELNYX_GLM });
+      // The second was asked when the first one's share was over, and the turn ended on time.
+      expect(waits.map((at) => at - started)).toEqual([REQUEST.timeoutMs * LOU_FIRST_MODEL_SHARE]);
+      expect(Date.now() - started).toBe(REQUEST.timeoutMs);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("is not asked when the first used up the turn's time", async () => {
+    vi.useFakeTimers({ now: Date.UTC(2026, 11, 27, 9, 0, 0) });
+    try {
+      vi.stubGlobal("fetch", vi.fn<typeof fetch>(async () => {
+        vi.advanceTimersByTime(REQUEST.timeoutMs);
+        return Response.json({}, { status: 503 });
+      }));
+      const run = vi.fn(async () => chatAnswer({ content: "From Cloudflare." }));
+      await expect(
+        askLou(envWith({ TELNYX_AI_API_KEY: AI_KEY, AI: { run } }), LOU_DEFAULT_MODELS, REQUEST),
+      ).rejects.toMatchObject({ reason: "failed", model: LOU_TELNYX_GLM });
+      expect(run).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("gives the only model the whole of the turn's time", async () => {
+    vi.useFakeTimers({ now: Date.UTC(2026, 11, 27, 9, 0, 0) });
+    try {
+      vi.stubGlobal("fetch", vi.fn<typeof fetch>((_url, init) => new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(init.signal?.reason as Error));
+      })));
+      let ended: unknown = null;
+      const asked = askLou(envWith({ TELNYX_AI_API_KEY: AI_KEY }), { first: LOU_TELNYX_GLM, second: null }, REQUEST).catch(
+        (error: unknown) => {
+          ended = error;
+        },
+      );
+      await vi.advanceTimersByTimeAsync(REQUEST.timeoutMs - 1);
+      expect(ended).toBeNull();
+      await vi.advanceTimersByTimeAsync(1);
+      await asked;
+      expect(ended).toMatchObject({ reason: "timed_out" });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("answers when the first is not set up here", async () => {
