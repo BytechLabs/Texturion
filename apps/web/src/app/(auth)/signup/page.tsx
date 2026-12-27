@@ -33,7 +33,9 @@ import {
 } from "@/lib/analytics/events";
 import { codeAlreadySent } from "@/lib/auth/email-code";
 import { keptEmail } from "@/lib/auth/kept-email";
+import { invitePath, linkToken } from "@/lib/auth/invite-link";
 import { authErrorMessage } from "@/lib/auth/messages";
+import { useLinkInvite } from "@/lib/auth/use-link-invite";
 import { localizedPath } from "@/lib/marketing/translated-pages";
 import { planIntentSearch, stashPlanIntentFromSearch } from "@/lib/marketing/plan-intent";
 import type { PlanIntent } from "@/lib/marketing/plan-intent";
@@ -100,8 +102,11 @@ export default function SignupPage() {
   // it. window.location (in an effect) instead of useSearchParams keeps the
   // page out of a Suspense boundary; the effect runs before any submit can.
   const [planIntent, setPlanIntent] = useState<PlanIntent | null>(null);
+  // Somebody joining a team goes back to the invitation instead of setting up a business.
+  const [invitation, setInvitation] = useState<string | null>(null);
   useEffect(() => {
     setPlanIntent(stashPlanIntentFromSearch(window.location.search));
+    setInvitation(invitePath(new URLSearchParams(window.location.search).get("next")));
   }, []);
   // Where a completed auth should land: onboarding, carrying the intent in
   // the URL so it survives contexts where the stash doesn't exist (the
@@ -111,6 +116,7 @@ export default function SignupPage() {
   const onboardingPath = onboardingParams.size > 0
     ? `/onboarding?${onboardingParams}`
     : "/onboarding";
+  const landing = invitation ?? onboardingPath;
 
   useEffect(() => {
     document.title = `${t("onboarding.tabSignUp")} · Loonext`;
@@ -122,9 +128,15 @@ export default function SignupPage() {
     defaultValues: { name: "", email: keptEmail(), password: "" },
   });
 
+  // The name whoever invited them gave them, unless they are already typing their own.
+  const calledBy = useLinkInvite(linkToken(invitation)).data?.name;
+  useEffect(() => {
+    if (calledBy && !form.getFieldState("name").isDirty) form.setValue("name", calledBy);
+  }, [calledBy, form]);
+
   function openOnboarding(session: Session) {
     trackSignupCompleted(session.user);
-    router.replace(onboardingPath);
+    router.replace(landing);
     router.refresh();
   }
 
@@ -141,7 +153,7 @@ export default function SignupPage() {
         data: { display_name: values.name, locale: t.locale },
         // Carries the plan intent through the confirm-email round trip — the
         // onboarding dispatcher re-stashes it from the URL on landing.
-        emailRedirectTo: `${window.location.origin}${onboardingPath}`,
+        emailRedirectTo: `${window.location.origin}${landing}`,
         captchaToken,
       },
     });
@@ -170,7 +182,7 @@ export default function SignupPage() {
       <EmailCodeStep
         email={sentTo}
         type="signup"
-        linkOpens={onboardingPath}
+        linkOpens={landing}
         onVerified={openOnboarding}
         onChangeEmail={() => setSentTo(null)}
       />
@@ -179,9 +191,14 @@ export default function SignupPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold tracking-tight">
-        {t("onboarding.createYourAccount")}
-      </h1>
+      <div className="space-y-1">
+        <h1 className="text-2xl font-semibold tracking-tight">
+          {t("onboarding.createYourAccount")}
+        </h1>
+        {invitation ? (
+          <p className="text-sm text-muted-foreground">{t("onboarding.signupToJoin")}</p>
+        ) : null}
+      </div>
       {/* SSO stacked above the email form (§1.7). A first-time OAuth user with
           no company goes through the SAME company-first onboarding as a
           password signup (D18). With a plan intent, `next` sends the callback
@@ -191,7 +208,7 @@ export default function SignupPage() {
           CompanyProvider forwards a zero-membership user to /onboarding
           (where the AUP is accepted). */}
       <OAuthButtons
-        next={planIntent ? onboardingPath : undefined}
+        next={invitation ?? (planIntent ? onboardingPath : undefined)}
         onStart={(provider) => trackSignupStarted(provider, planIntent)}
       />
       <Form {...form}>
@@ -263,7 +280,7 @@ export default function SignupPage() {
       <p className="text-center text-sm text-muted-foreground">
         {t("onboarding.alreadyHaveAccount")}{" "}
         <Link
-          href="/login"
+          href={invitation ? `/login?next=${encodeURIComponent(invitation)}` : "/login"}
           className="font-medium text-primary underline-offset-4 hover:underline"
         >
           {t("onboarding.signIn")}

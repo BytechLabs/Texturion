@@ -239,25 +239,28 @@ async function checkNarrowTeamMember(page, web, api) {
 
     await team.setViewportSize({ width: 320, height: 640 });
     await team.goto(new URL("/settings/team", web).href);
-    const role = team.getByRole("combobox", { name: `Role for ${name}` });
-    await role.waitFor();
-    const row = team.locator("#team-members div").filter({ has: role, hasText: name }).last();
+    const row = team.getByRole("button", { name: new RegExp(name) });
+    await row.waitFor();
     const memberName = row.getByText(name, { exact: true });
     const identityFits = await memberName.evaluate((element) =>
       element.clientWidth > 0 && element.scrollWidth <= element.clientWidth,
     );
+    assert.ok(identityFits, "The team row shows the member's name at 320 pixels");
+    // Everything about somebody opens from their row.
+    await row.click();
+    const person = team.getByRole("dialog", { name, exact: true });
     const actions = [
-      ["Role", role],
-      ["Menu", team.getByRole("button", { name: `More actions for ${name}`, exact: true })],
+      ["Role", person.getByRole("combobox", { name: "Role", exact: true })],
+      ["Remove", person.getByRole("button", { name: "Remove from team", exact: true })],
     ];
     for (const [label, action] of actions) {
+      await action.click({ trial: true });
       const fits = await action.evaluate((element) => {
         const bounds = element.getBoundingClientRect();
         return bounds.left >= 0 && bounds.right <= document.documentElement.clientWidth;
       });
-      assert.ok(fits, `${label} fits in the 320-pixel team row`);
+      assert.ok(fits, `${label} fits on a 320-pixel screen`);
     }
-    assert.ok(identityFits, "The team row shows the member's name at 320 pixels");
   } finally {
     await team.unrouteAll({ behavior: "wait" });
     await team.close();
