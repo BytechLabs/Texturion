@@ -29,6 +29,7 @@ import {
   OngoingCalls,
 } from "@/components/calls/ongoing-call-card";
 import { SoftphoneStatus } from "@/components/calls/softphone-status";
+import { TextBackOffer } from "@/components/calls/text-back-offer";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
 import { useT } from '@/i18n/provider';
@@ -228,6 +229,7 @@ export function CallsView() {
               else params.set("outcome", next);
             })}
           />
+          {!reason && <TextBackOffer calls={allCalls.data?.pages.flatMap((page) => page.data) ?? []} />}
         </div>
         {reason && (
           <div className="flex items-center gap-1.5 pb-2">

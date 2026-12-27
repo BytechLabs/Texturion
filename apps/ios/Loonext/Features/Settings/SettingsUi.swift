@@ -399,12 +399,12 @@ struct ActionNeededPill: View {
 
 /// A quiet message-bubble preview: exactly what the customer receives.
 struct PreviewBubble: View {
-    let label: String
+    var label: String?
     let text: String
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            SectionLabel(label)
+            if let label { SectionLabel(label) }
             Text(text)
                 .font(.golos(13))
                 .foregroundStyle(BrandColor.ink)

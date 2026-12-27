@@ -865,6 +865,7 @@ private val BILLING_EN = mapOf(
     "settings.handoverPromptBackup" to "You are the backup owner.",
     "settings.handoverWithdraw" to "Withdraw my request",
     "settingsMore.ownershipDecline" to "Decline",
+    "misc.turnOn" to "Turn on",
     "misc.ownershipDetailAcceptOffer" to
         "You take on billing, the spending cap and your numbers, and the current owner becomes an admin. The offer expires {when}.",
     "misc.ownershipDetailCompleteClaim" to
@@ -1170,6 +1171,7 @@ private val BILLING_FR = mapOf(
     "settings.handoverPromptBackup" to "Vous êtes le propriétaire de relève.",
     "settings.handoverWithdraw" to "Retirer ma demande",
     "settingsMore.ownershipDecline" to "Refuser",
+    "misc.turnOn" to "Activer",
     "misc.ownershipDetailAcceptOffer" to
         "Vous prenez en charge la facturation, le plafond de dépenses et vos numéros, et le propriétaire actuel devient administrateur. L'offre expire {when}.",
     "misc.ownershipDetailCompleteClaim" to

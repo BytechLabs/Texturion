@@ -366,15 +366,17 @@ fun CallsScreen(
         }
     }
 
-    // #196: the missed-call text-back hint at the foot of the log must reflect
-    // the REAL setting, never claim it fires when it is off. Prefer the live
-    // settings-cache value (Settings writes it on every toggle, same process)
-    // and fall back to the hydrated me.company; both are cache reads, no fetch.
-    // Unknown (neither present yet) hides the hint - the honest default.
+    // Settings writes its copy on every change, so it is newer than me.company. Both are cache
+    // reads, and the offer to text missed callers back waits for one of them.
     val settingsCompany by remember(companyId) {
         graph.storeCache.flowOf<CompanyView>(CacheKeys.settingsHome(companyId))
     }.collectAsStateWithLifecycle()
-    val textBackOn = (settingsCompany ?: me.company)?.mctb_enabled == true
+    val company = settingsCompany ?: me.company
+    // From the whole log, so the offer keeps its place while the filter changes.
+    val textBackOffered = remember(company, defaultLog, me.memberships) {
+        val role = me.memberships.firstOrNull { it.company_id == companyId }?.role
+        company?.id == companyId && offersTextBack(company, role, defaultLog?.calls.orEmpty())
+    }
 
     val snackbar = remember { SnackbarHostState() }
     fun editLogs(edit: (List<Call>) -> List<Call>) = editCallLogs(graph.storeCache, companyId, phoneLineId, edit)
@@ -560,9 +562,16 @@ fun CallsScreen(
                                 start = 18.dp,
                                 end = 18.dp,
                                 top = 6.dp,
-                                bottom = 24.dp,
+                                // The last call clears the Dial button.
+                                bottom = 96.dp,
                             ),
                         ) {
+                            // Not beside the reason chip: that is a visit to look at a few calls.
+                            if (company != null && textBackOffered && reason == null) {
+                                item(key = "text-back-offer") {
+                                    TextBackOffer(graph = graph, company = company, say = { say(it) })
+                                }
+                            }
                             groups.forEach { (label, rows) ->
                                 item(key = "hdr-$label") {
                                     SectionHeader(
@@ -653,35 +662,6 @@ fun CallsScreen(
                                                     }
                                                 }
                                             }) { Text(t("contactsTasks.loadMore")) }
-                                        }
-                                    }
-                                }
-                            }
-                            // #196: only shown when the missed-call text-back is
-                            // actually enabled - the hint must never claim an
-                            // automatic reply that a disabled setting will not send.
-                            if (textBackOn) {
-                                item(key = "auto-text-hint") {
-                                    Box(
-                                        Modifier
-                                            .animateItem()
-                                            .fillMaxWidth()
-                                            .padding(top = 14.dp),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Surface(
-                                            shape = CircleShape,
-                                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                        ) {
-                                            Text(
-                                                t("contactsTasks.missedCallAutoText"),
-                                                fontSize = 11.sp,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.padding(
-                                                    horizontal = 14.dp,
-                                                    vertical = 7.dp,
-                                                ),
-                                            )
                                         }
                                     }
                                 }

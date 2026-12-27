@@ -112,7 +112,7 @@ interface ReturnableCall {
  * The carrier marked a stranger's call as likely spam and they left no message, so nobody rings
  * back. Somebody in Contacts, or with a voicemail, still waits: the mark can be wrong.
  */
-function isSpamWithoutWords(call: ReturnableCall): boolean {
+export function isSpamWithoutWords(call: ReturnableCall): boolean {
   return (
     call.outcome === "missed" &&
     !call.contact_name?.trim() &&

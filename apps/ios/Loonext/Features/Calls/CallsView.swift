@@ -40,6 +40,7 @@ struct CallsView: View {
     let graph: AppGraph
     let companyId: String
     let me: Me
+    var reloadMe: @MainActor () async -> Void
     var openConversation: (String) -> Void = { _ in }
     let phoneLineId: String?
 
@@ -60,6 +61,8 @@ struct CallsView: View {
     /// holding each line. Both are derived reads — the log below stays the
     /// single source of the call history.
     @State private var ongoing: [Call] = []
+    /// The newest calls whatever the filter, so the offer to text back stays put when it changes.
+    @State private var newestCalls: [Call] = []
     @State private var members: [Member] = []
     /// The dialer and its "Add contact" create sheet share ONE presentation
     /// (#186 item 5): the dialer swaps to `.addContact` IN PLACE, so the two
@@ -71,6 +74,8 @@ struct CallsView: View {
     @State private var taskRequestId: String?
     @State private var blocked: [BlockedSender] = []
     @State private var blockAsked: Call?
+    /// Texting missed callers back was just turned on here, before `me` says so.
+    @State private var isTextBackOn = false
     /// #691: the toast after a delete, carrying its Undo.
     @State private var notice: ThreadNotice?
     @State private var noticeSeq: Int64 = 0
@@ -85,12 +90,14 @@ struct CallsView: View {
         companyId: String,
         me: Me,
         phoneLineId: String? = nil,
+        reloadMe: @escaping @MainActor () async -> Void = {},
         openConversation: @escaping (String) -> Void = { _ in }
     ) {
         self.graph = graph
         self.companyId = companyId
         self.me = me
         self.phoneLineId = phoneLineId
+        self.reloadMe = reloadMe
         self.openConversation = openConversation
         self.manager = CallsManager.get(graph: graph)
         self.service = CallsService(api: graph.api)
@@ -108,7 +115,7 @@ struct CallsView: View {
         .onChange(of: phoneLineId) { _, _ in
             paginationTask?.cancel()
             nextCursor = nil
-            ongoing = []
+            keepLog([])
             state = .loading
         }
         .onReceive(AppRouter.shared.$callsReason) { requested in
@@ -197,6 +204,18 @@ struct CallsView: View {
                         deleteRecord(call, kind: .call, includeTasks: includeTasks)
                     }
                 )
+            case .textBack(let company):
+                TextBackSheet(
+                    repo: SettingsRepository(api: graph.api, sessionStore: graph.sessionStore),
+                    company: company,
+                    onTurnedOn: {
+                        activeSheet = nil
+                        isTextBackOn = true
+                        showNotice(t("shell.textBackOn"))
+                        Task { await reloadMe() }
+                    },
+                    onDismiss: { activeSheet = nil }
+                )
             }
         }
     }
@@ -213,12 +232,14 @@ struct CallsView: View {
         case dialer(initialNumber: String)
         case addContact(prefill: String)
         case trashCall(Call)
+        case textBack(CompanyView)
 
         var id: String {
             switch self {
             case .dialer(let initialNumber): "dialer:\(initialNumber)"
             case .addContact(let prefill): "add:\(prefill)"
             case .trashCall(let call): "trash:\(call.id)"
+            case .textBack: "textBack"
             }
         }
     }
@@ -485,6 +506,16 @@ struct CallsView: View {
         )
     }
 
+    /// The workspace to offer texting missed callers back to, or nil. Not beside the reason chip:
+    /// that is a visit to look at a few calls.
+    private var textBackCompany: CompanyView? {
+        let role = me.memberships.first { $0.company_id == companyId }?.role
+        guard let company = me.company, !isTextBackOn, reason == nil,
+              offersTextBack(company, role: role, calls: newestCalls)
+        else { return nil }
+        return company
+    }
+
     /// The resolved log itself, split out so the `content` switch stays one
     /// expression per case (this file has already lost the type checker once).
     @ViewBuilder
@@ -502,6 +533,9 @@ struct CallsView: View {
         } else {
             ScrollView {
                 VStack(spacing: 14) {
+                    if let company = textBackCompany {
+                        TextBackOffer(companyId: companyId) { activeSheet = .textBack(company) }
+                    }
                     PaperCard {
                         ForEach(rows) { row in
                             let call = row.call
@@ -558,7 +592,7 @@ struct CallsView: View {
            ), !Task.isCancelled {
             nextCursor = cached.next_cursor
             state = .ready(cached.data)
-            if fullLog { ongoing = ongoingCalls(cached.data) }
+            if fullLog { keepLog(cached.data) }
         }
         guard !Task.isCancelled else { return }
         do {
@@ -573,7 +607,7 @@ struct CallsView: View {
             state = .ready(page.data)
             // On the default pill the page just fetched IS the ongoing source,
             // so the pinned card costs no second request.
-            if fullLog { ongoing = ongoingCalls(page.data) }
+            if fullLog { keepLog(page.data) }
         } catch is CancellationError {
             return
         } catch {
@@ -581,7 +615,7 @@ struct CallsView: View {
                 // Keep the stale list on a quiet refetch failure.
             } else {
                 nextCursor = nil
-                ongoing = []
+                keepLog([])
                 state = .failed(error.userMessage)
             }
         }
@@ -592,8 +626,14 @@ struct CallsView: View {
         if !fullLog,
            let page = try? await service.calls(companyId: companyId, phoneLineId: phoneLineId),
            !Task.isCancelled {
-            ongoing = ongoingCalls(page.data)
+            keepLog(page.data)
         }
+    }
+
+    /// What the whole log says beside the list: who is on a call, and whether anybody was missed.
+    private func keepLog(_ calls: [Call]) {
+        ongoing = ongoingCalls(calls)
+        newestCalls = calls
     }
 
     private func loadMore() {
@@ -1432,10 +1472,10 @@ private func previewCall(
 /// The call log as a screen reader meets it: somebody who rang three times, a new
 /// voicemail, an answered call, an outbound one nobody answered, a heard voicemail
 /// and a screened-as-spam row. Shared by the preview and the #238
-/// accessibility audit.
+/// accessibility audit. `showsTextBackOffer` puts the offer to text missed callers back on top.
 @MainActor
 @ViewBuilder
-func callLogFixture() -> some View {
+func callLogFixture(showsTextBackOffer: Bool = false) -> some View {
     let service = CallsService(api: AppGraph().api)
     // Rows in the real list always carry their record menu (#712), which is what
     // takes the time's long-press, so the audit sees the row as people do.
@@ -1453,7 +1493,7 @@ func callLogFixture() -> some View {
         CallsFilterTabs(selected: .all, onSelect: { _ in })
             .padding(.horizontal, 18)
             .padding(.vertical, 10)
-        callLogFixtureRows(service: service, menu: menu)
+        callLogFixtureRows(service: service, menu: menu, showsTextBackOffer: showsTextBackOffer)
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background(BrandColor.canvas)
@@ -1464,7 +1504,9 @@ func callLogFixture() -> some View {
 }
 
 @MainActor
-private func callLogFixtureRows(service: CallsService, menu: [RecordAction]) -> some View {
+private func callLogFixtureRows(
+    service: CallsService, menu: [RecordAction], showsTextBackOffer: Bool
+) -> some View {
     // Built like the real list: each row gets its visible actions and its
     // ending, so the audit and its screenshots see what a person sees.
     let newWords = [
@@ -1559,18 +1601,21 @@ private func callLogFixtureRows(service: CallsService, menu: [RecordAction]) -> 
     let rows = foldCalls(calls)
     let toReturn = callsToReturn(calls)
     return ScrollView {
-        PaperCard {
-            ForEach(rows) { row in
-                CallRow(
-                    call: row.call,
-                    service: service,
-                    companyId: "company-1",
-                    actions: menu,
-                    waits: toReturn.contains(row.id),
-                    times: row.times
-                )
-                if row.id != rows.last?.id {
-                    RowDivider().padding(.leading, 64)
+        VStack(spacing: 14) {
+            if showsTextBackOffer { TextBackOffer(companyId: "company-1") {} }
+            PaperCard {
+                ForEach(rows) { row in
+                    CallRow(
+                        call: row.call,
+                        service: service,
+                        companyId: "company-1",
+                        actions: menu,
+                        waits: toReturn.contains(row.id),
+                        times: row.times
+                    )
+                    if row.id != rows.last?.id {
+                        RowDivider().padding(.leading, 64)
+                    }
                 }
             }
         }

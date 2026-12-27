@@ -3,6 +3,7 @@ package com.loonext.android.features.calls
 import com.loonext.android.core.model.Call
 import com.loonext.android.ui.common.CallActionsInput
 import com.loonext.android.ui.common.callActions
+import com.loonext.android.ui.common.previewCompany
 import com.loonext.android.core.model.Member
 import com.loonext.android.core.model.MessageLocale
 import com.loonext.android.core.model.PhoneNumberSummary
@@ -838,6 +839,23 @@ class CallsLogicTest {
                 ringing = false,
             ),
         )
+    }
+
+    @Test
+    fun `texting missed callers back is offered to somebody who can turn it on and missed a call`() {
+        val company = previewCompany().copy(country = "CA")
+        val missed = listOf(call(outcome = "missed"))
+        assertTrue(offersTextBack(company, "owner", missed))
+        assertTrue(offersTextBack(company, "admin", missed))
+        assertFalse("a member", offersTextBack(company, "member", missed))
+        assertFalse("nobody missed", offersTextBack(company, "owner", listOf(call(outcome = "answered"))))
+        assertFalse("a call we made", offersTextBack(company, "owner", listOf(call(outcome = "missed", direction = "outbound"))))
+        assertFalse("spam", offersTextBack(company, "owner", listOf(call(outcome = "missed", screening = "spam_likely"))))
+        assertFalse("it is on", offersTextBack(company.copy(mctb_enabled = true), "owner", missed))
+        assertFalse("it was used and turned off", offersTextBack(company.copy(mctb_message = "Hi"), "owner", missed))
+        assertFalse("US texting isn't approved yet", offersTextBack(company.copy(country = "US"), "owner", missed))
+        val landline = company.numbers.map { it.copy(source = "hosted") }
+        assertFalse("only a landline", offersTextBack(company.copy(numbers = landline), "owner", missed))
     }
 
     @Test
