@@ -11996,7 +11996,7 @@ Since D259 a quote or a payment request whose text never arrived says "not deliv
 - iPhones and browsers get new rules by themselves, and the server runs on Cloudflare, which has them. Quiet hours are decided there.
 - Times from before March 2026 can read an hour late on such a phone. Nobody plans by those.
 
-## D282 - "Book all" carries on last week's work (amends D246, D265)
+## D294 - "Book all" carries on last week's work (amends D246, D265)
 
 A crew that spent the week on one job is mostly on it next week too. Planning the next week meant typing that job in again, day by day and person by person. There was no way to copy a week, and a "Copy last week" button was turned down: it would copy the finished jobs too, and it is one more thing on a page that already has "Book all".
 
