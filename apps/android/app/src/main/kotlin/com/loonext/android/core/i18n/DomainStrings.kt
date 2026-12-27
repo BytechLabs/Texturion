@@ -354,6 +354,7 @@ object DomainStrings : AppStrings.Section {
         "domain.onCallBannerWaiting" to "Nobody has picked this up yet",
         "domain.onCallBannerClaim" to "I have this",
         "domain.onCallBannerTaken" to "has this",
+        "domain.onCallSomebodyElse" to "Somebody else",
         "domain.onCallTakenLine" to "{name} has this",
         "domain.onCallBannerYours" to "You have this. The rest of the crew has been told.",
 
@@ -939,6 +940,7 @@ object DomainStrings : AppStrings.Section {
         "domain.onCallBannerWaiting" to "Personne ne s'en est encore occupé",
         "domain.onCallBannerClaim" to "Je m'en occupe",
         "domain.onCallBannerTaken" to "s'en occupe",
+        "domain.onCallSomebodyElse" to "Quelqu'un d'autre",
         "domain.onCallTakenLine" to "{name} s'en occupe",
         "domain.onCallBannerYours" to
             "Vous vous en occupez. Le reste de l'équipe a été prévenu.",

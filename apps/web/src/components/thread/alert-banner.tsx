@@ -70,11 +70,7 @@ export function AlertBanner({
       // with extra steps.
       toast.success(
         result.outcome === "already_acknowledged"
-          // "Somebody else" is the NAME slot of the sentence and has no key on
-          // any client — an extraction gap, not a dropped argument, and the
-          // phones carry the same literal. The sentence around it is the
-          // reader's now.
-          ? alertTakenLine("Somebody else", say)
+          ? alertTakenLine(t("domain.onCallSomebodyElse"), say)
           : say(ALERT_BANNER_COPY.yours),
       );
     } catch (error) {

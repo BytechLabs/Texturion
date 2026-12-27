@@ -301,6 +301,7 @@ enum DomainStrings {
             "domain.onCallBannerWaiting": "Nobody has picked this up yet",
             "domain.onCallBannerClaim": "I have this",
             "domain.onCallBannerTaken": "has this",
+            "domain.onCallSomebodyElse": "Somebody else",
             "domain.onCallTakenLine": "{name} has this",
             "domain.onCallBannerYours": "You have this. The rest of the crew has been told.",
             "domain.quietHoursHeading": "Quiet hours",
@@ -787,6 +788,7 @@ enum DomainStrings {
             "domain.onCallBannerWaiting": "Personne ne s'en est encore occupé",
             "domain.onCallBannerClaim": "Je m'en occupe",
             "domain.onCallBannerTaken": "s'en occupe",
+            "domain.onCallSomebodyElse": "Quelqu'un d'autre",
             "domain.onCallTakenLine": "{name} s'en occupe",
             "domain.onCallBannerYours":
                 "Vous vous en occupez. Le reste de l'équipe a été prévenu.",
