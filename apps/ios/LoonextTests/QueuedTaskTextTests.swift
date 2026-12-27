@@ -34,7 +34,7 @@ final class QueuedTaskTextTests: XCTestCase {
             "t1", #""due_at":"\#(time(21, 9))","overdue":true,"scheduled_at":"\#(time(24, 9))""#
         )
         XCTAssertEqual(timing(booked)?.text.visible, "Booked tomorrow 9 AM")
-        XCTAssertEqual(timing(booked, "fr-CA")?.text.visible, "Planifiée : demain 9 h")
+        XCTAssertEqual(timing(booked, "fr-CA")?.text.visible, "Planifiée : demain 9\u{A0}h")
         XCTAssertEqual(timing(booked)?.late, false)
         XCTAssertEqual(timing(booked)?.booked, true)
     }
