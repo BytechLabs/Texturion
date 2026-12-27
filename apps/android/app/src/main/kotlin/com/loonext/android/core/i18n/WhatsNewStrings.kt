@@ -3,6 +3,8 @@ package com.loonext.android.core.i18n
 
 object WhatsNewStrings : AppStrings.Section {
     override val en = mapOf(
+        "whatsNew.deletedTasksComeBackTitle" to "Bring back a deleted task",
+        "whatsNew.deletedTasksComeBackBody" to "Deleted a task by mistake? Press Undo, or open the Trash within 30 days and restore it. It comes back with its notes, photos and visits, and a customer who was told it’s canceled hears that it’s on again.",
         "whatsNew.onMyWayFromTaskTitle" to "Say you’re on your way from the task",
         "whatsNew.onMyWayFromTaskBody" to "On the day of a visit, open the task and press On my way beside the customer’s name. Pick how many minutes, and they get the text. The task then tells everybody who is on the way, and about when.",
         "whatsNew.doThisAgainTitle" to "Yearly work comes back by itself",
@@ -25,11 +27,11 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.visitSaysWhereBody" to "The Planner shows whose visit it is and the street, so nobody has to open the task to find out. Press the task’s name to see the rest.",
         "whatsNew.plannerOpensAheadTitle" to "The Planner opens where the work is",
         "whatsNew.plannerOpensAheadBody" to "Open it on a Friday evening or a Sunday and you see Monday, not a week that is over. Book all keeps weekends free until you say you work them.",
-        "whatsNew.quotesFollowUpTitle" to "Quotes follow up for you",
-        "whatsNew.quotesFollowUpBody" to "Tick “Remind them after 3 and 7 days” when you write a quote. The reminders stop when the customer answers. If they say yes in a call, press the quote and choose “They said yes”.",
     )
 
     override val frCA = mapOf(
+        "whatsNew.deletedTasksComeBackTitle" to "Récupérez une tâche supprimée",
+        "whatsNew.deletedTasksComeBackBody" to "Tâche supprimée par erreur ? Touchez Annuler, ou restaurez-la depuis la corbeille dans les 30 jours. Elle revient avec ses notes, photos et visites, et le client averti de l’annulation apprend que c’est maintenu.",
         "whatsNew.onMyWayFromTaskTitle" to "Dites « En route » depuis la tâche",
         "whatsNew.onMyWayFromTaskBody" to "Le jour de la visite, ouvrez la tâche et touchez En route à côté du nom du client. Choisissez les minutes et le client reçoit le texto. La tâche dit ensuite à tout le monde qui est en route, et vers quelle heure.",
         "whatsNew.doThisAgainTitle" to "L’entretien annuel revient tout seul",
@@ -52,7 +54,5 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.visitSaysWhereBody" to "Le Planificateur montre pour qui est la visite et la rue, sans avoir à ouvrir la tâche. Appuyez sur le nom de la tâche pour voir le reste.",
         "whatsNew.plannerOpensAheadTitle" to "Le Planificateur s’ouvre là où il y a du travail",
         "whatsNew.plannerOpensAheadBody" to "Ouvrez-le un vendredi soir ou un dimanche : vous voyez lundi, pas une semaine finie. « Tout planifier » garde la fin de semaine libre tant que vous n’y inscrivez pas d’heures.",
-        "whatsNew.quotesFollowUpTitle" to "Les devis font leur propre suivi",
-        "whatsNew.quotesFollowUpBody" to "Cochez « Envoyer un rappel après 3 et 7 jours » en écrivant un devis. Les rappels s’arrêtent quand le client répond. S’il dit oui au téléphone, touchez le devis et choisissez « Le client a dit oui ».",
     )
 }

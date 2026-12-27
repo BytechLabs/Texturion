@@ -27,10 +27,11 @@ export const TRASH_KINDS = [
   "voicemail",
   "contact",
   "file",
+  "task",
 ] as const;
 
 export type TrashKind = (typeof TRASH_KINDS)[number];
-type PurgeableKind = TrashKind | "task" | "task_comment";
+type PurgeableKind = TrashKind | "task_comment";
 
 /** Items per run. A backlog drains over the next days rather than in one request. */
 const MAX_ITEMS_PER_RUN = 200;

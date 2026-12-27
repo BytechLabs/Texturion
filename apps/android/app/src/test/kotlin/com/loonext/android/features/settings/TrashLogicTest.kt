@@ -8,8 +8,10 @@ import com.loonext.android.core.model.TrashFileDetail
 import com.loonext.android.core.model.TrashItem
 import com.loonext.android.core.model.TrashLinkedTask
 import com.loonext.android.core.model.TrashMessageDetail
+import com.loonext.android.core.model.TrashTaskDetail
 import com.loonext.android.core.model.TrashVoicemailDetail
 import java.time.Instant
+import java.time.ZonedDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -93,6 +95,35 @@ class TrashLogicTest {
         assertEquals("Linked to the task \u201CReplace the tap\u201D", trashTaskLabel(task.copy(trashed = false), en))
         assertEquals("Includes task #7", trashTaskLabel(task.copy(title = null), en))
         assertEquals("Linked task #7", trashTaskLabel(task.copy(trashed = false, title = null), en))
+    }
+
+    @Test
+    fun `a deleted task is itself, with its customer and the later ones under it`() {
+        fun task(later: Int, name: String? = "Dana") = item("task") {
+            it.copy(task = TrashTaskDetail(contact_name = name, title = "Replace the tap", later = later))
+        }
+        assertEquals("Task", trashKindLabel(task(0), en))
+        assertEquals("Replace the tap", trashWhoLabel(task(0), en))
+        assertEquals("Dana", trashDetailLabel(task(0), en))
+        assertEquals("", trashDetailLabel(task(0, name = null), en))
+        assertEquals(null, trashLaterLine(task(0), en))
+        assertEquals("Includes the one after it", trashLaterLine(task(1), en))
+        assertEquals("Includes the 3 after it", trashLaterLine(task(3), en))
+        assertEquals("The task \u201CReplace the tap\u201D can't be brought back.", trashPurgeLabel(task(0), en))
+    }
+
+    @Test
+    fun `two deleted tasks of one name are told apart by their time`() {
+        val now = ZonedDateTime.parse("2026-12-22T10:00:00-05:00[America/New_York]")
+        fun line(task: TrashTaskDetail, locale: String = "en") =
+            trashTimeLine(item("task") { it.copy(task = task) }, now, locale)?.replace(Regex("""\s+"""), " ")
+        val booked = TrashTaskDetail(title = "Replace the tap", scheduled_at = "2026-12-26T15:00:00Z")
+        assertEquals("Booked Sat 10 AM", line(booked)?.removeSuffix(" EST"))
+        assertEquals("Was booked Dec 19, 10 AM", line(booked.copy(scheduled_at = "2026-12-19T15:00:00Z"))?.removeSuffix(" EST"))
+        assertEquals("Due tomorrow", line(TrashTaskDetail(due_on = "2026-12-23")))
+        assertEquals("Was due Dec 19", line(TrashTaskDetail(due_on = "2026-12-19")))
+        assertEquals(null, line(TrashTaskDetail(title = "Replace the tap")))
+        assertEquals(null, trashTimeLine(item("call") { it }, now, "en"))
     }
 
     @Test

@@ -208,19 +208,6 @@ class AppStringsTest {
     }
 
     @Test
-    fun `a task row's delete confirmation has no placeholder left to fill`() {
-        for (locale in listOf(MessageLocale.EN, MessageLocale.FR_CA)) {
-            val body = AppStrings.translate(locale, "recordMenu.taskDeleteBody")
-            assertTrue("$locale: the key did not resolve", !body.contains("recordMenu."))
-            assertTrue("$locale: a token is left on screen: $body", !body.contains("{"))
-        }
-        // A row has no notes or files to name, so the menu must not read the detail screen's {what} sentence.
-        val menu = mainSource("features/tasks/TaskRecordMenu.kt").readText()
-        assertTrue("the list menu does not read recordMenu.taskDeleteBody", menu.contains("t(\"recordMenu.taskDeleteBody\")"))
-        assertTrue("the list menu reads the {what} sentence", !menu.contains("\"contactsTasks.deleteTaskBody\""))
-    }
-
-    @Test
     fun `the delete refusal does not promise the creator can delete`() {
         // Since #691 a member is refused even on a task they created; only an admin or the owner deletes.
         val english = AppStrings.translate(MessageLocale.EN, "contactsTasks.deleteForbidden")

@@ -4,12 +4,14 @@ import { roleHasCapability } from "@loonext/shared";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
+import { showBookingCorrection } from "@/components/tasks/task-correction-toast";
 import { undoableToast } from "@/components/ui/optimistic-undo";
 import { useT } from "@/i18n/provider";
 import type { Translate } from "@/i18n/translate";
 import { ApiError } from "@/lib/api/error";
 import { useRestoreFromTrash } from '@/lib/api/trash';
 import type { TrashTarget } from '@/lib/api/trash';
+import type { BookingCorrection } from "@/lib/api/types";
 import { useActiveCompany } from "@/lib/company/provider";
 
 /**
@@ -39,14 +41,18 @@ export function restoreNotice(t: Translate, count: number): string {
  * Undo restores exactly what was deleted. A restore that the server refuses
  * (the conversation went to the Trash in the meantime, for one) says so in the
  * server's own sentence instead of silently leaving the item deleted.
+ *
+ * `correction` is the text telling a customer that their visit is off. It has a notice of
+ * its own, which goes when Undo stops that text.
  */
 export function useDeletedToast() {
   const t = useT();
   const router = useRouter();
   const canOpenTrash = useCanDeleteRecords();
   const { mutateAsync: restore } = useRestoreFromTrash();
-  return (message: string, targets: readonly TrashTarget[]) => {
+  return (message: string, targets: readonly TrashTarget[], correction?: BookingCorrection) => {
     if (targets.length === 0) return;
+    showBookingCorrection(correction);
     undoableToast({
       message,
       undoLabel: t("thread.undo"),
@@ -56,7 +62,9 @@ export function useDeletedToast() {
       }),
       onUndo: async () => {
         try {
-          const { scheduledMissed } = await restore(targets);
+          const { scheduledMissed, corrections } = await restore(targets);
+          if (correction) toast.dismiss(correction.id);
+          for (const sent of corrections) showBookingCorrection(sent);
           toast.success(restoreNotice(t, scheduledMissed));
         } catch (error) {
           toast.error(error instanceof ApiError ? error.message : t("trash.restoreFailed"));

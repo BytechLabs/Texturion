@@ -24,6 +24,8 @@ object TrashStrings : AppStrings.Section {
         "trash.includesJob" to "Includes task #{number}",
         "trash.linkedTask" to "Linked to the task “{title}”",
         "trash.includesTask" to "Includes the task “{title}”",
+        "trash.includesLaterOne" to "Includes the one after it",
+        "trash.includesLaterMany" to "Includes the {count} after it",
         "trash.deleteMessage" to "Delete message",
         "trash.deleteMessageOnly" to "Delete text only",
         "trash.deleteMessageAndJob" to "Delete text and task",
@@ -50,6 +52,7 @@ object TrashStrings : AppStrings.Section {
         "trash.kindContact" to "Contact",
         "trash.kindFile" to "File",
         "trash.kindPhoto" to "Photo",
+        "trash.kindTask" to "Task",
         "trash.contactDeleted" to "Contact moved to Trash",
         "trash.kindVoicemail" to
             "Voicemail",
@@ -106,6 +109,7 @@ object TrashStrings : AppStrings.Section {
         "trash.purgeContact" to "The contact {who} can't be brought back.",
         "trash.purgePhoto" to "This photo can't be brought back.",
         "trash.purgeFile" to "The file “{name}” can't be brought back.",
+        "trash.purgeTask" to "The task “{title}” can't be brought back.",
         "trash.purgeUnnamed" to "This can't be brought back.",
         "trash.deleteForeverConfirm" to
             "Delete forever",
@@ -133,6 +137,8 @@ object TrashStrings : AppStrings.Section {
         "trash.includesJob" to "Inclut la tâche nº {number}",
         "trash.linkedTask" to "Lié à la tâche « {title} »",
         "trash.includesTask" to "Inclut la tâche « {title} »",
+        "trash.includesLaterOne" to "Inclut la suivante",
+        "trash.includesLaterMany" to "Inclut les {count} suivantes",
         "trash.deleteMessage" to "Supprimer le message",
         "trash.deleteMessageOnly" to "Supprimer le texto seulement",
         "trash.deleteMessageAndJob" to "Supprimer le texto et la tâche",
@@ -159,6 +165,7 @@ object TrashStrings : AppStrings.Section {
         "trash.kindContact" to "Contact",
         "trash.kindFile" to "Fichier",
         "trash.kindPhoto" to "Photo",
+        "trash.kindTask" to "Tâche",
         "trash.contactDeleted" to "Client déplacé dans la corbeille",
         "trash.kindVoicemail" to
             "Message vocal",
@@ -215,6 +222,7 @@ object TrashStrings : AppStrings.Section {
         "trash.purgeContact" to "Le client {who} ne pourra pas être récupéré.",
         "trash.purgePhoto" to "Cette photo ne pourra pas être récupérée.",
         "trash.purgeFile" to "Le fichier « {name} » ne pourra pas être récupéré.",
+        "trash.purgeTask" to "La tâche « {title} » ne pourra pas être récupérée.",
         "trash.purgeUnnamed" to "Cet élément ne pourra pas être récupéré.",
         "trash.deleteForeverConfirm" to
             "Supprimer définitivement",

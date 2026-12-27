@@ -651,32 +651,32 @@ internal fun ScopeDialog(
     futureLabel: String,
     onPick: (TaskScope) -> Unit,
     onDismiss: () -> Unit,
-    destructive: Boolean = false,
+    question: String? = null,
 ) {
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = { Text(t("contactsTasks.scopeBody")) },
+        text = question?.let { { Text(it) } },
         confirmButton = {
-            val color = MaterialTheme.colorScheme.run { if (destructive) error else onSurface }
-            Column(horizontalAlignment = Alignment.End) {
-                SecondaryButton(
-                    onClick = { onPick(TaskScope.Future) },
-                    color = color,
-                ) { Text(futureLabel) }
-                SecondaryButton(
-                    onClick = { onPick(TaskScope.This) },
-                    color = color,
-                ) { Text(thisLabel) }
-            }
-        },
-        dismissButton = {
-            SecondaryButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(t("common.cancel"))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val wide = Modifier.fillMaxWidth()
+                Button(onClick = { onPick(TaskScope.This) }, modifier = wide) { Text(thisLabel) }
+                SecondaryButton(onClick = { onPick(TaskScope.Future) }, modifier = wide) { Text(futureLabel) }
+                SecondaryButton(onClick = onDismiss, modifier = wide) { Text(t("common.cancel")) }
             }
         },
     )
 }
+
+/** The only thing asked before a task goes to the Trash, because "delete" can mean two things here. */
+@Composable
+internal fun DeleteScopeDialog(onPick: (TaskScope) -> Unit, onDismiss: () -> Unit) = ScopeDialog(
+    title = t("contactsTasks.deleteScopeTitle"),
+    thisLabel = t("contactsTasks.deleteScopeThis"),
+    futureLabel = t("contactsTasks.deleteScopeFuture"),
+    onPick = onPick,
+    onDismiss = onDismiss,
+)
 
 /** #713: one checklist for adding and removing a label across a selection. */
 @Composable
