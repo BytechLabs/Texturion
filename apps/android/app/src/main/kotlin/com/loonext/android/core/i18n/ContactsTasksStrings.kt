@@ -1406,7 +1406,7 @@ object ContactsTasksStrings : AppStrings.Section {
         // ── Appels : le journal, le clavier, la sonnerie et l'appel ──────
         "contactsTasks.filterAll" to "Tous",
         "contactsTasks.filterMissed" to "Manqués",
-        "contactsTasks.filterVoicemail" to "Messages vocaux",
+        "contactsTasks.filterVoicemail" to "Boîte vocale",
         "contactsTasks.noMissedCalls" to "Aucun appel manqué.",
         "contactsTasks.noVoicemails" to "Aucun message vocal.",
         "contactsTasks.noCallsYetLog" to
