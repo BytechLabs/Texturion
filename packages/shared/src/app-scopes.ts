@@ -7,30 +7,52 @@ import rows from "../data/app-scopes.json" with { type: "json" };
  *
  * `data/app-scopes.json` lists every permission and which kind of app may
  * hold it. The Allow page, the tick boxes on "Create an app" and the page for
- * developers are drawn from those rows, so a new permission is a new row.
+ * developers are drawn from those rows.
  *
- * What a row can never say is in this file. A change here is a code change
- * with its own review.
+ * What a row can never say is in this file. What a permission is, a read or a
+ * send, comes from its name and never from the row. A change here is a code
+ * change with its own review.
  */
 
+/** The kinds of record a permission may name. Anything else is refused. */
+export const APP_SCOPE_RESOURCES = [
+  "conversations",
+  "messages",
+  "contacts",
+  "tasks",
+  "calls",
+  "planner",
+  "quotes",
+  "drafts",
+  "webhooks",
+] as const;
+
 /**
- * Parts of the product no app reaches, whatever it was allowed. There is no
- * permission for any of them, and a row that names one is refused.
+ * Names no permission may carry. The list above already keeps them out, so
+ * this is a second line: adding one of them there fails the build too. What
+ * finally keeps an app out of these parts is the check on each route.
  */
 export const APP_NEVER = [
   "billing",
   "payments",
+  "payment_requests",
   "money",
+  "invoices",
   "team",
   "members",
+  "users",
   "numbers",
+  "phone_numbers",
   "ownership",
   "sign_in",
   "sessions",
   "keys",
+  "api_keys",
   "tokens",
   "secrets",
   "erasure",
+  "delete",
+  "export",
   "trash",
   "settings",
   "workspace",
@@ -42,49 +64,53 @@ export const APP_NEVER = [
 /** An app for one person changes nothing except through this one permission. */
 export const PERSON_APP_DRAFT_SCOPE = "drafts:write";
 
+/** read sees, write changes records, send texts a customer, draft waits for a person's press, manage subscribes webhooks. */
+export type AppScopeKind = "read" | "write" | "send" | "draft" | "manage";
+
+/**
+ * What a permission is, from its name alone. Null means it is not a
+ * permission: an unknown record or verb, or a pair that does not go together.
+ */
+export function appScopeKind(scope: unknown): AppScopeKind | null {
+  if (typeof scope !== "string") return null;
+  const parts = scope.split(":");
+  if (parts.length !== 2) return null;
+  const [resource, verb] = parts;
+  if (!(APP_SCOPE_RESOURCES as readonly string[]).includes(resource)) return null;
+  if ((APP_NEVER as readonly string[]).includes(resource) || (APP_NEVER as readonly string[]).includes(verb)) {
+    return null;
+  }
+  if (resource === "drafts") return verb === "write" ? "draft" : null;
+  if (resource === "webhooks") return verb === "manage" ? "manage" : null;
+  if (verb === "read") return "read";
+  if (verb === "write") return resource === "messages" ? null : "write";
+  if (verb === "send" || verb === "send_new") return resource === "messages" ? "send" : null;
+  return null;
+}
+
 const scopeSchema = z.strictObject({
-  scope: z.string().regex(/^[a-z][a-z_]*:[a-z][a-z_]*$/),
-  /** read sees, write changes records, send texts a customer, draft waits for a person's press, manage subscribes webhooks. */
-  kind: z.enum(["read", "write", "send", "draft", "manage"]),
+  scope: z.string(),
   /** An app for one person, such as an AI app, may hold it. */
   person_app: z.boolean(),
   /** A bot for the company may hold it. */
   company_app: z.boolean(),
-  /** Granting it asks the owner for proof at that moment. */
-  asks_proof: z.boolean(),
-  /** Only an app in the list we register may hold it, never a company's own. */
-  registered_apps_only: z.boolean(),
 });
 
 export type AppScopeRow = z.infer<typeof scopeSchema>;
 
 /** The floor for one row, apart from the list it stands in. */
 function scopeRowProblems(row: AppScopeRow): string[] {
+  const kind = appScopeKind(row.scope);
+  if (kind === null) return [`${row.scope} is not something an app can be allowed`];
   const problems: string[] = [];
-  const [resource, verb] = row.scope.split(":");
-  if ((APP_NEVER as readonly string[]).includes(resource) || (APP_NEVER as readonly string[]).includes(verb)) {
-    problems.push(`${row.scope} names something no app reaches`);
-  }
-  if ((row.kind === "read") !== (verb === "read")) {
-    problems.push(`${row.scope} must be a read if and only if it says read`);
-  }
-  if (row.kind === "draft" && row.scope !== PERSON_APP_DRAFT_SCOPE) {
-    problems.push(`${row.scope} cannot be a draft, there is one draft permission`);
-  }
-  if (row.person_app && row.kind !== "read" && row.scope !== PERSON_APP_DRAFT_SCOPE) {
+  if (row.person_app && kind !== "read" && kind !== "draft") {
     problems.push(`${row.scope} would let an app for one person change or send something`);
+  }
+  if (kind === "manage" && row.person_app) {
+    problems.push(`${row.scope} is for apps that act for a company`);
   }
   if (!row.person_app && !row.company_app) {
     problems.push(`${row.scope} can be held by nobody`);
-  }
-  if ((row.kind === "manage") !== row.registered_apps_only) {
-    problems.push(`${row.scope} must be for registered apps if and only if it manages`);
-  }
-  if (row.registered_apps_only && !row.company_app) {
-    problems.push(`${row.scope} is for registered apps, which act for a company`);
-  }
-  if (row.asks_proof && row.kind !== "send" && row.kind !== "write") {
-    problems.push(`${row.scope} asks for proof but changes nothing`);
   }
   return problems;
 }
@@ -112,32 +138,47 @@ export function appScopeProblems(list: unknown): string[] {
 }
 
 /** Every permission, in the order of the file. */
-export const APP_SCOPES: readonly AppScopeRow[] = rows as AppScopeRow[];
+export const APP_SCOPES: readonly AppScopeRow[] = rows;
 
 /** Who is asking to hold a permission. */
 export interface AppHolder {
   /** One person's app, or a bot for the company. */
   kind: "person" | "company";
-  /** In the list we register, read from the repository and never from a database row. */
-  registered: boolean;
+  /**
+   * May subscribe webhooks through the API. Read from the list of apps we
+   * register, in the repository, and never from a row in the database.
+   */
+  subscribesWebhooks: boolean;
 }
 
 /**
  * May this kind of app hold this permission at all?
  *
- * The rows are asked first and the floor second, each on its own: a row that
- * breaks the floor is not believed here even if it somehow got past the build.
- * A permission that is not in the list is held by nobody.
+ * The answer is no unless everything says yes: the permission is in the list
+ * exactly once, its row keeps to the floor, the holder is one of the two
+ * kinds, and what the permission is, taken from its name, is something that
+ * kind may hold. A row that breaks the floor is not believed here even if it
+ * somehow got past the build.
  */
 export function appMayHold(holder: AppHolder, scope: string): boolean {
-  const row = APP_SCOPES.find((entry) => entry.scope === scope);
-  if (!row) return false;
-  if (!scopeSchema.safeParse(row).success || scopeRowProblems(row).length > 0) return false;
-  if (row.registered_apps_only && !holder.registered) return false;
-  if (holder.kind === "person") {
-    return row.person_app && (row.kind === "read" || row.scope === PERSON_APP_DRAFT_SCOPE);
+  const kind = appScopeKind(scope);
+  if (kind === null) return false;
+  const listed = APP_SCOPES.filter((entry) => entry?.scope === scope);
+  if (listed.length !== 1) return false;
+  const parsed = scopeSchema.safeParse(listed[0]);
+  if (!parsed.success || scopeRowProblems(parsed.data).length > 0) return false;
+  const row = parsed.data;
+
+  const who: unknown = (holder as { kind?: unknown } | null | undefined)?.kind;
+  if (who === "person") {
+    return row.person_app && (kind === "read" || kind === "draft");
   }
-  return row.company_app;
+  if (who !== "company") return false;
+  if (!row.company_app) return false;
+  if (kind === "manage") {
+    return (holder as { subscribesWebhooks?: unknown }).subscribesWebhooks === true;
+  }
+  return true;
 }
 
 /**
@@ -150,9 +191,10 @@ export function grantableAppScopes(
   requested: readonly string[],
   largest: readonly string[],
 ): string[] {
+  if (!Array.isArray(requested) || !Array.isArray(largest)) return [];
   const kept = new Set<string>();
   for (const scope of requested) {
-    if (largest.includes(scope) && appMayHold(holder, scope)) kept.add(scope);
+    if (typeof scope === "string" && largest.includes(scope) && appMayHold(holder, scope)) kept.add(scope);
   }
   return APP_SCOPES.map((row) => row.scope).filter((scope) => kept.has(scope));
 }

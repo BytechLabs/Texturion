@@ -539,13 +539,15 @@ export {
 export type { AppLimit, AppLimitId, EffectiveAppLimit } from "./app-limits";
 export {
   APP_NEVER,
+  APP_SCOPE_RESOURCES,
   APP_SCOPES,
   appMayHold,
+  appScopeKind,
   appScopeProblems,
   grantableAppScopes,
   PERSON_APP_DRAFT_SCOPE,
 } from "./app-scopes";
-export type { AppHolder, AppScopeRow } from "./app-scopes";
+export type { AppHolder, AppScopeKind, AppScopeRow } from "./app-scopes";
 
 export {
   SUPPORT_EMAIL,

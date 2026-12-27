@@ -36,6 +36,9 @@ const limitSchema = z.strictObject({
     "failures",
     "drafts",
     "records",
+    "days",
+    "restarts",
+    "emails",
   ]),
   per: z.enum([
     "10_seconds",
@@ -43,7 +46,9 @@ const limitSchema = z.strictObject({
     "hour",
     "day",
     "24_hours",
+    "7_days",
     "moment",
+    "draft",
     "lookup",
     "run",
     "event",
@@ -97,11 +102,15 @@ export function appLimitProblems(list: unknown): string[] {
     if (limit.counted_in === "code" && limit.highest !== "fixed") {
       problems.push(`${limit.id} is a bound in code, so no row can change it`);
     }
-    if (limit.counted_in === "edge" && limit.highest !== "fixed") {
-      if (limit.per !== "minute") {
+    if (limit.counted_in === "edge") {
+      if (limit.per !== "minute" && limit.highest !== "fixed") {
         problems.push(`${limit.id} is counted at the edge, where only a limit by the minute has steps`);
-      } else if (!isStep(limit.starts_at) || !isStep(limit.highest)) {
-        problems.push(`${limit.id} is counted at the edge and must start and end on a step`);
+      }
+      const numbers = [limit.starts_at, limit.highest, limit.first_14_days].filter(
+        (value): value is number => typeof value === "number",
+      );
+      if (limit.per === "minute" && !numbers.every(isStep)) {
+        problems.push(`${limit.id} is counted at the edge and every number it has must be a step`);
       }
     }
   }
@@ -113,11 +122,20 @@ export const APP_LIMITS: readonly AppLimit[] = rows as AppLimit[];
 
 export type AppLimitId = string;
 
-/** The limit with this id. An unknown id is a mistake in the caller, never "no limit". */
+/**
+ * The limit with this id, read again against the floor. An unknown id, or an
+ * entry that is not a limit, is a mistake that throws. It is never "no limit".
+ */
 export function appLimit(id: AppLimitId): AppLimit {
   const limit = APP_LIMITS.find((entry) => entry.id === id);
   if (!limit) throw new Error(`no such limit: ${id}`);
-  return limit;
+  return checked(limit);
+}
+
+function checked(limit: unknown): AppLimit {
+  const problems = appLimitProblems([limit]);
+  if (problems.length > 0) throw new Error(`not a limit: ${problems.join("; ")}`);
+  return limitSchema.parse(limit);
 }
 
 export interface EffectiveAppLimit {
@@ -136,14 +154,20 @@ export interface EffectiveAppLimit {
  * A missing row means the starting value. So does a row that cannot be read
  * as a whole number, one for a fixed limit, and one that is not a step where
  * steps are all there is. A row above the highest value gets the highest
- * value. A row may lower a limit as far as zero, which refuses everything.
- * There is no value of `row` for which this returns no limit.
+ * value. A row may lower a limit counted in the database as far as zero,
+ * which refuses everything. At the edge the lowest step is the lowest.
+ *
+ * A company is in its first 14 days unless the caller says `false`: not
+ * knowing gives the lower number. The limit itself is read against the floor
+ * again, and one that is not a limit throws. There is no input for which this
+ * returns no limit.
  */
 export function effectiveAppLimit(
-  limit: AppLimit,
-  row?: unknown,
-  company?: { inFirst14Days: boolean },
+  unchecked: AppLimit,
+  row: unknown,
+  company: { inFirst14Days: boolean },
 ): EffectiveAppLimit {
+  const limit = checked(unchecked);
   let value = limit.starts_at;
   let outcome: EffectiveAppLimit["row"] = "none";
 
@@ -160,13 +184,16 @@ export function effectiveAppLimit(
       value = limit.highest as number;
       outcome = "cut_back";
     } else {
-      value = row;
+      // Zero with a sign is still zero to a counter, so it leaves as plain zero.
+      value = row === 0 ? 0 : row;
       outcome = "used";
     }
   }
 
-  if (company?.inFirst14Days === true && limit.first_14_days !== undefined) {
+  const established = (company as { inFirst14Days?: unknown } | null | undefined)?.inFirst14Days === false;
+  if (!established && limit.first_14_days !== undefined) {
     value = Math.min(value, limit.first_14_days);
   }
+  if (!Number.isSafeInteger(value) || value < 0) throw new Error(`${limit.id} has no usable number`);
   return { value, row: outcome };
 }
