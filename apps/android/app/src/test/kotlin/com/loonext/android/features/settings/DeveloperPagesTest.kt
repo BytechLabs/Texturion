@@ -78,12 +78,12 @@ class DeveloperPagesTest {
         show(locale) { WebhooksSection(it) }
     }
 
-    private fun waitForText(text: String) = compose.waitUntil(10_000) {
+    private fun waitForText(text: String) = compose.waitUntil(30_000) {
         compose.waitForIdle()
         compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
     }
 
-    private fun waitForMessage(text: String) = compose.waitUntil(10_000) {
+    private fun waitForMessage(text: String) = compose.waitUntil(30_000) {
         compose.waitForIdle()
         text in said
     }

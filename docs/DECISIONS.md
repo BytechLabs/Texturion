@@ -11783,6 +11783,13 @@ Texts, calls, notes, statuses, money, quotes, tasks and history were all in one 
 - **A new task is started from the plus beside Tasks**, not from a second place in the menu.
 - **A task's page follows the same rule.** The crew's notes stand on their own, oldest first and before the text it came from and the photos, because a gate code is what somebody at the gate opens it for. From six, the older ones fold. What happened is one closed line at the end, newest first, and it says how each thing stands, not every turn it took. "Done" is the circle beside the name, not a second time in the menu. What is out of the ordinary stands first, right under its name: "Urgent", with the sign it has over a conversation, and "Blocked by" with the task it waits on, until that is done. An urgent task says so in the customer's list too, unless it waits for another: then it names that one, since nobody can start it yet. A visit the customer said yes to says "Confirmed", and somebody who follows a task that isn't theirs, or muted one that is, sees that under its name. Its customer is taken off from the menu, with Undo, never from a cross beside the button that opens their conversation. A file opens when it is pressed, and pressing and holding saves or deletes it.
 - A customer who opted out has no "Report this": there is nothing wrong to report.
+## D261 - the iPhone app runs on iOS 17 and later (amends D44)
+
+- **iOS 17 is the oldest iOS we support, not iOS 26.** D44 asked for iOS 26 so that Apple's glass was there everywhere. Only three places used something from iOS 26, and the price was every phone that can't have it.
+- **Glass stays on iOS 26.** Before it, a floating notice sits on the blurred background our other notices have. Whatever only a newer iOS has goes behind `if #available`, and has an answer for iOS 17.
+- **Nothing is missing on iOS 17.** A feature that needs a newer iOS isn't built until there is a way to do it on 17.
+- The compiler checks this on every pull request. The tests also run on an iPhone with iOS 17 when the app changes on main, and before each release.
+- We move the oldest iOS up when a dependency needs it or almost nobody is left on it, not for looks.
 
 ## D258 - feature, trade and country pages are one short shape (amends COPY-V2, D254)
 
@@ -11792,6 +11799,8 @@ Texts, calls, notes, statuses, money, quotes, tasks and history were all in one 
 - A page says what somebody gets, in the words of their trade. What isn't in the product isn't on the page.
 - Gone from these pages: labels above titles, numbered steps, boxes with a coloured edge, text in typewriter letters, notes inside pictures and the card with both plans.
 - A Canadian sees an area code in the pictures, not whole numbers to pick from, the same as when signing up.
+
+
 ## D263 - an Android update installs itself once somebody leaves the app (amends D71)
 
 - **Nobody is asked to restart.** A new version downloads through Google Play while people work, and is installed ten minutes after they left the app. The camera, a file picker and the payment page leave it too, which is why it waits. It never installs during a call.
@@ -11807,9 +11816,39 @@ Texts, calls, notes, statuses, money, quotes, tasks and history were all in one 
 - **The bill has a hard limit in dollars.** The AWS account is made with the normal sign-up, because only those can have a monthly spend limit. It covers every service in the project, and Amazon enforces it by pausing the project. Budget alerts only warn, up to a day late, so they don't count as a limit. Nothing of ours goes into an AWS account without one.
 - **Resend goes in the end, and not before Amazon has proved itself.** Until then it is the backup: an email goes through Resend when Amazon answers that it won't take it. Sign-in email follows when sign-in moves to our own server, and Resend is removed after that.
 - **A retry never sends an email twice.** Resend has a key for that and Amazon doesn't, so the database holds it for a day, as a hash. An attempt that never reported back may be repeated after a minute: a bill that comes twice is better than one that never comes.
-- **An alert about a text has no backup but the push.** If Amazon is paused, hundreds of them would use up what sign-in codes and bills need. An emergency does have one.
+- **An alert about a text has no backup but the push.** If Amazon is paused, hundreds of them would use up what sign-in codes and bills need. An emergency does have one, the first time in an hour. It emails the crew whatever the day's limits say, for the first 20 in a day. After that its email counts like any other alert.
 - **Alerts stop at 5,000 a day for everybody together**, about $15 a month. The account that sends sign-in codes and bills has a $20 limit, and a flood of texts must not pause it. The push still goes out.
 - A timeout is never sent a second way, because the first may have arrived.
-- **Bounces and spam reports from both land in one list**, and Amazon's own list is off. People can clear their address in the app, and a second list would go on refusing it.
+- **Bounces and spam reports from both land in one list**, and Amazon's own list is off. People can clear their address in the app, and a second list would go on refusing it. A cleared address stops again when it bounces again. Our own support inbox is never on it.
 - Texts stay with Telnyx. Amazon's price for a text is higher.
 - Without the AWS settings everything goes through Resend, as before.
+- **We keep less.** An email's subject is not saved, because it can hold a code or a name. Whether it arrived is kept for two years.
+- **Amazon's key sends from one address only**, the one in `RESEND_FROM`.
+- **Invites by email need an active plan.** A workspace without one can share a link.
+
+## D264 - one contact is a page to read, and lists start with one row (amends D174, D181, D245)
+
+A contact's page was a form: every field open, two rows of tabs, and four places to add something. The task list and the inbox put two or three rows of controls above the first line anybody came to read.
+
+- **The page says what is known.** Name, number, what is unusual (opted out, blocked) and three buttons: the conversation, Call and New. Then only the details that are filled in, as label and value. An address opens the map, an email the mail app, another number offers to text, call or copy.
+- **One "Edit" changes everything**, in one form: names, numbers, addresses, email, notes, the workspace's own fields, tags, their time zone and language. It saves as it goes, as before. A link that asks for the time zone opens the form there.
+- **No tabs.** Tasks come next, open ones first, with when they are due and no task number. Photos and files, calls, conversations and what happened are one line each, and open in place. A line with nothing behind it isn't there. An old link to a tab opens its line. On a wide screen the tasks and the lines stand beside the details.
+- What time it is where they are shows only when it differs from the reader's. Who added and last edited a contact is in what happened, which keeps one line for each detail and never repeats old notes: an old gate code there would be read as the right one.
+- **The task list has one row under its title**: whose tasks, and search and filter. A task nobody has shows nothing where the initials go: its menu and the task itself assign it, and so does pointing at the row on a computer. Under Today and Tomorrow a row says only the time, and under Overdue only the date. Anywhere without that heading a late task says "Was due", so its colour isn't the only sign.
+- **The inbox starts with what it shows**, such as "All", in the place of a title. Saved views are in that same list, under the built-in ones, with "Save these filters" only while filters are on. The button that held them is gone. While one is on, its name says what is filtered and no second row repeats it.
+- **Unread has one sign**, the bold name with a dot by the time.
+- A row stays shaded while its menu is open, so it is clear which one the menu is for.
+
+## D274 - everything runs on Amazon and Cloudflare, and Supabase goes (amends D266)
+
+One vendor held the database, sign-in, files and live updates, with one ceiling of 500 live connections for all businesses together. They now go to four places we choose one by one.
+
+- **The database is Postgres at Amazon**, in us-east-2, reached only through Cloudflare Hyperdrive. Hyperdrive caches nothing, because somebody who lost access must not get an answer from before. A deploy checks that when its token may read Hyperdrive, and says so when it may not. Amazon keeps 14 days, to any minute, so a disaster costs about 5 minutes of data and not up to a day (amends D74).
+- **Files are in Cloudflare R2.** Sending one out costs nothing there, and photos and voicemails are opened far more often than they are stored. Every file still goes out through our own server with a link that ends.
+- **Live updates go through one room for each business**, a Durable Object named by the business's id. It keeps nothing and sleeps between messages. Devices never reach it: our server holds their connection, asks the database what they may hear, and asks again when their access changes. An update is written with the change it is about, so it is sent if and only if the change was saved.
+- **Sign-in is ours**, at the address the apps already use, with the same calls. We looked at Cognito: it can't ask for a passkey after a password, which D125 needs. The server's own database role for sign-in can run the sign-in functions and nothing else.
+- **A new account is confirmed with the code from the email**, never by opening a link, because mail programs open links by themselves.
+- **The apps don't know any of this.** They talk to api.loonext.com, so the next move needs no app update. An installed version from before has to be updated once.
+- **Both Amazon projects have a spend limit** (D266), email and the database apart, so that a flood of email can't pause the database.
+- **One setting switches everybody at once.** While `SUPABASE_URL` is Supabase's address, the server works as before and passes the new addresses on. When it is our own, everything is answered here. Nothing is written in two places, so no two copies can disagree.
+- Supabase's copy is deleted once the new places have proved themselves. Until then the vendor list says that it exists.

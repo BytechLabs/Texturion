@@ -138,32 +138,27 @@ the only reclamation path.
 
 ## 4b. Email authentication posture (#252)
 
-**Verified 2026-08-02 by public DNS lookup** (`nslookup -type=TXT … 8.8.8.8`).
+**Verified 2026-08-02 by public DNS lookup, DMARC added and checked 2026-12-27** (`nslookup -type=TXT … 8.8.8.8`).
 Recorded as a checked fact with a date rather than an assumed one, and
-re-checkable by anyone — it needs no zone access, which matters because neither
-Cloudflare token in this project can read zone settings.
+re-checkable by anyone, because it needs no access to the zone.
 
 | Record | Host | Status |
 |---|---|---|
 | SPF (sending) | `send.loonext.com` | ✅ `v=spf1 include:amazonses.com ~all` — Resend sends through SES, and this subdomain is the envelope sender, so SPF is checked here rather than at the root |
 | SPF (root) | `loonext.com` | ✅ `v=spf1 include:_spf.mx.cloudflare.net ~all` — Cloudflare Email Routing, for inbound. Not a Resend path and correctly does not list SES |
 | DKIM | `resend._domainkey.loonext.com` | ✅ present, 1024-bit RSA. Aligns on `loonext.com`, which is what `RESEND_FROM` (`noreply@loonext.com`) sends as |
-| DMARC | `_dmarc.loonext.com` | ❌ **ABSENT** |
+| DMARC | `_dmarc.loonext.com` | ✅ `v=DMARC1; p=quarantine; rua=mailto:dmarc@loonext.com; fo=1` |
+| CAA | `loonext.com` | ✅ Google Trust Services, Let's Encrypt, SSL.com and Sectigo, plus the ones Cloudflare adds |
 
-**The gap is DMARC, and it is a founder action** — adding a TXT record needs
-zone access this project's tokens do not have. Start at monitor-only, which
-changes nothing about delivery and begins collecting reports:
+**DMARC is at `quarantine`.** Mail that says it is from `loonext.com` passes when
+its DKIM signature is for `loonext.com`, or when its envelope sender is on
+`loonext.com` or a subdomain. Anything else goes to spam. So before a new service
+sends as `@loonext.com`, publish its DKIM records and send one real email: the
+received headers must say `dmarc=pass`. Reports go to `dmarc@loonext.com`.
 
-```
-_dmarc.loonext.com  TXT  "v=DMARC1; p=none; rua=mailto:dmarc@loonext.com"
-```
-
-Why it matters even below Gmail/Yahoo's 5,000/day bulk threshold: without a
-policy, a receiver deciding what to do with mail that fails alignment has
-nothing from us to go on, and we get no aggregate reports — so the first sign
-of a deliverability problem would be a customer saying they never got the
-grace-period warning. SPF and DKIM both pass and align today, so `p=none`
-should show clean reports immediately; tighten to `quarantine` once it does.
+**CAA lists who may issue certificates for the domain.** Before you ask another
+company for one, such as Amazon, add a CAA record for it (`amazon.com`), or the
+request is refused.
 
 Re-check any time with:
 
@@ -185,7 +180,7 @@ different answers. Once a day rather than hourly, because adding a DNS record
 takes days at best and twenty-four identical messages before anybody can act on
 the first is how a mailbox stops being read.
 
-### The second founder action: a critical sending subdomain
+### A founder action: a critical sending subdomain
 
 Separate from DMARC, and also DNS. `RESEND_FROM_CRITICAL` is wired through the
 send path and already classified against the messages that need it — the
@@ -218,6 +213,8 @@ the Worker to pick up a new secret; re-hit `/health` after.
 | `TELNYX_VOICE_CONNECTION_ID` | n/a — an application **id**, not a credential; nothing to leak. Changes only if you recreate the Call-Control app ([04](./04-telnyx.md) §1) | `wrangler secret put TELNYX_VOICE_CONNECTION_ID` (only after recreating the app) |
 | `POSTHOG_API_KEY` | PostHog → Project Settings → roll the project API key | `wrangler secret put POSTHOG_API_KEY` |
 | `RESEND_API_KEY` | Resend → API Keys → new key, revoke old | `wrangler secret put RESEND_API_KEY` |
+| `SES_ACCESS_KEY_ID`, `SES_SECRET_ACCESS_KEY` | AWS, project loonext.email → IAM → Users → `loonext-email-sender` → create a new access key, then deactivate and delete the old one | `wrangler secret put` both |
+| `SES_EVENTS_KEY` | `openssl rand -hex 32` | `wrangler secret put SES_EVENTS_KEY`, then update the stack `loonext-email` with the same value under `EventsKey` |
 | `CLOUDFLARE_API_TOKEN` | Cloudflare → API Tokens | Update the GitHub Actions secret |
 | Supabase **ES256 signing key** | Supabase → Auth → Signing Keys → rotate | JWKS auto-updates (~10 min edge cache); no Worker change |
 
@@ -230,44 +227,18 @@ affected leg (e.g. a Stripe test event after rotating the webhook secret).
 
 ---
 
-## 6. Backups & restore (Supabase)
+## 6. Backups & restore
 
-> **The runbook is `docs/DISASTER-RECOVERY.md`.** What follows is the Supabase
-> half only. Postgres is **not** all our state — R2, Durable Object call state,
-> Stripe and Telnyx do not roll back with it, and restoring the database alone
-> leaves us inconsistent with all four. The runbook covers the reconciliation,
-> the RPO/RTO targets (D74), the migration-after-restore question, and the
-> measured drill. Read it before restoring anything.
+> **The runbook is `docs/DISASTER-RECOVERY.md`.** Postgres is **not** all our state: files,
+> live calls, Stripe and Telnyx don't go back with it. Read it before restoring anything.
 
-- **Automated backups** ship with Supabase **Pro** — daily backups, with
-  **Point-in-Time Recovery (PITR)** available as a paid add-on. **Checked
-  2026-07-29: PITR is OFF**, so the real RPO is **up to 24 hours**, not D74's
-  original 5 minutes. Recorded as a dated fact in `docs/DISASTER-RECOVERY.md` §2.
-- **Check it rather than assume it:** `node scripts/ops/verify-backup-posture.mjs`
-  asks the Management API directly (read-only, needs `SUPABASE_ACCESS_TOKEN` and
-  `SUPABASE_PROJECT_REF`) and prints PITR status, the backup count and the age of
-  the newest snapshot. It **exits non-zero while PITR is off**, so the tighter
-  claim cannot drift back into a document. Run it before answering any question
-  about RPO — including a security questionnaire.
-- **Drill it:** `node scripts/ops/backup-drill.mjs` dumps, restores into a
-  scratch database and verifies every per-table row count, timing each phase.
-  Last run 2026-07-30: 2.0s for the full schema, all counts matched. An
-  untested backup is a belief.
-- **Restore: there is no restore-to-a-timestamp.** PITR is **off** on production
-  (verified; `scripts/ops/verify-backup-posture.mjs`), so the restore points are
-  the daily physical snapshots and the real RPO is up to 24 hours.
-  `docs/DISASTER-RECOVERY.md` is the runbook; this bullet is only the pointer.
-  For a full environment rebuild, migrations are the source of truth — a fresh
-  project + `supabase db push` reproduces the schema exactly (CI proves this on
-  every run via `supabase db reset`, `.github/workflows/checks.yml:49-50` in the
-  SQL-tests job, repeated by the E2E job).
-- **Object storage** (the `mms-media` bucket and the generic `attachments`
-  bucket, §4) is not covered by DB PITR. Treat MMS media as reconstructable from
-  Telnyx where possible; the generic attachments bucket holds note/task files
-  with no upstream source, so for critical retention configure separate object
-  backup if your compliance posture requires it.
-- **Do not** manually edit the schema in the dashboard — always add a migration under
-  `supabase/migrations/` so `db push` and CI stay authoritative.
+- Amazon keeps every change of the last 14 days. A check asks every day whether that is
+  still so (`bash scripts/amazon/check-backups.sh`).
+- A restore makes a second database beside the first. It was tried on production on
+  2026-12-27.
+- Before a move or a risky change, a whole copy goes to the `loonext-backups` bucket.
+- **Don't change the schema by hand.** Always add a migration under `supabase/migrations/`.
+  A new environment gets its schema from those alone, and CI proves that on every run.
 
 ---
 

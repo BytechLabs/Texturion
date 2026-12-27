@@ -245,4 +245,32 @@ begin
   raise notice 'ED-8 PASSED: the last word wins, and no news is null';
 end $$;
 
+-- ===========================================================================
+-- ED-9. A cleared address stops again when it bounces after the clearing, and
+--       not for an older bounce that arrives late. No subject is kept.
+-- ===========================================================================
+do $$
+declare v_cleared timestamptz;
+begin
+  perform public.record_email_event('again@example.com', 'bounced', now() - interval '3 hours', 'Permanent', 're_7', null);
+  update public.email_suppressions set cleared_at = now() - interval '1 hour' where email = 'again@example.com';
+
+  perform public.record_email_event('again@example.com', 'bounced', now() - interval '2 hours', 'Permanent', 're_8', null);
+  select cleared_at into v_cleared from public.email_suppressions where email = 'again@example.com';
+  if v_cleared is null then
+    raise exception 'ED-9 FAILED: a late report of an old bounce undid the clearing';
+  end if;
+
+  perform public.record_email_event('again@example.com', 'bounced', now(), 'Permanent', 're_9', 'New text from Dana');
+  select cleared_at into v_cleared from public.email_suppressions where email = 'again@example.com';
+  if v_cleared is not null then
+    raise exception 'ED-9 FAILED: a new bounce left the address cleared';
+  end if;
+
+  if exists (select 1 from public.email_events where subject is not null) then
+    raise exception 'ED-9 FAILED: a subject was kept';
+  end if;
+  raise notice 'ED-9 PASSED: a new bounce stops a cleared address, and no subject is kept';
+end $$;
+
 rollback;

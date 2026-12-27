@@ -2,14 +2,16 @@
 import type { Translated } from "../translated";
 
 export const whatsNewEn = {
+  olderIphonesTitle: "Loonext runs on iPhones with iOS 17 and later",
+  olderIphonesBody: "The app used to need iOS 26. Now a crew member with an older iPhone, such as an XS or XR, can install it too.",
   whatTheyNeedFirstTitle: "See what a customer needs first",
   whatTheyNeedFirstBody: "A line under the customer’s name says it: a quote to answer, money owed, a visit today. Press it for their tasks, notes, photos and files. The texts below are only what was said.",
   taskChecklistsTitle: "Give a task a checklist",
   taskChecklistsBody: "List what there is to do, and the crew ticks it off on site. A repeating task starts with a fresh list every time. With no signal, your ticks, notes and photos are kept and saved later.",
   anyTextLaterTitle: "Write any text now, send it in the morning",
   anyTextLaterBody: "Send later now works for the first text to a new customer, and for photos and files. The text waits in the conversation, where you can change it, send it now or stop it.",
-  quoteFromTheirPageTitle: "Quote a customer from their page",
-  quoteFromTheirPageBody: "Press New quote there, even if you never texted them. All their photos and files are on the page too, from every conversation and task. Paid in cash or by cheque? Mark it as paid.",
+  quoteFromTheirPageTitle: "Read a customer’s page at a glance",
+  quoteFromTheirPageBody: "What you know is on top with one Edit button, then their tasks, photos, calls and history. Press New to send a quote, even if you never texted them. Paid in cash or by cheque? Mark it as paid.",
   planTheWeekTitle: "Plan the whole week from your phone",
   planTheWeekBody: "Press Book all, and everything waiting gets a day, a time and somebody to go. A repeating task books itself every time. Anyone can put in their days off, and the Planner shows who is off and who is free.",
   tasksOneListTitle: "One simple Tasks list",
@@ -24,19 +26,19 @@ export const whatsNewEn = {
   setupInTheAppBody: "Set up a business in the Android and iPhone apps: its name, a number, the plan and US registration. If the carriers ever need something from you, your phone says so and opens the page to fix it.",
   moreOnThePhoneTitle: "Do more from your phone",
   moreOnThePhoneBody: "Pick several contacts or conversations, then tag or delete them together. Add files to a note you saved, unblock a number in Settings, and fix a paused text right where you write it.",
-  teamJoinAndLeaveTitle: "Joining and leaving your team is easier",
-  teamJoinAndLeaveBody: "People you invite can join from the website or a phone, without the email link. When you remove someone, their conversations, tasks and visits move to you or whoever you pick.",
 };
 
 export const whatsNewFr: Translated<typeof whatsNewEn> = {
+  olderIphonesTitle: "Loonext marche sur les iPhone dès iOS 17",
+  olderIphonesBody: "L’app exigeait iOS 26. Quelqu’un de l’équipe qui a un iPhone plus ancien, comme un XS ou un XR, peut maintenant l’installer aussi.",
   whatTheyNeedFirstTitle: "Voyez d’abord ce qu’il faut au client",
   whatTheyNeedFirstBody: "Une ligne sous son nom le dit : devis sans réponse, argent dû, visite du jour. Touchez-la pour ses tâches, notes, photos et fichiers. En dessous, il ne reste que ce que vous vous êtes dit.",
   taskChecklistsTitle: "Ajoutez une liste de contrôle à une tâche",
   taskChecklistsBody: "Notez ce qu’il y a à faire, et l’équipe le coche sur place. Une tâche répétitive repart chaque fois avec une liste neuve. Sans réseau, vos coches, notes et photos sont enregistrées plus tard.",
   anyTextLaterTitle: "Écrivez maintenant, envoyez demain matin",
   anyTextLaterBody: "L’envoi plus tard fonctionne aussi pour le premier texto à un nouveau client, et pour les photos et fichiers. Le texto attend dans la conversation : modifiez-le, envoyez-le ou arrêtez-le.",
-  quoteFromTheirPageTitle: "Faites un devis depuis la fiche du client",
-  quoteFromTheirPageBody: "Appuyez sur Nouveau devis, même si vous ne lui avez jamais écrit. Ses photos et fichiers y sont tous réunis. Payé comptant ou par chèque? Marquez la demande comme payée.",
+  quoteFromTheirPageTitle: "La fiche d’un client, d’un coup d’œil",
+  quoteFromTheirPageBody: "Ce que vous savez est en haut, puis ses tâches, photos, appels et activités. Appuyez sur Nouveau pour un devis, même sans lui avoir jamais écrit. Payé comptant ou par chèque? Marquez-le comme payé.",
   planTheWeekTitle: "Planifiez toute la semaine sur votre téléphone",
   planTheWeekBody: "Appuyez sur Tout planifier : chaque tâche en attente reçoit un jour, une heure et une personne. Une tâche répétitive se planifie seule. Chacun inscrit ses congés, et on voit qui est libre.",
   tasksOneListTitle: "Une seule liste de tâches",
@@ -51,6 +53,4 @@ export const whatsNewFr: Translated<typeof whatsNewEn> = {
   setupInTheAppBody: "Configurez une entreprise dans les apps Android et iPhone : nom, numéro, forfait et inscription américaine. Si les opérateurs ont besoin de vous, votre téléphone vous le dit et ouvre la bonne page.",
   moreOnThePhoneTitle: "Faites-en plus sur votre téléphone",
   moreOnThePhoneBody: "Choisissez plusieurs clients ou conversations, puis étiquetez-les ou supprimez-les ensemble. Ajoutez des fichiers à une note, débloquez un numéro et réglez un texto bloqué sur place.",
-  teamJoinAndLeaveTitle: "Rejoindre et quitter l’équipe, plus simplement",
-  teamJoinAndLeaveBody: "Une personne invitée rejoint l’équipe sur le site ou un téléphone, sans le lien du courriel. Quand vous retirez quelqu’un, ses conversations, tâches et visites passent à vous ou à la personne choisie.",
 };

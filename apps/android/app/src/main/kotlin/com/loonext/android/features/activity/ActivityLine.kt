@@ -249,6 +249,9 @@ private fun repeatOf(rule: JsonObject) = TaskRepeat(
     paused = rule.flag("paused") == true,
 )
 
+/** Too long to repeat in a line, and what they said before may be wrong now, such as a gate code. */
+private val NAMED_ONLY = setOf("notes", "custom_fields")
+
 private fun editSentence(item: ActivityItem, locale: String?): String {
     val payload = item.payload
     val field = payload.text("field").orEmpty()
@@ -261,6 +264,7 @@ private fun editSentence(item: ActivityItem, locale: String?): String {
         "updated" -> say(locale, "activity.fieldUpdated", "field" to label, "to" to activityValue(field, to, locale))
         "removed" -> say(locale, "activity.fieldRemoved", "field" to label)
         else -> when {
+            field in NAMED_ONLY -> say(locale, "activity.editedBare", "field" to label)
             present(from) && present(to) -> say(
                 locale,
                 "activity.editedFromTo",

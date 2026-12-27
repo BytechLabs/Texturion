@@ -51,12 +51,77 @@ final class AccessibilityAuditUITests: XCTestCase {
 
     func testThreadAndComposer() throws { try audit("thread") }
 
+    func testAFieldTakesWhatIsTyped() {
+        for (surface, label, words) in [
+            ("signUp", "Your name", "Sam Rivera"), ("signUp", "Email", "sam@example.com"),
+            ("login", "Email", "sam@example.com"), ("login", "Password", "shown once"),
+            ("forgot", "Email", "sam@example.com"),
+        ] {
+            let app = launchEvidence(surface, "light")
+            let isSecret = label == "Password"
+            let field = isSecret ? app.secureTextFields[label] : app.textFields[label]
+            XCTAssertTrue(field.waitForExistence(timeout: 20), "\(label) missing on \(surface)")
+            field.tap()
+            if app.keyboards.firstMatch.waitForExistence(timeout: 15) {
+                field.typeText(words)
+                if !isSecret {
+                    // The last letters can still be on their way when typing returns.
+                    let arrived = XCTNSPredicateExpectation(
+                        predicate: NSPredicate(format: "value == %@", words), object: field
+                    )
+                    _ = XCTWaiter.wait(for: [arrived], timeout: 10)
+                    XCTAssertEqual(field.value as? String, words)
+                }
+            } else {
+                XCTFail("\(label) on \(surface) opens no keyboard")
+            }
+            attach(app, "\(surface) \(label) typed", "light")
+            app.terminate()
+        }
+    }
+
+    func testSigningUpGoesFromTheFirstFieldToTheButton() {
+        let app = launchEvidence("signUp", "light")
+        defer { app.terminate() }
+        let name = app.textFields["Your name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 20))
+        name.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 15))
+        // Return goes on to the next field, so nobody has to look for it under the keyboard.
+        name.typeText("Sam Rivera\n")
+        app.textFields["Email"].typeText("sam@example.com\n")
+        app.secureTextFields["Password"].typeText("shown once 26")
+
+        let create = app.buttons["Create account"]
+        XCTAssertTrue(create.waitForExistence(timeout: 10))
+        for _ in 0..<4 where !create.isHittable { app.scrollViews.firstMatch.swipeUp() }
+        attach(app, "signUp filled in", "light")
+        // Not whether it is on: the simulator covers a new password with its own suggestion.
+        XCTAssertTrue(create.isHittable, "The keyboard keeps Create account out of reach")
+    }
+
+    func testAnEmailAndPasswordTurnSignInOn() {
+        let app = launchEvidence("login", "light")
+        defer { app.terminate() }
+        let email = app.textFields["Email"]
+        XCTAssertTrue(email.waitForExistence(timeout: 20))
+        email.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 15))
+        email.typeText("sam@example.com\n")
+        app.secureTextFields["Password"].typeText("shown once 26")
+        let isOn = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "enabled == true"), object: app.buttons["Sign in"]
+        )
+        let result = XCTWaiter.wait(for: [isOn], timeout: 15)
+        attach(app, "login filled in", "light")
+        XCTAssertEqual(result, .completed, "Sign in stays off with an email and a password")
+    }
+
     func testDenseCardsKeepComposerReachable() {
         let app = launchEvidence("threadActionCards", "light")
         defer { app.terminate() }
         let composer = app.buttons["Add to message"]
         XCTAssertTrue(composer.waitForExistence(timeout: 20))
-        XCTAssertTrue(composer.isHittable)
 
         let cards = app.scrollViews.firstMatch
         XCTAssertTrue(cards.waitForExistence(timeout: 20))
@@ -65,7 +130,9 @@ final class AccessibilityAuditUITests: XCTestCase {
             cards.swipeUp()
         }
         XCTAssertTrue(lastText.isHittable)
-        XCTAssertTrue(composer.isHittable)
+        // iOS 17 says this menu can't be pressed (`isHittable`) while it can, so press it.
+        composer.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(app.buttons["Saved reply"].waitForExistence(timeout: 10))
     }
 
     func testTimelineNamesTheSenderOnEachMessage() {
@@ -143,6 +210,7 @@ final class AccessibilityAuditUITests: XCTestCase {
         for theme in ["light", "dark"] {
             evidenceTasks(theme)
             evidencePlanner(theme)
+            evidenceInboxPicker(theme)
             evidenceContactDetail(theme)
             evidenceCalendarSettings(theme)
             evidenceTeam(theme)
@@ -350,7 +418,15 @@ final class AccessibilityAuditUITests: XCTestCase {
         attach(app, "tasks filter", theme)
     }
 
-    /// #740: the contact page on a long history, then its Calls and Tasks lists.
+    /// The picker of what the inbox shows, with the saved views under the queues.
+    private func evidenceInboxPicker(_ theme: String) {
+        let app = launchEvidence("inbox", theme)
+        defer { app.terminate() }
+        press(app, "Inbox", expecting: "Fence quotes")
+        attach(app, "inbox picker", theme)
+    }
+
+    /// The contact page on a long history, one of its lists open, then the form behind Edit.
     private func evidenceContactDetail(_ theme: String) {
         let app = launchEvidence("contactDetail", theme)
         defer { app.terminate() }
@@ -360,16 +436,16 @@ final class AccessibilityAuditUITests: XCTestCase {
         )
         sleep(2)
         attach(app, "contactDetail details", theme)
-        for (tab, name) in [("Activity", ""), ("Calls", "calls"), ("Tasks", "tasks")] {
-            guard app.buttons[tab].firstMatch.waitForExistence(timeout: 10) else { continue }
-            // "Calls" is also the bottom tab; the page's segment is the one nearer the top.
-            let matches = app.buttons.matching(NSPredicate(format: "label == %@", tab))
-                .allElementsBoundByIndex
-            guard let button = matches.min(by: { $0.frame.minY < $1.frame.minY }) else { continue }
-            button.tap()
-            sleep(2)
-            if !name.isEmpty { attach(app, "contactDetail \(name)", theme) }
-        }
+
+        press(app, "Edit", expecting: "Edit contact")
+        attach(app, "contactDetail edit", theme)
+        app.buttons["Done"].firstMatch.tap()
+
+        let calls = app.buttons["Calls"].firstMatch
+        for _ in 0..<6 where !(calls.exists && calls.isHittable) { app.swipeUp() }
+        calls.tap()
+        sleep(1)
+        attach(app, "contactDetail calls", theme)
     }
 
     /// #744: the one Calendar section.
@@ -596,11 +672,14 @@ final class AccessibilityAuditUITests: XCTestCase {
         }
         if surface == "inbox" {
             let controls = canadianFrench
-                ? ["Statut des conversations", "Vues", "Filtres : 2 actifs", "Rechercher"]
-                : ["Conversation status", "Views", "Filters: 2 on", "Search"]
+                ? ["Boîte de réception", "Filtres : 2 actifs", "Rechercher", "Nouveau texto"]
+                : ["Inbox", "Filters: 2 on", "Search", "New message"]
             for control in controls {
                 let button = app.buttons[control].firstMatch
                 XCTAssertTrue(button.waitForExistence(timeout: 10), "\(control) missing on inbox")
+                // iOS 17 says a menu can't be pressed (`isHittable`) while it can. That this
+                // one opens is checked by `evidenceInboxPicker`.
+                if control == controls[0], #unavailable(iOS 18.0) { continue }
                 XCTAssertTrue(button.isHittable, "\(control) not hittable on inbox")
             }
         }
@@ -697,9 +776,12 @@ final class AccessibilityAuditUITests: XCTestCase {
         let frame = issue.element?.frame ?? .zero
         // The words of a row cut off by the bottom edge aren't drawn, and the audit reads what is left.
         if frame.midY > app.frame.maxY { return true }
-        // A row that scrolls under the round button is read through it.
+        // A row that scrolls under the round button is read through it, or through its shadow.
         let mainAction = app.buttons["main-action"]
-        if mainAction.exists, mainAction.frame.intersects(frame) { return true }
+        if mainAction.exists {
+            let shadow = mainAction.frame.insetBy(dx: -14, dy: -14).offsetBy(dx: 0, dy: 8)
+            if mainAction.frame.union(shadow).intersects(frame) { return true }
+        }
         // WCAG exempts a control that is switched off from the contrast minimum,
         // and the audit does not know the label belongs to one.
         let button = app.buttons.matching(NSPredicate(format: "label == %@", label)).firstMatch

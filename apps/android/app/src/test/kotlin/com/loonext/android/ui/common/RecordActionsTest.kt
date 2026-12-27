@@ -277,6 +277,13 @@ class RecordActionsTest {
     }
 
     @Test
+    fun `assigning is offered where there is somebody to assign`() {
+        val row = TaskActionsInput(done = false, hasAccess = true, canDelete = false, canOpen = true, canCopyLink = true, canAssign = true)
+        assertEquals(listOf("open", "copy-link", "done", "due", "assign"), taskActions(row).visibleIds())
+        assertEquals(listOf("open", "copy-link"), taskActions(row.copy(hasAccess = false)).visibleIds())
+    }
+
+    @Test
     fun `a due date can be removed only where there is one`() {
         fun choices(hasDue: Boolean) =
             taskActions(TaskActionsInput(false, true, true, true, true, hasDue = hasDue))
@@ -380,7 +387,7 @@ class RecordActionsTest {
             messageActions(message(direction = MessageDirection.NOTE, status = null), viewer(MemberRole.OWNER), "usr_1") +
             callActions(CallActionsInput(true, true, "+1", true, true, canBlock = true)) +
             callActions(CallActionsInput(true, true, "+1", true, true, canBlock = true, blocked = true)) +
-            taskActions(TaskActionsInput(false, true, true, true, true, hasDue = true, confirmed = false, following = false, canLink = true, canRemoveCustomer = true)) +
+            taskActions(TaskActionsInput(false, true, true, true, true, hasDue = true, canAssign = true, confirmed = false, following = false, canLink = true, canRemoveCustomer = true)) +
             contactActions(ContactActionsInput(true, false, false, false, true, true, canExport = true)) +
             scheduledActions()
         val everything = lists + lists.flatMap { it.inside }

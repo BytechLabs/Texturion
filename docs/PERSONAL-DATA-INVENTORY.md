@@ -179,7 +179,7 @@ gets overlooked.
 
 | Table | Personal element | Retention |
 |---|---|---|
-| `email_events`, `email_suppressions` | **recipient email** | Suppressions outlive by design: they are how we stop mailing somebody who bounced or complained |
+| `email_events`, `email_suppressions` | **recipient email** | Events go after two years, and hold no subject. Suppressions outlive by design: they are how we stop mailing somebody who bounced or complained |
 | `email_ledger` | an email **key**, not the address | Rolling |
 | `email_sends` | a **hash** of an email's key and its address, and the email service's id (D266) | One day, then deleted with the next such email |
 | `public_link_access` | **country only**, deliberately never the IP (#335) | 30 days, swept daily by `job:prune-public-link-access` — `apps/api/src/crons/retention-prunes.ts`. The window was published here while the SQL that enforces it had no caller (#581); the number was always right, the sweep is what makes the row true |
@@ -228,10 +228,10 @@ read.
 `alert_email_days`, `app_release_policy`, `company_modules`, `conversation_reads`,
 `conversation_tags`, `feature_flags`, `feature_flag_overrides`, `grace_notices`,
 `high_priority_push_budget`, `high_priority_push_days`,
-`inbound_notification_days`, `message_mentions`,
+`inbound_notification_days`, `live_updates_taken`, `message_mentions`,
 `outbound_call_authorizations`, `outbound_dial_leases`, `ownership_confirmations`,
 `realtime_topic_seq`,
-`ownership_transfers`, `retention_notices`, `template_uses`.
+`ownership_transfers`, `retention_notices`, `stored_files_month`, `stored_files_total`, `template_uses`.
 
 Ids and counters. Listed rather than omitted, so "not in the document" always
 means "somebody forgot", never "deliberately excluded".

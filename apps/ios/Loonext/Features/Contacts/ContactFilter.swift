@@ -44,7 +44,7 @@ struct ContactFilterSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section(AppStrings.translate(appLocale, "contactsTasks.sortBy")) {
+                Section(heading: AppStrings.translate(appLocale, "contactsTasks.sortBy")) {
                     ForEach(contactSorts, id: \.value) { order in
                         choice(AppStrings.translate(appLocale, order.label), selected: sort == order.value) {
                             onSortChange(order.value)
@@ -52,7 +52,7 @@ struct ContactFilterSheet: View {
                     }
                 }
                 if !tags.isEmpty {
-                    Section(AppStrings.translate(appLocale, "settingsMore.tagsTitle")) {
+                    Section(heading: AppStrings.translate(appLocale, "settingsMore.tagsTitle")) {
                         ForEach(tags, id: \.id) { tag in
                             choice(tag.name, selected: activeTag == tag.id) {
                                 onTagChange(activeTag == tag.id ? nil : tag.id)
@@ -61,7 +61,7 @@ struct ContactFilterSheet: View {
                     }
                 }
                 ForEach(filterable) { field in
-                    Section(field.label) {
+                    Section(heading: field.label) {
                         choice(contactFilterAll, selected: active?.key != field.key) {
                             onChange(nil)
                         }

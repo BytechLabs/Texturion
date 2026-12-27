@@ -1,11 +1,11 @@
 /**
  * #733 — one filter row.
  *
- * A list's Filter button (with its active count) and its saved Views menu are
- * `FilterButton` and `SavedViewsMenu`. This scan fails when a file outside
+ * A list's Filter button (with its active count) and the menu of what it shows are
+ * `FilterButton` and `ListShownPicker`. This scan fails when a file outside
  * those two draws either by hand: it imports the funnel or bookmark icon the
  * pair is built on, or it uses the label keys only they carry (the Filter
- * button's "N on" name, the Views menu's aria name, "Save these filters" and
+ * button's "N on" name, "Save these filters" and
  * "Manage views"). A named exception that stops matching fails too.
  */
 import { readdirSync, readFileSync } from "node:fs";
@@ -17,7 +17,7 @@ const SRC = join(import.meta.dirname, "..", "..");
 
 const SHARED = new Set([
   "components/ui/filter-button.tsx",
-  "components/saved-views/saved-views-menu.tsx",
+  "components/saved-views/list-shown-picker.tsx",
 ]);
 
 /** A file that may keep drawing it, and why. */
@@ -26,7 +26,7 @@ const EXCEPTIONS: Record<string, string> = {};
 const ICON_IMPORT =
   /import\s*\{[^}]*\b(?:ListFilter|ListFilterPlus|Filter|Bookmark|Bookmarks)\b[^}]*\}\s*from\s*["']lucide-react["']/;
 const OWN_KEYS =
-  /["'`]inbox\.(?:filterActionCount|viewsMenuAria|viewsSaveCurrent|viewsManage)["'`]/;
+  /["'`]inbox\.(?:filterActionCount|viewsSaveCurrent|viewsManage)["'`]/;
 
 /** Does this source draw the filter button or the views menu itself? */
 export function drawsFilterRowByHand(text: string): boolean {
@@ -66,7 +66,7 @@ describe("#733 one filter row", () => {
     expect(
       drawsFilterRowByHand(`import { Check, Bookmark } from "lucide-react";`),
     ).toBe(true);
-    expect(drawsFilterRowByHand(`aria-label={t("inbox.viewsMenuAria")}`)).toBe(
+    expect(drawsFilterRowByHand(`{t("inbox.viewsManage")}`)).toBe(
       true,
     );
     expect(
@@ -82,7 +82,7 @@ describe("#733 one filter row", () => {
     const offenders = drawing.filter((path) => !(path in EXCEPTIONS));
     expect(
       offenders,
-      "use <FilterButton> and <SavedViewsMenu> instead",
+      "use <FilterButton> and <ListShownPicker> instead",
     ).toEqual([]);
   });
 
@@ -102,7 +102,7 @@ describe("#733 one filter row", () => {
       expect(files.some((f) => f.path === path), path).toBe(true);
     }
     const buttons = files.filter(({ text }) => text.includes("<FilterButton"));
-    const menus = files.filter(({ text }) => text.includes("<SavedViewsMenu"));
+    const menus = files.filter(({ text }) => text.includes("<ListShownPicker"));
     expect(buttons.length).toBeGreaterThanOrEqual(3);
     expect(menus.length).toBeGreaterThanOrEqual(1);
   });
