@@ -221,7 +221,8 @@ describe("the select Lou's query tool writes", () => {
   });
 
   it("refuses a value that is not one plain thing", () => {
-    for (const value of [{ $ne: null }, ["a"], null, undefined]) {
+    expect(refusal({ table: "tasks", columns: ["id"], where: [{ column: "title", op: "=" }] })).toMatch(/^This condition has no value\./);
+    for (const value of [{ $ne: null }, ["a"], null]) {
       expect(refusal({ table: "tasks", columns: ["id"], where: [{ column: "title", op: "=", value }] })).toBe(
         "A condition's value is one piece of text, one number or true or false.",
       );
@@ -231,6 +232,22 @@ describe("the select Lou's query tool writes", () => {
     );
     expect(refusal({ table: "tasks", columns: ["id"], where: [{ column: "due_at", op: "contains", value: "2026" }] })).toBe(
       "contains works on a text column.",
+    );
+  });
+
+  it("asks a column that holds one of a few words only for one of them", () => {
+    const holds = "priority holds one of: none, low, normal, high, urgent. Ask for one of them with = or for several with in.";
+    const asked = (op: string, value: unknown): unknown => refusal({ table: "tasks", columns: ["id"], where: [{ column: "priority", op, value }] });
+    expect(asked("=", "critical")).toBe(holds);
+    expect(asked("=", "Urgent")).toBe(holds);
+    expect(asked("!=", "")).toBe(holds);
+    expect(asked("in", ["urgent", "high"])).toBe("was not refused");
+    expect(asked("contains", "urg")).toBe(holds);
+    expect(asked("in", ["urgent", "asap"])).toBe(holds);
+    expect(asked("=", "urgent")).toBe("was not refused");
+    expect(asked("empty", undefined)).toBe("was not refused");
+    expect(refusal({ table: "tasks", columns: ["id"], where: [{ column: "conversation_id.status", op: "=", value: "late" }] })).toBe(
+      "status holds one of: new, open, waiting, closed. Ask for one of them with = or for several with in.",
     );
   });
 

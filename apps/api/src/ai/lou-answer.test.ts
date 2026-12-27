@@ -169,6 +169,8 @@ describe("Lou's instructions", () => {
       return ledger;
     };
     const task = { title: "Fix the tap", due_at: "2027-03-12T15:00:00.000Z" };
+    const found = new LouLedger({ timezone: "America/Toronto", locale: "en", now: new Date("2027-03-10T15:00:00Z") });
+    found.record("search", { about: "cancel" }, { found: [{ kind: "message", written_by: "customer", at: "2027-03-05T16:00:00.000Z", words: "Please cancel, we sold the house.", customer: "Casey Lund" }] });
     const ledgers = [
       facts({ table: "tasks", columns: ["title", "due_at"], where: [{ column: "done_at", op: "empty", value: true }] }, task),
       facts({ table: "payment_requests", columns: ["description", "status"] }, { description: "Duct cleaning", status: "requested" }),
@@ -177,6 +179,7 @@ describe("Lou's instructions", () => {
         { table: "messages", columns: ["body", "conversation_id.contact_id.name"], order: [{ column: "created_at", descending: true }] },
         { body: "See you then.", direction: "inbound", "conversation_id.contact_id.name": "Avery Stone" },
       ),
+      found,
       facts({ table: "tasks", columns: ["title", "due_at"] }, task),
     ];
     const right = prompt.slice(prompt.indexOf("- Answers written the right way:"), prompt.indexOf("- The same answers written wrongly"));
@@ -614,6 +617,31 @@ describe("facts come from the lookups, not from the model", () => {
     };
     return { transaction, asked };
   }
+
+  it("keeps a sound draft under the plain list when the words around it are not shown", async () => {
+    const said = [{ role: "user", content: "Draft a text to my customers: the visit is 180 dollars." }];
+    const wrong = turn("Sample Customer Nine asked about it.\n\n> Hi! The visit is $180.\n> Want to book a time?", [], 0.1);
+    const answer = await run(scripted(lookUp, wrong, wrong, wrong), WHO, reads(CUSTOMERS).transaction, said);
+    expect(answer.outcome).toBe("found_only");
+    expect(answer.answer).toBe(
+      "I could not word this in a way I can stand behind, so here is exactly what I found.\n\n" +
+        "customers, all of them:\n- name: “Sample Customer One”\n- name: “Sample Customer Three”\n\n" +
+        "Draft, written by Lou:\n> Hi! The visit is $180.\n> Want to book a time?",
+    );
+    expect(answer.parts.at(-1)).toEqual({ kind: "draft", text: "Hi! The visit is $180.\nWant to book a time?" });
+    expect(answer.answer).not.toContain("Nine");
+  });
+
+  it("drops a draft that could not have been shown itself", async () => {
+    const said = [{ role: "user", content: "Draft a text to my customers about the visit." }];
+    for (const draft of ["> Hi! The visit is $180.", "> Hi [[L1.1.name]], the visit is on.", "> Hi! Pay at https://pay.example/now"]) {
+      const wrong = turn(`Sample Customer Nine asked about it.\n\n${draft}`, [], 0.1);
+      const answer = await run(scripted(lookUp, wrong, wrong, wrong), WHO, reads(CUSTOMERS).transaction, said);
+      expect(answer.outcome).toBe("found_only");
+      expect(new Set(answer.parts.map((part) => part.kind))).toEqual(new Set(["server", "record"]));
+      expect(answer.answer).not.toMatch(/Draft|Hi/);
+    }
+  });
 
   it("sends back an answer with a name no record holds, and shows the one that follows", async () => {
     const script = scripted(

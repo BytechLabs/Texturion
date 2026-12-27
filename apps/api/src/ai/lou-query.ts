@@ -151,6 +151,7 @@ function listOf(value: unknown, words: string): unknown[] {
 }
 
 const QUERY_TAKES = "A query takes table, columns, where, order, limit, count and count_by, and nothing else. What it cannot read it does not run.";
+const ONE_OF = "one of ";
 const CONDITION_TAKES = "Each condition has a column, an op and a value, and nothing else.";
 const NOTHING_THERE = new Set(["null", "none", "nil", "undefined", "empty"]);
 
@@ -368,12 +369,24 @@ function meant(table: string, raw: unknown, zone: string): Meant {
     return refuse("On a column of another record, use =, contains, in or a comparison. Ask != and empty of the table itself.");
   }
   const clock = at.kind === "time" || at.kind === "date" || own(own(DAY_OF, at.table), at.column) !== undefined;
+  // A column that holds one of a few words is asked for by one of them, whole. Anything else could
+  // never be true, and "nothing found" would then read as an answer.
+  const choices = at.kind.startsWith(ONE_OF) ? at.kind.slice(ONE_OF.length).split("|") : undefined;
+  const chosen = (given: unknown): void => {
+    if (choices !== undefined && !choices.includes(String(given))) {
+      refuse(`${at.column} holds one of: ${choices.join(", ")}. Ask for one of them with = or for several with in.`);
+    }
+  };
+  if (op !== "empty" && value === undefined) {
+    return refuse(`This condition has no value. A condition carries its own, as in {"column":"priority","op":"=","value":"urgent"}.`);
+  }
   switch (op as Operator) {
     case "empty": {
       const nothing = value === undefined || yesNo(value, "empty takes true, for nothing there, or false, for something there.");
       return { path: at, op: "empty", value: nothing };
     }
     case "contains": {
+      chosen(undefined);
       if (at.kind !== "text") return refuse("contains works on a text column.");
       if (typeof value !== "string" || value.length === 0) return refuse("contains takes some text.");
       return { path: at, op: "contains", value };
@@ -383,6 +396,7 @@ function meant(table: string, raw: unknown, zone: string): Meant {
       if (!Array.isArray(value) || value.length === 0 || value.length > LOU_QUERY_ROWS) {
         return refuse(`in takes a list of one to ${LOU_QUERY_ROWS} values.`);
       }
+      for (const item of value) chosen(scalar(item));
       return { path: at, op: "in", value: value.map((item) => String(scalar(item))) };
     }
     default: {
@@ -390,6 +404,7 @@ function meant(table: string, raw: unknown, zone: string): Meant {
       if (typeof given === "string" && NOTHING_THERE.has(given.trim().toLowerCase()) && at.kind !== "text") {
         return refuse("To ask for rows with nothing there, use the op empty.");
       }
+      chosen(given);
       if (!clock) return { path: at, op: op as Operator, value: given };
       const when = whenOf(given, zone);
       const whole = DAY_ONLY.test(when);

@@ -1630,6 +1630,19 @@ export function louCheckAnswer(written: string, ledger: LouLedger, heard: LouHea
   return { ok: true, text: louPartsText(parts, showing), parts };
 }
 
+/**
+ * The draft in an answer that was not shown, when the draft itself could have been: it fills
+ * nothing in, and its words pass what every draft's words pass. It goes under the plain list
+ * of what was found, so the person still reads what it was written from before it.
+ */
+export function louDraftKept(template: string, ledger: LouLedger, heard: LouHeard): readonly LouPart[] {
+  const drafts = pieces(template).filter((piece) => piece.voice === "draft");
+  if (drafts.length === 0 || drafts.some((draft) => draft.text.includes("[["))) return [];
+  const read = { texts: ledger.texts(), numbers: ledger.numbers(), lookups: ledger.lookups.length };
+  if (drafts.some((draft) => louWordProblems("draft", draft.text, read, heard).length > 0)) return [];
+  return [{ kind: "draft", text: drafts.map((draft) => draft.text.trimEnd()).join("\n") }];
+}
+
 export interface LouFound {
   readonly text: string;
   readonly parts: readonly LouPart[];
@@ -1637,9 +1650,10 @@ export interface LouFound {
 
 /**
  * What was found, as it is, with no words of the model's: for when its answer could not
- * be shown. Null when nothing was looked up.
+ * be shown. Null when nothing was looked up. A draft that {@link louDraftKept} let through
+ * goes under it, marked as a draft.
  */
-export function louFound(ledger: LouLedger): LouFound | null {
+export function louFound(ledger: LouLedger, draft: readonly LouPart[] = []): LouFound | null {
   const { showing } = ledger;
   const words = WORDS[showing.locale];
   const last = ledger.lookups.slice(-LOU_FOUND_LOOKUPS);
@@ -1671,6 +1685,7 @@ export function louFound(ledger: LouLedger): LouFound | null {
     if (left !== null) parts.push(server(`\n- ${left}`));
   }
   if (ledger.failed > 0) parts.push(server(`\n\n${words.failed}`));
+  if (draft.length > 0) parts.push(server("\n\n"), ...draft);
   return { text: louPartsText(parts, showing), parts };
 }
 

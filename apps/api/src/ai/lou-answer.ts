@@ -16,7 +16,7 @@ import type { getDb } from "../db";
 import type { Env } from "../env";
 import { louQuestionEmbedder } from "./lou-embed";
 import type { LouQuestionEmbedder } from "./lou-embed";
-import { louCheckAnswer, louFound, louKept, LouLedger } from "./lou-facts";
+import { louCheckAnswer, louDraftKept, louFound, louKept, LouLedger } from "./lou-facts";
 import type { LouLocale, LouLookedAt, LouPart } from "./lou-facts";
 import { runLouLoop } from "./lou-loop";
 import type { LouOutcome, LouTool } from "./lou-loop";
@@ -221,6 +221,7 @@ You do not type facts
   Asked whether a customer has paid: The request for [[L1.1.description]] has the status [[L1.1.status]].
   Asked what one crew member is working on, after a lookup by assigned_user_id.display_name: Here they are: [[rows L1: title, due_at]]
   Asked what a customer last wrote, after a lookup ordered by created_at, descending: The last text of [[L1.1.conversation_id.contact_id.name]]: [[L1.1.body]]
+  Asked why a customer cancelled, after a search: [[L1.1.customer]]: [[L1.1.words]]
   Asked for voicemails when the lookup found nothing: [[none L1]]
   With an offer, in a sentence of its own: The task is [[L1.1.title]], due [[L1.1.due_at]]. Want me to draft a reminder?
 - The same answers written wrongly, which would not be shown: You have two open tasks, both due soon. Here are the overdue tasks: [[rows L1: title]] Yes, she has paid. Riley settled it: [[L1.1.status]]. Avery's last text reads [[L1.1.body]]. The task is [[L1.1.title]], which looks urgent. [[L1.1.title]] is the task. It looks urgent. There are no voicemails.
@@ -354,6 +355,7 @@ export async function louAnswer(
     names: [plain(who.name, ""), plain(who.workspace, "")],
   };
   let shown: readonly LouPart[] = [];
+  let draft: readonly LouPart[] = [];
   let spent = taken.takenCents;
   try {
     const result = await runLouLoop<LouContext>({
@@ -368,6 +370,8 @@ export async function louAnswer(
       accept: (text) => {
         const checked = louCheckAnswer(text, ledger, heard);
         if (checked.ok) shown = checked.parts;
+        // The draft of an answer that is not shown is kept for the plain list, when the draft itself was sound.
+        else draft = louDraftKept(text, ledger, heard);
         return checked;
       },
       ...(deps.onToolError ? { onToolError: deps.onToolError } : {}),
@@ -378,7 +382,7 @@ export async function louAnswer(
       return { outcome: result.outcome, answer: result.answer, parts: result.outcome === "answered" ? shown : [], ...told };
     }
     // Its words could not be stood behind. What it found can be: the person gets that, as it is.
-    const found = louFound(ledger);
+    const found = louFound(ledger, draft);
     if (found === null) return { outcome: "not_shown", answer: null, parts: [], ...told };
     return { outcome: "found_only", answer: found.text, parts: found.parts, ...told };
   } finally {
