@@ -43,7 +43,7 @@ struct ThreadHeader: View {
         HStack(spacing: 0) {
             Button(action: onBack) {
                 Image(systemName: "chevron.backward")
-                    .font(.scaled(IconSize.large, weight: .medium))
+                    .font(.scaled(IconSize.large, weight: .medium, inside: 44))
                     .foregroundStyle(BrandColor.ink)
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
@@ -58,7 +58,7 @@ struct ThreadHeader: View {
             if let onCall { call(onCall) }
             Button(action: onOpenMenu) {
                 Image(systemName: "ellipsis")
-                    .font(.scaled(IconSize.large, weight: .medium))
+                    .font(.scaled(IconSize.large, weight: .medium, inside: 44))
                     .foregroundStyle(BrandColor.muted500)
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
@@ -177,7 +177,7 @@ struct ThreadHeader: View {
                     ProgressView().controlSize(.small)
                 } else {
                     Image(systemName: "phone")
-                        .font(.scaled(IconSize.large))
+                        .font(.scaled(IconSize.large, inside: 44))
                         .foregroundStyle(BrandColor.ink)
                 }
             }

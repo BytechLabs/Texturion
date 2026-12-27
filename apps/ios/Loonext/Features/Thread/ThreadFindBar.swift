@@ -87,7 +87,7 @@ struct ThreadFindBar: View {
     private func findButton(_ icon: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: icon)
-                .font(.scaled(IconSize.small, weight: .medium))
+                .font(.scaled(IconSize.small, weight: .medium, inside: 36))
                 .frame(width: 36, height: 44)
         }
         .accessibilityLabel(t(label))

@@ -81,7 +81,7 @@ struct ShareJobPhotos: View {
             }
         } label: {
             Image(systemName: "ellipsis")
-                .font(.scaled(IconSize.standard))
+                .font(.scaled(IconSize.standard, inside: 44))
                 .foregroundStyle(BrandColor.muted600)
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
