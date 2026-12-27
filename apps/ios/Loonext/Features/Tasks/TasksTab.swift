@@ -545,6 +545,7 @@ private struct TasksHeader: View {
                         .font(.golos(14, weight: .medium))
                         .lineLimit(1)
                         .foregroundStyle(BrandColor.ink)
+                        .fixedSize()
                         .padding(.horizontal, 16)
                         .frame(minHeight: 44)
                         .background(BrandColor.paper, in: Capsule())

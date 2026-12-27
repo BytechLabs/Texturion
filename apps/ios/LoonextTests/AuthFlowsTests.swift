@@ -123,7 +123,7 @@ final class AuthFlowsTests: XCTestCase {
         let url = GoogleOAuth.authorizeURL(challenge: "abc123", state: "state456")
         XCTAssertTrue(
             url.absoluteString.hasPrefix(
-                "https://qoruyuxcgkdqpcgclgzs.supabase.co/auth/v1/authorize?"
+                "https://api.loonext.com/auth/v1/authorize?"
             )
         )
         let components = try XCTUnwrap(
