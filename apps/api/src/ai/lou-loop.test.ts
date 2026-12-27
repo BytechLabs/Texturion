@@ -189,6 +189,41 @@ describe("the limits", () => {
     expect(model.ask).toHaveBeenCalledOnce();
   });
 
+  it("says before each turn the most the request can have cost if it is cut off there", async () => {
+    const search = tool("search", async () => ({}));
+    const model = scripted(turn(null, [call("search", {}, "a")], 0.2), turn("Done.", [], 0.1));
+    const held: number[] = [];
+    const asked: number[] = [];
+    const result = await loop(
+      async (request) => {
+        // By the time a turn is asked, what it could cost is already said.
+        asked.push(held.length);
+        return model.ask(request);
+      },
+      [search],
+      { maxCostCents: 2, worstTurnCents: () => 0.6, onHold: async (cents) => void held.push(cents) },
+    );
+    expect(result).toMatchObject({ outcome: "answered", steps: 2 });
+    // Nothing spent and a turn of 0.6 at most, then 0.2 spent and another turn of 0.6 at most.
+    expect(held.map((cents) => Number(cents.toFixed(9)))).toEqual([0.6, 0.8]);
+    expect(asked).toEqual([1, 2]);
+    // Each is at least what the request went on to cost by the end of that turn.
+    expect(held[1]).toBeGreaterThanOrEqual(result.costCents);
+  });
+
+  it("goes on when whoever keeps that cannot be told, and says nothing for a turn it does not ask", async () => {
+    const model = scripted(turn("Done.", [], 0.1));
+    const failing = await loop(model.ask, [], {
+      onHold: async () => {
+        throw new Error("no database");
+      },
+    });
+    expect(failing).toMatchObject({ outcome: "answered", answer: "Done." });
+    const held: number[] = [];
+    const broke = await loop(scripted(turn("Never reached.")).ask, [], { maxCostCents: 0.5, worstTurnCents: () => 0.6, onHold: async (cents) => void held.push(cents) });
+    expect([broke.outcome, held]).toEqual(["out_of_budget", []]);
+  });
+
   it("asks nothing with nothing left to spend", async () => {
     const model = scripted(turn("Never reached."));
     const result = await loop(model.ask, [], { maxCostCents: 0 });

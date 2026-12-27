@@ -6,8 +6,15 @@
  * So a person has a few questions running at most, and a workspace a few more.
  * The database counts them (lou_private.asking), since two questions can reach
  * two different servers. A question that cannot be counted is not run.
+ *
+ * The same row keeps what was taken from the purse for the question while it
+ * runs. A person who closes the screen can stop the server half way, before it
+ * puts back what it did not spend. The row then says the most the question can
+ * have cost, and whoever clears it away puts the rest back. A question's purse
+ * is settled by whoever takes its row away, so it is settled once.
  */
 import type { getDb } from "../db";
+import type { LouHolding, LouTook } from "./lou-spend";
 
 type Db = ReturnType<typeof getDb>;
 
@@ -44,11 +51,59 @@ export async function louBegin(db: Db, companyId: string, userId: string): Promi
   return typeof id === "string" && ID.test(id) ? { allowed: true, id } : { allowed: false, why: "unknown" };
 }
 
-/** The question ended, however it ended. One that cannot say so stops counting by itself after two minutes. */
-export async function louEnd(db: Db, id: string): Promise<void> {
+/**
+ * The question ended, however it ended. With `settled`, the purse is told in the same
+ * step what it cost, if the question's row is still there. False when it could not be
+ * said: the question then stops counting by itself after two minutes, and what it
+ * cannot have spent is put back then.
+ */
+export async function louEnd(db: Db, id: string, settled?: { readonly taken: LouTook; readonly spentCents: number }): Promise<boolean> {
+  // A cost nobody knows is all of what was taken.
+  const known = settled !== undefined && Number.isFinite(settled.spentCents) && settled.spentCents >= 0;
+  const change = settled === undefined ? null : (known ? settled.spentCents : settled.taken.takenCents) - settled.taken.takenCents;
   try {
-    await db.rpc("api_lou_asking_end", { p_id: id });
+    const answer = await db.rpc("api_lou_asking_end", { p_id: id, p_cents: change, p_day: settled?.taken.day ?? null });
+    return !answer.error;
   } catch {
-    // It stops counting by itself.
+    return false;
   }
+}
+
+/** What one question keeps of its take, and how it is closed. */
+export interface LouAsking extends LouHolding {
+  /**
+   * The last thing done for a question, whatever happened to it. One that took nothing
+   * is ended. One that could not tell the purse what it cost tries once more. One of
+   * which only a take is known is left as it is, to be cleared away and settled later.
+   */
+  readonly close: () => Promise<void>;
+}
+
+/** Keeps one question's take on its row while it runs. */
+export function louHolding(db: Db, id: string): LouAsking {
+  let took = false;
+  let last: { readonly taken: LouTook; readonly spentCents: number } | null = null;
+  let done = false;
+  return {
+    holds: async (taken, heldCents) => {
+      took = true;
+      // What cannot be an amount holds everything that was taken.
+      const held = Number.isFinite(heldCents) && heldCents >= 0 ? Math.min(heldCents, taken.takenCents) : taken.takenCents;
+      try {
+        await db.rpc("api_lou_asking_holds", { p_id: id, p_taken: taken.takenCents, p_day: taken.day, p_held: held });
+      } catch {
+        // Then nothing is known of it, and all that was taken stays counted.
+      }
+    },
+    ended: async (taken, spentCents) => {
+      last = { taken, spentCents };
+      done = await louEnd(db, id, last);
+      return done;
+    },
+    close: async () => {
+      if (done) return;
+      if (last !== null) done = await louEnd(db, id, last);
+      else if (!took) done = await louEnd(db, id);
+    },
+  };
 }

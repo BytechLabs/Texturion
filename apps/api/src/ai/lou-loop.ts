@@ -112,6 +112,12 @@ export interface LouLoopOptions<C> {
    * price and the most the model may write. In the app this is `louWorstTurnCents`.
    */
   readonly worstTurnCents: (request: LouRequest) => number;
+  /**
+   * Told before each turn the most the request can have cost if it is cut off during
+   * that turn: what it has cost so far and the most the turn could. It is waited for,
+   * and whatever happens to it the request goes on.
+   */
+  readonly onHold?: (cents: number) => Promise<void>;
   readonly tools: readonly LouTool<C>[];
   readonly context: C;
   /** The conversation so far, starting with the system message and ending with the person's. */
@@ -237,6 +243,13 @@ export async function runLouLoop<C>(options: LouLoopOptions<C>): Promise<LouLoop
     // Asked only when the most this turn could cost still fits under the ceiling.
     const most = charged(options.worstTurnCents(request), Number.POSITIVE_INFINITY);
     if (!(costCents + most <= ceiling)) return ended("out_of_budget", null);
+    if (options.onHold) {
+      try {
+        await before(deadline, options.onHold(costCents + most));
+      } catch {
+        // Whoever keeps it could not be told. Then all that was taken stays held, which is the safe way to be wrong.
+      }
+    }
     steps += 1;
 
     let turn: LouTurn;

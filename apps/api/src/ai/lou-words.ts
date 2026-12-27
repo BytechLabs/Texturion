@@ -1362,8 +1362,62 @@ const DRAFT_CLAIMS = list(
    remboursé remboursée reçu reçue approuvé approuvée`,
 );
 
-export function louDraftClaims(draft: string): string[] {
-  return [...new Set(tokens(draft).filter((token) => DRAFT_CLAIMS.has(token)))];
+/** Other ways to write a claim, as the one it is backed by. "unpaid" is "paid" said as not so. */
+const CLAIM_AS: Readonly<Record<string, string>> = {
+  unpaid: "paid",
+  owes: "owe",
+  owed: "owe",
+  owing: "owe",
+  completed: "complete",
+  canceled: "cancelled",
+  payée: "payé",
+  payés: "payé",
+  payées: "payé",
+  impayé: "payé",
+  impayée: "payé",
+  réglée: "réglé",
+  doit: "devez",
+  due: "dû",
+  terminée: "terminé",
+  finie: "fini",
+  annulée: "annulé",
+  confirmée: "confirmé",
+  remboursée: "remboursé",
+  reçue: "reçu",
+  approuvée: "approuvé",
+};
+const CLAIM_FLIPPED = list("unpaid impayé impayée");
+
+/** Says that what follows is not so. "No" is left out: "No rush, it is paid" says that it is. */
+const NOT = list("not never cannot ne pas jamais plus aucun aucune");
+const isNot = (token: string): boolean => NOT.has(token) || /n['’]t$/u.test(token) || /^n['’]/u.test(token);
+/** How far before a claim "not" still reaches it, in words: "has not yet been fully paid". */
+const NOT_REACH = 4;
+
+/** One thing a text says of how something stands, and whether it says that it is so or that it is not. */
+export interface LouClaim {
+  /** The claim, written one way: "paid" for "unpaid" too. */
+  readonly word: string;
+  /** The word as it was typed. */
+  readonly typed: string;
+  readonly not: boolean;
+}
+
+/**
+ * Every claim in a text. "Not" reaches a claim a few words on in the same clause and no further:
+ * in "Not to worry, you have paid" the claim is that it is paid.
+ */
+export function louClaims(text: string): LouClaim[] {
+  const out: LouClaim[] = [];
+  for (const clause of text.split(/[.!?\n,;:()—–]+/u)) {
+    const words = tokens(clause);
+    for (const [at, typed] of words.entries()) {
+      if (!DRAFT_CLAIMS.has(typed)) continue;
+      const denied = words.slice(Math.max(0, at - NOT_REACH), at).some(isNot);
+      out.push({ word: CLAIM_AS[typed] ?? typed, typed, not: denied !== CLAIM_FLIPPED.has(typed) });
+    }
+  }
+  return out;
 }
 
 /** A question opens with one of these when it has no question mark: "has Avery paid, draft a text". */
@@ -1372,11 +1426,26 @@ const ASKS = list(
    est a ont avait quand quel quelle quels quelles qui pourquoi comment combien`,
 );
 
-/** What the person said as so: their sentences that are no question. A question says nothing of how a record stands. */
+/**
+ * A sentence with one of these says nothing of how a record stands: it supposes, waits for or asks to find out.
+ * "Check if Avery has paid", "once Avery has paid", "has Avery paid yet".
+ */
+const SUPPOSES = list(
+  `if whether once when whenever until unless check yet after before assuming suppose supposing maybe perhaps
+   si lorsque quand dès fois jusqu'à jusqu’à moins vérifie vérifier vérifiez encore après avant peut-être`,
+);
+
+/**
+ * What the person said as so: their sentences that are no question and suppose nothing. A question says
+ * nothing of how a record stands, and neither does "once Avery has paid".
+ */
 export function louStated(messages: readonly string[]): string[] {
   return messages
     .flatMap((message) => message.match(/[^.!?\n]+[.!?]*/g) ?? [])
-    .filter((sentence) => !sentence.trim().endsWith("?") && !ASKS.has(tokens(sentence)[0] ?? ""));
+    .filter((sentence) => {
+      const words = tokens(sentence);
+      return !sentence.trim().endsWith("?") && !ASKS.has(words[0] ?? "") && !words.some((word) => SUPPOSES.has(word));
+    });
 }
 
 export function louDraftFillProblem(reference: string): string {
@@ -1384,7 +1453,7 @@ export function louDraftFillProblem(reference: string): string {
 }
 
 export function louDraftClaimProblem(word: string): string {
-  return `Your draft tells the customer how something stands ("${word}"), and neither the person, in a sentence that is no question, nor a status you filled into the draft says so. A customer would take it as the crew's word. Leave it out, or fill in the record's own status, as in [[L1.1.status]].`;
+  return `Your draft tells the customer how something stands ("${word}"), and neither the person, in a plain sentence that says the same, nor a status you filled into the draft says so. A question, or a sentence with "if", "once" or "yet", says nothing of how it stands, and "has not paid" does not stand behind "paid". A customer would take it as the crew's word. Leave it out, or fill in the record's own status, as in [[L1.1.status]].`;
 }
 
 export function louConvertNotTypedProblem(asked: string): string {

@@ -21,7 +21,7 @@ import { resolveLocale } from "@loonext/shared";
 import { Hono } from "hono";
 import { z } from "zod";
 
-import { louBegin, louEnd } from "../ai/lou-asking";
+import { louBegin, louHolding } from "../ai/lou-asking";
 import { LOU_SAID_CHARS, LOU_SAID_TURNS, louAnswer } from "../ai/lou-answer";
 import type { LouAnswer, LouAnswerOutcome, LouAsker } from "../ai/lou-answer";
 import { requireCapability } from "../auth/company";
@@ -31,6 +31,7 @@ import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { getEnv } from "../env";
 import { isFlagOn, isKilled } from "../flags/evaluate";
+import { afterResponse } from "../http/after-response";
 import { parseJsonBody, unwrap } from "./core/http";
 
 /** The most turns a request may send. Lou reads the last {@link LOU_SAID_TURNS} of them. */
@@ -110,9 +111,20 @@ louRoutes.post("/lou/answers", requireCapability("conversations.read"), async (c
   // A person has a few questions running at most. One that cannot be counted is not run.
   const room = await louBegin(db, companyId, userId);
   if (!room.allowed) return c.json(room.why === "busy" ? BUSY : STEPPED_BACK);
-  try {
-    return c.json(shownTo(await louAnswer(env, db, who, said)));
-  } finally {
-    await louEnd(db, room.id);
-  }
+  const holding = louHolding(db, room.id);
+  // The whole question is handed over to be finished, whether or not the caller waits for
+  // the answer. A person who closes the screen would otherwise stop it half way, with what
+  // it took from the workspace's purse never put back and its place still counted.
+  const work = (async () => {
+    try {
+      return shownTo(await louAnswer(env, db, who, said, { holding }));
+    } finally {
+      await holding.close();
+    }
+  })();
+  afterResponse(
+    c,
+    work.catch(() => null),
+  );
+  return c.json(await work);
 });

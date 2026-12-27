@@ -28,6 +28,10 @@ const lou = vi.hoisted(() => ({
   ended: [] as string[],
   answer: null as unknown,
   fails: false,
+  /** When set, answering waits for it: a question that is still running. */
+  slow: null as Promise<void> | null,
+  /** What the question was handed to keep its take with. */
+  holding: [] as unknown[],
 }));
 
 vi.mock("../flags/evaluate", () => ({
@@ -39,14 +43,20 @@ vi.mock("../ai/lou-asking", () => ({
     lou.begun.push([companyId, userId]);
     return lou.room;
   },
-  louEnd: async (_db: unknown, id: string) => {
-    lou.ended.push(id);
-  },
+  louHolding: (_db: unknown, id: string) => ({
+    holds: async () => {},
+    ended: async () => true,
+    close: async () => {
+      lou.ended.push(id);
+    },
+  }),
 }));
 vi.mock("../ai/lou-answer", async (original) => ({
   ...(await original<Record<string, unknown>>()),
-  louAnswer: async (_env: unknown, _db: unknown, who: unknown, said: unknown) => {
+  louAnswer: async (_env: unknown, _db: unknown, who: unknown, said: unknown, deps?: { holding?: unknown }) => {
     lou.asked.push({ who, said });
+    lou.holding.push(deps?.holding);
+    if (lou.slow) await lou.slow;
     if (lou.fails) throw new Error("the model fell over");
     return lou.answer;
   },
@@ -63,7 +73,7 @@ const ANSWER: LouAnswer = {
 };
 
 beforeEach(() => {
-  Object.assign(lou, { on: true, killed: false, room: { allowed: true, id: ASKING }, asked: [], begun: [], ended: [], answer: ANSWER, fails: false });
+  Object.assign(lou, { on: true, killed: false, room: { allowed: true, id: ASKING }, asked: [], begun: [], ended: [], answer: ANSWER, fails: false, slow: null, holding: [] });
 });
 
 afterEach(() => {
@@ -93,9 +103,12 @@ function harness(role: MemberRole = "member", company: Record<string, unknown> =
     return c.json({ error: { code: "internal_error", message: String(error) } }, 500);
   });
   stubFetch(rest.route());
+  /** What the route handed over to be finished after the caller is gone. */
+  const kept: Promise<unknown>[] = [];
+  const platform = { waitUntil: (work: Promise<unknown>) => void kept.push(work), passThroughOnException: () => {}, props: {} };
   const ask = (body: unknown) =>
-    app.request("/v1/lou/answers", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, env);
-  return { ask };
+    app.request("/v1/lou/answers", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, env, platform);
+  return { ask, kept };
 }
 
 const QUESTION = { said: [{ role: "user", content: "How many tasks are open?" }] };
@@ -198,6 +211,34 @@ describe("POST /v1/lou/answers", () => {
     lou.fails = true;
     expect((await harness().ask(QUESTION)).status).toBe(500);
     expect(lou.ended).toEqual([ASKING, ASKING]);
+  });
+
+  it("hands the whole question over to be finished, so a caller who hangs up leaves nothing half done", async () => {
+    let finish = (): void => {};
+    lou.slow = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const asking = harness();
+    // The caller's wait is never looked at again: they closed the screen.
+    const gone = asking.ask(QUESTION);
+    await vi.waitFor(() => expect(lou.asked).toHaveLength(1));
+    // The question is running, and what keeps it alive already holds all of it: the answering and the ending.
+    expect(asking.kept).toHaveLength(1);
+    expect(lou.ended).toEqual([]);
+    // It was given what keeps its take, so that the purse is settled through the question's own row.
+    expect(Object.keys(lou.holding[0] as object).toSorted()).toEqual(["close", "ended", "holds"]);
+    finish();
+    await asking.kept[0];
+    expect(lou.ended).toEqual([ASKING]);
+    await gone;
+  });
+
+  it("keeps a question that fell over from failing what finishes it", async () => {
+    lou.fails = true;
+    const asking = harness();
+    expect((await asking.ask(QUESTION)).status).toBe(500);
+    await expect(asking.kept[0]).resolves.toBeNull();
+    expect(lou.ended).toEqual([ASKING]);
   });
 
   it("is for the roles that may open the inbox", async () => {

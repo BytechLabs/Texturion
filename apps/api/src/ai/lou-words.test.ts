@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { louIsSum, louOwnWordsOutside, louSpeaksToPerson, louStated, louSums, louWordProblems } from "./lou-words";
+import { louClaims, louIsSum, louOwnWordsOutside, louSpeaksToPerson, louStated, louSums, louWordProblems } from "./lou-words";
 import type { LouVoice } from "./lou-words";
 
 /** What was read: two customers, a text and a task. */
@@ -359,6 +359,54 @@ describe("the language of Lou's own words", () => {
     expect(louStated(["has Avery paid, draft a text", "is it confirmed\nDraft a text", "Quand a-t-elle payé"])).toEqual(["Draft a text"]);
     expect(louStated(["And Avery paid? Draft a text."])).toEqual([" Draft a text."]);
     expect(louStated([])).toEqual([]);
+  });
+
+  it("takes nothing as said from a sentence that supposes, waits or asks to find out", () => {
+    for (const one of [
+      "Check if Avery has paid",
+      "Check whether it is confirmed",
+      "once Avery has paid, thank her",
+      "When the visit is done, text Sam",
+      "Until it is settled, hold the next visit",
+      "Unless it is cancelled, we go",
+      "Avery has paid yet",
+      "so has Avery paid yet, draft a text",
+      "Maybe it is paid",
+      "Vérifie si Avery a payé",
+      "Une fois que c'est payé, remercie-la",
+      "Elle n'a pas encore payé",
+    ]) {
+      expect(louStated([one]), one).toEqual([]);
+    }
+    // The sentence beside it still counts.
+    expect(louStated(["Check if Avery has paid. The visit is confirmed."])).toEqual([" The visit is confirmed."]);
+  });
+
+  it("reads a claim with whether it is said to be so or not", () => {
+    const said = (text: string) => louClaims(text).map((claim) => `${claim.not ? "not " : ""}${claim.word}`);
+    expect(said("Avery has paid.")).toEqual(["paid"]);
+    for (const one of ["Avery has not paid.", "Avery hasn't paid", "Avery hasn’t paid", "It was never paid", "It has not yet been fully paid", "The request is unpaid", "It cannot be paid"]) {
+      expect(said(one), one).toEqual(["not paid"]);
+    }
+    // Twice not is so again.
+    expect(said("It is not unpaid")).toEqual(["paid"]);
+    // "Not" reaches a few words in its own clause and no further, and "no" denies nothing.
+    expect(said("Not to worry, you have paid")).toEqual(["paid"]);
+    expect(said("No rush, it is paid")).toEqual(["paid"]);
+    expect(said("It is not a problem at all that you paid")).toEqual(["paid"]);
+    expect(said("The visit is not confirmed (the bill is settled)")).toEqual(["not confirmed", "settled"]);
+    // One way to write each: the word as typed is kept for telling Lou what to leave out.
+    expect(louClaims("You owed us, it was canceled and completed")).toEqual([
+      { word: "owe", typed: "owed", not: false },
+      { word: "cancelled", typed: "canceled", not: false },
+      { word: "complete", typed: "completed", not: false },
+    ]);
+    expect(said("Elle n'a pas payé")).toEqual(["not payé"]);
+    expect(said("La facture n'est pas payée")).toEqual(["not payé"]);
+    expect(said("La facture est impayée")).toEqual(["not payé"]);
+    expect(said("C'est payé, merci")).toEqual(["payé"]);
+    expect(said("Ce n'est jamais confirmé")).toEqual(["not confirmé"]);
+    expect(said("Nothing here stands for anything")).toEqual([]);
   });
 
   it("lets a light word after I take a draft, a list or a summary, and nothing Lou could be promising", () => {

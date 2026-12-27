@@ -35,6 +35,26 @@ export type LouTaken =
   /** `day` or `month`: which ceiling is reached. `unknown`: the purse could not be asked. */
   | { readonly allowed: false; readonly why: "day" | "month" | "unknown" };
 
+/** What was taken for one request, and the day it was counted on. */
+export interface LouTook {
+  readonly takenCents: number;
+  readonly day: string;
+}
+
+/**
+ * Where a request's take is kept while it runs. A request can be cut off before it
+ * settles: the person closes the screen and the server is stopped. What is kept here
+ * lets whoever clears the request away put back what it cannot have spent. With this,
+ * the purse is settled through it and nowhere else, so a request is settled once.
+ * Neither call throws.
+ */
+export interface LouHolding {
+  /** Before each turn of the model: the most the request can have cost if it is cut off from here on. */
+  readonly holds: (taken: LouTook, heldCents: number) => Promise<void>;
+  /** The request ended and cost this. False when the purse could not be told. */
+  readonly ended: (taken: LouTook, spentCents: number) => Promise<boolean>;
+}
+
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 function amount(value: unknown): number | null {

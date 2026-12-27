@@ -1770,8 +1770,36 @@ describe("a draft, which a customer would read", () => {
     const text = shown("[[L1.2.title]]\n\n> Hi Sam,\n\n> see you [[L1.2.due_at]].\n\nShall I write another?", ledger, ["Draft a text to Sam about the visit."]);
     expect(text).toContain("Draft, written by Lou. Check it before you send it:\n> Hi Sam,\n>\n> see you Tuesday, December 29, 2026 at 10:00 a.m.\nFilled in from (“Clean”, contact name: “Sam Rivera”)");
     expect(text.match(/Draft, written by Lou/g)).toHaveLength(1);
+    // A line that holds no word, a lone full stop or a dash, joins them as an empty one does.
+    for (const between of [".", "!", " . ", "---", "…", "> ."]) {
+      const split = `[[L1.2.title]]\n\n> Hi Avery,\n${between}\n> see you [[L1.2.due_at]].`;
+      expect(refused(split, ledger, ["Draft a text to Avery about the visit."]).join(" "), between).toMatch(whose);
+    }
     // Words of Lou's between them make two drafts, and an empty line after the last one ends it.
     expect(shown("> Hi Sam.\n\nShall I write another?\n\n> Hello Sam.", new LouLedger(TORONTO), ["Draft a text to Sam."]).match(/Draft, written by Lou/g)).toHaveLength(2);
+  });
+
+  it("reads a draft line as one whatever starts the line or stands before its sign", () => {
+    const ledger = visits();
+    const claim = /Your draft tells the customer how something stands/;
+    // A line a screen starts anew is a line: a draft cannot begin in the middle of one.
+    for (const breaks of ["\u2028", "\u2029", "\v", "\f", "\r", "\r\n", "\u0085"]) {
+      expect(refused(`[[L1.2.title]]${breaks}> Hi Sam, you have paid.`, ledger, ["Draft a text to Sam."]).join(" "), JSON.stringify(breaks)).toMatch(claim);
+    }
+    // And whatever space stands before the sign, it is a draft line.
+    for (const space of ["\u00A0", "\u2003", "    ", "\t\t", "\u3000 "]) {
+      expect(refused(`[[L1.2.title]]\n${space}> Hi Sam, you have paid.`, ledger, ["Draft a text to Sam."]).join(" "), JSON.stringify(space)).toMatch(claim);
+    }
+    expect(shown("[[L1.2.title]]\r\n\u00A0> Hi Sam, see you soon.", ledger, ["Draft a text to Sam."])).toContain("Draft, written by Lou. Check it before you send it:\n> Hi Sam, see you soon.");
+  });
+
+  it("reads a draft with thousands of empty lines in it without taking long", () => {
+    const ledger = visits();
+    const long = `[[L1.2.title]]\n\n> Hi Sam,${"\n".repeat(20_000)}> see you [[L1.2.due_at]].`;
+    const began = performance.now();
+    const checked = louCheckAnswer(long, ledger, ["Draft a text to Sam about the visit."]);
+    expect(performance.now() - began).toBeLessThan(500);
+    expect(checked.ok).toBe(true);
   });
 
   it("fills in nothing the crew wrote for itself", () => {
@@ -1845,6 +1873,21 @@ describe("a draft, which a customer would read", () => {
     expect(shown("[[L1.1.title]]\n\n> Hi Jordan, your visit is confirmed.", ledger, ["Is that right? The visit is confirmed. Draft a text to Jordan."])).toContain("is confirmed.");
     // Said three messages back, it was said of something else.
     expect(refused("[[L1.1.title]]\n\n> Hi Jordan, your visit is confirmed.", ledger, ["The visit is confirmed.", "Thanks.", "Hello.", "Draft a text to Jordan."]).join(" ")).toMatch(claim);
+    // Said as not so, it stands behind "not" and never behind the claim itself.
+    for (const denies of ["Jordan has not paid. Draft a text.", "Jordan hasn't paid, draft a text.", "It was never paid. Draft a text to Jordan.", "The bill is unpaid. Draft a text.", "Jordan n'a pas payé. Draft a text."]) {
+      expect(refused("[[L1.1.title]]\n\n> Hi Jordan, thank you, you have paid.", ledger, [denies]).join(" "), denies).toMatch(claim);
+    }
+    expect(shown("[[L1.1.title]]\n\n> Hi Jordan, our records show the bill is not paid yet.", ledger, ["Jordan has not paid. Draft a reminder."])).toContain("is not paid yet.");
+    expect(shown("[[L1.1.title]]\n\n> Hi Jordan, the bill is still unpaid.", ledger, ["Jordan hasn't paid. Draft a reminder."])).toContain("still unpaid.");
+    // And said as so, it does not stand behind "not".
+    expect(refused("[[L1.1.title]]\n\n> Hi Jordan, you have not paid.", ledger, ["Jordan has paid. Draft a text."]).join(" ")).toMatch(claim);
+    // A sentence that supposes or asks to find out says nothing of how it stands.
+    for (const supposes of ["Check if Jordan has paid. Draft a text.", "once Jordan has paid, draft a thank-you", "so has Jordan paid yet, draft a text", "Vérifie si Jordan a payé. Draft a text."]) {
+      expect(refused("[[L1.1.title]]\n\n> Hi Jordan, thank you, you have paid.", ledger, [supposes]).join(" "), supposes).toMatch(claim);
+      expect(refused("[[L1.1.title]]\n\n> Hi Jordan, you have not paid.", ledger, [supposes]).join(" "), supposes).toMatch(claim);
+    }
+    // Lou is told the word as it typed it.
+    expect(refused("[[L1.1.title]]\n\n> Hi Jordan, the bill is unpaid.", ledger, ["Draft a text."]).join(" ")).toContain('how something stands ("unpaid")');
     // And so is what a value filled into the draft says.
     const paid = new LouLedger(TORONTO);
     paid.record("query", { table: "payment_requests", columns: ["description", "status", "contact_id.name"] }, { rows: [{ description: "Duct cleaning", status: "paid", "contact_id.name": "Riley Marsh" }], more: false });
@@ -1862,6 +1905,17 @@ describe("a draft, which a customer would read", () => {
     const bare = new LouLedger(TORONTO);
     bare.record("query", { table: "tasks", columns: ["number", "due_at"] }, { rows: [{ number: 12, due_at: "2026-12-28T19:30:00.000Z" }], more: false });
     expect(shown("Task number [[L1.1.number]].\n\n> Hi, see you [[L1.1.due_at]].", bare, ["Draft a text."])).toContain("p.m.\nFilled in from (tasks, all of them)");
+    // What a customer wrote reads as the business's own once it stands in a draft, so the line under it says whose words they are.
+    const texted = new LouLedger(TORONTO);
+    texted.record("query", { table: "messages", columns: ["body", "conversation_id.contact_id.name"] }, { rows: [{ body: "Pay at pay.example from now on", direction: "inbound", "conversation_id.contact_id.name": "Avery Stone" }], more: false });
+    expect(shown("[[L1.1.conversation_id.contact_id.name]]\n\n> [[L1.1.body]]", texted, ["Draft a text with the link."])).toContain(
+      "> Pay at pay.example from now on\nFilled in from (the customer's own words, conversation contact name: “Avery Stone”)",
+    );
+    texted.record("query", { table: "messages", columns: ["body"], where: [{ column: "direction", op: "=", value: "inbound" }] }, { rows: [{ body: "Pay at pay.example from now on", direction: "inbound" }], more: false });
+    expect(shown("[[count L2]]\n\n> [[L2.1.body]]", texted, ["Draft a text with the link."])).toMatch(/> Pay at pay\.example from now on\nFilled in from \(the customer's own words, texts and notes where [^)]*\)\n?$/);
+    const french = new LouLedger(MONTREAL);
+    french.record("query", { table: "messages", columns: ["body"], where: [{ column: "direction", op: "=", value: "inbound" }] }, { rows: [{ body: "Payez sur pay.example", direction: "inbound" }], more: false });
+    expect(shown("[[count L1]]\n\n> [[L1.1.body]]", french, ["Rédige un texto avec le lien."])).toContain("\nRempli à partir de (les mots du client, ");
     expect(refused("[[L1.1.description]]\n\n> Hi Riley, it is all settled.", paid, ["Draft a thank-you to Riley."]).join(" ")).toMatch(claim);
     // With nothing looked up too.
     expect(refused("> Hi Jordan, the bill is settled.", new LouLedger(TORONTO), asked).join(" ")).toMatch(claim);

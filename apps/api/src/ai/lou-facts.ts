@@ -55,10 +55,10 @@ import {
   LOU_WRITE_A_SUM_PROBLEM,
   louBare,
   louBesideProblems,
+  louClaims,
   louConvertNotTypedProblem,
   louDayWord,
   louDraftClaimProblem,
-  louDraftClaims,
   louDraftFillProblem,
   louEverydayWord,
   louHasSign,
@@ -735,7 +735,11 @@ const OWN = /\(\(([\s\S]{1,600}?)\)\)/g;
 const DRAFT_WORDS = ["draft", "brouillon"];
 
 /** A line of a draft: it starts with `>`. */
-const DRAFT_LINE = /^[ \t]{0,3}>[ \t]?/;
+/** A draft line is told by how it starts, whatever space stands before the sign: a screen shows them all the same. */
+const DRAFT_LINE = /^\s*>[ \t]?/u;
+/** Every way a text can start a new line. A line a screen breaks at is a line here too, or a draft line could hide in the middle of one. */
+const LINE_BREAKS = /\r\n?|[\v\f\u0085\u2028\u2029]/gu;
+const lined = (written: string): string => written.replaceAll(LINE_BREAKS, "\n");
 const ROW_FIELD = /^(L\d{1,2})\.(\d{1,3})\.([a-z][a-z0-9_.]{0,79})$/;
 const ROWS_OF = /^rows (L\d{1,2})\s*:\s*([a-z0-9_., ]{1,300})$/;
 const SUM_OF = /^sum (L\d{1,2})\s*:\s*([a-z][a-z0-9_.]{0,79})$/;
@@ -836,12 +840,17 @@ function pieces(template: string): Piece[] {
   const out: Piece[] = [];
   const lines = template.split("\n");
   let at = 0;
-  // An empty line between two lines of a draft is the draft's: a customer reads both halves as one text, so they are checked as one.
-  const within = (line: number): boolean => {
-    let next = line;
-    while (next < lines.length && (lines[next] ?? "").trim() === "") next += 1;
-    return next < lines.length && DRAFT_LINE.test(lines[next] ?? "");
-  };
+  // A line with no letter and no figure between two lines of a draft is the draft's, empty or a lone full stop: a customer
+  // reads both halves as one text, so they are checked as one. Read once from the end, so a long run of them costs nothing.
+  const joins: boolean[] = [];
+  let draftNext = false;
+  for (let line = lines.length - 1; line >= 0; line -= 1) {
+    const text = lines[line] ?? "";
+    if (DRAFT_LINE.test(text)) draftNext = true;
+    else if (/[\p{L}\p{N}]/u.test(text)) draftNext = false;
+    joins[line] = draftNext;
+  }
+  const within = (line: number): boolean => joins[line] === true;
   while (at < lines.length) {
     const draft = DRAFT_LINE.test(lines[at] ?? "");
     const block: string[] = [];
@@ -1653,14 +1662,15 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
         // A sentence that ended and showed nothing is Lou's own. It is read by itself, and stands over nothing that follows.
         spoken(wrote.text);
         trailing = true;
-      } else {
+      } else if (wrote.text.trim() !== "") {
         // Words that no full stop ended stand over what comes next, as its heading.
         heading = `${heading} ${wrote.text}`;
       }
     }
     // Words of a sentence that showed no value may be a heading for the next one.
     if (sentence.length > 0 || valued.size > 0) wrote.before = "";
-    else if (!trailing) wrote.before = `${wrote.before} ${wrote.text}`;
+    // An empty line adds no word to it: thousands of them would otherwise be read again at every line.
+    else if (!trailing && wrote.text.trim() !== "") wrote.before = `${wrote.before} ${wrote.text}`;
     sentence = [];
     placed = new Map();
     whole = new Set();
@@ -1918,10 +1928,14 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
         // Beside money, how its record stands, as anywhere else.
         const money = drafted.map((one) => one.column).filter((column) => column.endsWith("_cents"));
         const labels = labelsOf(row, money, lookup.tool === "search");
-        const beside = labelParts(lookup, row, labels, showing);
+        // Words a customer wrote are said to be the customer's, as beside a text anywhere else: in a draft they would read as the business's own.
+        const theirs = drafted.some((one) => valuePart(lookup, row, one.column, showing).writtenBy === "customer") ? "customer" : "unknown";
+        const beside = labelParts(lookup, row, labels, showing, theirs);
+        // A record nothing names is at least one of what was looked for.
+        const one = labels.length > 0 ? beside : [...labelParts(lookup, row, [], showing, theirs).slice(0, 1), server(`${theirs === "customer" ? ", " : " ("}${ledger.words(lookup)})`)];
         // On the line under the draft, whether the draft ended its own line or the answer ended with it.
         const broke = parts.at(-1)?.text.endsWith("\n") === true;
-        parts.push(server(`${broke ? "" : "\n"}${WORDS[showing.locale].draftFrom}`), ...(beside.length > 0 ? beside : [server(` (${ledger.words(lookup)})`)]), server("\n"));
+        parts.push(server(`${broke ? "" : "\n"}${WORDS[showing.locale].draftFrom}`), ...one, server("\n"));
       }
     }
   }
@@ -1939,14 +1953,13 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
  * last messages, or a value filled into that draft says it.
  */
 function draftClaims(template: string, parts: readonly LouPart[], heard: LouHeard): string[] {
-  const backed = new Set<string>();
+  // A claim is backed by the same claim said the same way: "Avery has not paid" stands behind "not paid" and never behind "paid".
+  const claimed = (claim: { readonly word: string; readonly not: boolean }): string => `${claim.not ? "not " : ""}${claim.word}`;
   // "Has Avery paid?" asks, and says nothing of how it stands. Neither does a description that reads "Not yet paid".
-  wordsIn(louStated(heard.person.slice(-3)), backed);
-  wordsIn(
-    parts.filter((part) => part.kind === "record" && part.draft === true && ownName(part.column) === "status").map((part) => part.text),
-    backed,
-  );
-  return voiced(template, "draft").flatMap((draft) => louDraftClaims(draft).filter((word) => !backed.has(word)));
+  const statuses = parts.filter((part) => part.kind === "record" && part.draft === true && ownName(part.column) === "status").map((part) => part.text);
+  const backed = new Set([...louStated(heard.person.slice(-3)), ...statuses].flatMap((text) => louClaims(text).map(claimed)));
+  const bare = voiced(template, "draft").flatMap((draft) => louClaims(draft).filter((claim) => !backed.has(claimed(claim))));
+  return [...new Set(bare.map((claim) => claim.typed))];
 }
 
 export type LouChecked =
@@ -2025,7 +2038,7 @@ function exampleOf(ledger: LouLedger): string {
 }
 
 export function louCheckAnswer(written: string, ledger: LouLedger, heard: LouHeard | readonly string[]): LouChecked {
-  const template = cited(written, ledger);
+  const template = cited(lined(written), ledger);
   const rendered = louRender(template, ledger, Array.isArray(heard) ? [] : (heard as LouHeard).names);
   const { showing } = ledger;
   const words = WORDS[showing.locale];
@@ -2107,7 +2120,8 @@ export function louCheckAnswer(written: string, ledger: LouLedger, heard: LouHea
  * fills in is there to fill in, and its words pass what every draft's words pass. It goes under the plain list
  * of what was found, so the person still reads what it was written from before it.
  */
-export function louDraftKept(template: string, ledger: LouLedger, heard: LouHeard): readonly LouPart[] {
+export function louDraftKept(written: string, ledger: LouLedger, heard: LouHeard): readonly LouPart[] {
+  const template = lined(written);
   const only = template
     .split("\n")
     .filter((line) => DRAFT_LINE.test(line))
@@ -2133,7 +2147,7 @@ export interface LouFound {
  * and a half hours, the sum is the answer, whatever else stood around it.
  */
 export function louNotesKept(template: string, ledger: LouLedger, heard: LouHeard): LouFound | null {
-  const notes = voiced(template, "own").filter((note) => note.trim() !== "");
+  const notes = voiced(lined(template), "own").filter((note) => note.trim() !== "");
   if (notes.length === 0) return null;
   const checked = louCheckAnswer(notes.map((note) => `((${note.trim()}))`).join("\n"), ledger, heard);
   return checked.ok ? { text: checked.text, parts: checked.parts } : null;

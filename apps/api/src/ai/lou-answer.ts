@@ -29,6 +29,7 @@ import type { LouTransaction } from "./lou-reader";
 import { louSearchTool } from "./lou-search";
 import type { LouSearchContext } from "./lou-search";
 import { louSettle, louTake } from "./lou-spend";
+import type { LouHolding } from "./lou-spend";
 
 type Db = ReturnType<typeof getDb>;
 
@@ -299,6 +300,8 @@ export interface LouAnswerDeps {
   readonly transaction?: LouTransaction;
   readonly embedder?: LouQuestionEmbedder;
   readonly now?: () => Date;
+  /** Where the purse's take is kept while the question runs, for a question that is cut off. The purse is then settled through it. */
+  readonly holding?: LouHolding;
   /** Told about a tool failure the model is not told about: the tool's name and the error, for the error log. */
   readonly onToolError?: (tool: string, error: unknown) => void;
   /** Told when Lou steps back for a reason that is not its own: where, and the kind of failure, never its words. */
@@ -384,10 +387,13 @@ export async function louAnswer(
   let draft: readonly LouPart[] = [];
   let worked: LouFound | null = null;
   let spent = taken.takenCents;
+  const keeps = deps.holding;
   try {
     const result = await runLouLoop<LouContext>({
       ask: deps.ask ?? ((request) => askLou(env, LOU_DEFAULT_MODELS, request)),
       worstTurnCents: (request) => louWorstTurnCents(LOU_DEFAULT_MODELS, request),
+      // Cut off during a turn, it has cost at most this: the turns so far, the most this one could, and what a search may.
+      ...(keeps ? { onHold: (cents: number) => keeps.holds(taken, cents + LOU_SEARCH_RESERVE_CENTS) } : {}),
       tools,
       context: { reader, timezone, embed: (question) => embedder.embed(question) },
       messages: [{ role: "system", content: louSystemPrompt(who, now) }, ...conversation],
@@ -420,6 +426,6 @@ export async function louAnswer(
     return { outcome: "found_only", answer: found.text, parts: found.parts, ...told };
   } finally {
     // Whatever happened, the purse is told what it cost. If nothing is known, all of what was taken stays counted.
-    await louSettle(db, who.companyId, taken, spent);
+    await (keeps ? keeps.ended(taken, spent) : louSettle(db, who.companyId, taken, spent));
   }
 }

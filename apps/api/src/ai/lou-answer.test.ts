@@ -352,6 +352,62 @@ describe("the conversation as Lou reads it", () => {
   });
 });
 
+describe("one question whose take is kept while it runs", () => {
+  it("says before each turn what it can have cost, and settles through what keeps it and nowhere else", async () => {
+    const { db, calls } = database();
+    const { transaction } = reads([{ name: "Sample Customer One" }]);
+    const { ask } = scripted(
+      turn(null, [call("query", { table: "contacts", columns: ["name"], limit: 5 })], 0.2),
+      turn("[[L1.1.name]] is on the list.", [], 0.3),
+    );
+    const kept: { what: string; of: unknown; cents: number }[] = [];
+    const holding = {
+      holds: async (of: unknown, cents: number) => void kept.push({ what: "holds", of, cents }),
+      ended: async (of: unknown, cents: number) => {
+        kept.push({ what: "ended", of, cents });
+        return true;
+      },
+    };
+    const answer = await louAnswer(env(), db, WHO, ASKED, { ask, transaction, embedder: embedder(0.0001), now: () => NOW, holding });
+    expect(answer.outcome).toBe("answered");
+
+    const taken = { allowed: true, takenCents: LOU_REQUEST_CENTS, day: "2026-12-26" };
+    expect(kept.map(({ what, of }) => [what, of])).toEqual([["holds", taken], ["holds", taken], ["ended", taken]]);
+    const [first, second, ended] = kept.map(({ cents }) => cents);
+    // Each is the most it can have cost if it stops there: never under what it went on to cost, never over what was taken.
+    expect(first).toBeGreaterThan(0.2);
+    expect(second).toBeGreaterThanOrEqual(0.5001);
+    expect(second).toBeGreaterThan(first ?? 0);
+    expect(second).toBeLessThanOrEqual(LOU_REQUEST_CENTS);
+    expect(ended).toBeCloseTo(0.5001, 10);
+    // The purse is not told a second time.
+    expect(calls.map((entry) => entry.name)).toEqual(["api_lou_spend_take"]);
+  });
+
+  it("keeps nothing for a question that takes nothing", async () => {
+    const { db } = database({ take: { data: [{ allowed: false, day_cents: 250, month_cents: 300 }], error: null } });
+    const kept: string[] = [];
+    const holding = { holds: async () => void kept.push("holds"), ended: async () => kept.push("ended") > 0 };
+    const answer = await louAnswer(env(), db, WHO, ASKED, { ask: scripted().ask, transaction: reads().transaction, embedder: embedder(), now: () => NOW, holding });
+    expect([answer.outcome, kept]).toEqual(["over_day", []]);
+  });
+
+  it("tells what keeps it also when the model fell over", async () => {
+    const { db } = database();
+    const kept: [string, number][] = [];
+    const holding = {
+      holds: async (_taken: unknown, cents: number) => void kept.push(["holds", cents]),
+      ended: async (_taken: unknown, cents: number) => kept.push(["ended", cents]) > 0,
+    };
+    const answer = await louAnswer(env(), db, WHO, ASKED, { ask: scripted(new Error("down")).ask, transaction: reads().transaction, embedder: embedder(0), now: () => NOW, holding });
+    expect(answer.outcome).toBe("model_failed");
+    expect(kept.map(([what]) => what)).toEqual(["holds", "ended"]);
+    // Nobody knows what the turn cost, so it counts as the most it could: what was held for it, less the search's share.
+    expect(kept[1]?.[1]).toBeLessThanOrEqual(kept[0]?.[1] ?? 0);
+    expect(kept[1]?.[1]).toBeGreaterThan(0);
+  });
+});
+
 describe("one question, start to finish", () => {
   it("answers, with the reads made as the person and the purse told what it cost", async () => {
     const { db, calls, named } = database();
