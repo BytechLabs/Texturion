@@ -4,14 +4,13 @@ import com.loonext.android.BuildConfig
 import com.loonext.android.core.auth.Session
 import com.loonext.android.core.auth.SessionSource
 import com.loonext.android.core.auth.SupabaseAuth
-import com.loonext.android.core.auth.await
+import com.loonext.android.core.auth.awaitText
 import com.loonext.android.core.data.OfflineReadCache
 import com.loonext.android.core.data.SavedTick
 import com.loonext.android.core.data.isOfflineRead
 import com.loonext.android.core.data.showSavedTicks
 import com.loonext.android.core.diag.RecentErrors
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -418,8 +417,8 @@ class ApiClient(
             .build()
         // #195 F8: telephony-critical calls ride their own dispatcher/pool.
         val client = if (isTelephonyCriticalPath(path)) telephonyHttp else http
-        val response = try {
-            client.newCall(request).await()
+        val answer = try {
+            client.newCall(request).awaitText()
         } catch (cause: IOException) {
             // "The server said no" and "the server was never reached" are the
             // two answers a support conversation is actually trying to tell
@@ -432,12 +431,6 @@ class ApiClient(
                 messageKey = "common.errNetwork",
             )
         }
-        // The caller may be on the main thread, and the body can still be in flight when
-        // the headers arrive: reading it there throws NetworkOnMainThreadException.
-        return response.use {
-            withContext(Dispatchers.IO) {
-                RawResponse(it.code, it.body?.string().orEmpty(), label = "$method $path")
-            }
-        }
+        return RawResponse(answer.status, answer.text, label = "$method $path")
     }
 }
