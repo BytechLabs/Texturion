@@ -1526,6 +1526,7 @@ class IssueEvidenceScreenshotTest {
     /** Presses one answer in the Filter sheet and goes back to the list. */
     private fun choose(answer: String) {
         waitForText("Sort by")
+        waitForText(answer)
         compose.onNode(hasText(answer) and isSelectable()).performClick()
         compose.waitForIdle()
         compose.runOnUiThread {
