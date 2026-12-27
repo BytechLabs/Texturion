@@ -5,10 +5,15 @@ import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.model.Call
 import com.loonext.android.core.model.CallEffects
 import com.loonext.android.core.model.CallOutcome
+import com.loonext.android.core.model.Capability
+import com.loonext.android.core.model.CompanyView
 import com.loonext.android.core.model.allows
 import com.loonext.android.core.model.Member
+import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.model.PhoneNumberSummary
 import com.loonext.android.core.time.parseServerTime
+import com.loonext.android.features.compose.usSendApproved
+import com.loonext.android.features.settings.onlyHostedNumbers
 import com.loonext.android.telephony.AudioRoute
 import com.loonext.android.telephony.CallPhase
 import com.loonext.android.ui.common.formatPhone
@@ -286,6 +291,20 @@ fun callsToReturn(calls: List<Call>): Set<String> {
 fun isNewVoicemail(call: Call): Boolean =
     call.outcome == CallOutcome.VOICEMAIL && call.direction != "outbound" &&
         !call.voicemail_heard && !call.returned
+
+/**
+ * Whether texting missed callers back is worth offering: somebody rang and nobody answered, the
+ * setting is off, this person can turn it on, and the text could go out. A message somebody wrote
+ * means the setting was used and turned off, so it isn't offered again. Mirrors the web's
+ * offersTextBack.
+ */
+internal fun offersTextBack(company: CompanyView, role: String?, calls: List<Call>): Boolean =
+    !company.mctb_enabled &&
+        company.mctb_message == null &&
+        MemberRole.has(role, Capability.SETTINGS_MANAGE) &&
+        (company.country == "CA" || usSendApproved(company)) &&
+        !onlyHostedNumbers(company) &&
+        calls.any { it.direction != "outbound" && it.outcome == CallOutcome.MISSED && !isSpamWithoutWords(it) }
 
 /** One row of a list of calls: the newest of them, and how many it stands for. */
 data class FoldedCall(val call: Call, val times: Int = 1)

@@ -373,7 +373,13 @@ fun CallsScreen(
     val settingsCompany by remember(companyId) {
         graph.storeCache.flowOf<CompanyView>(CacheKeys.settingsHome(companyId))
     }.collectAsStateWithLifecycle()
-    val textBackOn = (settingsCompany ?: me.company)?.mctb_enabled == true
+    val company = settingsCompany ?: me.company
+    val textBackOn = company?.mctb_enabled == true
+    // From the whole log, so the offer keeps its place while the filter changes.
+    val textBackOffered = remember(company, defaultLog, me.memberships) {
+        val role = me.memberships.firstOrNull { it.company_id == companyId }?.role
+        company?.id == companyId && offersTextBack(company, role, defaultLog?.calls.orEmpty())
+    }
 
     val snackbar = remember { SnackbarHostState() }
     fun editLogs(edit: (List<Call>) -> List<Call>) = editCallLogs(graph.storeCache, companyId, phoneLineId, edit)
@@ -502,6 +508,15 @@ fun CallsScreen(
                         reason = null
                     },
                     modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 4.dp),
+                )
+            }
+            // Not beside the reason chip: that is a visit to look at a few calls.
+            if (company != null && textBackOffered && reason == null) {
+                TextBackOffer(
+                    graph = graph,
+                    company = company,
+                    say = { say(it) },
+                    modifier = Modifier.padding(horizontal = 18.dp),
                 )
             }
             RefreshBox(
