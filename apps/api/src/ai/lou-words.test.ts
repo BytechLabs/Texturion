@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { louSpeaksOfRecords, louWordProblems } from "./lou-words";
+import { louHollow, louNameWords, louOfTheirs, louWordProblems } from "./lou-words";
 import type { LouVoice } from "./lou-words";
 
 /** What was read: two customers, a text and a task. */
@@ -233,11 +233,38 @@ describe("a draft for the person to send", () => {
   });
 });
 
-describe("whether wording speaks of the records", () => {
-  it("goes by the words people call them", () => {
-    expect(louSpeaksOfRecords("Which customer do you mean?")).toBe(true);
-    expect(louSpeaksOfRecords("De quelle tâche parlez-vous ?")).toBe(true);
-    expect(louSpeaksOfRecords("Happy to help. What would you like to know?")).toBe(false);
+describe("what speaks of the workspace's own", () => {
+  const people = new Set(["avery", "stone"]);
+
+  it("is somebody in the records, somebody by he or she, or a thing it keeps in particular", () => {
+    expect(louOfTheirs("Avery Stone settled the bill.", people)).toEqual(["avery", "stone", "the bill"]);
+    expect(louOfTheirs("The visit went well.", people)).toEqual(["the visit"]);
+    expect(louOfTheirs("She called back.", people)).toEqual(["she"]);
+    expect(louOfTheirs("Le client a payé la facture.", people)).toEqual(["le client", "la facture"]);
+    // What is so anywhere needs none of them.
+    expect(louOfTheirs("1 US gallon = 3.785 litres.", people)).toEqual([]);
+    expect(louOfTheirs("A quote says what the work will cost.", people)).toEqual([]);
+  });
+
+  it("is wider in a question: our calls, any tasks, tasks today", () => {
+    expect(louOfTheirs("Did we miss any calls?", people, true)).toEqual(["any calls"]);
+    expect(louOfTheirs("Tasks today?", people, true)).toEqual(["tasks"]);
+    expect(louOfTheirs("Has avery paid?", people, true)).toEqual(["avery"]);
+    expect(louOfTheirs("How many litres are in a US gallon?", people, true)).toEqual([]);
+    expect(louOfTheirs("How do I write a good quote?", people, true)).toEqual([]);
+  });
+
+  it("knows a note that says nothing without the question", () => {
+    for (const note of ["Yes.", "No, it isn't.", "That's right.", "Oui, c'est ça."]) expect(louHollow(note), note).toBe(true);
+    expect(louHollow("Yes, 1 US gallon = 3.785 litres.")).toBe(false);
+  });
+
+  it("takes from what the person typed the words that could be of a name", () => {
+    expect(louNameWords(["Has Avery Stone settled the bill?"])).toEqual(["avery", "stone", "settled", "bill"]);
+    // An everyday small word counts only with a capital inside a sentence.
+    expect(louNameWords(["Will it rain? Is Will in?"])).toEqual(["rain", "will"]);
+    // The person's own name is nobody's record.
+    expect(louNameWords(["I'm Sam. Avery's bill?"], ["Sam Reed"])).toEqual(["avery", "bill"]);
   });
 });
 

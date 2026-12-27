@@ -131,7 +131,7 @@ export interface LouLoopOptions<C> {
    * Looks at an answer before it counts, and may change the words that are shown. Its
    * problems are read by the model, so they are words written by the server.
    */
-  readonly accept?: (text: string) => LouAccepted;
+  readonly accept?: (text: string) => LouAccepted | Promise<LouAccepted>;
 }
 
 const LAST_TURN =
@@ -271,7 +271,7 @@ export async function runLouLoop<C>(options: LouLoopOptions<C>): Promise<LouLoop
         if (options.accept === undefined) return ended("answered", turn.text);
         let accepted: LouAccepted;
         try {
-          accepted = options.accept(turn.text);
+          accepted = await options.accept(turn.text);
         } catch {
           // An answer nobody could look at is not shown.
           return ended("not_shown", null);

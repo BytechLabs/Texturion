@@ -93,7 +93,7 @@ describe("the select Lou's query tool writes", () => {
       limit: 5,
     });
     expect(query.text).toBe(
-      'select "title", "number" from "tasks" where "title" ilike $1 and "created_at" >= $2 and "assigned_user_id" is null' +
+      'select "title", "number", "done_at" from "tasks" where "title" ilike $1 and "created_at" >= $2 and "assigned_user_id" is null' +
         ' order by "created_at" desc nulls last limit $3',
     );
     expect(query.values).toEqual([String.raw`%50\% off\_now%`, "2026-12-27T00:00:00.000Z", 6]);
@@ -376,15 +376,22 @@ describe("a column of the record a row leads to", () => {
   it("is read by the database in the same select, one record away or two", () => {
     const { query, names } = louQuerySql({ table: "tasks", columns: ["title", "contact_id.name", "assigned_user_id.display_name"] });
     expect(query.text).toBe(
-      'select "title", (select "f1"."name" from "contacts" as "f1" where "f1"."id" = "tasks"."contact_id" limit 1) as "followed_2",' +
-        ' (select "f1"."display_name" from "profiles" as "f1" where "f1"."user_id" = "tasks"."assigned_user_id" limit 1) as "followed_3"' +
+      // A customer's name is read with the link it was reached by and the customer's number: an empty name alone does not say whether there is a customer.
+      'select "title", (select "f1"."name" from "contacts" as "f1" where "f1"."id" = "tasks"."contact_id" limit 1) as "followed_2", "contact_id",' +
+        ' (select "f1"."phone_e164" from "contacts" as "f1" where "f1"."id" = "tasks"."contact_id" limit 1) as "followed_4",' +
+        ' (select "f1"."display_name" from "profiles" as "f1" where "f1"."user_id" = "tasks"."assigned_user_id" limit 1) as "followed_5"' +
         ' from "tasks" limit $1',
     );
-    expect(names).toEqual({ followed_2: "contact_id.name", followed_3: "assigned_user_id.display_name" });
-    expect(louQuerySql({ table: "messages", columns: ["conversation_id.contact_id.name"] }).query.text).toBe(
+    expect(names).toEqual({ followed_2: "contact_id.name", followed_4: "contact_id.phone_e164", followed_5: "assigned_user_id.display_name" });
+    const far = louQuerySql({ table: "messages", columns: ["conversation_id.contact_id.name"] });
+    expect(far.query.text).toBe(
       'select (select (select "f2"."name" from "contacts" as "f2" where "f2"."id" = "f1"."contact_id" limit 1)' +
-        ' from "conversations" as "f1" where "f1"."id" = "messages"."conversation_id" limit 1) as "followed_1" from "messages" limit $1',
+        ' from "conversations" as "f1" where "f1"."id" = "messages"."conversation_id" limit 1) as "followed_1",' +
+        ' (select "f1"."contact_id" from "conversations" as "f1" where "f1"."id" = "messages"."conversation_id" limit 1) as "followed_2",' +
+        ' (select (select "f2"."phone_e164" from "contacts" as "f2" where "f2"."id" = "f1"."contact_id" limit 1)' +
+        ' from "conversations" as "f1" where "f1"."id" = "messages"."conversation_id" limit 1) as "followed_3" from "messages" limit $1',
     );
+    expect(far.names).toEqual({ followed_1: "conversation_id.contact_id.name", followed_2: "conversation_id.contact_id", followed_3: "conversation_id.contact_id.phone_e164" });
     // A table that leads to itself: the row outside is still the one meant.
     expect(louQuerySql({ table: "quotes", columns: ["replaces_quote_id.status"] }).query.text).toBe(
       'select (select "f1"."status" from "quotes" as "f1" where "f1"."id" = "quotes"."replaces_quote_id" limit 1) as "followed_1" from "quotes" limit $1',
@@ -496,7 +503,7 @@ describe("when a task is due", () => {
     );
     // The day a time falls on here is worked out on the server and sent as a day: the database's own list of time zones is not asked.
     expect(query.text).toBe(
-      'select "title" from "tasks" where ("due_at" >= $1 or "due_on" >= $2::date)' +
+      'select "title", "done_at" from "tasks" where ("due_at" >= $1 or "due_on" >= $2::date)' +
         ' and "due_at" is distinct from $3' +
         ' and ("due_at" is null and "due_on" is null) and ("due_at" is not null or "due_on" is not null)' +
         ' order by coalesce("due_at", "due_on"::timestamp at time zone $4) asc nulls last limit $5',
@@ -601,7 +608,7 @@ describe("a request the query tool does not understand whole", () => {
   });
 
   it("reads a column named the way a condition names one", () => {
-    expect(louQuerySql({ table: "tasks", columns: [{ column: "title" }, { column: "contact_id.name" }] }).names).toEqual({ followed_2: "contact_id.name" });
+    expect(louQuerySql({ table: "tasks", columns: [{ column: "title" }, { column: "contact_id.name" }] }).names).toEqual({ followed_2: "contact_id.name", followed_4: "contact_id.phone_e164" });
     expect(refusal({ table: "tasks", columns: [{ column: "title", as: "x" }] })).toMatch(/^A column is named by its name alone/);
     // Or as its name, which is as plain. Whatever is inside is still a name on the list, and one name only.
     expect(louQuerySql({ table: "tasks", columns: [{ name: "title" }] }).query.text).toBe('select "title" from "tasks" limit $1');

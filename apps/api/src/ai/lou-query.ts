@@ -635,12 +635,26 @@ export function louQuerySql(given: Record<string, unknown>, zone = "UTC"): LouSe
       const status = { ...read, column: "status", kind: own(own(LOU_READABLE, read.table), "status") ?? "text" };
       if (!wanted.has(keyOf(status))) wanted.set(keyOf(status), status);
     }
+    // Nor a customer's name without the link it was reached by, and the customer's number. An empty name alone
+    // would not say which it is: no customer, a customer saved with no name, or one this person cannot read.
+    const [last] = read.links.slice(-1);
+    if (last !== undefined && read.table === "contacts" && read.column === "name") {
+      const holder = read.links.at(-2)?.table ?? table;
+      const link = { links: read.links.slice(0, -1), table: holder, column: last.column, kind: "id" };
+      if (own(own(LOU_READABLE, holder), last.column) !== undefined && !wanted.has(keyOf(link))) wanted.set(keyOf(link), link);
+      const number = { ...read, column: "phone_e164", kind: "text" };
+      if (!wanted.has(keyOf(number))) wanted.set(keyOf(number), number);
+    }
     // Nor a text without who wrote it: the customer, or the crew. Shown beside a customer's name, the crew's reply would read as the customer's.
     if (read.table === "messages" && read.column === "body") {
       const direction = { ...read, column: "direction", kind: own(own(LOU_READABLE, "messages"), "direction") ?? "text" };
       if (!wanted.has(keyOf(direction))) wanted.set(keyOf(direction), direction);
     }
   }
+  // A task read in the order of a time is read with whether it is done: one finished early is not the next one.
+  const [ordered] = Array.isArray(input.order) ? (input.order as { column: string }[]) : [];
+  const byTime = ordered !== undefined && ["time", "date"].includes(path(table, ordered.column).kind);
+  if (table === "tasks" && byTime && !wanted.has("done_at")) wanted.set("done_at", path(table, "done_at"));
   const names: Record<string, string> = {};
   const select = joined(
     [...wanted.entries()].map(([key, one], index) => {

@@ -46,19 +46,29 @@ import {
   LOU_NOTE_PROBLEM,
   LOU_OVER_DRAFT_PROBLEM,
   LOU_OWN_PROBLEM,
+  LOU_PEOPLE_UNKNOWN_PROBLEM,
   LOU_SIGN_PROBLEM,
+  LOU_UNLOOKED_PROBLEM,
+  louAskedOfTheirsProblem,
   louBesideProblems,
   louDayWord,
   louEverydayWord,
   louHasSign,
+  louHollow,
   louIsSum,
   louKindWord,
+  louNoteOfTheirsProblem,
+  louOffers,
+  louOfTheirs,
   louOwnWordsOutside,
   louOwnWordsProblem,
-  louSpeaksOfRecords,
+  louSentences,
   louSpeaksToPerson,
   louStandingProblem,
   louStandingWords,
+  louSumProblem,
+  louSums,
+  louTellsNow,
   louWordProblems,
 } from "./lou-words";
 import type { LouHeard, LouVoice } from "./lou-words";
@@ -163,6 +173,8 @@ interface Words {
   readonly chosen: string;
   /** Beside a record that was read with its customer and has none. */
   readonly nobodys: string;
+  /** Before the number of a customer who is saved with no name. */
+  readonly unnamed: string;
   readonly chosenOf: (count: number) => string;
   readonly row: string;
   readonly cut: string;
@@ -229,6 +241,7 @@ const WORDS: Readonly<Record<LouLocale, Words>> = {
     records: "records",
     chosen: "one chosen record",
     nobodys: "no customer saved",
+    unnamed: "customer with no name saved: ",
     chosenOf: (count) => `${count} chosen records`,
     row: "the record",
     cut: "…",
@@ -288,6 +301,7 @@ const WORDS: Readonly<Record<LouLocale, Words>> = {
     records: "éléments",
     chosen: "un élément choisi",
     nobodys: "aucun client enregistré",
+    unnamed: "client enregistré sans nom : ",
     chosenOf: (count) => `${count} éléments choisis`,
     row: "l'élément",
     cut: "…",
@@ -1045,6 +1059,37 @@ function holds(row: Row, column: string): boolean {
   return isWords(value) && value.trim() !== "";
 }
 
+/** A customer's number, read beside the name for when no name is saved. */
+function isCustomersNumber(column: string): boolean {
+  return column === "customer_phone" || column === "contact_id.phone_e164" || column.endsWith(".contact_id.phone_e164");
+}
+
+/**
+ * The column that says whose a row is, as far as it was read: the customer's name, their
+ * number when they are saved with no name, or the empty name itself when the row points at
+ * nobody. Null when it cannot be told. An empty name alone says too little: a customer in the
+ * Trash, or one this person may not read, is not "no customer saved". Nobody's is said only
+ * of a row whose own link is empty.
+ */
+function customerOf(row: Row, found: boolean): string | null {
+  const byName = CUSTOMER_COLUMNS.find((column) => holds(row, column));
+  if (byName !== undefined) return byName;
+  // A customer's own row is nobody else's.
+  if (row.kind === "contact") return null;
+  if (found) {
+    if (holds(row, "customer_phone")) return "customer_phone";
+    // A task and a call hold the link themselves. A text and a comment reach it through another record.
+    const own = row.kind === "task" || row.kind === "call";
+    // A found row leaves out what is empty, so no link is an empty link.
+    return own && (row.customer_id ?? null) === null ? "customer" : null;
+  }
+  const asked = CUSTOMER_COLUMNS.find((column) => Object.hasOwn(row, column));
+  if (asked === undefined || !asked.endsWith(".name")) return null;
+  const link = asked.slice(0, -".name".length);
+  if (holds(row, `${link}.phone_e164`)) return `${link}.phone_e164`;
+  return !link.includes(".") && Object.hasOwn(row, link) && row[link] === null ? asked : null;
+}
+
 /**
  * The columns of a row to write beside its values, given the ones a sentence shows already:
  * what the record is called, and the customer it is for. Lou's words may say "Avery's visit"
@@ -1056,10 +1101,8 @@ function labelsOf(row: Row, shown: readonly string[], found = false): string[] {
   const main = labelOf(row);
   if (main !== null && !shown.some((column) => NAMING_COLUMNS.includes(column) || column === "words")) out.push(main);
   // Whose a record is stands beside it also when it is nobody's: a voicemail from a number no customer has, shown in an answer about a customer, would otherwise read as theirs.
-  // A search hands back the customer wherever there is one, so a found row without one has none. A customer's own row is nobody else's.
-  const nobodys = found ? "customer" : CUSTOMER_COLUMNS.find((column) => Object.hasOwn(row, column));
-  const customer = CUSTOMER_COLUMNS.find((column) => holds(row, column)) ?? (row.kind === "contact" ? undefined : nobodys);
-  if (customer !== undefined && !out.includes(customer) && !shown.includes(customer)) out.push(customer);
+  const customer = customerOf(row, found);
+  if (customer !== null && !out.includes(customer) && !shown.includes(customer)) out.push(customer);
   // Money says nothing of whether it came in. How its record stands is written beside every amount.
   for (const column of shown) {
     const status = `${column.slice(0, column.lastIndexOf(".") + 1)}status`;
@@ -1081,7 +1124,8 @@ function labelParts(lookup: LouLookup, row: Row, labels: readonly string[], show
     }
     const name = valuePart(lookup, row, column, showing);
     // What a record is called needs no saying. Whose it is does: "(contact name: ...)" beside a crew member's name is not that person's other name.
-    const lead = CUSTOMER_COLUMNS.includes(column) || ownName(column) === "status" ? `${said(column)}: ` : "";
+    const whose = isCustomersNumber(column) ? WORDS[showing.locale].unnamed : `${said(column)}: `;
+    const lead = CUSTOMER_COLUMNS.includes(column) || ownName(column) === "status" || isCustomersNumber(column) ? whose : "";
     out.push(server(`${at === 0 ? " (" : ", "}${lead}`), { ...name, text: name.text.length > LABEL_CHARS ? `${name.text.slice(0, LABEL_CHARS).trimEnd()}…` : name.text });
   }
   if (out.length > 0) out.push(server(")"));
@@ -1172,6 +1216,9 @@ function stillToCome(lookup: LouLookup | undefined, showing: LouShowing): boolea
   const [order] = lookup !== undefined && Array.isArray(lookup.input.order) ? lookup.input.order : [];
   const value = lookup !== undefined && isRecord(order) && typeof order.column === "string" ? lookup.rows[0]?.[order.column] : undefined;
   if (typeof value !== "string" || showing.now === undefined) return false;
+  // A task done ahead of its time is not to come, and one not known to be open is not either.
+  const [row] = lookup?.rows ?? [];
+  if (lookup !== undefined && tableOf(lookup) === "tasks" && !(row !== undefined && Object.hasOwn(row, "done_at") && row.done_at === null)) return false;
   // A day with no time is still to come through the whole of that day here.
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
     return value >= new Intl.DateTimeFormat("en-CA", { timeZone: showing.timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(showing.now);
@@ -1738,6 +1785,9 @@ function voiced(template: string, voice: LouVoice): string[] {
     .map((piece) => piece.text.replaceAll(REFERENCE, " "));
 }
 
+/** Stands where the server's date and time go, in a sentence read with nothing looked up. No letter, and no end of a sentence. */
+const NOW_STANDS = "\u2022";
+
 /** A reference, a note of Lou's own, or a quotation typed in double or angled quotation marks. */
 const TYPED_QUOTE = /\[\[[^\]\n]{1,200}\]\]|\(\([\s\S]{1,600}?\)\)|["“«]\s?([^"“”«»\n]{3,400}?)\s?["”»]/gu;
 
@@ -1815,6 +1865,32 @@ export function louCheckAnswer(written: string, ledger: LouLedger, heard: LouHea
     // After a lookup a note is a sum Lou worked out. "The bill is settled." in a note is a claim about a record all the same.
     if (ledger.lookups.length > 0 && !louIsSum(own)) told([LOU_NOTE_PROBLEM]);
   }
+  // With nothing looked up, Lou's plain words ask or offer and state nothing: what it knows goes in a note, where the person is told it was not read.
+  const notes = voiced(template, "own").filter((note) => /\p{L}|\d/u.test(note));
+  if (ledger.lookups.length === 0) {
+    const mine = new Set(known.names.flatMap((name) => name.toLowerCase().match(/\p{L}+/gu) ?? []));
+    // The date and time are the server's, with nothing looked up as well: "It is [[now]]."
+    const spoken = pieces(template)
+      .filter((piece) => piece.voice === "lou")
+      .map((piece) => piece.text.replaceAll(REFERENCE, NOW_STANDS))
+      .join(" ");
+    const states = (sentence: string): boolean =>
+      sentence.includes(NOW_STANDS) ? !louTellsNow(sentence.replaceAll(NOW_STANDS, " ")) : !louOffers(sentence, mine);
+    if (louSentences(spoken).some((sentence) => states(sentence))) told([LOU_UNLOOKED_PROBLEM]);
+    // And a note holds what is so anywhere. One that answers a question about the records, names somebody in them, or only says yes, is no knowledge.
+    const knowledge = notes.filter((note) => !louIsSum(note));
+    const people = known.people === null ? null : new Set(known.people);
+    const asked = people === null ? [] : louOfTheirs(known.person.at(-1) ?? "", people, true);
+    for (const note of knowledge) {
+      if (people === null) told([LOU_PEOPLE_UNKNOWN_PROBLEM]);
+      else if (asked.length > 0) told([louAskedOfTheirsProblem(asked)]);
+      else if (louHollow(note) || louOfTheirs(note, people).length > 0) told([louNoteOfTheirsProblem(louOfTheirs(note, people))]);
+    }
+  }
+  // A sum is worked out again here, in a note and in a draft alike: the model's arithmetic is as good as its facts.
+  for (const text of [...voiced(template, "own"), ...voiced(template, "draft")]) {
+    for (const sum of louSums(text, ledger.showing.locale)) if (!sum.right) told([louSumProblem(sum)]);
+  }
   if (ledger.lookups.length > 0 && [plain, ...voiced(template, "own")].some((text) => louHasSign(text))) told([LOU_SIGN_PROBLEM]);
   for (const draft of voiced(template, "draft")) told(louWordProblems("draft", draft, read, known));
   // After a lookup that found nothing, "none" is the server's to say.
@@ -1832,8 +1908,8 @@ export function louCheckAnswer(written: string, ledger: LouLedger, heard: LouHea
   }
   if (!rendered.ok || problems.length > 0) return { ok: false, problems };
   const parts = [...rendered.parts];
-  // With nothing looked up, wording that speaks of the records is told apart from an answer that read them.
-  if (ledger.lookups.length === 0 && louSpeaksOfRecords(plain)) parts.push(server(`\n\n${words.unlooked}`));
+  // A draft written with nothing looked up says so under it. A note says beside it that it was not read from the records.
+  if (ledger.lookups.length === 0 && voiced(template, "draft").length > 0) parts.push(server(`\n\n${words.unlooked}`));
   if (ledger.failed > 0) parts.push(server(`\n\n${words.failed}`));
   return { ok: true, text: louPartsText(parts, showing), parts };
 }

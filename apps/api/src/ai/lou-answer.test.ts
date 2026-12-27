@@ -209,7 +209,10 @@ describe("Lou's instructions", () => {
     expect(prompt).toContain("A row's name works as the value there: L2.1.id.");
     expect(prompt).toContain("A search that finds nothing has told you nothing.");
     // Lou still thinks: what it works out itself has its own place, told to the person as such.
-    expect(prompt).toContain("goes in double round brackets: ((15% of 240 is 36.))");
+    expect(prompt).toContain("goes in double round brackets and nowhere else: ((15% of 240 = 36))");
+    // And it promises nothing it cannot do, and answers nothing about the records from what it knows.
+    expect(prompt).toContain("You cannot text, call, send, remind, reply to anybody or change anything");
+    expect(prompt).toContain("With nothing looked up, your own words only ask or offer");
   });
 
   it("explains no one kind of record: what a field can hold comes from the list of tables", () => {
@@ -431,7 +434,7 @@ describe("one question, start to finish", () => {
       }),
       spentCents: () => 0.001,
     };
-    const { ask, requests } = scripted(turn(null, [call("search", { about: "a leak" })]), turn("I can't search by meaning for the moment."));
+    const { ask, requests } = scripted(turn(null, [call("search", { about: "a leak" })]), turn("I can't search for the moment."));
     const answer = await louAnswer(env(), db, WHO, ASKED, { ask, transaction: reads().transaction, embedder: down });
     expect(answer.outcome).toBe("answered");
     expect(answer.calls).toEqual([{ name: "search", ok: false }]);
@@ -734,6 +737,45 @@ describe("facts come from the lookups, not from the model", () => {
     expect(answer.answer).toBe("It is Sunday, December 27, 2026 at 2:05 p.m.");
   });
 
+  it("asks the records who is somebody before it shows what Lou knows, and only then", async () => {
+    const names = (rows: LouRow[], fails = false) => {
+      const asked: LouQuery[] = [];
+      const transaction: LouTransaction = async (_connection, _pass, query) => {
+        asked.push(query);
+        if (fails) throw new Error("no connection");
+        return query.text.includes("regexp_split_to_table") ? rows : CUSTOMERS;
+      };
+      return { transaction, asked };
+    };
+    const knows = turn("((1 US gallon = 3.785 litres.))", [], 0.1);
+    // A question about the world: asked once, nobody is named, and what Lou knows is shown.
+    const world = names([]);
+    const gallon = [{ role: "user", content: "How many litres are in a US gallon?" }];
+    const general = await run(scripted(knows), WHO, world.transaction, gallon);
+    expect(general.answer).toBe("1 US gallon = 3.785 litres. (my own working, not read from your records)");
+    expect(world.asked).toHaveLength(1);
+    expect(world.asked[0]?.values).toContainEqual(["many", "litres", "us", "gallon"]);
+    // A question that names somebody in the records is not answered from what Lou knows, however it is put.
+    const somebody = names([{ word: "avery" }, { word: "stone" }]);
+    const bill = [{ role: "user", content: "Has Avery Stone settled the bill?" }];
+    for (const said of ["Avery settled the bill.", "Yes.", "((Avery Stone settled the bill.))", "((Yes, it is settled.))"]) {
+      const wrong = turn(said, [], 0.1);
+      expect((await run(scripted(wrong, wrong, wrong), WHO, somebody.transaction, bill)).outcome, said).toBe("not_shown");
+    }
+    // The names are asked once a request, whatever was rewritten.
+    expect(somebody.asked).toHaveLength(4);
+    // An offer states nothing, so it is shown.
+    expect((await run(scripted(turn("I can look up their payment requests.")), WHO, somebody.transaction, bill)).outcome).toBe("answered");
+    // When the names cannot be read, nothing Lou knows is shown, and a sum still is.
+    const down = names([], true);
+    expect((await run(scripted(knows, knows, knows), WHO, down.transaction, gallon)).outcome).toBe("not_shown");
+    expect((await run(scripted(turn("((85 × 3.5 = 297.50))")), WHO, down.transaction, gallon)).answer).toContain("297.50");
+    // After a lookup nothing is asked: the answer is held to what was found.
+    const after = names([]);
+    await run(scripted(lookUp, turn("[[rows L1: name]]")), WHO, after.transaction);
+    expect(after.asked.filter((query) => query.text.includes("regexp_split_to_table"))).toHaveLength(0);
+  });
+
   it("says none in the server's words, with how much there is without the conditions", async () => {
     const { transaction, asked } = readsInTurn([], [{ count: 5 }]);
     const voicemails = call("query", { table: "calls", columns: ["voicemail_transcript"], where: [{ column: "outcome", op: "=", value: "voicemail" }] });
@@ -808,9 +850,9 @@ describe("facts come from the lookups, not from the model", () => {
     const script = scripted(turn("((15% of 180 is 27.))\n\n> Hi Jordan, replacing a thermostat is 180 dollars installed.\n> Want us to book a time today?"));
     const answer = await run(script, WHO, reads().transaction, said);
     expect(answer.answer).toBe(
-      "15% of 180 is 27. (my own working, not read from your records)\n\nDraft, written by Lou:\n> Hi Jordan, replacing a thermostat is 180 dollars installed.\n> Want us to book a time today?",
+      "15% of 180 is 27. (my own working, not read from your records)\n\nDraft, written by Lou:\n> Hi Jordan, replacing a thermostat is 180 dollars installed.\n> Want us to book a time today?\n\n(I did not look at your records for this.)",
     );
-    expect(answer.parts.map((part) => part.kind)).toEqual(["own", "lou", "draft"]);
+    expect(answer.parts.map((part) => part.kind)).toEqual(["own", "lou", "draft", "server"]);
   });
 
   it("checks a planted line like any other words: it is shown only as the record it is", async () => {

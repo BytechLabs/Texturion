@@ -102,7 +102,7 @@ describe("the one select", () => {
   });
 
   it("reads only columns that are on Lou's list", () => {
-    const columns = [...query.text.matchAll(/\b([mtcvnopk])\.([a-z_]+)/g)].map((match) => ({
+    const columns = [...query.text.matchAll(/\b([mtcvnopk])\.([a-z_0-9]+)/g)].map((match) => ({
       table: LOU_SEARCH_TABLES[match[1] ?? ""] ?? "",
       column: match[2] ?? "",
     }));

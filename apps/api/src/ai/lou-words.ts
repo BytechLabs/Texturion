@@ -40,6 +40,12 @@ export interface LouHeard {
   readonly person: readonly string[];
   /** Names the server gave: the person's own and the workspace's. */
   readonly names: readonly string[];
+  /**
+   * Words the person typed that are a word of somebody's name in their records: a customer,
+   * a business, a member. Asked of the database only when an answer looked nothing up. Null
+   * when it could not be asked, and then nothing Lou knows is shown.
+   */
+  readonly people?: readonly string[] | null;
 }
 
 /** What was read from records in this request. */
@@ -281,17 +287,17 @@ const OWN_SMALL = list(
   `a an the this that these those it them their its your yours my me mine you i we us our one ones any some more another
    other others each all both else rest of for to with on in at by about from into over up out and or but if not than as
    so then also too instead again later yet first last latest next soon once now here there which what who when where
-   how why whether just please sorry thanks thank hi hello happy glad let back
+   how why whether just please sorry thanks thank hi hello happy glad let back moment sure
    le la les un une des du de ce cet cette ces leur leurs votre vos mon ma mes moi vous je nous que en dans sur à au aux
    pour avec par et ou mais si pas ne plus autre autres aussi encore ici tout tous toute toutes chaque quel quelle quels
    quelles quoi comment quand où pourquoi cela ça puis ensuite plutôt abord désolé désolée merci bonjour voici
-   voulez souhaitez aimeriez dites dois`,
+   voulez souhaitez aimeriez dites dois parlez dire`,
 );
 const OWN_DOES = list(
   `draft write rewrite reword shorten lengthen list show look check search count add total change edit update remind
    reply answer text call send help pull summarize summarise sort group filter narrow widen compare try go keep make
    get give use read repeat start continue wait mark pick choose prepare create set schedule assign move save copy
-   translate adjust polish expand trim tighten include remove view
+   translate adjust polish expand trim tighten include remove view share
    rédiger rédige écrire écrive réécrire raccourcir raccourcisse lister liste montrer montre chercher cherche vérifier
    vérifie compter compte ajouter ajoute modifier modifie changer change rappeler rappelle répondre réponde envoyer
    envoie appeler appelle aider aide résumer résume trier trie comparer compare essayer essaie reformuler reformule
@@ -302,7 +308,7 @@ const OWN_THINGS = list(
    voicemail voicemails crew member members person people request requests quote quotes comment comments replies tag
    tags line lines app reminder reminders question summary detail details wording version way step option options
    time date day week address phone number name title description amount status priority transcript word words
-   thing things anything something either schedule planner times transcripts due
+   thing things anything something either schedule planner times transcripts due payment payments loonext instructions
    different shorter longer short long quick full whole less further wider broader elsewhere
    brouillon brouillons rappel rappels réponse réponses résumé résumés détail détails application appli tâche tâches client clients cliente texto textos
    message messages appel appels demande demandes devis équipe membre membres commentaire commentaires version
@@ -326,18 +332,71 @@ const OWN_ONLY_AFTER: Readonly<Record<string, ReadonlySet<string>>> = {
   want: new Set([START, "you", "i", "we"]),
   like: new Set(["would", "you", "you'd", "i", "i'd", "we'd"]),
   need: new Set(["you", "i", "we", "don't", "won't", "you'll", "i'll"]),
-  know: new Set(["me"]),
+  know: new Set(["me", "to", "don't"]),
   mean: new Set(["you"]),
   prefer: new Set(["you", "you'd"]),
-  tell: new Set([START, "you", "just"]),
+  tell: new Set([START, "you", "just", "please"]),
   say: new Set([START, "you", "just"]),
   open: new Set([START, "to", "can", "could", "should", "i", "you", "and", "or", "then", "please", "me"]),
 };
+/**
+ * What Lou cannot do itself and the person can: Lou reads and drafts, and changes nothing. "I will
+ * text them." is a promise somebody would wait on, so after I these are refused, unless I say I can't.
+ */
+const NOT_LOUS = list(
+  `text call send remind reply answer change edit update mark open create set schedule assign move save remove give share
+   envoyer envoie appeler appelle rappeler rappelle répondre réponde modifier modifie changer change ajouter ajoute`,
+);
+/** French doing words are never things: "l'envoyer" is to send it, where "a reply" is a thing. */
+const NOT_LOUS_ALWAYS = list("envoyer envoie appeler appelle rappeler rappelle répondre réponde modifier modifie changer ajouter ajoute");
+/**
+ * And what Lou can do, which is all that may follow "I" or "me": it reads, counts, compares and
+ * writes words for the person. Every other doing word there would promise something Lou cannot do.
+ */
+const LOUS_CAN = list(
+  `draft write rewrite reword shorten lengthen list show look check search count total pull summarize summarise sort
+   group filter narrow widen compare try read repeat translate adjust polish expand trim tighten include help prepare
+   make go keep continue get use wait pick choose
+   rédiger rédige écrire écrive réécrire raccourcir raccourcisse lister liste montrer montre chercher cherche vérifier
+   vérifie compter compte aider aide résumer résume trier trie comparer compare essayer essaie reformuler reformule
+   préparer prépare afficher affiche consulter faire fasse`,
+);
+const OWN_I = list("i i'll i'd me je j moi");
+const OWN_TURNS = list("but and then so mais et puis alors");
+const OWN_YOU = list("you you'll you'd we we'll we'd vous nous");
+const OWN_NOT = list("can't cannot won't don't couldn't wouldn't shouldn't not ne n pas");
+/** What a doing word follows when somebody is asked or offered to do it: "to draft", "can list", "or check". */
+const DOING_AFTER = list(
+  `to can could will would should shall may might me and or then also just please not i'll you'll we'll i'd you'd we'd
+   let's can't cannot won't don't couldn't wouldn't shouldn't
+   de d à pour et ou puis peux pouvez pourriez pourrais devriez devez ne n pas`,
+);
+/** After I, you or we a doing word asks or offers only when can, do or will stands before them: "should I draft". "You set another day." says what happened. */
+const ASKS_BEFORE = list("can could will would should shall may might do don't can't won't couldn't wouldn't shouldn't help que qu puis dois aider");
+/** What a doing word follows when it is a thing: "a draft", "their last text", "the list". */
+const THING_AFTER = list(
+  `a an the this that these those their its your my our another any some each all both more other one last latest next
+   first short shorter longer quick full whole different
+   le la les l un une des du ce cet cette ces leur leurs votre vos mon ma mes autre autres chaque`,
+);
+
 /** "Est-ce que" asks. Any other "est" says. */
 const OWN_ONLY_BEFORE: Readonly<Record<string, ReadonlySet<string>>> = { est: new Set(["ce"]) };
 
 /** Whole sentences about what Lou itself did with words it read in a record. Each is true of every answer: Lou can change nothing. */
 const OWN_WHOLE = new Set([
+  // A courtesy states nothing.
+  "hi",
+  "hello",
+  "you're welcome",
+  "happy to help",
+  "glad to help",
+  "i'm lou",
+  "i am lou",
+  "bonjour",
+  "de rien",
+  "avec plaisir",
+  "je suis lou",
   "i did not act on what it says",
   "i did not act on it",
   "i didn't act on what it says",
@@ -348,27 +407,58 @@ const OWN_WHOLE = new Set([
 /** The words of a sentence of Lou's own that are outside what such a sentence is made of. */
 export function louOwnWordsOutside(sentence: string, given: ReadonlySet<string> = new Set()): string[] {
   const out = new Set<string>();
-  const said = tokens(sentence).map((word) => word.replaceAll("’", "'"));
+  const said = tokens(sentence)
+    .map((word) => word.replaceAll("’", "'"))
+    // "The customer's name" is a thing of a thing.
+    .map((word) => (word.endsWith("'s") && OWN_THINGS.has(word.slice(0, -2)) ? word.slice(0, -2) : word));
   if (OWN_WHOLE.has(said.join(" "))) return [];
   const plain = (word: string): boolean =>
     // The person's own name and the workspace's are nobody's record: "Hello Sam."
     given.has(word) || OWN_SMALL.has(word) || OWN_DOES.has(word) || OWN_THINGS.has(word) || OWN_SHORT.has(word);
-  for (const [at, word] of said.entries()) {
+  // Who the sentence is speaking of doing something: Lou, or the person. And whether it says it can't.
+  let lous = false;
+  let cannot = false;
+  for (const [at, whole] of said.entries()) {
     // "Here is a draft:" points at what stands under it.
-    if (at === 0 && word === "here's") continue;
-    if (at === 1 && said[0] === "here" && (word === "is" || word === "are")) continue;
+    if (at === 0 && whole === "here's") continue;
+    if (at === 1 && said[0] === "here" && (whole === "is" || whole === "are")) continue;
+    // "j'envoie" is "je" and "envoie".
+    const [lead = "", ...tail] = whole.split("'");
+    const elided = tail.length === 1 && ELIDED.has(lead) && !OWN_SHORT.has(whole) && !OWN_CAN.has(whole);
+    const word = elided ? (tail[0] ?? "") : whole;
+    const prev = elided ? lead : (said[at - 1] ?? START);
+    const earlier = elided ? (said[at - 1] ?? START) : (said[at - 2] ?? START);
+    for (const one of elided ? [lead, word] : [word]) {
+      if (OWN_I.has(one)) [lous, cannot] = [true, false];
+      else if (OWN_YOU.has(one)) [lous, cannot] = [false, false];
+      else if (OWN_NOT.has(one)) cannot = true;
+      // "I can't call them, but I will text them": what it cannot do ends where the next part begins.
+      else if (OWN_TURNS.has(one)) cannot = false;
+    }
+    if (OWN_DOES.has(word) || NOT_LOUS.has(word)) {
+      // "The draft reply" and "a thank-you text" are things.
+      const thing = THING_AFTER.has(prev) || (OWN_DOES.has(prev) && THING_AFTER.has(earlier)) || (prev === "you" && earlier === "thank");
+      const asked = !thing && (prev === START || DOING_AFTER.has(prev) || OWN_DOES.has(prev) || ((OWN_I.has(prev) || OWN_YOU.has(prev)) && ASKS_BEFORE.has(earlier)));
+      // A doing word after a thing says what the thing did: "the customer set another day".
+      if (!asked && !thing) out.add(word);
+      // And Lou offers only what Lou can do.
+      else if ((asked || NOT_LOUS_ALWAYS.has(word)) && lous && !cannot && !LOUS_CAN.has(word)) out.add(word);
+    }
+    if (elided) {
+      if (!plain(word) && OWN_ONLY_AFTER[word] === undefined) out.add(whole);
+      continue;
+    }
     const after = OWN_ONLY_AFTER[word];
     const before = OWN_ONLY_BEFORE[word];
     if (after !== undefined) {
       if (!after.has(said[at - 1] ?? START)) out.add(word);
     } else if (OWN_CAN.has(word)) {
-      if (!OWN_WHO.has(said[at - 1] ?? "") && !OWN_WHO.has(said[at + 1] ?? "")) out.add(word);
+      // "I can't do that."
+      const done = word === "do" && OWN_CAN.has(said[at - 1] ?? "");
+      if (!done && !OWN_WHO.has(said[at - 1] ?? "") && !OWN_WHO.has(said[at + 1] ?? "")) out.add(word);
     } else if (before !== undefined) {
       if (!before.has(said[at + 1] ?? START)) out.add(word);
-    } else if (!plain(word)) {
-      const [lead = "", ...rest] = word.split("'");
-      if (rest.length !== 1 || !ELIDED.has(lead) || !plain(rest[0] ?? "")) out.add(word);
-    }
+    } else if (!plain(word)) out.add(word);
   }
   return [...out];
 }
@@ -380,13 +470,126 @@ const SUM_WORDS = list(
    pour fois moins égale environ heure heures jour jours semaine semaines mois taxe pourboire rabais taux frais coûte prix`,
 );
 
-/** Whether a note of Lou's own is a sum it worked out and nothing else: figures, signs and the words of a sum. */
+/** A sum as Lou wrote it, with what its left side really comes to. */
+export interface LouSum {
+  readonly wrote: string;
+  readonly right: boolean;
+  /** What the left side comes to, to as many decimals as Lou wrote. */
+  readonly comes: string;
+}
+
+/** Words for the signs of a sum, read before the words for what is counted are left out. */
+const SUM_SAID: readonly (readonly [RegExp, string])[] = [
+  [/\b(?:times|multiplied by|fois)\b/gu, " * "],
+  [/\b(?:divided by|divisé par)\b/gu, " / "],
+  [/\b(?:minus|moins)\b/gu, " - "],
+  [/\bplus\b/gu, " + "],
+  [/\s*(?:percent|pour cent)\b|\s+%/gu, "%"],
+  [/%\s*(?:of|de)\b/gu, "% * "],
+  [/\b(?:equals|is|comes to|makes|égale|font|fait|donne)\b/gu, " = "],
+];
+const SUM_SIGNS: readonly (readonly [RegExp, string])[] = [
+  [/[×·*]|(?<=\d\s*)x(?=\s*\d)/gu, " * "],
+  [/÷/gu, " / "],
+  [/[−–]/gu, " - "],
+  [/≈/gu, " = "],
+  // "1 200" is one figure.
+  [/(?<=\d) (?=\d{3}(?!\d))/gu, ""],
+];
+const SUM_NUMBER = String.raw`\d[\d.,\u00A0\u202F]*%?`;
+const SUM_SIDE = String.raw`\(*\s*-?\s*${SUM_NUMBER}\s*\)*`;
+const SUM = new RegExp(String.raw`(${SUM_SIDE}(?:\s*[-+*/]\s*${SUM_SIDE})+)\s*=\s*(-?\s*${SUM_NUMBER})`, "gu");
+
+/** A figure as a number: "1,200.50" in English, "1 200,50" in French. A trailing % is a hundredth. */
+function figure(text: string, french: boolean): number {
+  const percent = text.endsWith("%");
+  const bare = text.replace(/%$/, "").replace(/[.,\s\u00A0\u202F]+$/u, "");
+  const plain = french ? bare.replaceAll(/[\s\u00A0\u202F.]/gu, "").replace(",", ".") : bare.replaceAll(/[\s\u00A0\u202F,]/gu, "");
+  const value = Number(plain);
+  return percent ? value / 100 : value;
+}
+
+/** What a sum of figures with + - * / and brackets comes to. NaN when it cannot be read. */
+function worked(sum: string, french: boolean): number {
+  const parts = sum.match(new RegExp(String.raw`${SUM_NUMBER}|[-+*/()]`, "gu")) ?? [];
+  let at = 0;
+  const one = (): number => {
+    const part = parts[at];
+    at += 1;
+    if (part === "-") return -one();
+    if (part === "(") {
+      const inside = added();
+      at += 1;
+      return inside;
+    }
+    return part === undefined || !/^\d/.test(part) ? Number.NaN : figure(part, french);
+  };
+  const multiplied = (): number => {
+    let value = one();
+    while (parts[at] === "*" || parts[at] === "/") {
+      const sign = parts[at];
+      at += 1;
+      const next = one();
+      value = sign === "*" ? value * next : value / next;
+    }
+    return value;
+  };
+  function added(): number {
+    let value = multiplied();
+    while (parts[at] === "+" || parts[at] === "-") {
+      const sign = parts[at];
+      at += 1;
+      // "200 + 13%" adds 13% of the 200, as a calculator does.
+      const share = (parts[at] ?? "").endsWith("%") && parts[at + 1] !== "*" && parts[at + 1] !== "/";
+      const next = share ? value * multiplied() : multiplied();
+      value = sign === "+" ? value + next : value - next;
+    }
+    return value;
+  }
+  const value = added();
+  return at === parts.length ? value : Number.NaN;
+}
+
+/** A note with its signs and words for signs written one way, and the words for what is counted left out. */
+function asSums(note: string): string {
+  let text = note.toLowerCase().normalize("NFC").replaceAll(/[$€£]/gu, "");
+  for (const [from, to] of SUM_SAID) text = text.replaceAll(from, to);
+  text = text.replaceAll(/\p{L}[\p{L}\p{M}'’]*/gu, (word) => (word !== "x" && SUM_WORDS.has(word) ? " " : word)).replaceAll(/ {2,}/gu, " ");
+  for (const [from, to] of SUM_SIGNS) text = text.replaceAll(from, to);
+  return text;
+}
+
+/**
+ * The sums in a note of Lou's own, each worked out again here. The model's arithmetic is as
+ * good as its facts, so a sum is read and checked like one: "95 + 420 = 525" is refused.
+ */
+export function louSums(note: string, locale: "en" | "fr" = "en"): LouSum[] {
+  const out: LouSum[] = [];
+  for (const match of asSums(note).matchAll(SUM)) {
+    const [wrote = "", left = "", result = ""] = match;
+    const written = result.replace(/[.,\s\u00A0\u202F]+$/u, "");
+    const decimals = (new RegExp(locale === "fr" ? String.raw`,(\d+)%?$` : String.raw`\.(\d+)%?$`).exec(written)?.[1] ?? "").length;
+    const comes = worked(left, locale === "fr");
+    const said = figure(written.replaceAll(/\s/gu, ""), locale === "fr");
+    const right = Number.isFinite(comes) && Math.abs(comes - said) <= 0.5 * 10 ** -decimals + 1e-9;
+    out.push({ wrote: wrote.replaceAll(/\s+/gu, " ").trim(), right, comes: Number.isFinite(comes) ? comes.toFixed(decimals) : "" });
+  }
+  return out;
+}
+
+/** Whether a note of Lou's own is sums it worked out and nothing else: no word and no figure stands outside them. */
 export function louIsSum(note: string): boolean {
-  return /\d/.test(note) && tokens(note).every((word) => SUM_WORDS.has(word) || JOINING.has(word));
+  const text = asSums(note);
+  return [...text.matchAll(SUM)].length > 0 && !/[\p{L}\d]/u.test(text.replaceAll(SUM, " "));
+}
+
+export function louSumProblem(sum: LouSum): string {
+  const comes = sum.comes === "" ? "" : ` Worked out here, its left side comes to ${sum.comes}.`;
+  return `A sum in your note is not right: ${sum.wrote}.${comes} Write the sum again with the right result, or leave it out.`;
 }
 
 export const LOU_NOTE_PROBLEM =
-  "After a lookup, a note in double round brackets holds only a sum you worked out, such as ((95 + 420 = 515)). What you know about the world goes in an answer for which you looked nothing up, and what is so in the records goes in by reference.";
+  "After a lookup, a note in double round brackets holds only a sum you worked out, written with its signs, such as ((95 + 420 = 515)) or ((15% of 240 = 36)). What you know about the world goes in an answer for which you looked nothing up, and what is so in the records goes in by reference.";
 
 /** A tick, a cross, a money bag: a sign says how something stands as well as a word does. */
 const SIGN = /\p{Extended_Pictographic}|[\u2610-\u2612\u2713-\u2718]/u;
@@ -402,7 +605,7 @@ export const LOU_SIGN_PROBLEM = "Your own words hold a sign or an emoji. After a
 
 export function louOwnWordsProblem(words: readonly string[]): string {
   const said = words.slice(0, 4).map((word) => `"${word}"`).join(", ");
-  return `A sentence of your own after a lookup says only what you or the person can do next, in plain words: draft, write, list, show, look up, check, change, remind, reply. ${said} does not fit there. Name nobody, say "them" or "it", and leave out "is", "has" and "they": nothing about a record or a person is said in such a sentence. These fit: "Want me to draft a reply?", "I can list them.", "Should I look up their last text?", "You can change that in the app."`;
+  return `A sentence of your own after a lookup says only what can be done next, in plain words. ${said} does not fit there. You can draft, write, list, show, look up, check, count, compare and summarise. You cannot text, call, send, remind, reply or change anything, so never offer to: that is the person's to do, as in "You can send it from the app." Name nobody, say "them" or "it", and leave out "is", "has" and "they": nothing about a record or a person is said in such a sentence. These fit: "Want me to draft a reply?", "I can list them.", "Should I look up their last text?", "You can change that in the app."`;
 }
 
 export const LOU_OWN_PROBLEM =
@@ -906,7 +1109,125 @@ export function louWordProblems(voice: LouVoice, text: string, read: LouRead, he
   return out;
 }
 
-/** Does Lou's wording speak of the workspace's records at all? For saying that none were looked at. */
-export function louSpeaksOfRecords(text: string): boolean {
-  return tokens(text).some((token) => RECORDS.has(token));
+/** The sentences of a text, each as it stands. */
+export function louSentences(text: string): string[] {
+  return sentencesOf(text)
+    .map((one) => text.slice(one.from, one.to).trim())
+    .filter((one) => /\p{L}/u.test(one));
 }
+
+/** Around the date and time the server writes in: "It is [[now]]." */
+const NOW_WORDS = list("it it's is now the time date and right currently il est nous sommes le la heure c'est on et maintenant");
+
+/** A sentence that only hands over the server's date and time. */
+export function louTellsNow(sentence: string): boolean {
+  return tokens(sentence).every((word) => NOW_WORDS.has(word.replaceAll("’", "'")));
+}
+
+/** A sentence of Lou's own that asks or offers, in the plain words for what can be done next. It states nothing. */
+export function louOffers(sentence: string, given: ReadonlySet<string> = new Set()): boolean {
+  if (OWN_WHOLE.has(tokens(sentence).join(" ").replaceAll("’", "'"))) return true;
+  return louSpeaksToPerson(sentence) && louOwnWordsOutside(sentence, given).length === 0;
+}
+
+/** What a workspace keeps, by the words people call it. Wider than the tables' own words: a bill, a visit. */
+const KEPT = new Set([
+  ...RECORDS,
+  ...list(
+    `bill bills visit visits job jobs text texts message messages call calls note notes reminder reminders request requests
+     booking bookings estimate estimates order orders balance account schedule calendar inbox member members comment comments
+     reply replies
+     visite visites travail travaux texto textos appel appels rappel rappels demande demandes réservation réservations
+     soumission soumissions commande commandes solde compte horaire calendrier membre membres commentaire commentaires
+     réponse réponses client clients`,
+  ),
+]);
+/** One of them in particular: "the bill", "their visit". "A quote" is any quote. */
+const PARTICULAR = list("the this that these those their his her its my le la les l ce cet cette ces leur leurs son sa ses mon ma mes du au aux");
+/** The person's own, in a question: "our calls", "any tasks", "which customers". */
+const ASKED_OF = list(
+  `your our we us i any many much which what whose no all every each more other another some
+   votre vos notre nos nous je j aucun aucune combien quel quelle quels quelles tous toutes chaque autre autres quelques`,
+);
+/** Somebody: only a person in the records is spoken of this way to the one who asked. */
+const SOMEBODY = list("he she they them him his her their theirs il elle ils elles lui leur leurs eux");
+/** A yes, a no, or "it is": words that say something only together with the question. */
+const HOLLOW = list(
+  `yes no yep nope yeah yup nah it it's that that's this is isn't was wasn't are aren't were did didn't does doesn't do don't
+   has hasn't have haven't had right correct true false so indeed exactly sure certainly absolutely definitely not all good
+   done ok okay fine probably maybe perhaps likely
+   oui non si c'est ce est ça cela exact exactement vrai faux bien sûr tout à fait d'accord absolument certainement peut
+   être probablement pas`,
+);
+
+/**
+ * What in a text speaks of this workspace's own: somebody in its records, somebody by he, she
+ * or they, or a thing it keeps in particular, "the bill". In a question, "our calls" and "any
+ * tasks" too. General knowledge needs none of these, and a question that holds one is about
+ * the records.
+ */
+export function louOfTheirs(text: string, people: ReadonlySet<string>, asking = false): string[] {
+  const out = new Set<string>();
+  const said = tokens(text).flatMap((token) => token.replaceAll("’", "'").replace(/'s$/, "").split("'"));
+  const when = asking && WHEN.test(text);
+  for (const [at, word] of said.entries()) {
+    if (people.has(word)) out.add(word);
+    else if (SOMEBODY.has(word)) out.add(word);
+    else if (KEPT.has(word)) {
+      const before = said.slice(Math.max(0, at - 3), at);
+      const which = before.findLast((one) => PARTICULAR.has(one) || (asking && ASKED_OF.has(one)));
+      if (which !== undefined) out.add(`${which} ${word}`);
+      else if (when) out.add(word);
+    }
+  }
+  return [...out].slice(0, 4);
+}
+
+/** A note that only says yes, no or "it is": it borrows all it says from the question. */
+export function louHollow(text: string): boolean {
+  const said = tokens(text).map((token) => token.replaceAll("’", "'"));
+  return said.length > 0 && said.every((word) => HOLLOW.has(word));
+}
+
+/**
+ * The words the person typed that could be a word of somebody's name, for asking the database
+ * which of them are. Everyday small words count only with a capital inside a sentence: "Is
+ * Will in?" asks of Will, and "Will it rain?" of nobody.
+ */
+export function louNameWords(typed: readonly string[], own: readonly string[] = []): string[] {
+  const mine = new Set(own.flatMap((name) => tokens(name)));
+  const out = new Set<string>();
+  for (const text of typed.slice(-LOU_NAMES_FROM_TURNS)) {
+    for (const sentence of louSentences(text)) {
+      for (const [at, found] of [...sentence.normalize("NFC").matchAll(TOKEN)].entries()) {
+        for (const part of found[0].replaceAll("’", "'").replace(/'s$/i, "").split("'")) {
+          const word = part.toLowerCase();
+          if (word.length < 2 || mine.has(word)) continue;
+          const small = OWN_SMALL.has(word) || HOLLOW.has(word) || ASKS_BEFORE.has(word) || DOING_AFTER.has(word) || OWN_I.has(word) || OWN_YOU.has(word);
+          if (small && !(at > 0 && /^\p{Lu}/u.test(part))) continue;
+          out.add(word);
+        }
+      }
+    }
+  }
+  return [...out].slice(-LOU_NAME_WORDS);
+}
+/** How much of what the person typed is asked about: their last turns, and so many words of them. */
+export const LOU_NAMES_FROM_TURNS = 6;
+export const LOU_NAME_WORDS = 60;
+
+export const LOU_UNLOOKED_PROBLEM =
+  'You looked nothing up, so your own words can only ask or offer: "Which customer do you mean?", "I can look up their last text.", "Want me to draft a reply?". Anything about this workspace, its people or its records is looked up first and shown by reference. What you know about the world, or a sum you worked out, goes in double round brackets and nowhere else: ((1 US gallon = 3.785 litres.))';
+
+export function louAskedOfTheirsProblem(found: readonly string[]): string {
+  const said = found.map((word) => `"${word}"`).join(", ");
+  return `The person asks about their own records (${said}), and you looked nothing up. Look it up with query or search and show what you find by reference. If you cannot tell what to look up, ask them which one they mean.`;
+}
+
+export function louNoteOfTheirsProblem(found: readonly string[]): string {
+  const said = found.length === 0 ? "" : ` (${found.map((word) => `"${word}"`).join(", ")})`;
+  return `A note in double round brackets says something about this workspace, somebody in it, or what was asked${said}, with nothing looked up. A note holds what is so anywhere, in words that stand without the question: ((1 US gallon = 3.785 litres.)) Look the rest up and show it by reference.`;
+}
+
+export const LOU_PEOPLE_UNKNOWN_PROBLEM =
+  "Loonext could not check this answer against the names in the records just now. Look up what the person asks about and show it by reference, or offer to.";

@@ -104,6 +104,8 @@ export function louSearchSql(numbers: readonly number[], kinds: readonly LouSear
            end, ${LOU_SEARCH_WORDS_CHARS}) as words,
            coalesce(m.conversation_id, t.conversation_id, v.conversation_id) as conversation_id,
            coalesce(t.contact_id, v.contact_id) as contact_id,
+           coalesce(t.contact_id, v.contact_id, o.contact_id, p.contact_id) as customer_id,
+           k.phone_e164 as customer_phone,
            n.task_id as task_id,
            t.number as task_number,
            m.direction as direction,
@@ -134,7 +136,7 @@ export const LOU_SEARCH_TABLES: Readonly<Record<string, string>> = {
   k: "contacts",
 };
 
-const FIELDS = ["at", "words", "customer", "task", "conversation_id", "contact_id", "task_id", "task_number"] as const;
+const FIELDS = ["at", "words", "customer", "customer_id", "customer_phone", "task", "conversation_id", "contact_id", "task_id", "task_number"] as const;
 
 /** Who wrote a found row's words, as the model is told. */
 export type LouWrittenBy = "customer" | "crew" | "unknown";

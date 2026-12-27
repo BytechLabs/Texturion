@@ -25,12 +25,14 @@ import {
   louTransaction,
 } from "../src/ai/lou-reader";
 import { louAnswer } from "../src/ai/lou-answer";
+import { louCheckAnswer, LouLedger } from "../src/ai/lou-facts";
 import type { LouAsker } from "../src/ai/lou-answer";
 import { LOU_EMBED_DIMENSIONS } from "../src/ai/lou-embed";
 import { louIndexOnce } from "../src/ai/lou-index";
 import { LOU_MAX_CALLS_PER_TURN, LOU_MAX_STEPS } from "../src/ai/lou-loop";
 import { LOU_DEFAULT_MODELS } from "../src/ai/lou-model";
 import type { LouRequest, LouTurn } from "../src/ai/lou-model";
+import { louNamed } from "../src/ai/lou-named";
 import { LOU_FOLLOWS, LOU_QUERY_COLUMNS, LOU_READABLE, louQueryTool } from "../src/ai/lou-query";
 import { LOU_SEARCH_HITS, louSearchTool } from "../src/ai/lou-search";
 import { LOU_CEILINGS, LOU_REQUEST_CENTS } from "../src/ai/lou-spend";
@@ -628,6 +630,53 @@ describe("Lou's query tool, on the real database", () => {
     });
     return louQueryTool.run(input, { reader }) as Promise<{ rows: Record<string, unknown>[]; more?: boolean }>;
   };
+
+  it("says which typed words are somebody's name, of this person's records alone", async () => {
+    const named = async (who: "owner" | "member", said: string) => {
+      const reader = await louReaderFor(env, h.db, { companyId: OURS, userId: who === "owner" ? OWNER_ID : MEMBER_ID, role: who });
+      return (await louNamed(reader, [said], [])).toSorted();
+    };
+    // "Two" is the other workspace's customer, and "Five" is in the Trash: neither is a name here.
+    const typed = "Has Three paid? And Two, or Five? Is the Member in, or the Owner? What about a gallon?";
+    await expect(named("owner", typed)).resolves.toEqual(["member", "owner", "three"]);
+    // A word inside a longer one is no name.
+    await expect(named("owner", "Is Own or Thre in?")).resolves.toEqual([]);
+  });
+
+  it("tells nobody's task from one of a customer with no name, and from one whose customer is in the Trash", async () => {
+    const unnamed = "10000000-0000-4000-8000-0000000018a1";
+    h.sql(`
+      insert into public.contacts (id, company_id, phone_e164, name) values ('${unnamed}', '${OURS}', '+12125550142', null);
+      insert into public.tasks (company_id, title, created_by_user_id, contact_id)
+      values ('${OURS}', 'Eighteen: nobody', '${OWNER_ID}', null),
+             ('${OURS}', 'Eighteen: no name', '${OWNER_ID}', '${unnamed}'),
+             ('${OURS}', 'Eighteen: in the Trash', '${OWNER_ID}', '${GONE_CONTACT}');
+    `);
+    try {
+      const input = { table: "tasks", columns: ["title", "contact_id.name"], where: [{ column: "title", op: "contains", value: "Eighteen:" }], order: [{ column: "title" }] };
+      const { rows } = await ask(input);
+      expect(rows).toEqual([
+        { title: "Eighteen: in the Trash", "contact_id.name": null, contact_id: GONE_CONTACT, "contact_id.phone_e164": null },
+        { title: "Eighteen: no name", "contact_id.name": null, contact_id: unnamed, "contact_id.phone_e164": "+12125550142" },
+        { title: "Eighteen: nobody", "contact_id.name": null, contact_id: null, "contact_id.phone_e164": null },
+      ]);
+      const ledger = new LouLedger({ timezone: "America/Toronto", locale: "en", now: new Date() });
+      ledger.record("query", input, { rows, more: false });
+      const said = (row: number) => {
+        const checked = louCheckAnswer(`The task: [[L1.${row}.title]].`, ledger, []);
+        return checked.ok ? checked.text : checked.problems.join(" ");
+      };
+      // Nothing is said of a customer this person cannot read: it is not known to be nobody.
+      expect(said(1)).toBe("The task: “Eighteen: in the Trash”.");
+      expect(said(2)).toBe("The task: “Eighteen: no name” (customer with no name saved: “+12125550142”).");
+      expect(said(3)).toBe("The task: “Eighteen: nobody” (no customer saved).");
+    } finally {
+      h.sql(`
+        delete from public.tasks where company_id = '${OURS}' and title like 'Eighteen:%';
+        delete from public.contacts where id = '${unnamed}';
+      `);
+    }
+  });
 
   it("lists exactly the tables and columns the role was granted", () => {
     const granted = JSON.parse(
