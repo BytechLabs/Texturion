@@ -2,6 +2,8 @@
 import type { Translated } from "../translated";
 
 export const whatsNewEn = {
+  customerPicksTitle: "Let your customer pick the time",
+  customerPicksBody: "Press “Let them pick” where you book a visit. Your customer gets one text with two or three free times and answers with a number. The visit is booked and they get a text that says so.",
   addADayTitle: "One more day in one press",
   addADayBody: "When a task takes another day, press “Add a day” on it. The same people and hours are filled in, on the next day they work. A visit nobody is going to now stands out there too.",
   reminderLostTitle: "Know when a reminder didn’t arrive",
@@ -24,11 +26,11 @@ export const whatsNewEn = {
   inviteWithALinkBody: "On the Team page, type a name and text them the link, no email needed. Choose their role and which numbers they can use before they join, and change it any time by pressing their name.",
   whatTheyNeedFirstTitle: "See what a customer needs first",
   whatTheyNeedFirstBody: "A line under the customer’s name says it: a quote to answer, money owed, a visit today. Press it for their tasks, notes, photos and files. The texts below are only what was said.",
-  taskChecklistsTitle: "Give a task a checklist",
-  taskChecklistsBody: "List what there is to do, and the crew ticks it off on site. A repeating task starts with a fresh list every time. With no signal, your ticks, notes and photos are kept and saved later.",
 };
 
 export const whatsNewFr: Translated<typeof whatsNewEn> = {
+  customerPicksTitle: "Laissez votre client choisir l’heure",
+  customerPicksBody: "Touchez « Laisser choisir » en planifiant une visite. Votre client reçoit deux ou trois heures libres et répond par un numéro. La visite est planifiée et un texto le lui confirme.",
   addADayTitle: "Un jour de plus en un geste",
   addADayBody: "Quand une tâche prend un jour de plus, touchez « Ajouter un jour ». Les mêmes personnes et heures sont remplies, au prochain jour travaillé. Une visite sans personne se remarque aussi.",
   reminderLostTitle: "Sachez quand un rappel n’est pas arrivé",
@@ -51,6 +53,4 @@ export const whatsNewFr: Translated<typeof whatsNewEn> = {
   inviteWithALinkBody: "Dans Équipe, entrez un nom et textez-lui le lien, sans courriel. Choisissez son rôle et les numéros qu’il peut utiliser avant son arrivée, et changez-les quand vous voulez en touchant son nom.",
   whatTheyNeedFirstTitle: "Voyez d’abord ce qu’il faut au client",
   whatTheyNeedFirstBody: "Une ligne sous son nom le dit : devis sans réponse, argent dû, visite du jour. Touchez-la pour ses tâches, notes, photos et fichiers. En dessous, il ne reste que ce que vous vous êtes dit.",
-  taskChecklistsTitle: "Ajoutez une liste de contrôle à une tâche",
-  taskChecklistsBody: "Notez ce qu’il y a à faire, et l’équipe le coche sur place. Une tâche répétitive repart chaque fois avec une liste neuve. Sans réseau, vos coches, notes et photos sont enregistrées plus tard.",
 };

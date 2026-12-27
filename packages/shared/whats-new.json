@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "customerPicks",
+      "date": "2026-12-27",
+      "href": "/tasks",
+      "en": {
+        "title": "Let your customer pick the time",
+        "body": "Press “Let them pick” where you book a visit. Your customer gets one text with two or three free times and answers with a number. The visit is booked and they get a text that says so."
+      },
+      "fr": {
+        "title": "Laissez votre client choisir l’heure",
+        "body": "Touchez « Laisser choisir » en planifiant une visite. Votre client reçoit deux ou trois heures libres et répond par un numéro. La visite est planifiée et un texto le lui confirme."
+      }
+    },
+    {
       "id": "addADay",
       "date": "2026-12-27",
       "href": "/tasks",
