@@ -225,6 +225,20 @@ describe("what waits for a day", () => {
     expect(screen.getByText("Due Wed, Dec 9").querySelector("svg")).toBeNull();
   });
 
+  it("counts a job that goes on from the week before, with all its days in one press", () => {
+    const onBookAll = vi.fn();
+    const goes = task("roof", "Patch the roof", { booked: true, goes_on: true, last_day: "2026-12-04", due: WED });
+    render(<ToBookLine week={{ ...week, tasks: [goes, task("sink", "Fix the sink", { booked: true })] }} canBook onPick={vi.fn()} onBookAll={onBookAll} />);
+    fireEvent.click(screen.getByRole("button", { name: "1 task to book" }));
+    expect(screen.getByText("Last visit Fri, Dec 4").isConnected).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Book" }));
+    expect(onBookAll).toHaveBeenCalledOnce();
+    cleanup();
+    render(<ToBookLine week={{ ...week, tasks: [{ ...goes, last_day: WED }] }} canBook onPick={vi.fn()} onBookAll={onBookAll} />);
+    fireEvent.click(screen.getByRole("button", { name: "1 task to book" }));
+    expect(screen.getByText("Booked until Wed, Dec 9").isConnected).toBe(true);
+  });
+
   it("books a single one directly, and isn't there with none", () => {
     const onPick = vi.fn();
     const { rerender, container } = render(<ToBookLine week={{ ...week, tasks: week.tasks.slice(0, 2) }} canBook onPick={onPick} onBookAll={vi.fn()} />);

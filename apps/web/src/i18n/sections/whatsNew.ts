@@ -2,6 +2,8 @@
 import type { Translated } from "../translated";
 
 export const whatsNewEn = {
+  weekCarriesOnTitle: "Next week from last week",
+  weekCarriesOnBody: "Work that ran for several days goes on. Open next week in the Planner and press Book all: those tasks come first, with the same days, hours and people. Untick what is finished, and book the rest in one press.",
   clocksThatStoppedTitle: "The right hour in Western Canada",
   clocksThatStoppedBody: "British Columbia, Alberta, Manitoba and Yukon no longer change their clocks. An older Android phone could show a visit there an hour early. It shows the right hour now.",
   addADayTitle: "One more day in one press",
@@ -24,13 +26,11 @@ export const whatsNewEn = {
   forYouInOneListBody: "What needs you now is on top: a text that didn’t go, today’s visits, a new customer, a late task, somebody who called. Everything else is one line, such as the money you’re owed. Press a line to open it.",
   inviteWithALinkTitle: "Invite somebody with a link",
   inviteWithALinkBody: "On the Team page, type a name and text them the link, no email needed. Choose their role and which numbers they can use before they join, and change it any time by pressing their name.",
-  textsThatDidNotSendTitle: "A text that didn't go out stays where you wrote it",
-  textsThatDidNotSendBody: "On the website, a text now shows in the conversation as you send it. Lost your signal? It says \"Not sent\" there and in the inbox, and one press sends it again. The customer never gets it twice.",
-  olderIphonesTitle: "Loonext runs on iPhones with iOS 17 and later",
-  olderIphonesBody: "The app used to need iOS 26. Now a crew member with an older iPhone, such as an XS or XR, can install it too.",
 };
 
 export const whatsNewFr: Translated<typeof whatsNewEn> = {
+  weekCarriesOnTitle: "La semaine prochaine, comme celle d’avant",
+  weekCarriesOnBody: "Un travail de plusieurs jours continue. Ouvrez la semaine prochaine dans le Planificateur et touchez Tout planifier : mêmes jours, mêmes heures, mêmes personnes. Décochez ce qui est terminé et planifiez le reste.",
   clocksThatStoppedTitle: "La bonne heure dans l’Ouest canadien",
   clocksThatStoppedBody: "La Colombie-Britannique, l’Alberta, le Manitoba et le Yukon ne changent plus d’heure. Un ancien téléphone Android pouvait y afficher une visite une heure trop tôt. Il affiche maintenant la bonne heure.",
   addADayTitle: "Un jour de plus en un geste",
@@ -53,8 +53,4 @@ export const whatsNewFr: Translated<typeof whatsNewEn> = {
   forYouInOneListBody: "Ce qui vous attend est en haut : un texto non envoyé, les visites du jour, un nouveau client, une tâche en retard, un appel manqué. Le reste tient en une ligne, comme l’argent qu’on vous doit. Touchez-la pour l’ouvrir.",
   inviteWithALinkTitle: "Invitez quelqu’un avec un lien",
   inviteWithALinkBody: "Dans Équipe, entrez un nom et textez-lui le lien, sans courriel. Choisissez son rôle et les numéros qu’il peut utiliser avant son arrivée, et changez-les quand vous voulez en touchant son nom.",
-  textsThatDidNotSendTitle: "Un texto qui n’est pas parti reste où vous l’avez écrit",
-  textsThatDidNotSendBody: "Sur le site, un texto s’affiche dans la conversation dès l’envoi. Plus de réseau ? « Non envoyé » s’affiche là et dans la boîte de réception, et une touche le renvoie. Le client ne le reçoit jamais deux fois.",
-  olderIphonesTitle: "Loonext marche sur les iPhone dès iOS 17",
-  olderIphonesBody: "L’app exigeait iOS 26. Quelqu’un de l’équipe qui a un iPhone plus ancien, comme un XS ou un XR, peut maintenant l’installer aussi.",
 };

@@ -125,11 +125,12 @@ class PlannerTest {
         texts = listOf("sink"),
     )
     private val fillAsks = CopyOnWriteArrayList<String>()
-    private val fill = FilledWeek(
+    private val carryAsks = CopyOnWriteArrayList<String>()
+    @Volatile private var fill = FilledWeek(
         people = listOf("sam"),
         visits = listOf(
-            MovedVisit("paint", "Paint the porch", days.last(), "08:00", "10:00", listOf("dana")),
-            MovedVisit("fence", "Mend the fence", days.last(), "13:00", "15:00", listOf("sam")),
+            FilledVisit("paint", "Paint the porch", days.last(), "08:00", "10:00", listOf("dana")),
+            FilledVisit("fence", "Mend the fence", days.last(), "13:00", "15:00", listOf("sam")),
         ),
         save = listOf(
             PlannerBooking("b2", "paint", "dana", days.last(), "08:00", "10:00"),
@@ -171,6 +172,7 @@ class PlannerTest {
             }
             "GET /v1/planner/fill" -> {
                 fillAsks += request.url.queryParameter("people").orEmpty()
+                carryAsks += request.url.queryParameter("carry").orEmpty()
                 MockResponse(body = json.encodeToString(fill))
             }
             "POST /v1/planner/time-off" -> {
@@ -556,10 +558,59 @@ class PlannerTest {
         compose.onNodeWithText("Stain the deck").assertExists()
         shoot("planner-book-all")
         compose.onNodeWithText("Book 2 visits").performClick()
-        waitFor("2 visits booked.")
+        waitFor("2 visits booked for the week after.")
+        shoot("planner booked for the week after", compose.onRoot())
         assertEquals(fill.save, change(0).save)
         assertEquals(listOf("paint"), change(0).texts)
         compose.onNodeWithText("Book all").assertDoesNotExist()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w390dp-h1100dp-xhdpi")
+    fun `next week starts from what ran for days this week, on one line`() {
+        val friday = days[4]
+        val garage = PlannerTask("garage", "Frame the garage", booked = true, goes_on = true, last_day = friday)
+        val monday = LocalDate.parse(days[7])
+        val ahead = (0L until 14).map { monday.plusDays(it).toString() }
+        laterWeek = week.copy(
+            days = ahead,
+            people = week.people.map { it.copy(days = ahead.associateWith { open }) },
+            tasks = listOf(PlannerTask("fence", "Mend the fence"), garage),
+            bookings = emptyList(),
+        )
+        val visits = listOf(0, 1, 2, 4).map { FilledVisit("garage", garage.title, ahead[it], "08:00", "16:00", listOf("dana", "sam"), carried = true) }
+        fill = fill.copy(
+            visits = visits + FilledVisit("fence", "Mend the fence", ahead[3], "08:00", "10:00", listOf("sam")),
+            save = visits.map { PlannerBooking("garage ${it.date}", "garage", "dana", it.date, it.start, it.end) },
+            left = 0,
+        )
+        show()
+        compose.onNodeWithContentDescription("Next week").performScrollTo().performClick()
+        waitFor("2 tasks to book")
+        compose.onNodeWithText("2 tasks to book").performScrollTo().performClick()
+        val until = TimestampFormat.weekdayDate(LocalDate.parse(friday), false, "en")
+        compose.onNodeWithText(if (friday < today) "Last visit $until" else "Booked until $until").assertExists()
+        shoot("planner job goes on", compose.onRoot())
+        compose.onNodeWithText("Book all").performScrollTo().performClick()
+        waitFor("same as the week before")
+        assertEquals(listOf("true"), carryAsks)
+        compose.onNodeWithText("Mon – Wed and Fri, 8 AM – 4 PM, Dana and Sam", useUnmergedTree = true).assertExists()
+        shoot("planner same as the week before")
+        compose.onNodeWithText("Book 5 visits").performClick()
+        waitFor("5 visits booked.")
+        assertEquals(fill.save, change(0).save)
+    }
+
+    @Test
+    fun `a job that goes on alone is offered as it was, not in an empty form`() {
+        val garage = PlannerTask("garage", "Frame the garage", booked = true, goes_on = true, last_day = days.last())
+        week = week.copy(tasks = week.tasks.filter { it.booked } + garage)
+        fill = fill.copy(visits = listOf(FilledVisit("garage", garage.title, days[7], "08:00", "16:00", listOf("dana"), carried = true)), left = 0)
+        show()
+        compose.onNodeWithText("Book").performScrollTo().performClick()
+        waitFor("same as the week before")
+        compose.onNodeWithText("Book 1 visit").assertExists()
     }
 
     @Test

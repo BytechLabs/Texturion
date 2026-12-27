@@ -499,14 +499,20 @@ const isOverdue = (task: PlannerTask, today: string) => task.due !== null && tas
 /** The day a task is due, with the triangle once that has passed. */
 export function DueLine({ task, today }: { task: PlannerTask; today: string }) {
   const t = useT();
-  if (!task.due) return null;
-  const day = formatScheduleDay(task.due, t.locale);
-  return isOverdue(task, today) ? (
-    <span className="flex items-center gap-1.5 text-[13px] text-warning">
-      <TriangleAlert className="size-4 shrink-0 text-warning" strokeWidth={2} aria-hidden />
-      {t("inbox.forYouWhyOverdueSince", { when: day })}
-    </span>
-  ) : <span className="block text-[13px] text-app-muted">{t("tasks.planDue", { day })}</span>;
+  const isLate = isOverdue(task, today);
+  const date = isLate ? task.due : (task.last_day ?? task.due);
+  if (!date) return null;
+  const day = formatScheduleDay(date, t.locale);
+  if (isLate) {
+    return (
+      <span className="flex items-center gap-1.5 text-[13px] text-warning">
+        <TriangleAlert className="size-4 shrink-0 text-warning" strokeWidth={2} aria-hidden />
+        {t("inbox.forYouWhyOverdueSince", { when: day })}
+      </span>
+    );
+  }
+  const visited = date < today ? "tasks.planLastVisit" : "tasks.planBookedUntil";
+  return <span className="block text-[13px] text-app-muted">{t(task.last_day ? visited : "tasks.planDue", { day })}</span>;
 }
 
 /** What is waiting for a day, one line until it is pressed. Absent when nothing waits. */
@@ -533,7 +539,7 @@ export function ToBookLine({ week, canBook, onBookAll, onPick }: {
           <span className="min-w-0">{t(isOne ? "tasks.planWaitingOne" : "tasks.planWaitingMany", { count: waiting.length })}</span>
           <ChevronDown className={cn("size-4 shrink-0 text-app-muted transition-transform", isOpen && "rotate-180")} strokeWidth={1.75} aria-hidden />
         </button>
-        {canBook && <Button variant="outline" size="sm" onClick={() => (isOne ? onPick(waiting[0]) : onBookAll())}>
+        {canBook && <Button variant="outline" size="sm" onClick={() => (isOne && !waiting[0].goes_on ? onPick(waiting[0]) : onBookAll())}>
           {t(isOne ? "tasks.planBook" : "tasks.planBookAll")}
         </Button>}
       </div>
