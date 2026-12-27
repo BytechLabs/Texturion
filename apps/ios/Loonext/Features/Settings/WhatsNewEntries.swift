@@ -2,6 +2,11 @@
 /// Newest first, the newest 12.
 let whatsNewGeneratedEntries: [WhatsNewEntry] = [
     WhatsNewEntry(
+        date: "2026-12-27",
+        title: "whatsNew.olderIphonesTitle",
+        body: "whatsNew.olderIphonesBody"
+    ),
+    WhatsNewEntry(
         date: "2026-12-26",
         title: "whatsNew.inviteWithALinkTitle",
         body: "whatsNew.inviteWithALinkBody"
