@@ -966,7 +966,7 @@ object DomainStrings : AppStrings.Section {
         "domain.categoryTasks" to "Changements aux tâches que je suis",
         "domain.categoryMissedCalls" to "Appels manqués",
         "domain.categoryVoicemails" to "Messages vocaux",
-        "domain.categoryScheduledTexts" to "Textos planifiés retenus ou non envoyés",
+        "domain.categoryScheduledTexts" to "Textos programmés retenus ou non envoyés",
         "domain.categorySendFailures" to "Textos qui n’ont pas pu être livrés",
         // ── Réglages des textos automatiques (#689) ──────────────────────────
         "domain.autoTextsTitle" to "Textos automatiques",
@@ -979,7 +979,7 @@ object DomainStrings : AppStrings.Section {
         "domain.autoTextsHoldTitle" to "Si le client répond avant",
         "domain.autoTextsHoldIntro" to
             "Un texto rédigé avant sa réponse attend que vous l'envoyiez, pour ne jamais lui couper la parole.",
-        "domain.autoTextsHoldScheduled" to "Retenir les textos que j'ai planifiés",
+        "domain.autoTextsHoldScheduled" to "Retenir les textos que j'ai programmés",
         "domain.autoTextsHoldReminders" to "Retenir les rappels de rendez-vous",
         "domain.autoTextsHoldRating" to "Retenir la question « Comment ça s'est passé ? »",
         "domain.autoTextsHoldUnverified" to
@@ -992,7 +992,7 @@ object DomainStrings : AppStrings.Section {
         "domain.autoTextsRatingExpiry" to "Cesser de demander comment ça s'est passé après",
         "domain.autoTextsRatingCooldown" to "Redemander au même client après",
         "domain.autoTextsWaitTitle" to "Combien de temps les textos attendent",
-        "domain.autoTextsScheduledExpiry" to "Garder les textos planifiés retenus pendant",
+        "domain.autoTextsScheduledExpiry" to "Garder les textos programmés retenus pendant",
         "domain.autoTextsReminderExpiry" to "Après le rendez-vous, garder les rappels retenus pendant",
         "domain.autoTextsReplyCooldown" to "Répondre de nouveau par texto au même client après",
         "domain.autoTextsFixedRules" to

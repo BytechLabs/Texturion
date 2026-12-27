@@ -932,7 +932,7 @@ export const tasksFr: Translated<typeof tasksEn> = {
   scheduledTitle: "Programmés",
   scheduledOneWaiting: "1 texto en attente",
   scheduledManyWaiting: "{count} textos en attente",
-  scheduledLoadFailed: "Impossible de charger ce qui est planifié.",
+  scheduledLoadFailed: "Impossible de charger ce qui est programmé.",
   scheduledEmptyHint: "Tout ce que vous programmez apparaît ici.",
   scheduledNeedsYou: "Nécessite votre attention",
   scheduledGoingOut: "À envoyer",

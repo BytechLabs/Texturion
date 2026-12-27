@@ -119,7 +119,7 @@ enum RecordMenuStrings {
             "recordMenu.unassigned": "Non assignée",
             "recordMenu.exportHistory": "Exporter les textos et les appels",
             "recordMenu.deleteContact": "Supprimer le client",
-            "recordMenu.cancelScheduled": "Annuler le texto planifié",
+            "recordMenu.cancelScheduled": "Annuler le texto programmé",
             "recordMenu.exactTime": "Heure exacte : {time}",
             "recordMenu.moreActions": "Autres actions",
             "recordMenu.moreActionsFor": "Autres actions pour {name}",

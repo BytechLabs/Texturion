@@ -112,7 +112,7 @@ object RecordMenuStrings : AppStrings.Section {
         "recordMenu.unassigned" to "Non assignée",
         "recordMenu.exportHistory" to "Exporter les textos et les appels",
         "recordMenu.deleteContact" to "Supprimer le client",
-        "recordMenu.cancelScheduled" to "Annuler le texto planifié",
+        "recordMenu.cancelScheduled" to "Annuler le texto programmé",
         "recordMenu.exactTime" to "Heure exacte : {time}",
         "recordMenu.moreActions" to "Autres actions",
         "recordMenu.moreActionsFor" to "Autres actions pour {name}",
