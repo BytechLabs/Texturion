@@ -41,15 +41,15 @@ final class QuoteCustomerTests: XCTestCase {
         ]
         _ = try await api.create(
             companyId: "c1", conversationId: "c1", amountCents: 48_000, options: options,
-            description: "Water heater", expiresAt: "2027-01-10T12:00:00Z", autoRemind: false
+            description: "Water heater", expiresAt: "2099-01-10T12:00:00Z", autoRemind: false
         )
         _ = try await api.edit(
             companyId: "c1", quoteId: "q1", amountCents: 48_000, options: options,
-            description: "Water heater", expiresAt: "2027-01-10T12:00:00Z", autoRemind: false
+            description: "Water heater", expiresAt: "2099-01-10T12:00:00Z", autoRemind: false
         )
         _ = try await api.edit(
             companyId: "c1", quoteId: "q1", amountCents: 48_000, options: nil,
-            description: "Water heater", expiresAt: "2027-01-10T12:00:00Z", autoRemind: false
+            description: "Water heater", expiresAt: "2099-01-10T12:00:00Z", autoRemind: false
         )
         let sent = await server.sent.map { body($0) }
         XCTAssertEqual(sent.map { $0["options"] }, [twoPrices, twoPrices, .null])

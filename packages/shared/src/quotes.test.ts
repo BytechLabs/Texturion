@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { EN as WEB_EN, FR_CA as WEB_FR } from "../../../apps/web/src/i18n/catalog";
 
-import { canTransitionQuote,effectiveQuoteStatus,isQuoteDecided,isQuoteDecidedForWinRate,isQuoteOutstanding,isQuoteStatus,nextQuoteReminderAt,QUOTE_STATUS_KEYS,QUOTE_STATUSES,quoteSms } from "./quotes";
+import { canTransitionQuote,effectiveQuoteStatus,isQuoteDecided,isQuoteDecidedForWinRate,isQuoteOutstanding,isQuoteStatus,nextQuoteReminderAt,QUOTE_STATUS_KEYS,QUOTE_STATUSES,quoteReminderSms,quoteSms } from "./quotes";
 
 import type { QuoteState, QuoteStatus } from './quotes';
 

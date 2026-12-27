@@ -191,6 +191,10 @@ export function QuotePage({
         setState("invalidName");
       } else if (response.status === 409) {
         const decision = await response.json() as { status?: string };
+        if (decision.status === "accepted") {
+          globalThis.location.reload();
+          return;
+        }
         setState(decision.status === "withdrawn" ? "withdrawn" : "failed");
       } else {
         setState(response.ok ? "accepted" : "failed");

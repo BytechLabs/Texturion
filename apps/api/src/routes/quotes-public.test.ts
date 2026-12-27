@@ -341,6 +341,25 @@ describe("POST /q/:token/accept", () => {
       });
     });
 
+    it.each([[1, 200, true], [0, 409, false]])(
+      "says yes again only when the price kept is the one they picked: %i",
+      async (kept, code, accepted) => {
+        const sb = stubResolving("quote_accept");
+        sb.on("GET", "/rest/v1/quotes", ({ url }) => [
+          quote(url.searchParams.get("select") === "status,expires_at,chosen_option"
+            ? { status: "accepted", chosen_option: kept }
+            : { options }),
+        ]);
+        sb.on("POST", "/rest/v1/rpc/api_record_quote_decision", () => false);
+        stubFetch(sb.route);
+        const res = await call(`/q/${TOKEN}/accept`, {
+          ...acceptRequest(), body: JSON.stringify({ name: "Camille", option: 1 }),
+        });
+        expect(res.status).toBe(code);
+        await expect(res.json()).resolves.toEqual({ accepted, status: "accepted" });
+      },
+    );
+
     it.each([{}, { option: 2 }, { option: -1 }, { option: 0.5 }, { option: "1" }, { option: "length" }])(
       "binds nobody to a price they didn't pick: %j",
       async (body) => {
@@ -442,7 +461,7 @@ describe("POST /q/:token/accept", () => {
      */
     const sb = stubResolving("quote_accept");
     sb.on("GET", "/rest/v1/quotes", ({ url }) => [
-      quote(url.searchParams.get("select") === "status,expires_at" ? { status: "accepted" } : {}),
+      quote(url.searchParams.get("select") === "status,expires_at,chosen_option" ? { status: "accepted" } : {}),
     ]);
     sb.on("POST", "/rest/v1/rpc/api_record_quote_decision", () => false);
     stubFetch(sb.route);
@@ -455,7 +474,7 @@ describe("POST /q/:token/accept", () => {
   it("rejects acceptance when a concurrent withdrawal won", async () => {
     const sb = stubResolving("quote_accept");
     sb.on("GET", "/rest/v1/quotes", ({ url }) => [
-      quote(url.searchParams.get("select") === "status,expires_at" ? { status: "withdrawn" } : {}),
+      quote(url.searchParams.get("select") === "status,expires_at,chosen_option" ? { status: "withdrawn" } : {}),
     ]);
     sb.on("POST", "/rest/v1/rpc/api_record_quote_decision", () => false);
     stubFetch(sb.route);
@@ -468,7 +487,7 @@ describe("POST /q/:token/accept", () => {
   it("runs acceptance follow-ups only for the successful decision", async () => {
     const sb = stubResolving("quote_accept");
     sb.on("GET", "/rest/v1/quotes", ({ url }) => [
-      quote(url.searchParams.get("select") === "status,expires_at" ? { status: "accepted" } : {}),
+      quote(url.searchParams.get("select") === "status,expires_at,chosen_option" ? { status: "accepted" } : {}),
     ]);
     let moved = false;
     sb.on("POST", "/rest/v1/rpc/api_record_quote_decision", () => {

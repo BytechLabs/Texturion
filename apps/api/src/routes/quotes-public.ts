@@ -189,7 +189,7 @@ publicQuoteRoutes.get("/q/:token", publicLinkGuard(), async (c) => {
     currency: row.currency,
     description: row.description,
     // Once they picked one, the amount and the words are that one's.
-    options: status === "accepted" ? null : row.options,
+    options: status === "accepted" ? null : row.options?.map(({ name, amount_cents }) => ({ name, amount_cents })) ?? null,
     status,
     expires_at: row.expires_at,
     /** Whether pressing accept would do anything, decided here not on a client. */
@@ -270,11 +270,13 @@ publicQuoteRoutes.post("/q/:token/accept", publicLinkGuard(), async (c) => {
     p_option: chosen ? option : null,
   }), "quote acceptance");
   if (!accepted) {
-    const [current] = unwrap<QuoteState[]>(await db.from("quotes").select("status,expires_at")
+    const [current] = unwrap<(QuoteState & { chosen_option: number | null })[]>(await db.from("quotes").select("status,expires_at,chosen_option")
       .eq("company_id", resolved.company_id).eq("id", row.id).limit(1), "quote decision lookup");
     if (!current) return publicLinkNotAvailable(c);
     const currentStatus = effectiveQuoteStatus(current, now);
-    return c.json({ accepted: currentStatus === "accepted", status: currentStatus }, currentStatus === "accepted" ? 200 : 409);
+    // A second press of the same yes is that yes. The page opens anything else again.
+    const same = currentStatus === "accepted" && (current.chosen_option ?? null) === (chosen ? option : null);
+    return c.json({ accepted: same, status: currentStatus }, same ? 200 : 409);
   }
 
   if (row.conversation_id) {
