@@ -7,17 +7,21 @@ import { liveLease } from "../state/lease";
 import { heartbeatFresh, readMailStatus } from "../state/mail";
 
 /**
- * Email through Amazon SES (docs/RIG.md). Recipients are the addresses of
- * Amazon's mailbox simulator, which never touch loonext.com's reputation, or
- * the robot's own mailbox during S34 while the edge's mail handler is provably
- * alive. Nothing else: a bounce or complaint can pause sending for the whole
- * account, and production's sign-in codes go out through the same one.
+ * Email as Amazon SES takes it (docs/RIG.md). An email to a test address stops
+ * here: the guard answers as Amazon would and nothing is sent, because a bounce
+ * or a complaint can pause sending for the whole account, and production's
+ * sign-in codes go out through the same one. Only the robot's own mailbox gets
+ * real email, during S34 and while the edge's mail handler is provably alive.
  */
 const SEND_PATH = "/v2/email/outbound-emails";
 
+/** The one sender, whatever its key would allow. */
+const SENDER = "noreply@loonext.com";
+
+/** Amazon's own test addresses. Even one that slipped through would reach nobody. */
 const TEST_DOMAIN = "@simulator.amazonses.com";
 
-/** The parts of a request that go on to Amazon. Anything else is refused by name. */
+/** The parts a request may have. Anything else is refused by name. */
 const FIELDS: ReadonlySet<string> = new Set([
   "FromEmailAddress",
   "Destination",
@@ -87,31 +91,31 @@ function recipientsOf(message: Record<string, unknown>): string[] {
 
 export async function handleEmail(ctx: Ctx, request: Request, path: string): Promise<Response> {
   if (request.method !== "POST" || path !== SEND_PATH) throw new Refusal("email.path_refused");
+  const message = record(await request.json().catch(() => null));
+  if (!message) throw new Refusal("request.body_invalid");
+  const sender = message.FromEmailAddress;
+  if (typeof sender !== "string" || addressOf(sender) !== SENDER) throw new Refusal("email.sender_refused");
+  const recipients = recipientsOf(message);
+  const robot = recipients.filter((address) => robotTag(address, ctx.config.robotMailbox) !== undefined);
+  if (recipients.some((address) => !robot.includes(address) && !isTestAddress(address))) {
+    throw new Refusal("email.recipient_refused");
+  }
+  if (robot.length === 0) return Response.json({ MessageId: `rig-${crypto.randomUUID()}` });
+
+  const lease = await liveLease(ctx);
+  if (!lease || lease.scenario !== MAILBOX_SCENARIO) throw new Refusal("email.robot_needs_lease");
+  const status = await readMailStatus(ctx);
+  if (!heartbeatFresh(status, ctx.now())) throw new Refusal("email.mail_heartbeat_stale");
   const { sesKey } = ctx.config;
   if (!sesKey) throw new Refusal("email.key_missing");
 
-  const message = record(await request.json().catch(() => null));
-  if (!message) throw new Refusal("request.body_invalid");
-  const recipients = recipientsOf(message);
-
-  let robotRecipient = false;
-  for (const address of recipients) {
-    const tag = robotTag(address, ctx.config.robotMailbox);
-    if (tag !== undefined) robotRecipient = true;
-    else if (!isTestAddress(address)) throw new Refusal("email.recipient_refused");
-  }
-  if (robotRecipient) {
-    const lease = await liveLease(ctx);
-    if (!lease || lease.scenario !== MAILBOX_SCENARIO) throw new Refusal("email.robot_needs_lease");
-    const status = await readMailStatus(ctx);
-    if (!heartbeatFresh(status, ctx.now())) throw new Refusal("email.mail_heartbeat_stale");
-  }
-
+  // Without the configuration set, whose delivery reports go to production.
+  const { ConfigurationSetName: _, ...rest } = message;
   const amazon = new AwsClient({ ...sesKey, service: "ses" });
   const response = await ctx.fetch(await amazon.sign(`https://email.${sesKey.region}.amazonaws.com${SEND_PATH}`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ ...message, Destination: { [RECIPIENTS]: recipients } }),
+    body: JSON.stringify({ ...rest, Destination: { [RECIPIENTS]: robot } }),
   }));
   const text = await response.text();
   return new Response(text || null, {

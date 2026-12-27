@@ -223,6 +223,7 @@ contactRoutes.post("/contact", async (c) => {
         : `Contact form: ${body.name}`,
     text: supportText(body, ip),
     html: supportHtml(body, ip),
+    orThrow: true,
   });
 
   // Acknowledge the submitter, best-effort: the submission is stored and

@@ -28,16 +28,19 @@ function send(h: Harness, to: unknown, extra: Record<string, unknown> = {}) {
 const sentTo = (h: Harness) => h.outbound.filter((item) => item.url === AMAZON);
 
 describe("email", () => {
-  it("sends to the simulator with the guard's key, exactly the addresses it checked", async () => {
-    const h = harness();
+  it("answers for Amazon, and sends nothing to a test address", async () => {
+    const h = harness({ env: { SES_ACCESS_KEY_ID: "", SES_SECRET_ACCESS_KEY: "" } });
     const response = await send(h, [TEST, "Bounce <Bounce+s34@simulator.amazonses.com>"]);
     expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toEqual({ MessageId: "email-1" });
-    const [sent] = sentTo(h);
-    expect(sent.headers.get("authorization")).toMatch(
-      /^AWS4-HMAC-SHA256 Credential=test-ses-id\/\d{8}\/us-east-2\/ses\/aws4_request, /,
-    );
-    expect(JSON.parse(sent.body)).toEqual(mail([TEST, "bounce+s34@simulator.amazonses.com"]));
+    await expect(response.json()).resolves.toEqual({ MessageId: expect.stringMatching(/^rig-[0-9a-f-]{36}$/) });
+    expect(h.outbound).toEqual([]);
+  });
+
+  it("refuses any sender but ours", async () => {
+    const h = harness();
+    for (const FromEmailAddress of ["support@loonext.com", "Loonext <noreply@example.com>", "a@b.co, noreply@loonext.com", undefined]) {
+      await expect(ruleOf(await send(h, [TEST], { FromEmailAddress }))).resolves.toBe("email.sender_refused");
+    }
   });
 
   it("refuses a recipient string that could be read as more than one address", async () => {
@@ -110,7 +113,16 @@ describe("email", () => {
     await lease(h, "S34", "rig-api");
     await expect(ruleOf(await send(h, robot))).resolves.toBe("email.mail_heartbeat_stale");
     liveMailbox(h);
-    expect((await send(h, robot)).status).toBe(200);
+    const response = await send(h, [...robot, TEST]);
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({ MessageId: "email-1" });
+    const [sent] = sentTo(h);
+    expect(sent.headers.get("authorization")).toMatch(
+      /^AWS4-HMAC-SHA256 Credential=test-ses-id\/\d{8}\/us-east-2\/ses\/aws4_request, /,
+    );
+    // Only the robot's address, and without the set that reports to production.
+    const { ConfigurationSetName: _, ...rest } = mail(robot);
+    expect(JSON.parse(sent.body)).toEqual(rest);
   });
 
   it("still sends to a healthy mailbox after a late delivery", async () => {
@@ -125,8 +137,10 @@ describe("email", () => {
 
   it("fails closed without its whole key, and on any path but the one that sends", async () => {
     for (const name of ["SES_ACCESS_KEY_ID", "SES_SECRET_ACCESS_KEY", "SES_REGION"]) {
-      const h = harness({ env: { [name]: "" } });
-      await expect(ruleOf(await send(h, [TEST])), name).resolves.toBe("email.key_missing");
+      const h = await ready({ env: { [name]: "" } });
+      await lease(h, "S34", "rig-api");
+      liveMailbox(h);
+      await expect(ruleOf(await send(h, ["rig-robot@loonext.com"])), name).resolves.toBe("email.key_missing");
     }
     const keyed = harness();
     for (const path of ["/email/v2/email/identities", "/email/v2/email/outbound-bulk-emails", `${PATH}/`]) {

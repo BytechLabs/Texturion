@@ -56,6 +56,7 @@ import { notifyDueTasksJob } from "./tasks/due-notice";
 import { runTaskRepeatsJob } from "./tasks/repeat-job";
 import { notifyOverdueTasksJob } from "./tasks/overdue-notice";
 import { notifyVisitsJob } from "./tasks/visit-notice";
+import { sendWaitingEmails } from "./email/send";
 import {
   ApiError,
   errorResponse,
@@ -723,6 +724,7 @@ export const CRON_JOBS: Record<CronSchedule, readonly CronEntry[]> = {
     job("job:calendar-sync", runCalendarSyncJob),
     job("job:customer-erasure", processCustomerErasures),
     job("job:webhook-disable-emails", runWebhookDisableEmails),
+    job("job:waiting-emails", sendWaitingEmails),
     job("job:second-factor-notices", sendSecondFactorNotices),
     job("job:close-ended-sessions", closeEndedSessions),
     job("job:deliver-state-transitions", deliverStateTransitions),

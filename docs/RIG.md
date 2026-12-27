@@ -99,7 +99,7 @@ Any one of those would bypass an approval gate, which is why the amendment does 
 | **Stripe** | Nothing. The rig uses the existing account's test mode: its test-mode key and test prices (FA5 substitution). Test clocks are created per run. Every customer and subscription the rig creates carries `metadata[loonext_rig]=1`, and every test clock a name starting `loonext_rig `, because Stripe keeps no metadata on a clock. Before a delete or a clock advance the object is read, and the change is refused unless it carries the tag, so the rig never changes what a developer made. The customer and subscription from the app's own Checkout carry no metadata, so rigd tags each only after the rig's database shows that S32's own sign-up address owns the workspace that names it, and S32 deletes both at its end (4.2). |
 | **Firebase / Google Cloud** (the existing project) | Android app `com.loonext.android.nonprod`. Service account `fcm-rig-sender`, with the messaging role only, and one key. |
 | **PostHog** (the existing project) | No new project. The rig's API exceptions carry environment `rig` and rigd's own events `synthetic`; the alerts read `production` only (D146, FA7). A personal key that can run queries lets rigd read the `rig` exceptions back. |
-| **Amazon SES** (the email project) | An access key for the guard that may only send from noreply@loonext.com. The guard's recipient rules confine it (FA8). |
+| **Amazon SES** (the email project) | Nothing to start with. The guard answers for Amazon and sends nothing, except to the robot mailbox in S34, which needs a key of its own (FA8). |
 | **GitHub** (BytechLabs org, Texturion repo, your user account) | **App:** `loonext-rig`. **Environments:** `guard`, `rig-cloud`, `rig`, `production` and `production-ops`. **Ruleset:** one, on `main`. **Workflows:** `guard.yml`, `rig-cloud.yml`, `rig-secrets.yml` and `ops.yml`. **Label:** `synthetic`. **Token:** a fine-grained token in your account, used only by the agent Windows user. |
 | **Claude** (your existing plan) | Nothing new. Triage runs from host agents (FA10 dropped), and host agents reach the rig over SSH (FA12 dropped). |
 | **Your PC** (not a vendor account) | The VMware Workstation VM `loonext-rig`, the Android emulators and their SDK, and `hostd` (section 3.2). Optionally (FA1), a standard local Windows user, `loonext-agents`, which needs no Microsoft account. |
@@ -132,7 +132,7 @@ Any one of those would bypass an approval gate, which is why the amendment does 
 | **Cloudflare account standing.** | A Trust and Safety action against a test page hits the production account. | The edge serves no HTML and sets no cookies. The guard has no public URL. The Loonext app on the rig is never public. |
 | **Firebase project.** One FCM credential reaches every app in the project. | A leaked key could push to production iOS or Android devices. | The key is held only in the guard. The guard sends Android-only messages to the nonprod package: it moves any top-level notification into the Android block, drops the iOS and web blocks, and forces the package name. The rig never holds a production device token. |
 | **PostHog quota.** | Test events crowd out production's errors, or a rig event fires a production alert. | Rig events carry environment `rig` and rigd's `synthetic`, and every PostHog alert reads `environment = 'production'` only. The rig sends no product funnel events. A scenario failure is sent only after its retry fails, so volume follows failures, not runs. |
-| **Email reputation and quota.** | A bounce or complaint can affect the shared account and production password resets. | Default recipients are the addresses of Amazon's mailbox simulator, which do not affect reputation or quota (SES developer guide, checked 2026-12-27). The robot mailbox is used only by the S34 test, and only while the edge's mail heartbeat is fresh. The edge's mail handler never rejects. |
+| **Email reputation and quota.** | A bounce or complaint can affect the shared account and production password resets. | An email to a test address stops at the guard, which answers as Amazon would. The robot mailbox is used only by the S34 test, and only while the edge's mail heartbeat is fresh. The edge's mail handler never rejects. |
 | **GitHub approval gate.** | Agents approve their own guard or ops run. | Under the amendment there is no gate to approve: guard and ops runs need no approval. Both environments take deployments from `main` only, so what runs is merged code (FA9). |
 | **Claude plan limits.** | Rig sessions compete with your other sessions. | Triage runs only when an agent is asked to triage failures. |
 
@@ -435,7 +435,7 @@ If the rig is offline, call events get a 503 and Telnyx retries.
 Phone numbers are cut to their last four digits, and message bodies and recording URLs are removed.
 
 **Other vendors.**
-- **Email:** one path, one recipient list, and only fields the guard knows. Recipients must be `*@simulator.amazonses.com`. `rig-robot+<tag>@loonext.com` is allowed only during S34 and only while the edge's mail heartbeat is fresh.
+- **Email:** one path, one sender, one recipient list, and only fields the guard knows. Recipients must be `*@simulator.amazonses.com`, and those emails go no further than the guard. `rig-robot+<tag>@loonext.com` is allowed only during S34 and only while the edge's mail heartbeat is fresh.
 - **FCM:** data plus Android only. Any top-level notification block moves into the Android block, iOS and web blocks are dropped, and `restricted_package_name` is forced to `com.loonext.android.nonprod`. Production's sender puts a top-level notification and an iOS block on every alert (`apps/api/src/notifications/fcm.ts`), which is why the guard rewrites instead of refusing.
 - **AI:** a model allowlist with usage recorded.
 
@@ -864,7 +864,7 @@ Run a scenario directly with `rig run <scenario>`. Add its variant number where 
    - The rig's database holds synthetic data only.
    - G01 proves this each time it is run.
 
-   The only non-owned destination is the optional echo line. Email goes only to Amazon's test addresses, or to the robot during S34. Pushes reach only the nonprod Android package.
+   The only non-owned destination is the optional echo line. Email goes only to the robot, during S34. Pushes reach only the nonprod Android package.
 3. **Strangers cannot drive the rig, or put words in an agent's input.**
    - The edge rejects strangers' calls through the guard and drops their texts, so their content never reaches the rig or any agent.
    - The app also rejects owned-but-unlisted numbers, and G01 proves that each time it is run, with STRANGER-1.
@@ -1202,7 +1202,7 @@ Agents can still merge as before, because merging is Contents and Pull requests.
 4. Open: Organization Settings > Spike Protection: turn it on for all projects.
 5. Open: Settings > Developer Settings > Custom Integrations > Create New Integration > Internal Integration `agent-read`, with Organization, Project and Issue & Event Read.
 
-**FA8. An Amazon email key for the guard.** In the email project, **IAM → Users → loonext-email-sender → Security credentials**: a second access key, set on the guard as `SES_ACCESS_KEY_ID` and `SES_SECRET_ACCESS_KEY`. It may only send from noreply@loonext.com, and the guard's recipient rules (section 3.5) confine it further. Until it is set the guard refuses email with `email.key_missing`. A rig seeded before 2026-12-27 has members at the old test addresses: delete `tenants.json`, reset the local database and seed again.
+**FA8, optional: an Amazon email key for the guard.** Only S34 needs it, to get one invite into the robot mailbox. It must not be a second key of the live sender: make a separate IAM user that may only write to the robot's address (`ses:Recipients`), and set its key on the guard as `SES_ACCESS_KEY_ID` and `SES_SECRET_ACCESS_KEY`. Until then S34 is refused with `email.key_missing`, and all other email works. A rig seeded before 2026-12-27 has members at the old test addresses: delete `tenants.json`, reset the local database and seed again.
 
 **FA9. GitHub (the App is done).**
 1. Done: github.com/organizations/BytechLabs/settings/apps/new > `loonext-rig`.

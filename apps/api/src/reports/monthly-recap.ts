@@ -208,8 +208,9 @@ export async function runResponseTimeRecapJob(
         current,
         baselineMedian: first.baseline.median_seconds,
       });
+      const key = `response_recap:${now.toISOString().slice(0, 7)}`;
       const delivered = await sendLedgered({
-        ...emailLedger(db, row.id, `response_recap:${now.toISOString().slice(0, 7)}`),
+        ...emailLedger(db, row.id, key),
         send: async () => {
           delivery.attempted += 1;
           const result = await sendEmail(env, {
@@ -217,6 +218,7 @@ export async function runResponseTimeRecapJob(
             subject: `${row.name}: how fast you answered this month`,
             text,
             html: renderEmailHtml(text),
+            idempotencyKey: `${row.id}:${key}`,
           });
           return result.id !== null;
         },

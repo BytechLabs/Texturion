@@ -111,6 +111,7 @@ supportRoutes.post("/support", async (c) => {
     subject: body.about ? `Problem: ${body.about.replaceAll("_", " ")}` : `Message from ${workspace}`,
     text,
     html: emailLayout(toHtml(text)),
+    orThrow: true,
   });
   return c.json({ reply_to: email }, 201);
 });

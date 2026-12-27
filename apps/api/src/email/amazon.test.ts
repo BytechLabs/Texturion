@@ -10,7 +10,7 @@ import { endpoint, makeHarness } from "../test/billing-support";
 import { eventsCaptured, resetCaptures } from "../test/capture-mock";
 import { rigEnv } from "../test/rig-env";
 import { completeEnv, stubFetch } from "../test/support";
-import { sendEmail } from "./send";
+import { sendEmail, sendWaitingEmails } from "./send";
 
 vi.mock(import("../observability/capture"), async () =>
   (await import("../test/capture-mock")).captureModuleMock(),
@@ -37,7 +37,8 @@ function recipient(call: { json: () => unknown }): string {
 }
 
 /** Holds the claims as the database does (supabase/tests/email_sends.test.sql). */
-function world(answers: { amazon?: Answer; claim?: Answer; alertsToday?: number } = {}) {
+function world(answers: { amazon?: Answer; claim?: Answer; alertsToday?: number; suppressed?: string[] } = {}) {
+  const waiting: { id: string; message: unknown }[] = [];
   const claims = new Map<string, string>();
   let alerts = answers.alertsToday ?? 0;
   const harness = makeHarness([
@@ -57,13 +58,25 @@ function world(answers: { amazon?: Answer; claim?: Answer; alertsToday?: number 
       else claims.set(key, id);
       return new Response(null, { status: 204 });
     }),
-    endpoint("GET", /\/rest\/v1\/email_suppressions/, () => []),
+    endpoint("GET", /\/rest\/v1\/email_suppressions/, () => (answers.suppressed ?? []).map((email) => ({ email }))),
+    endpoint("POST", /\/rest\/v1\/waiting_emails/, (call) => {
+      const { message: kept } = call.json() as { message: unknown };
+      waiting.push({ id: `waiting-${waiting.length + 1}`, message: kept });
+      return new Response(null, { status: 201 });
+    }),
+    endpoint("POST", /\/rpc\/api_claim_waiting_emails$/, () => Response.json(waiting)),
+    endpoint("DELETE", /\/rest\/v1\/waiting_emails/, (call) => {
+      const at = waiting.findIndex(({ id }) => call.url.searchParams.get("id") === `eq.${id}`);
+      waiting.splice(at, 1);
+      return new Response(null, { status: 204 });
+    }),
     endpoint("POST", AMAZON, answers.amazon ?? ((call) => ({ MessageId: `amazon:${recipient(call)}` }))),
   ]);
   stubFetch(harness.route);
   return {
     amazon: () => harness.callsTo("POST", AMAZON),
     claims: () => harness.callsTo("POST", CLAIM),
+    waiting,
   };
 }
 
@@ -129,19 +142,19 @@ describe("every email", () => {
 
   it("is the caller's to try later when Amazon stays busy", async () => {
     const w = world({ amazon: refusal(429) });
-    await expect(sendEmail(env, message)).rejects.toThrow("HTTP 429");
+    await expect(sendEmail(env, { ...message, orThrow: true })).rejects.toThrow("HTTP 429");
     expect(w.amazon()).toHaveLength(3);
   });
 
   it("is refused once, as by a paused account, and the caller hears why", async () => {
     const w = world({ amazon: refusal(400) });
-    await expect(sendEmail(env, message)).rejects.toThrow("HTTP 400 — refused");
+    await expect(sendEmail(env, { ...message, orThrow: true })).rejects.toThrow("HTTP 400 — refused");
     expect(w.amazon()).toHaveLength(1);
   });
 
   it("is not sent again when Amazon may have sent it", async () => {
     const w = world({ amazon: () => { throw new DOMException("The operation timed out.", "TimeoutError"); } });
-    await expect(sendEmail(env, message)).rejects.toThrow("timed out");
+    await expect(sendEmail(env, { ...message, orThrow: true })).rejects.toThrow("timed out");
     expect(w.amazon()).toHaveLength(1);
   });
 
@@ -214,6 +227,57 @@ describe("email that may be tried again", () => {
     const w = world({ claim: () => new Response("{}", { status: 500 }) });
     await expect(sendEmail(env, bill)).resolves.toEqual({ id: "amazon:dana@example.com" });
     expect(w.amazon()).toHaveLength(2);
+  });
+});
+
+describe("an email that nobody else tries again", () => {
+  const notice = { ...message, to: ["dana@example.com", "sam@example.com"] };
+
+  it("is kept when Amazon refuses it, for the person who didn't get it, and sent later", async () => {
+    const logged = vi.spyOn(console, "error").mockReturnValue();
+    let refuseSam = true;
+    const w = world({
+      amazon: (call) => (recipient(call) === "sam@example.com" && refuseSam
+        ? new Response("", { status: 400 })
+        : { MessageId: "amazon-1" }),
+    });
+    await expect(sendEmail(env, notice)).resolves.toEqual({ id: "amazon-1" });
+    expect(w.waiting).toEqual([{ id: "waiting-1", message: expect.objectContaining({ to: ["sam@example.com"], subject: "Hello" }) }]);
+    expect(logged).toHaveBeenCalledWith("email-kept-for-later:", expect.stringContaining("HTTP 400"));
+
+    // Still refused: it stays, and the job goes on.
+    await sendWaitingEmails(env);
+    expect(w.waiting).toHaveLength(1);
+
+    refuseSam = false;
+    await sendWaitingEmails(env);
+    expect(w.waiting).toEqual([]);
+    expect(w.amazon().map(recipient)).toEqual(["dana@example.com", "sam@example.com", "sam@example.com", "sam@example.com"]);
+    expect(w.amazon().at(-1)?.json()).toEqual(w.amazon().at(-2)?.json());
+  });
+
+  it("is dropped when the address has bounced since", async () => {
+    vi.spyOn(console, "error").mockReturnValue();
+    const suppressed: string[] = [];
+    const w = world({ amazon: refusal(400), suppressed });
+    await expect(sendEmail(env, message)).resolves.toEqual({ id: null });
+    suppressed.push("dana@example.com");
+    await sendWaitingEmails(env);
+    expect(w.waiting).toEqual([]);
+    expect(w.amazon()).toHaveLength(1);
+  });
+
+  it("is never one with a code, an alert or an advert in it", async () => {
+    const w = world({ amazon: refusal(400) });
+    for (const kind of [
+      { orThrow: true },
+      { idempotencyKey: "receipt:1" },
+      { pushCarriesIt: true },
+      { kind: "commercial" as const },
+    ]) {
+      await expect(sendEmail(env, { ...message, ...kind })).rejects.toThrow("HTTP 400");
+    }
+    expect(w.waiting).toEqual([]);
   });
 });
 

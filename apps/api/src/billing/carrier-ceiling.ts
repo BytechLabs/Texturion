@@ -102,6 +102,7 @@ export async function runCarrierCeilingJob(
             subject: "You're close to the daily texting limit the carriers set",
             text,
             html: renderEmailHtml(text),
+            idempotencyKey: `carrier-ceiling:${row.company_id}:${dayStart}`,
           });
           return email.id !== null;
         },

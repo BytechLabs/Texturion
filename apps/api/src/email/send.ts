@@ -32,6 +32,11 @@ export interface SendEmailInput {
   /** Names the email, so that a retry within a day never sends it twice. */
   idempotencyKey?: string;
   /**
+   * The caller tells somebody that the email didn't go, so a failure is thrown.
+   * Otherwise the email is kept, and sent later.
+   */
+  orThrow?: boolean;
+  /**
    * The reader's phone gets the same news as a push, so this email counts
    * towards the day's alerts and is left out once they are used up (D266).
    */
@@ -72,10 +77,9 @@ export interface SendEmailInput {
 
 export interface SentEmail {
   /**
-   * Amazon's id (the first one, for several recipients), or null when
-   * no request was made: every recipient was suppressed, or the day's alerts are
-   * used up. Null is a real outcome rather than a failure: there is nothing wrong
-   * and nothing to retry (#386).
+   * Amazon's id (the first one, for several recipients), or null when there is
+   * nothing for the caller to do: every recipient was suppressed, the day's
+   * alerts are used up, or the email is kept and sent later (#386, D275).
    */
   id: string | null;
 }
@@ -84,9 +88,12 @@ export interface SentEmail {
  * Sends every email of the product, through Amazon. Sender comes from EMAIL_FROM; Reply-To comes from
  * EMAIL_REPLY_TO (alert copy says "reply to this email", so replies must
  * land in a monitored inbox, not the no-reply sender) unless a send
- * overrides it. Throws on any non-2xx so callers (webhook handlers, crons)
- * surface failures into their retry machinery instead of silently dropping
- * notifications.
+ * overrides it.
+ *
+ * A failure is thrown when the caller has an `idempotencyKey`, because it tries
+ * again itself, and when it asks for that with `orThrow`. Any other email is
+ * kept and sent later, except an alert and an advert: the push already said the
+ * first, and somebody may have unsubscribed from the second.
  */
 export async function sendEmail(
   env: Env,
@@ -153,26 +160,62 @@ export async function sendEmail(
 
 /**
  * One message per address, so a bounce or a spam report is about one person.
- * Amazon takes them one at a time, so some can go out while others don't.
- * With a key the failure is thrown, because the caller's next try skips the
- * people who got it. Without one it is only reported, or they would get the
- * same email twice.
+ * Amazon takes them one at a time, so some can go out while others don't. With
+ * a key, the caller's next try skips the people who got it.
  */
 async function sendEachThroughAmazon(
   env: Env,
   messages: OutgoingEmail[],
-  { idempotencyKey }: SendEmailInput,
+  { idempotencyKey, orThrow, pushCarriesIt, kind }: SendEmailInput,
 ): Promise<string | null> {
+  const keep = !(idempotencyKey !== undefined || orThrow || pushCarriesIt || kind === "commercial");
   const results = await Promise.allSettled(messages.map(async (message) => {
-    if (idempotencyKey === undefined) return sendOne(env, message);
-    const key = await hashToken(`${idempotencyKey}:${message.to[0]}`);
-    return sendOnce(env, key, () => sendOne(env, message));
+    if (idempotencyKey !== undefined) {
+      const key = await hashToken(`${idempotencyKey}:${message.to[0]}`);
+      return sendOnce(env, key, () => sendOne(env, message));
+    }
+    try {
+      return await sendOne(env, message);
+    } catch (error) {
+      if (!keep) throw error;
+      await keepForLater(env, message, error);
+      return null;
+    }
   }));
   const sent = results.filter((result) => result.status === "fulfilled");
   const failed = results.filter((result) => result.status === "rejected");
   if (failed.length > 0 && (sent.length === 0 || idempotencyKey !== undefined)) throw failed[0].reason;
   for (const { reason } of failed) void reportHandledFailure(env, "email-amazon-partial", reason);
-  return sent[0]?.value ?? null;
+  return sent.find((result) => result.value !== null)?.value ?? null;
+}
+
+/** Keeps an email that Amazon didn't take. When it can't be kept either, the failure is the caller's. */
+async function keepForLater(env: Env, message: OutgoingEmail, reason: unknown): Promise<void> {
+  const { error } = await getDb(env).from("waiting_emails").insert({ message });
+  if (error) throw reason;
+  void reportHandledFailure(env, "email-kept-for-later", reason);
+}
+
+/** How many waiting emails one run sends. The next run is five minutes later. */
+const WAITING_EMAILS_PER_RUN = 50;
+
+/** The job that sends the emails `keepForLater` kept. What fails again waits for its next turn. */
+export async function sendWaitingEmails(env: Env): Promise<void> {
+  const db = getDb(env);
+  const { data, error } = await db.rpc("api_claim_waiting_emails", { p_limit: WAITING_EMAILS_PER_RUN });
+  if (error) throw new Error(`waiting emails claim failed: ${error.message}`);
+  for (const { id, message } of (data ?? []) as { id: string; message: OutgoingEmail }[]) {
+    try {
+      // The address may have bounced since.
+      if ((await filterSuppressed(env, message.to)).length > 0) {
+        await sendOnce(env, `waiting:${id}`, () => sendOne(env, message));
+      }
+      const { error: notRemoved } = await db.from("waiting_emails").delete().eq("id", id);
+      if (notRemoved) throw new Error(`waiting email not removed: ${notRemoved.message}`);
+    } catch (error_) {
+      void reportHandledFailure(env, "email-still-waiting", error_);
+    }
+  }
 }
 
 /**

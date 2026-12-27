@@ -19,8 +19,8 @@ export interface Env {
   /** FA3. The one extra Telnyx key, `nonprod-guard`. Full account power. */
   TELNYX_API_KEY?: string;
   /**
-   * FA8: a key that may only send email from noreply@loonext.com. The guard's
-   * recipient rules (vendors/email.ts) confine what it may send to.
+   * FA8: a key that may only email the robot mailbox, for S34. Every other
+   * email stops at the guard (vendors/email.ts).
    */
   SES_ACCESS_KEY_ID?: string;
   SES_SECRET_ACCESS_KEY?: string;

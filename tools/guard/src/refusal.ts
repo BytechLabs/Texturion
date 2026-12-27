@@ -79,6 +79,7 @@ export const RULES = [
   "email.key_missing",
   "email.path_refused",
   "email.field_refused",
+  "email.sender_refused",
   "email.recipient_refused",
   "email.robot_needs_lease",
   "email.mail_heartbeat_stale",

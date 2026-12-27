@@ -1114,6 +1114,7 @@ async function sendWorkspaceInvite(
           `<p>${escapeHtml(expiry)}</p>`,
         locale,
       ),
+      orThrow: true,
     });
     return sent.id !== null;
   } catch (error) {

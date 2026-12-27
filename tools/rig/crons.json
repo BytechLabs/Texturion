@@ -35,6 +35,7 @@
         "job:calendar-sync",
         "job:customer-erasure",
         "job:webhook-disable-emails",
+        "job:waiting-emails",
         "job:second-factor-notices",
         "job:close-ended-sessions",
         "job:deliver-state-transitions",

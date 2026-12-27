@@ -889,6 +889,7 @@ billingRoutes.post("/money-back", async (c) => {
         subject: `Money back: ${company.name}`,
         text,
         html: emailLayout(toHtml(text)),
+        orThrow: true,
       });
     } catch (error) {
       // Nobody was told, so it must not look asked for. The app offers it again.
