@@ -54,7 +54,8 @@ const SURFACES = [
  * These come from `wrangler.jsonc`, and no amount of dashboard clicking sets
  * them, so an operator's variable reference should not list them.
  */
-const BINDING_SCHEMAS = /(rateLimiterSchema|callSessionsSchema|workersAiSchema)/;
+const BINDING_SCHEMAS =
+  /(rateLimiterSchema|callSessionsSchema|liveRoomsSchema|workersAiSchema|hyperdriveSchema|filesSchema)/;
 
 /** Read at runtime, but never set by hand by the person doing a deploy. */
 const NOT_OPERATOR_SET = new Set([
@@ -117,8 +118,12 @@ let failed = false;
 for (const surface of SURFACES) {
   const inCode = schemaKeys(readFileSync(surface.file, "utf8"), surface);
   const inDoc = documentedKeys(markdown, surface);
-  const missing = [...inCode].filter((k) => !inDoc.has(k)).toSorted((a, b) => a < b ? -1 : Number(a > b));
-  const stale = [...inDoc].filter((k) => !inCode.has(k)).toSorted((a, b) => a < b ? -1 : Number(a > b));
+  const missing = [...inCode]
+    .filter((k) => !inDoc.has(k))
+    .toSorted((a, b) => (a < b ? -1 : Number(a > b)));
+  const stale = [...inDoc]
+    .filter((k) => !inCode.has(k))
+    .toSorted((a, b) => (a < b ? -1 : Number(a > b)));
 
   if (missing.length === 0 && stale.length === 0) {
     console.log(

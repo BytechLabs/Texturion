@@ -219,7 +219,7 @@ updates:
 # iOS Swift packages get Dependabot alerts and no version-update pull requests.
 # GitHub's dependency graph reads the committed
 # apps/ios/Loonext.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved,
-# which main.yml's `iOS package lockfile` job holds to what Xcode resolves, so
+# which checks.yml's iOS job holds to what Xcode resolves, so
 # an advisory against TelnyxRTC, Firebase or PostHog raises an alert. Dependabot's
 # `swift` ecosystem updates a Package.swift, and an XcodeGen project has none,
 # so a bump is an edit to apps/ios/project.yml and the lockfile together.
