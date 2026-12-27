@@ -31,6 +31,7 @@
  * environment, never from a flag: a secret in a shell argument is a secret in
  * the shell history.
  */
+import { databaseClient } from "./database.mjs";
 
 /** Parsed `--flag value` / `--flag` argv, with the node/script args dropped. */
 export function parseArgs(argv = process.argv.slice(2)) {
@@ -63,9 +64,11 @@ export function fail(message) {
  *
  * Refuses to guess the target: a script pointed at the wrong project is the
  * worst possible outcome, so both variables must be set explicitly by whoever
- * is running it.
+ * is running it. Beside the database (scripts/amazon/build.sh), PGHOST is set and
+ * nothing else needs to be.
  */
 export function opsClient() {
+  if (process.env.PGHOST) return databaseClient();
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SECRET_KEY;
   if (!url || !key) {
@@ -176,7 +179,7 @@ export function opsClient() {
  * the word APPLY before anybody presses return.
  */
 export function announceTarget(apply, readOnly = false) {
-  const { host } = new URL(process.env.SUPABASE_URL ?? "http://unset");
+  const host = process.env.PGHOST ? "the production database" : new URL(process.env.SUPABASE_URL ?? "http://unset").host;
   const mode = readOnly
     ? "report — this script has no write path"
     : (apply

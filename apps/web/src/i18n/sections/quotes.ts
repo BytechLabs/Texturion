@@ -81,7 +81,7 @@ export const quotesEn = {
   remind: "Send a reminder",
   reminded: "Reminded",
   reminderLost: "Reminder not delivered",
-  /* D274 — the ones that go out by themselves. */
+  /* D290 — the ones that go out by themselves. */
   remindChoice: "Remind them after {first} and {last} days",
   reminderOn: "reminder {day}",
   stopReminders: "Stop reminders",

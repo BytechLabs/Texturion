@@ -51,7 +51,7 @@ enum Quotes {
     /// The expiry a crew member does not have to think about.
     static let expiryDays = 14
 
-    /// Days after sending that a quote reminds the customer by itself (D274).
+    /// Days after sending that a quote reminds the customer by itself (D290).
     static let reminderDays = (first: 3, last: 7)
 
     static func defaultExpiry(from now: Date = Date()) -> String {
@@ -137,7 +137,7 @@ struct Quote: Codable, Sendable, Identifiable {
     var failed_text: FailedText? = nil
     /// D223: when the customer was last texted a reminder.
     var reminded_at: String? = nil
-    /// D274: whether it reminds the customer by itself, and when it does next.
+    /// D290: whether it reminds the customer by itself, and when it does next.
     @Default<DefaultFalse> var auto_remind: Bool
     var next_reminder_at: String? = nil
     /// Who it is for.
