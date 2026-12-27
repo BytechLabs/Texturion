@@ -25,6 +25,8 @@ struct TaskListFilters: Equatable, Sendable {
     var assignedUserId: String? = nil
     var unassigned: Bool = false
     var conversationId: String? = nil
+    /// Their own tasks and the ones in their conversations.
+    var contactId: String? = nil
     var dueBefore: String? = nil
     var dueAfter: String? = nil
     var q: String? = nil
@@ -43,6 +45,7 @@ func taskQueryParams(
         "assigned_user_id": filters.assignedUserId,
         "unassigned": filters.unassigned ? "true" : nil,
         "conversation_id": filters.conversationId,
+        "contact_id": filters.contactId,
         "due_before": filters.dueBefore,
         "due_after": filters.dueAfter,
         "q": filters.q,

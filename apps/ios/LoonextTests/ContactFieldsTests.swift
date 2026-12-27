@@ -115,6 +115,17 @@ final class ContactFieldsTests: XCTestCase {
         )
     }
 
+    func testAnAnswerIsRefusedInTheReadersLanguage() {
+        XCTAssertEqual(
+            ContactFields.valueError(kind: "number", options: nil, label: "Capacité", value: "x", locale: MessageLocale.frCA),
+            "Capacité : un nombre est attendu"
+        )
+        XCTAssertEqual(
+            ContactFields.valueError(kind: "date", options: nil, label: "Warranty", value: "soon", locale: MessageLocale.en),
+            "Warranty should be a date"
+        )
+    }
+
     func testCFV5AValueHasACeiling() {
         let long = String(repeating: "x", count: ContactFields.valueMax + 1)
         XCTAssertTrue(

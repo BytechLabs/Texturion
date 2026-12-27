@@ -65,6 +65,8 @@ extension View {
 final class TaskMenuController {
     /// The task awaiting a delete confirmation.
     var confirmingDelete: TaskItem?
+    /// Opens the list of people for a task. Nil where nobody else could have it.
+    var onAssign: (@MainActor (TaskItem) -> Void)?
 
     private let api: TaskMutations
     private let companyId: String
@@ -104,6 +106,7 @@ final class TaskMenuController {
                 canCopyLink: true,
                 movesDue: !hasVisitAhead(task, now: Date()),
                 hasDue: task.due_on != nil || task.due_at != nil,
+                canAssign: onAssign != nil,
                 allowedActions: task.allowed_actions
             )
         )
@@ -118,6 +121,8 @@ final class TaskMenuController {
             UIPasteboard.general.string = taskLink(origin: AppConfig.appOrigin, taskId: task.id)
         case TaskActionId.done:
             onToggleDone(task, !task.done)
+        case TaskActionId.assign:
+            onAssign?(task)
         case TaskActionId.due:
             guard let choice = subId.flatMap(DueChoice.init(rawValue:)) else { return }
             Haptics.tap()

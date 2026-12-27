@@ -136,7 +136,6 @@ export function AssigneeField({
             className="tap-target flex min-h-6 items-center gap-1.5 rounded-md px-1.5 text-[13px] hover:bg-app-hover focus-visible:ring-2 focus-visible:ring-ring"
           >
             <AssigneeStack names={names} memberIds={value} />
-            {names.length === 0 && <span className="text-app-muted">{t("tasks.assign")}</span>}
           </button>
         ) : (
           <FieldButton empty={names.length === 0} aria-haspopup="listbox">

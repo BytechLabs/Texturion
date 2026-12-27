@@ -64,7 +64,7 @@ class ContactAutosaveWireTest {
                 compose.setContent {
                     MaterialTheme {
                         if (visible.value) {
-                            AutosaveRow(
+                            AutosaveField(
                                 appScope = graph.appScope,
                                 fieldKey = "contact:notes",
                                 label = "Notes",

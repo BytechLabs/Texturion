@@ -167,12 +167,16 @@ internal fun newestFirst(changes: List<ActivityItem>): List<ActivityItem> =
 /**
  * A task's log says how each thing stands, not every turn it took: ticked, reopened and
  * ticked again is one line. Takes the newest first and keeps the first about each thing.
+ * A customer's log also holds what happened on their tasks, so there only their details fold.
  *
  * Mirrors `latestOfEach` in apps/web/src/components/activity/task-edit.ts.
  */
-internal fun latestOfEach(items: List<ActivityItem>): List<ActivityItem> {
+internal fun latestOfEach(items: List<ActivityItem>, ofContact: Boolean = false): List<ActivityItem> {
     val seen = mutableSetOf<String>()
-    return items.filter { item -> thingChanged(item)?.let(seen::add) ?: true }
+    return items.filter { item ->
+        val about = if (ofContact && item.kind != "edited") null else thingChanged(item)
+        about?.let(seen::add) ?: true
+    }
 }
 
 /** What a line is about. Null when it stands for itself, like a text or a mention. */
@@ -190,7 +194,8 @@ private fun thingChanged(item: ActivityItem): String? {
                 val link = payload[if (field == "link_added") "to" else "from"] as? JsonObject
                 "link:${text(link?.get("task_id"))}"
             }
-            else -> "field:$field"
+            // One of several numbers or addresses, and which one isn't said.
+            else -> if (text(payload["change"]) == null) "field:$field" else null
         }
         else -> null
     }
