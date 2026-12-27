@@ -48,6 +48,10 @@ begin
     -- functions, so a token's hash never leaves the database
     -- (20261231235800_what_an_app_carries_is_a_row.sql; connected_app_grants.test.sql CG-1).
     and c.relname not in ('app_allow_requests', 'app_tokens')
+    -- What an app used (D275): counted by a function, so whose count it is and what the
+    -- limit is are never the Worker's to say
+    -- (20261231235960_what_an_app_used_is_counted.sql; connected_app_counts.test.sql CN-1).
+    and c.relname <> 'app_counts'
     and not (
       has_table_privilege('service_role', c.oid, 'SELECT')
       and has_table_privilege('service_role', c.oid, 'INSERT')

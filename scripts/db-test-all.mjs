@@ -277,6 +277,7 @@ const SUITES = [
   "connected_apps",
   "connected_app_grants",
   "connected_own_apps",
+  "connected_app_counts",
 ];
 
 const args = process.argv.slice(2);

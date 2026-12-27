@@ -139,6 +139,9 @@ const TENANT_TABLES = new Set([
   // D275: the request behind a press on Allow and the tokens a connection
   // carries. The server holds no grant on either and asks through functions.
   "app_allow_requests", "app_tokens",
+  // D275: how much of a daily or hourly limit was used. Counted by a function;
+  // the server holds no grant on the table.
+  "app_counts",
 ]);
 
 /**

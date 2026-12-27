@@ -173,6 +173,9 @@ declare
     -- D275: a request to connect an app and the tokens a connection carries. User
     -- ids, an app's addresses and hashes; no contact data and no token.
     'app_allow_requests', 'app_tokens',
+    -- D275: how much of a daily or hourly limit was used. A connection's id or a
+    -- user id beside a number; no contact data.
+    'app_counts',
     -- Counts and times of a member's large contact exports and deletions.
     'bulk_contact_notices',
     'data_exports', 'usage_events', 'usage_alerts', 'egress_events',

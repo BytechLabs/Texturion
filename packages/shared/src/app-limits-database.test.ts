@@ -64,3 +64,75 @@ describe("the highest values the database holds", () => {
     expect(steps?.[1].split(",").map(Number)).toEqual([...EDGE_STEPS_PER_MINUTE]);
   });
 });
+
+/**
+ * What a function made of `when 'name' then value` lines says, as an object.
+ * The function is defined once in its migration, and its body is those lines
+ * and nothing else: no sum, no "else", no second list.
+ */
+function casesOf(name: string): Record<string, string> {
+  const sql = newestDefining(name);
+  expect(sql.match(new RegExp(String.raw`create\s+(?:or\s+replace\s+)?function\s+public\s*\.\s*${name}\s*\(`, "gi"))).toHaveLength(1);
+  const lines = bodyOf(sql, name)
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "");
+  expect(lines.at(0)).toBe("select case p_limit_id");
+  expect(lines.at(-1)).toBe("end");
+  const cases: Record<string, string> = {};
+  for (const line of lines.slice(1, -1)) {
+    const match = /^when '([a-z0-9_]+)'\s+then (?:(\d+)|'([a-z_]+)')$/.exec(line);
+    expect(match, line).not.toBeNull();
+    if (!match) continue;
+    expect(cases[match[1]], `${match[1]} is listed once`).toBeUndefined();
+    cases[match[1]] = match[2] ?? match[3];
+  }
+  return cases;
+}
+
+/**
+ * The database counts the limits by the day and by the hour itself, and works
+ * out what each limit is (`app_limit_in_force`). So it holds the starting
+ * values too, and which limits it counts for whom. These hold it to the file.
+ */
+describe("what the database counts by", () => {
+  it("has the starting value of every limit, and no other", () => {
+    const inFile = Object.fromEntries(APP_LIMITS.map((limit) => [limit.id, String(limit.starts_at)]));
+    expect(casesOf("app_limit_starts_at")).toEqual(inFile);
+  });
+
+  it("has the lower number of the first 14 days where there is one", () => {
+    const inFile = Object.fromEntries(
+      APP_LIMITS.filter((limit) => limit.first_14_days !== undefined).map((limit) => [
+        limit.id,
+        String(limit.first_14_days),
+      ]),
+    );
+    expect(Object.keys(inFile).length).toBeGreaterThan(0);
+    expect(casesOf("app_limit_first_14_days")).toEqual(inFile);
+  });
+
+  // By the day or the hour, for an app, a workspace or a person, with a number a
+  // row can change. New connections are counted from the connections themselves.
+  const countedHere = APP_LIMITS.filter(
+    (limit) =>
+      limit.counted_in === "database" &&
+      (limit.per === "day" || limit.per === "hour") &&
+      (limit.counted_for === "app" || limit.counted_for === "company" || limit.counted_for === "person") &&
+      limit.highest !== "fixed" &&
+      limit.id !== "new_connections",
+  );
+
+  it("counts each of those limits over the time the file says", () => {
+    expect(countedHere.length).toBeGreaterThan(5);
+    expect(casesOf("app_limit_counted_per")).toEqual(
+      Object.fromEntries(countedHere.map((limit) => [limit.id, limit.per])),
+    );
+  });
+
+  it("counts each for whom the file says", () => {
+    expect(casesOf("app_limit_counted_for")).toEqual(
+      Object.fromEntries(countedHere.map((limit) => [limit.id, limit.counted_for])),
+    );
+  });
+});

@@ -91,7 +91,9 @@ declare
     -- D275: a workspace's own apps, its connections to apps, and limits set for it.
     'company_apps', 'app_connections', 'app_connection_numbers', 'app_limit_rows',
     -- D275: the request behind a press on Allow, and the tokens a connection carries.
-    'app_allow_requests', 'app_tokens'
+    'app_allow_requests', 'app_tokens',
+    -- D275: how much of a daily or hourly limit a workspace, an app or a person used.
+    'app_counts'
   ];
   actual text[];
   missing text;
