@@ -674,7 +674,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
     "cellulaire.",
   startedOwnerTeammateLabel: "Inviter un coéquipier",
   startedOwnerTeammateLink: "Inviter",
-  startedNext: "Prochaine étape : {step}",
+  startedNext: "À faire : {step}",
   startedDismissAria: "Masquer {title}",
   startedStepDone: ", fait",
   startedStepNotDone: ", pas encore fait",
@@ -761,7 +761,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
   searchConversationsAria: "Conversations correspondantes",
   searchConversationsHeading: "Textos",
   searchContactsAria: "Contacts correspondants",
-  searchContactsHeading: "Contacts",
+  searchContactsHeading: "Clients",
 
   // --- The crew queue --------------------------------------------------------
   forYouTitle: "Pour vous",
