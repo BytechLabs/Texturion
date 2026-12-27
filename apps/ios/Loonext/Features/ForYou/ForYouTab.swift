@@ -1383,8 +1383,15 @@ private struct OutstandingQuoteRow: View {
     let chaseLabel: String
     let chasingLabel: String
 
+    @Environment(\.dynamicTypeSize) private var textSize
+
     var body: some View {
-        HStack(spacing: 8) {
+        // Past large text one line is wider than the phone.
+        let largeText = textSize.isAccessibilitySize
+        let layout = largeText
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(spacing: 8))
+        layout {
             Text(amount)
                 .font(.golos(13, weight: .semibold))
                 .monospacedDigit()
@@ -1394,9 +1401,9 @@ private struct OutstandingQuoteRow: View {
             Text(quote.description)
                 .font(.golos(13))
                 .foregroundStyle(BrandColor.muted500)
-                .lineLimit(1)
+                .lineLimit(largeText ? nil : 1)
                 .truncationMode(.tail)
-            Spacer(minLength: 4)
+            if !largeText { Spacer(minLength: 4) }
             if let sent = quote.sent_at {
                 Text(relativeTime(sent))
                     .exactTime(sent)
@@ -1420,6 +1427,7 @@ private struct OutstandingQuoteRow: View {
                 }
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
         .contentShape(Rectangle())
@@ -1429,6 +1437,7 @@ private struct OutstandingQuoteRow: View {
 
 private struct RecentCallRow: View {
     @Environment(\.appLocale) private var appLocale
+    @Environment(\.dynamicTypeSize) private var textSize
     let call: Call
     let onTap: (@MainActor () -> Void)?
 
@@ -1444,14 +1453,29 @@ private struct RecentCallRow: View {
         isActionableMiss(call) ? BrandColor.overdueAmber : BrandColor.muted400
     }
 
+    private var when: some View {
+        Text(relativeTime(call.started_at))
+            .exactTime(call.started_at)
+            .font(.golos(11))
+            .monospacedDigit()
+            .foregroundStyle(BrandColor.muted300)
+            // #566: `relativeTime` reaches "Jul 16 2025" past a week — a
+            // multi-word string that wraps when squeezed. Kept whole so the
+            // name beside it is what gives way.
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
+    }
+
     var body: some View {
+        // Past large text the time drops under the call, so neither is cut.
+        let largeText = textSize.isAccessibilitySize
         HStack(spacing: 11) {
             InitialsAvatar(name: knownCaller(call), size: 34)
             VStack(alignment: .leading, spacing: 1) {
                 Text(name)
                     .font(.golos(13, weight: .semibold))
                     .foregroundStyle(BrandColor.ink)
-                    .lineLimit(1)
+                    .lineLimit(largeText ? nil : 1)
                 HStack(spacing: 5) {
                     Image(systemName: directionIcon)
                         .font(.scaled(IconSize.small, weight: .medium))
@@ -1464,21 +1488,13 @@ private struct RecentCallRow: View {
                     Text(callOutcomeLabel(call, locale: appLocale))
                         .font(.golos(11.5, weight: isActionableMiss(call) ? .semibold : .regular))
                         .foregroundStyle(metaColor)
-                        .lineLimit(1)
+                        .lineLimit(largeText ? nil : 1)
                         .truncationMode(.tail)
                 }
+                if largeText { when }
             }
             Spacer(minLength: 8)
-            Text(relativeTime(call.started_at))
-                .exactTime(call.started_at)
-                .font(.golos(11))
-                .monospacedDigit()
-                .foregroundStyle(BrandColor.muted300)
-                // #566: `relativeTime` reaches "Jul 16 2025" past a week — a
-                // multi-word string that wraps when squeezed. Kept whole so the
-                // name beside it is what gives way.
-                .lineLimit(1)
-                .fixedSize(horizontal: true, vertical: false)
+            if !largeText { when }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)

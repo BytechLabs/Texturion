@@ -516,6 +516,7 @@ private struct TasksHeader: View {
                     Text(AppStrings.translate(appLocale, "contactsTasks.planner"))
                         .font(.golos(14, weight: .medium))
                         .foregroundStyle(BrandColor.ink)
+                        .fixedSize()
                         .padding(.horizontal, 16)
                         .frame(minHeight: 44)
                         .background(BrandColor.paper, in: Capsule())

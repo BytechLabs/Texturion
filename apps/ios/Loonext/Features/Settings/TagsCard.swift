@@ -323,7 +323,7 @@ private struct MergeTagSheet: View {
                         .font(.golos(12.5))
                         .foregroundStyle(BrandColor.muted600)
                 }
-                Section(t("settingsMore.mergeKeepWhich")) {
+                Section(heading: t("settingsMore.mergeKeepWhich")) {
                     ForEach(others, id: \.tag_id) { tag in
                         Button {
                             into = tag

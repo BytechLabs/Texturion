@@ -1133,6 +1133,11 @@ private struct CallRowSummary: View {
 
     var body: some View {
         let largeText = textSize.isAccessibilitySize
+        let screening = screeningLabel(call.screening_result, callerName: call.caller_name)
+        // Beside the mark, a longer outcome would break inside its words: it takes the next line.
+        let meta = screening == nil
+            ? AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 6))
+            : AnyLayout(WrappingRows(spacing: 6, lineSpacing: 2))
         HStack(alignment: .center, spacing: 11) {
                 InitialsAvatar(name: knownCaller(call), size: 38)
                 VStack(alignment: .leading, spacing: 2) {
@@ -1141,7 +1146,7 @@ private struct CallRowSummary: View {
                         .foregroundStyle(BrandColor.ink)
                         .lineLimit(largeText ? nil : 1)
                         .phoneNumberCopyOnHold(call.contact_name == nil && call.caller_name == nil ? call.caller_e164 : nil)
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    meta {
                         Image(systemName: directionIcon)
                             .font(.scaled(IconSize.small, weight: .medium))
                             .foregroundStyle(metaColor)
@@ -1151,7 +1156,7 @@ private struct CallRowSummary: View {
                         // whether the rest of the line is worth reading. Its text
                         // is a fixed literal ("Spam likely"), so giving it
                         // priority costs nothing.
-                        if let label = screeningLabel(call.screening_result, callerName: call.caller_name) {
+                        if let label = screening {
                             DsChip(
                                 text: label,
                                 container: BrandColor.inset,
