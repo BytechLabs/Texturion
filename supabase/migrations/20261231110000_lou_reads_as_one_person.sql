@@ -7,20 +7,24 @@
 -- works for them. Leaving that to each tool would mean one forgotten filter shows a
 -- crew member a line the owner closed to them.
 --
--- So the pass the server signs now also carries the numbers hidden from the person
+-- So the pass the server signs also carries the numbers hidden from the person
 -- asking, worked out by the same function the app uses, and a second rule on every
 -- table Lou reads applies it. The second rule is RESTRICTIVE: it can only narrow what
 -- the workspace rule lets through, never add to it.
 --
 --   * A pass that does not say which numbers are hidden reads nothing. An empty list
 --     is an answer; a missing one is not.
---   * A hidden number is not listed, and neither are its access rules, its calls, its
---     conversations, or their texts, tasks, quotes, payment requests and files.
---   * What is in the Trash is not read.
+--   * A hidden number is not listed, and neither are its calls, its conversations, or
+--     their texts, tasks, quotes, payment requests and files.
+--   * What is in the Trash is not read, and neither is anything that hangs off it: the
+--     texts of a deleted conversation, the comments on a deleted task, the phones and
+--     addresses of a deleted contact, a file whose text or task is gone.
+--   * A call whose voicemail was deleted is not read. A rule can hide a row and not a
+--     column, and the transcript is the part that was thrown away.
 --
--- A row on a hidden line is found by asking whether its conversation, task or text can
--- be seen, which runs under these same rules. Nobody who is kept off no number pays
--- for that lookup: with nothing hidden the rule stops at the empty list.
+-- A row that hangs off another is seen only when the row it hangs off is seen, and
+-- that question runs under these same rules. It is asked for everybody, whether or
+-- not a number is closed to them, so the answer never depends on who asks.
 set lock_timeout = '5s';
 
 -- The numbers hidden from the person Lou is working for, from the signed pass. NULL
@@ -54,8 +58,10 @@ grant execute on function public.lou_hidden_numbers() to lou_reader;
 do $$
 declare
   t text;
-  seen text;
-  alive text;
+  piece text;
+  pieces text[];
+  parts text[];
+  rule text;
   hidden constant text := '((select public.lou_hidden_numbers())::uuid[])';
 begin
   for t in
@@ -66,63 +72,90 @@ begin
     where n.nspname = 'public' and p.polname = 'lou_reads_one_workspace'
     order by c.relname
   loop
-    seen := case
-      -- The number itself.
-      when t = 'phone_numbers' then
-        format('id <> all (%s)', hidden)
-      -- Rows that name their number.
-      when t in ('conversations', 'calls', 'call_records', 'number_access') then
-        format('(phone_number_id is null or phone_number_id <> all (%s))', hidden)
-      -- Rows that hang off a conversation.
-      when t in (
-        'attachments', 'conversation_events', 'conversation_summaries', 'job_ratings',
-        'messages', 'payment_requests', 'quotes', 'scheduled_messages', 'task_series', 'tasks'
-      ) then
-        format(
-          '(cardinality(%s) = 0 or conversation_id is null or exists ('
-          'select 1 from public.conversations seen where seen.id = %I.conversation_id))',
-          hidden, t
-        )
-      -- Rows that hang off a task.
-      when t in (
-        'task_assignees', 'task_comments', 'task_events', 'task_schedule_blocks', 'task_tags'
-      ) then
-        format(
-          '(cardinality(%s) = 0 or exists ('
-          'select 1 from public.tasks seen where seen.id = %I.task_id))',
-          hidden, t
-        )
-      -- A file on a text.
-      when t = 'message_attachments' then
-        format(
-          '(cardinality(%s) = 0 or exists ('
-          'select 1 from public.messages seen where seen.id = %I.message_id))',
-          hidden, t
-        )
-      -- Nothing about these belongs to one number.
-      when t in (
-        'company_members', 'contact_addresses', 'contact_phones', 'contact_tags', 'contacts',
-        'lead_sources', 'member_time_off', 'opt_outs', 'tags', 'templates'
-      ) then
-        'true'
+    -- What each table's rows hang off. 'line' is the phone number a row names,
+    -- 'under x.y' the row of table x that column y points to, 'gone y' a column
+    -- that is set once the row was thrown away, 'owner' the text, task or comment
+    -- a file was put on, and 'open' a table where nothing hangs off anything.
+    pieces := case t
+      when 'phone_numbers' then array['line id']
+      when 'conversations' then array['line phone_number_id']
+      when 'calls' then array[
+        'line phone_number_id', 'under conversations.conversation_id', 'gone voicemail_deleted_at']
+      when 'messages' then array['under conversations.conversation_id']
+      when 'conversation_events' then array['under conversations.conversation_id']
+      when 'conversation_summaries' then array['under conversations.conversation_id']
+      when 'payment_requests' then array['under conversations.conversation_id']
+      when 'quotes' then array['under conversations.conversation_id']
+      when 'job_ratings' then array['under conversations.conversation_id', 'under tasks.task_id']
+      when 'scheduled_messages' then array[
+        'under conversations.conversation_id', 'under tasks.task_id']
+      when 'tasks' then array['under conversations.conversation_id']
+      when 'task_series' then array[
+        'under conversations.conversation_id', 'under contacts.contact_id']
+      when 'attachments' then array['under conversations.conversation_id', 'owner']
+      when 'message_attachments' then array['under messages.message_id']
+      when 'task_assignees' then array['under tasks.task_id']
+      when 'task_comments' then array['under tasks.task_id']
+      when 'task_events' then array['under tasks.task_id']
+      when 'task_schedule_blocks' then array['under tasks.task_id']
+      when 'task_tags' then array['under tasks.task_id']
+      when 'contact_addresses' then array['under contacts.contact_id']
+      when 'contact_phones' then array['under contacts.contact_id']
+      when 'contact_tags' then array['under contacts.contact_id']
+      when 'contacts' then array['open']
+      when 'company_members' then array['open']
+      when 'lead_sources' then array['open']
+      when 'member_time_off' then array['open']
+      when 'opt_outs' then array['open']
+      when 'tags' then array['open']
+      when 'templates' then array['open']
     end;
     -- A table Lou reads that this file does not know is a table nobody decided about.
-    if seen is null then
+    if pieces is null then
       raise exception 'lou_reader: no rule says who may see public.%', t;
     end if;
 
-    alive := case
-      when exists (
-        select 1 from information_schema.columns
-        where table_schema = 'public' and table_name = t and column_name = 'deleted_at'
-      ) then ' and deleted_at is null'
-      else ''
-    end;
+    -- A row that was thrown away is never read, whatever table it is in.
+    if exists (
+      select 1 from information_schema.columns
+      where table_schema = 'public' and table_name = t and column_name = 'deleted_at'
+    ) then
+      pieces := array_append(pieces, 'gone deleted_at');
+    end if;
+
+    rule := format('%s is not null', hidden);
+    foreach piece in array pieces loop
+      parts := regexp_split_to_array(piece, '[ .]');
+      rule := rule || ' and ' || case parts[1]
+        when 'open' then 'true'
+        when 'line' then
+          format('(%1$I is null or %1$I <> all (%2$s))', parts[2], hidden)
+        when 'under' then
+          format(
+            '(%1$I.%3$I is null or exists (select 1 from public.%2$I seen where seen.id = %1$I.%3$I))',
+            t, parts[2], parts[3]
+          )
+        when 'gone' then
+          format('%I is null', parts[2])
+        when 'owner' then
+          format(
+            '(case %1$I.owner_type '
+            'when ''note'' then exists (select 1 from public.messages seen where seen.id = %1$I.owner_id) '
+            'when ''task'' then exists (select 1 from public.tasks seen where seen.id = %1$I.owner_id) '
+            'when ''task_comment'' then exists (select 1 from public.task_comments seen where seen.id = %1$I.owner_id) '
+            'else false end)',
+            t
+          )
+      end;
+    end loop;
+    if rule is null then
+      raise exception 'lou_reader: the rule for public.% could not be written', t;
+    end if;
 
     execute format(
       'create policy lou_reads_as_one_person on public.%I as restrictive for select to lou_reader '
-      'using (%s is not null and %s%s)',
-      t, hidden, seen, alive
+      'using (%s)',
+      t, rule
     );
   end loop;
 end $$;

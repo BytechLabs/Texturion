@@ -16,7 +16,7 @@ import type { Env } from "../env";
  * (20261231100000_lou_reads_through_its_own_role) over a connection of its own:
  * read only, a listed set of tables and columns, and only the rows of the one
  * workspace named in the pass. A lookup that forgets the workspace still gets
- * one workspace back, and Postgres ends any query after two seconds.
+ * one workspace back, and the role's own settings end a query after two seconds.
  *
  * The pass also names the phone numbers hidden from the person Lou is working
  * for (20261231110000_lou_reads_as_one_person), and the database leaves out
@@ -32,8 +32,16 @@ import type { Env } from "../env";
  */
 export const LOU_READER_ROLE = "lou_reader";
 
-/** How long one pass is good for. One Lou request is capped at sixty seconds. */
+/** How long one pass is good for. */
 export const LOU_PASS_SECONDS = 90;
+
+/**
+ * How long one reader reads for. A reader belongs to one request: it holds what
+ * was hidden from the person when the request began, so it is made again for
+ * the next one and never kept for a chat. Shorter than a pass, so a reader
+ * signs once.
+ */
+export const LOU_READER_SECONDS = 60;
 
 /**
  * Tighter than the ten seconds the rest of the server allows, because the
@@ -57,14 +65,14 @@ export class LouUnavailableError extends Error {
 /**
  * A read the database refused or gave up on. `code` is Postgres's own five
  * characters (42501 not allowed, 57014 out of time), or "trip" when the answer
- * never came. The database's words stay out of the message on purpose: they
- * can quote a row, and this error may be shown to a model.
+ * never came. The database's own error is not kept, here or as a cause: its
+ * words can quote a row, and an error travels to logs and to a model.
  */
 export class LouReadError extends Error {
   readonly code: string;
 
-  constructor(code: string, options?: { cause: unknown }) {
-    super(`Lou's read was refused: ${code}`, options);
+  constructor(code: string) {
+    super(`Lou's read was refused: ${code}`);
     this.name = "LouReadError";
     this.code = code;
   }
@@ -232,6 +240,27 @@ function sqlState(error: unknown): string {
 }
 
 /**
+ * The select as it travels: with the signature of its pass as one more value.
+ *
+ * Two workspaces can ask the same question with the same values, and the pass
+ * that tells them apart is set in a statement of its own. Anything between the
+ * server and the database that remembers answers by a statement's text and
+ * values would see one question. With the pass's signature among the values
+ * there is no such thing as the same statement for two workspaces, two people
+ * or two minutes. Remembering answers is switched off for Lou's connection as
+ * well. This is the half that does not depend on a setting.
+ */
+export function louScoped(query: LouQuery, pass: string): { text: string; values: unknown[] } {
+  const scope = pass.slice(pass.lastIndexOf(".") + 1);
+  const place = `$${query.values.length + 1}`;
+  const head = /^\s*with\s+(?:recursive\s+)?/i.exec(query.text)?.[0];
+  const text = head
+    ? `${head}lou_scope(pass) as (select ${place}::text), ${query.text.slice(head.length)}`
+    : `with lou_scope(pass) as (select ${place}::text) ${query.text}`;
+  return { text, values: [...query.values, scope] };
+}
+
+/**
  * One connection, one read-only transaction, one select, and the connection
  * goes back. The pass is set for that transaction alone, so it cannot reach
  * whoever is handed the pooled connection next.
@@ -248,11 +277,12 @@ export const louTransaction: LouTransaction = async (connectionString, pass, que
     await client.connect();
     await client.query("begin transaction read only");
     await client.query("select set_config('lou.pass', $1, true)", [pass]);
-    const result = await client.query<LouRow>(query.text, [...query.values]);
+    const scoped = louScoped(query, pass);
+    const result = await client.query<LouRow>(scoped.text, scoped.values);
     await client.query("commit");
     return result.rows;
   } catch (error) {
-    throw new LouReadError(sqlState(error), { cause: error });
+    throw new LouReadError(sqlState(error));
   } finally {
     // Ending also ends an open transaction. Not awaited: a socket that will
     // not close must not hold the answer back.
@@ -262,7 +292,8 @@ export const louTransaction: LouTransaction = async (connectionString, pass, que
 
 /**
  * A reader fenced to `companyId` and to what one person may see there. Made per
- * Lou request, never kept across workspaces or people. Most callers want
+ * Lou request, never kept across workspaces, people or requests: it stops
+ * reading after {@link LOU_READER_SECONDS}. Most callers want
  * {@link louReaderFor}, which works out what is hidden.
  */
 export function louReader(
@@ -278,8 +309,9 @@ export function louReader(
     throw new Error("louReader needs phone number ids");
   }
   const hidden = [...hiddenNumberIds];
+  const until = Date.now() + LOU_READER_SECONDS * 1000;
 
-  let pass: { value: string; refreshAt: number } | undefined;
+  let pass: Promise<string> | undefined;
 
   return {
     async read(query) {
@@ -292,14 +324,11 @@ export function louReader(
       // stops Lou's reads before anything else.
       if (databaseTrouble()) throw new LouUnavailableError("database_busy");
 
-      const now = Date.now();
-      if (!pass || now >= pass.refreshAt) {
-        pass = {
-          value: await louPass(env, companyId, hidden, now),
-          refreshAt: now + (LOU_PASS_SECONDS * 1000) / 2,
-        };
-      }
-      return transaction(database.connectionString, pass.value, query);
+      // What was hidden when this reader was made may have changed since.
+      if (Date.now() >= until) throw new LouUnavailableError("not_allowed");
+
+      pass ??= louPass(env, companyId, hidden);
+      return transaction(database.connectionString, await pass, query);
     },
   };
 }
