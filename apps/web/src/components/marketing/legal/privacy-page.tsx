@@ -136,7 +136,7 @@ export function PrivacyPageBody({ locale = "en" }: { locale?: MarketingLocale })
         <p>
           <LegalRichText
             text={copy.whereOne}
-            slots={{ region: <span className="fr-mono-data">us-east-1</span> }}
+            slots={{ region: <span className="fr-mono-data">us-east-2</span> }}
           />
         </p>
         <p>
