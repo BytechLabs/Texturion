@@ -313,7 +313,10 @@ export function useQuoteLines({
     }
     if (allows("accept")) {
       step("accept", t("quotes.markAccepted"), () => {
-        if (!quote.options) return recordYes(quote.id);
+        if (!quote.options) {
+          recordYes(quote.id);
+          return;
+        }
         decision.reset();
         setChoosing({ quote, option: null });
       });
