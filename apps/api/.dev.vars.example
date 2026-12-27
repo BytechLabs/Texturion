@@ -10,6 +10,8 @@ SUPABASE_SECRET_KEY=
 SUPABASE_JWKS_URL=
 TELNYX_API_KEY=
 TELNYX_PUBLIC_KEY=
+# Optional: a second Telnyx key, used only for Lou's model (D264).
+# TELNYX_AI_API_KEY=
 # The Telnyx Call-Control application id (voice "connection") per-company numbers
 # bind to for inbound voice — the target of the missed-call text-back webhooks.
 TELNYX_VOICE_CONNECTION_ID=
@@ -42,6 +44,11 @@ LOU_PASS_SIGNING_KEY=
 # single-host dev (marketing is same-origin with APP_ORIGIN).
 SITE_ORIGIN=
 RESEND_FROM=
+# OPTIONAL D266: Amazon SES for email. Leave unset, and Resend sends everything.
+SES_REGION=
+SES_ACCESS_KEY_ID=
+SES_SECRET_ACCESS_KEY=
+SES_EVENTS_KEY=
 # Web Push VAPID key pair (SPEC §8) — generate once with `npx web-push generate-vapid-keys`.
 VAPID_PUBLIC_KEY=
 VAPID_PRIVATE_KEY=

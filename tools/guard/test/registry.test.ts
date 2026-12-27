@@ -106,6 +106,7 @@ describe("the account-wide list", () => {
     expect(accountWideRule("GET", "/v2/managed_accounts")).toBe("read.account_wide");
     expect(accountWideRule("PATCH", "/v2/payment/auto_recharge_prefs")).toBe("refused.auto_recharge");
     expect(accountWideRule("POST", "/v2/verifications/sms")).toBe("refused.verification");
+    expect(accountWideRule("POST", "/v2/ai/openai/chat/completions")).toBe("refused.ai");
   });
 
   it("keeps partition settings to the setup routine", () => {

@@ -16,7 +16,7 @@ import { avatarInitials } from "@loonext/shared";
  * components/thread/message-bubble.tsx). Marketing cobalt NEVER appears in
  * here; nothing in this file references an --fr-* token.
  *
- * The app's thread components (MessageBubble, ThreadHeader, Composer) and
+ * The app's thread components (MessageBubble, ThreadHeader) and
  * the inbox <StatusPill> are reproduced as static DOM with the same classes
  * and structure. The real pill imports the i18n provider, which would put the
  * whole app catalogue on every trade page's first load.
@@ -27,7 +27,7 @@ import { avatarInitials } from "@loonext/shared";
  * outside, and no demo-labeling chip is attached (owner amendment 2026-07-08).
  */
 
-import { CheckCheck, CircleCheck, ImageIcon, Lock } from "lucide-react";
+import { CheckCheck, Lock } from "lucide-react";
 
 import { DemoStatusPill, VoicemailPill } from "@/components/marketing/thread-demo/thread-primitives";
 import { formatCallDuration } from "@/lib/format/call-duration";
@@ -81,89 +81,74 @@ function Header({
   );
 }
 
-/** DOM-drawn MMS thumbnail placeholder (no rasters on the site, ever). */
-function PhotoThumb({ label }: { label: string }) {
+/** The photo a customer sent, drawn: a floor drain with water over it, or a thermostat with a fault on it. */
+function Photo({ of, label }: { of: "drain" | "thermostat"; label: string }) {
   return (
-    <div
-      className="flex size-28 flex-col items-center justify-center gap-1 rounded-app-ctrl border border-app-line bg-app-line-soft text-center text-app-muted"
-      role="img"
-      aria-label={`Photo: ${label}`}
-    >
-      <ImageIcon className="size-5" strokeWidth={1.75} aria-hidden />
-      <span className="px-2 text-[10px] leading-tight">{label}</span>
-    </div>
-  );
-}
-
-/** The app's D14 petrol "Done" pill, with the "Done · Name · time" detail. */
-function DoneBadge({ label }: { label: string }) {
-  return (
-    <span
-      className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-1.5 py-0.5 text-[11px] font-medium text-primary"
-      title={label}
-    >
-      <CircleCheck aria-hidden className="size-3" strokeWidth={2.25} />
-      <span aria-hidden>{label.split(" · ", 1)[0]}</span>
-      <span className="sr-only">{label}</span>
-    </span>
+    <svg viewBox="0 0 112 112" role="img" aria-label={label} className="size-28 rounded-app-ctrl">
+      {of === "drain" ? (
+        <>
+          <rect width="112" height="112" fill="#a7a297" />
+          <path d="M0 37h112M0 75h112M37 0v112M75 0v112" stroke="#8d887d" strokeWidth="2" />
+          <path
+            d="M12 60c-2-24 18-42 44-42 28 0 46 16 45 41-1 24-20 38-46 37-25-1-41-14-43-36Z"
+            fill="#6f6a5c"
+            opacity="0.75"
+          />
+          <circle cx="56" cy="57" r="21" fill="#4a4840" stroke="#c9c6bd" strokeWidth="3" />
+          <path d="M44 48h24M41 57h30M44 66h24" stroke="#1f1e1a" strokeWidth="4" strokeLinecap="round" />
+        </>
+      ) : (
+        <>
+          <rect width="112" height="112" fill="#d9d3c7" />
+          <rect x="16" y="26" width="80" height="60" rx="8" fill="#f6f4ef" stroke="#b8b2a5" strokeWidth="2" />
+          <rect x="24" y="34" width="50" height="44" rx="3" fill="#a9b8a0" />
+          <path
+            d="M44 44H32v24h12M32 56h10M52 44v12h12M64 44v24"
+            fill="none"
+            stroke="#20261d"
+            strokeWidth="4"
+            strokeLinecap="square"
+          />
+          <path d="M85 41v8M81 45h8M81 67h8" stroke="#6f6a5c" strokeWidth="2.5" strokeLinecap="round" />
+        </>
+      )}
+    </svg>
   );
 }
 
 function InboundBeat({
   beat,
-  done,
-  doneLabel,
 }: {
   beat: TradeInboundBeat;
-  done: boolean;
-  doneLabel: string;
 }) {
   return (
     <div className="flex w-full flex-col items-start gap-1">
-      {beat.photoLabel && (
-        <div className={cn(done && "opacity-55")}>
-          <PhotoThumb label={beat.photoLabel} />
-        </div>
-      )}
+      {beat.photo && <Photo of={beat.photo.of} label={beat.photo.label} />}
       <div
-        className={cn(
-          "max-w-[85%] whitespace-pre-wrap break-words rounded-app-bub border border-app-line bg-app-paper px-3.5 py-2.5 text-[14px] leading-[1.5] text-app-ink [border-top-left-radius:5px] md:max-w-[80%]",
-          done && "opacity-55",
-        )}
+        className="max-w-[85%] whitespace-pre-wrap break-words rounded-app-bub border border-app-line bg-app-paper px-3.5 py-2.5 text-[14px] leading-[1.5] text-app-ink [border-top-left-radius:5px] md:max-w-[80%]"
       >
-        <span className={cn(done && "line-through")}>{beat.body}</span>
+        {beat.body}
       </div>
-      <span className="flex items-center gap-1.5">
-        {done && <DoneBadge label={doneLabel} />}
-        <span className="text-[12px] text-muted-foreground">{beat.time}</span>
-      </span>
+      <span className="text-[12px] text-muted-foreground">{beat.time}</span>
     </div>
   );
 }
 
 function OutboundBeat({
   beat,
-  done,
-  doneLabel,
   threadCopy,
 }: {
   beat: TradeOutboundBeat;
   threadCopy: ThreadDemoCopy;
-  done: boolean;
-  doneLabel: string;
 }) {
   return (
     <div className="flex w-full flex-col items-end gap-1">
       <div
-        className={cn(
-          "app-bubble-out max-w-[85%] whitespace-pre-wrap break-words rounded-app-bub px-3.5 py-2.5 text-[14px] leading-[1.5] [border-top-right-radius:5px] md:max-w-[80%]",
-          done && "opacity-55",
-        )}
+        className="app-bubble-out max-w-[85%] whitespace-pre-wrap break-words rounded-app-bub px-3.5 py-2.5 text-[14px] leading-[1.5] [border-top-right-radius:5px] md:max-w-[80%]"
       >
-        <span className={cn(done && "line-through")}>{beat.body}</span>
+        {beat.body}
       </div>
       <span className="flex items-center gap-1.5">
-        {done && <DoneBadge label={doneLabel} />}
         {/* The app's G5 delivery-state line: time · Delivered ✓✓. */}
         <span className="text-[12px] text-muted-foreground">
           <span>{beat.time}</span>
@@ -184,33 +169,23 @@ function OutboundBeat({
 
 function NoteBeat({
   beat,
-  done,
-  doneLabel,
   threadCopy,
 }: {
   beat: TradeNoteBeat;
   threadCopy: ThreadDemoCopy;
-  done: boolean;
-  doneLabel: string;
 }) {
   return (
     <div className="flex w-full flex-col items-end gap-1">
       <div
-        className={cn(
-          "max-w-[85%] whitespace-pre-wrap break-words rounded-app-bub border border-app-amber-line bg-app-amber-bg px-3.5 py-2.5 text-[14px] leading-[1.5] text-app-amber-ink [border-bottom-right-radius:5px] md:max-w-[80%]",
-          done && "opacity-55",
-        )}
+        className="max-w-[85%] whitespace-pre-wrap break-words rounded-app-bub border border-app-amber-line bg-app-amber-bg px-3.5 py-2.5 text-[14px] leading-[1.5] text-app-amber-ink [border-bottom-right-radius:5px] md:max-w-[80%]"
       >
         <span className="mb-1 flex items-center gap-1 text-[11px] font-semibold text-app-amber">
           <Lock className="size-3" strokeWidth={1.75} aria-hidden />
           {threadCopy.internalNote} · {beat.by}
         </span>
-        <span className={cn(done && "line-through")}>{beat.body}</span>
+        {beat.body}
       </div>
-      <span className="flex items-center gap-1.5">
-        {done && <DoneBadge label={doneLabel} />}
-        <span className="text-[12px] text-muted-foreground">{beat.time}</span>
-      </span>
+      <span className="text-[12px] text-muted-foreground">{beat.time}</span>
     </div>
   );
 }
@@ -274,50 +249,22 @@ function CallBeat({
 
 function renderBeat(
   beat: TradeBeat,
-  doneSet: ReadonlySet<string>,
-  doneLabels: Readonly<Record<string, string>>,
   threadCopy: ThreadDemoCopy,
 ) {
   if (beat.kind === "call") {
     return <CallBeat key={beat.id} beat={beat} threadCopy={threadCopy} />;
   }
-  if (beat.kind === "event") {
-    return (
-      <p key={beat.id} className="py-1 text-center text-[12px] text-app-muted">
-        {beat.text}
-      </p>
-    );
-  }
-  const done = doneSet.has(beat.id);
-  const doneLabel = doneLabels[beat.id] ?? threadCopy.done;
   if (beat.kind === "inbound") {
     return (
-      <InboundBeat key={beat.id} beat={beat} done={done} doneLabel={doneLabel} />
+      <InboundBeat key={beat.id} beat={beat} />
     );
   }
   if (beat.kind === "outbound") {
     return (
-      <OutboundBeat threadCopy={threadCopy} key={beat.id} beat={beat} done={done} doneLabel={doneLabel} />
+      <OutboundBeat threadCopy={threadCopy} key={beat.id} beat={beat} />
     );
   }
-  return <NoteBeat threadCopy={threadCopy} key={beat.id} beat={beat} done={done} doneLabel={doneLabel} />;
-}
-
-/** Static composer pill at rest, matching the app's composer card (empty
- *  draft, Send inactive). Pure depiction: spans only, zero tab stops. */
-function ComposerAtRest({ copy }: { copy: ThreadDemoCopy }) {
-  return (
-    <div className="border-t border-app-line bg-app-paper px-3 pb-3 pt-2">
-      <div className="flex items-end gap-1 rounded-app-card border border-app-line bg-app-paper px-2 py-1.5">
-        <span className="min-h-9 flex-1 px-2 py-2 text-[14px] leading-6 text-muted-foreground">
-          {copy.composerPlaceholder}
-        </span>
-        <span className="mb-0.5 inline-flex h-8 items-center gap-1.5 rounded-app-ctrl bg-primary px-3 text-[13px] font-semibold opacity-45">
-          {copy.composerSend}
-        </span>
-      </div>
-    </div>
-  );
+  return <NoteBeat threadCopy={threadCopy} key={beat.id} beat={beat} />;
 }
 
 export interface TradeThreadProps {
@@ -326,8 +273,7 @@ export interface TradeThreadProps {
 }
 
 /**
- * The full static thread: header, beats on the app's paper ground, composer
- * at rest. Put it inside a <PanelFrame …>.
+ * The conversation: its header and what was said. Put it inside a <PanelFrame …>.
  */
 export function TradeThread({
   script,
@@ -335,16 +281,13 @@ export function TradeThread({
   locale = "en",
 }: TradeThreadProps & { locale?: MarketingLocale }) {
   const threadCopy = threadDemoCopy(locale);
-  const doneSet = new Set(script.doneIds);
-  const doneLabels = script.doneLabels ?? {};
 
   return (
     <div className={cn("font-sans bg-background text-foreground", className)}>
       <Header script={script} locale={locale} />
       <div className="flex flex-col gap-3 px-4 py-4">
-        {script.beats.map((beat) => renderBeat(beat, doneSet, doneLabels, threadCopy))}
+        {script.beats.map((beat) => renderBeat(beat, threadCopy))}
       </div>
-      <ComposerAtRest copy={threadCopy} />
     </div>
   );
 }

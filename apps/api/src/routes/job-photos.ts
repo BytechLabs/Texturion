@@ -82,12 +82,12 @@ export const publicJobPhotoRoutes = new Hono<AppEnv>();
  */
 const SHARE_DAYS = 30;
 
-const shareSchema = z.object({
+export const shareSchema = z.object({
   /** Reserved for a future "expires sooner" control; absent means the default. */
   days: z.number().int().min(1).max(SHARE_DAYS).optional(),
 });
 
-const phaseSchema = z.object({ work_phase: z.enum(WORK_PHASES).nullable() });
+export const phaseSchema = z.object({ work_phase: z.enum(WORK_PHASES).nullable() });
 
 /**
  * The refusal for a job the caller may not share, or null when they may: 404 for

@@ -124,7 +124,7 @@ export const mediaItemSchema = z.object({
   base64: z.string().min(1).max(MAX_OUTBOUND_MEDIA_BYTES * 2),
 });
 
-const sendSchema = z
+export const sendSchema = z
   .object({
     conversation_id: z.uuid(),
     body: z.string().max(4096).optional().default(""),
@@ -163,7 +163,7 @@ const sendSchema = z
  * definer RPC. Exactly-one keeps the request unambiguous (one facet, one
  * broadcast) and mirrors the done surface's minimalism.
  */
-const messagePatchSchema = z
+export const messagePatchSchema = z
   .object({
     done: z.boolean().optional(),
     pinned: z.boolean().optional(),

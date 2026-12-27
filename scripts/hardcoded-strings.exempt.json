@@ -264,6 +264,12 @@
         "Customer since January 2026, 2 conversations",
         "Customer since December 2026, 2 conversations"
       ]
+    },
+    "subprocessors.ts": {
+      "why": "A company's own name on the public list of who handles data. Amazon Web Services is called that in French too, and the data agreement names it the same way.",
+      "literals": [
+        "Amazon Web Services"
+      ]
     }
   }
 }

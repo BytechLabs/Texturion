@@ -1,71 +1,32 @@
-/**
- * Opt-out enforcement embed (features crew), /features/compliance.
- *
- * Two real app behaviors in sequence (SPEC §5, components/thread): a
- * customer's STOP arriving as a normal inbound bubble (border + app-paper
- * fill, the real bubble anatomy), the system opt-out event line, and the
- * banner that REPLACES the composer (composer-banners.tsx, verbatim: "This
- * customer opted out of texting. Sends are blocked." on the destructive
- * tint). The block is shown in the interface, not asserted in prose.
- *
- * Law 2: PRODUCT content, app tokens only (the app's warm-clay destructive,
- * never a marketing color); mount inside <PanelFrame>.
- * Server component, static DOM, 555-01XX safe fictional number.
- */
-
-import { complianceCopy } from '@/i18n/marketing/compliance';
+import { complianceCopy } from "@/i18n/marketing/compliance";
 import type { MarketingLocale } from "@/i18n/marketing/footer";
-import { Ban } from "lucide-react";
 
-import { cn } from "@/lib/utils";
-
-/**
- * The customer is a person, not a word to translate — the same rule the
- * bilingual guard states when it leaves `name` out of its data-copy list.
- */
 const CUSTOMER = "Jordan P";
+const NUMBER = "(416) 555-0173";
+/** The customer sends the word itself, whatever language the page is in. */
+const WORD = "STOP";
 
-export function OptOutVisual({
-  className,
-  locale = "en",
-}: {
-  className?: string;
-  locale?: MarketingLocale;
-}) {
+/** A customer texts STOP, and a notice takes the place of the message box (thread/composer-banners.tsx). */
+export function OptOutVisual({ locale = "en" }: { locale?: MarketingLocale }) {
   const copy = complianceCopy(locale);
   return (
-    <div className={cn("p-4 sm:p-5", className)}>
-      <p className="text-[13px] font-medium text-app-muted">
-        {CUSTOMER} · <span className="tabular-nums">(416) 555-0173</span>
+    <div>
+      <div className="border-b border-app-line bg-app-paper px-4 py-3">
+        <p className="text-[14px] font-semibold text-app-ink">{CUSTOMER}</p>
+        <p className="text-[12px] tabular-nums text-app-muted">{NUMBER}</p>
+      </div>
+      <div className="flex flex-col gap-3 px-4 py-4">
+        <p className="app-bubble-out max-w-[85%] self-end rounded-app-bub px-3.5 py-2.5 text-[14px] leading-[1.5] [border-top-right-radius:5px]">
+          {copy.optOutSent}
+        </p>
+        <p className="self-start rounded-app-bub border border-app-line bg-app-paper px-3.5 py-2.5 text-[14px] leading-[1.5] text-app-ink [border-top-left-radius:5px]">
+          {WORD}
+        </p>
+        <p className="text-center text-[12px] text-app-muted">{copy.optOutEvent}</p>
+      </div>
+      <p className="border-t border-destructive/30 bg-destructive/10 px-4 py-3 text-[14px] leading-snug text-foreground">
+        {copy.optOutBlocked}
       </p>
-
-      {/* The customer's STOP: the real inbound bubble anatomy. */}
-      <div className="mt-4 flex flex-col gap-1">
-        <div className="max-w-[80%] self-start rounded-app-bub border border-app-line bg-app-paper px-3.5 py-2.5 [border-top-left-radius:5px]">
-          <p className="text-[15px] leading-normal text-app-ink">STOP</p>
-        </div>
-        {/* The centered system event line the thread draws. */}
-        <p className="mt-1 text-center text-[12px] text-app-muted-2">
-          {CUSTOMER} {copy.optOutStamp}
-        </p>
-      </div>
-
-      {/* The banner that replaces the composer (composer-banners.tsx tone:
-          destructive tint; the app's warm clay, its own blocked signal). */}
-      <div className="mt-3 flex items-start gap-2.5 rounded-app-card border border-destructive/30 bg-destructive/10 p-3">
-        <span
-          className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-destructive/15 text-destructive"
-          aria-hidden
-        >
-          <Ban className="size-3.5" strokeWidth={2} />
-        </span>
-        <p className="text-[13px] leading-snug text-app-ink">
-          {copy.optOutBlocked}
-          <span className="mt-0.5 block text-[12px] text-app-muted">
-            {copy.optOutNote}
-          </span>
-        </p>
-      </div>
     </div>
   );
 }

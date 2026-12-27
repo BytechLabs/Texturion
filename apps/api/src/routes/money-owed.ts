@@ -84,7 +84,7 @@ moneyOwedRoutes.get("/payment-requests", requireCapability("conversations.read")
   });
 });
 
-const recordSchema = z.object({
+export const recordSchema = z.object({
   /** The phone's own id for it, so pressing twice or a lost answer writes it once. */
   id: z.uuid(),
   amount_cents: z.number().int(),
@@ -147,7 +147,7 @@ moneyOwedRoutes.post("/conversations/:id/payments", requireCapability("conversat
   return c.json(requestJson(row, c.get("role")), 201);
 });
 
-const paidSchema = z.object({ paid_by: z.enum(PAID_BY_HAND) });
+export const paidSchema = z.object({ paid_by: z.enum(PAID_BY_HAND) });
 
 moneyOwedRoutes.post("/payment-requests/:id/paid", requireCapability("conversations.send"), async (c) => {
   const env = getEnv(c.env);

@@ -11783,6 +11783,15 @@ Texts, calls, notes, statuses, money, quotes, tasks and history were all in one 
 - **A new task is started from the plus beside Tasks**, not from a second place in the menu.
 - **A task's page follows the same rule.** The crew's notes stand on their own, oldest first and before the text it came from and the photos, because a gate code is what somebody at the gate opens it for. From six, the older ones fold. What happened is one closed line at the end, newest first, and it says how each thing stands, not every turn it took. "Done" is the circle beside the name, not a second time in the menu. What is out of the ordinary stands first, right under its name: "Urgent", with the sign it has over a conversation, and "Blocked by" with the task it waits on, until that is done. An urgent task says so in the customer's list too, unless it waits for another: then it names that one, since nobody can start it yet. A visit the customer said yes to says "Confirmed", and somebody who follows a task that isn't theirs, or muted one that is, sees that under its name. Its customer is taken off from the menu, with Undo, never from a cross beside the button that opens their conversation. A file opens when it is pressed, and pressing and holding saves or deletes it.
 - A customer who opted out has no "Report this": there is nothing wrong to report.
+
+## D258 - feature, trade and country pages are one short shape (amends COPY-V2, D254)
+
+- **These pages share one shape**: a title, one line, one button with the price, a picture of the product, at most two things worth a picture, a few worth a sentence, and questions. `PageWords` holds what a page may say, in both languages.
+- **Each place has a most.** `public-pages.test.tsx` counts the words.
+- **The shape itself says the price, how soon texting starts and the guarantee**, once, for the reader's country. A page never does.
+- A page says what somebody gets, in the words of their trade. What isn't in the product isn't on the page.
+- Gone from these pages: labels above titles, numbered steps, boxes with a coloured edge, text in typewriter letters, notes inside pictures and the card with both plans.
+- A Canadian sees an area code in the pictures, not whole numbers to pick from, the same as when signing up.
 ## D263 - an Android update installs itself once somebody leaves the app (amends D71)
 
 - **Nobody is asked to restart.** A new version downloads through Google Play while people work, and is installed ten minutes after they left the app. The camera, a file picker and the payment page leave it too, which is why it waits. It never installs during a call.
@@ -11805,3 +11814,16 @@ Texts, calls, notes, statuses, money, quotes, tasks and history were all in one 
 - **Lou steps back first.** When the database is busy, Lou stops reading before anything else slows down.
 - Live calls stay unrecorded (D112, D117, D126), and a kind of proposal people keep dismissing is removed (D81).
 - Nothing reaches a customer until the locks and the answers have passed on sample data.
+
+## D266 - email moves from Resend to Amazon
+
+- **Why.** Resend's free plan stops at 100 emails a day for everybody together. One busy business can use that up with alerts about new texts, and then nobody can get a sign-in code. Amazon SES is $0.10 for 1,000 emails.
+- **The bill has a hard limit in dollars.** The AWS account is made with the normal sign-up, because only those can have a monthly spend limit. It covers every service in the project, and Amazon enforces it by pausing the project. Budget alerts only warn, up to a day late, so they don't count as a limit. Nothing of ours goes into an AWS account without one.
+- **Resend goes in the end, and not before Amazon has proved itself.** Until then it is the backup: an email goes through Resend when Amazon answers that it won't take it. Sign-in email follows when sign-in moves to our own server, and Resend is removed after that.
+- **A retry never sends an email twice.** Resend has a key for that and Amazon doesn't, so the database holds it for a day, as a hash. An attempt that never reported back may be repeated after a minute: a bill that comes twice is better than one that never comes.
+- **An alert about a text has no backup but the push.** If Amazon is paused, hundreds of them would use up what sign-in codes and bills need. An emergency does have one.
+- **Alerts stop at 5,000 a day for everybody together**, about $15 a month. The account that sends sign-in codes and bills has a $20 limit, and a flood of texts must not pause it. The push still goes out.
+- A timeout is never sent a second way, because the first may have arrived.
+- **Bounces and spam reports from both land in one list**, and Amazon's own list is off. People can clear their address in the app, and a second list would go on refusing it.
+- Texts stay with Telnyx. Amazon's price for a text is higher.
+- Without the AWS settings everything goes through Resend, as before.
