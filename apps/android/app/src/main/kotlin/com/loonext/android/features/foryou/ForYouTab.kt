@@ -530,12 +530,13 @@ fun ForYouTab(
                 spamReview = (spamReview as? LoadState.Ready)?.value.orEmpty(),
                 onAnswerSpamReview = { conversationId, notSpam ->
                     coroutines.launch {
-                        runCatching {
+                        val failure = runCatching {
                             graph.forYouRepo.answerSpamReview(
                                 companyId, conversationId, notSpam,
                             )
-                        }
+                        }.exceptionOrNull()
                         refreshKey += 1
+                        if (failure != null) snackbar.showSnackbar(failure.userMessage(locale))
                     }
                 },
                 recentCalls = recentCalls,
