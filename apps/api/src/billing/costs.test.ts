@@ -141,7 +141,7 @@ describe("#380 — every AI cost centre is priced, and says so where it is decla
     // over the registry so a new feature raises the number here instead of
     // going uncounted.
     //
-    // 380¢ includes the shorter catch-up output and one voicemail intake retry.
+    // 495¢ counts both models of every text feature (ai/models.ts).
     //
     // Before it: 205¢ plus the crew wrap-up's 1,500 x 0.1¢ (#507), whose cap
     // was sized DOWN for the same reason — see CALL_WRAPUP_MONTHLY_CAP.
@@ -152,6 +152,6 @@ describe("#380 — every AI cost centre is priced, and says so where it is decla
       (total, spec) => total + spec.cap * spec.unitCostCents,
       0,
     );
-    expect(atCap).toBeCloseTo(380, 6);
+    expect(atCap).toBeCloseTo(495, 6);
   });
 });

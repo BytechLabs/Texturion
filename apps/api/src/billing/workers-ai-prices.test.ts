@@ -24,14 +24,14 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { VOICEMAIL_INTAKE_MODEL } from "../calls/voicemail-intake";
+import { VOICEMAIL_INTAKE_FALLBACK_MODEL, VOICEMAIL_INTAKE_MODEL } from "../calls/voicemail-intake";
 import {
   VOICEMAIL_TRANSCRIPT_FALLBACK_MODEL,
   VOICEMAIL_TRANSCRIPT_MODEL,
 } from "../calls/voicemail-transcript";
-import { SUGGEST_REPLY_MODEL } from "../messaging/reply-suggestions";
-import { THREAD_SUMMARY_MODEL } from "../messaging/thread-summary";
-import { ENRICHMENT_MODEL } from "../tasks/enrichment";
+import { SUGGEST_REPLY_FALLBACK_MODEL, SUGGEST_REPLY_MODEL } from "../messaging/reply-suggestions";
+import { THREAD_SUMMARY_FALLBACK_MODEL, THREAD_SUMMARY_MODEL } from "../messaging/thread-summary";
+import { ENRICHMENT_FALLBACK_MODEL, ENRICHMENT_MODEL } from "../tasks/enrichment";
 import {
   WORKERS_AI_AUDIO_PRICES,
   WORKERS_AI_PRICES_AUDIT,
@@ -46,6 +46,10 @@ import {
 
 /** Every model id this product can pass to `env.AI.run`, from its own constant. */
 const SHIPPED_MODELS = [
+  ENRICHMENT_FALLBACK_MODEL,
+  SUGGEST_REPLY_FALLBACK_MODEL,
+  THREAD_SUMMARY_FALLBACK_MODEL,
+  VOICEMAIL_INTAKE_FALLBACK_MODEL,
   ENRICHMENT_MODEL,
   SUGGEST_REPLY_MODEL,
   THREAD_SUMMARY_MODEL,

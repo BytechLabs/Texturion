@@ -1192,6 +1192,11 @@ class IssueEvidenceScreenshotTest {
     }
     @Test fun `planner another day light`() = planner("planner-another-day", dark = false, sheet = false) {
         val next = java.time.LocalDate.now(java.time.ZoneOffset.UTC).plusDays(1)
+        // On a Sunday tomorrow is in the week after.
+        if (next.dayOfWeek == java.time.DayOfWeek.MONDAY) {
+            compose.onNodeWithContentDescription("Next week").performClick()
+            compose.waitForIdle()
+        }
         compose.onNodeWithContentDescription(TimestampFormat.fullDay(next, "en"), substring = true).performClick()
         waitForText("Call back about the permit")
     }

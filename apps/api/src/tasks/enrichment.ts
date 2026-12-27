@@ -22,12 +22,15 @@ import type { AiFeatureSpec } from "../ai/run";
 import { formatZonedStamp } from "@loonext/shared";
 import { modelField, modelJson } from "../ai/output";
 
-/** The cheapest Workers AI text model (SPEC #214). */
-export const ENRICHMENT_MODEL = "@cf/meta/llama-3.2-1b-instruct";
+/** The model that reads a task, and the one that answers when it cannot. */
+export {
+  GEMMA_MODEL as ENRICHMENT_MODEL,
+  LLAMA_MODEL as ENRICHMENT_FALLBACK_MODEL,
+} from "../ai/models";
 
 /**
- * Hard per-company monthly enrichment cap (cost cap-and-drop). llama-3.2-1b is
- * a fraction of a cent per short call, so 1000/month is generous while still
+ * Hard per-company monthly enrichment cap (cost cap-and-drop). a request
+ * is a fraction of a cent per short call, so 1000/month is generous while still
  * bounding a runaway. Over the cap, the endpoint skips the AI call and returns
  * "no enrichment" — task creation is never affected.
  */

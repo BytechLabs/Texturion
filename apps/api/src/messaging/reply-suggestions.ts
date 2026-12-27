@@ -48,7 +48,10 @@ import { moneyAmounts } from "./money-mentions";
  * product. At our context size a call is ~$0.0001, so the monthly cap below
  * bounds a company's worst case to pennies.
  */
-export const SUGGEST_REPLY_MODEL = "@cf/meta/llama-3.1-8b-instruct-fast";
+export {
+  LLAMA_MODEL as SUGGEST_REPLY_MODEL,
+  GEMMA_MODEL as SUGGEST_REPLY_FALLBACK_MODEL,
+} from "../ai/models";
 
 /**
  * Hard per-company monthly cap (cost cap-and-drop). Suggestions are on-demand —
