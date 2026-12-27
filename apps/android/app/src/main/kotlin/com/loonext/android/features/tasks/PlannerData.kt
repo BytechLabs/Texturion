@@ -76,6 +76,8 @@ internal data class CustomerText(val customer: String? = null, val on: Boolean, 
 internal data class PlannerTask(
     val id: String,
     val title: String,
+    /** Whose it is and where, as far as is known. */
+    val place: List<String> = emptyList(),
     val due: String? = null,
     val done: Boolean = false,
     val booked: Boolean = false,
@@ -87,7 +89,9 @@ internal data class PlannerTask(
     val assignee_ids: List<String> = emptyList(),
     /** Null when there is no customer to text. */
     val customer_text: CustomerText? = null,
-)
+) {
+    val placeLine: String? get() = place.joinToString(", ").ifEmpty { null }
+}
 
 @Serializable
 internal data class PlannerWeek(

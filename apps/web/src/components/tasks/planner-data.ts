@@ -59,6 +59,8 @@ export interface PlannerPerson {
 export interface PlannerTask {
   id: string;
   title: string;
+  /** Whose it is and where, as far as is known. */
+  place?: string[];
   due: string | null;
   done: boolean;
   booked: boolean;

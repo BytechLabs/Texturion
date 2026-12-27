@@ -93,6 +93,8 @@ struct PlannerTask: Decodable, Identifiable, Sendable {
     let due: String?
     let done: Bool
     var booked: Bool
+    /// Whose it is and where, as far as is known.
+    var place: [String]? = nil
     let minutes: Int?
     let assignee_ids: [String]
     /// Nil when there is no customer to text.
@@ -101,6 +103,11 @@ struct PlannerTask: Decodable, Identifiable, Sendable {
     var repeats: Bool? = nil
     /// How it repeats.
     var `repeat`: TaskRepeatRule? = nil
+
+    var placeLine: String? {
+        guard let place, !place.isEmpty else { return nil }
+        return place.joined(separator: ", ")
+    }
 
     func isOverdue(on today: String) -> Bool { due.map { $0 < today } ?? false }
 

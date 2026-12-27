@@ -154,8 +154,9 @@ function BookingCard({ booking, task, isUnderOff, draggable, roomy, onOpen }: {
   const warning = booking.warning && warningText(booking.warning, t);
   const isSaidAbove = isUnderOff && booking.warning?.reason === "off";
   const time = formatWallTimes(booking.start, booking.end, t.locale);
+  const place = task.place?.join(", ");
   return (
-    <button type="button" draggable={draggable} title={roomy ? undefined : [task.title, time, warning].filter(Boolean).join("\n")}
+    <button type="button" draggable={draggable} title={roomy ? undefined : [task.title, place, time, warning].filter(Boolean).join("\n")}
       onDragStart={(event) => {
         event.dataTransfer.effectAllowed = "move";
         event.dataTransfer.setData(BOOKING_MIME, booking.id);
@@ -171,6 +172,8 @@ function BookingCard({ booking, task, isUnderOff, draggable, roomy, onOpen }: {
         {isSaidAbove && <TriangleAlert className="ml-1 inline size-3 align-[-1px] text-warning" strokeWidth={2} role="img" aria-label={t("tasks.planNeedsLook")} />}
       </span>
       <span className={cn("block break-words font-medium", roomy ? "text-sm" : "line-clamp-3 text-xs", task.done && "line-through")}>{task.title}</span>
+      {/* A day of the week on a computer has room for one of the two. */}
+      {place && <span className={cn("block text-app-muted", roomy ? "mt-0.5 text-[13px] break-words" : "truncate text-[11px] leading-4")}>{roomy ? place : task.place?.[0]}</span>}
       {booking.warning && !isSaidAbove && <WarningLine warning={booking.warning} className={roomy ? undefined : "text-[11px] leading-4"} />}
     </button>
   );

@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "visitSaysWhere",
+      "date": "2026-12-27",
+      "href": "/tasks/planner",
+      "en": {
+        "title": "Every visit says where to go",
+        "body": "The Planner shows whose visit it is and the street, so nobody has to open the task to find out. Press the task’s name to see the rest."
+      },
+      "fr": {
+        "title": "Chaque visite dit où aller",
+        "body": "Le Planificateur montre pour qui est la visite et la rue, sans avoir à ouvrir la tâche. Appuyez sur le nom de la tâche pour voir le reste."
+      }
+    },
+    {
       "id": "plannerOpensAhead",
       "date": "2026-12-27",
       "href": "/tasks/planner",

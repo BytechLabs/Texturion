@@ -61,6 +61,8 @@ export interface PlannerWeek {
   tasks: {
     id: string;
     title: string;
+    /** Whose it is and where, as far as is known: "Maria Alvarez" and "1214 Cypress Ave". */
+    place: string[];
     due: string | null;
     done: boolean;
     /** It has a visit today or later. One that is over puts the task back on the list to book. */
@@ -230,7 +232,8 @@ export function plannerWeek(plan: StoredPlan, now: number): PlannerWeek {
       })),
     })),
     tasks: plan.tasks.map((task) => ({
-      id: task.id, title: task.title, done: task.done, repeats: task.repeats ?? false,
+      id: task.id, title: task.title, place: [task.customer, task.street].filter((part) => part !== null && part !== undefined),
+      done: task.done, repeats: task.repeats ?? false,
       repeat: task.series ? publicRepeat(task.series) : null,
       booked: Boolean(task.last_visit_ends) && wallClock(ms(task.last_visit_ends ?? "") - 1, plan.timezone).date >= today,
       due: task.due_on ?? (task.due_at ? wallClock(ms(task.due_at), plan.timezone).date : null),

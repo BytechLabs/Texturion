@@ -834,6 +834,7 @@ private fun BookingCard(
             fontWeight = FontWeight.Medium,
             textDecoration = TextDecoration.LineThrough.takeIf { task.done },
         )
+        task.placeLine?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         if (!isSaidAbove) booking.warning?.let { WarningRow(it) }
     }
 }

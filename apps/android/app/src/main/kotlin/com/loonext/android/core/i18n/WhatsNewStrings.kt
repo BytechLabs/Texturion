@@ -3,6 +3,8 @@ package com.loonext.android.core.i18n
 
 object WhatsNewStrings : AppStrings.Section {
     override val en = mapOf(
+        "whatsNew.visitSaysWhereTitle" to "Every visit says where to go",
+        "whatsNew.visitSaysWhereBody" to "The Planner shows whose visit it is and the street, so nobody has to open the task to find out. Press the task’s name to see the rest.",
         "whatsNew.plannerOpensAheadTitle" to "The Planner opens where the work is",
         "whatsNew.plannerOpensAheadBody" to "Open it on a Friday evening or a Sunday and you see Monday, not a week that is over. Book all keeps weekends free until you say you work them.",
         "whatsNew.yesOnThePhoneTitle" to "A yes on the phone counts too",
@@ -25,11 +27,11 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.tasksOneListBody" to "Your tasks are in one list, soonest first. Search by customer or address, and add one by typing “Fix Maria’s sink tomorrow 9am”. It replaces the board, calendar, map and saved views.",
         "whatsNew.plannerOneWeekTitle" to "A simpler Planner",
         "whatsNew.plannerOneWeekBody" to "See who’s doing what this week. Pick a task, the people and the days, and it’s booked and on their list. Don’t know who yet? Book the day and choose later. When plans change, move one visit or the whole day.",
-        "whatsNew.bookedVisitsReachCustomersTitle" to "Customers hear about booked visits",
-        "whatsNew.bookedVisitsReachCustomersBody" to "When you book a visit, choose “Text Maria about this visit” and Loonext sends the day and time. Your reminders follow if you use them, and if the visit moves the customer gets a text you can edit or stop.",
     )
 
     override val frCA = mapOf(
+        "whatsNew.visitSaysWhereTitle" to "Chaque visite dit où aller",
+        "whatsNew.visitSaysWhereBody" to "Le Planificateur montre pour qui est la visite et la rue, sans avoir à ouvrir la tâche. Appuyez sur le nom de la tâche pour voir le reste.",
         "whatsNew.plannerOpensAheadTitle" to "Le Planificateur s’ouvre là où il y a du travail",
         "whatsNew.plannerOpensAheadBody" to "Ouvrez-le un vendredi soir ou un dimanche : vous voyez lundi, pas une semaine finie. « Tout planifier » garde la fin de semaine libre tant que vous n’y inscrivez pas d’heures.",
         "whatsNew.yesOnThePhoneTitle" to "Un oui au téléphone compte aussi",
@@ -52,7 +54,5 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.tasksOneListBody" to "Vos tâches sont dans une seule liste, la plus proche en premier. Cherchez par client ou par adresse, et appuyez sur une ligne pour la modifier. Elle remplace le tableau, le calendrier, la carte et les vues enregistrées.",
         "whatsNew.plannerOneWeekTitle" to "Un planificateur plus simple",
         "whatsNew.plannerOneWeekBody" to "Choisissez une tâche, les personnes et les jours : c’est planifié et dans leur liste. Pas encore sûr? Réservez le jour et choisissez plus tard. Si les plans changent, déplacez une visite ou toute la journée.",
-        "whatsNew.bookedVisitsReachCustomersTitle" to "Vos clients sont avisés des visites",
-        "whatsNew.bookedVisitsReachCustomersBody" to "Une visite planifiée peut être annoncée au client par texto, avec la date et l’heure. Vos rappels suivent si vous en utilisez, et si elle change, il reçoit un texto que vous pouvez modifier ou arrêter.",
     )
 }

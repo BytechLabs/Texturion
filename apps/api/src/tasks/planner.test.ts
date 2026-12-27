@@ -40,6 +40,13 @@ describe("the Planner week", () => {
     });
   });
 
+  it("says whose a task is and where, with whatever is known", () => {
+    const { tasks } = plannerWeek(plan([
+      task("a", { customer: "Maria Alvarez", street: "1214 Cypress Ave" }), task("b", { street: "5 Larkspur Landing" }), task("c"),
+    ]), MORNING);
+    expect(tasks.map(({ place }) => place)).toEqual([["Maria Alvarez", "1214 Cypress Ave"], ["5 Larkspur Landing"], []]);
+  });
+
   it("says how a task repeats", () => {
     const series = {
       id: "s", kind: "schedule" as const, unit: "week" as const, every: 2, weekdays: [2], month_day: null, nth: null, nth_weekday: null,

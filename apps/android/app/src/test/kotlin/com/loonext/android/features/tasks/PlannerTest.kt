@@ -695,6 +695,33 @@ class PlannerTest {
     }
 
     @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w390dp-h844dp-xhdpi")
+    fun `a visit says whose it is and where, and its name opens the task`() {
+        val place = listOf("Maria Alvarez", "1214 Cypress Ave")
+        week = week.copy(tasks = week.tasks.map { if (it.id == "sink") it.copy(place = place) else it })
+        show()
+        compose.onNodeWithText("Maria Alvarez, 1214 Cypress Ave", substring = true).assertExists()
+        shootAll("planner-place")
+        compose.onNodeWithText("Inspect sink leak").performClick()
+        waitFor("Save")
+        shootAll("planner-visit")
+        inSheet("Inspect sink leak").performClick()
+        assertEquals(listOf("sink"), opened)
+    }
+
+    @Test
+    fun `with something to save, the name leads nowhere`() {
+        show()
+        compose.onNodeWithText("Inspect sink leak").performClick()
+        waitFor("Save")
+        inSheet("Nobody yet").performClick()
+        inSheet("Inspect sink leak").assertDoesNotExist()
+        inSheet("Sam").performClick()
+        inSheet("Inspect sink leak").assertExists()
+    }
+
+    @Test
     fun `someone who can only read opens the task instead`() {
         show(role = MemberRole.READ_ONLY)
         compose.onNodeWithContentDescription("Book a task").assertDoesNotExist()
