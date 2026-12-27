@@ -1,6 +1,6 @@
 /**
  * An Android phone that no longer gets system updates keeps old clock rules, so the app
- * carries the zones that stopped changing (D281). When a government stops, or starts
+ * carries the zones that stopped changing (D293). When a government stops, or starts
  * again, this fails as soon as Node has the new rules, before anybody is an hour late.
  */
 import { NANP_TIMEZONES } from "@loonext/shared";
