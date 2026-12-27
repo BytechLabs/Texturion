@@ -19,6 +19,7 @@ struct ContactPanelSheet: View {
     var canAddLeadSource = false
 
     @State private var leadSources: [LeadSource] = []
+    @State private var saves = FormSaves()
 
     @Environment(\.appLocale) private var appLocale
 
@@ -30,6 +31,10 @@ struct ContactPanelSheet: View {
         }
         .presentationDetents([.medium, .large])
         .task { controller.loadContactPanel() }
+        .onDisappear {
+            let lost = AppStrings.translate(appLocale, "thread.saveFailed")
+            saves.leave { AppRouter.shared.say(lost) }
+        }
     }
 
     private func memberName(_ userId: String?) -> String? {
@@ -56,7 +61,9 @@ struct ContactPanelSheet: View {
                             maxLength: contactNameMax,
                             placeholder: AppStrings.translate(appLocale, "thread.addName"),
                             multiline: false,
-                            large: true
+                            large: true,
+                            saves: saves,
+                            name: "name"
                         ) { value in
                             try await controller.saveContactField("name", value)
                         }
@@ -75,7 +82,9 @@ struct ContactPanelSheet: View {
                         initial: contact?.address ?? detail.contact.address ?? "",
                         maxLength: contactAddressMax,
                         placeholder: AppStrings.translate(appLocale, "thread.addAddress"),
-                        multiline: false
+                        multiline: false,
+                        saves: saves,
+                        name: "address"
                     ) { value in
                         try await controller.saveContactField("address", value)
                     }
@@ -85,7 +94,9 @@ struct ContactPanelSheet: View {
                         initial: contact?.notes ?? detail.contact.notes ?? "",
                         maxLength: contactNotesMax,
                         placeholder: AppStrings.translate(appLocale, "thread.notesPlaceholder"),
-                        multiline: true
+                        multiline: true,
+                        saves: saves,
+                        name: "notes"
                     ) { value in
                         try await controller.saveContactField("notes", value)
                     }
@@ -189,7 +200,7 @@ private struct PreferencesSection: View {
     let onLeadSourceAdded: @MainActor (LeadSource) -> Void
 
     @State private var open = false
-    @State private var saving = false
+    @State private var language = ContactFormWork()
 
     @Environment(\.appLocale) private var appLocale
 
@@ -245,7 +256,7 @@ private struct PreferencesSection: View {
                                 ChoiceChip(
                                     label: inheritLabel,
                                     chosen: contactLocale == nil,
-                                    disabled: saving
+                                    disabled: language.isBusy
                                 ) { chooseLanguage(nil) }
                                 ForEach(
                                     choicesBesideDefault(
@@ -260,11 +271,12 @@ private struct PreferencesSection: View {
                                     ChoiceChip(
                                         label: MessageLocale.label(candidate),
                                         chosen: contactLocale == candidate,
-                                        disabled: saving
+                                        disabled: language.isBusy
                                     ) { chooseLanguage(candidate) }
                                 }
                             }
                         }
+                        if let failure = language.failure { ContactFormError(text: failure) }
                     }
                     if withSource && leadSources.contains(where: { $0.archived_at == nil }) {
                         VStack(alignment: .leading, spacing: 4) {
@@ -291,11 +303,7 @@ private struct PreferencesSection: View {
     }
 
     private func chooseLanguage(_ next: String?) {
-        saving = true
-        Task { @MainActor in
-            defer { saving = false }
-            try? await controller.saveContactField("locale", next)
-        }
+        language.run { try await controller.saveContactField("locale", next) }
     }
 }
 
@@ -355,6 +363,9 @@ private struct PanelAutosaveField: View {
     let multiline: Bool
     /// The field is a title, so it reads at title size.
     let large: Bool
+    /// The sheet this is part of, by the name the field has there.
+    let saves: FormSaves
+    let name: String
     private let writeField: (String?) async throws -> Void
 
     @State private var value: String
@@ -371,6 +382,8 @@ private struct PanelAutosaveField: View {
         placeholder: String,
         multiline: Bool,
         large: Bool = false,
+        saves: FormSaves,
+        name: String,
         save: @escaping (String?) async throws -> Void
     ) {
         self.label = label
@@ -379,6 +392,8 @@ private struct PanelAutosaveField: View {
         self.placeholder = placeholder
         self.multiline = multiline
         self.large = large
+        self.saves = saves
+        self.name = name
         writeField = save
         _value = State(initialValue: initial)
         _autosave = State(initialValue: DebouncedTextSave(initial))
@@ -409,8 +424,9 @@ private struct PanelAutosaveField: View {
             guard saveState == .idle, value == previous else { return }
             value = latest
             autosave = DebouncedTextSave(latest)
+            saves.join(name, autosave)
         }
-        .onDisappear { autosave.flush() }
+        .onAppear { saves.join(name, autosave) }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { autosave.flush() }
         }

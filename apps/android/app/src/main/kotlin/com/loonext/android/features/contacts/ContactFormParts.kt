@@ -56,18 +56,21 @@ internal class FormWork(private val scope: CoroutineScope, private val locale: S
         // Leaving the form doesn't stop what it was saving.
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             withContext(NonCancellable) {
-                turns.withLock {
-                    try {
-                        change()
-                        error = null
-                        onSaved()
-                    } catch (cause: Exception) {
-                        error = cause.userMessage(locale)
-                    } finally {
-                        waiting--
-                    }
-                }
+                if (inTurn(change)) onSaved()
+                waiting--
             }
+        }
+    }
+
+    /** Runs [change] after the ones before it. False when it didn't go through. */
+    suspend fun inTurn(change: suspend () -> Unit): Boolean = turns.withLock {
+        try {
+            change()
+            error = null
+            true
+        } catch (cause: Exception) {
+            error = cause.userMessage(locale)
+            false
         }
     }
 }
