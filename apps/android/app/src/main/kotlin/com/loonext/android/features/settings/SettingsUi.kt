@@ -131,6 +131,7 @@ class CardSwitch(val checked: Boolean, val enabled: Boolean, val onCheckedChange
  */
 @Composable
 fun SettingsCard(
+    /** Left out when the page has one card and its own title says it. */
     title: String? = null,
     description: String? = null,
     modifier: Modifier = Modifier,
