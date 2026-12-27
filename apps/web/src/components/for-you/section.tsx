@@ -30,6 +30,7 @@ export function Section({
   figure,
   glance,
   alert,
+  failure,
   action,
   padded = false,
   startsOpen = false,
@@ -44,6 +45,8 @@ export function Section({
   glance?: React.ReactNode;
   /** Only for something late. Opened, the rows say it themselves. */
   alert?: string | null;
+  /** Only for something that never arrived. It stands in place of `alert`. */
+  failure?: string | null;
   /** A control that changes what the panel shows. */
   action?: React.ReactNode;
   /** Pads the content; panels made of rows pad each row instead. */
@@ -57,6 +60,7 @@ export function Section({
   const bodyId = useId();
   const [open, setOpen] = useState(startsOpen);
   const section = useRef<HTMLElement>(null);
+  const wrong = failure ?? alert;
   const body = padded ? "p-4" : "divide-y divide-app-line";
 
   // Low on a phone the rows open behind the bar, and it looks as if nothing happened.
@@ -95,7 +99,9 @@ export function Section({
           >
             <span className="min-w-0 flex-1">
               <span className="block text-[13.5px] font-medium text-app-ink">{label}</span>
-              {alert && !open && <span className="mt-0.5 block text-[12px] font-medium text-warning">{alert}</span>}
+              {wrong && !open && (
+                <span className={cn("mt-0.5 block text-[12px] font-medium", failure ? "text-app-clay" : "text-warning")}>{wrong}</span>
+              )}
             </span>
             <span className="min-w-0 max-w-[50%] truncate text-[13.5px] tabular-nums text-app-muted">
               {figure ?? (open ? null : glance)}

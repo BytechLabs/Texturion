@@ -86,6 +86,8 @@ struct TaskDueSheet: View {
             displayedComponents: [.date]
         )
         .datePickerStyle(.graphical)
+        // Grey, the day that is chosen looks like one that can't be.
+        .tint(BrandColor.ink)
         .environment(\.locale, Locale(identifier: appLocale))
     }
 
