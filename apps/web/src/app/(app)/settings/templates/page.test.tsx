@@ -100,7 +100,7 @@ describe("the saved replies", () => {
     expect(screen.queryByText(/^Sent in/)).toBeNull();
 
     fireEvent.change(screen.getByLabelText("Message"), { target: { value: "On our way. ".repeat(20) } });
-    expect(screen.getByText("Sent in 2 parts")).toBeInstanceOf(Element);
+    expect(screen.getByText("Counts as 2 messages")).toBeInstanceOf(Element);
   });
 
   it("offers the crew's other categories, without an example in the empty field", () => {

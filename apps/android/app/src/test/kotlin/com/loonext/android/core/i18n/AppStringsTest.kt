@@ -174,13 +174,13 @@ class AppStringsTest {
             )
             assertTrue(
                 "$locale: the credit is promised unconditionally: $body",
-                body.contains(if (locale == MessageLocale.FR_CA) "Si ce module" else "If this add-on"),
+                body.contains(if (locale == MessageLocale.FR_CA) "Si ce module" else "If it's on your bill"),
             )
             // And the other half a person needs before they press it: the
             // thing stops working now, not at the end of the period.
             assertTrue(
                 "$locale: does not say the turn-off is immediate: $body",
-                body.contains(if (locale == MessageLocale.FR_CA) "immédiatement" else "immediately"),
+                body.contains(if (locale == MessageLocale.FR_CA) "immédiatement" else "right away"),
             )
         }
     }

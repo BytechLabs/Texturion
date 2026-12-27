@@ -16,7 +16,7 @@
  *             API's no-item branch: no Stripe call, no charge ever existed,
  *             no credit. GET /v1/billing/modules doesn't expose which cohort
  *             a company is in, so the credit sentence below is CONDITIONAL
- *             ("if this add-on is on your bill") — true for both cohorts,
+ *             ("if it's on your bill") — true for both cohorts,
  *             never a false billing promise to grandfathered owners.
  *
  * Pure logic — the card renders it. The module rows themselves come from
@@ -82,7 +82,7 @@ export function describeModuleToggle(
     // legacy modules were never billed, so no credit exists for them — see
     // the module doc above. A translation that tidied the "if" away would
     // make a billing promise the API cannot keep.
-    summary: say("settingsMore.moduleOffBody", { name: input.label, price }),
+    summary: say("settingsMore.moduleOffBody", { name: input.label }),
     confirmLabel: say("settingsMore.moduleOffAction"),
   };
 }
