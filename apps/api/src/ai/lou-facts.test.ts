@@ -657,9 +657,11 @@ describe("filling an answer in from the lookups", () => {
       // Over everybody's rows a name is nobody's: a list, a count and a sum alike.
       const all = withTasks();
       all.record("query", { table: "payment_requests", columns: ["amount_cents"] }, { rows: [{ amount_cents: 9500, currency: "cad" }], more: false });
-      for (const over of ["Avery's tasks:\n[[rows L1: due_at]]", "Avery has [[count L1]] open tasks.", "Avery owes [[sum L2: amount_cents]].", "Avery Stone.\n[[rows L1: title]]"]) {
+      for (const over of ["Avery's tasks:\n[[rows L1: due_at]]", "Avery has [[count L1]] open tasks.", "Avery owes [[sum L2: amount_cents]].", "Avery Stone:\n[[rows L1: title]]"]) {
         expect(refused(over, all, ["What about Avery?"]).some((told) => nowhere.test(told)), over).toBe(true);
       }
+      // Ended with a full stop, the name is a sentence of its own, and no such sentence names anybody.
+      expect(refused("Avery Stone.\n[[rows L1: title]]", all, ["What about Avery?"]).join(" ")).toMatch(/speaks to the person/);
       // A record that was looked for stands with its own name and its customer: the conversation read with its customer's name.
       const chain = new LouLedger(TORONTO);
       chain.record("query", { table: "contacts", columns: ["id"], where: [{ column: "name", op: "contains", value: "Avery" }] }, { rows: [{ id: "10000000-0000-4000-8000-000000000001" }], more: false });
@@ -697,8 +699,13 @@ describe("filling an answer in from the lookups", () => {
       expect(refused("Avery's task is [[L1.1.title]].", round, ["Which is Avery's task?"])[0]).toMatch(nowhere);
       // A day of the week is a day, and the person's own name is nobody's record.
       expect(refused("On Thursday: [[L1.1.title]].", byName, ["What is on Thursday?"]).join(" ")).not.toMatch(/name somebody/);
-      expect(refused("Hello Sam.\n[[L1.1.title]] is the task.", bare).some((told) => nowhere.test(told))).toBe(true);
+      expect(refused("Hello Sam.\n[[L1.1.title]] is the task.", bare).join(" ")).toMatch(/says only what you or the person can do next/);
+      // A name on a line of its own is no sentence to the person, and is not carried on to what the next line shows.
+      expect(refused("Avery Stone.\n[[L1.1.title]] is the task.", bare).join(" ")).toMatch(/speaks to the person/);
       expect(shown("Hello Sam.\n[[L1.1.title]] is the task.", bare, { person: [], names: ["Sam Rivera", "Sample Heating"] })).toContain("Hello Sam.");
+      // Beside a value too, the person's own name is nobody's record.
+      expect(shown("For Sam: [[L1.1.title]].", bare, { person: [], names: ["Sam Rivera", "Sample Heating"] })).toContain("For Sam:");
+      expect(refused("For Sam: [[L1.1.title]].", bare)[0]).toMatch(nowhere);
       // A heading is forgotten once a sentence has shown its value.
       expect(shown("Avery's task is [[L1.1.due_at]]. [[L1.2.title]] has number [[L1.2.number]].", byName, ["When is Avery's task?"])).toContain("has number 13");
     });
@@ -1134,6 +1141,8 @@ describe("Lou's words beside a finding", () => {
     ];
     for (const one of named) expect(refused(one, texts).join(" "), one).toMatch(writer);
     expect(shown("The last text: [[L1.1.body]]", texts)).toBe("The last text: “Great, see you Thursday.” (the crew's own words, conversation contact name: “Avery Stone”)");
+    // An offer before it is a sentence of its own, and its "them" stands over nothing that follows.
+    expect(shown("Should I text them back?\nThe last text: [[L1.1.body]]", texts)).toContain("Should I text them back?");
     // A customer's own text takes the customer's name, on its line or the one above.
     const inbound = new LouLedger(TORONTO);
     inbound.record(

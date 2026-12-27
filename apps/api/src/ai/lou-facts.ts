@@ -1347,8 +1347,6 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
     }
     for (const word of backing) empty.delete(word);
   };
-  /** The rows the last sentence that showed something showed: what a sentence of Lou's own after it may name. */
-  let lastShown: { sentence: Pointed[]; whole: Set<string> } | null = null;
   const misnames = (other: { ref: string; why: "other" | "nowhere" } | null): void => {
     if (other?.why === "other") {
       problem(
@@ -1360,15 +1358,12 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
       );
     }
   };
-  /** A sentence of Lou's own, which shows nothing: it speaks to the person, and names only what was just shown. */
-  const spoken = (text: string): boolean => {
+  /** A sentence of Lou's own, which shows nothing: it speaks to the person, in plain words for what can be done next, and names nobody. */
+  const spoken = (text: string): void => {
     if (!louSpeaksToPerson(text)) problem(LOU_OWN_PROBLEM);
     // The shape holds how it opens. What follows is held to plain words for what Lou or the person can do, and names nobody.
     const outside = louOwnWordsOutside(text, own);
     if (outside.length > 0) problem(louOwnWordsProblem(outside));
-    if (lastShown === null) return false;
-    misnames(misnamed(text, lastShown.sentence, lastShown.whole, ledger, own));
-    return true;
   };
   /** The lookups a value was taken from in this sentence: a row's value, a list, a count or a sum. */
   let valued = new Set<string>();
@@ -1496,10 +1491,10 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
         const beside = { backed: backing, empty, names, called, first, ahead: first === "oldest" && stillToCome(ledger.get(one?.ref ?? ""), showing), tallied, phrases };
         for (const told of louBesideProblems(`${heading} ${wrote.text}`, beside)) problem(told);
         heading = "";
-        if (shows) lastShown = { sentence: [...sentence], whole: new Set(whole) };
       } else if (ENDED.test(wrote.text)) {
-        // A sentence that ended and showed nothing is Lou's own. Its names are held to what was just shown, and not carried on.
-        trailing = spoken(wrote.text);
+        // A sentence that ended and showed nothing is Lou's own. It is read by itself, and stands over nothing that follows.
+        spoken(wrote.text);
+        trailing = true;
       } else {
         // Words that no full stop ended stand over what comes next, as its heading.
         heading = `${heading} ${wrote.text}`;
