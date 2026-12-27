@@ -1,4 +1,3 @@
-import { isEmergencyKeyword } from "@loonext/shared";
 import type { Locale } from "@loonext/shared";
 
 /** The app records STOP-family requests even when Telnyx leaves them to us. */
@@ -82,7 +81,12 @@ export function isCarrierKeyword(body: string): boolean {
  * emergency, reply URGENT and we'll call you" — the same instruction, again,
  * in answer to having followed it. A robot telling a person with a gas smell
  * to wait until morning is worse than saying nothing.
+ *
+ * `emergency` is the answer the business's own list and switch gave (inbound.ts).
+ * Asking the built-in list here instead sent the away reply to a word the owner
+ * added, and nothing at all to "Urgent question about my quote" where emergency
+ * alerts are off.
  */
-export function suppressesAutoReply(body: string): boolean {
-  return isCarrierKeyword(body) || isEmergencyKeyword(body) || isFrenchHelpKeyword(body);
+export function suppressesAutoReply(body: string, emergency: boolean): boolean {
+  return emergency || isCarrierKeyword(body) || isFrenchHelpKeyword(body);
 }

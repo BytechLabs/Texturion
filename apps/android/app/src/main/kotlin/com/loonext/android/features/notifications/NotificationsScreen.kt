@@ -80,6 +80,7 @@ import com.loonext.android.ui.common.stepsAside
 import com.loonext.android.ui.common.timedText
 import com.loonext.android.ui.common.rememberCacheFirst
 import com.loonext.android.ui.common.rememberHaptics
+import com.loonext.android.ui.common.rememberListFromTop
 import com.loonext.android.ui.theme.BrandColor
 import com.loonext.android.ui.theme.isDarkTheme
 import java.time.ZoneId
@@ -430,7 +431,10 @@ fun NotificationsScreen(
                                 .fillMaxWidth()
                                 .weight(1f, fill = false),
                         ) {
-                            LazyColumn(contentPadding = PaddingValues(bottom = 4.dp)) {
+                            LazyColumn(
+                                state = rememberListFromTop(groups.first().newest.id),
+                                contentPadding = PaddingValues(bottom = 4.dp),
+                            ) {
                                 itemsIndexed(
                                     groups,
                                     key = { _, group -> "${group.newest.type}:${group.newest.id}" },
