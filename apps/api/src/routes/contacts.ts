@@ -2353,15 +2353,24 @@ contactsRoutes.get("/contacts/:id", requireCapability("conversations.read"), asy
  * Unknown keys are REJECTED rather than dropped. Dropping them silently is the
  * failure mode where somebody types the gate code into a stale form, sees it
  * save, and comes back tomorrow to an empty field.
+ *
+ * Every client sends all of a contact's values with each edit. A value that is
+ * already stored is not an edit, so one left behind by a field or a choice the
+ * company has since removed stays, and doesn't refuse the change beside it.
  */
 async function validateCustomFields(
-  db: ReturnType<typeof getDb>,
+  db: Db,
   companyId: string,
   values: Record<string, string>,
+  stored: Record<string, string>,
 ): Promise<Record<string, string>> {
-  if (Object.keys(values).length === 0) return {};
-
-  return checkCustomFields(await contactFieldDefinitions(db, companyId), values);
+  const changed = Object.fromEntries(
+    Object.entries(values).filter(([key, value]) => stored[key] !== value),
+  );
+  if (Object.keys(changed).length > 0) {
+    checkCustomFields(await contactFieldDefinitions(db, companyId), changed);
+  }
+  return values;
 }
 
 async function contactFieldDefinitions(db: Db, companyId: string) {
@@ -2447,6 +2456,7 @@ contactsRoutes.patch("/contacts/:id", requireCapability("conversations.note"), a
       db,
       companyId,
       body.custom_fields ?? {},
+      (contact.custom_fields ?? {}) as Record<string, string>,
     );
   }
   // #292/D49: null is meaningful here — it clears the correction and goes back

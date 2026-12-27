@@ -6129,6 +6129,58 @@ describe("contact field definitions", () => {
     expect(read.url.searchParams.get("company_id")).toBe(`eq.${COMPANY_ID}`);
   });
 
+  describe("a contact that still holds answers to a field and a choice since removed", () => {
+    const stored = { gate_code: "4471", system: "Oil", boiler_model: "Vaillant" };
+
+    function edit(custom_fields: Record<string, string>) {
+      const sb = stubWithRole("member");
+      sb.on("GET", "/rest/v1/contacts", () => [contactRow({ custom_fields: stored })]);
+      sb.on("GET", "/rest/v1/contact_field_defs", () => [
+        fieldRow(),
+        fieldRow({ key: "system", label: "System", kind: "select", options: ["Combi"] }),
+      ]);
+      sb.on("PATCH", "/rest/v1/contacts", () => [contactRow({ custom_fields })]);
+      sb.on("GET", "/rest/v1/opt_outs", () => []);
+      stubFetch(jwksRoute(auth), sb.route);
+      return auth
+        .token()
+        .then((token) =>
+          apiRequest(app, env, token, `/v1/contacts/${CONTACT_ID}`, {
+            method: "PATCH",
+            companyId: COMPANY_ID,
+            body: { custom_fields },
+          }),
+        )
+        .then((res) => ({ res, writes: sb.find("PATCH", "/rest/v1/contacts") }));
+    }
+
+    it("saves the change beside them and keeps them", async () => {
+      const next = { ...stored, boiler_model: "Worcester" };
+      const { res, writes } = await edit(next);
+      expect(res.status).toBe(200);
+      expect((writes[0].body as Record<string, unknown>).custom_fields).toEqual(next);
+    });
+
+    it("clears one that is left out", async () => {
+      const { res, writes } = await edit({ system: "Oil", boiler_model: "Vaillant" });
+      expect(res.status).toBe(200);
+      expect((writes[0].body as Record<string, unknown>).custom_fields).toEqual({
+        system: "Oil",
+        boiler_model: "Vaillant",
+      });
+    });
+
+    it.each([
+      ["a removed field", { gate_code: "9999" }, "gate_code"],
+      ["a removed choice", { system: "Gas" }, "System"],
+    ])("still refuses a new answer to %s", async (_, change, named) => {
+      const { res, writes } = await edit({ ...stored, ...change });
+      expect(res.status).toBe(422);
+      await expect(res.text()).resolves.toContain(named);
+      expect(writes).toHaveLength(0);
+    });
+  });
+
   it("CFA-10: rewriting the definitions never touches the values", async () => {
     // THE SILENT ONE. Deleting a field is meant to hide it; what the crew typed
     // stays on each contact, which is exactly what the delete warning promises.
