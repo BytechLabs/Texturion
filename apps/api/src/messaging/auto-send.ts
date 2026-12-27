@@ -110,6 +110,8 @@ export async function guardedAutoSend(
      * still absolute: a contact who sent STOP hears nothing, ever.
      */
     answersEmergency?: boolean;
+    /** Whether this business counts the inbound text as an emergency. */
+    emergency?: boolean;
     /** #414: per-company rolling-24h ceiling, emergency acknowledgment only. */
     dailyCap?: number;
     onEmergencyClaimed?: () => void;
@@ -120,7 +122,7 @@ export async function guardedAutoSend(
     ? !helpKeywordLocale(args.triggerBody)
     : (args.answersEmergency
       ? isCarrierKeyword(args.triggerBody)
-      : suppressesAutoReply(args.triggerBody));
+      : suppressesAutoReply(args.triggerBody, args.emergency ?? false));
   if (suppressed) {
     return { sent: false, reason: "carrier_keyword" };
   }

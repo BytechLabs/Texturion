@@ -22,7 +22,7 @@ import {
 } from "./test-support";
 import { cancelTextEnablement, mapHostedStatus, MAX_ENABLEMENT_ATTEMPTS, reconcileTextEnablement, resumeTextEnablement } from './text-enablement';
 import type { TextEnablementOrderRow } from './text-enablement';
-import { completeEnv, stubFetch } from "../test/support";
+import { completeEnv, stubFetch, withoutRetryWaits } from "../test/support";
 
 const COMPANY_ID = "11111111-1111-4111-8111-111111111111";
 const E164 = "+13035550000";
@@ -180,7 +180,7 @@ describe("resumeTextEnablement — attempt budget", () => {
       telnyxError(503, "service_unavailable"),
     );
 
-    const result = await resumeTextEnablement(env, order);
+    const result = await withoutRetryWaits(() => resumeTextEnablement(env, order));
     expect(result.status).toBe("pending"); // unchanged — budget remains
     expect(result.attempts).toBe(1);
     expect(result.last_error).toContain("Telnyx 503");
@@ -196,7 +196,7 @@ describe("resumeTextEnablement — attempt budget", () => {
       telnyxError(500, "internal"),
     );
 
-    const result = await resumeTextEnablement(env, order);
+    const result = await withoutRetryWaits(() => resumeTextEnablement(env, order));
     expect(result.status).toBe("failed"); // visible to the owner, not silent
     expect(result.attempts).toBe(MAX_ENABLEMENT_ATTEMPTS);
     expect(result.last_error).toContain("Telnyx 500");
