@@ -12,7 +12,6 @@ import {
   applySegment,
   clearAllFilters,
   clearSecondary,
-  formatOpenCount,
   hasActiveFilters,
   INBOX_SEARCH_MIN_CHARS,
   isSearchingInbox,
@@ -220,17 +219,6 @@ describe(hasActiveFilters, () => {
     expect(hasActiveFilters({ status: "open" })).toBe(true);
     expect(hasActiveFilters({ unread: true })).toBe(true);
     expect(hasActiveFilters({ q: "hi" })).toBe(true);
-  });
-});
-
-describe(formatOpenCount, () => {
-  it("hides zero and caps at 9+ (§2.1)", () => {
-    expect(formatOpenCount(0)).toBe("");
-    expect(formatOpenCount(-3)).toBe("");
-    expect(formatOpenCount(1)).toBe("1");
-    expect(formatOpenCount(9)).toBe("9");
-    expect(formatOpenCount(10)).toBe("9+");
-    expect(formatOpenCount(240)).toBe("9+");
   });
 });
 

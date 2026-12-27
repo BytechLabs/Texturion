@@ -12,7 +12,8 @@ import Foundation
 ///   `pendingHighlightMessageId` (search hits), the thread scrolls to and
 ///   flashes that message.
 /// - `openTaskId` — open this task's detail surface.
-/// - `openContactId` — open this contact's detail surface.
+/// - `openContactId` — open this contact's detail surface, at `openContactPlace` when that
+///   was set first.
 /// - `openCalls` — show the calls surface (a nav tab since the Paper & Olive
 ///   shell).
 /// - `openCallSessionId` — open one call's own page (#734, a call row's Details).
@@ -60,6 +61,7 @@ struct InboxDestination: Equatable, Sendable {
     var pendingFindQuery: String?
     @Published var openTaskId: String?           // command: open this task's detail (shell pushes, then clears)
     @Published var openContactId: String?        // command: open this contact's detail (shell pushes, then clears)
+    var openContactPlace: ContactPlace?
     @Published var openCallSessionId: String?    // command (#734): open this call's own page by carrier session id (shell pushes, then clears)
     @Published var callsReason: String?          // command (#725): narrow the calls log to one reason (the calls tab reads it, then clears)
     @Published var openCalls: Bool = false        // command: show the calls tab

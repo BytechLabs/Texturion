@@ -14,7 +14,10 @@ import type { TaskClock } from "./task-clock";
  */
 
 /** A not-done task whose due date is in the past. */
-export function isOverdue(task: Task, { now, timeZone }: TaskClock): boolean {
+export function isOverdue(
+  task: Pick<Task, "done" | "due_at"> & { due_on?: string | null },
+  { now, timeZone }: TaskClock,
+): boolean {
   if (task.done) return false;
   if (task.due_on) return task.due_on < dayInZone(now, timeZone);
   return task.due_at !== null && new Date(task.due_at).getTime() < now.getTime();

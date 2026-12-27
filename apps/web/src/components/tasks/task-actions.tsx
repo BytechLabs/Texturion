@@ -1,19 +1,21 @@
 "use client";
 
-import { Bell, CalendarCheck, CalendarClock, Check, Link2, SquareArrowOutUpRight, Trash2, UserMinus } from "lucide-react";
+import { Bell, CalendarCheck, CalendarClock, Check, Link2, SquareArrowOutUpRight, Trash2, UserMinus, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useT } from '@/i18n/provider';
 import type { Translate } from '@/i18n/provider';
-import { useDeleteTask } from "@/lib/api/tasks";
+import { useDeleteTask, useUpdateTask } from "@/lib/api/tasks";
 import type { Task, TaskRelation } from "@/lib/api/types";
+import { useActiveMembers } from "@/lib/api/team";
 import { useCanDeleteRecords } from "@/lib/hooks/use-records-delete";
 import type { RecordAction } from "@/lib/record-actions/types";
 
 import { useTaskClock } from "./task-clock";
 import type { TaskClock } from "./task-clock";
+import { taskAssigneeIds, toggleAssignee } from "./task-assignees";
 import { taskActionAllowed, taskThreadId } from "./task-format";
 import { showBookingCorrection } from "./task-correction-toast";
 import { dueOnDay, dueRequest, quickDueDays, taskDue } from "./task-due";
@@ -43,11 +45,15 @@ export interface TaskActionsInput {
   /** Whether a shareable link can be built here. */
   canCopyLink: boolean;
   clock: TaskClock;
+  /** Who can be on it. Read with `run.toggleAssignee`. */
+  people?: readonly { id: string; name: string; isOn: boolean }[];
   run: {
     open: () => void;
     copyLink: () => void | Promise<void>;
     /** Absent where its circle is beside the menu. */
     toggleDone?: () => void;
+    /** Puts somebody on the task, or takes them off. Absent where the names can be pressed. */
+    toggleAssignee?: (userId: string) => void;
     /** Absent where the date itself can be pressed, or a visit is the date. */
     setDue?: (due: TaskDue | null) => void;
     requestDelete: () => void;
@@ -101,6 +107,21 @@ export function buildTaskActions(input: TaskActionsInput): RecordAction[] {
         taskActionAllowed(input.task, input.task.done ? "reopen" : "complete"),
       checked: input.task.done,
       onSelect: () => run.toggleDone?.(),
+    },
+    {
+      id: "assign",
+      label: t("tasks.assign"),
+      icon: UserPlus,
+      group: "state",
+      allowed: input.hasAccess && run.toggleAssignee !== undefined && (input.people?.length ?? 0) > 1,
+      inside: (input.people ?? []).map(({ id, name, isOn }) => ({
+        id: `assign-${id}`,
+        label: name,
+        group: "state" as const,
+        allowed: true,
+        checked: isOn,
+        onSelect: () => run.toggleAssignee?.(id),
+      })),
     },
     {
       id: "due",
@@ -194,6 +215,9 @@ export function useTaskRowActions(task: Task) {
   const { tick } = useTickTask();
   const reschedule = useTaskReschedule();
   const del = useDeleteTask(taskThreadId(task));
+  const update = useUpdateTask();
+  const members = useActiveMembers();
+  const onTask = taskAssigneeIds(task);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const href = hrefForTask(task.id);
   const clock = useTaskClock();
@@ -209,6 +233,11 @@ export function useTaskRowActions(task: Task) {
     openHref: href,
     canCopyLink: true,
     clock,
+    people: members.map((member) => ({
+      id: member.user_id,
+      name: member.display_name.trim() || t("tasks.teammate"),
+      isOn: onTask.includes(member.user_id),
+    })),
     run: {
       open: () => openTask(task.id),
       copyLink: async () => {
@@ -222,6 +251,11 @@ export function useTaskRowActions(task: Task) {
         }
       },
       toggleDone: () => tick(task),
+      toggleAssignee: (userId) =>
+        update.mutate(
+          { taskId: task.id, assignee_ids: toggleAssignee(onTask, userId) },
+          { onError: () => toast.error(t("tasks.reassignFailed")) },
+        ),
       setDue: hasVisitAhead(task, clock)
         ? undefined
         : (due) =>

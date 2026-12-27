@@ -37,17 +37,6 @@ data class TaskLink(
     val done: Boolean = false,
 )
 
-/** A task linked to a conversation or a contact. `how` is anchored, mentioned and/or points_at. */
-@Serializable
-data class LinkedTask(
-    val id: String,
-    val number: Int? = null,
-    val title: String = "",
-    val done: Boolean = false,
-    val due_at: String? = null,
-    val how: List<String> = emptyList(),
-)
-
 @Serializable
 data class ResolvedTask(
     val number: Int,
@@ -113,7 +102,7 @@ private data class Cached(val value: ResolvedRef?, val at: Long)
 /** Shared by every screen: the same chip in a note and in the activity feed asks once. */
 private val referenceCache = ConcurrentHashMap<String, Cached>()
 
-/** Reads and writes for references, links and linked tasks (#690). */
+/** Reads and writes for references and links (#690). */
 class ReferenceRepository(private val api: ApiClient) {
     suspend fun links(companyId: String, taskId: String): List<TaskLink> =
         api.get<Page<TaskLink>>("/v1/tasks/${pathSegment(taskId)}/links", companyId = companyId).data
@@ -142,12 +131,6 @@ class ReferenceRepository(private val api: ApiClient) {
         val body = api.raw("DELETE", path, query = mapOf("relation" to relation), companyId = companyId)
         return api.decodeBody<Page<TaskLink>>(path, body).data
     }
-
-    suspend fun linkedTasksOfConversation(companyId: String, conversationId: String): List<LinkedTask> =
-        api.get<Page<LinkedTask>>("/v1/conversations/${pathSegment(conversationId)}/linked-tasks", companyId = companyId).data
-
-    suspend fun linkedTasksOfContact(companyId: String, contactId: String): List<LinkedTask> =
-        api.get<Page<LinkedTask>>("/v1/contacts/${pathSegment(contactId)}/linked-tasks", companyId = companyId).data
 
     /** Tasks by number, title or customer. `status` is left out on purpose: done tasks are found too. */
     suspend fun searchTasks(companyId: String, q: String, limit: Int = PICKER_LIMIT): List<Task> =

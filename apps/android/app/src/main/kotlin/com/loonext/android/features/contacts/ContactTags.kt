@@ -1,22 +1,20 @@
 package com.loonext.android.features.contacts
 
-import androidx.compose.material3.Button
 import com.loonext.android.ui.common.IconSize
 import androidx.compose.foundation.layout.Arrangement
+import com.loonext.android.ui.common.ActionMenu
 import com.loonext.android.ui.common.AddChip
+import com.loonext.android.ui.common.LineAction
 import com.loonext.android.ui.common.ConfirmDialog
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
@@ -39,49 +37,34 @@ import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.spokenAs
 import com.loonext.android.ui.common.timedText
-import java.time.ZoneId
-import java.time.format.FormatStyle
-import java.util.Locale
 
-/**
- * #695 - the tags a customer carries, on their page.
- *
- * The same workspace vocabulary the conversations use, so "Warranty" is one word
- * on a thread and on the person. Pick an existing tag, or type a new one: the
- * server reuses a tag of that spelling, refuses a new one when the workspace has
- * locked its list, and its message is shown as it is.
- *
- * Removing a chip is one tap and needs no confirmation: the control that undid
- * it is the one that did it (docs/UNDO-AUDIT.md, self-reversing).
- *
- * *Applying: Zen of Clarity - chips and one quiet add chip; the picker is a
- * dialog so the page stays sparse.*
- */
+/** The tags a customer carries, in the Edit form: the same list the conversations use. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ContactTagsRow(
+internal fun ContactTagsField(
     tags: List<ContactTag>,
     available: List<Tag>,
-    onAdd: (tagId: String?, name: String?) -> Unit,
-    onRemove: (tagId: String) -> Unit,
+    onAdd: suspend (tagId: String?, name: String?) -> Unit,
+    onRemove: suspend (tagId: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val work = rememberFormWork()
     var picking by remember { mutableStateOf(false) }
+    var creating by remember { mutableStateOf(false) }
+    var typed by remember { mutableStateOf("") }
 
-    Column(modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 12.dp)) {
-        Text(
-            t("contactsTasks.tagsHeading"),
-            style = MaterialTheme.typography.labelLarge,
-        )
-        FlowRow(
-            Modifier.padding(top = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
+    fun stopCreating() {
+        creating = false
+        typed = ""
+    }
+
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        FormLabel(t("contactsTasks.tagsHeading"))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (tag in tags) {
                 InputChip(
                     selected = false,
-                    onClick = { onRemove(tag.id) },
+                    onClick = { work.run { onRemove(tag.id) } },
                     label = { Text(tag.name) },
                     trailingIcon = {
                         Icon(
@@ -92,59 +75,34 @@ fun ContactTagsRow(
                     },
                 )
             }
-            AddChip(t("contactsTasks.tagAdd"), onClick = { picking = true })
-        }
-    }
-
-    if (picking) {
-        var typed by remember { mutableStateOf("") }
-        val unattached = available.filter { tag -> tags.none { it.id == tag.id } }
-        AlertDialog(
-            onDismissRequest = { picking = false },
-            title = { Text(t("contactsTasks.tagPickTitle")) },
-            text = {
-                Column {
-                    OutlinedTextField(
-                        value = typed,
-                        onValueChange = { typed = it.take(80) },
-                        singleLine = true,
-                        placeholder = { Text(t("contactsTasks.tagFindOrCreate")) },
-                        modifier = Modifier.fillMaxWidth(),
+            if (!creating) {
+                Box {
+                    AddChip(t("contactsTasks.tagAdd"), onClick = { picking = true })
+                    ActionMenu(
+                        picking,
+                        onDismiss = { picking = false },
+                        available.filter { tag -> tags.none { it.id == tag.id } }
+                            .map { tag -> LineAction(tag.name) { work.run { onAdd(tag.id, null) } } } +
+                            LineAction(t("contactsTasks.tagNew")) { creating = true },
                     )
-                    val shown = unattached.filter {
-                        typed.isBlank() || it.name.contains(typed.trim(), ignoreCase = true)
-                    }
-                    FlowRow(
-                        Modifier.padding(top = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        for (tag in shown.take(8)) {
-                            SecondaryButton(
-                                onClick = {
-                                    picking = false
-                                    onAdd(tag.id, null)
-                                },
-                                compact = true,
-                            ) { Text(tag.name) }
-                        }
-                    }
                 }
-            },
-            confirmButton = {
-                Button(
-                    enabled = typed.isNotBlank(),
-                    onClick = {
-                        picking = false
-                        onAdd(null, typed.trim())
-                    },
-                ) {
-                    Text(t("contactsTasks.tagCreate"))
-                }
-            },
-            dismissButton = {
-                SecondaryButton(onClick = { picking = false }) { Text(t("common.cancel")) }
-            },
-        )
+            }
+        }
+        if (creating) {
+            OutlinedTextField(
+                value = typed,
+                onValueChange = { typed = it.take(80) },
+                label = { Text(t("contactsTasks.tagNew")) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            FormAdding(
+                isReady = typed.isNotBlank() && !work.isBusy,
+                onAdd = { typed.trim().let { name -> work.run(onSaved = ::stopCreating) { onAdd(null, name) } } },
+                onCancel = ::stopCreating,
+            )
+        }
+        FormError(work)
     }
 }
 
@@ -174,7 +132,7 @@ fun MergedFromRow(
     }
 
     Row(
-        modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(

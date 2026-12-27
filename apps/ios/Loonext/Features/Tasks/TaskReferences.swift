@@ -371,16 +371,6 @@ struct TaskLink: Codable, Sendable, Identifiable, Equatable {
     var id: String { relation + ":" + task_id }
 }
 
-/// One row of GET /v1/conversations/:id/linked-tasks and /v1/contacts/:id/linked-tasks.
-struct LinkedTask: Codable, Sendable, Identifiable, Equatable {
-    let id: String
-    let number: Int
-    let title: String
-    let done: Bool
-    let due_at: String?
-    let how: [String]?
-}
-
 /// A back-reference or an outgoing reference in a task's activity feed.
 struct ReferenceContactStub: Codable, Sendable, Equatable {
     let id: String
@@ -531,22 +521,6 @@ struct TaskReferencesApi: Sendable {
             query: ["relation": relation],
             companyId: companyId
         )
-    }
-
-    func linkedTasks(companyId: String, conversationId: String) async throws -> [LinkedTask] {
-        let page: Page<LinkedTask> = try await api.get(
-            "/v1/conversations/\(conversationId)/linked-tasks",
-            companyId: companyId
-        )
-        return page.data
-    }
-
-    func linkedTasks(companyId: String, contactId: String) async throws -> [LinkedTask] {
-        let page: Page<LinkedTask> = try await api.get(
-            "/v1/contacts/\(contactId)/linked-tasks",
-            companyId: companyId
-        )
-        return page.data
     }
 
     func resolve(companyId: String, tokens: [ReferenceToken]) async throws -> ResolvedReferences {

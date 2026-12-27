@@ -108,6 +108,9 @@ function fieldLabel(field: string, t: Translate): string {
   return key ? t(key) : field;
 }
 
+/** Too long to repeat in a line, and what they said before may be wrong now, such as a gate code. */
+const NAMED_ONLY: ReadonlySet<string> = new Set(["notes", "custom_fields"]);
+
 function editSentence(item: ActivityItem, t: Translate): string {
   const field = str(item.payload.field) ?? "";
   const own = taskEditSentence(field, item.payload.from, item.payload.to, t);
@@ -121,6 +124,7 @@ function editSentence(item: ActivityItem, t: Translate): string {
     return t("activity.fieldUpdated", { field: label, to: activityValue(field, item.payload.to, t) });
   }
   if (change === "removed") return t("activity.fieldRemoved", { field: label });
+  if (NAMED_ONLY.has(field)) return t("activity.editedBare", { field: label });
   const hasFrom = present(item.payload.from);
   const hasTo = present(item.payload.to) || typeof item.payload.to === "boolean";
   if (hasFrom && hasTo) {

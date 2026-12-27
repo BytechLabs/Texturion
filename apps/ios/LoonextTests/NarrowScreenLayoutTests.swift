@@ -21,7 +21,7 @@ final class NarrowScreenLayoutTests: XCTestCase {
     /// `Section("Name")` is drawn in capitals before iOS 26, so forms use `Section(heading:)`.
     /// A menu keeps the plain one, which it draws as written.
     func testFormHeadingsAreNotDrawnInCapitals() throws {
-        let menus: Set<String> = ["TasksTab.swift", "MoneyLines.swift"]
+        let menus: Set<String> = ["TasksTab.swift", "MoneyLines.swift", "SelectField.swift"]
         let base = try UiPatternScan.sourceRoot()
         let plain = try NSRegularExpression(pattern: #"(?<![.\w])Section\(\s*(?!heading:|\s)"#)
         let files = try XCTUnwrap(FileManager.default.enumerator(at: base, includingPropertiesForKeys: nil))
@@ -37,5 +37,26 @@ final class NarrowScreenLayoutTests: XCTestCase {
         }
         XCTAssertGreaterThan(scanned, 100, "The scan no longer finds the sources.")
         XCTAssertEqual(found, [])
+    }
+
+    /// On iOS 17 a line drawn over a text field takes the tap, so nobody could type.
+    func testALineAroundAFieldLetsTouchesThrough() throws {
+        let base = try UiPatternScan.sourceRoot()
+        let hasField = try NSRegularExpression(pattern: #"\b(TextField|SecureField|TextEditor)\("#)
+        let line = try NSRegularExpression(
+            pattern: #"\.overlay\b[^{(]*[{(]\s*\w+\([^\n]*\)?\s*\.stroke(Border)?\("#
+        )
+        let files = try XCTUnwrap(FileManager.default.enumerator(at: base, includingPropertiesForKeys: nil))
+        var scanned = 0
+        var found: [String] = []
+        for case let url as URL in files where url.pathExtension == "swift" {
+            let text = try String(contentsOf: url, encoding: .utf8)
+            let all = NSRange(text.startIndex..., in: text)
+            guard hasField.firstMatch(in: text, range: all) != nil else { continue }
+            scanned += 1
+            if line.firstMatch(in: text, range: all) != nil { found.append(url.lastPathComponent) }
+        }
+        XCTAssertGreaterThan(scanned, 30, "The scan no longer finds the fields.")
+        XCTAssertEqual(found, [], "Draw the line with `edge` instead of an overlay.")
     }
 }

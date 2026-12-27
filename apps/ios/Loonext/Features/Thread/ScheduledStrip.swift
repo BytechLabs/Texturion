@@ -177,7 +177,7 @@ private struct ScheduledText: View {
         .padding(.vertical, 10)
         .frame(minHeight: 44)
         .background(BrandColor.paper, in: speechShape(MessageDirection.outbound))
-        .overlay { speechShape(MessageDirection.outbound).strokeBorder(ink, lineWidth: 1) }
+        .edge(speechShape(MessageDirection.outbound), ink)
         .contentShape(speechShape(MessageDirection.outbound))
     }
 

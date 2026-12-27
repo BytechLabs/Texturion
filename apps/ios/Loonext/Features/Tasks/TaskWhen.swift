@@ -41,6 +41,22 @@ struct DatedTask: Identifiable, Sendable {
         when = taskWhen(task, clock: clock)
         overdue = isOverdue(task, clock: clock)
     }
+
+    /// A visit that has passed isn't late.
+    var isLate: Bool { overdue && when?.booked == false }
+
+    /// "Due Fri 9 AM", "Was due Dec 24", or "Fri 9 AM" for a visit. Nothing once it is done.
+    /// Under "Overdue" the date is enough.
+    func whenWords(clock: TaskClock, underHeading: Bool = false, locale: String?) -> String? {
+        guard !task.done, let when else { return nil }
+        let said = formatWhen(when, clock: clock, underHeading: underHeading && !overdue, locale: locale)
+        if said.isEmpty { return nil }
+        if when.booked { return said }
+        if overdue && underHeading { return said.prefix(1).uppercased() + said.dropFirst() }
+        return AppStrings.translate(
+            locale, overdue ? "thread.leadWasDue" : "contactsTasks.dueWhen", ["when": said]
+        )
+    }
 }
 
 struct GroupedTasks: Identifiable, Sendable {
