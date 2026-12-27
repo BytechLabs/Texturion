@@ -515,12 +515,9 @@ export const settingsEn = {
   planUpgradeTitle: "Upgrade to Pro?",
   planSwitchTitle: "Switch to Starter?",
   planUpgradeBody:
-    "Pro is {price}/mo: a bigger fair-use texting allowance, {seats} seats, " +
-    "and a second phone number. You're charged the prorated difference for " +
-    "the rest of this period today.",
-  planSwitchBody:
-    "Starter is {price}/mo: texting for a small crew under fair use, {seats} " +
-    "seats, 1 number.",
+    "Pro is {price}/mo, with more texting, {seats} members and a second phone " +
+    "number. Today you pay the difference for the rest of this billing period.",
+  planSwitchBody: "Starter is {price}/mo, with less texting than Pro.",
   planNumbersOk: "1 phone number. You're set.",
   planNumbersOver: "Starter includes 1 phone number; you have {count}.",
   planReleaseOne: "one",
@@ -531,8 +528,7 @@ export const settingsEn = {
   planDeactivate: "Remove {count}",
   planFirstWord: "first.",
   planDowngradeTiming:
-    "The change happens at the end of your current period. You keep Pro until " +
-    "then, and nothing is refunded mid-period.",
+    "You keep Pro until this billing period ends. Nothing is refunded.",
   planPrepaidPaid: "Paid up front",
   planPrepaidMonthsUsed: "Months used",
   planPrepaidOfTwelve: "{used} of 12",
@@ -1037,12 +1033,9 @@ export const settingsFr: Translated<typeof settingsEn> = {
   planUpgradeTitle: "Passer à Pro ?",
   planSwitchTitle: "Passer à Starter ?",
   planUpgradeBody:
-    "Pro coûte {price}/mois : une plus grande allocation de textos en usage " +
-    "raisonnable, {seats} sièges et un deuxième numéro. La différence au " +
-    "prorata pour le reste de cette période vous est facturée aujourd'hui.",
-  planSwitchBody:
-    "Starter coûte {price}/mois : les textos pour une petite équipe en usage " +
-    "raisonnable, {seats} sièges, 1 numéro.",
+    "Pro coûte {price}/mois, avec plus de textos, {seats} membres et un " +
+    "deuxième numéro. Aujourd'hui, vous payez la différence pour le reste de cette période de facturation.",
+  planSwitchBody: "Starter coûte {price}/mois, avec moins de textos que Pro.",
   planNumbersOk: "1 numéro de téléphone. Tout est en règle.",
   planNumbersOver:
     "Starter inclut 1 numéro de téléphone ; vous en avez {count}.",
@@ -1055,8 +1048,8 @@ export const settingsFr: Translated<typeof settingsEn> = {
   planDeactivate: "Retirez-en {count}",
   planFirstWord: "d'abord.",
   planDowngradeTiming:
-    "Le changement prend effet à la fin de votre période en cours. Vous gardez " +
-    "Pro jusque-là, et rien n'est remboursé en cours de période.",
+    "Vous gardez Pro jusqu'à la fin de cette période de facturation. Rien " +
+    "n'est remboursé.",
   planPrepaidPaid: "Payé d'avance",
   planPrepaidMonthsUsed: "Mois utilisés",
   planPrepaidOfTwelve: "{used} sur 12",
