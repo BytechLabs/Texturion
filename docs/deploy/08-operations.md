@@ -138,32 +138,27 @@ the only reclamation path.
 
 ## 4b. Email authentication posture (#252)
 
-**Verified 2026-08-02 by public DNS lookup** (`nslookup -type=TXT … 8.8.8.8`).
+**Verified 2026-08-02 by public DNS lookup, DMARC added and checked 2026-12-27** (`nslookup -type=TXT … 8.8.8.8`).
 Recorded as a checked fact with a date rather than an assumed one, and
-re-checkable by anyone — it needs no zone access, which matters because neither
-Cloudflare token in this project can read zone settings.
+re-checkable by anyone, because it needs no access to the zone.
 
 | Record | Host | Status |
 |---|---|---|
 | SPF (sending) | `send.loonext.com` | ✅ `v=spf1 include:amazonses.com ~all` — Resend sends through SES, and this subdomain is the envelope sender, so SPF is checked here rather than at the root |
 | SPF (root) | `loonext.com` | ✅ `v=spf1 include:_spf.mx.cloudflare.net ~all` — Cloudflare Email Routing, for inbound. Not a Resend path and correctly does not list SES |
 | DKIM | `resend._domainkey.loonext.com` | ✅ present, 1024-bit RSA. Aligns on `loonext.com`, which is what `RESEND_FROM` (`noreply@loonext.com`) sends as |
-| DMARC | `_dmarc.loonext.com` | ❌ **ABSENT** |
+| DMARC | `_dmarc.loonext.com` | ✅ `v=DMARC1; p=quarantine; rua=mailto:dmarc@loonext.com; fo=1` |
+| CAA | `loonext.com` | ✅ Google Trust Services, Let's Encrypt, SSL.com and Sectigo, plus the ones Cloudflare adds |
 
-**The gap is DMARC, and it is a founder action** — adding a TXT record needs
-zone access this project's tokens do not have. Start at monitor-only, which
-changes nothing about delivery and begins collecting reports:
+**DMARC is at `quarantine`.** Mail that says it is from `loonext.com` passes when
+its DKIM signature is for `loonext.com`, or when its envelope sender is on
+`loonext.com` or a subdomain. Anything else goes to spam. So before a new service
+sends as `@loonext.com`, publish its DKIM records and send one real email: the
+received headers must say `dmarc=pass`. Reports go to `dmarc@loonext.com`.
 
-```
-_dmarc.loonext.com  TXT  "v=DMARC1; p=none; rua=mailto:dmarc@loonext.com"
-```
-
-Why it matters even below Gmail/Yahoo's 5,000/day bulk threshold: without a
-policy, a receiver deciding what to do with mail that fails alignment has
-nothing from us to go on, and we get no aggregate reports — so the first sign
-of a deliverability problem would be a customer saying they never got the
-grace-period warning. SPF and DKIM both pass and align today, so `p=none`
-should show clean reports immediately; tighten to `quarantine` once it does.
+**CAA lists who may issue certificates for the domain.** Before you ask another
+company for one, such as Amazon, add a CAA record for it (`amazon.com`), or the
+request is refused.
 
 Re-check any time with:
 
@@ -185,7 +180,7 @@ different answers. Once a day rather than hourly, because adding a DNS record
 takes days at best and twenty-four identical messages before anybody can act on
 the first is how a mailbox stops being read.
 
-### The second founder action: a critical sending subdomain
+### A founder action: a critical sending subdomain
 
 Separate from DMARC, and also DNS. `RESEND_FROM_CRITICAL` is wired through the
 send path and already classified against the messages that need it — the
