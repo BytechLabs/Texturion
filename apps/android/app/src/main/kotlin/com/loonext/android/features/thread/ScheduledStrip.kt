@@ -301,11 +301,11 @@ internal fun scheduledWords(row: ScheduledMessage, locale: String): String {
         locale,
         "thread.scheduledGoesOut",
         mapOf("when" to sendAtOf(row, locale, inSentence = true)),
-    ).replace(CLOCK_SPACE, "$1\u00A0$2")
+    ).replace(CLOCK_SPACE, "\u00A0")
 }
 
 /** "8 AM" stays on one line. */
-private val CLOCK_SPACE = Regex("""(\d) (AM|PM|h)\b""")
+private val CLOCK_SPACE = Regex("""(?<=\d) (?=(AM|PM|h)\b)""")
 
 /** "2 photos", or null when the text is only words. */
 internal fun scheduledMediaLabel(row: ScheduledMessage): String? =
