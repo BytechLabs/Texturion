@@ -11877,17 +11877,6 @@ One vendor held the database, sign-in, files and live updates, with one ceiling 
 - **One setting switches everybody at once.** While `SUPABASE_URL` is Supabase's address, the server works as before and passes the new addresses on. When it is our own, everything is answered here. Nothing is written in two places, so no two copies can disagree.
 - Supabase's copy is deleted once the new places have proved themselves. Until then the vendor list says that it exists.
 
-## D275 - Resend goes, and Amazon sends every email (amends D266)
-
-- **Amazon sends every email, sign-in codes too.** Resend is out of the server, the settings and the documents, and nothing stands in for Amazon.
-- **An email Amazon is too busy to take is tried again twice, within two seconds.** Any other answer is a refusal, and a timeout may mean that the email went out, so neither is repeated on the spot.
-- **An email that is refused is kept and sent later**, for up to three days, with a longer wait after each try. That covers every notice nobody else would repeat, such as a number that is leaving or an export that is ready. Bills keep their own retry.
-- **Some are not kept.** An invite, a message to support or a sign-in code says at once that it didn't go, to the person who asked. An alert has its push, and somebody may unsubscribe from an advert before it leaves. Every failure is reported to PostHog.
-- **If Amazon pauses the account, no email leaves**, and somebody who needs a code waits until it is back. That is the price of one vendor and a hard limit. The day's ceiling on alerts is there so that it doesn't come to that.
-- **The sender is a setting in the repository**, `EMAIL_FROM`, because Amazon's key may send from that one address.
-- **The test system sends no email.** Its guard checks each one and answers for Amazon. A second key of the live sender there could have used up the limit that sign-in codes need.
-- Resend keeps the last emails it sent until its account is closed. Until then the vendor list says so.
-
 ## D297 - a reminder names the right day, and a yes lets the next one go (amends D158)
 
 - **A reminder that falls in the customer's night goes at the first allowed hour of the same day**, when that is still an hour before the visit. "The day before" then stays the day before. Only when it can't does it go the evening before, as D158 says.
@@ -11917,3 +11906,14 @@ Claude and ChatGPT, Zapier, a company's own bot, today's API keys and webhooks a
 - **What the other one had goes along.** Their address joins the other addresses. A second email address, another business name and other answers in the workspace's own fields join the notes, one to a line, where people read and correct them.
 - **A yes or no that differs is not copied**, because "Dog: No" under a customer who has one is worse than nothing.
 - Undo takes all of it away again.
+
+## D302 - Resend goes, and Amazon sends every email (amends D266)
+
+- **Amazon sends every email, sign-in codes too.** Resend is out of the server, the settings and the documents, and nothing stands in for Amazon.
+- **An email Amazon is too busy to take is tried again twice, within two seconds.** Any other answer is a refusal, and a timeout may mean that the email went out, so neither is repeated on the spot.
+- **An email that is refused is kept and sent later**, for up to three days, with a longer wait after each try. That covers every notice nobody else would repeat, such as a number that is leaving or an export that is ready. Bills keep their own retry.
+- **Some are not kept.** An invite, a message to support or a sign-in code says at once that it didn't go, to the person who asked. An alert has its push, and somebody may unsubscribe from an advert before it leaves. Every failure is reported to PostHog.
+- **If Amazon pauses the account, no email leaves**, and somebody who needs a code waits until it is back. That is the price of one vendor and a hard limit. The day's ceiling on alerts is there so that it doesn't come to that.
+- **The sender is a setting in the repository**, `EMAIL_FROM`, because Amazon's key may send from that one address.
+- **The test system sends no email.** Its guard checks each one and answers for Amazon. A second key of the live sender there could have used up the limit that sign-in codes need.
+- Resend keeps the last emails it sent until its account is closed. Until then the vendor list says so.

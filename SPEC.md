@@ -101,13 +101,13 @@ GitHub Actions (Linux CI): typecheck, lint, vitest, build, wrangler deploy on ma
   - `next/image` runs unoptimized (`images.unoptimized = true`) — Cloudflare Images is separately billed and the dashboard doesn't need it; keeps idle cost near zero.
 - **Supabase (Pro plan, $25/mo, single US region `us-east-1`):**
   - **Postgres** — all tenant data, deny-by-default RLS (§6), FTS + pg_trgm search.
-  - **Auth** — browser-direct via `@supabase/ssr`; **asymmetric ES256 signing keys enabled at project setup**; Worker verifies JWTs locally against `https://<project-id>.supabase.co/auth/v1/.well-known/jwks.json` (edge-cached 10 min). Sign-in emails, such as codes, go through Amazon like every other email (D274, D275).
+  - **Auth** — browser-direct via `@supabase/ssr`; **asymmetric ES256 signing keys enabled at project setup**; Worker verifies JWTs locally against `https://<project-id>.supabase.co/auth/v1/.well-known/jwks.json` (edge-cached 10 min). Sign-in emails, such as codes, go through Amazon like every other email (D274, D302).
   - **Storage** — private per-company-keyed bucket `mms-media` for MMS attachments; 5 MB per-bucket file limit; served via short-lived signed URLs minted by the API.
   - **Realtime** — **Broadcast-from-Database** (never `postgres_changes`), private topics authorized by RLS on `realtime.messages`. An event belonging to a number goes to `company:{id}:number:{n}`, admitted only to members whose effective access to that number is not `none`; company-wide events go to `company:{id}` — see §8, D85 and D88.
   - The Worker talks to Supabase with **supabase-js over HTTP using the `sb_secret_` key** (not the legacy service_role JWT); zero Postgres connections consumed. If raw SQL is ever required, Supavisor transaction mode on port 6543 — but the MVP uses PostgREST RPC (`security definer` SQL functions) for the multi-statement transactional paths (threading, send-gating).
 - **Telnyx** — number search/orders, per-company messaging profiles, SMS/MMS, 10DLC registration, webhooks.
 - **Stripe** — subscription-mode Checkout, Billing Meters, hosted portal (payment methods/invoices/cancellation only), Stripe Tax, Smart Retries.
-- **Amazon SES** — all email (D266, D275, docs/deploy/12-amazon-email.md).
+- **Amazon SES** — all email (D266, D302, docs/deploy/12-amazon-email.md).
 - **PostHog** (`posthog-node` in the API Worker and the call Durable Object, `posthog-js` and `posthog-node` in the web app, `posthog-android` and `posthog-ios` in the apps) for exceptions, health events and product events — with the PII policy in §10. What is sent, and what PostHog does with it, is `docs/MONITORING.md` (D146).
 - **No-server rule:** all time-based work (grace-period release, webhook sweeping, usage re-reporting, registration polling) runs on **Workers Cron Triggers** in `apps/api` (§11). **Cloudflare Queues is explicitly not used in MVP** (D11): the `waitUntil` + `webhook_events` ledger + sweeper cron pattern is sufficient at MVP scale.
 

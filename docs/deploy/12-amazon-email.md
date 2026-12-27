@@ -2,7 +2,7 @@
 
 **Status: CURRENT DIRECTION (D266).** The click path for sending email through Amazon.
 
-D266, D275. Every email goes through Amazon SES, sign-in codes too. The server doesn't
+D266, D302. Every email goes through Amazon SES, sign-in codes too. The server doesn't
 start without steps 1 to 6.
 
 An email that Amazon is too busy to take is tried again twice, within two seconds. Any

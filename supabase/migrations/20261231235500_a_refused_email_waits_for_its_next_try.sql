@@ -1,4 +1,4 @@
--- D275: Amazon is the only one that sends email. An email it refuses, which
+-- D302: Amazon is the only one that sends email. An email it refuses, which
 -- nobody else would try again, waits here and is sent later.
 
 create table public.waiting_emails (

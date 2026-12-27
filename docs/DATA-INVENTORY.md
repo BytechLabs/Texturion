@@ -209,7 +209,7 @@ feature cannot ship undisclosed.
 | **Firebase Cloud Messaging** | Push tokens and notification payloads (sender name, message snippet) | Push to Android and iOS |
 | **PostHog** | Cookieless event counts from the web app, and scrubbed error reports (stack traces, request ids) from the web app, the API Worker and both mobile apps. No message content, names, or numbers | Product analytics and error tracking (D146) |
 | **Supabase / AWS us-east-1** | A copy of everything stored from before the move, until it is deleted | Not in use. Database, sign-in and file storage before the move (#1501) |
-| **Resend** | Recent emails from before the move, until the account is closed | Not in use. Email before the move (D275) |
+| **Resend** | Recent emails from before the move, until the account is closed | Not in use. Email before the move (D302) |
 
 ---
 

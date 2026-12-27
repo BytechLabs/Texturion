@@ -184,7 +184,7 @@ Turnstile has **two halves** (`SPEC.md:1052`):
 ## 8. Sign-in emails
 
 The server sends them itself, through Amazon, like every other email (D274,
-D275). See [12](./12-amazon-email.md). The hosted project needs no SMTP server.
+D302). See [12](./12-amazon-email.md). The hosted project needs no SMTP server.
 
 ### 8b. Publish the branded auth emails
 

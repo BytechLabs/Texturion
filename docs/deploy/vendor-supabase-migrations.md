@@ -66,7 +66,7 @@ https://<project-ref>.supabase.co/auth/v1/.well-known/jwks.json
 ## Step 3 — Sign-in emails
 
 Nothing to set up here. The server sends them through Amazon, like every other
-email (D275, [12](./12-amazon-email.md)).
+email (D302, [12](./12-amazon-email.md)).
 
 ## Step 4 — Turnstile (signup CAPTCHA)
 
