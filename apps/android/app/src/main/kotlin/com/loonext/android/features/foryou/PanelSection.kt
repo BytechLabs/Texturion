@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.loonext.android.features.calls.missedInk
 import com.loonext.android.features.tasks.warningInk
+import com.loonext.android.ui.common.isLargeText
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.PaperCard
 import com.loonext.android.ui.common.RowDivider
@@ -146,13 +147,20 @@ internal fun PanelSection(
 /** Among the lines it keeps the room their arrow takes, so the figures stay under each other. */
 @Composable
 private fun PlainLine(label: String, figure: String?, isLine: Boolean) {
+    val figureUnderneath = isLargeText()
+    val said: @Composable () -> Unit = {
+        if (figure != null) Text(figure, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
     Row(
         Modifier.fillMaxWidth().heightIn(min = 50.dp).padding(horizontal = 16.dp, vertical = 8.dp).semantics(mergeDescendants = true) { heading() },
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-        if (figure != null) Text(figure, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+            if (figureUnderneath) said()
+        }
+        if (!figureUnderneath) said()
         if (isLine) Spacer(Modifier.size(IconSize.Default))
     }
 }
@@ -160,6 +168,22 @@ private fun PlainLine(label: String, figure: String?, isLine: Boolean) {
 @Composable
 private fun LineHeading(label: String, figure: TimedText?, alert: String?, failure: String?, isOpen: Boolean, onPress: () -> Unit) {
     val toggle = { onPress(); true }
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    val figureUnderneath = isLargeText()
+    val said: @Composable () -> Unit = {
+        if (figure != null) {
+            Text(
+                figure.visible,
+                style = MaterialTheme.typography.bodyMedium,
+                color = quiet,
+                maxLines = if (figureUnderneath) 2 else 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = if (figureUnderneath) TextAlign.Start else TextAlign.End,
+                // A long source or two currencies leaves the name its half.
+                modifier = (if (figureUnderneath) Modifier else Modifier.widthIn(max = 150.dp)).spokenAs(figure),
+            )
+        }
+    }
     Row(
         Modifier
             .fillMaxWidth()
@@ -173,26 +197,15 @@ private fun LineHeading(label: String, figure: TimedText?, alert: String?, failu
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val quiet = MaterialTheme.colorScheme.onSurfaceVariant
         Column(Modifier.weight(1f)) {
             Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
             (failure ?: alert)?.let {
                 val ink = if (failure != null) missedInk() else warningInk()
                 Text(it, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = ink)
             }
+            if (figureUnderneath) said()
         }
-        if (figure != null) {
-            Text(
-                figure.visible,
-                style = MaterialTheme.typography.bodyMedium,
-                color = quiet,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.End,
-                // A long source or two currencies leaves the name its half.
-                modifier = Modifier.widthIn(max = 150.dp).spokenAs(figure),
-            )
-        }
+        if (!figureUnderneath) said()
         Icon(
             if (isOpen) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
             contentDescription = null,

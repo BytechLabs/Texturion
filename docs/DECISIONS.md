@@ -12410,6 +12410,7 @@ The proof of D308 now also guards what would do the most harm in somebody else's
 - **The prompt has a way on for somebody without their authenticator**, on all three apps: a recovery code, which turns two-factor off and says so first. The code from the email follows.
 - **It names the address the code went to.** "The address on your account" sent people to the wrong inbox.
 - An app from before this can still ask for the code its own form wants.
+
 ## D334 - one company can be brought back from a copy of the database
 
 Somebody whose account was taken over, or closed by mistake, gets their workspace back as it was. This is everything but the support portal, so nobody can start a restore yet.
