@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -22,11 +23,9 @@ import androidx.test.core.app.ApplicationProvider
 import com.loonext.android.AppGraph
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
-import com.loonext.android.core.model.CompanyView
 import com.loonext.android.core.model.Me
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.model.MessageLocale
-import com.loonext.android.core.model.SubscriptionStatus
 import com.loonext.android.ui.theme.LoonextTheme
 import org.junit.Rule
 import org.junit.Test
@@ -52,41 +51,24 @@ class TeamInviteLayoutTest {
             role = MemberRole.OWNER,
             showMessage = {},
         )
-        val company = CompanyView(
-            id = scope.companyId,
-            name = "Plumbing",
-            country = "CA",
-            us_texting_enabled = false,
-            requested_area_code = "416",
-            timezone = "America/Toronto",
-            plan = "pro",
-            subscription_status = SubscriptionStatus.ACTIVE,
-            created_at = "2026-01-01T00:00:00Z",
-            updated_at = "2026-01-01T00:00:00Z",
-        )
         compose.setContent {
             val density = Density(LocalDensity.current.density, fontScale = 1.3f)
             CompositionLocalProvider(LocalAppLocale provides locale, LocalDensity provides density) {
                 LoonextTheme {
                     Column(Modifier.width(320.dp).verticalScroll(rememberScrollState())) {
-                        InvitesCard(scope, company, emptyList(), emptyList(), onChanged = {}, onOpenPlans = {})
+                        InviteForm(scope, "Plumbing", newcomerNumbers = emptyList(), onDone = {})
                     }
                 }
             }
         }
 
-        compose.onNodeWithText(AppStrings.translate(locale, "settingsMore.email"))
-            .performTextInput("bookkeeper")
-        compose.onNodeWithText(AppStrings.translate(locale, "settingsMore.roleMember"))
-            .performScrollTo().performClick()
-        compose.onNodeWithText(AppStrings.translate(locale, "settingsMore.roleBookkeeper"))
-            .performClick()
-        compose.onNodeWithText(AppStrings.translate(locale, "settingsMore.inviteAddNote"))
-            .performScrollTo().assertIsDisplayed()
-        val invite = compose.onNodeWithText(AppStrings.translate(locale, "settingsMore.invite"))
-            .performScrollTo().assertIsDisplayed()
-        invite.performTouchInput { click() }
-        compose.onNodeWithText(AppStrings.translate(locale, "settingsMore.enterTeammateEmail"))
-            .performScrollTo().assertIsDisplayed()
+        fun shown(key: String) = compose.onNodeWithText(AppStrings.translate(locale, key)).performScrollTo()
+        shown("settingsMore.roleMember").performClick()
+        compose.onNodeWithText(AppStrings.translate(locale, "settingsMore.roleBookkeeper")).performClick()
+        shown("settingsMore.inviteByEmail").performClick()
+        compose.onNode(hasSetTextAction()).performScrollTo().performTextInput("bookkeeper")
+        shown("settingsMore.inviteAddNote").assertIsDisplayed()
+        shown("settingsMore.sendInvite").assertIsDisplayed().performTouchInput { click() }
+        shown("settingsMore.enterTeammateEmail").assertIsDisplayed()
     }
 }
