@@ -9,9 +9,7 @@ import SwiftUI
 ///
 /// Applying: Meaningful Highlights & Context — the arc is the headline, not the
 /// mean. Loss Aversion — the jobs that needed a call back are named and tappable
-/// rather than folded into a satisfaction percentage. Chunking — four things in
-/// the primary view, with the distribution and the per-person breakdown behind
-/// disclosure.
+/// rather than folded into a satisfaction percentage.
 ///
 /// PARITY. Word-for-word identical copy to web's `satisfaction-card.tsx` and
 /// Android's `SatisfactionCard.kt`; `SatisfactionCopyTests` asserts the
@@ -66,7 +64,6 @@ struct SatisfactionCard: View {
     let onWindow: (Int) -> Void
     let onOpenTask: @MainActor (String) -> Void
 
-    @State private var open = false
     /// #228, and the same arrangement as the card above: every sentence comes
     /// from the catalogue, and `satisfaction-parity.test.ts` reads the Swift card
     /// AND `Core/I18n/InboxStrings.swift` for iOS, so the wording is still held
@@ -131,6 +128,7 @@ struct SatisfactionCard: View {
                         .padding(.vertical, 8)
                         .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
                 }
             }
         }
@@ -184,18 +182,11 @@ struct SatisfactionCard: View {
 
             if let arc = satisfactionArcSentence(report, appLocale) {
                 let direction = SatisfactionFormat.arcDirection(report.improved_by)
-                HStack(spacing: 5) {
-                    Image(
-                        systemName: direction == "better"
-                            ? "arrow.up.right" : "arrow.down.right"
-                    )
-                    .font(.scaled(11, weight: .bold))
-                    Text(arc)
-                        .font(.golos(13, weight: .medium))
-                }
-                // Olive for the good direction, coral for the wrong one. A
-                // workspace whose customers are less happy is TOLD.
-                .foregroundStyle(direction == "better" ? BrandColor.olive : BrandColor.coral)
+                Text(arc)
+                    .font(.golos(13, weight: .medium))
+                    // Olive for the good direction, coral for the wrong one. A
+                    // workspace whose customers are less happy is TOLD.
+                    .foregroundStyle(direction == "better" ? BrandColor.olive : BrandColor.coral)
             } else if report.baseline != nil { // With nothing to compare it to, the figure stands alone.
                 Text(AppStrings.translate(appLocale, "inbox.satisfactionSame", ["days": String(days)]))
                     .font(.golos(13))
@@ -213,102 +204,42 @@ struct SatisfactionCard: View {
                 .padding(.vertical, 10)
         }
 
-        Divider().overlay(BrandColor.muted250)
-        Button {
-            open.toggle()
-        } label: {
-            // #540: a chevron, so the one control on this card that expands
-            // does not look like the copy above it — and the label comes
-            // from the catalogue, because this read "Details" in English to
-            // a French crew while Android and web both translated it.
-            HStack(spacing: 0) {
-                // Two literal calls rather than a ternary INSIDE translate:
-                // check-ios-catalogue-keys reads the literal argument, so a
-                // key chosen at runtime is invisible to it — the guard would
-                // never notice these going missing.
-                Text(open
-                    ? AppStrings.translate(appLocale, "inbox.satisfactionHideDetails")
-                    : AppStrings.translate(appLocale, "inbox.satisfactionDetails"))
-                    .font(.golos(11.5, weight: .medium))
-                    .foregroundStyle(BrandColor.muted600)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "chevron.down")
-                    .font(.scaled(IconSize.small, weight: .semibold))
-                    .foregroundStyle(BrandColor.muted600)
-                    // Points down when closed and up when open, so the glyph
-                    // says which way the control goes.
-                    .rotationEffect(.degrees(open ? 180 : 0))
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
-        }
-        .buttonStyle(.plain)
+        rows(for: report)
+    }
 
-        if open {
+    @ViewBuilder
+    private func rows(for report: SatisfactionReport) -> some View {
+        let scores = [5, 4, 3, 2, 1].filter { (report.distribution[String($0)] ?? 0) > 0 }
+        // One score alone is the figure above.
+        let stars = scores.count > 1 ? scores : []
+        // Nil while scores per person are off.
+        let members = report.by_member ?? []
+        if !stars.isEmpty || !members.isEmpty {
             Divider().overlay(BrandColor.muted250)
             VStack(alignment: .leading, spacing: 0) {
-                ForEach([5, 4, 3, 2, 1], id: \.self) { score in
+                ForEach(stars, id: \.self) { score in
                     satisfactionDetailRow(
                         score == 1
-                            ? AppStrings.translate(
-                                appLocale, "inbox.satisfactionStarsOne"
-                            )
-                            : AppStrings.translate(
-                                appLocale,
-                                "inbox.satisfactionStarsMany",
-                                ["count": String(score)]
-                            ),
+                            ? AppStrings.translate(appLocale, "inbox.satisfactionStarsOne")
+                            : AppStrings.translate(appLocale, "inbox.satisfactionStarsMany", ["count": String(score)]),
                         "\(report.distribution[String(score)] ?? 0)"
                     )
                 }
-                satisfactionDetailRow(
-                    AppStrings.translate(appLocale, "inbox.satisfactionAsked"),
-                    AppStrings.translate(
-                        appLocale,
-                        "inbox.satisfactionAskedValue",
-                        ["count": String(report.asked), "days": String(days)]
+                ForEach(members) { member in
+                    satisfactionDetailRow(
+                        member.name ?? AppStrings.translate(appLocale, "inbox.satisfactionMemberFallback"),
+                        member.average == nil
+                            ? AppStrings.translate(appLocale, "inbox.satisfactionMemberTooFew")
+                            : SatisfactionFormat.format(member.average)
                     )
-                )
-
-                if let members = report.by_member {
-                    ForEach(members) { member in
-                        satisfactionDetailRow(
-                            AppStrings.translate(
-                                appLocale,
-                                "inbox.satisfactionByMember",
-                                [
-                                    "name": member.name ?? AppStrings.translate(
-                                        appLocale, "inbox.satisfactionMemberFallback"
-                                    ),
-                                    "count": String(member.answered),
-                                ]
-                            ),
-                            member.average == nil
-                                ? AppStrings.translate(
-                                    appLocale, "inbox.satisfactionMemberTooFew"
-                                )
-                                : SatisfactionFormat.format(member.average)
-                        )
-                    }
-                } else {
-                    Text(AppStrings.translate(appLocale, "inbox.satisfactionByMemberOff"))
-                    .font(.golos(13))
-                    .foregroundStyle(BrandColor.muted600)
-                    .padding(.top, 6)
-                    .padding(.bottom, 4)
                 }
-
                 if report.truncated {
-                    Text(
-                        AppStrings.translate(
-                            appLocale,
-                            "inbox.satisfactionTruncated",
-                            ["count": String(report.row_limit)]
-                        )
-                    )
-                        .font(.golos(10.5))
-                        .foregroundStyle(BrandColor.muted500)
-                        .padding(.top, 4)
+                    Text(AppStrings.translate(
+                        appLocale, "inbox.satisfactionTruncated", ["count": String(report.row_limit)]
+                    ))
+                    .font(.golos(10.5))
+                    .foregroundStyle(BrandColor.muted500)
+                    .padding(.top, 4)
                 }
             }
             .padding(.horizontal, 14)

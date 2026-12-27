@@ -89,14 +89,11 @@ const IOS_CATALOGUE = join(
 /** Sentences that live on the CARD in all three clients. */
 const CARD_FRAGMENTS: readonly string[] = [
   "out of 5, from ",
-  "the prior {days} days",
+  "the {days} days before",
   "Up from ",
   "Down from ",
-  "About the same as the prior {days} days",
+  "About the same as the {days} days before",
   "Open task",
-  "Details",
-  "Hide details",
-  "Asked",
 ];
 
 /**
@@ -110,12 +107,8 @@ const CARD_FRAGMENTS: readonly string[] = [
 const GAP_FRAGMENTS: readonly string[] = [
   "Too few answers to average yet",
   "Nobody has answered yet",
-  "worth reading rather than counting",
-  "No finished tasks have been asked about in this window",
+  "Nobody was asked in this time",
   "a few hours after a task is marked done",
-  "Per-person scores are off",
-  "coaching signal rather than a ",
-  "Turn it on in Settings",
 ];
 
 const CLIENTS = ["web", "android", "ios"] as const;

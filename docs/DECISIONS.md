@@ -12024,3 +12024,13 @@ When a connected calendar and Loonext disagreed, For you listed every field of b
 - "Not sure yet" is gone: leaving it does the same, and the task stays on the list.
 - Different names or notes are mentioned only when they differ. Times read as they do on tasks.
 - It is on For you alone. Settings keeps the connection itself.
+
+## D284 - Response time and Satisfaction show figures, not explanations
+
+Both panels on For you had a second fold called "Details" inside the first, and sentences about why something was missing: a baseline being gathered, a fortnight not yet over, scores per person being off and why.
+
+- **Opened, a panel shows everything it has: the figure, how it changed, and plain rows.** No fold inside a fold.
+- **What isn't known isn't mentioned.** With nothing to compare to, the figure stands alone. Without scores per person there are no rows for people. The old sentence sent owners to a switch in Settings that no app has.
+- Rows that say what the figure above already does are left out: half of the split by opening hours, one star score alone, the count of unanswered customers again beside each number. The slowest tenth and the number of people asked are gone.
+- Missed callers are in the list at the top of the page, so the panel no longer counts them. The owner's monthly email still does.
+- No arrow beside the change. A falling arrow reads as bad news, and here falling is good. The words say which way it went.

@@ -276,10 +276,6 @@ enum InboxStrings {
             "inbox.forYouTeammateVisit": "{name} is booked {when}",
 
             // --- Response time and satisfaction detail toggles ---------------------------------
-            "inbox.responseDetails": "Details",
-            "inbox.responseHideDetails": "Hide details",
-            "inbox.satisfactionDetails": "Details",
-            "inbox.satisfactionHideDetails": "Hide details",
             "inbox.forYouNotificationsAria": "Notifications",
             // --- Arranging the For you page (#736) ---------------------------------------
             "inbox.forYouEditLayout": "Arrange this page",
@@ -337,32 +333,19 @@ enum InboxStrings {
             "inbox.responseTimeTitle": "Response time",
             "inbox.analyticsWindowDays": "{days}d",
             "inbox.responseLoading": "Working out your response time…",
-            "inbox.responseNoLeads":
-                "No new customers texted you in the last {days} days, so there "
-                + "is nothing to measure yet.",
+            "inbox.responseNoLeads": "No new customers texted you in the last {days} days.",
             "inbox.responseToAnswer": "to answer a new customer",
             "inbox.responseArcDown": "Down from {previous} when you started",
             "inbox.responseArcUp": "Up from {previous} when you started",
-            "inbox.responseBaselineCollecting": "Gathering a baseline. {answered} of {required} leads answered.",
-            "inbox.responseMissedCallers": "Missed callers: {total}. Reached: {reached}. Waiting for a reply: {unreached}.",
-            "inbox.responseNoArcTooNew":
-                "Your starting point lands once you have been here a fortnight",
-            "inbox.responseNoArcNoLeads":
-                "No answered leads in your first two weeks, so there is nothing to compare",
             "inbox.responseNoArcSame": "About the same as when you started",
-            "inbox.responseUnansweredOne": "1 lead nobody answered",
-            "inbox.responseUnansweredMany": "{count} leads nobody answered",
-            "inbox.responseSlowest": "Slowest 10% of answers",
-            "inbox.responseDuringHours": "During hours ({count})",
-            "inbox.responseAfterHours": "After hours ({count})",
-            "inbox.responseByNumber": "{number}, {count} unanswered",
-            "inbox.responseByMember": "{name}, {count} answered",
+            "inbox.responseUnansweredOne": "1 new customer nobody answered",
+            "inbox.responseUnansweredMany": "{count} new customers nobody answered",
+            "inbox.responseDuringHours": "While open",
+            "inbox.responseAfterHours": "While closed",
             "inbox.responseMemberFallback": "Member",
             "inbox.responseUnansweredHint":
                 "Opens the inbox filtered to conversations nobody has answered",
-            "inbox.responseSplitTruncated":
-                "The hours split covers your most recent {limit} leads; the "
-                + "numbers above it cover all {total}.",
+            "inbox.responseSplitTruncated": "Hours are from your latest {limit} new customers.",
 
             // --- Satisfaction (#313 SatisfactionCard.swift) ------------------------------------------
             //
@@ -374,31 +357,22 @@ enum InboxStrings {
             "inbox.satisfactionTitle": "Satisfaction",
             "inbox.satisfactionLoading": "Reading your ratings…",
             "inbox.satisfactionGapNoneAsked":
-                "No finished tasks have been asked about in this window. The question "
-                + "goes out a few hours after a task is marked done.",
-            "inbox.satisfactionGapNoneAnswered":
-                "Nobody has answered yet. Most people do not, which is why one answer "
-                + "is worth reading rather than counting.",
+                "Nobody was asked in this time. "
+                + "Customers are asked a few hours after a task is marked done.",
+            "inbox.satisfactionGapNoneAnswered": "Nobody has answered yet.",
             "inbox.satisfactionGapTooFew":
                 "Too few answers to average yet, {answered} of {minimum}",
             "inbox.satisfactionRingAria": "{score} out of 5, from {count} answers",
             "inbox.satisfactionOutOfFive": "out of 5, from {count} answers",
-            "inbox.satisfactionArcUp": "Up from {previous} in the prior {days} days",
-            "inbox.satisfactionArcDown": "Down from {previous} in the prior {days} days",
-            "inbox.satisfactionSame": "About the same as the prior {days} days",
+            "inbox.satisfactionArcUp": "Up from {previous} in the {days} days before",
+            "inbox.satisfactionArcDown": "Down from {previous} in the {days} days before",
+            "inbox.satisfactionSame": "About the same as the {days} days before",
             "inbox.satisfactionStarsOne": "1 star",
             "inbox.satisfactionStarsMany": "{count} stars",
-            "inbox.satisfactionAsked": "Asked",
-            "inbox.satisfactionAskedValue": "{count} in {days} days",
-            "inbox.satisfactionByMemberOff":
-                "Per-person scores are off. In a small crew a bad week is "
-                + "noise, so this stays a coaching signal rather than a "
-                + "scoreboard. Turn it on in Settings.",
             "inbox.satisfactionMemberFallback": "Member",
             "inbox.satisfactionPoorOne": "1 task needed a call back",
             "inbox.satisfactionPoorMany": "{count} tasks needed a call back",
             "inbox.satisfactionOpenJob": "Open task",
-            "inbox.satisfactionByMember": "{name}, {count} answered",
             "inbox.satisfactionMemberTooFew": "Too few answers to average yet",
             "inbox.satisfactionPoorHint":
                 "Opens the inbox to follow up with unhappy customers",
@@ -679,10 +653,6 @@ enum InboxStrings {
             "inbox.forYouTeammateVisit": "{name} y va {when}",
 
             // --- Response time and satisfaction detail toggles ---------------------------------
-            "inbox.responseDetails": "Détails",
-            "inbox.responseHideDetails": "Masquer les détails",
-            "inbox.satisfactionDetails": "Détails",
-            "inbox.satisfactionHideDetails": "Masquer les détails",
             "inbox.forYouNotificationsAria": "Notifications",
             "inbox.forYouEditLayout": "Organiser cette page",
             "inbox.forYouHowItShows": "Affichage de {panel}",
@@ -731,46 +701,28 @@ enum InboxStrings {
             "inbox.responseTimeTitle": "Temps de réponse",
             "inbox.analyticsWindowDays": "{days}j",
             "inbox.responseLoading": "Calcul de votre temps de réponse…",
-            "inbox.responseNoLeads":
-                "Aucun nouveau client ne vous a texté dans les {days} derniers "
-                + "jours, alors il n'y a encore rien à mesurer.",
+            "inbox.responseNoLeads": "Aucun nouveau client ne vous a texté dans les {days} derniers jours.",
             "inbox.responseToAnswer": "pour répondre à un nouveau client",
             "inbox.responseArcDown": "En baisse depuis {previous} à vos débuts",
             "inbox.responseArcUp": "En hausse depuis {previous} à vos débuts",
-            "inbox.responseBaselineCollecting": "Collecte des données de référence. {answered} demandes sur {required} ont reçu une réponse.",
-            "inbox.responseMissedCallers": "Appels manqués de {total} personnes, {reached} jointes, {unreached} sans réponse",
-            "inbox.responseNoArcTooNew":
-                "Votre point de départ sera établi après deux semaines ici",
-            "inbox.responseNoArcNoLeads":
-                "Aucun client n'a reçu de réponse durant vos deux premières "
-                + "semaines, alors il n'y a rien à comparer",
             "inbox.responseNoArcSame": "À peu près comme à vos débuts",
-            "inbox.responseUnansweredOne": "1 client potentiel sans réponse",
-            "inbox.responseUnansweredMany": "{count} clients potentiels sans réponse",
-            "inbox.responseSlowest": "Les 10 % de réponses les plus lentes",
-            "inbox.responseDuringHours": "Pendant les heures ({count})",
-            "inbox.responseAfterHours": "Hors des heures ({count})",
-            "inbox.responseByNumber": "{number}, {count} sans réponse",
-            "inbox.responseByMember": "{name}, {count} avec réponse",
+            "inbox.responseUnansweredOne": "1 nouveau client sans réponse",
+            "inbox.responseUnansweredMany": "{count} nouveaux clients sans réponse",
+            "inbox.responseDuringHours": "Pendant l'ouverture",
+            "inbox.responseAfterHours": "En dehors de l'ouverture",
             "inbox.responseMemberFallback": "Membre",
             "inbox.responseUnansweredHint":
                 "Ouvre la boîte de réception filtrée sur les conversations sans "
                 + "réponse",
-            "inbox.responseSplitTruncated":
-                "La répartition par heures couvre vos {limit} clients potentiels "
-                + "les plus récents ; les chiffres au-dessus couvrent l'ensemble "
-                + "des {total}.",
+            "inbox.responseSplitTruncated": "Les heures portent sur vos {limit} derniers nouveaux clients.",
 
             // --- Satisfaction (#313 SatisfactionCard.swift) ------------------------------------------
             "inbox.satisfactionTitle": "Satisfaction",
             "inbox.satisfactionLoading": "Lecture de vos évaluations…",
             "inbox.satisfactionGapNoneAsked":
-                "Aucune tâche terminée n'a fait l'objet d'une question durant cette "
-                + "période. La question part quelques heures après qu'une tâche est marquée comme faite.",
-            "inbox.satisfactionGapNoneAnswered":
-                "Personne n'a répondu encore. La plupart des gens ne répondent pas, "
-                + "c'est pourquoi une seule réponse vaut la peine d'être lue plutôt "
-                + "que comptée.",
+                "Personne n'a été interrogé durant cette période. Les clients le sont "
+                + "quelques heures après qu'une tâche est terminée.",
+            "inbox.satisfactionGapNoneAnswered": "Personne n'a encore répondu.",
             "inbox.satisfactionGapTooFew":
                 "Trop peu de réponses pour faire une moyenne, {answered} sur {minimum}",
             "inbox.satisfactionRingAria": "{score} sur 5, à partir de {count} réponses",
@@ -780,18 +732,10 @@ enum InboxStrings {
             "inbox.satisfactionSame": "À peu près comme les {days} jours précédents",
             "inbox.satisfactionStarsOne": "1 étoile",
             "inbox.satisfactionStarsMany": "{count} étoiles",
-            "inbox.satisfactionAsked": "Demandées",
-            "inbox.satisfactionAskedValue": "{count} en {days} jours",
-            "inbox.satisfactionByMemberOff":
-                "Les scores par personne sont désactivés. Dans une petite équipe, une "
-                + "mauvaise semaine n'est que du bruit ; cela reste donc un signal "
-                + "d'accompagnement plutôt qu'un tableau de classement. Activez-les "
-                + "dans les paramètres.",
             "inbox.satisfactionMemberFallback": "Membre",
             "inbox.satisfactionPoorOne": "1 tâche a nécessité un rappel",
             "inbox.satisfactionPoorMany": "{count} tâches ont nécessité un rappel",
             "inbox.satisfactionOpenJob": "Ouvrir la tâche",
-            "inbox.satisfactionByMember": "{name}, {count} avec réponse",
             "inbox.satisfactionMemberTooFew":
                 "Trop peu de réponses pour faire une moyenne",
             "inbox.satisfactionPoorHint":

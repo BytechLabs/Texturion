@@ -1,32 +1,17 @@
 package com.loonext.android.features.foryou
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material.icons.outlined.TrendingDown
-import androidx.compose.material.icons.outlined.TrendingUp
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.format.SatisfactionFormat
@@ -34,9 +19,7 @@ import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.SatisfactionReport
-import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.ProportionRing
-import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.plainText
 import com.loonext.android.ui.theme.accentMark
 
@@ -152,10 +135,7 @@ private fun PoorJobs(report: SatisfactionReport, onOpenTask: (String) -> Unit, m
     Column(modifier) {
         Text(SatisfactionFormat.poorRatingLine(report.poor, locale), style = MaterialTheme.typography.bodySmall)
         report.poor_jobs.forEach { job ->
-            SecondaryButton(onClick = { onOpenTask(job.task_id) }, compact = true) {
-                Text(job.title?.takeIf { it.isNotBlank() } ?: t("inbox.satisfactionOpenJob"))
-                Text("${job.score}/5", modifier = Modifier.padding(start = 8.dp))
-            }
+            OpenRow(job.title?.ifBlank { null } ?: t("inbox.satisfactionOpenJob"), "${job.score}/5") { onOpenTask(job.task_id) }
         }
     }
 }
@@ -166,7 +146,6 @@ private fun SatisfactionBody(
     days: Int,
     onOpenTask: (String) -> Unit,
 ) {
-    var open by remember { mutableStateOf(false) }
     val locale = LocalAppLocale.current
 
     Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 13.dp, bottom = 10.dp)) {
@@ -220,40 +199,18 @@ private fun SatisfactionBody(
                 modifier = Modifier.padding(top = 3.dp),
             )
         } else if (arc != null) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
+            Text(
+                arc,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontWeight = FontWeight.Medium,
+                ),
+                color = if (direction == "better") {
+                    MaterialTheme.colorScheme.secondary
+                } else {
+                    MaterialTheme.colorScheme.error
+                },
                 modifier = Modifier.padding(top = 3.dp),
-            ) {
-                Icon(
-                    if (direction == "better") {
-                        Icons.Outlined.TrendingUp
-                    } else {
-                        Icons.Outlined.TrendingDown
-                    },
-                    contentDescription = null,
-                    modifier = Modifier.size(IconSize.Small),
-                    // Olive for the good direction, the theme's error tint for
-                    // the wrong one. A workspace whose customers are less happy
-                    // is TOLD.
-                    tint = if (direction == "better") {
-                        MaterialTheme.colorScheme.secondary
-                    } else {
-                        MaterialTheme.colorScheme.error
-                    },
-                )
-                Text(
-                    arc,
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        fontWeight = FontWeight.Medium,
-                    ),
-                    color = if (direction == "better") {
-                        MaterialTheme.colorScheme.secondary
-                    } else {
-                        MaterialTheme.colorScheme.error
-                    },
-                    modifier = Modifier.padding(start = 5.dp),
-                )
-            }
+            )
         }
     }
 
@@ -262,102 +219,38 @@ private fun SatisfactionBody(
         PoorJobs(report, onOpenTask, Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
     }
 
+    SatisfactionRows(report)
+}
+
+@Composable
+private fun SatisfactionRows(report: SatisfactionReport) {
+    // One score alone is the figure above.
+    val stars = (5 downTo 1).filter { (report.distribution[it.toString()] ?: 0) > 0 }.takeIf { it.size > 1 }.orEmpty()
+    // Null while scores per person are off.
+    val members = report.by_member.orEmpty()
+    if (stars.isEmpty() && members.isEmpty()) return
+
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-    // #540: a disclosure control that LOOKS like one.
-    //
-    // This was a Text with `.clickable` on it: no chevron, no rotation, and
-    // the same muted label style as the sentence above it — so the one
-    // control on the card that expands looked exactly like the copy that
-    // does not. The row directly above carries an arrow; this carried
-    // nothing, which is the inconsistency #540 means by "amateur".
-    //
-    // It also announced nothing. A clickable Text has no role and no
-    // expanded state, so TalkBack read the word and stopped; the web twin
-    // has been a real <button aria-expanded> all along.
-    //
-    // *Applying: the Safety principle — a control that expands uses the
-    // affordance everybody already knows.*
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .minimumInteractiveComponentSize()
-            .clickable { open = !open }
-            .semantics { role = Role.Button }
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            if (open) t("inbox.satisfactionHideDetails") else t("inbox.satisfactionDetails"),
-            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
-        )
-        Icon(
-            Icons.Outlined.ExpandMore,
-            contentDescription = null,
-            modifier = Modifier
-                .size(IconSize.Default)
-                // Points down when closed and up when open, so the glyph
-                // says which way the control goes rather than only that it
-                // is one.
-                .rotate(if (open) 180f else 0f),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-    if (open) {
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
-            for (score in listOf(5, 4, 3, 2, 1)) {
-                SatisfactionDetailRow(
-                    if (score == 1) {
-                        t("inbox.satisfactionStarsOne")
-                    } else {
-                        t("inbox.satisfactionStarsMany", "count" to score.toString())
-                    },
-                    "${report.distribution[score.toString()] ?: 0}",
-                )
-            }
+    Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
+        stars.forEach { score ->
             SatisfactionDetailRow(
-                t("inbox.satisfactionAsked"),
-                t(
-                    "inbox.satisfactionAskedValue",
-                    "count" to report.asked.toString(),
-                    "days" to days.toString(),
-                ),
+                if (score == 1) t("inbox.satisfactionStarsOne") else t("inbox.satisfactionStarsMany", "count" to score.toString()),
+                report.distribution[score.toString()].toString(),
             )
-
-            if (report.by_member == null) {
-                Text(
-                    t("inbox.satisfactionByMemberOff"),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 6.dp, bottom = 4.dp),
-                )
-            } else {
-                for (member in report.by_member) {
-                    SatisfactionDetailRow(
-                        t(
-                            "inbox.satisfactionByMember",
-                            "name" to (member.name ?: t("inbox.satisfactionMemberFallback")),
-                            "count" to member.answered.toString(),
-                        ),
-                        if (member.average == null) {
-                            t("inbox.satisfactionMemberTooFew")
-                        } else {
-                            SatisfactionFormat.format(member.average)
-                        },
-                    )
-                }
-            }
-
-            if (report.truncated) {
-                Text(
-                    t("inbox.satisfactionTruncated", "count" to report.row_limit.toString()),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp, bottom = 2.dp),
-                )
-            }
+        }
+        members.forEach { member ->
+            SatisfactionDetailRow(
+                member.name ?: t("inbox.satisfactionMemberFallback"),
+                if (member.average == null) t("inbox.satisfactionMemberTooFew") else SatisfactionFormat.format(member.average),
+            )
+        }
+        if (report.truncated) {
+            Text(
+                t("inbox.satisfactionTruncated", "count" to report.row_limit.toString()),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp, bottom = 2.dp),
+            )
         }
     }
 }

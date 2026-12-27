@@ -12,28 +12,19 @@
  * *Applying: Meaningful Highlights & Context — "never just show a chart", and
  * package raw stats into a summary highlight so the user feels accomplishment.*
  *
- * So: the arc is the headline, the median is the number under it, the leak is
- * named next to it, and everything else is behind disclosure.
- *
- * *Applying: Chunking — the panel holds four things at most (arc, median, leak,
- * a way in), and the hours split, p90 and per-number breakdown live behind
- * "Details" rather than making the primary view dense.*
+ * So: the figure, the arc beside it, and plain rows under them (D284). With
+ * nothing to compare to there is no arc, and no sentence about that either.
  *
  * *Applying: Loss Aversion — the unanswered count is framed as leads nobody
  * answered, not as a neutral "response rate", and it links into the inbox where
  * something can be done about it. A metric that only congratulates is a metric
  * nobody acts on.*
  *
- * HONESTY IS A DESIGN CONSTRAINT HERE. Every state where we do not know something
- * says so: a workspace too young for a baseline is told that rather than shown an
- * arc drawn against itself, a window with no answered lead shows an em dash
- * instead of "0 sec", and a workspace that got SLOWER is told that too. The issue
- * is explicit that the first disagreement with the crew's gut is what ends the
- * metric's usefulness, and a number that only ever improves is the fastest way
- * there.
+ * HONESTY IS A DESIGN CONSTRAINT HERE. A window with no answered lead shows an em
+ * dash instead of "0 sec", and a workspace that got SLOWER is told so. A number
+ * that only ever improves is the fastest way to end the metric's usefulness.
  */
-import { ArrowRight, ChevronDown, TrendingDown, TrendingUp } from "lucide-react";
-import { CopyablePhoneNumber } from "@/components/ui/copyable-phone-number";
+import { ArrowRight } from "lucide-react";
 import { formatPhone } from "@/lib/format/phone";
 import Link from "next/link";
 import { useState } from "react";
@@ -71,7 +62,7 @@ export function arcSentence(
 }
 
 /**
- * "2 leads nobody answered" — singular when it is one, because it often is.
+ * "2 new customers nobody answered" — singular when it is one, because it often is.
  *
  * One string rather than JSX fragments: assembling it inline is how a missing
  * space ships, and it also put the copy out of reach of the parity guard that
@@ -83,37 +74,16 @@ export function unansweredLine(count: number, t: Translate): string {
     : t("inbox.responseUnansweredMany", { count });
 }
 
-/** Why there is no arc yet, said plainly rather than left blank. */
-export function noArcReason(report: ResponseTimeReport, t: Translate): string {
-  if (report.baseline_unavailable === "collecting" && report.baseline_progress) {
-    return t("inbox.responseBaselineCollecting", { ...report.baseline_progress });
-  }
-  if (report.baseline_unavailable === "too_new") {
-    return t("inbox.responseNoArcTooNew");
-  }
-  if (report.baseline_unavailable === "no_answered_leads") {
-    return t("inbox.responseNoArcNoLeads");
-  }
-  // A baseline exists and the change is under a minute: the same performance
-  // measured twice, which is not a story.
-  return t("inbox.responseNoArcSame");
+/** The arc, or that nothing much changed. Null while there is nothing to compare to. */
+export function comparison(report: ResponseTimeReport, t: Translate): string | null {
+  const compared = report.baseline?.median_seconds != null && report.median_seconds !== null;
+  return arcSentence(report, t) ?? (compared ? t("inbox.responseNoArcSame") : null);
 }
 
-function Row({
-  label,
-  value,
-  phoneNumber,
-}: {
-  label: string;
-  value: string;
-  phoneNumber?: string;
-}) {
+function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-baseline justify-between gap-3 py-1.5">
-      <span className="text-[13px] text-app-muted-2">
-        {label}
-        {phoneNumber && <CopyablePhoneNumber number={phoneNumber} iconOnly className="ms-2 align-middle" />}
-      </span>
+      <span className="text-[13px] text-app-muted-2">{label}</span>
       <span className="text-[13px] tabular-nums text-app-ink">{value}</span>
     </div>
   );
@@ -131,9 +101,43 @@ function InboxLink({ href, children }: { href: string; children: React.ReactNode
 
 function NoLeadHeadline({ report, t }: { report: ResponseTimeReport; t: Translate }) {
   return (
-    <div className="px-4 py-4 text-[13px] text-app-muted-2">
-      <p>{t("inbox.responseNoLeads", { days: report.window.days })}</p>
-      {report.baseline_progress && <p className="mt-1">{noArcReason(report, t)}</p>}
+    <p className="px-4 py-4 text-[13px] text-app-muted-2">
+      {t("inbox.responseNoLeads", { days: report.window.days })}
+    </p>
+  );
+}
+
+/** What to do something about, then where the time goes. */
+function Rows({ report, t }: { report: ResponseTimeReport; t: Translate }) {
+  const { unanswered, business_hours: open, after_hours: closed, by_number: numbers, by_member: members } = report;
+  // Half of a split says what the figure above already does.
+  const hasBothHalves = open.leads > 0 && closed.leads > 0;
+  if (!unanswered && !hasBothHalves && numbers.length === 0 && !members?.length) return null;
+  return (
+    <div className="border-t border-app-line-soft px-4 py-2">
+      {unanswered > 0 && <InboxLink href="/inbox?awaiting=true">{unansweredLine(unanswered, t)}</InboxLink>}
+      {hasBothHalves && (
+        <>
+          <Row label={t("inbox.responseDuringHours")} value={formatResponseTime(open.median_seconds)} />
+          <Row label={t("inbox.responseAfterHours")} value={formatResponseTime(closed.median_seconds)} />
+        </>
+      )}
+      {/* #482: only when leads arrived on more than one number, slowest first. The server decides. */}
+      {numbers.map((number) => (
+        <Row key={number.phone_number_id} label={formatPhone(number.number_e164)} value={formatResponseTime(number.median_seconds)} />
+      ))}
+      {members?.map((member) => (
+        <Row
+          key={member.user_id}
+          label={member.name ?? t("inbox.responseMemberFallback")}
+          value={formatResponseTime(member.median_seconds)}
+        />
+      ))}
+      {hasBothHalves && report.split_truncated && (
+        <p className="pt-1.5 text-[11px] text-app-muted-2">
+          {t("inbox.responseSplitTruncated", { limit: report.split_row_limit })}
+        </p>
+      )}
     </div>
   );
 }
@@ -142,13 +146,11 @@ export function ResponseTimeCard() {
   const t = useT();
   const [chosenDays, setChosenDays] = useState<ResponseTimeWindow | null>(null);
   const days = chosenDays ?? DEFAULT_WINDOW;
-  const [open, setOpen] = useState(false);
   const report = useResponseTime(days);
 
   // Nothing to measure takes no place on the page. Once somebody picks a range
   // the card stays, or an empty week would take the control away with it.
-  const nothingYet =
-    report.isPending || (report.data?.leads === 0 && !report.data.missed_callers?.total);
+  const nothingYet = report.isPending || report.data?.leads === 0;
   if (chosenDays === null && nothingYet) return null;
 
   let reportBody;
@@ -168,14 +170,11 @@ export function ResponseTimeCard() {
         className="px-4 py-4"
       />
     );
-  } else if (report.data.leads === 0 && !report.data.missed_callers?.total) {
+  } else if (report.data.leads === 0) {
     reportBody = <NoLeadHeadline report={report.data} t={t} />;
   } else {
     reportBody = (
       <>
-        {report.data.leads === 0 ? (
-          <NoLeadHeadline report={report.data} t={t} />
-        ) : (
           <div className="px-4 pb-3 pt-4">
             <div className="flex items-baseline gap-2">
               <span className="shrink-0 whitespace-nowrap text-2xl font-semibold tabular-nums tracking-tight text-app-ink">
@@ -186,121 +185,26 @@ export function ResponseTimeCard() {
               </span>
             </div>
 
-            {/* The arc: the accomplishment, and the sentence that gets
-                repeated. Direction-coloured, never hidden when it is the
-                wrong direction. */}
+            {/* Coloured by direction, and never hidden when it is the wrong one. */}
             {(() => {
-              const sentence = arcSentence(report.data, t);
-              const direction = responseArcDirection(
-                report.data.improved_by_seconds,
-              );
-              if (!sentence) {
-                return (
-                  <p className="pt-1 text-[13px] text-app-muted-2">
-                    {noArcReason(report.data, t)}
-                  </p>
-                );
-              }
-              const Icon =
-                direction === "faster" ? TrendingDown : TrendingUp;
+              const sentence = comparison(report.data, t);
+              if (!sentence) return null;
+              const direction = responseArcDirection(report.data.improved_by_seconds);
               return (
                 <p
                   className={cn(
-                    "flex items-center gap-1.5 pt-1 text-[13px] font-medium",
-                    direction === "faster"
-                      ? "text-app-olive-deep"
-                      : "text-app-amber-ink",
+                    "pt-1 text-[13px]",
+                    direction ? "font-medium" : "text-app-muted-2",
+                    direction === "faster" && "text-app-olive-deep",
+                    direction === "slower" && "text-app-amber-ink",
                   )}
                 >
-                  <Icon className="size-3.5 shrink-0" strokeWidth={2} aria-hidden />
                   {sentence}
                 </p>
               );
             })()}
           </div>
-
-        )}
-
-        <div className="border-t border-app-line-soft">
-          <button
-            type="button"
-            onClick={() => setOpen((v) => !v)}
-            aria-expanded={open}
-            className="flex w-full items-center justify-between px-4 py-2 text-left text-[12px] font-medium text-app-muted-2 transition-colors duration-150 ease-out hover:bg-app-hover"
-          >
-            {open
-              ? t("inbox.responseHideDetails")
-              : t("inbox.responseDetails")}
-            <ChevronDown className={cn("size-4 transition-transform", open && "rotate-180")} strokeWidth={1.75} aria-hidden />
-          </button>
-          {open && (
-            <div className="border-t border-app-line-soft px-4 py-2">
-              {report.data.unanswered > 0 && (
-                <InboxLink href="/inbox?awaiting=true">{unansweredLine(report.data.unanswered, t)}</InboxLink>
-              )}
-              {report.data.missed_callers && report.data.missed_callers.total > 0 && (
-                <InboxLink href="/inbox?awaiting=only">
-                  {t("inbox.responseMissedCallers", { ...report.data.missed_callers })}
-                </InboxLink>
-              )}
-              <Row
-                label={t("inbox.responseSlowest")}
-                value={formatResponseTime(report.data.p90_seconds)}
-              />
-              <Row
-                label={t("inbox.responseDuringHours", {
-                  count: report.data.business_hours.leads,
-                })}
-                value={formatResponseTime(
-                  report.data.business_hours.median_seconds,
-                )}
-              />
-              <Row
-                label={t("inbox.responseAfterHours", {
-                  count: report.data.after_hours.leads,
-                })}
-                value={formatResponseTime(
-                  report.data.after_hours.median_seconds,
-                )}
-              />
-              {/* #482: only present when the leads arrived on more than
-                  one number — the server decides that, so there is no
-                  condition here to get wrong. Slowest first, because the
-                  question is "which line is letting people down". */}
-              {report.data.by_number.map((number) => (
-                <Row
-                  key={number.phone_number_id}
-                  label={t("inbox.responseByNumber", {
-                    number: formatPhone(number.number_e164),
-                    count: number.leads - number.answered,
-                  })}
-                  phoneNumber={number.number_e164}
-                  value={formatResponseTime(number.median_seconds)}
-                />
-              ))}
-              {report.data.by_member?.map((member) => (
-                <Row
-                  key={member.user_id}
-                  label={t("inbox.responseByMember", {
-                    name: member.name ?? t("inbox.responseMemberFallback"),
-                    count: member.answered,
-                  })}
-                  value={formatResponseTime(member.median_seconds)}
-                />
-              ))}
-              {report.data.split_truncated && (
-                // Said out loud. A cap that reports nothing reads as "we
-                // looked at everything".
-                <p className="pt-1.5 text-[11px] text-app-muted-2">
-                  {t("inbox.responseSplitTruncated", {
-                    limit: report.data.split_row_limit,
-                    total: report.data.leads,
-                  })}
-                </p>
-              )}
-            </div>
-          )}
-        </div>
+        <Rows report={report.data} t={t} />
       </>
     );
   }

@@ -339,65 +339,39 @@ object InboxStrings : AppStrings.Section {
         "inbox.responseTimeTitle" to "Response time",
         "inbox.analyticsWindowDays" to "{days}d",
         "inbox.responseLoading" to "Working out your response time…",
-        "inbox.responseNoLeads" to
-            "No new customers texted you in the last {days} days, so " +
-            "there is nothing to measure yet.",
+        "inbox.responseNoLeads" to "No new customers texted you in the last {days} days.",
         "inbox.responseToAnswer" to "to answer a new customer",
         "inbox.responseArcDown" to "Down from {previous} when you started",
         "inbox.responseArcUp" to "Up from {previous} when you started",
-        "inbox.responseBaselineCollecting" to "Gathering a baseline. {answered} of {required} leads answered.",
-        "inbox.responseMissedCallers" to "Missed callers: {total}. Reached: {reached}. Waiting for a reply: {unreached}.",
-        "inbox.responseNoArcTooNew" to
-            "Your starting point lands once you have been here a fortnight",
-        "inbox.responseNoArcNoLeads" to
-            "No answered leads in your first two weeks, so there is nothing to compare",
         "inbox.responseNoArcSame" to "About the same as when you started",
-        "inbox.responseUnansweredOne" to "1 lead nobody answered",
-        "inbox.responseUnansweredMany" to "{count} leads nobody answered",
-        "inbox.responseDetails" to "Details",
-        "inbox.responseHideDetails" to "Hide details",
-        "inbox.responseSlowest" to "Slowest 10% of answers",
-        "inbox.responseDuringHours" to "During hours ({count})",
-        "inbox.responseAfterHours" to "After hours ({count})",
-        "inbox.responseByNumber" to "{number}, {count} unanswered",
-        "inbox.responseByMember" to "{name}, {count} answered",
+        "inbox.responseUnansweredOne" to "1 new customer nobody answered",
+        "inbox.responseUnansweredMany" to "{count} new customers nobody answered",
+        "inbox.responseDuringHours" to "While open",
+        "inbox.responseAfterHours" to "While closed",
         "inbox.responseMemberFallback" to "Member",
-        "inbox.responseSplitTruncated" to
-            "The hours split covers your most recent {limit} " +
-            "leads; the numbers above it cover all {total}.",
+        "inbox.responseSplitTruncated" to "Hours are from your latest {limit} new customers.",
 
         // --- Satisfaction (#313) --------------------------------------------------------------
         // Read verbatim by components/for-you/satisfaction-parity.test.ts.
         "inbox.satisfactionTitle" to "Satisfaction",
         "inbox.satisfactionLoading" to "Reading your ratings…",
         "inbox.satisfactionGapNoneAsked" to
-            "No finished tasks have been asked about in this window. The question " +
-            "goes out a few hours after a task is marked done.",
-        "inbox.satisfactionGapNoneAnswered" to
-            "Nobody has answered yet. Most people do not, which is why one answer " +
-            "is worth reading rather than counting.",
+            "Nobody was asked in this time. " +
+                "Customers are asked a few hours after a task is marked done.",
+        "inbox.satisfactionGapNoneAnswered" to "Nobody has answered yet.",
         "inbox.satisfactionGapTooFew" to
             "Too few answers to average yet, {answered} of {minimum}",
         "inbox.satisfactionRingAria" to "{score} out of 5, from {count} answers",
         "inbox.satisfactionOutOfFive" to "out of 5, from {count} answers",
-        "inbox.satisfactionArcUp" to "Up from {previous} in the prior {days} days",
-        "inbox.satisfactionArcDown" to "Down from {previous} in the prior {days} days",
-        "inbox.satisfactionSame" to "About the same as the prior {days} days",
-        "inbox.satisfactionDetails" to "Details",
-        "inbox.satisfactionHideDetails" to "Hide details",
+        "inbox.satisfactionArcUp" to "Up from {previous} in the {days} days before",
+        "inbox.satisfactionArcDown" to "Down from {previous} in the {days} days before",
+        "inbox.satisfactionSame" to "About the same as the {days} days before",
         "inbox.satisfactionStarsOne" to "1 star",
         "inbox.satisfactionStarsMany" to "{count} stars",
-        "inbox.satisfactionAsked" to "Asked",
-        "inbox.satisfactionAskedValue" to "{count} in {days} days",
-        "inbox.satisfactionByMemberOff" to
-            "Per-person scores are off. In a small crew a bad week is " +
-            "noise, so this stays a coaching signal rather than a " +
-            "scoreboard. Turn it on in Settings.",
         "inbox.satisfactionMemberFallback" to "Member",
         "inbox.satisfactionPoorOne" to "1 task needed a call back",
         "inbox.satisfactionPoorMany" to "{count} tasks needed a call back",
         "inbox.satisfactionOpenJob" to "Open task",
-        "inbox.satisfactionByMember" to "{name}, {count} answered",
         "inbox.satisfactionMemberTooFew" to "Too few answers to average yet",
         "inbox.satisfactionTruncated" to "Showing the most recent {count} ratings.",
 
@@ -707,44 +681,25 @@ object InboxStrings : AppStrings.Section {
         "inbox.responseTimeTitle" to "Temps de réponse",
         "inbox.analyticsWindowDays" to "{days}j",
         "inbox.responseLoading" to "Calcul de votre temps de réponse…",
-        "inbox.responseNoLeads" to
-            "Aucun nouveau client ne vous a texté dans les {days} derniers jours, " +
-            "alors il n'y a encore rien à mesurer.",
+        "inbox.responseNoLeads" to "Aucun nouveau client ne vous a texté dans les {days} derniers jours.",
         "inbox.responseToAnswer" to "pour répondre à un nouveau client",
         "inbox.responseArcDown" to "En baisse depuis {previous} à vos débuts",
         "inbox.responseArcUp" to "En hausse depuis {previous} à vos débuts",
-        "inbox.responseBaselineCollecting" to "Collecte des données de référence. {answered} demandes sur {required} ont reçu une réponse.",
-        "inbox.responseMissedCallers" to "Appels manqués de {total} personnes, {reached} jointes, {unreached} sans réponse",
-        "inbox.responseNoArcTooNew" to
-            "Votre point de départ sera établi après deux semaines ici",
-        "inbox.responseNoArcNoLeads" to
-            "Aucun client n'a reçu de réponse durant vos deux premières semaines, " +
-            "alors il n'y a rien à comparer",
         "inbox.responseNoArcSame" to "À peu près comme à vos débuts",
-        "inbox.responseUnansweredOne" to "1 client potentiel sans réponse",
-        "inbox.responseUnansweredMany" to "{count} clients potentiels sans réponse",
-        "inbox.responseDetails" to "Détails",
-        "inbox.responseHideDetails" to "Masquer les détails",
-        "inbox.responseSlowest" to "Les 10 % de réponses les plus lentes",
-        "inbox.responseDuringHours" to "Pendant les heures ({count})",
-        "inbox.responseAfterHours" to "Hors des heures ({count})",
-        "inbox.responseByNumber" to "{number}, {count} sans réponse",
-        "inbox.responseByMember" to "{name}, {count} avec réponse",
+        "inbox.responseUnansweredOne" to "1 nouveau client sans réponse",
+        "inbox.responseUnansweredMany" to "{count} nouveaux clients sans réponse",
+        "inbox.responseDuringHours" to "Pendant l'ouverture",
+        "inbox.responseAfterHours" to "En dehors de l'ouverture",
         "inbox.responseMemberFallback" to "Membre",
-        "inbox.responseSplitTruncated" to
-            "La répartition par heures couvre vos {limit} clients potentiels les " +
-            "plus récents ; les chiffres au-dessus couvrent l'ensemble des {total}.",
+        "inbox.responseSplitTruncated" to "Les heures portent sur vos {limit} derniers nouveaux clients.",
 
         // --- Satisfaction ------------------------------------------------------------------------------------
         "inbox.satisfactionTitle" to "Satisfaction",
         "inbox.satisfactionLoading" to "Lecture de vos évaluations…",
         "inbox.satisfactionGapNoneAsked" to
-            "Aucune tâche terminée n'a fait l'objet d'une question durant cette " +
-            "période. La question part quelques heures après qu'une tâche est marquée comme faite.",
-        "inbox.satisfactionGapNoneAnswered" to
-            "Personne n'a répondu encore. La plupart des gens ne répondent pas, " +
-            "c'est pourquoi une seule réponse vaut la peine d'être lue plutôt que " +
-            "comptée.",
+            "Personne n'a été interrogé durant cette période. Les clients le sont " +
+            "quelques heures après qu'une tâche est terminée.",
+        "inbox.satisfactionGapNoneAnswered" to "Personne n'a encore répondu.",
         "inbox.satisfactionGapTooFew" to
             "Trop peu de réponses pour faire une moyenne, {answered} sur {minimum}",
         "inbox.satisfactionRingAria" to "{score} sur 5, à partir de {count} réponses",
@@ -752,22 +707,12 @@ object InboxStrings : AppStrings.Section {
         "inbox.satisfactionArcUp" to "En hausse par rapport à {previous} au cours des {days} jours précédents",
         "inbox.satisfactionArcDown" to "En baisse par rapport à {previous} au cours des {days} jours précédents",
         "inbox.satisfactionSame" to "À peu près comme les {days} jours précédents",
-        "inbox.satisfactionDetails" to "Détails",
-        "inbox.satisfactionHideDetails" to "Masquer les détails",
         "inbox.satisfactionStarsOne" to "1 étoile",
         "inbox.satisfactionStarsMany" to "{count} étoiles",
-        "inbox.satisfactionAsked" to "Demandées",
-        "inbox.satisfactionAskedValue" to "{count} en {days} jours",
-        "inbox.satisfactionByMemberOff" to
-            "Les scores par personne sont désactivés. Dans une petite équipe, une " +
-            "mauvaise semaine n'est que du bruit ; cela reste donc un signal " +
-            "d'accompagnement plutôt qu'un tableau de classement. Activez-les " +
-            "dans les paramètres.",
         "inbox.satisfactionMemberFallback" to "Membre",
         "inbox.satisfactionPoorOne" to "1 tâche a nécessité un rappel",
         "inbox.satisfactionPoorMany" to "{count} tâches ont nécessité un rappel",
         "inbox.satisfactionOpenJob" to "Ouvrir la tâche",
-        "inbox.satisfactionByMember" to "{name}, {count} avec réponse",
         "inbox.satisfactionMemberTooFew" to "Trop peu de réponses pour faire une moyenne",
         "inbox.satisfactionTruncated" to
             "Affichage des {count} évaluations les plus récentes.",
