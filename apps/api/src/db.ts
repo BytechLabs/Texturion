@@ -1,5 +1,5 @@
-import { createClient } from '@supabase/supabase-js';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import { createClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
   databaseOverloaded,
@@ -8,8 +8,14 @@ import {
   markDatabaseReachable,
   markDatabaseUnreachable,
 } from "./db-pressure";
+import { runner } from "./db/connections";
+import { answerFromDatabase, isRestRequest, maySave } from "./db/rest";
 import type { Env } from "./env";
-import { fetchWithDeadline } from "./http/deadline";
+import { deadline, fetchWithDeadline } from "./http/deadline";
+import { announceSaved } from "./live/outbox";
+import { answerAdmin, isAdminRequest } from "./sign-in/admin";
+import { signInOf } from "./sign-in/secrets";
+import { answerFromFiles, isFileRequest } from "./storage/files";
 
 /**
  * One client per isolate: `getEnv` memoizes the validated Env per bindings
@@ -72,6 +78,35 @@ function isDeadline(error: unknown): boolean {
 }
 
 /**
+ * One request, answered by Postgres itself when the Worker has a way there
+ * (the `DB` binding), and over HTTP when it hasn't. Files come from R2 the same
+ * way (`FILES`), and questions about people from our own sign-in (`AUTH_DB`).
+ */
+async function ask(env: Env, input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  if (input instanceof Request) return fetchWithDeadline(input, init, DB_TIMEOUT_MS);
+  const url = new URL(input);
+  const signIn = signInOf(env);
+  if (signIn !== null && isAdminRequest(url)) return answerAdmin(signIn, url, init ?? {});
+  if (env.DB === undefined) return fetchWithDeadline(input, init, DB_TIMEOUT_MS);
+  const files = isFileRequest(url) ? env.FILES : undefined;
+  if (files === undefined && !isRestRequest(url)) {
+    return fetchWithDeadline(input, init, DB_TIMEOUT_MS);
+  }
+  const limit = deadline(DB_TIMEOUT_MS, init?.signal);
+  const run = runner(env.DB.connectionString, limit.signal);
+  try {
+    if (files !== undefined) {
+      return await answerFromFiles(env, files, { url, init: init ?? {} }, run);
+    }
+    const response = await answerFromDatabase(url, init ?? {}, run);
+    if (response.ok && maySave(url, init ?? {})) await announceSaved(env);
+    return response;
+  } finally {
+    limit.clear();
+  }
+}
+
+/**
  * Supabase client for the Worker (SPEC §3, §10): talks to Supabase over HTTP
  * (PostgREST) with the `sb_secret_` key — zero Postgres connections consumed.
  * No session persistence or token refresh (there is no user session on the
@@ -123,7 +158,7 @@ export function getDb(env: Env, observeResponse?: (response: Response) => void):
         if (databaseOverloaded()) throw new DatabaseOverloadedError();
         let response: Response;
         try {
-          response = await fetchWithDeadline(input, init, DB_TIMEOUT_MS);
+          response = await ask(env, input, init);
         } catch (error) {
           if (isDeadline(error) && markDatabaseOverloaded()) {
             throw new DatabaseOverloadedError({ cause: error });
