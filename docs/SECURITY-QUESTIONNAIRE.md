@@ -47,7 +47,7 @@ trigger listed there.
 
 | Question | Answer | Source |
 |---|---|---|
-| Where is customer data stored? | The United States. | `/security` (`apps/web/src/app/(marketing)/security/page.tsx`) |
+| Where is customer data stored? | The database and its backups in the United States (AWS us-east-2), stored files in eastern North America (Cloudflare R2). | `/security` (`apps/web/src/app/(marketing)/security/page.tsx`) |
 | Do you offer data residency guarantees? | No. Storage is US, and that is a statement of where it is rather than a contractual commitment. AI inference in particular cannot be confined to a country. | `docs/ACCEPTED-RISKS.md` R4, `docs/VENDOR-QUESTIONS.md` R4 |
 | Is data encrypted in transit and at rest? | Yes, both. | `/security` |
 | Is message content used in analytics or error reporting? | No. Message content is excluded from analytics and from error logs. | `/security` |

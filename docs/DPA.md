@@ -185,7 +185,7 @@ promise this whole document is written to avoid.
 
 ## 11. International transfers
 
-Our database and file storage are in the **United States**. This states where
+Our database is in the **United States**, and stored files are in eastern North America. This states where
 they are and is **not a residency guarantee**. AI inference cannot be confined
 to a country. The OpenStreetMap Foundation's map tiles use a global delivery
 network. The privacy page contains the cross-border disclosure

@@ -10,7 +10,7 @@ export const legalPrivacyEn = {
   breadcrumbLabel: "Privacy policy",
   lastUpdated: "December 27, 2026",
   summary:
-    "We collect only what the service needs to run your inbox, including account details, the contacts and messages your business handles, and billing through Stripe. We store account and inbox data in the United States. AI and map services can process data outside the United States. Mobile numbers and SMS consent data are never sold or shared with third parties for their own marketing. You can ask to see, correct, or delete your information at any time.",
+    "We collect only what the service needs to run your inbox, including account details, the contacts and messages your business handles, and billing through Stripe. We store account and inbox data in the United States, and photos and other files in eastern North America. AI and map services can process data outside the United States. Mobile numbers and SMS consent data are never sold or shared with third parties for their own marketing. You can ask to see, correct, or delete your information at any time.",
 
   sectionScope: "Scope",
   sectionCollect: "What we collect",
@@ -54,7 +54,7 @@ export const legalPrivacyEn = {
   smsConsentBody:
     "When a business starts a conversation with a new contact, Loonext records that consent was attested, a name and a date. When someone texts STOP, the opt-out is recorded and future sends to that number are blocked.",
   whereOne:
-    "Our database, authentication and file storage run on Supabase in the AWS {region} region in the **United States**. This includes data sent to Loonext from Canada.",
+    "Our database and sign-in run on Amazon Web Services in its {region} region in the **United States**. Stored files, such as photos and voicemails, are kept with Cloudflare in eastern North America. This includes data sent to Loonext from Canada.",
   whereTwo:
     "**AI processing.** {location} This applies to data sent by the features in section 7 while a request is being answered. {retention}",
   whereThree:
@@ -134,7 +134,7 @@ export const legalPrivacyFr: Translated<typeof legalPrivacyEn> = {
   breadcrumbLabel: "Politique de confidentialité",
   lastUpdated: "27 décembre 2026",
   summary:
-    "Nous recueillons les données nécessaires au fonctionnement de votre boîte de réception, dont les renseignements du compte, les contacts et les messages que traite votre entreprise, ainsi que les données de facturation par Stripe. Nous stockons les données du compte et de la boîte de réception aux États-Unis. Les services d’IA et de cartographie peuvent traiter des données à l’extérieur des États-Unis. Les numéros de mobile et les données de consentement aux SMS ne sont jamais vendus ni transmis à des tiers pour leur propre marketing. Vous pouvez demander en tout temps à voir, à corriger ou à supprimer vos renseignements.",
+    "Nous recueillons les données nécessaires au fonctionnement de votre boîte de réception, dont les renseignements du compte, les contacts et les messages que traite votre entreprise, ainsi que les données de facturation par Stripe. Nous stockons les données du compte et de la boîte de réception aux États-Unis, et les photos et autres fichiers dans l’est de l’Amérique du Nord. Les services d’IA et de cartographie peuvent traiter des données à l’extérieur des États-Unis. Les numéros de mobile et les données de consentement aux SMS ne sont jamais vendus ni transmis à des tiers pour leur propre marketing. Vous pouvez demander en tout temps à voir, à corriger ou à supprimer vos renseignements.",
 
   sectionScope: "Portée",
   sectionCollect: "Ce que nous recueillons",
@@ -178,7 +178,7 @@ export const legalPrivacyFr: Translated<typeof legalPrivacyEn> = {
   smsConsentBody:
     "Lorsqu'une entreprise amorce une conversation avec un nouveau contact, Loonext consigne que le consentement a été attesté, un nom et une date. Lorsqu'une personne répond STOP par texto, le retrait est consigné et les envois futurs vers ce numéro sont bloqués.",
   whereOne:
-    "Notre base de données, notre authentification et notre stockage de fichiers sont hébergés sur Supabase, dans la région AWS {region} aux **États-Unis**. Cela comprend les données transmises à Loonext depuis le Canada.",
+    "Notre base de données et la connexion fonctionnent chez Amazon Web Services, dans sa région {region} aux **États-Unis**. Les fichiers stockés, comme les photos et les messages vocaux, sont chez Cloudflare, dans l’est de l’Amérique du Nord. Cela comprend les données transmises à Loonext depuis le Canada.",
   whereTwo:
     "**Traitement par l’IA.** {location} Cela concerne les données envoyées par les fonctions de la section 7 pendant le traitement de la requête. {retention}",
   whereThree:

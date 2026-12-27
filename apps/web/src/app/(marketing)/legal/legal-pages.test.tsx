@@ -184,8 +184,8 @@ describe("terms — billing and cancellation facts survive", () => {
 describe("privacy — the PIPEDA/Law 25 posture survives", () => {
   const [, {html}] = PAGES;
 
-  it("names US processing plainly (us-east-1) and the never-sold commitment", () => {
-    expect(html).toContain("us-east-1");
+  it("names US processing plainly (us-east-2) and the never-sold commitment", () => {
+    expect(html).toContain("us-east-2");
     expect(html).toContain(
       "never shared with, or sold to, third parties or affiliates",
     );

@@ -68,10 +68,10 @@ const SUBPROCESSORS = SUBPROCESSORS_BODY + SUBPROCESSORS_COPY;
  */
 const VENDORS: { token: string; why: string }[] = [
   { token: "Telnyx", why: "the carrier: numbers, message content, call audio" },
-  { token: "Supabase", why: "database, auth, file storage" },
-  { token: "Cloudflare", why: "hosting, the Worker runtime, and Workers AI" },
+  { token: "Supabase", why: "database, sign-in and files, until the move is finished" },
+  { token: "Cloudflare", why: "hosting, the Worker runtime, stored files, and Workers AI" },
   { token: "Stripe", why: "payments" },
-  { token: "Amazon Web Services", why: "transactional email" },
+  { token: "Amazon Web Services", why: "database, sign-in, transactional email" },
   { token: "Resend", why: "transactional email" },
   { token: "Google", why: "push to Android" },
   { token: "PostHog", why: "product analytics and error monitoring, every client" },
