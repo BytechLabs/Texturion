@@ -356,7 +356,11 @@ class IssueEvidenceScreenshotTest {
     private fun twoNumbers() = previewNumbers().map { it.copy(label = "Service") } +
         previewNumbers().map { it.copy(id = "num_2", number_e164 = "+14155550188", label = "Sales") }
 
-    private fun openInboxPicker() = compose.onNodeWithContentDescription("Inbox: Open").performClick()
+    /** The saved views arrive after the list, so a slow machine can open the menu before them. */
+    private fun openInboxPicker() {
+        compose.onNodeWithContentDescription("Inbox: Open").performClick()
+        waitForText("Needs a reply")
+    }
 
     private fun inboxPage(
         name: String,
