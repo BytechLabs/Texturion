@@ -155,6 +155,13 @@ class CallingSectionTest {
         }
     }
 
+    /** With the greeting, the first card, open. */
+    private fun showOpen() {
+        show()
+        waitFor(shutCard)
+        compose.openCard()
+    }
+
     private fun isShown(matcher: SemanticsMatcher) =
         compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
 
@@ -165,7 +172,7 @@ class CallingSectionTest {
 
     @Test
     fun `callers hear the written words until something is recorded`() {
-        show()
+        showOpen()
         waitFor(hasText(WRITTEN_WORDS, substring = true))
         compose.onNodeWithText("Record your own voice").assertExists()
         compose.onNodeWithText("Callers hear").assertDoesNotExist()
@@ -174,7 +181,7 @@ class CallingSectionTest {
     @Test
     fun `recording by phone is offered once recording has started`() {
         shadowOf(compose.activity.application).grantPermissions(Manifest.permission.RECORD_AUDIO)
-        show()
+        showOpen()
         waitFor(hasText("Record your own voice"))
         compose.onNodeWithText("Record by phone").assertDoesNotExist()
         compose.onNodeWithText("Record your own voice").performScrollTo().performClick()
@@ -185,7 +192,7 @@ class CallingSectionTest {
     fun `a recording that is playing takes the place of the written words`() {
         isRecorded = true
         company = company.copy(voicemail_greeting_id = "g1")
-        show()
+        showOpen()
         waitFor(hasText("Voicemail greeting (0:08)"))
         compose.onNodeWithText("Record another").assertExists()
         assertEquals(false, isShown(hasText(WRITTEN_WORDS, substring = true)))
@@ -194,7 +201,7 @@ class CallingSectionTest {
     @Test
     fun `a workspace with all the greetings it can keep says so once somebody wants to record`() {
         isFull = true
-        show()
+        showOpen()
         waitFor(hasText("Record another"))
         assertFalse(isShown(hasText("You have 25 greetings", substring = true)))
         assertFalse(isShown(hasText("Delete a greeting")))
@@ -216,7 +223,7 @@ class CallingSectionTest {
     fun `the greeting in use comes last, has a sign, and is the only one with a warning`() {
         isFull = true
         usedGreeting = 1
-        show()
+        showOpen()
         waitFor(hasText("Record another"))
         compose.onNodeWithText("Record another").performScrollTo().performClick()
         compose.onAllNodes(hasText("In use")).assertCountEquals(1)
@@ -236,7 +243,7 @@ class CallingSectionTest {
     @Test
     fun `any of a full list of greetings can be deleted, after asking`() {
         isFull = true
-        show()
+        showOpen()
         waitFor(hasText("Record another"))
         compose.onNodeWithText("Record another").performScrollTo().performClick()
         compose.onNodeWithText("Greeting 7").performScrollTo().performClick()
@@ -293,7 +300,7 @@ class CallingSectionTest {
     fun `deleting the recording asks first and brings the written words back`() {
         isRecorded = true
         company = company.copy(voicemail_greeting_id = "g1")
-        show()
+        showOpen()
         waitFor(hasContentDescription("Delete Voicemail greeting"))
         compose.onNode(hasContentDescription("Delete Voicemail greeting")).performScrollTo().performClick()
         assertEquals(emptyList<String>(), sent("DELETE /v1/voicemail-greetings/g1"))

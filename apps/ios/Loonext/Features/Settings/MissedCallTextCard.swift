@@ -25,13 +25,31 @@ struct MissedCallTextCard: View {
             onByDefault: false,
             label: t("settings.textBackSwitch"),
             supporting: t("settings.textBackSwitchHelp"),
+            summary: MergeFields.messageInBox(company.mctb_message ?? defaultText, words: words),
+            notice: { _ in
+                AnyView(Group {
+                    if onlyHostedNumbers(company) {
+                        ReachNote(text: t("settings.callingHostedOnly"))
+                    }
+                })
+            },
             onCompanyUpdated: onCompanyUpdated
         ) { on in
-            if onlyHostedNumbers(company) {
-                ReachNote(text: t("settings.callingHostedOnly"))
-            }
             if on { form }
         }
+    }
+
+    private var words: [String: String] {
+        MergeFields.messageWords(missedCallTokens, businessName: company.name, locale: appLocale)
+    }
+
+    private var defaultText: String {
+        defaultMessage(
+            locale: company.locale,
+            key: "settings.textBackDefault",
+            custom: company.mctb_message,
+            effective: company.mctb_effective_message
+        )
     }
 
     private var form: some View {
@@ -39,16 +57,9 @@ struct MissedCallTextCard: View {
             scope: scope,
             settingKey: "mctb_message",
             label: t("settings.textBackMessageLabel"),
-            words: MergeFields.messageWords(
-                missedCallTokens, businessName: company.name, locale: appLocale
-            ),
+            words: words,
             saved: company.mctb_message,
-            defaultText: defaultMessage(
-                locale: company.locale,
-                key: "settings.textBackDefault",
-                custom: company.mctb_message,
-                effective: company.mctb_effective_message
-            ),
+            defaultText: defaultText,
             onCompanyUpdated: onCompanyUpdated
         ) { _ in EmptyView() }
     }

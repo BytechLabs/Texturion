@@ -1061,13 +1061,9 @@ private let settingsCoreEn: [String: String] = [
     "settings.awayEmergencyNotMentioned":
         "This message doesn't tell customers they can text {word} in an emergency.",
     "settings.awayEmergencyOff":
-        "Your away message tells customers to reply for an emergency, but "
-            + "nothing will treat that reply as one. Turn this back on, or take "
-            + "the offer out of the message.",
+        "Your reply when you're closed offers help in an emergency. Turn this on, or take that out of the reply.",
     "settings.awayEmergencyUnknownWord":
-        "Your away message tells customers to reply {word}, which nothing "
-            + "watches for. Use {words} instead, add {word} to your emergency "
-            + "words, or take the offer out of the message.",
+        "{word} in this reply alerts nobody. Add it to your emergency words, or take it out.",
     "settings.cancelExitAction": "Continue to cancel",
     "settings.cancelReasonMissingFeature": "Missing something I need",
     "settings.cancelReasonNotUsing": "Not using it",
@@ -1275,8 +1271,6 @@ private let settingsCoreEn: [String: String] = [
     "settings.textBackDefault":
         "Sorry we missed your call! This is {business_name}. Reply here "
             + "with your address and what you need, and we'll get you booked in.",
-    "settings.wordListNothing": "nothing",
-    "settings.wordListOr": " or ",
     "settingsMore.addressLabel": "Address",
     "settingsMore.aiNearLimit": "Close to this month's limit. It resets on the 1st.",
     "settingsMore.automatedLanguageDesc":
@@ -1431,13 +1425,9 @@ private let settingsCoreFr: [String: String] = [
         "Ce message ne dit pas aux clients qu'ils peuvent texter {word} en cas "
         + "d'urgence.",
     "settings.awayEmergencyOff":
-        "Votre message d'absence dit aux clients de répondre en cas "
-            + "d'urgence, mais rien ne traitera cette réponse comme telle. "
-            + "Réactivez ce réglage, ou retirez cette offre du message.",
+        "Votre réponse quand vous êtes fermé propose de l'aide en cas d'urgence. Activez ceci, ou retirez cette offre de la réponse.",
     "settings.awayEmergencyUnknownWord":
-        "Votre message d'absence dit aux clients de répondre {word}, un "
-            + "mot que rien ne surveille. Utilisez plutôt {words}, ajoutez "
-            + "{word} à vos mots d'urgence, ou retirez cette offre du message.",
+        "{word} dans cette réponse n'alerte personne. Ajoutez-le à vos mots d'urgence, ou retirez-le.",
     "settings.cancelExitAction": "Continuer vers la résiliation",
     "settings.cancelReasonMissingFeature": "Il manque quelque chose dont j'ai besoin",
     "settings.cancelReasonNotUsing": "Je ne m'en sers pas",
@@ -1674,8 +1664,6 @@ private let settingsCoreFr: [String: String] = [
         "Desole, nous avons manque votre appel. Ici {business_name}. "
             + "Repondez ici avec votre adresse et ce dont vous avez besoin, et "
             + "nous vous trouverons une place.",
-    "settings.wordListNothing": "rien",
-    "settings.wordListOr": " ou ",
     "settingsMore.addressLabel": "Adresse",
     "settingsMore.aiNearLimit": "Proche de la limite du mois. Elle se réinitialise le 1er.",
     "settingsMore.automatedLanguageDesc":
