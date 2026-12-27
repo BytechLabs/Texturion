@@ -318,6 +318,23 @@ describe("the language of Lou's own words", () => {
     expect(letThrough(["Hi Ann,\u2060 see you then."], hidden, [], "draft")).toEqual([]);
   });
 
+  it("keeps an offer to the person off the lines of a draft, where the customer would read it", () => {
+    const offer = /speaks to the person about the draft/;
+    for (const line of [
+      "Hi, we can come by then. Want me to adjust the draft?",
+      "Hi, we can come by then. Should I shorten the wording?",
+      "Hi, we can come by then. I can reword it if you like.",
+      "Bonjour, nous pouvons passer. Voulez-vous que je reformule le brouillon ?",
+      "Bonjour, nous pouvons passer. Je peux raccourcir le texte.",
+    ]) {
+      expect(heldBack([line], [], "draft").join(" "), line).toMatch(offer);
+    }
+    // What a crew member asks a customer is no such offer.
+    for (const line of ["Hi, shall I come by at three?", "Want us to come Tuesday instead?", "I can come Tuesday. Does that work?", "Should I bring the draft of the quote?", "I can adjust it on Tuesday."]) {
+      expect(heldBack([line], [], "draft").join(" "), line).not.toMatch(offer);
+    }
+  });
+
   it("leaves a draft in the customer's own language alone", () => {
     expect(heldBack(["Hola Ann, llegamos pronto."], [], "draft")).toEqual([]);
   });

@@ -1213,6 +1213,8 @@ export function louWordProblems(voice: LouVoice, text: string, read: LouRead, he
   if (voice === "lou") plainWords(text, known, tell);
   if (voice !== "draft") agrees(text, known, tell, voice === "own");
   if (voice === "draft") {
+    // An offer to rework the draft is for the person. On a line of the draft, the customer would read it.
+    if (louSentences(text).some((sentence) => DRAFT_HOLDS_OFFER.test(sentence.replaceAll("’", "'")))) tell(LOU_OFFER_IN_DRAFT_PROBLEM);
     numbers(text, known, tell);
     links(text, known, tell);
     names(text, known, tell, false);
@@ -1352,6 +1354,15 @@ export const LOU_WRITE_A_SUM_PROBLEM =
 export const LOU_SUM_NOT_TYPED_PROBLEM =
   "A sum in your note starts from a figure the person did not type. A figure from their records is shown by reference, and adding records up is [[sum L1: column]]. A unit conversion is [[convert 5 gallons to litres]]. In a note, work only with the figures the person typed, or ask them for the missing one.";
 
+/** What Lou says to the person about a draft, where only the customer's text belongs. */
+const DRAFT_HOLDS_OFFER =
+  /\b(?:want me to|shall i|should i|i can|i could|veux-tu que je|voulez-vous que je|dois-je|je peux)\b.*\b(?:reword|rewrite|rephrase|reformul\p{L}*|(?:adjust|shorten|tweak|change|ajust\p{L}*|raccourc\p{L}*|modifi\p{L}*) (?:the|this|le|ce) (?:draft|wording|text|message|brouillon|texte))\b/iu;
+export const LOU_OFFER_IN_DRAFT_PROBLEM =
+  "A line of the draft speaks to the person about the draft, and the customer would read it. An offer such as \"Want me to adjust it?\" goes after the draft, on a line of its own without the sign >.";
+export const LOU_FLAG_ALONE_PROBLEM =
+  "[[flag L1.1.body]] goes on a line of its own with nothing else on that line. Loonext writes the whole sentence.";
+export const LOU_FLAG_TEXT_PROBLEM =
+  "[[flag ...]] points at a text somebody typed, such as a message's body, a title, a note, a comment or a voicemail's words. It was given something else, or something empty.";
 export const LOU_CONVERT_ALONE_PROBLEM =
   "A conversion stands in a sentence of its own with no words of yours around it: write [[convert 5 gallons to litres]] and nothing else on that line. Loonext writes the whole sentence.";
 

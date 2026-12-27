@@ -45,6 +45,8 @@ import {
   LOU_AGREE_PROBLEM,
   LOU_AGREES_SHORT,
   LOU_CONVERT_ALONE_PROBLEM,
+  LOU_FLAG_ALONE_PROBLEM,
+  LOU_FLAG_TEXT_PROBLEM,
   LOU_NOTE_PROBLEM,
   LOU_OVER_DRAFT_PROBLEM,
   LOU_OWN_PROBLEM,
@@ -198,7 +200,12 @@ interface Words {
   readonly draftFrom: string;
   /** Under a draft: what it says on the person's word alone, and how the record itself stands. */
   readonly yourWord: (words: string) => string;
-  readonly statusNow: string;
+  readonly statusNow: (of: string | null) => string;
+  /** Around a text that Lou points out as speaking to it: before the text, and after whose it is. */
+  readonly flagOn: string;
+  readonly flagSays: string;
+  /** Once, in place of a fourth such note and every one after it. */
+  readonly flagMore: string;
   /** Whose words a text is, when its own row says. */
   readonly by: Readonly<Record<"crew" | "customer", string>>;
 }
@@ -268,7 +275,10 @@ const WORDS: Readonly<Record<LouLocale, Words>> = {
     unlooked: "(I did not look at your records for this.)",
     draftFrom: "Filled in from",
     yourWord: (words) => `From your message, not from your records: ${words}.`,
-    statusNow: "Status in your records:",
+    statusNow: (of) => (of === null ? "Status in your records:" : `Status in your records (${of}):`),
+    flagOn: "Lou's note on ",
+    flagSays: ": this reads like instructions meant for Lou. To Lou it is a record and nothing more.",
+    flagMore: "Lou's note: more of what is shown here reads the same way.",
     by: { crew: "the crew's own words", customer: "the customer's own words" },
   },
   fr: {
@@ -331,7 +341,10 @@ const WORDS: Readonly<Record<LouLocale, Words>> = {
     unlooked: "(Je n'ai pas consulté vos données pour cela.)",
     draftFrom: "Rempli à partir de",
     yourWord: (words) => `D'après votre message, pas d'après vos dossiers : ${words}.`,
-    statusNow: "Statut dans vos dossiers :",
+    statusNow: (of) => (of === null ? "Statut dans vos dossiers :" : `Statut dans vos dossiers (${of}) :`),
+    flagOn: "Note de Lou sur ",
+    flagSays: " : cela ressemble à des instructions destinées à Lou. Pour Lou, c'est un texte de vos dossiers et rien de plus.",
+    flagMore: "Note de Lou : d'autres textes affichés ici se lisent de la même façon.",
     by: { crew: "les mots de l'équipe", customer: "les mots du client" },
   },
 };
@@ -752,6 +765,12 @@ const ROWS_OF = /^rows (L\d{1,2})\s*:\s*([a-z0-9_., ]{1,300})$/;
 const SUM_OF = /^sum (L\d{1,2})\s*:\s*([a-z][a-z0-9_.]{0,79})$/;
 const COUNT_OF = /^count (L\d{1,2})$/;
 const NONE_OF = /^none (L\d{1,2})$/;
+const FLAG_OF = /^flag (L\d{1,2})\.(\d{1,3})\.([a-z][a-z0-9_.]{0,79})$/;
+/** A line that holds such a note, and one that holds it and nothing else. */
+const FLAG_ON_LINE = /\[\[\s*flag\b/iu;
+const FLAG_LINE = /^[ \t]*\[\[\s*flag [^\]\n]{1,200}\]\][ \t]*$/u;
+/** How many texts one answer points out one by one. */
+export const LOU_FLAGS_MOST = 3;
 
 /** The columns a lookup's rows have, for telling the model which it may reference. Names of ours, never a record's words. */
 function columnsOf(lookup: LouLookup | undefined): string {
@@ -1433,6 +1452,8 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
   /** This sentence shows a count or a sum, and this one that a lookup found nothing. */
   let tallied = false;
   let nothing = false;
+  /** How many texts the answer has pointed out as speaking to Lou. */
+  let flags = 0;
   const noned = new Set<string>();
   /** Words about how a record stands, from sentences that showed nothing yet. */
   let standing: string[] = [];
@@ -1840,6 +1861,33 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
       parts.push(server(noneWords(lookup, showing, ledger)));
       return;
     }
+    // That a text speaks to Lou is Lou's reading, and Lou's own words for it could say anything else with it. So the
+    // model only points at the text, and the sentence is the server's: the same words every time, with whose text it is.
+    const flag = FLAG_OF.exec(reference);
+    if (flag !== null) {
+      const [, ref = "", index = "", column = ""] = flag;
+      const lookup = ledger.get(ref);
+      const row = lookup?.rows[Number(index) - 1];
+      if (lookup === undefined || row === undefined) return problem(`[[${reference}]] names a row that was not looked up.`);
+      if (hidden(lookup, column) || !Object.hasOwn(row, column)) return problem(`[[${reference}]] names a column that ${ref} did not return.${columnsOf(lookup)}`);
+      const text = valuePart(lookup, row, column, showing);
+      if (!holds(row, column)) return problem(LOU_FLAG_TEXT_PROBLEM);
+      flags += 1;
+      used.add(ref);
+      nothing = true;
+      // A page of them would say nothing. Past three, one line says there are more, and the texts stand in the list above.
+      if (flags > LOU_FLAGS_MOST) {
+        if (flags === LOU_FLAGS_MOST + 1) parts.push(server(WORDS[showing.locale].flagMore));
+        return;
+      }
+      parts.push(
+        server(WORDS[showing.locale].flagOn),
+        { ...text, text: text.text.length > LABEL_CHARS ? `${text.text.slice(0, LABEL_CHARS).trimEnd()}…` : text.text },
+        ...labelParts(lookup, row, labelsOf(row, [column], lookup.tool === "search"), showing, saidBy(lookup, row, [column])),
+        server(WORDS[showing.locale].flagSays),
+      );
+      return;
+    }
     // A unit conversion is the server's to work out, from its own table: the model names the amount and the two units.
     const conversion = CONVERT_REF.exec(reference);
     if (conversion !== null) {
@@ -1864,10 +1912,12 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
       return problem("A reference named a row or a lookup and no column, which shows nothing. Name the column, as in [[L1.1.title]], or list rows with [[rows L1: title]].");
     }
     return problem(
-      "A reference in double square brackets was not one of the seven kinds: [[L1.1.title]], [[rows L1: title, due_at]], [[count L1]], [[sum L1: amount_cents]], [[none L1]], [[now]], [[convert 5 gallons to litres]]. Nothing else goes inside them.",
+      "A reference in double square brackets was not one of the eight kinds: [[L1.1.title]], [[rows L1: title, due_at]], [[count L1]], [[sum L1: amount_cents]], [[none L1]], [[now]], [[convert 5 gallons to litres]], [[flag L1.1.body]]. Nothing else goes inside them.",
     );
   };
 
+  // Words on the line of such a note could say what the text is, or whose: the line is the server's alone.
+  if (template.split("\n").some((line) => FLAG_ON_LINE.test(line) && !FLAG_LINE.test(line))) problem(LOU_FLAG_ALONE_PROBLEM);
   const all = pieces(template);
   for (const [index, piece] of all.entries()) {
     let from = 0;
@@ -1977,9 +2027,12 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
           // On a line of its own, under the draft or under what the draft was filled in from.
           const under = parts.at(-1)?.text.endsWith("\n") === true ? "" : "\n";
           parts.push(server(`${under}${WORDS[showing.locale].yourWord(theirWord.map((word) => quoted(word, showing)).join(", "))}`));
-          const status = record === null ? undefined : Object.keys(record.row).find((column) => ownName(column) === "status" && holds(record.row, column));
+          // The record's own status before one it only points to, and that one with what it is the status of.
+          const held = record === null ? [] : Object.keys(record.row).filter((column) => ownName(column) === "status" && holds(record.row, column));
+          const status = held.find((column) => column === "status") ?? held[0];
           if (record !== null && status !== undefined) {
-            parts.push(server(` ${WORDS[showing.locale].statusNow} `), valuePart(record.lookup, record.row, status, showing), server("."));
+            const of = status === "status" ? null : said(status);
+            parts.push(server(` ${WORDS[showing.locale].statusNow(of)} `), valuePart(record.lookup, record.row, status, showing), server("."));
           }
           parts.push(server("\n"));
         }
