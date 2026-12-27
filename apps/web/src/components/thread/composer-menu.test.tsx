@@ -67,13 +67,13 @@ it("keeps what a text and a note can carry under one plus, and the text while a 
 });
 
 it("says how late it is there once there is a text to send, and never over a note", async () => {
-  showComposer({ theirTime: <p>It is 11 PM there</p> });
-  expect(screen.queryByText("It is 11 PM there")).toBeNull();
+  showComposer({ theirTime: { clock: { timezone: "America/Toronto", source: "contact", local_hour: 23, quiet: true }, contactId: null } });
+  expect(screen.queryByText("It's about 11pm where they are.")).toBeNull();
   fireEvent.change(screen.getByRole("textbox", { name: "Message" }), { target: { value: "On it" } });
-  expect(screen.getByText("It is 11 PM there")).toBeInstanceOf(Element);
+  expect(screen.getByText("It's about 11pm where they are.")).toBeInstanceOf(Element);
   await openMenu("Add to message");
   fireEvent.click(screen.getByRole("menuitem", { name: "Note for the crew" }));
-  expect(screen.queryByText("It is 11 PM there")).toBeNull();
+  expect(screen.queryByText("It's about 11pm where they are.")).toBeNull();
 });
 
 it("provides attachments without a mode switch for a note-only member", () => {

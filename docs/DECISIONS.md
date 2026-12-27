@@ -11834,3 +11834,4 @@ A contact's page was a form: every field open, two rows of tabs, and four places
 - A row stays shaded while its menu is open, so it is clear which one the menu is for.
 - **A saved text is a "saved reply" everywhere**, in every client, on the website and in the history, in place of "template" (amends D255). In the message box a saved reply is one row to press, with no button on it. Its form asks for a category only once there is one, or from ten saved replies on.
 - **One call back for each person.** Only somebody's newest missed call or voicemail is marked and has Call back, on the calls list and on their page. A call the carrier marked as likely spam has neither, unless they are in Contacts or left a voicemail.
+- **At night the text can wait with one press.** Where the message box says how late it is for the customer, "Send at 8am" stands beside it and sends what is written in their next morning.

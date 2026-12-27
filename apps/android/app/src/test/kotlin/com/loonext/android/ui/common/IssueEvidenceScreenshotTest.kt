@@ -32,13 +32,19 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
+import com.loonext.android.core.model.DestinationClock
 import com.loonext.android.core.model.Template
+import com.loonext.android.features.compose.ComposerDrafts
+import com.loonext.android.features.compose.ComposerState
 import com.loonext.android.features.compose.NewConversationScreen
+import com.loonext.android.features.compose.ScheduleOutcome
 import com.loonext.android.features.compose.TemplatePickerSheet
+import com.loonext.android.features.compose.ThreadComposer
 import com.loonext.android.features.thread.EditNoteSheet
 import com.loonext.android.features.thread.MessageActionsSheet
 import com.loonext.android.features.thread.PendingBubble
 import com.loonext.android.features.thread.PendingSend
+import com.loonext.android.features.thread.PickedMention
 import com.loonext.android.features.thread.QueuedKind
 import com.loonext.android.features.thread.QueuedMedia
 import com.loonext.android.features.thread.QueuedSend
@@ -744,6 +750,34 @@ class IssueEvidenceScreenshotTest {
                 SearchContactHit(id = "p", name = "Hugo Marchand", phone_e164 = "+14155550109", matched_line = "9 Fence Road", opted_out = true),
                 blocked = false, onClick = {},
             )
+        }
+    }
+
+    @Test fun `a text written at night can wait for the morning`() = shoot("night-text", dark = false) {
+        val drafts = object : ComposerDrafts {
+            override suspend fun load(conversationId: String) = ""
+            override suspend fun save(conversationId: String, text: String) = Unit
+            override suspend fun clear(conversationId: String) = Unit
+            override suspend fun loadMentions(conversationId: String) = emptyList<PickedMention>()
+            override suspend fun saveMentions(conversationId: String, mentions: List<PickedMention>) = Unit
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(40.dp)) {
+            for (source in listOf("contact", "area_code")) {
+                ThreadComposer(
+                    state = ComposerState(source, drafts).apply { onTextChange("I can come by Thursday morning.") },
+                    noteOnly = false,
+                    banner = null,
+                    contactName = "Dana Whitcomb",
+                    businessName = "Loonext Fencing",
+                    loadTemplates = { emptyList() },
+                    onSendText = { _, _, _, _ -> true },
+                    onSaveNote = { _, _, _, _ -> },
+                    onNotice = {},
+                    destinationClock = DestinationClock(timezone = "America/Vancouver", source = source, local_hour = 22, quiet = true),
+                    onSetTheirTimezone = {},
+                    onScheduleSend = { _, _, _, _ -> ScheduleOutcome.Scheduled },
+                )
+            }
         }
     }
 

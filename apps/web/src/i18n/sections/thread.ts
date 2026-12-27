@@ -434,6 +434,7 @@ export const threadEn = {
   theirTimeAreaCode: "It's about {time} where they are, going by their area code.",
   theirTimeUnknown: "It's about {time} at your business. We don't know their time zone.",
   setTheirTimezone: "Set their time zone",
+  sendAtTime: "Send at {time}",
   quietHoursTail: "You can send it anyway, or pick a time in their morning.",
   pickAnotherTime: "Pick another time",
   scheduleItAnyway: "Schedule it anyway",
@@ -1242,6 +1243,7 @@ export const threadFr: Translated<typeof threadEn> = {
   theirTimeAreaCode: "Il est environ {time} là-bas, d'après son indicatif régional.",
   theirTimeUnknown: "Il est environ {time} à votre entreprise. Nous ne connaissons pas son fuseau horaire.",
   setTheirTimezone: "Régler son fuseau horaire",
+  sendAtTime: "Envoyer à {time}",
   quietHoursTail:
     "Vous pouvez l'envoyer quand même, ou choisir une heure le matin chez eux.",
   pickAnotherTime: "Choisir une autre heure",

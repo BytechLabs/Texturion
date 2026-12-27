@@ -605,6 +605,7 @@ enum ThreadStrings {
             "thread.theirTimeUnknown":
                 "It's about {time} at your business. We don't know their time zone.",
             "thread.setTheirTimezone": "Set their time zone",
+            "thread.sendAtTime": "Send at {time}",
             "thread.duplicateReplyNamed": "{name} replied {ago}.",
             "thread.duplicateReplyAuto": "An automatic reply went out {ago}.",
             "thread.agoJustNow": "just now",
@@ -1441,6 +1442,7 @@ enum ThreadStrings {
             "thread.theirTimeUnknown":
                 "Il est environ {time} à votre entreprise. Nous ne connaissons pas son fuseau horaire.",
             "thread.setTheirTimezone": "Régler son fuseau horaire",
+            "thread.sendAtTime": "Envoyer à {time}",
             "thread.duplicateReplyNamed": "{name} a répondu {ago}.",
             "thread.duplicateReplyAuto": "Une réponse automatique est partie {ago}.",
             "thread.agoJustNow": "à l'instant",

@@ -32,6 +32,7 @@ import {
 } from "@/components/thread/send-later-menu";
 import { scheduledQuietHour, useScheduleMessage } from "@/lib/api/scheduled-messages";
 import type { QuietHoursConfirmation } from "@/lib/api/scheduled-messages";
+import type { DestinationClock } from "@/lib/api/types";
 import { StagedFileChips } from "@/components/attachments/staged-file-chips";
 import { DropOverlay, useFileDrop } from "@/components/attachments/use-file-drop";
 import { useStagedFiles } from "@/components/attachments/use-staged-files";
@@ -120,6 +121,7 @@ import { insertMention, isMentionTrigger, resolveMentions } from './mentions';
 import type { PickedMention } from './mentions';
 import { consumeComposerFocus, onComposerFocusRequest } from "@/lib/inbox/shortcuts";
 import { TemplatePicker } from "./template-picker";
+import { TheirTime } from "./their-time";
 import type { MoneyAction } from "./use-money";
 import { useWrapUpRecorder } from "./use-wrap-up-recorder";
 import { WrapUpButton, WrapUpStrip } from "./wrap-up-dictation";
@@ -577,7 +579,7 @@ export function Composer({
   moneyActions?: readonly MoneyAction[];
   threadActions?: ReactNode;
   /** The hour where the customer is, when it is late there. Only once there is something to send them, so never over a note. */
-  theirTime?: ReactNode;
+  theirTime?: { clock: DestinationClock | null; contactId: string | null };
   /**
    * #302: called on each keystroke so teammates on this thread can see that
    * somebody is replying. Throttled by the caller — the keystroke rate is not
@@ -1462,7 +1464,9 @@ export function Composer({
           {threadActions}
         </div>
       )}
-      {!isNote && (text.trim() !== "" || attachments.length > 0) && theirTime}
+      {theirTime && !isNote && (text.trim() !== "" || attachments.length > 0) && (
+        <TheirTime {...theirTime} onSendAt={canSend ? (sendAt) => void scheduleFor(sendAt) : undefined} />
+      )}
       {!isNote && (suggestions.length > 0 || suggestReplies.isPending) && (
         <ReplySuggestionChips
           suggestions={suggestions}

@@ -620,15 +620,25 @@ struct ThreadComposerView: View {
     }
 
     private func theirNight(_ line: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: "moon")
-                .font(.scaled(IconSize.small))
-                .accessibilityHidden(true)
-            theirTime(line)
-                .font(.golos(13))
+        HStack(spacing: 12) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: "moon")
+                    .font(.scaled(IconSize.small))
+                    .accessibilityHidden(true)
+                theirTime(line)
+                    .font(.golos(13))
+            }
+            .foregroundStyle(BrandColor.ink)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if onScheduleSend != nil {
+                Button(t("thread.sendAtTime", ["time": TimestampFormat.compactWallHour(ScheduledSend.presetHour, locale: appLocale)])) {
+                    if let morning = nextMorning(in: destinationZone(destinationClock)) { scheduleFor(morning) }
+                }
+                .buttonStyle(.secondary)
+                .controlSize(.small)
+                .disabled(!canScheduleLater)
+            }
         }
-        .foregroundStyle(BrandColor.ink)
-        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 20)
         .padding(.top, 10)
     }

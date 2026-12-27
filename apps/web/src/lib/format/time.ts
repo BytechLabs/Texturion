@@ -381,7 +381,7 @@ export function formatWallHour(hour: number, locale: string): string {
 }
 
 export function formatCompactWallHour(hour: number, locale: Locale): string {
-  if (locale !== DEFAULT_LOCALE) return formatWallHour(hour, locale);
+  if (locale !== DEFAULT_LOCALE) return `${hour}\u00A0h`;
   const twelve = hour % 12 || 12;
   const suffix = hour < 12 ? "am" : "pm";
   return `${twelve}${suffix}`;

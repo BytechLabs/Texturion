@@ -410,6 +410,12 @@ export function schedulePresets(
   ];
 }
 
+/** The next 8am in that zone. After midnight that is the same day, unlike the "tomorrow" preset. */
+export function nextMorning(now: Date, timeZone: string): Date {
+  const today = nextLocalHour(now, timeZone, 0);
+  return today > now ? today : nextLocalHour(now, timeZone, 1);
+}
+
 /**
  * Read a wall-clock field out of an instant, in a given zone.
  *

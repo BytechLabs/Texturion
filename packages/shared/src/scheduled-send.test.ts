@@ -12,6 +12,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   isScheduledMessageLive,
+  nextMorning,
   SCHEDULED_HOLD_REASON_KEYS,
   SCHEDULED_HOLD_REASONS,
   SCHEDULED_MESSAGE_STATUSES,
@@ -64,6 +65,15 @@ describe("#233 presets land on the destination's wall clock", () => {
     const [tomorrow] = schedulePresets(now, "America/Los_Angeles", sayEn);
     expect(tomorrow.at).not.toBeNull();
     expect(hourIn(tomorrow.at!, "America/Los_Angeles")).toBe(8);
+  });
+
+  it.each([
+    ["2026-06-16T02:00:00Z", "2026-06-16T12:00:00.000Z"], // 10pm in Toronto
+    ["2026-06-16T05:00:00Z", "2026-06-16T12:00:00.000Z"], // 1am, so later the same day
+    ["2026-06-16T12:00:00Z", "2026-06-17T12:00:00.000Z"], // 8am sharp is over
+    ["2026-03-08T04:00:00Z", "2026-03-08T12:00:00.000Z"], // the clocks jump that night
+  ])("the next morning after %s is %s", (now, morning) => {
+    expect(nextMorning(new Date(now), "America/Toronto").toISOString()).toBe(morning);
   });
 
   it("is still 8am across the spring-forward boundary", () => {

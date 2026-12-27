@@ -137,4 +137,18 @@ class ScheduledSendTest {
             ScheduledSend.STATUSES.filter { ScheduledSend.isLive(it) },
         )
     }
+
+    @Test
+    fun `the next morning is the same day after midnight`() {
+        val toronto = ZoneId.of("America/Toronto")
+        val mornings = mapOf(
+            "2026-06-16T02:00:00Z" to "2026-06-16T12:00:00Z", // 10pm
+            "2026-06-16T05:00:00Z" to "2026-06-16T12:00:00Z", // 1am
+            "2026-06-16T12:00:00Z" to "2026-06-17T12:00:00Z", // 8am sharp is over
+            "2026-03-08T04:00:00Z" to "2026-03-08T12:00:00Z", // the clocks jump that night
+        )
+        mornings.forEach { (now, morning) ->
+            assertEquals(Instant.parse(morning), ScheduledSend.nextMorning(Instant.parse(now), toronto))
+        }
+    }
 }

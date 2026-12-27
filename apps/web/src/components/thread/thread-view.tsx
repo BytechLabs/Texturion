@@ -68,7 +68,6 @@ import { ComposerBannerCard } from "./composer-banners";
 import { Composer } from "./composer";
 import { AlertBanner } from "./alert-banner";
 import { ScheduledStrip } from "./scheduled-strip";
-import { TheirTime } from "./their-time";
 import { MessageList } from "./message-list";
 import { MessagePhoneActions } from "./message-phone-actions";
 import { ThreadHeader } from "./thread-header";
@@ -600,12 +599,10 @@ function ThreadLoaded({
               threadActions={threadActions}
               conversationId={conversationId}
               noteOnly={conversation.viewer_level === "note"}
-              theirTime={
-                <TheirTime
-                  clock={conversation.destination_clock}
-                  contactId={role === "read_only" ? null : conversation.contact.id}
-                />
-              }
+              theirTime={{
+                clock: conversation.destination_clock,
+                contactId: role === "read_only" ? null : conversation.contact.id,
+              }}
               onTyping={() => presence.onTyping()}
               moneyActions={money.actions}
               catchUp={{

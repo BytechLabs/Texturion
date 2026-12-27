@@ -692,6 +692,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.theirTimeUnknown" to
             "It's about {time} at your business. We don't know their time zone.",
         "thread.setTheirTimezone" to "Set their time zone",
+        "thread.sendAtTime" to "Send at {time}",
 
         // --- The durable outbox (#234) ------------------------------------------
         "thread.outboxStale" to
@@ -1548,6 +1549,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.theirTimeUnknown" to
             "Il est environ {time} à votre entreprise. Nous ne connaissons pas son fuseau horaire.",
         "thread.setTheirTimezone" to "Régler son fuseau horaire",
+        "thread.sendAtTime" to "Envoyer à {time}",
 
         // --- The durable outbox -----------------------------------------------------------
         "thread.outboxStale" to

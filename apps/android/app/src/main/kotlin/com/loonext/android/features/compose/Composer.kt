@@ -107,6 +107,7 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
+import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.time.TwoClocks
 import com.loonext.android.features.thread.MentionLogic
@@ -966,7 +967,20 @@ fun ThreadComposer(
             // note: it has no recipient to wake up.
             if (!isNote && (state.text.isNotBlank() || state.photos.isNotEmpty())) {
                 theirTimeLine(destinationClock, locale)?.let { line ->
-                    TheirNight(line, onSetTheirTimezone.takeIf { destinationClock?.source != "contact" })
+                    TheirNight(
+                        line,
+                        onSetTheirTimezone.takeIf { destinationClock?.source != "contact" },
+                        onSendInTheMorning = if (canScheduleLater) {
+                            {
+                                scheduleFor(
+                                    ScheduledSend.nextMorning(Instant.now(), destinationZone(destinationClock)),
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                        offersMorning = onScheduleSend != null,
+                    )
                 }
             }
 
@@ -2373,12 +2387,22 @@ suspend fun stageMmsMedia(
         )
     }
 
-/** How late it is where the customer is, and the way to correct it when it is a guess. */
+/**
+ * How late it is where the customer is, the way to correct it when it is a guess, and one press
+ * that sends the text in their morning instead.
+ */
 @Composable
-private fun TheirNight(line: String, onSetTheirTimezone: (() -> Unit)?) {
+private fun TheirNight(
+    line: String,
+    onSetTheirTimezone: (() -> Unit)?,
+    /** Null while what is written can't be sent. */
+    onSendInTheMorning: (() -> Unit)?,
+    offersMorning: Boolean,
+) {
     Row(
-        Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 10.dp),
+        Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             Icons.Outlined.DarkMode,
@@ -2402,6 +2426,21 @@ private fun TheirNight(line: String, onSetTheirTimezone: (() -> Unit)?) {
             },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
         )
+        if (offersMorning) {
+            SecondaryButton(
+                onClick = { onSendInTheMorning?.invoke() },
+                enabled = onSendInTheMorning != null,
+                compact = true,
+            ) {
+                Text(
+                    t(
+                        "thread.sendAtTime",
+                        "time" to TimestampFormat.compactWallHour(ScheduledSend.PRESET_HOUR, LocalAppLocale.current),
+                    ),
+                )
+            }
+        }
     }
 }

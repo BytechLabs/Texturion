@@ -1,5 +1,7 @@
+/** @vitest-environment happy-dom */
+import { cleanup, fireEvent, render as mount, screen } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { LocaleProvider } from "@/i18n/provider";
 import type { DestinationClock } from "@/lib/api/types";
@@ -23,6 +25,8 @@ const clock = (over: Partial<DestinationClock> = {}): DestinationClock => ({
 
 const render = (value: DestinationClock | null) =>
   renderToStaticMarkup(<TheirTime clock={value} contactId="ct-1" />);
+
+afterEach(cleanup);
 
 describe(TheirTime, () => {
   it("says nothing during the day", () => {
@@ -58,6 +62,15 @@ describe(TheirTime, () => {
     expect(unknown).toContain('href="/contacts/ct-1?edit=timezone"');
   });
 
+  it("sends in their morning with one press", () => {
+    const onSendAt = vi.fn<(sendAtIso: string) => void>();
+    mount(<TheirTime clock={clock({ source: "contact" })} contactId="ct-1" onSendAt={onSendAt} />);
+    fireEvent.click(screen.getByRole("button", { name: "Send at 8am" }));
+    const at = new Date(onSendAt.mock.calls[0][0]);
+    expect(at.getTime()).toBeGreaterThan(Date.now());
+    expect(at.toLocaleString("en-US", { timeZone: "America/Toronto", hour: "numeric" })).toBe("8 AM");
+  });
+
   it("offers no correction for a time somebody set, or to somebody who can't edit", () => {
     const set = render(clock({ source: "contact" }));
     expect(set).toContain("where they are.");
@@ -78,5 +91,6 @@ describe(TheirTime, () => {
     );
     expect(html).toMatch(/Il est environ 21\s+h /);
     expect(html).toContain(ending);
+    expect(html).toMatch(/Envoyer à 8\s+h/);
   });
 });
