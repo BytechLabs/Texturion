@@ -42,8 +42,8 @@ struct TaskDetailView: View {
             .modifier(TaskDetailQuestions(model: model, onClose: { dismiss() }))
             .sheet(item: $openBooking) { open in
                 BookTaskSheet(
-                    graph: graph, companyId: companyId, me: me, taskId: taskId, visitAt: open.visit?.when.at,
-                    bookingId: open.visit?.id, onSaved: booked
+                    graph: graph, companyId: companyId, me: me, taskId: taskId, visit: open.visit,
+                    after: open.after, onSaved: booked
                 )
             }
             .referencePickerSheet(
@@ -282,7 +282,12 @@ struct TaskDetailView: View {
         guard !task.isHidden else { return actions }
         if !hasChecklist(task) { actions.addChecklist = { startsChecklist = true } }
 
-        if !task.done, canWriteNotes { actions.book = { openBooking = OpenBooking(visit: $0) } }
+        if !task.done, canWriteNotes {
+            actions.book = { visit in
+                let last = task.visitsAhead(clock, nameOf: { _ in nil }).last
+                openBooking = OpenBooking(visit: visit, after: visit == nil ? last : nil)
+            }
+        }
         if let conversationId = task.conversation_id ?? task.customer_conversation_id, let onOpenConversation {
             actions.openConversation = { onOpenConversation(conversationId, nil) }
         }
@@ -443,10 +448,11 @@ struct TaskDetailView: View {
     }
 }
 
-/// The visit whose form is open. Nil in it books another.
+/// The visit whose form is open. Nil in it books another, like the last one when there is one.
 private struct OpenBooking: Identifiable {
     let id = UUID()
     let visit: VisitAhead?
+    let after: VisitAhead?
 }
 
 /// What a change can ask before it goes through, and the text a customer gets about it.

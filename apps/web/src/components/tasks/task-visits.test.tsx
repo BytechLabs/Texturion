@@ -52,6 +52,12 @@ describe(TaskVisits, () => {
     expect(lines()).toHaveLength(6);
   });
 
+  it("never folds away the first visit nobody is going to", () => {
+    const visits = [28, 29, 30, 31].map((day) => visitOn(day, "sam")).concat(visitOn(32), visitOn(33), visitOn(34, "sam"));
+    show([28], { visits, crewText: (ids) => ids.join(" and ") || "nobody yet" });
+    expect(lines()).toStrictEqual(["Booked today 8 AM, sam", "Tomorrow 8 AM, sam", "Wed 8 AM, sam", "Fri 8 AM, nobody yet", "Show 3 more"]);
+  });
+
   it("offers another booking once the last visit is over", () => {
     const onBook = show([21], { visits: [] });
     fireEvent.click(screen.getByRole("button", { name: "Book again" }));
@@ -81,12 +87,18 @@ describe(crewsDiffer, () => {
     expect(crewsDiffer(task, [visitOn(29, "dana", "sam"), visitOn(30, "sam")])).toBe(true);
     expect(crewsDiffer(task, [visitOn(29)])).toBe(true);
   });
+
+  it("is so when nobody is going at all, which has to be said", () => {
+    expect(crewsDiffer({ ...task, assigned_user_id: null, assignee_ids: [] }, [visitOn(29)])).toBe(true);
+  });
 });
 
 describe(crewsNameEverybody, () => {
   it("is so when each person goes at least once, on a visit that shows", () => {
     expect(crewsNameEverybody(task, [visitOn(29, "sam"), visitOn(30, "dana")])).toBe(true);
     expect(crewsNameEverybody(task, [visitOn(29, "sam")])).toBe(false);
-    expect(crewsNameEverybody(task, [28, 29, 30, 31, 32].map((day) => visitOn(day, "sam", "dana")))).toBe(false);
+    const long = [28, 29, 30, 31, 32].map((day) => visitOn(day, "sam"));
+    expect(crewsNameEverybody(task, [...long, visitOn(33, "dana")])).toBe(false);
+    expect(crewsNameEverybody({ ...task, assignee_ids: ["sam"] }, [...long, visitOn(33)])).toBe(true);
   });
 });

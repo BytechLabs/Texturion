@@ -68,6 +68,24 @@ final class TaskDetailFieldsTests: XCTestCase {
         XCTAssertEqual(rows(try task("\"scheduled_at\":\"\(encodeDueAt(at(24, 9)))\"")).visits.map(\.id), [nil])
     }
 
+    func testTheFirstVisitNobodyIsGoingToIsNeverFoldedAway() {
+        func visits(_ crews: [Int]) -> [VisitAhead] {
+            crews.enumerated().map { index, people in
+                VisitAhead(
+                    id: "b\(index)", when: TaskWhen(day: "2026-12-2\(index)", at: nil, booked: true),
+                    crew: (0 ..< people).map { AssigneeFace(id: "u\($0)", name: nil) }
+                )
+            }
+        }
+        let long = visits([1, 1, 1, 1, 0, 0, 1])
+        XCTAssertEqual(long.shownFirst(namesCrews: true).map(\.id), ["b0", "b1", "b2", "b4"])
+        XCTAssertEqual(long.shownFirst(namesCrews: false).map(\.id), ["b0", "b1", "b2"])
+        XCTAssertEqual(visits([0, 1, 1, 1, 0]).shownFirst(namesCrews: true).map(\.id), ["b0", "b1", "b2"])
+        XCTAssertEqual(visits([1, 1, 1, 1]).shownFirst(namesCrews: true).count, 4)
+        XCTAssertTrue(long.nameEverybody(of: [AssigneeFace(id: "u0", name: nil)]))
+        XCTAssertFalse(visits([1, 1, 1, 1, 2]).nameEverybody(of: [AssigneeFace(id: "u1", name: nil)]))
+    }
+
     func testVisitsSayWhoGoesWhenItIsNotEverybodyEveryTime() throws {
         let shown = rows(try task(visits([["u1", "u2"], ["u2"], []])))
         XCTAssertTrue(shown.visits.crewsDiffer(from: shown.people))
@@ -75,6 +93,8 @@ final class TaskDetailFieldsTests: XCTestCase {
         let words = shown.visits.map { $0.crewText(meUserId: "u1", locale: MessageLocale.en) }
         XCTAssertEqual(words, [listed(["you", "Ben"], locale: MessageLocale.en), "Ben", "nobody yet"])
         XCTAssertFalse(Array(shown.visits.dropFirst(2)).nameEverybody(of: shown.people))
+        let nobody = rows(try task("\"scheduled_at\":\"\(encodeDueAt(at(24, 9)))\""))
+        XCTAssertTrue(nobody.visits.crewsDiffer(from: nobody.people))
     }
 
     /// Its visit is on a number they can't see, so there is nothing to press.

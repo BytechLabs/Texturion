@@ -126,6 +126,14 @@ describe("telling the customer", () => {
     expect(customerToText(paint, ["2026-12-22"], "11:00", booking("b", { start: "10:00" }))?.customer).toBe("Ana");
   });
 
+  it("isn't offered for another day of the visit they already expect", () => {
+    const booked = { ...paint, customer_text: { ...paint.customer_text, next: "2026-12-23T10:00" } };
+    expect(customerToText(booked, ["2026-12-24"], "10:00")).toBeNull();
+    expect(customerToText(booked, ["2026-12-22"], "10:00")?.customer).toBe("Ana");
+    expect(customerToText(booked, ["2026-12-24"], "10:00", booking("b", { date: "2026-12-23", start: "10:00" }))?.customer).toBe("Ana");
+    expect(customerToText(booked, ["2026-12-25"], "10:00", booking("c", { date: "2026-12-24", start: "10:00" }))).toBeNull();
+  });
+
   it("says when the text goes", () => {
     vi.useFakeTimers({ now: new Date("2026-12-22T14:31:00Z") });
     const news = (recipient: string | null, send_at: string) => textNews({ recipient, send_at }, makeTranslate("en"));
@@ -226,6 +234,8 @@ describe("what a save sends", () => {
     const [{ date }] = all.bookings;
     expect([["sam"], ["mia"], []].map((people) => hasWork(all, people, date))).toEqual([true, false, true]);
     expect(hasWork(all, [], "2026-01-01")).toBe(false);
+    // Whoever is going to the task that is being booked, it has that day already.
+    expect(hasWork(all, ["mia"], date, all.bookings.find((one) => one.date === date)?.task_id)).toBe(true);
   });
 
   it("removes the booking being edited when its new place was already taken", () => {
