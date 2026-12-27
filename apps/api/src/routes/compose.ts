@@ -82,7 +82,7 @@ import {
   requireIdempotencyKey,
 } from "./messages";
 
-const composeSchema = z
+export const composeSchema = z
   .object({
     contact_id: z.uuid().optional(),
     phone_e164: z.string().trim().min(1).max(32).optional(),

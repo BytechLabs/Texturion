@@ -26,6 +26,12 @@ export const SUBPROCESSORS = [
     region: "cloudflareRegion",
   },
   {
+    name: "Amazon Web Services",
+    purpose: "amazonPurpose",
+    data: "amazonData",
+    region: "amazonRegion",
+  },
+  {
     name: "Resend",
     purpose: "resendPurpose",
     data: "resendData",

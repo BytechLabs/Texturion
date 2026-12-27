@@ -11803,6 +11803,19 @@ Texts, calls, notes, statuses, money, quotes, tasks and history were all in one 
 - **It is one line above the tab, where the other notices stand.** It covers nothing, never shows inside a conversation, and waits while the business itself needs something. After the yes the same line says when the new version installs.
 - The iPhone has no such way. The App Store updates apps overnight, and its card keeps the link.
 
+## D266 - email moves from Resend to Amazon
+
+- **Why.** Resend's free plan stops at 100 emails a day for everybody together. One busy business can use that up with alerts about new texts, and then nobody can get a sign-in code. Amazon SES is $0.10 for 1,000 emails.
+- **The bill has a hard limit in dollars.** The AWS account is made with the normal sign-up, because only those can have a monthly spend limit. It covers every service in the project, and Amazon enforces it by pausing the project. Budget alerts only warn, up to a day late, so they don't count as a limit. Nothing of ours goes into an AWS account without one.
+- **Resend goes in the end, and not before Amazon has proved itself.** Until then it is the backup: an email goes through Resend when Amazon answers that it won't take it. Sign-in email follows when sign-in moves to our own server, and Resend is removed after that.
+- **A retry never sends an email twice.** Resend has a key for that and Amazon doesn't, so the database holds it for a day, as a hash. An attempt that never reported back may be repeated after a minute: a bill that comes twice is better than one that never comes.
+- **An alert about a text has no backup but the push.** If Amazon is paused, hundreds of them would use up what sign-in codes and bills need. An emergency does have one.
+- **Alerts stop at 5,000 a day for everybody together**, about $15 a month. The account that sends sign-in codes and bills has a $20 limit, and a flood of texts must not pause it. The push still goes out.
+- A timeout is never sent a second way, because the first may have arrived.
+- **Bounces and spam reports from both land in one list**, and Amazon's own list is off. People can clear their address in the app, and a second list would go on refusing it.
+- Texts stay with Telnyx. Amazon's price for a text is higher.
+- Without the AWS settings everything goes through Resend, as before.
+
 ## D264 - one contact is a page to read, and lists start with one row (amends D174, D181, D245)
 
 A contact's page was a form: every field open, two rows of tabs, and four places to add something. The task list and the inbox put two or three rows of controls above the first line anybody came to read.

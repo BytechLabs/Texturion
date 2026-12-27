@@ -49,7 +49,7 @@ function auditShape(row: Record<string, unknown>): Record<string, unknown> {
   };
 }
 
-const createSchema = z.object({
+export const createSchema = z.object({
   name: z.string().trim().min(1).max(120),
   body: z.string().trim().min(1).max(2000),
   /**
@@ -64,7 +64,7 @@ const createSchema = z.object({
    category: z.string().trim().max(40).nullable().optional(),
 });
 
-const patchSchema = z
+export const patchSchema = z
   .object({
     name: z.string().trim().min(1).max(120).optional(),
     body: z.string().trim().min(1).max(2000).optional(),

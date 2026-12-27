@@ -254,6 +254,12 @@
         "file: the column declaration does not describe this file: ${detail}.",
         "send one \\`${CONTACT_IMPORT_COLUMN_FIELD}\\` per column, by index."
       ]
+    },
+    "subprocessors.ts": {
+      "why": "A company's own name on the public list of who handles data. Amazon Web Services is called that in French too, and the data agreement names it the same way.",
+      "literals": [
+        "Amazon Web Services"
+      ]
     }
   }
 }

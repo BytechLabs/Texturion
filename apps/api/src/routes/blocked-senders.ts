@@ -54,7 +54,7 @@ interface BlockedSenderRow {
   created_at: string;
 }
 
-const blockSchema = z.object({
+export const blockSchema = z.object({
   phone_e164: z
     .string()
     .trim()
