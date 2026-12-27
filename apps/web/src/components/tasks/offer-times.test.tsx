@@ -141,7 +141,7 @@ it("isn't there without a customer to text, for a visit already booked, or once 
 });
 
 const offer: VisitOffer = {
-  id: "o1", task_id: "t1", conversation_id: "c1", picked: null,
+  id: "o1", task_id: "t1", conversation_id: "c1", picked: null, clash: false,
   times: [{ starts_at: "2027-01-05T08:00:00Z", ends_at: "2027-01-05T10:00:00Z" }, { starts_at: "2027-01-06T13:00:00Z", ends_at: "2027-01-06T15:00:00Z" }],
 };
 const showOffer = (picked: number | null, canBook = true) => render(
@@ -164,6 +164,7 @@ it("books the time they picked when that couldn't happen by itself", async () =>
   sending = () => Promise.resolve({ text: null });
   showOffer(2);
   expect(screen.getByText("They picked Wed 1 PM")).toBeInstanceOf(Element);
+  expect(screen.queryByText("Not free then")).toBeNull();
   press("Book it");
   await waitFor(() => expect(apiFetch).toHaveBeenCalledWith("/v1/visit-offers/o1/book", { companyId: "co_1", method: "POST" }));
   // Tomorrow at eight can be too soon for a text, and then somebody has to say so.

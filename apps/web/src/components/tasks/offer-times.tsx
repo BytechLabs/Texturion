@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, Plus, TriangleAlert } from "lucide-react";
+import { ChevronDown, Plus, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -24,6 +24,7 @@ import { AddButton } from "./field-row";
 import { addMinutes, minutesBetween, nextWorkingDay } from "./planner-data";
 import type { PlannerTask, PlannerWeek } from "./planner-data";
 import { useZoneElsewhere } from "./task-clock";
+import { NotFree } from "./task-offer";
 
 type Row = OfferedTime & { key: string };
 
@@ -140,12 +141,7 @@ export function OfferTimes({ week, task, people, times, minutes, onBack, onSent 
                       className="flex min-h-10 w-full items-center gap-2 px-3 py-1.5 text-left transition-colors hover:bg-app-ink/5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset">
                       <span className="min-w-0 flex-1 tabular-nums">
                         {words}
-                        {shown?.times[at]?.busy && (
-                          <span className="flex items-start gap-1 text-[13px]">
-                            <TriangleAlert className="mt-0.5 size-3 shrink-0 text-warning" strokeWidth={2} aria-hidden />
-                            {t("tasks.offerBusy")}
-                          </span>
-                        )}
+                        {shown?.times[at]?.busy && <NotFree />}
                       </span>
                       <ChevronDown className={cn("size-4 shrink-0 text-app-muted transition-transform duration-150", isOpen && "rotate-180")} strokeWidth={1.75} aria-hidden />
                     </button>
@@ -173,6 +169,7 @@ export function OfferTimes({ week, task, people, times, minutes, onBack, onSent 
                             setOwn(rows.filter((other) => other.key !== row.key));
                             setOpenKey(null);
                           }}>
+                            <X strokeWidth={1.75} aria-hidden />
                             {t("tasks.offerRemove")}
                           </Button>
                         )}

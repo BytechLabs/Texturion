@@ -9,6 +9,7 @@ import { useMemberNames } from "@/components/inbox/member-avatar";
 import { LinkedTasks } from "@/components/tasks/linked-tasks";
 import { openNewTask } from "@/components/tasks/new-task";
 import { useTaskClock } from "@/components/tasks/task-clock";
+import { NotFree } from "@/components/tasks/task-offer";
 import { PriorityMark } from "@/components/tasks/task-planning-ui";
 import { taskGroup, taskWhen } from "@/components/tasks/task-when";
 import { useTaskDrawer } from "@/components/tasks/use-task-drawer";
@@ -294,6 +295,7 @@ function TaskRow({
             {line}
           </span>
         )}
+        {offer?.clash && <NotFree />}
       </span>
       {step ? (
         <span className="relative ml-auto shrink-0 self-center">

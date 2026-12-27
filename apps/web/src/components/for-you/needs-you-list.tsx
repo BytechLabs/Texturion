@@ -7,6 +7,8 @@ import { toast } from "sonner";
 
 import { Avatar, Row, SeeAll, ShowAll, Sign, TickRow } from "@/components/for-you/row";
 import { MyTaskRow } from "@/components/for-you/task-rows";
+import { useTaskClock } from "@/components/tasks/task-clock";
+import { offerLine } from "@/components/thread/use-work";
 import { EmptyState } from "@/components/ui/empty-state";
 import { undoableToast } from "@/components/ui/optimistic-undo";
 import { Timestamp } from "@/components/ui/timestamp";
@@ -14,6 +16,8 @@ import { useT } from "@/i18n/provider";
 import { ApiError } from "@/lib/api/error";
 import { useFinishReminder } from "@/lib/api/for-you";
 import type { ForYouFollowUp, ForYouTextAlert, ForYouTriageConversation, ForYouWaiting } from "@/lib/api/types";
+import { useVisitOffers } from "@/lib/api/visit-offers";
+import type { VisitOffer } from "@/lib/api/visit-offers";
 import type { NeedRow } from "@/lib/for-you/needs-you";
 import { contactDisplayName } from "@/lib/format/phone";
 import { formatTimestamp } from "@/lib/format/time";
@@ -34,8 +38,14 @@ function TextAlertRow({ item }: { item: ForYouTextAlert }) {
   );
 }
 
-function WaitingRow({ item, isUntaken }: { item: ForYouWaiting | ForYouTriageConversation; isUntaken: boolean }) {
+function WaitingRow({ item, isUntaken, offer }: {
+  item: ForYouWaiting | ForYouTriageConversation;
+  isUntaken: boolean;
+  /** They answered with a time, and nobody has booked it. */
+  offer?: VisitOffer;
+}) {
   const t = useT();
+  const clock = useTaskClock();
   const name = contactDisplayName(item.contact, t);
   const { missed_call: missed, last_message: said } = item;
   return (
@@ -50,7 +60,7 @@ function WaitingRow({ item, isUntaken }: { item: ForYouWaiting | ForYouTriageCon
       detail={
         missed
           ? t(missed.voicemail ? "thread.sysLeftVoicemail" : "thread.sysMissedCall")
-          : said && previewLine(previewFromSnippet(said), t)
+          : (offer ? offerLine(offer, clock, t) : said && previewLine(previewFromSnippet(said), t))
       }
       tone={missed ? "failed" : undefined}
       figure={<Timestamp at={missed?.at ?? item.last_message_at} style="short" />}
@@ -102,7 +112,7 @@ function ReminderRow({ item }: { item: ForYouFollowUp }) {
   );
 }
 
-function NeedLine({ need }: { need: NeedRow }) {
+function NeedLine({ need, offers }: { need: NeedRow; offers: ReadonlyMap<string, VisitOffer> }) {
   switch (need.kind) {
     case "text_alert": {
       return <TextAlertRow item={need.item} />;
@@ -116,7 +126,7 @@ function NeedLine({ need }: { need: NeedRow }) {
     }
     case "lead":
     case "waiting": {
-      return <WaitingRow item={need.item} isUntaken={need.isUntaken} />;
+      return <WaitingRow item={need.item} isUntaken={need.isUntaken} offer={offers.get(need.item.conversation_id)} />;
     }
   }
 }
@@ -137,6 +147,7 @@ export function NeedsYouList({
 }) {
   const t = useT();
   const [all, setAll] = useState(false);
+  const offers = new Map(useVisitOffers().flatMap((offer) => offer.picked === null ? [] : [[offer.conversation_id, offer]]));
   // Beside the lines on a computer there is room for more.
   const room = useIsXl() ? 2 * NEEDS_SHOWN : NEEDS_SHOWN;
   const shown = all ? needs : firstNeeds(needs, room);
@@ -148,7 +159,7 @@ export function NeedsYouList({
       ) : (
         <div className="divide-y divide-app-line-soft">
           {shown.map((need) => (
-            <NeedLine key={`${need.kind}:${need.id}`} need={need} />
+            <NeedLine key={`${need.kind}:${need.id}`} need={need} offers={offers} />
           ))}
           {shown.length < needs.length ? (
             <ShowAll count={needs.length + notSent} onShow={() => setAll(true)} />

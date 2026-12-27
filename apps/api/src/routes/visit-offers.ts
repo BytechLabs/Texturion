@@ -64,6 +64,8 @@ interface VisitOffer {
   expires_at: string;
   /** The number they answered with when that couldn't be booked by itself. */
   picked: number | null;
+  /** Somebody who would go has something else at that time. */
+  clash: boolean;
 }
 
 const refuse = {

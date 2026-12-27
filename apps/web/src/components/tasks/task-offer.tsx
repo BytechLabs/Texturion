@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarClock, X } from "lucide-react";
+import { CalendarClock, TriangleAlert, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -9,11 +9,23 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useT } from "@/i18n/provider";
 import { pickedTime, useEndOffer } from "@/lib/api/visit-offers";
 import type { VisitOffer } from "@/lib/api/visit-offers";
+import { cn } from "@/lib/utils";
 
 import { FieldRow } from "./field-row";
 import type { TaskClock } from "./task-clock";
 import { formatWhen, upperFirst, visitWhen } from "./task-when";
 import { useBookPickedTime } from "./use-book-picked";
+
+/** Somebody who goes has something else then. */
+export function NotFree({ className }: { className?: string }) {
+  const t = useT();
+  return (
+    <span className={cn("flex items-start gap-1 text-[13px]", className)}>
+      <TriangleAlert className="mt-0.5 size-3 shrink-0 text-warning" strokeWidth={2} aria-hidden />
+      {t("tasks.offerBusy")}
+    </span>
+  );
+}
 
 /** Where the visit goes on a task: the times its customer can pick from, or the one they picked (D277). */
 export function TaskOffer({ offer, clock, canBook }: { offer: VisitOffer; clock: TaskClock; canBook: boolean }) {
@@ -30,7 +42,10 @@ export function TaskOffer({ offer, clock, canBook }: { offer: VisitOffer; clock:
       <FieldRow icon={CalendarClock} action={canBook && (
         <Button type="button" size="sm" disabled={isBooking} onClick={() => book(offer.id)}>{t("tasks.offerBook")}</Button>
       )}>
-        <p className="px-2 py-2 text-base md:text-sm">{t("tasks.offerPicked", { when: when(picked.starts_at) })}</p>
+        <div className="px-2 py-2 text-base md:text-sm">
+          <p>{t("tasks.offerPicked", { when: when(picked.starts_at) })}</p>
+          {offer.clash && <NotFree />}
+        </div>
       </FieldRow>
     );
   }

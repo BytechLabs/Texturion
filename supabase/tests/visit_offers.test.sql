@@ -223,7 +223,10 @@ begin
   perform public.api_end_visit_offer(company, offer);
   if (pg_temp.pick(company, conversation, answer, 2) ->> 'starts_at')::timestamptz is distinct from later or exists (select 1 from public.api_visit_offers(company))
   then raise exception 'An answer came back after it was ended'; end if;
-  update public.visit_offers set picked = 2 where id = offer;
+  update public.visit_offers set picked = 2, assignee_ids = array[sam] where id = offer;
+  if (select o.clash from public.api_visit_offers(company) o) is distinct from true then raise exception 'Nothing says that Sam is away then'; end if;
+  update public.visit_offers set assignee_ids = '{}' where id = offer;
+  if (select o.clash from public.api_visit_offers(company) o) is distinct from false then raise exception 'Nobody goes yet, and somebody is said to be away'; end if;
   -- The text can't go out before the visit, so whoever books it is told that they have to say so.
   result := public.api_book_picked_time(company, owner_id, offer, later, 'America/Toronto', 'company');
   if (result ->> 'outcome', result -> 'text', result ->> 'nobody') is distinct from ('booked', 'null'::jsonb, 'true') or not exists (select 1 from public.task_schedule_blocks where task_id = elsewhere and starts_at = later and assignee_id is null)

@@ -416,11 +416,17 @@ grant execute on function public.api_end_visit_offer(uuid, uuid) to service_role
 -- What is still going on: a customer with times to pick from, or an answer nobody has acted on.
 create function public.api_visit_offers(p_company_id uuid, p_task_id uuid default null, p_conversation_id uuid default null)
 returns table (id uuid, task_id uuid, conversation_id uuid, times jsonb, assignee_ids uuid[], expires_at timestamptz,
-  picked smallint, customer text, title text)
+  picked smallint, clash boolean, customer text, title text)
 language sql stable set search_path = '' as $$
   select o.id, o.task_id, o.conversation_id,
       (select jsonb_agg(x - 'booked_text' order by n) from jsonb_array_elements(o.times) with ordinality e(x, n)),
-      o.assignee_ids, o.expires_at, o.picked, c.name, t.title
+      o.assignee_ids, o.expires_at, o.picked,
+      -- Whoever would go has something else then.
+      o.picked is not null and exists (select 1
+        from public.api_busy_times(p_company_id, (o.times -> (o.picked - 1) ->> 'starts_at')::timestamptz,
+          (o.times -> (o.picked - 1) ->> 'ends_at')::timestamptz, o.task_id) busy
+       where busy.assignee_id = any(o.assignee_ids)),
+      c.name, t.title
     from public.visit_offers o join public.tasks t on t.id = o.task_id and t.company_id = o.company_id
     join public.messages m on m.id = o.message_id
     join public.conversations cv on cv.id = o.conversation_id and cv.deleted_at is null

@@ -40,6 +40,8 @@ export interface LeadLine {
   quiet?: boolean;
   /** Somebody is expected at the customer's, rather than having something to finish. */
   visit?: boolean;
+  /** The detail is a reason to look before pressing. */
+  warns?: boolean;
   tone: LeadTone;
   title: string;
   detail: string;
@@ -254,7 +256,8 @@ export function useWork({
         id: about,
         tone: "good",
         title: line,
-        detail: task.title,
+        warns: offer.clash,
+        detail: offer.clash ? t("tasks.offerBusy") : task.title,
         action: canWrite && canText
           ? {
               label: t("tasks.offerBook"),

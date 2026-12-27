@@ -13,6 +13,8 @@ export interface VisitOffer {
   times: { starts_at: string; ends_at: string }[];
   /** The number they answered with, when that couldn't be booked by itself. */
   picked: number | null;
+  /** Somebody who would go has something else at the time they picked. */
+  clash: boolean;
 }
 
 /** A time to offer, on the business's clock. */
@@ -33,10 +35,10 @@ export interface OfferPreview {
 /** The time they answered with. */
 export const pickedTime = (offer: VisitOffer) => offer.picked === null ? undefined : offer.times[offer.picked - 1];
 
-/** An older server doesn't have these, which reads as nothing offered. */
-export function useVisitOffers(about: { conversationId: string } | { taskId: string }, enabled = true) {
+/** An older server doesn't have these, which reads as nothing offered. Without a task or a conversation, everybody's. */
+export function useVisitOffers(about: { conversationId?: string; taskId?: string } = {}, enabled = true) {
   const companyId = useCompanyId();
-  const searchParams = "taskId" in about ? { task_id: about.taskId } : { conversation_id: about.conversationId };
+  const searchParams = { task_id: about.taskId, conversation_id: about.conversationId };
   const { data } = useQuery({
     queryKey: [...keys.tasks.visitOffers(companyId), searchParams],
     queryFn: ({ signal }) => apiFetch<{ offers: VisitOffer[] }>("/v1/visit-offers", { companyId, searchParams, signal }),
