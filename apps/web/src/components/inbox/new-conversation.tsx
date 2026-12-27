@@ -508,6 +508,12 @@ export function NewConversation() {
                 {recipient.kind === "contact" && recipient.contact.name?.trim() && (
                   <OnlyNumber contact={recipient.contact} />
                 )}
+                {/* Opted out is a sentence over Send, so only the other sign is needed here. */}
+                <ContactSigns
+                  contact={{
+                    phone_e164: recipient.kind === "contact" ? recipient.contact.phone_e164 : recipient.e164,
+                  }}
+                />
                 <button
                   type="button"
                   onClick={() => setRecipient(null)}
@@ -668,12 +674,11 @@ export function NewConversation() {
               )}
             </div>
           )}
+          {recipient?.kind === "contact" && (
+            <ContactNumberChoice contactId={recipient.contact.id} selected={selectedNumber}
+              onNumberChange={setSelectedNumber} onOptOutChange={setContactOptedOut} />
+          )}
         </div>
-
-        {recipient?.kind === "contact" && (
-          <ContactNumberChoice contactId={recipient.contact.id} selected={selectedNumber}
-            onNumberChange={setSelectedNumber} onOptOutChange={setContactOptedOut} />
-        )}
 
         {/* From number (Pro companies can hold two). */}
         {activeNumbers.length > 1 && (
@@ -944,25 +949,22 @@ function ContactNumberChoice({
   }, [optedOut, onOptOutChange]);
   if (!contact.data || !phones?.length) return null;
   return (
-    <div className="space-y-1.5">
-      <Label htmlFor="compose-recipient-number">{t("contacts.fieldNumber")}</Label>
-      <SimpleSelect
-        id="compose-recipient-number"
-        value={selected ?? contact.data.phone_e164}
-        onValueChange={(value) => onNumberChange(value === contact.data?.phone_e164 ? null : value)}
-        options={[
-          {
-            value: contact.data.phone_e164,
-            label: `${t("contacts.phoneMain")}, ${formatPhone(contact.data.phone_e164)}`,
-          },
-          ...phones.map((entry) => ({
-            value: entry.phone_e164,
-            label: [entry.label, formatPhone(entry.phone_e164), entry.opted_out ? t("contacts.phoneOptedOut") : null]
-              .filter(Boolean).join(", "),
-          })),
-        ]}
-      />
-    </div>
+    <SimpleSelect
+      ariaLabel={t("contacts.fieldNumber")}
+      value={selected ?? contact.data.phone_e164}
+      onValueChange={(value) => onNumberChange(value === contact.data?.phone_e164 ? null : value)}
+      options={[
+        {
+          value: contact.data.phone_e164,
+          label: `${t("contacts.phoneMain")}, ${formatPhone(contact.data.phone_e164)}`,
+        },
+        ...phones.map((entry) => ({
+          value: entry.phone_e164,
+          label: [entry.label, formatPhone(entry.phone_e164), entry.opted_out ? t("contacts.phoneOptedOut") : null]
+            .filter(Boolean).join(", "),
+        })),
+      ]}
+    />
   );
 }
 
