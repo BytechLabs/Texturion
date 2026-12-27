@@ -1446,7 +1446,7 @@ private fun RegistrationSetupBanner(step: String?, role: String?, onOpen: () -> 
 private fun TwoFactorDeadlineBanner(company: CompanyView?, onOpen: () -> Unit) {
     val setup = company?.mfa_setup ?: return
     if (setup.enrolled) return
-    val zone = runCatching { java.time.ZoneId.of(company.timezone) }.getOrDefault(java.time.ZoneId.systemDefault())
+    val zone = workspaceZone(company.timezone)
     val deadline = TimestampFormat.exact(setup.grace_until, LocalAppLocale.current, zone)
     if (deadline.isEmpty()) return
 

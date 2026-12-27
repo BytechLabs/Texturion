@@ -1,7 +1,7 @@
 "use client";
 
 import { firstNeeds, NEEDS_SHOWN } from "@loonext/shared";
-import { BellRing, Check, MessageCircleOff, MessageCircleWarning, PhoneMissed, Voicemail } from "lucide-react";
+import { BellRing, CalendarClock, Check, MessageCircleOff, MessageCircleWarning, PhoneMissed, Voicemail } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -53,12 +53,13 @@ function WaitingRow({ item, isUntaken, offer }: {
   function why() {
     if (missed) return t(missed.voicemail ? "thread.sysLeftVoicemail" : "thread.sysMissedCall");
     if (failed) return t("inbox.forYouTextFailed");
-    if (offer) return offerLine(offer, clock, t);
+    if (offer) return t("inbox.forYouNotBooked", { picked: offerLine(offer, clock, t) });
     return said && previewLine(previewFromSnippet(said), t);
   }
   function sign() {
     if (missed) return <Sign icon={missed.voicemail ? Voicemail : PhoneMissed} tone="failed" />;
-    return failed ? <Sign icon={MessageCircleWarning} tone="failed" /> : <Avatar name={name} />;
+    if (failed) return <Sign icon={MessageCircleWarning} tone="failed" />;
+    return offer ? <Sign icon={CalendarClock} /> : <Avatar name={name} />;
   }
   return (
     <Row

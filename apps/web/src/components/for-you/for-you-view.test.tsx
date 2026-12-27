@@ -281,7 +281,7 @@ describe("the list of what needs this member", () => {
       { ...asks, conversation_id: "conv-y", contact: { id: "y", name: "Yan", phone_e164: "+16135550113" } },
     ] });
     show();
-    expect(screen.getAllByText(/^They picked /)).toHaveLength(1);
+    expect(screen.getAllByText(/^They picked .*, not booked yet$/)).toHaveLength(1);
     expect(link(/Wendy Lead.*They picked/)).toBe("/inbox/conv-w");
     expect(link(/Xen.*Missed call/)).toBe("/inbox/conv-x");
   });

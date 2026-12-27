@@ -273,12 +273,13 @@ struct BookingSheet: View {
         let waiting = week.toBook
         let choices = typed.isEmpty
             ? (waiting.isEmpty ? unfinished : waiting)
-            : (waiting + unfinished.filter(\.booked)).filter { $0.title.localizedStandardContains(typed) }
+            : (waiting + unfinished.filter { $0.booked && !$0.goesOn }).filter { $0.title.localizedStandardContains(typed) }
         let isNew = !typed.isEmpty && !unfinished.contains { $0.title.lowercased() == typed.lowercased() }
         return PaperCard {
             ForEach(choices) { choice in
                 if choice.id != choices.first?.id { RowDivider() }
-                taskRow(choice.title, detail: bookedWhen(choice), waiting: choice.booked ? nil : choice) { choose(choice.id) }
+                let booked = bookedWhen(choice)
+                taskRow(choice.title, detail: booked, waiting: booked == nil ? choice : nil) { choose(choice.id) }
             }
             if isNew {
                 if !choices.isEmpty { RowDivider() }

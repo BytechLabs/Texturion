@@ -164,12 +164,12 @@ final class MainScreenPicturesTests: XCTestCase {
     }
 
     private func keepOffer(
-        _ name: String, width: CGFloat, locale: String, opens: Int? = nil, size: DynamicTypeSize = .large
+        _ name: String, width: CGFloat, locale: String, opens: Int? = nil, isBusy: Bool = false, size: DynamicTypeSize = .large
     ) async throws {
         let week = week
         let task = try XCTUnwrap(week.tasks.first)
         try await keepPictures(
-            name, width: width, height: 800, locale: locale, answers: offered(locale, secondIsBusy: opens != nil),
+            name, width: width, height: 800, locale: locale, answers: offered(locale, secondIsBusy: isBusy || opens != nil),
             until: "POST /v1/visit-offers/preview"
         ) { server in
             OpenedOffer(
@@ -186,6 +186,7 @@ final class MainScreenPicturesTests: XCTestCase {
     func testTheTextACustomerPicksATimeFrom() async throws {
         for phone in phones {
             try await keepOffer("offer times\(phone.name)", width: phone.width, locale: phone.locale)
+            try await keepOffer("offer times busy\(phone.name)", width: phone.width, locale: phone.locale, isBusy: true)
             try await keepOffer("offer times open\(phone.name)", width: phone.width, locale: phone.locale, opens: 1)
         }
         try await keepOffer(

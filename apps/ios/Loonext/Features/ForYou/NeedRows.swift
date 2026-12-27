@@ -54,7 +54,8 @@ struct WaitingCustomer {
             return AppStrings.translate(locale, missed.voicemail ? "thread.sysLeftVoicemail" : "thread.sysMissedCall")
         }
         if said?.failed == true { return AppStrings.translate(locale, "inbox.forYouTextFailed") }
-        return picked?.line(clock: clock, locale: locale) ?? messagePreview(said, locale: locale)
+        guard let picked else { return messagePreview(said, locale: locale) }
+        return AppStrings.translate(locale, "inbox.forYouNotBooked", ["picked": picked.line(clock: clock, locale: locale)])
     }
 }
 

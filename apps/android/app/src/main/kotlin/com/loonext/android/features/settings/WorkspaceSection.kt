@@ -27,6 +27,7 @@ import com.loonext.android.core.model.CompanyView
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.model.MessageLocale
 import com.loonext.android.core.time.TimestampFormat
+import com.loonext.android.core.time.workspaceZone
 import com.loonext.android.ui.common.ItemRow
 import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.SecondaryButton
@@ -36,7 +37,6 @@ import com.loonext.android.ui.common.SegmentedSize
 import com.loonext.android.ui.common.rememberCacheFirst
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.userMessage
-import java.time.ZoneId
 import java.time.ZonedDateTime
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.delay
@@ -171,7 +171,7 @@ private fun rememberClock(timezone: String, locale: String?): String {
             delay(15_000)
         }
     }
-    val zone = runCatching { ZoneId.of(timezone) }.getOrDefault(ZoneId.systemDefault())
+    val zone = workspaceZone(timezone)
     return TimestampFormat.clock(now.withZoneSameInstant(zone), locale)
 }
 

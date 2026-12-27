@@ -332,7 +332,7 @@ final class VisitOfferTests: XCTestCase {
             .why(picked: offers.pickedByConversation["c1"], clock: clock, locale: "en")
         }
         let zone = TimeZone.current
-        let picked = offer(picked: 2).line(clock: clock, locale: "en", phone: zone)
+        let picked = "\(offer(picked: 2).line(clock: clock, locale: "en", phone: zone)), not booked yet"
         XCTAssertEqual(why([offer("other", picked: 1, in: "c2"), offer(picked: 2)]), picked)
         // Still waiting for them, or an answer that isn't one of the times.
         let nothing = why([])

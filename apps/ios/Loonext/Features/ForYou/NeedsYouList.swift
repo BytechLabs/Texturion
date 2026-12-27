@@ -92,17 +92,18 @@ struct NeedsYouList: View {
     }
 
     private func waitingRow(_ customer: WaitingCustomer) -> some View {
-        let sign: RowSign? = badSign(customer).map { RowSign(symbol: $0, color: BrandColor.destructive) }
+        let offer = picked[customer.conversationId]
+        let bad = badSign(customer).map { RowSign(symbol: $0, color: BrandColor.destructive) }
         return PersonRow(
             name: customer.contact?.name,
             phone: customer.contact?.phone_e164,
             detail: plainText(customer.why(
-                picked: picked[customer.conversationId], clock: TaskClock(in: workspaceZone), locale: appLocale
+                picked: offer, clock: TaskClock(in: workspaceZone), locale: appLocale
             )),
-            detailColor: sign == nil ? BrandColor.muted600 : BrandColor.destructive,
+            detailColor: bad == nil ? BrandColor.muted600 : BrandColor.destructive,
             at: customer.at,
             chip: chip(customer),
-            sign: sign,
+            sign: bad ?? (offer == nil ? nil : RowSign(symbol: "calendar.badge.clock")),
             onOpen: { actions.openConversation(customer.conversationId) }
         )
     }

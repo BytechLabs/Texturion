@@ -5,6 +5,10 @@ object WhatsNewStrings : AppStrings.Section {
     override val en = mapOf(
         "whatsNew.customerPicksTitle" to "Let your customer pick the time",
         "whatsNew.customerPicksBody" to "Press “Let them pick” where you book a visit. Your customer gets one text with two or three free times and answers with a number. The visit is booked and they get a text that says so.",
+        "whatsNew.weekCarriesOnTitle" to "Next week from last week",
+        "whatsNew.weekCarriesOnBody" to "Work that ran for several days goes on. Open next week in the Planner and press Book all: those tasks come first, with the same days, hours and people. Untick what is finished, and book the rest in one press.",
+        "whatsNew.clocksThatStoppedTitle" to "The right hour in Western Canada",
+        "whatsNew.clocksThatStoppedBody" to "British Columbia, Alberta, Manitoba and Yukon no longer change their clocks. An older Android phone could show a visit there an hour early. It shows the right hour now.",
         "whatsNew.addADayTitle" to "One more day in one press",
         "whatsNew.addADayBody" to "When a task takes another day, press “Add a day” on it. The same people and hours are filled in, on the next day they work. A visit nobody is going to now stands out there too.",
         "whatsNew.reminderLostTitle" to "Know when a reminder didn’t arrive",
@@ -23,15 +27,15 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.quotesFollowUpBody" to "Tick “Remind them after 3 and 7 days” when you write a quote. The reminders stop when the customer answers. If they say yes in a call, press the quote and choose “They said yes”.",
         "whatsNew.forYouInOneListTitle" to "For you is one short list",
         "whatsNew.forYouInOneListBody" to "What needs you now is on top: a text that didn’t go, today’s visits, a new customer, a late task, somebody who called. Everything else is one line, such as the money you’re owed. Press a line to open it.",
-        "whatsNew.inviteWithALinkTitle" to "Invite somebody with a link",
-        "whatsNew.inviteWithALinkBody" to "On the Team page, type a name and text them the link, no email needed. Choose their role and which numbers they can use before they join, and change it any time by pressing their name.",
-        "whatsNew.whatTheyNeedFirstTitle" to "See what a customer needs first",
-        "whatsNew.whatTheyNeedFirstBody" to "A line under the customer’s name says it: a quote to answer, money owed, a visit today. Press it for their tasks, notes, photos and files. The texts below are only what was said.",
     )
 
     override val frCA = mapOf(
         "whatsNew.customerPicksTitle" to "Laissez votre client choisir l’heure",
         "whatsNew.customerPicksBody" to "Touchez « Laisser choisir » en planifiant une visite. Votre client reçoit deux ou trois heures libres et répond par un numéro. La visite est planifiée et un texto le lui confirme.",
+        "whatsNew.weekCarriesOnTitle" to "La semaine prochaine, comme celle d’avant",
+        "whatsNew.weekCarriesOnBody" to "Un travail de plusieurs jours continue. Ouvrez la semaine prochaine dans le Planificateur et touchez Tout planifier : mêmes jours, mêmes heures, mêmes personnes. Décochez ce qui est terminé et planifiez le reste.",
+        "whatsNew.clocksThatStoppedTitle" to "La bonne heure dans l’Ouest canadien",
+        "whatsNew.clocksThatStoppedBody" to "La Colombie-Britannique, l’Alberta, le Manitoba et le Yukon ne changent plus d’heure. Un ancien téléphone Android pouvait y afficher une visite une heure trop tôt. Il affiche maintenant la bonne heure.",
         "whatsNew.addADayTitle" to "Un jour de plus en un geste",
         "whatsNew.addADayBody" to "Quand une tâche prend un jour de plus, touchez « Ajouter un jour ». Les mêmes personnes et heures sont remplies, au prochain jour travaillé. Une visite sans personne se remarque aussi.",
         "whatsNew.reminderLostTitle" to "Sachez quand un rappel n’est pas arrivé",
@@ -50,9 +54,5 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.quotesFollowUpBody" to "Cochez « Envoyer un rappel après 3 et 7 jours » en écrivant un devis. Les rappels s’arrêtent quand le client répond. S’il dit oui au téléphone, touchez le devis et choisissez « Le client a dit oui ».",
         "whatsNew.forYouInOneListTitle" to "Pour vous tient en une courte liste",
         "whatsNew.forYouInOneListBody" to "Ce qui vous attend est en haut : un texto non envoyé, les visites du jour, un nouveau client, une tâche en retard, un appel manqué. Le reste tient en une ligne, comme l’argent qu’on vous doit. Touchez-la pour l’ouvrir.",
-        "whatsNew.inviteWithALinkTitle" to "Invitez quelqu’un avec un lien",
-        "whatsNew.inviteWithALinkBody" to "Dans Équipe, entrez un nom et textez-lui le lien, sans courriel. Choisissez son rôle et les numéros qu’il peut utiliser avant son arrivée, et changez-les quand vous voulez en touchant son nom.",
-        "whatsNew.whatTheyNeedFirstTitle" to "Voyez d’abord ce qu’il faut au client",
-        "whatsNew.whatTheyNeedFirstBody" to "Une ligne sous son nom le dit : devis sans réponse, argent dû, visite du jour. Touchez-la pour ses tâches, notes, photos et fichiers. En dessous, il ne reste que ce que vous vous êtes dit.",
     )
 }

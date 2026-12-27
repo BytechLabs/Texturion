@@ -808,7 +808,8 @@ class IssueEvidenceScreenshotTest {
     @Test @Config(qualifiers = "w320dp-h844dp-xhdpi")
     fun `offer-text-fr-small light`() =
         offer("offer-text-fr-small", dark = false, widthDp = 320, locale = MessageLocale.FR_CA, fontScale = 1.5f)
-    @Test fun `offer-time light`() = offer("offer-time", dark = false, upTo = OfferStep.TIME)
+    @Test fun `offer-busy light`() = offer("offer-busy", dark = false, isBusy = true)
+    @Test fun `offer-time light`() = offer("offer-time", dark = false, upTo = OfferStep.TIME, isBusy = true)
 
     @Test fun `offer-waiting light`() = offered("offer-waiting", dark = false, picked = null)
     @Test fun `offer-waiting dark`() = offered("offer-waiting", dark = true, picked = null)
@@ -829,6 +830,7 @@ class IssueEvidenceScreenshotTest {
         name: String,
         dark: Boolean,
         upTo: OfferStep = OfferStep.TEXT,
+        isBusy: Boolean = false,
         widthDp: Int = 390,
         locale: String = MessageLocale.EN,
         fontScale: Float = 1f,
@@ -841,7 +843,7 @@ class IssueEvidenceScreenshotTest {
         val lines = times.mapIndexed { index, at -> "${index + 1}: ${at.format(clock)}" }
         extraJson["/v1/visit-offers"] = """{"offers":[]}"""
         extraJson["/v1/visit-offers/preview"] = """{"assignee_ids":["usr_3"],"times":[${
-            times.mapIndexed { index, at -> """{"date":"${at.toLocalDate()}","start":"${at.toLocalTime()}","end":"${at.toLocalTime().plusHours(2)}","busy":${upTo == OfferStep.TIME && index == 1}}""" }.joinToString(",")
+            times.mapIndexed { index, at -> """{"date":"${at.toLocalDate()}","start":"${at.toLocalTime()}","end":"${at.toLocalTime().plusHours(2)}","busy":${isBusy && index == 1}}""" }.joinToString(",")
         }],"text":${JsonPrimitive((listOf(question) + lines).joinToString("\n"))}}"""
         extraJson["/v1/planner"] = plannerWeekJson().replace("Dana Brightside", "Jordan Lee").replace("Priya Nair", "Sam Okafor").replace("Sam Rivera", "Priya Nair")
             .replace("Replace kitchen shutoff valve", "Replace the kitchen faucet")

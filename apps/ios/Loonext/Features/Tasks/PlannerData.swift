@@ -97,6 +97,10 @@ struct PlannerTask: Decodable, Identifiable, Sendable {
     let due: String?
     let done: Bool
     var booked: Bool
+    /// It ran for days the week before, so it may need days in these weeks too.
+    var goes_on: Bool? = nil
+    /// The last day it was or is booked, once it has had one.
+    var last_day: String? = nil
     /// Whose it is and where, as far as is known.
     var place: [String]? = nil
     let minutes: Int?
@@ -117,6 +121,8 @@ struct PlannerTask: Decodable, Identifiable, Sendable {
     func canBeOffered(editing: PlannerBooking? = nil, repeats: TaskRepeatChoice? = nil) -> Bool {
         customer_text != nil && !booked && !done && editing == nil && repeats == nil
     }
+
+    var goesOn: Bool { goes_on ?? false }
 
     func isOverdue(on today: String) -> Bool { due.map { $0 < today } ?? false }
 
@@ -337,6 +343,30 @@ struct MovedVisit: Decodable, Equatable, Sendable {
     var warning: PlannerWarning? = nil
 }
 
+/// One visit "Book all" proposes.
+struct FilledVisit: Decodable, Equatable, Sendable {
+    let task_id: String
+    let title: String
+    let date: String
+    let start: String
+    let end: String
+    let assignee_ids: [String]
+    /// The same weekday, hours and people as the week before.
+    var carried: Bool? = nil
+}
+
+extension [FilledVisit] {
+    /// A job's visits by their hours and people, in the order they come.
+    var alike: [[FilledVisit]] {
+        reduce(into: []) { groups, visit in
+            let group = groups.firstIndex { group in
+                group[0].start == visit.start && group[0].end == visit.end && group[0].assignee_ids == visit.assignee_ids
+            }
+            if let group { groups[group].append(visit) } else { groups.append([visit]) }
+        }
+    }
+}
+
 /// Where a day's visits land when the day is moved, worked out by the server.
 struct DayMove: Decodable, Equatable, Sendable {
     let to: String
@@ -374,12 +404,15 @@ struct DayMoveAsk: Equatable, Sendable {
 struct FilledWeek: Decodable, Equatable, Sendable {
     /// Who the tasks nobody is on went to. Nil when every task already has somebody.
     let people: [String]?
-    let visits: [MovedVisit]
+    let visits: [FilledVisit]
     let save: [SavedBooking]
     /// Tasks whose customer is told they are booked.
     let texts: [String]
     /// How many tasks there was no room for.
     let left: Int
+
+    /// How many visits only fit in the week after the one on screen.
+    func later(than week: PlannerWeek) -> Int { visits.count { week.isAfterShown($0.date) } }
 
     func without(_ tasks: Set<String>) -> FilledWeek {
         FilledWeek(
@@ -454,6 +487,17 @@ enum PlannerClock {
 
     static func shift(_ key: String, by days: Int) -> String {
         self.key(day(key).addingTimeInterval(Double(days) * 86_400))
+    }
+
+    /// The first and the last day of each run of days in a row.
+    static func runs(_ days: [String]) -> [ClosedRange<String>] {
+        days.reduce(into: []) { runs, day in
+            if let run = runs.last, shift(run.upperBound, by: 1) == day {
+                runs[runs.count - 1] = run.lowerBound ... day
+            } else {
+                runs.append(day ... day)
+            }
+        }
     }
 
     static func monday(of key: String) -> String {
@@ -624,9 +668,12 @@ extension PlannerWeek {
         }
     }
 
-    /// Open tasks nobody is booked on, the soonest due first.
+    /// Past the Sunday of the week on screen. The one after it is loaded too.
+    func isAfterShown(_ date: String) -> Bool { days.count > 6 && date > days[6] }
+
+    /// Open tasks waiting for a day, the soonest due first.
     var toBook: [PlannerTask] {
-        tasks.filter { !$0.done && !$0.booked }.sorted { ($0.due ?? "9999") < ($1.due ?? "9999") }
+        tasks.filter { !$0.done && (!$0.booked || $0.goesOn) }.sorted { ($0.due ?? "9999") < ($1.due ?? "9999") }
     }
 
     /// Who a booking starts with: the only person there is, else whoever it was made for,
@@ -755,6 +802,7 @@ extension PlannerWeek {
             guard bookedTasks.contains(task.id) else { return task }
             var booked = task
             booked.booked = true
+            booked.goes_on = false
             return booked
         }
         let added = change.save.map {

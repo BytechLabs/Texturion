@@ -41,6 +41,7 @@ import com.loonext.android.core.model.ContactFieldDef
 import com.loonext.android.core.model.ContactTag
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.core.time.TwoClocks
+import com.loonext.android.core.time.zoneOf
 import com.loonext.android.ui.common.ActionMenu
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.LineAction
@@ -109,7 +110,7 @@ internal fun theirClock(
     now: Instant = Instant.now(),
     zone: ZoneId = ZoneId.systemDefault(),
 ): String? {
-    val theirs = contact.timezone_resolved?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: return null
+    val theirs = zoneOf(contact.timezone_resolved) ?: return null
     val clock = TimestampFormat.clock(now, theirs, locale)
     if (TwoClocks.sameClock(clock, TimestampFormat.clock(now, zone, locale))) return null
     return AppStrings.translate(locale, "contactsTasks.timeThere", mapOf("time" to clock))

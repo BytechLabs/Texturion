@@ -157,13 +157,13 @@ internal fun BookingSheet(
     val ready = taskId.isNotEmpty() && dates.isNotEmpty() && dates.all { it in week.days } && begins != ends
 
     // The late ones come first. What has a day already comes up when it is searched for.
-    val choices = (week.toBook() + week.tasks.filter { it.booked && !it.done }).map { choice ->
+    val choices = (week.toBook() + week.tasks.filter { it.booked && !it.goes_on && !it.done }).map { choice ->
         val next = week.bookings.firstOrNull { it.task_id == choice.id && it.date >= week.today }?.takeIf { choice.booked }
         PickerOption(
             choice.id, choice.title,
             description = next?.let { t("contactsTasks.bookedWhen", "when" to TimestampFormat.weekdayDate(LocalDate.parse(it.date), false, locale)) },
-            detail = if (choice.booked) null else { { DueLine(choice, week.today) } },
-            isOnlyFound = choice.booked,
+            detail = if (next != null) null else { { DueLine(choice, week.today) } },
+            isOnlyFound = choice.booked && !choice.goes_on,
         )
     }
     fun choose(id: String) {

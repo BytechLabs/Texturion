@@ -255,7 +255,7 @@ class ForYouPageTest {
         val day = dayWithMissedCall()
         // Leo picked one too, and rang after that.
         open(day.copy(offers = listOf(offer("c3", picked = 1), offer("c4", picked = null), offer("c9", picked = 1))))
-        assertShown("They picked tomorrow 8 AM")
+        assertShown("They picked tomorrow 8 AM, not booked yet")
         assertGone("Sounds good. One more thing, the upstairs bathroom faucet has really low pressure")
         assertShown("Hey do you guys do tankless installs? Ballpark for a 2 bath house?")
         assertShown("Missed call")

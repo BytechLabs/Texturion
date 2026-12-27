@@ -96,7 +96,7 @@ class ForYouTasksTest {
             "GET /v1/visit-offers",
             """{"offers":[{"id":"o1","task_id":"t2","conversation_id":"c1","picked":1,"times":[{"starts_at":"$nine","ends_at":"$nine"}]}]}""",
         )
-        open("""{"waiting_on_you":[${waiting("c1")}]}""", until = "They picked tomorrow 9 AM")
+        open("""{"waiting_on_you":[${waiting("c1")}]}""", until = "They picked tomorrow 9 AM, not booked yet")
         assertEquals(listOf("GET /v1/visit-offers"), server.asked.filter { "visit-offers" in it })
     }
 

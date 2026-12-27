@@ -32,6 +32,7 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.core.time.LocalWorkspaceZone
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.core.time.isElsewhere
+import com.loonext.android.core.time.zoneNameId
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.InitialsAvatar
 import com.loonext.android.ui.common.asHeading
@@ -152,7 +153,7 @@ internal fun warningInk(): Color =
 internal fun ZoneLine(modifier: Modifier = Modifier, zone: ZoneId = LocalWorkspaceZone.current) {
     if (!isElsewhere(zone)) return
     Text(
-        TimestampFormat.timezoneTitle(zone.id, LocalAppLocale.current),
+        TimestampFormat.timezoneTitle(zoneNameId(zone), LocalAppLocale.current),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier,

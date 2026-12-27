@@ -2,6 +2,7 @@ package com.loonext.android.features.foryou
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.EditCalendar
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.PhoneMissed
 import androidx.compose.material.icons.outlined.SmsFailed
@@ -129,7 +130,10 @@ private fun WaitingRow(
         phone = need.contact?.phone_e164,
         detail = when {
             failed -> plain(t("inbox.forYouTextFailed"))
-            missed == null -> plain(offer?.let { offerLine(it, workspaceNow(), LocalAppLocale.current) } ?: messagePreview(need.said))
+            missed == null -> plain(
+                offer?.let { t("inbox.forYouNotBooked", "picked" to offerLine(it, workspaceNow(), LocalAppLocale.current)) }
+                    ?: messagePreview(need.said),
+            )
             missed.voicemail -> plain(t("thread.sysLeftVoicemail"))
             else -> plain(t("thread.sysMissedCall"))
         },
@@ -141,11 +145,11 @@ private fun WaitingRow(
             else -> null
         },
         sign = when {
-            failed -> Icons.Outlined.SmsFailed
-            missed == null -> null
-            missed.voicemail -> Icons.Outlined.Voicemail
-            else -> Icons.Outlined.PhoneMissed
-        }?.let { { RowSign(it, missedInk()) } },
+            failed -> ({ RowSign(Icons.Outlined.SmsFailed, missedInk()) })
+            missed != null -> ({ RowSign(if (missed.voicemail) Icons.Outlined.Voicemail else Icons.Outlined.PhoneMissed, missedInk()) })
+            offer != null -> ({ RowSign(Icons.Outlined.EditCalendar) })
+            else -> null
+        },
         onOpen = onOpen,
     )
 }
