@@ -165,6 +165,15 @@ export function allowsCarrierReceiptLookup(env: Env): boolean {
   return deployEnv(env) === "production";
 }
 
+/**
+ * Production answers a public API request only when it can count it. The
+ * counter is a binding from wrangler.jsonc, so a laptop and the test suite run
+ * without one.
+ */
+export function requiresRequestCounters(env: Env): boolean {
+  return deployEnv(env) === "production";
+}
+
 export function rigResendBudgetRefused(env: Env, response: Response): boolean {
   return deployEnv(env) === "rig" && env.RESEND_API_BASE !== undefined &&
     response.status === 429 && response.headers.get("x-rig-refused-by") === "budget.resend_day";

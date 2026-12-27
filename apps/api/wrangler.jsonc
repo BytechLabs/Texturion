@@ -355,8 +355,8 @@
         // 60/60s is generous for anything event-driven — a connector needing
         // more than one request a second is polling, and polling is what the
         // webhooks in this same issue exist to replace. Local dev/tests run
-        // without the binding (optional in src/env.ts) → the gate is skipped,
-        // which is safe because this bounds COST rather than authority.
+        // without the binding (optional in src/env.ts) → the gate is skipped.
+        // Production does not answer a public API request without it.
         "name": "PUBLIC_API_RATE_LIMITER",
         "type": "ratelimit",
         "namespace_id": "1012",

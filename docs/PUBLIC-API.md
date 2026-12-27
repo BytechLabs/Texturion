@@ -144,7 +144,8 @@ What is explicitly **not** promised:
 
 - **Ordering beyond what a route documents.** Lists are newest-first; nothing
   else about order is stable.
-- **Rate limits.** `API_KEY_REQUESTS_PER_MINUTE` may rise or fall. Handle 429.
+- **Rate limits.** `API_KEY_REQUESTS_PER_MINUTE` may rise or fall. Handle 429,
+  and wait the number of seconds its `Retry-After` header gives.
 - **Response timing.** Webhook delivery is best-effort with retries; nothing
   here is synchronous with the event that caused it.
 - **The first-party `/v1` API**, in any respect.
