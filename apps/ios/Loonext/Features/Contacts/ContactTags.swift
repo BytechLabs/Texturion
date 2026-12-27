@@ -1,25 +1,15 @@
 import SwiftUI
 
-/// #695 — the tags a customer carries, on their page.
-///
-/// The same workspace vocabulary the conversations use, so "Warranty" is one
-/// word on a thread and on the person. Pick an existing tag from the menu, or
-/// type a new one: the server reuses a tag of that spelling, refuses a new one
-/// when the workspace has locked its list, and its message is shown as it is.
-///
-/// Removing a chip is one tap and needs no confirmation: the control that undid
-/// it is the one that did it (docs/UNDO-AUDIT.md, self-reversing).
-///
-/// *Applying: Zen of Clarity — chips and one quiet add chip; creating is a
-/// field that appears only when asked for.*
-struct ContactTagsRow: View {
+/// The tags a customer carries, in the Edit form: the same list the conversations use.
+struct ContactTagsField: View {
     let tags: [ContactTag]
     let available: [Tag]
-    let onAdd: (_ tagId: String?, _ name: String?) -> Void
-    let onRemove: (_ tagId: String) -> Void
+    let onAdd: (_ tagId: String?, _ name: String?) async throws -> Void
+    let onRemove: (_ tagId: String) async throws -> Void
 
     @State private var creating = false
     @State private var draft = ""
+    @State private var work = ContactFormWork()
 
     @Environment(\.appLocale) private var appLocale
 
@@ -28,98 +18,79 @@ struct ContactTagsRow: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(AppStrings.translate(appLocale, "contactsTasks.tagsHeading"))
-                .font(.golos(12, weight: .semibold))
-                .foregroundStyle(BrandColor.muted700)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    ForEach(tags, id: \.id) { tag in
-                        Button {
-                            onRemove(tag.id)
-                        } label: {
-                            HStack(spacing: 5) {
-                                Text(tag.name)
-                                    .font(.golos(13))
-                                Image(systemName: "xmark")
-                                    .font(.scaled(IconSize.small, weight: .semibold))
-                            }
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 6)
-                            .background(BrandColor.limeChip, in: Capsule())
-                            .foregroundStyle(BrandColor.ink)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(
-                            AppStrings.translate(
-                                appLocale,
-                                "contactsTasks.tagRemove",
-                                ["name": tag.name]
-                            )
-                        )
-                    }
-                    Menu {
-                        ForEach(unattached, id: \.id) { tag in
-                            Button(tag.name) { onAdd(tag.id, nil) }
-                        }
-                        Button(AppStrings.translate(appLocale, "contactsTasks.tagNew")) {
-                            creating = true
-                        }
-                    } label: {
-                        HStack(spacing: 5) {
-                            Image(systemName: "plus")
-                                .font(.scaled(IconSize.small, weight: .semibold))
-                            Text(AppStrings.translate(appLocale, "contactsTasks.tagAdd"))
-                                .font(.golos(13))
-                        }
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .background(BrandColor.inset, in: Capsule())
-                        .foregroundStyle(BrandColor.muted600)
-                    }
-                }
+        ContactFormField(label: text("contactsTasks.tagsHeading")) {
+            WrappingRows(spacing: 6, lineSpacing: 0) {
+                ForEach(tags, id: \.id) { tag in chip(tag) }
+                if !creating { addMenu }
             }
             if creating {
-                TextField(
-                    AppStrings.translate(appLocale, "contactsTasks.tagFindOrCreate"),
-                    text: $draft
-                )
-                .font(.golos(13))
-                .textFieldStyle(.roundedBorder)
-                HStack(spacing: 8) {
-                    Button(AppStrings.translate(appLocale, "contactsTasks.tagCreate")) {
-                        let name = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-                        guard !name.isEmpty else { return }
-                        onAdd(nil, name)
-                        draft = ""
-                        creating = false
-                    }
-                    .buttonStyle(.secondary)
-                    .controlSize(.small)
-                    .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    Button(AppStrings.translate(appLocale, "common.cancel")) {
-                        draft = ""
-                        creating = false
-                    }
-                    .buttonStyle(.secondary)
-                    .controlSize(.small)
-                }
+                TextField(text("contactsTasks.tagFindOrCreate"), text: $draft)
+                    .contactFormInput()
+                ContactFormAdding(isReady: !draft.isBlank && !work.isBusy, onAdd: create, onCancel: stopCreating)
+            }
+            if let failure = work.failure { ContactFormError(text: failure) }
+        }
+        .disabled(work.isBusy)
+    }
+
+    private func chip(_ tag: ContactTag) -> some View {
+        Button {
+            work.run { try await onRemove(tag.id) }
+        } label: {
+            HStack(spacing: 6) {
+                Text(tag.name).font(.golos(14))
+                Image(systemName: "xmark")
+                    .font(.scaled(IconSize.small, weight: .medium))
+            }
+            .foregroundStyle(BrandColor.ink)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .background(BrandColor.insetDeep, in: Capsule())
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(AppStrings.translate(appLocale, "contactsTasks.tagRemove", ["name": tag.name]))
+    }
+
+    private var addMenu: some View {
+        Menu {
+            ForEach(unattached, id: \.id) { tag in
+                Button(tag.name) { work.run { try await onAdd(tag.id, nil) } }
+            }
+            Button(text("contactsTasks.tagNew")) { creating = true }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "plus").accessibilityHidden(true)
+                Text(text("contactsTasks.tagAdd"))
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 15)
-        .padding(.vertical, 12)
+        .menuStyle(.button)
+        .buttonStyle(.secondary)
+        .controlSize(.small)
+        .frame(minHeight: 44)
+    }
+
+    private func create() {
+        let name = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        work.run {
+            try await onAdd(nil, name)
+            stopCreating()
+        }
+    }
+
+    private func stopCreating() {
+        creating = false
+        draft = ""
+        work.failure = nil
+    }
+
+    private func text(_ key: String) -> String {
+        AppStrings.translate(appLocale, key)
     }
 }
 
-/// #695 — "Merged from Jane Smith (Nov 2)", and the way back.
-///
-/// Shown on the SURVIVING contact for the most recent record folded into it.
-/// Unmerge is gated like merge (`settings.manage`): the line is information for
-/// everybody, the action only for those who could have done the merge.
-///
-/// The confirmation says what does NOT come back (the threads stay put, an
-/// opt-out stays) before the button does anything.
+/// "Merged from Jane Smith, Nov 2", and the way back for somebody who could have merged them.
 struct MergedFromRow: View {
     let mergedFrom: MergedFrom
     let canUnmerge: Bool
@@ -145,7 +116,7 @@ struct MergedFromRow: View {
         HStack(alignment: .center, spacing: 8) {
             Text(mergedLine.visible)
             .spokenAs(mergedLine)
-            .font(.golos(12))
+            .font(.golos(13))
             .foregroundStyle(BrandColor.muted500)
             .frame(maxWidth: .infinity, alignment: .leading)
             if canUnmerge {
@@ -156,7 +127,6 @@ struct MergedFromRow: View {
                 .controlSize(.small)
             }
         }
-        .padding(.horizontal, 4)
         .confirmDialog(
             AppStrings.translate(appLocale, "contactsTasks.unmergeTitle", ["name": name]),
             isPresented: $confirming,

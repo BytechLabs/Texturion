@@ -41,6 +41,8 @@ import { z } from "zod";
 
 import { recordAuditFromRequest } from "../audit/log";
 import { PENDING_PLAN_SEAT_LIMIT } from "../billing/pending-plan";
+import { hasLiveSubscription } from "../billing/plans";
+import type { LocalSubscriptionStatus } from "../billing/plans";
 import { billingRecipients } from "../billing/recipients";
 import { emailLayout, escapeHtml, renderEmailHtml } from "../email/html";
 import { capture } from "../analytics/posthog";
@@ -166,10 +168,12 @@ async function seatUsage(
 }
 
 async function companyPlan(db: Db, companyId: string) {
-  const [company] = unwrap<{ plan: string | null; pending_plan?: string | null; locale?: string }[]>(
+  const [company] = unwrap<{
+    plan: string | null; pending_plan?: string | null; locale?: string; subscription_status: LocalSubscriptionStatus;
+  }[]>(
     await db
       .from("companies")
-      .select("plan,pending_plan,locale")
+      .select("plan,pending_plan,locale,subscription_status")
       .eq("id", companyId)
       .is("deleted_at", null)
       .limit(1),
@@ -178,8 +182,10 @@ async function companyPlan(db: Db, companyId: string) {
   if (!company) {
     throw new ApiError("not_found", "No such company.");
   }
-  const { plan, pending_plan: pending, locale } = company;
-  return { plan, seatPlan: pending ?? plan, locale: locale === "fr-CA" ? locale : "en" };
+  const { plan, pending_plan: pending, locale, subscription_status: status } = company;
+  return {
+    plan, seatPlan: pending ?? plan, locale: locale === "fr-CA" ? locale : "en", subscribed: hasLiveSubscription(status),
+  };
 }
 
 export const teamRoutes = new Hono<AppEnv>();
@@ -841,7 +847,13 @@ async function createOrResendInvite(c: Context<AppEnv>) {
   // Used only when the invite turns out to be a link.
   const token = generateToken();
 
-  const { plan, seatPlan, locale } = await companyPlan(db, companyId);
+  const { plan, seatPlan, locale, subscribed } = await companyPlan(db, companyId);
+  // Anybody can make a workspace, so an unpaid one doesn't get to email people it chose.
+  if (body?.email && !subscribed) {
+    return errorResponse(c, "subscription_inactive", "Invites by email need an active plan. You can share a link instead.", {
+      key: "apiRefusals.teamInviteNeedsPlan",
+    });
+  }
   const seats = seatLimit(seatPlan);
   const reservation = await db.rpc("api_create_invite", {
     p_company_id: companyId,

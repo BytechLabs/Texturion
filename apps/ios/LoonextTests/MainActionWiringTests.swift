@@ -2,20 +2,20 @@ import XCTest
 
 @testable import Loonext
 
-/// #732 — every tab's main action is the same control in the same place.
+/// #732 — every tab's main action is a shared control in its own place.
 ///
-/// Inbox "New text", Calls "Dial", Tasks "New task" and Contacts "New contact"
-/// must each go through `.mainAction(`, and none may keep a hand-built circle of
-/// its own in its header. A source scan, in the `CancelOneActionTests` idiom,
+/// Calls "Dial" and Contacts "New contact" go through `.mainAction(`. The inbox's "New
+/// message" and Tasks' "New task" are at the end of their header, as `HeaderMainAction(`.
+/// None may keep a hand-built circle of its own. A source scan, in the `CancelOneActionTests` idiom,
 /// because the property is the SHAPE of four screens and a pure function cannot
 /// see it.
 final class MainActionWiringTests: XCTestCase {
-    /// Tab source file, and the catalogue key its action is spoken as.
-    private let tabs: [(path: String, key: String)] = [
-        ("Features/Inbox/InboxTab.swift", "inbox.composeAria"),
-        ("Features/Calls/CallsView.swift", "contactsTasks.dialANumber"),
-        ("Features/Tasks/TasksTab.swift", "thread.newTask"),
-        ("Features/Contacts/ContactsTab.swift", "contactsTasks.newContact"),
+    /// Tab source file, the catalogue key its action is spoken as, and what draws it.
+    private let tabs: [(path: String, key: String, control: String)] = [
+        ("Features/Inbox/InboxTab.swift", "inbox.composeAria", "HeaderMainAction("),
+        ("Features/Calls/CallsView.swift", "contactsTasks.dialANumber", ".mainAction("),
+        ("Features/Tasks/TasksTab.swift", "thread.newTask", "HeaderMainAction("),
+        ("Features/Contacts/ContactsTab.swift", "contactsTasks.newContact", ".mainAction("),
     ]
 
     private func source(_ relative: String) throws -> String {
@@ -63,9 +63,10 @@ final class MainActionWiringTests: XCTestCase {
     func testEachOfTheFourTabsUsesTheSharedMainActionExactlyOnce() throws {
         for tab in tabs {
             let text = try source(tab.path)
+            let drawn = [".mainAction(", "HeaderMainAction("].map { count(of: $0, in: withoutAuditFixtures(text)) }
             XCTAssertEqual(
-                count(of: ".mainAction(", in: withoutAuditFixtures(text)), 1,
-                "\(tab.path) must draw its main action with .mainAction(, once"
+                drawn, tab.control == ".mainAction(" ? [1, 0] : [0, 1],
+                "\(tab.path) must draw its main action with \(tab.control), once"
             )
             XCTAssertTrue(
                 text.contains(tab.key),
@@ -94,8 +95,9 @@ final class MainActionWiringTests: XCTestCase {
     /// While rows are picked, their bar has the only main action.
     func testPickingRowsPutsTheMainActionAndTheHeadersButtonsAside() throws {
         let lists: [(path: String, mainAction: String, asides: Int)] = [
-            ("Features/Inbox/InboxTab.swift", "!$0.searching && !isSelecting($0)", 2),
-            ("Features/Tasks/TasksTab.swift", "isVisible: selection == nil", 1),
+            // In these two it is one of the header's buttons, which step aside together.
+            ("Features/Inbox/InboxTab.swift", "HeaderMainAction(", 1),
+            ("Features/Tasks/TasksTab.swift", "HeaderMainAction(", 1),
             // The header's menu, the button that adds a contact from the phone's own,
             // and the "may be here twice" row in the sample the pictures draw.
             ("Features/Contacts/ContactsTab.swift", "isVisible: !isSelecting", 3),
@@ -109,7 +111,8 @@ final class MainActionWiringTests: XCTestCase {
 
     func testTheSharedButtonIsAnInkCircleOverTheTouchMinimum() throws {
         let text = try source("Theme/MainAction.swift")
-        XCTAssertTrue(text.contains("BrandColor.ink, in: Circle()"))
+        XCTAssertEqual(count(of: "BrandColor.ink, in: Circle()", in: text), 2)
+        XCTAssertTrue(text.contains("frame(width: 44, height: 44)"))
         XCTAssertGreaterThanOrEqual(MainAction.size, 44)
         XCTAssertTrue(text.contains("alignment: .bottomTrailing"))
     }
