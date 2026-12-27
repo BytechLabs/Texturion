@@ -167,6 +167,9 @@ declare
     -- #243: the credentials themselves. No contact data, and said so in §5
     -- rather than left implied.
     'api_keys',
+    -- D275: a workspace's own apps, its connections to apps and the limits set
+    -- for it. User ids and names of permissions; no contact data and no token.
+    'company_apps', 'app_connections', 'app_connection_numbers', 'app_limit_rows',
     -- Counts and times of a member's large contact exports and deletions.
     'bulk_contact_notices',
     'data_exports', 'usage_events', 'usage_alerts', 'egress_events',

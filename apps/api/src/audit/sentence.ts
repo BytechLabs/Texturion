@@ -893,6 +893,11 @@ const AUDIT_LINES: Record<AuditAction, AuditLine> = {
     en: ({ who, title }) => `${who} revoked the API key ${title}`,
     fr: ({ who, title }) => `${who} a révoqué la clé API ${title}`,
   },
+  "app_limit.changed": {
+    kind: "settings",
+    en: ({ who }) => `${who} changed a limit for connected apps`,
+    fr: ({ who }) => `${who} a modifié une limite des applications connectées`,
+  },
 
   "billing.plan_changed": {
     kind: "billing",
