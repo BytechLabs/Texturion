@@ -84,6 +84,7 @@ function ContactBody({ contact }: { contact: ContactDetail }) {
   const existingConversation = flattenPages(conversations.data)
     .find((row) => row.contact_id === contact.id && !row.is_spam) ?? null;
   const callPhone = existingConversation?.contact_phone_e164 ?? contact.phone_e164;
+  const canText = existingConversation !== null || !contact.opted_out;
 
   // In the URL, so the link above a conversation's reply box can ask for their time zone.
   const editing = useSearchParams().get("edit");
@@ -141,7 +142,7 @@ function ContactBody({ contact }: { contact: ContactDetail }) {
             // Without their pictures the three buttons share one row on a phone, in French too.
             <div className="flex flex-wrap gap-1.5 sm:gap-2 max-sm:[&_svg]:hidden max-sm:[&>*]:px-2!">
               {/* Opens the conversation, or starts one when nothing stops us texting them. */}
-              {(existingConversation || !contact.opted_out) && (
+              {canText && (
                 <Button asChild size="sm">
                   <Link
                     href={

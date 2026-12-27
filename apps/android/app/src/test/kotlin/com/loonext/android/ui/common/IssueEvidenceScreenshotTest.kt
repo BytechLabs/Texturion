@@ -1520,7 +1520,7 @@ class IssueEvidenceScreenshotTest {
     }
 
     private fun waitForText(text: String) =
-        compose.waitUntil(10_000) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(30_000) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
 
     private fun plannerWeekJson(): String {
         val today = java.time.LocalDate.now(java.time.ZoneOffset.UTC)
@@ -1736,16 +1736,17 @@ class IssueEvidenceScreenshotTest {
         waitForText("Sort by")
     }) { contacts() }
     @Test fun `contacts sorted`() = shoot("contacts-sorted", dark = false, afterShow = {
-        extraJson["/v1/contacts"] = page(contactRows().sortedBy { it.phone_e164 })
         waitForText("Dana Reyes may be here twice")
+        // Only now: an earlier answer in this order would move the list before the row above it is there.
+        extraJson["/v1/contacts"] = page(contactRows().sortedBy { it.phone_e164 })
         compose.onNodeWithContentDescription("Filter").performClick()
         choose("Recently added")
     }) { contacts() }
     @Test fun `contacts filtered`() = shoot("contacts-filtered", dark = false, afterShow = {
+        waitForText("Dana Reyes may be here twice")
         extraJson["/v1/contacts"] = page(
             contactRows().filter { it.id in listOf("p3", "p12") }.map { it.copy(tags = listOf(ContactTag("tg2", "Landlord"))) },
         )
-        waitForText("Dana Reyes may be here twice")
         compose.onNodeWithContentDescription("Filter").performClick()
         choose("Landlord")
     }) { contacts() }

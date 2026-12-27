@@ -214,7 +214,8 @@ class ConversationScreenTest {
 
     // --- hands and eyes ------------------------------------------------------------
 
-    private fun waitUntil(met: () -> Boolean) = compose.waitUntil(10_000) {
+    // The first test of a class also pays for starting everything, 13 seconds on a busy machine.
+    private fun waitUntil(met: () -> Boolean) = compose.waitUntil(30_000) {
         compose.waitForIdle()
         met()
     }
