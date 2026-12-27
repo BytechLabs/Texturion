@@ -1924,6 +1924,8 @@ export interface Invite {
   /** Empty while the invite is a link nobody has used. */
   email: string;
   kind?: "email" | "link";
+  /** Who a link is for, in the inviter's words. Null on an emailed invite. */
+  name?: string | null;
   role: Exclude<MemberRole, "owner">;
   invited_by: string;
   expires_at: string;

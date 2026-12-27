@@ -67,13 +67,6 @@ nonisolated func mmsTypeForFile(declaredType: String?, name: String?) -> String?
     return mmsExtensionTypes[ext]
 }
 
-/// "312 B" / "48 KB" / "0.9 MB" for staged chips.
-nonisolated func stagedSizeLabel(_ sizeBytes: Int) -> String {
-    if sizeBytes < 1024 { return "\(sizeBytes) B" }
-    if sizeBytes < 1024 * 1024 { return "\((sizeBytes + 512) / 1024) KB" }
-    return String(format: "%.1f MB", Double(sizeBytes) / (1024.0 * 1024.0))
-}
-
 /// D19 note-file limits (server: 10 files per owner, 25 MB each).
 let maxNoteFiles = 10
 let maxNoteFileBytes: Int64 = 25 * 1024 * 1024
@@ -81,15 +74,13 @@ let maxNoteFileBytes: Int64 = 25 * 1024 * 1024
 /// One item staged on the composer for an outbound text: bytes ready for
 /// base64 inline send. Not only photos — a text can carry audio, video, a
 /// contact card, a calendar invite, a PDF or a plain-text file — so `name`
-/// and `sizeBytes` ride along for the chips that cannot show a thumbnail.
+/// rides along for the chips that cannot show a thumbnail.
 struct StagedPhoto: Identifiable, Equatable, Sendable {
     let id: String
     let contentType: String
     let bytes: Data
     /// The picked file's display name, when it came from the file picker.
     var name: String?
-
-    var sizeBytes: Int { bytes.count }
 
     /// The coarse kind a chip labels and icons itself by.
     var kind: MediaKind { MediaKind.of(contentType) }
