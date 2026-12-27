@@ -23,10 +23,10 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.forYouInOneListBody" to "What needs you now is on top: a text that didn’t go, today’s visits, a new customer, a late task, somebody who called. Everything else is one line, such as the money you’re owed. Press a line to open it.",
         "whatsNew.inviteWithALinkTitle" to "Invite somebody with a link",
         "whatsNew.inviteWithALinkBody" to "On the Team page, type a name and text them the link, no email needed. Choose their role and which numbers they can use before they join, and change it any time by pressing their name.",
+        "whatsNew.olderIphonesTitle" to "Loonext runs on iPhones with iOS 17 and later",
+        "whatsNew.olderIphonesBody" to "The app used to need iOS 26. Now a crew member with an older iPhone, such as an XS or XR, can install it too.",
         "whatsNew.whatTheyNeedFirstTitle" to "See what a customer needs first",
         "whatsNew.whatTheyNeedFirstBody" to "A line under the customer’s name says it: a quote to answer, money owed, a visit today. Press it for their tasks, notes, photos and files. The texts below are only what was said.",
-        "whatsNew.taskChecklistsTitle" to "Give a task a checklist",
-        "whatsNew.taskChecklistsBody" to "List what there is to do, and the crew ticks it off on site. A repeating task starts with a fresh list every time. With no signal, your ticks, notes and photos are kept and saved later.",
     )
 
     override val frCA = mapOf(
@@ -50,9 +50,9 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.forYouInOneListBody" to "Ce qui vous attend est en haut : un texto non envoyé, les visites du jour, un nouveau client, une tâche en retard, un appel manqué. Le reste tient en une ligne, comme l’argent qu’on vous doit. Touchez-la pour l’ouvrir.",
         "whatsNew.inviteWithALinkTitle" to "Invitez quelqu’un avec un lien",
         "whatsNew.inviteWithALinkBody" to "Dans Équipe, entrez un nom et textez-lui le lien, sans courriel. Choisissez son rôle et les numéros qu’il peut utiliser avant son arrivée, et changez-les quand vous voulez en touchant son nom.",
+        "whatsNew.olderIphonesTitle" to "Loonext marche sur les iPhone dès iOS 17",
+        "whatsNew.olderIphonesBody" to "L’app exigeait iOS 26. Quelqu’un de l’équipe qui a un iPhone plus ancien, comme un XS ou un XR, peut maintenant l’installer aussi.",
         "whatsNew.whatTheyNeedFirstTitle" to "Voyez d’abord ce qu’il faut au client",
         "whatsNew.whatTheyNeedFirstBody" to "Une ligne sous son nom le dit : devis sans réponse, argent dû, visite du jour. Touchez-la pour ses tâches, notes, photos et fichiers. En dessous, il ne reste que ce que vous vous êtes dit.",
-        "whatsNew.taskChecklistsTitle" to "Ajoutez une liste de contrôle à une tâche",
-        "whatsNew.taskChecklistsBody" to "Notez ce qu’il y a à faire, et l’équipe le coche sur place. Une tâche répétitive repart chaque fois avec une liste neuve. Sans réseau, vos coches, notes et photos sont enregistrées plus tard.",
     )
 }
