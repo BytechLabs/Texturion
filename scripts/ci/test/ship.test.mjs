@@ -82,10 +82,9 @@ test("the job that may change the database at Amazon installs and builds nothing
 test("production ships from main, after the gate, whether pushed or started by hand", () => {
   const main = readFileSync(new URL("../../../.github/workflows/main.yml", import.meta.url), "utf8");
   const ship = main.slice(main.indexOf("\n  ship:\n"));
-  assert.match(ship, /needs: \[gate, swift-lockfile, release\]/);
+  assert.match(ship, /needs: \[gate, release\]/);
   assert.match(ship, /github\.ref == 'refs\/heads\/main' &&/);
   assert.match(ship, /needs\.gate\.result == 'success' &&/);
-  assert.match(ship, /needs\.swift-lockfile\.result == 'success' &&/);
   const gate = main.slice(main.indexOf("\n  gate:\n"), main.indexOf("\n  release:\n"));
   assert.doesNotMatch(gate, /^ {4}if:/m);
   assert.doesNotMatch(gate, /secrets: inherit/);

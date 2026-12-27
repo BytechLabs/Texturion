@@ -73,12 +73,16 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Listed first: the slowest job and the only one on macOS. A push to main
-  # starts more jobs than the account runs at once, GitHub hands out runners
-  # roughly in the order jobs are listed, and listed last this one waited ten
-  # minutes for a slot while the short Linux jobs ran.
-  ios:
-    name: iOS (build + unit tests)
+  # Listed first: the slowest job, the only one on macOS, waits for this one. A push to
+  # main starts more jobs than the account runs at once, GitHub hands out runners roughly
+  # in the order jobs are listed, and listed last the iPhone waited ten minutes for a slot
+  # while the short Linux jobs ran.
+  #
+  # Only a few Macs run at once and each iPhone job holds one for most of an hour, so a
+  # change that can't reach the app or its tests doesn't ask for one, on a pull request or
+  # on main. A release always asks, and so does one started by hand.
+  ios-needed:
+    name: What needs a Mac
     # #493: skip the WORK for a release-please pull request.
     #
     # This does NOT stop the parked `action_required` run appearing — that is a
@@ -103,6 +107,24 @@ jobs:
       startsWith(github.head_ref, 'release-please--') &&
       github.event.pull_request.user.login == 'github-actions[bot]' &&
       github.actor == 'github-actions[bot]')
+    runs-on: ubuntu-latest
+    outputs:
+      tests: ${{ github.event_name == 'workflow_dispatch' || steps.tests.outputs.run }}
+    steps:
+      # Depth 2: the parent is what a pull request is compared with, and on main the
+      # commit before.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      - id: tests
+        run: node scripts/ci/ios-needed.mjs --since HEAD^
+
+  ios:
+    name: iOS (build + unit tests)
+    needs: ios-needed
+    if: needs.ios-needed.outputs.tests == 'true'
     runs-on: macos-latest
     defaults:
       run:
@@ -181,6 +203,19 @@ jobs:
       - name: Compute build number
         id: build_number
         run: echo "value=$(git rev-list --count HEAD)" >> "$GITHUB_OUTPUT"
+
+      # The committed Package.resolved is what GitHub's dependency graph, and with it
+      # Dependabot alerts, reads for Swift. Xcode rewrites it when project.yml asks for
+      # versions it does not pin, so a difference means the committed copy is stale.
+      - name: The committed lockfile is what Xcode resolves
+        run: |
+          LOCKFILE=Loonext.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+          xcodebuild -resolvePackageDependencies -project Loonext.xcodeproj
+          if [ -n "$(git status --porcelain -- "$LOCKFILE")" ]; then
+            cat "$LOCKFILE"
+            echo "::error file=apps/ios/$LOCKFILE::Xcode resolved the Swift packages differently from the committed Package.resolved. Commit the version printed above in its place."
+            exit 1
+          fi
 
       - name: Build
         run: |
