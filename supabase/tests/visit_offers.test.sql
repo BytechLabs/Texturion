@@ -1,7 +1,7 @@
 \set ON_ERROR_STOP on
 begin;
 
--- D275: a customer answers with the number of the time they want. It books that
+-- D277: a customer answers with the number of the time they want. It books that
 -- time, once, and can't do anything else.
 create function pg_temp.pick(company uuid, conversation uuid, message uuid, number integer) returns jsonb language sql as $$
   select public.api_pick_visit_time(company, conversation, message, number, now(), true, now(), 'America/Toronto', 'company');

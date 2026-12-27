@@ -17,7 +17,7 @@ import type { LeadTone } from "@/components/thread/lead-tone";
 import { pinnedSnippet } from "@/components/thread/pinned-banner";
 import { MoneyLines, NextStep } from "@/components/thread/use-money";
 import type { Money, NextAction } from "@/components/thread/use-money";
-import { crewLine, taskLine } from "@/components/thread/use-work";
+import { crewLine, offerLine, taskLine } from "@/components/thread/use-work";
 import type { Work } from "@/components/thread/use-work";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -32,6 +32,7 @@ import { LoadError } from "@/components/ui/load-error";
 import { Timestamp } from "@/components/ui/timestamp";
 import { useT } from "@/i18n/provider";
 import type { ChecklistTask, Message, Tag } from "@/lib/api/types";
+import type { VisitOffer } from "@/lib/api/visit-offers";
 import { useActiveCompany } from "@/lib/company/provider";
 import { cn } from "@/lib/utils";
 
@@ -106,6 +107,7 @@ export function WorkPanel({
             <TaskRow
               key={task.id}
               task={task}
+              offer={work.offers.get(task.id)}
               tone={lead?.id === task.id ? lead.tone : undefined}
               // Ticking it is already here, so only a different step is worth a button.
               step={lead?.id === task.id && lead.action?.actions[0]?.id !== "done" ? lead.action : undefined}
@@ -233,11 +235,13 @@ function AddButton({ actions }: { actions: readonly { id: string; label: string;
 
 function TaskRow({
   task,
+  offer,
   tone: leadTone,
   step,
   onDone,
 }: {
   task: ChecklistTask;
+  offer?: VisitOffer;
   tone?: LeadTone;
   step?: NextAction;
   onDone: (done: boolean) => void;
@@ -249,7 +253,7 @@ function TaskRow({
   const when = taskWhen(task, clock);
   const { userId } = useActiveCompany();
   const tone = leadTone ?? (!task.done && taskGroup(task, when, clock) === "overdue" ? "late" : undefined);
-  const line = taskLine(task, crewLine(task, names, userId, t), clock, t);
+  const line = offer ? offerLine(offer, clock, t) : taskLine(task, crewLine(task, names, userId, t), clock, t);
   // It can't start yet, however urgent it is.
   const blocker = task.done ? null : task.blocked_by;
   return (

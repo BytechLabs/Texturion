@@ -173,7 +173,7 @@ export function Planner() {
       <Dialog open={form !== null && week !== undefined} onOpenChange={(open) => { if (!open) setForm(null); }}>
         {form && week && <BookingForm key={form.booking?.id ?? form.taskId ?? "new"} week={week} start={form} saving={saving || createTask.isPending}
           onBook={(choice, days) => void book(choice, days)} onRemove={remove}
-          onOpenTask={(taskId) => { setForm(null); openTask(taskId); }} />}
+          onOpenTask={(taskId) => { setForm(null); openTask(taskId); }} onClose={() => setForm(null)} />}
       </Dialog>
       <Dialog open={filling && week !== undefined} onOpenChange={setFilling}>
         {filling && week && <FillWeekForm week={week} from={monday < today ? today : monday} saving={saving} onBook={(change, message) => {

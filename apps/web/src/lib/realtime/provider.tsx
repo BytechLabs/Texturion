@@ -806,6 +806,8 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
       refreshSoon(keys.tasks.checklists(companyId));
       refreshSoon(keys.tasks.lists(companyId));
       refreshSoon(keys.tasks.plannerWeeks(companyId));
+      // D277: they answered with a time, or somebody booked another.
+      refreshSoon(keys.tasks.visitOffers(companyId));
       // D223: an accepted quote offers to book its task until the task has a day.
       refreshSoon(keys.quotes.forConversation(companyId, event.conversation_id));
       // #89: refresh the /for-you "Your tasks" section DIRECTLY (a teammate

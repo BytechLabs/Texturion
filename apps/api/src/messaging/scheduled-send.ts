@@ -100,7 +100,7 @@ interface ScheduledRow {
   /** #237: the job this reminds about, or null for a text a person wrote. */
   task_id: string | null;
   origin: string;
-  /** D275: it answers what the customer just wrote. */
+  /** D277: it answers what the customer just wrote. */
   is_answer?: boolean;
   reminder_offset_minutes?: number | null;
   /** 'pending' or 'held' as claimed; a held row is retried every minute. */

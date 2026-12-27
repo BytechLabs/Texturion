@@ -16,7 +16,7 @@ import type { PlannerBooking, PlannerTask, PlannerWeek } from "./planner-data";
 const { apiFetch, company } = vi.hoisted(() => ({ apiFetch: vi.fn(), company: { data: undefined as { timezone: string } | undefined } }));
 vi.mock("@/lib/api/companies", () => ({ useCompany: () => company }));
 vi.mock("@/lib/api/client", () => ({ apiFetch }));
-vi.mock("@/lib/company/provider", () => ({ useActiveCompany: () => ({ companyId: "co_1" }) }));
+vi.mock("@/lib/company/provider", () => ({ useActiveCompany: () => ({ companyId: "co_1" }), useCompanyId: () => "co_1" }));
 
 const DAYS = Array.from({ length: 14 }, (_, index) => `2026-12-${21 + index}`).map((date) =>
   date > "2026-12-31" ? `2027-01-0${Number(date.slice(-2)) - 31}` : date);
@@ -42,8 +42,9 @@ function open(start: BookingStart, customer_text: PlannerTask["customer_text"] =
   const onBook = vi.fn();
   const onRemove = vi.fn();
   const onOpenTask = vi.fn();
-  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Dialog open><BookingForm week={{ ...week, tasks: [{ ...week.tasks[0], customer_text, repeats, repeat: repeats ? weekly : null }, ...more] }} start={start} saving={false} onBook={onBook} onRemove={onRemove} onOpenTask={onOpenTask} /></Dialog></QueryClientProvider>);
-  return { onBook, onRemove, onOpenTask };
+  const onClose = vi.fn();
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Dialog open><BookingForm week={{ ...week, tasks: [{ ...week.tasks[0], customer_text, repeats, repeat: repeats ? weekly : null }, ...more] }} start={start} saving={false} onBook={onBook} onRemove={onRemove} onOpenTask={onOpenTask} onClose={onClose} /></Dialog></QueryClientProvider>);
+  return { onBook, onRemove, onOpenTask, onClose };
 }
 
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
@@ -203,6 +204,7 @@ describe("booking a task", () => {
 
   it("makes the task repeat from the visit, unless it already does", () => {
     const { onBook } = open({ booking: week.bookings[0] });
+    press("Repeat");
     chooseOption(screen.getByLabelText("Repeat"), "tasks.everyTwoWeeks");
     press("Save");
     expect(onBook).toHaveBeenCalledWith(

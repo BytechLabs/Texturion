@@ -452,7 +452,7 @@ export async function finishThreadedInbound(
     keywordFailure = { error };
   }
 
-  // D275: "2" answering "which of these times?". On a replay too: the customer
+  // D277: "2" answering "which of these times?". On a replay too: the customer
   // believes somebody is coming, so a failure here is tried again, and reading
   // the same text twice books once. Before the rating below, which takes a bare
   // number for anything.

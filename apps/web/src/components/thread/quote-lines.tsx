@@ -39,6 +39,7 @@ import {
   useSendQuote,
 } from "@/lib/api/quotes";
 import type { Quote, QuoteDecisionAction } from "@/lib/api/quotes";
+import { useVisitOffers } from "@/lib/api/visit-offers";
 import { formatWeekday } from "@/lib/format/time";
 
 const DECISION_COPY = {
@@ -112,6 +113,8 @@ export function useQuoteLines({
   const [bookingTask, setBookingTask] = useState<string | null>(null);
   const { locale } = useLocale();
   const quotes = useQuotes(conversationId);
+  /** The task itself says where these stand, so its quote doesn't ask for a day too. */
+  const offered = new Set(useVisitOffers({ conversationId }).map((offer) => offer.task_id));
   const create = useCreateQuote(conversationId);
   const company = useCompany();
   const send = useSendQuote();
@@ -260,7 +263,7 @@ export function useQuoteLines({
     const status = quote.effective_status;
     const allows = (action: string) => canSend && (quote.allowed_actions?.includes(action) ?? false);
     const open = status === "sent" || status === "viewed";
-    const toBook = canSend && quote.task && !quote.task.booked ? quote.task.id : null;
+    const toBook = canSend && quote.task && !quote.task.booked && !offered.has(quote.task.id) ? quote.task.id : null;
     const booked = status === "accepted" && quote.task?.booked === true;
     const failed = quote.failed_text;
     const reminder = nextReminder(quote, now);

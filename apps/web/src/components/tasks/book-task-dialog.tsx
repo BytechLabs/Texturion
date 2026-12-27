@@ -75,6 +75,7 @@ export function BookTaskDialog({ taskId, title, visit, isOnItsPage = false, onCl
             onClose();
             openTask(id);
           }}
+          onClose={onClose}
         />
       ) : (
         <DialogContent>

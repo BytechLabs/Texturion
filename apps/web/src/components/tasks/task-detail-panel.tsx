@@ -34,6 +34,7 @@ import {
 import type { UpdateTaskInput } from "@/lib/api/tasks";
 import { useMembers } from "@/lib/api/team";
 import type { Contact, Task, TaskDetail, TaskRelation } from "@/lib/api/types";
+import { useVisitOffers } from "@/lib/api/visit-offers";
 import { useActiveCompany, useCompanyId } from "@/lib/company/provider";
 import { useDocumentTitle } from "@/lib/push/document-title";
 import { formatTimestamp } from "@/lib/format/time";
@@ -66,6 +67,7 @@ import { draftFromRepeat, draftToRequest, needsScopeChoice } from "./task-planni
 import type { TaskScope } from "./task-planning";
 import { ScopeDialog } from "./task-planning-ui";
 import { TaskSource } from "./task-source";
+import { TaskOffer } from "./task-offer";
 import { TaskVisits } from "./task-visits";
 import { taskGroup, taskWhen } from "./task-when";
 import { useSetTaskReminders, useTaskFollow } from "./use-task-mutations";
@@ -287,6 +289,7 @@ function TaskDetailLoaded({
   const canBook = !noAccess && roleHasCapability(role, "conversations.note");
   const visits = visitsAhead(task, clock);
   const crews = useVisitCrews(task, visits);
+  const [offer] = useVisitOffers({ taskId: task.id }, !noAccess && !task.done && visits.length === 0);
   /** Set while its visit is being booked, or changed. */
   const [booking, setBooking] = useState<{ visit?: VisitStart } | null>(null);
   const marks = (
@@ -409,8 +412,11 @@ function TaskDetailLoaded({
             key={undone}
             blockers={!noAccess && <TaskBlockers taskId={task.id} />}
             onBook={!canBook || booked || task.done ? undefined : () => setBooking({})}
-            booking={!noAccess && booked && (
-              <TaskVisits task={task} visits={visits} crewText={crews.text} clock={clock} marks={marks} onBook={canBook ? (visit) => setBooking({ visit }) : undefined} />
+            booking={!noAccess && (
+              <>
+                {booked && <TaskVisits task={task} visits={visits} crewText={crews.text} clock={clock} marks={marks} onBook={canBook ? (visit) => setBooking({ visit }) : undefined} />}
+                {offer && visits.length === 0 && <TaskOffer offer={offer} clock={clock} canBook={canBook} />}
+              </>
             )}
             bookedDay={booked?.day}
             dueMarks={!booked && marks}

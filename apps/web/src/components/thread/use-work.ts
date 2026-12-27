@@ -7,7 +7,7 @@ import type { Lead } from "@loonext/shared";
 import { assigneeNames, isAssignedTo, taskAssigneeIds } from "@/components/tasks/task-assignees";
 import { useTaskClock } from "@/components/tasks/task-clock";
 import type { TaskClock } from "@/components/tasks/task-clock";
-import { formatTaskClock, formatWhen, groupTasks, taskGroup, taskWhen, upperFirst } from "@/components/tasks/task-when";
+import { formatTaskClock, formatWhen, groupTasks, taskGroup, taskWhen, upperFirst, visitWhen } from "@/components/tasks/task-when";
 import { useMemberNames } from "@/components/inbox/member-avatar";
 import type { LeadTone } from "@/components/thread/lead-tone";
 import { useOnMyWay } from "@/components/thread/on-my-way";
@@ -24,6 +24,8 @@ import { usePaymentRequests } from "@/lib/api/payments";
 import { nextReminder, useQuotes } from "@/lib/api/quotes";
 import { useConversationTasks, useToggleTaskDone } from "@/lib/api/tasks";
 import type { ChecklistTask, ConversationDetail, Message } from "@/lib/api/types";
+import { pickedTime, useBookPicked, useVisitOffers } from "@/lib/api/visit-offers";
+import type { VisitOffer } from "@/lib/api/visit-offers";
 import { useActiveCompany } from "@/lib/company/provider";
 import { useNow } from "@/lib/use-now";
 
@@ -50,6 +52,8 @@ export interface Work {
   tasks: ChecklistTask[];
   /** Said yes to with no day yet. The money already lists it, with the way to book it. */
   sold: ReadonlySet<string>;
+  /** Times the customer was offered, by the task they are for. */
+  offers: ReadonlyMap<string, VisitOffer>;
   tasksFailed: boolean;
   retryTasks: () => void;
   notes: Message[];
@@ -117,6 +121,8 @@ export function useWork({
   const names = useMemberNames();
   const payments = usePaymentRequests(id).data?.payment_requests ?? [];
   const quotes = useQuotes(id).data?.data ?? [];
+  const offers = new Map(useVisitOffers({ conversationId: id }).map((offer) => [offer.task_id, offer]));
+  const bookPicked = useBookPicked();
   const checklist = useConversationTasks(id);
   const everyNote = useConversationNotes(id).notes;
   const newest = useMessages(id).data?.pages[0]?.data ?? [];
@@ -153,7 +159,7 @@ export function useWork({
     quotes: quotes.map((quote) => ({
       id: quote.id,
       status: quote.effective_status,
-      to_book: Boolean(quote.task && !quote.task.booked),
+      to_book: Boolean(quote.task && !quote.task.booked && !offers.has(quote.task.id)),
       can_send: quote.allowed_actions?.includes("send") ?? false,
       can_remind: (quote.allowed_actions?.includes("remind") ?? false) && !nextReminder(quote, now.getTime()),
       undelivered: Boolean(quote.failed_text),
@@ -162,6 +168,10 @@ export function useWork({
       const when = taskWhen(task, clock);
       const group = taskGroup(task, when, clock);
       return { id: task.id, today: group === "today", today_at: group === "today" ? when?.at ?? null : null, overdue: group === "overdue" };
+    }),
+    offers: open.flatMap((task) => {
+      const offer = offers.get(task.id);
+      return offer ? [{ task_id: task.id, picked: offer.picked !== null }] : [];
     }),
     note: newestNote && newestNote.id !== seenNote
       ? { id: newestNote.id, created_at: newestNote.created_at, lines_since: linesSince(newestNote.created_at) }
@@ -234,6 +244,24 @@ export function useWork({
       };
     }
     const task = open.find((row) => row.id === about);
+    const offer = offers.get(about);
+    if (task && offer && (kind === "picked" || kind === "offered")) {
+      const line = offerLine(offer, clock, t);
+      if (quiet) return { id: about, quiet, tone: "plain", title: task.title, detail: line };
+      return {
+        id: about,
+        tone: "good",
+        title: line,
+        detail: task.title,
+        action: canWrite && canText
+          ? {
+              label: t("tasks.offerBook"),
+              busy: bookPicked.isPending,
+              actions: [{ id: "book", label: t("tasks.offerBook"), onSelect: () => bookPicked.mutate(offer.id, { onError: (error) => toast.error(error.message) }) }],
+            }
+          : undefined,
+      };
+    }
     const when = task && taskWhen(task, clock);
     if (task && quiet) {
       return { id: about, quiet, visit: when?.booked, tone: "plain", title: task.title, detail: taskLine(task, who(task), clock, t) };
@@ -287,6 +315,7 @@ export function useWork({
     lead: lead && say(lead),
     tasks: [...open, ...tasks.filter((task) => task.done)],
     sold: new Set(open.filter((task) => !taskWhen(task, clock) && held.lines.some((line) => line.toBook === task.id)).map((task) => task.id)),
+    offers,
     tasksFailed: checklist.isLoadingError,
     retryTasks: () => void checklist.refetch(),
     // Pinned ones first, as they are above the texts on a phone; finished ones last.
@@ -298,6 +327,12 @@ export function useWork({
     },
     setDone,
   };
+}
+
+/** "Waiting for them to pick a time", or the one they picked. */
+export function offerLine(offer: VisitOffer, clock: TaskClock, t: Translate): string {
+  const picked = pickedTime(offer);
+  return picked ? t("tasks.offerPicked", { when: formatWhen(visitWhen(picked.starts_at, clock), clock, t) }) : t("tasks.offerWaiting");
 }
 
 /** Who has it, by name: "Sam and you". */

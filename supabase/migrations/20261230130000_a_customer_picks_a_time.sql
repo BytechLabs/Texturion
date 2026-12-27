@@ -1,4 +1,4 @@
--- D275: a customer is texted two or three times for a visit, and answers with
+-- D277: a customer is texted two or three times for a visit, and answers with
 -- the number of one.
 create table public.visit_offers (
   id uuid primary key,
