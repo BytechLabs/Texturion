@@ -402,7 +402,7 @@
     ]
   },
   // #214 task enrichment: Cloudflare Workers AI. The enrichment endpoint runs
-  // the cheapest text model (@cf/meta/llama-3.2-1b-instruct) to extract a
+  // a small text model (src/ai/models.ts) to extract a
   // structured address + due date/time from task text. Optional in src/env.ts —
   // absent (local dev/tests) the endpoint returns "no enrichment".
   "ai": { "binding": "AI" },

@@ -523,13 +523,13 @@ describe("decideOverage (DB orchestrator)", () => {
 
 describe("#380 — AI enters the profitability model", () => {
   it("prices each AI feature per request, extrapolated like every other flow", () => {
-    // 100 drafts at 0.04c + 50 enrichments at 0.01c + 4 transcripts at 0.25c
-    // = 4 + 0.5 + 1 = 5.5c so far; x2 multiplier = 11c projected.
+    // 100 drafts at 0.08c + 50 enrichments at 0.04c + 4 transcripts at 0.25c
+    // = 8 + 2 + 1 = 11c so far; x2 multiplier = 22c projected.
     const u = usage({
       aiRequests: { suggest_reply: 100, enrich: 50, voicemail_transcript: 4 },
     });
     const p = projectUsage(u, "starter", 3, 2);
-    expect(p.costCents).toBeCloseTo(11, 6);
+    expect(p.costCents).toBeCloseTo(22, 6);
   });
 
   it("was previously invisible: the same usage used to cost nothing", () => {
@@ -544,8 +544,8 @@ describe("#380 — AI enters the profitability model", () => {
     const withoutAi = projectUsage(usage(), "starter", 3, 1);
     expect(withAi.costCents).toBeGreaterThan(withoutAi.costCents);
     // 1,500 drafts is the monthly cap — the most this feature can cost one
-    // tenant in a month is 60c.
-    expect(withAi.costCents - withoutAi.costCents).toBeCloseTo(60, 6);
+    // tenant in a month is 120c.
+    expect(withAi.costCents - withoutAi.costCents).toBeCloseTo(120, 6);
   });
 
   it("ignores a feature key it has no price for, rather than throwing", () => {
@@ -560,9 +560,9 @@ describe("#380 — AI enters the profitability model", () => {
     expect(p.costCents).toBe(0);
   });
 
-  it("caps the whole AI line at $1.95/month per tenant", () => {
-    // All three features at their monthly caps: 1000x0.01 + 1500x0.04 +
-    // 500x0.25 = 10 + 60 + 125 = 195c. Useful as a bound when reasoning about
+  it("caps the AI line at $2.85/month per tenant", () => {
+    // All three features at their monthly caps: 1000x0.04 + 1500x0.08 +
+    // 500x0.25 = 40 + 120 + 125 = 285c. Useful as a bound when reasoning about
     // whether AI can flip a tenant (#380 ask 3) — on a $29 plan it cannot on
     // its own, but it is no longer invisible.
     const p = projectUsage(
@@ -577,6 +577,6 @@ describe("#380 — AI enters the profitability model", () => {
       3,
       1,
     );
-    expect(p.costCents).toBeCloseTo(195, 6);
+    expect(p.costCents).toBeCloseTo(285, 6);
   });
 });

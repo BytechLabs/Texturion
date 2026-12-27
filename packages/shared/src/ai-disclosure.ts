@@ -89,7 +89,7 @@ export const AI_DISCLOSURES: readonly AiDisclosure[] = [
     key: "suggest_reply",
     label: "misc.aiSuggestRepliesLabel",
     sends: "misc.aiSuggestRepliesSends",
-    models: ["@cf/meta/llama-3.1-8b-instruct-fast"],
+    models: ["@cf/meta/llama-3.1-8b-instruct-fast", "@cf/google/gemma-4-26b-a4b-it"],
     // Corrected 2026-07-30 (#367). This said `false` while
     // `company_ai_settings.suggest_replies` has defaulted to `true` since the
     // column was added (20260724090000) and `DEFAULT_AI_SETTINGS` says so too.
@@ -105,7 +105,7 @@ export const AI_DISCLOSURES: readonly AiDisclosure[] = [
     key: "enrich",
     label: "misc.aiEnrichLabel",
     sends: "misc.aiEnrichSends",
-    models: ["@cf/meta/llama-3.2-1b-instruct"],
+    models: ["@cf/google/gemma-4-26b-a4b-it", "@cf/meta/llama-3.1-8b-instruct-fast"],
     defaultOn: true,
   },
   {
@@ -122,7 +122,7 @@ export const AI_DISCLOSURES: readonly AiDisclosure[] = [
     key: "voicemail_intake",
     label: "misc.aiVoicemailIntakeLabel",
     sends: "misc.aiVoicemailIntakeSends",
-    models: ["@cf/meta/llama-3.1-8b-instruct-fast"],
+    models: ["@cf/meta/llama-3.1-8b-instruct-fast", "@cf/google/gemma-4-26b-a4b-it"],
     // The only AI feature in the product that is OFF until a business turns it
     // on, and the difference is who it speaks to. Every other one produces a
     // suggestion a member reads; this one changes what a STRANGER hears in the
@@ -152,7 +152,7 @@ export const AI_DISCLOSURES: readonly AiDisclosure[] = [
     // THREAD_SUMMARY_CONTEXT_MESSAGES, asserted against the constant by test so
     // it cannot become last quarter's number.
     sends: "misc.aiThreadSummarySends",
-    models: ["@cf/meta/llama-3.1-8b-instruct-fast"],
+    models: ["@cf/meta/llama-3.1-8b-instruct-fast", "@cf/google/gemma-4-26b-a4b-it"],
     defaultOn: true,
   },
 ] as const;
@@ -189,6 +189,7 @@ export function aiModelsByVendor(): { vendor: string; count: number }[] {
 
 /** Vendor slug → the name a customer would recognise. */
 export const AI_VENDOR_NAMES: Record<string, string> = {
+  google: "Google",
   openai: "OpenAI",
   meta: "Meta",
 };

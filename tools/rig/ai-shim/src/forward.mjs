@@ -9,7 +9,7 @@
  */
 import { HEADER } from "../../../rig-protocol/src/index.ts";
 
-/** A Workers AI model id, such as `@cf/meta/llama-3.2-1b-instruct`. */
+/** A Workers AI model id, such as `@cf/google/gemma-4-26b-a4b-it`. */
 const MODEL = /^@(?:cf|hf)\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
 
 /**
