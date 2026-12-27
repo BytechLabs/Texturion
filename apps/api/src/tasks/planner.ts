@@ -76,8 +76,11 @@ export interface PlannerWeek {
     repeat: PublicRepeat | null;
     minutes: number | null;
     assignee_ids: string[];
-    /** Null when there is no customer to text. A visit has to start after `from` for them to hear about it in time. */
-    customer_text: { customer: string | null; on: boolean; from: string } | null;
+    /**
+     * Null when there is no customer to text. A visit has to start after `from` for them to hear about it in time.
+     * One after `next`, the visit they already expect, isn't told: it is another day of it.
+     */
+    customer_text: { customer: string | null; on: boolean; from: string; next: string | null } | null;
   }[];
   bookings: PlannerBooking[];
   more_tasks: boolean;
@@ -101,6 +104,13 @@ export function wallClock(instant: number, timeZone: string) {
     date: `${wall.year}-${twoDigits(wall.month)}-${twoDigits(wall.day)}`,
     time: `${twoDigits(wall.hour)}:${twoDigits(wall.minute)}`,
   };
+}
+
+export const wallTime = ({ date, time }: ReturnType<typeof wallClock>) => `${date}T${time}`;
+
+/** Whether the customer hears about a visit that is new, or moved from `was`. Another day of the one they expect isn't told. */
+export function hearsAbout({ from, next }: { from: string; next: string | null }, at: string, was?: string): boolean {
+  return at > from && (next === null || next === was || at < next);
 }
 
 export function instantAt(date: string, time: string, timeZone: string): number | null {
@@ -247,7 +257,10 @@ export function plannerWeek(plan: StoredPlan, now: number): PlannerWeek {
       booked: Boolean(task.last_visit_ends) && wallClock(ms(task.last_visit_ends ?? "") - 1, plan.timezone).date >= today,
       due: task.due_on ?? (task.due_at ? wallClock(ms(task.due_at), plan.timezone).date : null),
       minutes: task.dispatch_estimate, assignee_ids: task.assignee_ids ?? [],
-      customer_text: task.customer_text ? { ...task.customer_text, from: `${textable.date}T${textable.time}` } : null,
+      customer_text: task.customer_text ? {
+        ...task.customer_text, from: wallTime(textable),
+        next: task.next_visit_starts ? wallTime(wallClock(ms(task.next_visit_starts), plan.timezone)) : null,
+      } : null,
     })),
     bookings: plan.blocks.map((block) => ({
       ...savedBooking(block, plan.timezone), warning: warned.get(block.id) ?? null,

@@ -157,17 +157,20 @@ struct TaskFields: View {
         return values.visits.first?.crewText(meUserId: choices.meUserId, locale: appLocale)
     }
 
+    /// Nobody is going to the next visit.
+    private var needsPeople: Bool { namesCrews && values.visits.first?.crew.isEmpty == true }
+
     /// Pressing it changes the visit. One that is over stays as it was.
     @ViewBuilder
     private func bookedRow(_ booked: TaskWhen) -> some View {
         let isOver = values.isVisitOver
+        let ink = isOver || needsPeople ? LeadTone.late.ink : BrandColor.ink
         let day = text(isOver ? "thread.leadWasBooked" : "contactsTasks.bookedWhen", ["when": words(booked)])
         let title = [day, nextCrew].compactMap { $0 }.joined(separator: ", ")
         if let next = values.visits.first, let book = actions.book {
-            pressable("calendar.badge.clock", title) { book(next) }
+            pressable("calendar.badge.clock", title, color: ink) { book(next) }
         } else {
-            let ink = isOver ? LeadTone.late.ink : BrandColor.ink
-            TaskRow(icon: "calendar.badge.clock", iconColor: isOver ? ink : BrandColor.muted600) {
+            TaskRow(icon: "calendar.badge.clock", iconColor: ink == BrandColor.ink ? BrandColor.muted600 : ink) {
                 Text(title).foregroundStyle(ink)
             }
         }
@@ -176,7 +179,7 @@ struct TaskFields: View {
     @ViewBuilder
     private var when: some View {
         if let booked = values.booked {
-            TaskRowWithActions(isLate: values.isVisitOver) {
+            TaskRowWithActions(isLate: values.isVisitOver || needsPeople) {
                 bookedRow(booked)
             } actions: {
                 if !values.isVisitOver {
@@ -188,7 +191,7 @@ struct TaskFields: View {
                 }
             }
             LaterVisits(
-                visits: Array(values.visits.dropFirst()), namesCrews: namesCrews, meUserId: choices.meUserId,
+                visits: values.visits, namesCrews: namesCrews, meUserId: choices.meUserId,
                 clock: clock, onOpen: actions.book
             )
         }
@@ -371,9 +374,12 @@ struct TaskFields: View {
 
     private var offers: some View {
         WrappingRows(spacing: 8) {
-            if !isBooked, let book = actions.book {
+            if !isBooked || !values.visits.isEmpty, let book = actions.book {
                 Button { book(nil) } label: {
-                    TaskAddLabel(title: text("contactsTasks.bookTime"), icon: "calendar.badge.clock")
+                    TaskAddLabel(
+                        title: text(isBooked ? "contactsTasks.planAddDay" : "contactsTasks.bookTime"),
+                        icon: "calendar.badge.clock"
+                    )
                 }
             }
             if offersDue {
@@ -381,7 +387,7 @@ struct TaskFields: View {
                     TaskAddLabel(title: text("contactsTasks.addDueDate"), icon: "calendar")
                 }
             }
-            if hasCrew, values.people.isEmpty {
+            if hasCrew, !peopleAreOnVisits, values.people.isEmpty {
                 Button { sheet = .people } label: {
                     TaskAddLabel(title: text("contactsTasks.assignSomeone"), icon: "person.2")
                 }

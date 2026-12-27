@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "addADay",
+      "date": "2026-12-27",
+      "href": "/tasks",
+      "en": {
+        "title": "One more day in one press",
+        "body": "When a task takes another day, press “Add a day” on it. The same people and hours are filled in, on the next day they work. A visit nobody is going to now stands out there too."
+      },
+      "fr": {
+        "title": "Un jour de plus en un geste",
+        "body": "Quand une tâche prend un jour de plus, touchez « Ajouter un jour ». Les mêmes personnes et heures sont remplies, au prochain jour travaillé. Une visite sans personne se remarque aussi."
+      }
+    },
+    {
       "id": "reminderLost",
       "date": "2026-12-27",
       "href": "/for-you",

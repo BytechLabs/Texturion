@@ -184,6 +184,13 @@ final class PlannerDataTests: XCTestCase {
         let week = PlannerWeek(today: days[0], days: days, people: [ana], tasks: [], bookings: [], more_tasks: false)
         XCTAssertEqual(week.nextWorkingDay("ana"), "2026-12-28")
         XCTAssertEqual(week.nextWorkingDay("ana", from: "2026-12-27"), "2026-12-27")
+        XCTAssertEqual(week.workingDay("ana", after: "2026-12-25"), "2026-12-28")
+        XCTAssertEqual(week.workingDay("ana", after: "2026-12-28"), "2026-12-29")
+    }
+
+    func testAnotherDayIsForThePeopleOfTheVisitBeforeIt() {
+        let week = makeWeek()
+        XCTAssertEqual(week.likelyPeople(BookingStart(taskId: "gate", after: week.bookings[0])), ["ana"])
     }
 
     func testOneDayStartsWhenThePersonIsFreeAndSeveralAreWholeDays() {
@@ -376,6 +383,12 @@ final class PlannerDataTests: XCTestCase {
         )
         XCTAssertNil(roof.customerToText(on: ["2026-12-24"], start: "10:00", editing: booked))
         XCTAssertNotNil(roof.customerToText(on: ["2026-12-24"], start: "11:00", editing: booked))
+
+        // Another day of the visit they expect isn't told.
+        roof.customer_text?.next = "2026-12-24T10:00"
+        XCTAssertNil(roof.customerToText(on: ["2026-12-25"], start: "10:00"))
+        XCTAssertNotNil(roof.customerToText(on: ["2026-12-24"], start: "09:30"))
+        XCTAssertNotNil(roof.customerToText(on: ["2026-12-25"], start: "10:00", editing: booked))
     }
 
     func testTheCustomerIsOnlyToldWhenTheChoiceIsOn() {
@@ -523,6 +536,8 @@ final class PlannerDataTests: XCTestCase {
         let week = makeWeek()
         XCTAssertEqual([["ana"], ["ben"], []].map { week.hasWork($0, on: "2026-12-24") }, [true, false, true])
         XCTAssertFalse(week.hasWork([], on: "2026-12-25"))
+        // Whoever is going to the task that is being booked, it has that day already.
+        XCTAssertTrue(week.hasWork(["ben"], on: "2026-12-24", taskId: week.bookings[0].task_id))
     }
 
     func testATaskLeftOutOfBookingEverythingIsNotSaved() {
