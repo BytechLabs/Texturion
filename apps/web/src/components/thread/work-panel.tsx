@@ -273,8 +273,13 @@ function TaskRow({
       <span className="pointer-events-none min-w-0 flex-1 basis-36">
         <span className={cn("line-clamp-2 break-words text-[14px] font-medium", task.done && "font-normal line-through opacity-65")}>
           {task.title}
-          {/* With a button at the end of the row, the arrow is beside the words, as on the line. */}
-          {step && <ChevronRight className="ml-0.5 inline size-4 align-[-3px] opacity-70" strokeWidth={1.75} aria-hidden />}
+          {/* With a button at the end of the row, the arrow is beside the words, as on the line. The joiner keeps it with the last one. */}
+          {step && (
+            <span aria-hidden>
+              &#8288;
+              <ChevronRight className="ml-0.5 inline size-4 align-[-3px] opacity-70" strokeWidth={1.75} />
+            </span>
+          )}
         </span>
         {blocker && (
           <span className="block truncate text-[13px]">
