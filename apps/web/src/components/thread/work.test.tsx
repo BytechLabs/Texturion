@@ -32,7 +32,6 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), useSea
 vi.mock("@/lib/api/client", () => ({ apiFetch }));
 vi.mock("@/components/ui/optimistic-undo", () => ({ undoableToast }));
 vi.mock("@/components/tasks/use-task-drawer", () => ({ useTaskDrawer: () => ({ openTask }) }));
-vi.mock("@/components/tasks/linked-tasks", () => ({ LinkedTasks: () => null }));
 vi.mock("@/components/inbox/member-avatar", () => ({ useMemberNames: () => new Map([["sam", "Sam"], ["me", "Dana"]]) }));
 
 const HOUR = 3_600_000;

@@ -524,9 +524,6 @@ export const tasksEn = {
   relBlocks: "Blocks",
   relParent: "Part of",
   relSubTask: "Sub-tasks",
-  linkedTasks: "Linked tasks",
-  linkedHowMentioned: "Mentioned in a note",
-  linkedHowPointsAt: "Refers to this",
 } as const;
 
 /**
@@ -1044,7 +1041,4 @@ export const tasksFr: Translated<typeof tasksEn> = {
   relBlocks: "Bloque",
   relParent: "Fait partie de",
   relSubTask: "Sous-tâches",
-  linkedTasks: "Tâches liées",
-  linkedHowMentioned: "Mentionnée dans une note",
-  linkedHowPointsAt: "Y fait référence",
 };

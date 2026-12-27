@@ -6,7 +6,6 @@ import type { ReactNode } from "react";
 
 import { TagChip } from "@/components/inbox/conversation-row";
 import { useMemberNames } from "@/components/inbox/member-avatar";
-import { LinkedTasks } from "@/components/tasks/linked-tasks";
 import { openNewTask } from "@/components/tasks/new-task";
 import { useTaskClock } from "@/components/tasks/task-clock";
 import { PriorityMark } from "@/components/tasks/task-planning-ui";
@@ -125,9 +124,6 @@ export function WorkPanel({
             {done.map((task) => <TaskRow key={task.id} task={task} onDone={(next) => work.setDone(task, next)} />)}
           </ul>
         )}
-        <div className="px-4 empty:hidden">
-          <LinkedTasks kind="conversation" id={conversationId} shownElsewhere={tasks.map((task) => task.id)} />
-        </div>
       </Section>
 
       <div className="pt-1">

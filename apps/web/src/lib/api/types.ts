@@ -1452,16 +1452,6 @@ export interface TaskLink {
   done: boolean;
 }
 
-/** #690: one task of GET /v1/conversations/:id/linked-tasks and /v1/contacts/:id/linked-tasks. */
-export interface LinkedTask {
-  id: string;
-  number: number;
-  title: string;
-  done: boolean;
-  due_at: string | null;
-  how: ("anchored" | "mentioned" | "points_at")[];
-}
-
 /** #690: GET /v1/references/resolve. Anything unknown or hidden is absent. */
 export interface ResolvedReferences {
   tasks: { number: number; id: string; title: string; done: boolean }[];
