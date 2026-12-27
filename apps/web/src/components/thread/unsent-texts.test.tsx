@@ -122,7 +122,8 @@ it("sends it again with the key it had, so the customer never gets two", async (
   await waitFor(() => expect(sent()).toHaveLength(2));
   expect(sent()[1]).toEqual(sent()[0]);
   expect(conversation().getByRole("status").textContent).toBe("Sending…");
-  expect(conversation().queryByRole("button")).toBeNull();
+  expect(conversation().queryByRole("button", { name: "Send again" })).toBeNull();
+  expect(conversation().getByRole<HTMLButtonElement>("button", { name: "Delete: On my way." }).disabled).toBe(true);
 
   await answer(1, "On my way.");
   expect(conversation().queryByText("On my way.")).toBeNull();

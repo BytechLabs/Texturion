@@ -101,19 +101,18 @@ export function UnsentTexts({ conversationId, texts, justFailed, canSend }: Unse
         {texts.map((text) => (
           <li key={text.key} className="flex max-w-[92%] flex-col items-end gap-1 md:max-w-[min(90%,37rem)]">
             <div className="flex max-w-full items-center gap-1">
-              {!isSending && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  className="text-app-muted"
-                  aria-label={t("thread.deleteUnsent", { body: text.body.trim() || t("thread.oneAttachment") })}
-                  title={t("common.delete")}
-                  onClick={() => remove(text)}
-                >
-                  <X aria-hidden />
-                </Button>
-              )}
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="text-app-muted disabled:invisible"
+                disabled={isSending}
+                aria-label={t("thread.deleteUnsent", { body: text.body.trim() || t("thread.oneAttachment") })}
+                title={t("common.delete")}
+                onClick={() => remove(text)}
+              >
+                <X aria-hidden />
+              </Button>
               <div
                 className={cn(
                   "min-w-0 whitespace-pre-wrap break-words rounded-[18px] px-3.5 py-2.5 text-[16px] leading-[1.45] md:text-[14px]",
