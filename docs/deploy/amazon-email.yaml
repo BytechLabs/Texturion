@@ -1,6 +1,6 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >
-  Loonext's everyday email (D266). Upload it once in the AWS console under
+  Loonext's email (D266). Upload it once in the AWS console under
   CloudFormation, as docs/deploy/12-amazon-email.md says.
 
 Parameters:

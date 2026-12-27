@@ -50,6 +50,7 @@
     "db:test:emergency-keyword": "docker exec -i supabase_db_Loonext psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f - < supabase/tests/emergency_keyword.test.sql",
     "db:test:lead-response-clock": "docker exec -i supabase_db_Loonext psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f - < supabase/tests/lead_response_clock.test.sql",
     "db:test:email-deliverability": "docker exec -i supabase_db_Loonext psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f - < supabase/tests/email_deliverability.test.sql",
+    "db:test:email-sends": "docker exec -i supabase_db_Loonext psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f - < supabase/tests/email_sends.test.sql",
     "db:test:billing-disputes": "docker exec -i supabase_db_Loonext psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f - < supabase/tests/billing_disputes.test.sql",
     "db:test:done-and-timezone": "docker exec -i supabase_db_Loonext psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f - < supabase/tests/done_and_timezone.test.sql",
     "db:test:message-pinning": "docker exec -i supabase_db_Loonext psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f - < supabase/tests/message_pinning.test.sql",

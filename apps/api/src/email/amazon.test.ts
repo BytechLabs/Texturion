@@ -27,17 +27,33 @@ const env: Env = {
 const AMAZON = /^https:\/\/email\.ca-central-1\.amazonaws\.com\/v2\/email\/outbound-emails$/;
 const RESEND = /^https:\/\/api\.resend\.com\/emails/;
 
+const CLAIM = /\/rpc\/api_claim_email_send$/;
+
 const message = { to: "dana@example.com", subject: "Hello", html: "<p>Hi</p>", text: "Hi" };
 
-type Answer = () => unknown;
+type Answer = Parameters<typeof endpoint>[2];
 
 /** The requests go out together, so their order says nothing. */
 function recipient(call: { json: () => unknown }): string {
   return (call.json() as { Destination: { ToAddresses: string[] } }).Destination.ToAddresses.join(",");
 }
 
-function world(answers: { amazon?: Answer; resend?: Answer } = {}) {
+/** Holds the claims as the database does (supabase/tests/email_sends.test.sql). */
+function world(answers: { amazon?: Answer; resend?: Answer; claim?: Answer } = {}) {
+  const claims = new Map<string, string>();
   const harness = makeHarness([
+    endpoint("POST", CLAIM, answers.claim ?? ((call) => {
+      const { p_key: key } = call.json() as { p_key: string };
+      const known = claims.get(key);
+      if (known === undefined) claims.set(key, "");
+      return Response.json(known ?? null);
+    })),
+    endpoint("POST", /\/rpc\/api_finish_email_send$/, (call) => {
+      const { p_key: key, p_message_id: id } = call.json() as { p_key: string; p_message_id: string | null };
+      if (id === null) claims.delete(key);
+      else claims.set(key, id);
+      return new Response(null, { status: 204 });
+    }),
     endpoint("GET", /\/rest\/v1\/email_suppressions/, () => []),
     endpoint("POST", AMAZON, answers.amazon ?? ((call) => ({ MessageId: `amazon:${recipient(call)}` }))),
     endpoint("POST", RESEND, answers.resend ?? (() => ({ id: "resend-1" }))),
@@ -46,6 +62,7 @@ function world(answers: { amazon?: Answer; resend?: Answer } = {}) {
   return {
     amazon: () => harness.callsTo("POST", AMAZON),
     resend: () => harness.callsTo("POST", RESEND),
+    claims: () => harness.callsTo("POST", CLAIM),
   };
 }
 
@@ -57,7 +74,7 @@ afterEach(() => {
   resetCaptures();
 });
 
-describe("everyday email", () => {
+describe("every email", () => {
   it("goes to Amazon, signed, one request per person", async () => {
     const w = world();
     const result = await sendEmail(env, {
@@ -86,6 +103,13 @@ describe("everyday email", () => {
       },
     });
     expect(eventsCaptured("email_sent")).toHaveLength(2);
+  });
+
+  it("goes to Amazon when a customer can't afford to miss it too, from the address for those", async () => {
+    const w = world();
+    await sendEmail({ ...env, RESEND_FROM_CRITICAL: "Loonext <accounts@example.com>" }, { ...message, critical: true });
+    expect(w.amazon()[0].json()).toMatchObject({ FromEmailAddress: "Loonext <accounts@example.com>" });
+    expect(w.resend()).toHaveLength(0);
   });
 
   it("goes through Resend when Amazon refuses it, as a paused account does", async () => {
@@ -125,23 +149,53 @@ describe("everyday email", () => {
   });
 });
 
-describe("email a customer can't afford to miss, or that may be sent again", () => {
-  it.each([{ critical: true }, { idempotencyKey: "receipt:1" }])("goes through Resend: %o", async (extra) => {
+describe("email that may be tried again", () => {
+  const bill = { ...message, to: ["dana@example.com", "sam@example.com"], idempotencyKey: "receipt:1" };
+  const timeout = () => { throw new DOMException("The operation timed out.", "TimeoutError"); };
+
+  it("goes out once, and a retry gets the same id", async () => {
     const w = world();
-    await expect(sendEmail(env, { ...message, ...extra })).resolves.toEqual({ id: "resend-1" });
-    expect(w.amazon()).toHaveLength(0);
+    await expect(sendEmail(env, bill)).resolves.toEqual({ id: "amazon:dana@example.com" });
+    await expect(sendEmail(env, bill)).resolves.toEqual({ id: "amazon:dana@example.com" });
+    expect(w.amazon()).toHaveLength(2);
+    expect(JSON.stringify(w.claims().map((call) => call.json()))).not.toContain("example.com");
   });
 
-  it("goes to Amazon once Resend's allowance is used up", async () => {
-    const w = world({ resend: refusal(429) });
-    await expect(sendEmail(env, { ...message, critical: true })).resolves.toEqual({ id: "amazon:dana@example.com" });
+  it("goes on a retry only to the person who didn't get it", async () => {
+    vi.spyOn(console, "error").mockReturnValue();
+    let refuseSam = true;
+    const w = world({
+      amazon: (call) => (recipient(call) === "sam@example.com" && refuseSam
+        ? new Response("", { status: 400 })
+        : { MessageId: "amazon-1" }),
+      resend: refusal(429),
+    });
+    await expect(sendEmail(env, bill)).rejects.toThrow("Resend send failed: HTTP 429");
+    refuseSam = false;
+    await sendEmail(env, bill);
+    expect(w.amazon().map(recipient).filter((to) => to === "dana@example.com")).toHaveLength(1);
+    expect(w.amazon().map(recipient).filter((to) => to === "sam@example.com")).toHaveLength(2);
+  });
+
+  it("gives Resend a key too when Amazon refuses it", async () => {
+    vi.spyOn(console, "error").mockReturnValue();
+    const w = world({ amazon: refusal(400) });
+    await sendEmail(env, { ...bill, to: "dana@example.com" });
+    expect(w.resend()[0].headers.get("idempotency-key")).toMatch(/^[\da-f]{64}$/);
+  });
+
+  it("is not repeated at once after a timeout, because it may have arrived", async () => {
+    const w = world({ amazon: timeout });
+    await expect(sendEmail(env, { ...bill, to: "dana@example.com" })).rejects.toThrow("timed out");
+    await expect(sendEmail(env, { ...bill, to: "dana@example.com" })).rejects.toThrow("still sending");
     expect(w.amazon()).toHaveLength(1);
   });
 
-  it("fails as before on any other refusal", async () => {
-    const w = world({ resend: refusal(500) });
-    await expect(sendEmail(env, { ...message, critical: true })).rejects.toThrow("Resend send failed: HTTP 500");
-    expect(w.amazon()).toHaveLength(0);
+  it("goes out when the database can't be asked", async () => {
+    vi.spyOn(console, "error").mockReturnValue();
+    const w = world({ claim: () => new Response("{}", { status: 500 }) });
+    await expect(sendEmail(env, bill)).resolves.toEqual({ id: "amazon:dana@example.com" });
+    expect(w.amazon()).toHaveLength(2);
   });
 });
 

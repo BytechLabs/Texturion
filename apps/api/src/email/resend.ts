@@ -6,6 +6,7 @@ import type { Env } from "../env";
 import { rigResendBudgetRefused } from "../environments/policy";
 import { fetchWithDeadline } from "../http/deadline";
 import { captureEvent, reportHandledFailure, SYSTEM_DISTINCT_ID } from "../observability/capture";
+import { hashToken } from "../public-links/tokens";
 import { amazonConfigured, AmazonRefusedError, sendThroughAmazon } from "./amazon";
 import type { OutgoingEmail } from "./amazon";
 import { emailTextFooter } from "./html";
@@ -30,15 +31,12 @@ export interface SendEmailInput {
    * `List-Unsubscribe` on recurring notification emails.
    */
   headers?: Record<string, string>;
-  /**
-   * Reuses the same Resend request for a retried send. Amazon has nothing like
-   * it, so an email with a key goes through Resend first (D266).
-   */
+  /** Names the email, so that a retry within a day never sends it twice. */
   idempotencyKey?: string;
   /**
    * D266: the reader's phone gets the same news as a push. When Amazon won't
    * take it, it is not sent through Resend: there are hundreds of these a day,
-   * and they would use up the allowance that sign-in codes need.
+   * and they would use up the allowance that sign-in codes and bills need.
    */
   pushCarriesIt?: boolean;
   /**
@@ -91,11 +89,8 @@ const DEFAULT_RESEND_API_BASE = "https://api.resend.com";
 const MAX_BATCH = 100;
 
 class ResendRefusedError extends Error {
-  readonly status: number;
-
   constructor(status: number, body: string) {
     super(`Resend send failed: HTTP ${status}${body ? ` — ${body.slice(0, 500)}` : ""}`);
-    this.status = status;
     this.name = "ResendRefusedError";
   }
 }
@@ -116,8 +111,9 @@ function resendEndpoint(env: Env, path: "/emails" | "/emails/batch"): string {
 }
 
 /**
- * Sends every email of the product, through Resend or Amazon (D266). Plain
- * `fetch`, no vendor SDK. Sender comes from RESEND_FROM; Reply-To comes from
+ * Sends every email of the product, through Amazon with Resend behind it, or
+ * through Resend alone where Amazon isn't set up (D266). Plain `fetch`, no
+ * vendor SDK. Sender comes from RESEND_FROM; Reply-To comes from
  * RESEND_REPLY_TO (alert copy says "reply to this email", so replies must
  * land in a monitored inbox, not the no-reply sender) unless a send
  * overrides it. Throws on any non-2xx so callers (webhook handlers, crons)
@@ -182,24 +178,10 @@ export async function sendEmail(
     reply_to: replyTo,
     ...(input.headers === undefined ? {} : { headers: input.headers }),
   }));
-  if (!amazonConfigured(env)) return { id: await sendThroughResend(env, messages, input.idempotencyKey) };
-
-  if (input.critical === true || input.idempotencyKey !== undefined) {
-    try {
-      return { id: await sendThroughResend(env, messages, input.idempotencyKey) };
-    } catch (error) {
-      // Out of allowance. Resend took nothing, so Amazon can't send it twice.
-      if (!(error instanceof ResendRefusedError) || error.status !== 429) throw error;
-      void reportHandledFailure(env, "email-resend-refused", error);
-      return { id: await sendEachThroughAmazon(env, messages) };
-    }
-  }
-  return {
-    id: await sendEachThroughAmazon(env, messages, input.pushCarriesIt === true ? undefined : async (message, error) => {
-      void reportHandledFailure(env, "email-amazon-refused", error);
-      return sendThroughResend(env, [message]);
-    }),
-  };
+  const id = amazonConfigured(env)
+    ? await sendEachThroughAmazon(env, messages, input)
+    : await sendThroughResend(env, messages, input.idempotencyKey);
+  return { id };
 }
 
 /** One message per address, so a bounce or a spam report is about one person. */
@@ -216,31 +198,70 @@ async function sendThroughResend(env: Env, messages: OutgoingEmail[], idempotenc
 }
 
 /**
- * Amazon takes one message at a time. `refused` sends the ones it won't take
- * another way. When some went out and others didn't, the failure is reported
- * and not thrown: the caller would try again, and the first people would get
- * the same email twice.
+ * Amazon takes one message at a time, so some can go out while others don't.
+ * With a key the failure is thrown, because the caller's next try skips the
+ * people who got it. Without one it is only reported, or they would get the
+ * same email twice.
  */
 async function sendEachThroughAmazon(
   env: Env,
   messages: OutgoingEmail[],
-  refused?: (message: OutgoingEmail, error: AmazonRefusedError) => Promise<string | null>,
+  { idempotencyKey, pushCarriesIt }: SendEmailInput,
 ): Promise<string | null> {
   const results = await Promise.allSettled(messages.map(async (message) => {
-    try {
-      const id = await sendThroughAmazon(env, message);
-      void captureEvent(env, "email_sent", SYSTEM_DISTINCT_ID, {});
-      return id;
-    } catch (error) {
-      if (refused && error instanceof AmazonRefusedError) return refused(message, error);
-      throw error;
-    }
+    if (idempotencyKey === undefined) return sendOne(env, message, pushCarriesIt);
+    const key = await hashToken(`${idempotencyKey}:${message.to[0]}`);
+    return sendOnce(env, key, () => sendOne(env, message, pushCarriesIt, key));
   }));
   const sent = results.filter((result) => result.status === "fulfilled");
   const failed = results.filter((result) => result.status === "rejected");
-  if (failed.length > 0 && sent.length === 0) throw failed[0].reason;
+  if (failed.length > 0 && (sent.length === 0 || idempotencyKey !== undefined)) throw failed[0].reason;
   for (const { reason } of failed) void reportHandledFailure(env, "email-amazon-partial", reason);
   return sent[0]?.value ?? null;
+}
+
+/** Through Amazon, and through Resend when Amazon answers that it won't take it. */
+async function sendOne(env: Env, message: OutgoingEmail, pushCarriesIt?: boolean, key?: string): Promise<string | null> {
+  try {
+    const id = await sendThroughAmazon(env, message);
+    void captureEvent(env, "email_sent", SYSTEM_DISTINCT_ID, {});
+    return id;
+  } catch (error) {
+    if (!(error instanceof AmazonRefusedError) || pushCarriesIt === true) throw error;
+    void reportHandledFailure(env, "email-amazon-refused", error);
+    return sendThroughResend(env, [message], key);
+  }
+}
+
+/**
+ * Amazon has no key of its own that keeps a retry from sending an email twice,
+ * so the database holds it. When the database can't be asked, the email goes
+ * out: a bill that comes twice is better than one that never comes.
+ */
+async function sendOnce(env: Env, key: string, send: () => Promise<string | null>): Promise<string | null> {
+  const db = getDb(env);
+  const claim = await db.rpc("api_claim_email_send", { p_key: key });
+  if (claim.error) {
+    void reportHandledFailure(env, "email-claim", new Error(claim.error.message));
+    return send();
+  }
+  // The id of the email that already went out, or "" while it is on its way.
+  if (claim.data === "") throw new Error("Email send failed: another attempt is still sending it.");
+  if (claim.data !== null) return claim.data;
+
+  const finish = async (id: string | null) => {
+    const { error } = await db.rpc("api_finish_email_send", { p_key: key, p_message_id: id });
+    if (error) void reportHandledFailure(env, "email-claim", new Error(error.message));
+  };
+  try {
+    const id = await send();
+    await finish(id);
+    return id;
+  } catch (error) {
+    // After a timeout the claim stays, because the email may have gone out.
+    if (error instanceof AmazonRefusedError || error instanceof ResendRefusedError) await finish(null);
+    throw error;
+  }
 }
 
 /** Sends one request, and returns the id Resend gave its first message. */

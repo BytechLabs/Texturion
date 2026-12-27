@@ -1,9 +1,10 @@
-# 12. Amazon for everyday email
+# 12. Amazon for email
 
-**Status: CURRENT DIRECTION (D266).** The click path for sending everyday email through Amazon.
+**Status: CURRENT DIRECTION (D266).** The click path for sending email through Amazon.
 
-D266. Alerts and other everyday emails go through Amazon SES. Sign-in codes, billing
-and security emails stay on Resend for now, and follow later. Until step 6 is done, everything goes through Resend.
+D266. Every email the app writes goes through Amazon SES, and through Resend when Amazon
+refuses it. Sign-in codes stay on Resend for now. Until step 6 is done, everything goes
+through Resend.
 
 ## What it can cost
 
@@ -29,7 +30,7 @@ on top.
 4. The stack's **Outputs** tab shows three DNS records. Add them in Cloudflare as CNAME
    records with the proxy off. They sit beside Resend's records and replace nothing.
 5. In **SES → Account dashboard** request production access. Choose transactional, and
-   say that crews are told by email about texts from their customers. Until Amazon says
+   say that businesses get email about their account, and about texts from their customers. Until Amazon says
    yes, it only sends to addresses you verified there.
 6. In **IAM → Users → loonext-email-sender → Security credentials** create an access key.
    Then set the four Worker secrets. The last one turns it on:

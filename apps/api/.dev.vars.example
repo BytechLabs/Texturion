@@ -37,7 +37,7 @@ CALENDAR_TOKEN_ENCRYPTION_ACTIVE_KEY=v1
 # single-host dev (marketing is same-origin with APP_ORIGIN).
 SITE_ORIGIN=
 RESEND_FROM=
-# OPTIONAL D266: Amazon SES for everyday email. Leave unset, and Resend sends everything.
+# OPTIONAL D266: Amazon SES for email. Leave unset, and Resend sends everything.
 SES_REGION=
 SES_ACCESS_KEY_ID=
 SES_SECRET_ACCESS_KEY=

@@ -197,7 +197,7 @@ const envSchema = z.object({
    */
   RESEND_WEBHOOK_SECRET: z.string().min(1).optional(),
   /**
-   * D266: Amazon SES, for everyday email. All three or none; without them every
+   * D266: Amazon SES, for email. All three or none; without them every
    * email goes through Resend. The key may only send email.
    */
   SES_REGION: z.string().regex(/^[a-z]{2}(-[a-z]+)+-\d$/).optional(),
