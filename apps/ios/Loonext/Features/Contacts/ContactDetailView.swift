@@ -617,9 +617,11 @@ struct ContactDetailView: View {
         if canWrite {
             if onOpenConversation != nil, !contact.opted_out,
                MemberRole.has(role, Capability.conversationsSend) {
-                Menu(t("contactsTasks.new")) {
+                Menu {
                     Button(t("thread.newTask")) { startTask(contact) }
                     Button(t("quotes.newQuote")) { isQuoting = true }
+                } label: {
+                    MenuButtonLabel(title: t("contactsTasks.new"))
                 }
                 .menuStyle(.button)
                 .buttonStyle(.secondary)

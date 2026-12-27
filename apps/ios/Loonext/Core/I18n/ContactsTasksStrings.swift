@@ -1130,7 +1130,7 @@ enum ContactsTasksStrings {
             "contactsTasks.addContact": "Ajouter le client",
             "contactsTasks.adding": "Ajout…",
             "contactsTasks.add": "Ajouter",
-            "contactsTasks.new": "Nouveau",
+            "contactsTasks.new": "Créer",
             "contactsTasks.working": "Traitement…",
             "contactsTasks.saveFailed":
                 "Enregistrement impossible. Vérifiez votre connexion.",

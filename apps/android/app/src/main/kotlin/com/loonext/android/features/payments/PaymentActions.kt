@@ -2,10 +2,7 @@ package com.loonext.android.features.payments
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -13,13 +10,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.layout.size
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.net.ApiDecodeException
 import com.loonext.android.features.settings.formatMoney
 import com.loonext.android.ui.common.ActionMenu
-import com.loonext.android.ui.common.IconSize
+import com.loonext.android.ui.common.MenuArrow
 import com.loonext.android.ui.common.LineAction
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.userMessage
@@ -134,7 +130,7 @@ fun MarkPaidButton(
     var open by remember { mutableStateOf(false) }
     val content: @Composable RowScope.() -> Unit = {
         Text(label)
-        Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(IconSize.Small))
+        MenuArrow()
     }
     Box {
         if (main) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { FileText, ListChecks, Plus } from "lucide-react";
+import { ChevronDown, FileText, ListChecks } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -54,8 +54,8 @@ export function NewForCustomer({ contactId, customerName, optedOut, task }: {
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button type="button" variant="outline" size="sm">
-            <Plus strokeWidth={1.75} aria-hidden />
             {t("inbox.newAction")}
+            <ChevronDown strokeWidth={1.75} aria-hidden />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start">

@@ -3,7 +3,7 @@
 import { SimpleSelect } from "@/components/ui/simple-select";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { pendingIdentificationSuffix, sameClock } from "@loonext/shared";
-import { ArrowLeft, Clock, FileText, Paperclip, Send, X } from "lucide-react";
+import { ArrowLeft, ChevronDown, Clock, FileText, Paperclip, Send, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -853,6 +853,7 @@ export function NewConversation() {
               <Button type="button" variant="outline" disabled={!canSend}>
                 <Clock className="size-4" strokeWidth={1.75} />
                 {t("inbox.composeSendLater")}
+                <ChevronDown className="size-4" strokeWidth={1.75} aria-hidden />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-72">
