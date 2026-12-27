@@ -154,6 +154,7 @@ import com.loonext.android.features.tasks.TaskFilterItems
 import com.loonext.android.features.tasks.TaskListFilters
 import com.loonext.android.features.tasks.TaskMutations
 import com.loonext.android.features.tasks.TasksTab
+import com.loonext.android.features.tasks.withWholeHours
 import com.loonext.android.telephony.CallDirection
 import com.loonext.android.telephony.CallPhase
 import com.loonext.android.telephony.CallSnapshot
@@ -812,13 +813,18 @@ class IssueEvidenceScreenshotTest {
     @Test fun `offer-waiting light`() = offered("offer-waiting", dark = false, picked = null)
     @Test fun `offer-waiting dark`() = offered("offer-waiting", dark = true, picked = null)
     @Test fun `offer-picked light`() = offered("offer-picked", dark = false, picked = 2)
+    @Test fun `offer-clash light`() = offered("offer-clash", dark = false, picked = 2, clash = true)
+    @Test fun `offer-clash dark`() = offered("offer-clash", dark = true, picked = 2, clash = true)
+    @Test @Config(qualifiers = "w320dp-h844dp-xhdpi")
+    fun `offer-clash-fr-small light`() =
+        offered("offer-clash-fr-small", dark = false, picked = 2, clash = true, widthDp = 320, locale = MessageLocale.FR_CA, fontScale = 1.5f)
     @Test @Config(qualifiers = "w320dp-h844dp-xhdpi")
     fun `offer-picked-fr-small light`() =
         offered("offer-picked-fr-small", dark = false, picked = 2, widthDp = 320, locale = MessageLocale.FR_CA, fontScale = 1.5f)
 
     private enum class OfferStep { FORM, TEXT, TIME }
 
-    /** From the booking form to the text Maria gets, whose second time Sam can't make. */
+    /** From the booking form to the text Maria gets. The time that is open was just moved to one Sam can't make. */
     private fun offer(
         name: String,
         dark: Boolean,
@@ -835,7 +841,7 @@ class IssueEvidenceScreenshotTest {
         val lines = times.mapIndexed { index, at -> "${index + 1}: ${at.format(clock)}" }
         extraJson["/v1/visit-offers"] = """{"offers":[]}"""
         extraJson["/v1/visit-offers/preview"] = """{"assignee_ids":["usr_3"],"times":[${
-            times.mapIndexed { index, at -> """{"date":"${at.toLocalDate()}","start":"${at.toLocalTime()}","end":"${at.toLocalTime().plusHours(2)}","busy":${index == 1}}""" }.joinToString(",")
+            times.mapIndexed { index, at -> """{"date":"${at.toLocalDate()}","start":"${at.toLocalTime()}","end":"${at.toLocalTime().plusHours(2)}","busy":${upTo == OfferStep.TIME && index == 1}}""" }.joinToString(",")
         }],"text":${JsonPrimitive((listOf(question) + lines).joinToString("\n"))}}"""
         extraJson["/v1/planner"] = plannerWeekJson().replace("Dana Brightside", "Jordan Lee").replace("Priya Nair", "Sam Okafor").replace("Sam Rivera", "Priya Nair")
             .replace("Replace kitchen shutoff valve", "Replace the kitchen faucet")
@@ -844,7 +850,7 @@ class IssueEvidenceScreenshotTest {
         task(name, dark, widthDp = widthDp, fields = customersTask(), locale = locale, fontScale = fontScale) {
             press(words("bookTime"), then = words("offerInstead"))
             if (upTo == OfferStep.FORM) return@task
-            press(words("offerInstead"), then = lines[1])
+            press(words("offerInstead"), then = lines[1].withWholeHours())
             if (upTo == OfferStep.TIME) press(lines[1], then = words("offerRemove"))
         }
     }
@@ -853,6 +859,7 @@ class IssueEvidenceScreenshotTest {
         name: String,
         dark: Boolean,
         picked: Int?,
+        clash: Boolean = false,
         widthDp: Int = 390,
         locale: String = MessageLocale.EN,
         fontScale: Float = 1f,
@@ -860,7 +867,7 @@ class IssueEvidenceScreenshotTest {
         val nine = ZonedDateTime.now().plusDays(1).withHour(9).withMinute(0)
         val times = (0L until 3).joinToString(",") { """{"starts_at":"${nine.plusDays(it).toInstant()}","ends_at":"${nine.plusDays(it).plusHours(2).toInstant()}"}""" }
         extraJson["/v1/visit-offers"] = """{"offers":[{"id":"o1","task_id":"t1","conversation_id":"c1","title":"Replace the kitchen faucet",
-            "customer":"Maria","times":[$times],"assignee_ids":["usr_3"],"expires_at":"${nine.toInstant()}","picked":$picked}]}"""
+            "customer":"Maria","times":[$times],"assignee_ids":["usr_3"],"expires_at":"${nine.toInstant()}","picked":$picked,"clash":$clash}]}"""
         task(name, dark, widthDp = widthDp, fields = customersTask(), locale = locale, fontScale = fontScale) {
             waitForText(AppStrings.translate(locale, if (picked == null) "contactsTasks.offerWaiting" else "contactsTasks.offerBook"))
         }

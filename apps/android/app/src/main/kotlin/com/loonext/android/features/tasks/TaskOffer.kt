@@ -26,8 +26,13 @@ import java.time.ZonedDateTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
+private val FRENCH_HOUR = Regex("""(?<=\d) h(?: (?=\d\d))?""")
+
+/** "8 h 00" on one line. Only for what is shown: the text itself has plain spaces. */
+internal fun String.withWholeHours(): String = replace(FRENCH_HOUR) { it.value.replace(' ', '\u00A0') }
+
 private fun OfferedSpan.whenWords(now: ZonedDateTime, locale: String, signed: Boolean = true): String =
-    visitWhen(starts_at, now)?.let { formatWhen(it, now, locale, signed = signed) }.orEmpty()
+    visitWhen(starts_at, now)?.let { formatWhen(it, now, locale, signed = signed) }.orEmpty().withWholeHours()
 
 /** "Waiting for them to pick", or the one they picked. */
 internal fun offerLine(offer: VisitOffer, now: ZonedDateTime, locale: String): String {
@@ -66,7 +71,14 @@ internal fun TaskOffer(
                     }
                 }
             },
-        ) { FieldButton(offerLine(offer, now, locale), onClick = null) }
+        ) {
+            if (offer.clash) {
+                Text(offerLine(offer, now, locale), style = line, modifier = Modifier.padding(top = fieldLinePadding(line)))
+                WarningLine(t("contactsTasks.offerBusy"), Modifier.padding(bottom = 10.dp))
+            } else {
+                FieldButton(offerLine(offer, now, locale), onClick = null)
+            }
+        }
         return
     }
     FieldRow(

@@ -98,7 +98,7 @@ class VisitOffersTest {
         return OfferedSpan(from.toInstant().toString(), from.plusHours(2).toInstant().toString())
     }
 
-    private val offer = VisitOffer("o1", "t1", listOf(span(28, 9), span(29, 13), span(30, 8)))
+    private val offer = VisitOffer("o1", "t1", "c1", listOf(span(28, 9), span(29, 13), span(30, 8)))
 
     @Test
     fun `the times are read in one line, and the one they picked by itself`() {
@@ -106,6 +106,13 @@ class VisitOffersTest {
         assertEquals("Tomorrow 9 AM, Tue 1 PM, Wed 8 AM", offeredWords(offer, now, "en").withoutSign())
         assertEquals("They picked Tue 1 PM", offerLine(offer.copy(picked = 2), now, "en").withoutSign())
         assertEquals("En attente de son choix", offerLine(offer, now, "fr-CA"))
+    }
+
+    @Test
+    fun `an hour in French isn't cut in two`() {
+        assertEquals("1: lun. 28 déc. à 8\u00A0h\u00A000", "1: lun. 28 déc. à 8 h 00".withWholeHours())
+        assertEquals("8\u00A0h\u00A000 – 10\u00A0h\u00A030", "8 h 00 – 10 h 30".withWholeHours())
+        assertEquals("Heure choisie : mar. 13\u00A0h", offerLine(offer.copy(picked = 2), now, "fr-CA").removeSuffix(" HNE"))
     }
 
     @Test

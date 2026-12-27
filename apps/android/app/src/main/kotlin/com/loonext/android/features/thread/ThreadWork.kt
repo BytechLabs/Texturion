@@ -50,6 +50,8 @@ internal class LeadLine(
     val quiet: Boolean = false,
     /** Somebody is expected at the customer's, rather than having something to finish. */
     val visit: Boolean = false,
+    /** The detail is a reason to look before pressing. */
+    val warns: Boolean = false,
     val tone: LeadTone,
     val title: String,
     val detail: String,
@@ -429,11 +431,13 @@ private class LeadWords(
         }
         if (lead.kind == LeadKind.PICKED) {
             val label = t("contactsTasks.offerBook")
+            val clash = row.offer?.clash == true
             return LeadLine(
                 id = task.id,
                 tone = LeadTone.GOOD,
                 title = row.line,
-                detail = task.title,
+                warns = clash,
+                detail = if (clash) t("contactsTasks.offerBusy") else task.title,
                 step = row.offer?.let { offer ->
                     onBookPicked?.let { book -> NextStep(label, listOf(LineAction(label) { book(offer.id) }), busy = bookingPicked) }
                 },

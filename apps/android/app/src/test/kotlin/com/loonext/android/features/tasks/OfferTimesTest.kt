@@ -78,7 +78,7 @@ class OfferTimesTest {
         ShownTime(today.plusDays(inDays).toString(), start, end, busy)
 
     private val first = time(1, "08:00", "10:00")
-    private val second = time(2, "13:00", "15:00", busy = true)
+    private val second = time(2, "13:00", "15:00")
     private val third = time(3, "08:00", "10:00")
 
     private val clock = DateTimeFormatter.ofPattern("EEE, MMM d 'at' h:mm a", Locale.US)
@@ -179,7 +179,7 @@ class OfferTimesTest {
         for (words in listOf("Let Maria pick a time", line(1, first), line(2, second), line(3, third), "Their answer books the visit.")) {
             assertTrue(words, shows(words))
         }
-        assertEquals("only the time somebody can't make", 1, compose.onAllNodesWithText("Not free then").fetchSemanticsNodes().size)
+        assertFalse("only free ones are suggested", shows("Not free then"))
         assertFalse("three are the most", shows("Add a time"))
         assertFalse("the server suggests them", "times" in sent(PREVIEW).single().filterValues { it != JsonNull })
         canSend()
@@ -246,10 +246,13 @@ class OfferTimesTest {
         assertFalse(shows("Remove this time"))
 
         val added = third.copy(date = today.plusDays(4).toString())
-        answers(first, third, added)
+        answers(first, third, added.copy(busy = true))
         inSheet("Add a time").performScrollTo().performClick()
         waitFor(line(3, added))
         waitFor("Remove this time")
+        assertEquals("only the time somebody can't make", 1, compose.onAllNodesWithText("Not free then").fetchSemanticsNodes().size)
+        // The customer can still be asked about it.
+        canSend()
     }
 
     @Test
@@ -296,10 +299,10 @@ class OfferTimesTest {
 
     private val at9 = ZonedDateTime.now().plusDays(1).withHour(9).withMinute(0).withSecond(0).withNano(0)
 
-    private fun offers(picked: String = "null"): String {
+    private fun offers(picked: String = "null", more: String = ""): String {
         val times = (0L until 3).joinToString(",") { day -> """{"starts_at":"${at9.plusDays(day).toInstant()}","ends_at":"${at9.plusDays(day).plusHours(2).toInstant()}"}""" }
         return """{"offers":[{"id":"o1","task_id":"t1","conversation_id":"c1","title":"Swap the water heater","customer":"Maria","times":[$times],
-            "assignee_ids":["usr_2"],"expires_at":"${at9.plusDays(9).toInstant()}","picked":$picked}]}"""
+            "assignee_ids":["usr_2"],"expires_at":"${at9.plusDays(9).toInstant()}","picked":$picked$more}]}"""
     }
 
     @Test
@@ -324,10 +327,21 @@ class OfferTimesTest {
         show()
         waitFor("They picked tomorrow 9 AM")
         assertFalse(shows("Waiting for them to pick"))
+        // An older server doesn't say.
+        assertFalse(shows("Not free then"))
         server.answer("GET /v1/visit-offers", """{"offers":[]}""")
         press("Book it")
         waitFor("Booked. Call them, it’s too soon for a text.")
         waitUntil { !shows("They picked") }
         assertEquals(listOf("POST /v1/visit-offers/o1/book {}"), server.sent.toList())
+    }
+
+    @Test
+    fun `a time that isn't free any more says so, and can still be booked`() {
+        server.answer("GET /v1/visit-offers", offers(picked = "1", more = ""","clash":true"""))
+        show()
+        waitFor("They picked tomorrow 9 AM")
+        waitFor("Not free then")
+        compose.onNode(hasText("Book it") and hasClickAction()).assertIsEnabled()
     }
 }

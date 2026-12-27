@@ -26,9 +26,12 @@ private val VISIT_MINUTES = 5L..720L
 internal data class VisitOffer(
     val id: String,
     val task_id: String,
+    val conversation_id: String,
     val times: List<OfferedSpan>,
     /** The number they answered with, when that couldn't be booked by itself. */
     val picked: Int? = null,
+    /** Somebody who would go has something else at the time they picked. */
+    val clash: Boolean = false,
 ) {
     /** The time they answered with. */
     val pickedTime: OfferedSpan? get() = picked?.let { times.getOrNull(it - 1) }
@@ -84,6 +87,9 @@ internal class VisitOffersApi(private val api: ApiClient, private val companyId:
 
     suspend fun ofConversation(conversationId: String): List<VisitOffer> =
         api.get<VisitOfferList>("/v1/visit-offers", mapOf("conversation_id" to conversationId), companyId).offers
+
+    /** Everybody's. */
+    suspend fun all(): List<VisitOffer> = api.get<VisitOfferList>("/v1/visit-offers", companyId = companyId).offers
 
     /** What the customer would read. Without [times], the server suggests three of [minutes] each. */
     suspend fun preview(taskId: String, people: List<String>, times: List<OfferedTime>?, minutes: Long): OfferPreview =

@@ -314,11 +314,11 @@ class ConversationScreenTest {
     }
 
     /** The times they were texted for the water heater. */
-    private fun offers(picked: Int? = null): String {
+    private fun offers(picked: Int? = null, clash: Boolean = false): String {
         val times = listOf(at(-2, "13:00") to at(-2, "15:00"), at(-3, "08:00") to at(-3, "10:00"), at(-4, "08:00") to at(-4, "10:00"))
             .joinToString(",") { (from, to) -> """{"starts_at":"$from","ends_at":"$to"}""" }
         return """{"offers":[{"id":"o1","task_id":"t1","conversation_id":"c1","title":"Replace the water heater","customer":"Maria","times":[$times],
-            "assignee_ids":["$SAM"],"expires_at":"${at(-2, "13:00")}","picked":$picked}]}"""
+            "assignee_ids":["$SAM"],"expires_at":"${at(-2, "13:00")}","picked":$picked,"clash":$clash}]}"""
     }
 
     /** They said yes, and were asked which day. With an answer, that comes last. */
@@ -362,6 +362,21 @@ class ConversationScreenTest {
         waitFor("Booked. Call them, it’s too soon for a text.")
         assertEquals(listOf("POST /v1/visit-offers/o1/book {}"), server.sent.filter { "visit-offers" in it })
         waitUntil { !shows("They picked") }
+    }
+
+    @Test fun `a time that isn't free any more says so on the line and in the list`() {
+        server.answer("GET /v1/visit-offers", offers(picked = 2, clash = true))
+        show(saidYes(answer = "2"))
+        waitFor("They picked")
+        assertTrue(shows("Not free then"))
+        assertFalse("it takes the place of the name", shows("Replace the water heater"))
+        assertTrue(shows("Book it"))
+        shoot("thread-offer-clash")
+        press("They picked")
+        waitFor("Send the invoice")
+        assertTrue(shows("Replace the water heater"))
+        assertTrue(shows("Not free then"))
+        shoot("thread-work-offer-clash")
     }
 
     @Test fun `a yes heard on the phone is noted from the quote, and a slip is taken back`() {

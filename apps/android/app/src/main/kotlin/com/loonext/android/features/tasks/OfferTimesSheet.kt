@@ -249,7 +249,7 @@ private fun OfferLine(
     ) {
         Column(Modifier.weight(1f)) {
             Text(
-                line ?: "$number: $day, ${TimestampFormat.timeRange(LocalTime.parse(time.start), LocalTime.parse(time.end), locale)}",
+                (line ?: "$number: $day, ${TimestampFormat.timeRange(LocalTime.parse(time.start), LocalTime.parse(time.end), locale)}").withWholeHours(),
                 style = MaterialTheme.typography.bodyLarge,
                 color = if (line == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
             )

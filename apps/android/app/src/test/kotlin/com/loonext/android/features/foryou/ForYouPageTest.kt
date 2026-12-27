@@ -47,7 +47,9 @@ import com.loonext.android.core.time.LocalWorkspaceZone
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.features.payments.PaymentChanger
 import com.loonext.android.features.payments.PaymentsRepository
+import com.loonext.android.features.tasks.OfferedSpan
 import com.loonext.android.features.tasks.TaskTestServer
+import com.loonext.android.features.tasks.VisitOffer
 import com.loonext.android.ui.common.keepPicture
 import com.loonext.android.ui.common.onAPhoneIn
 import com.loonext.android.ui.common.pictureOfAllWindows
@@ -215,6 +217,25 @@ class ForYouPageTest {
         assertShown("Unassigned")
         assertTrue(top("Leo Martin") < top("Maria Alvarez"))
         shoot("for-you-missed-call")
+    }
+
+    /** Tomorrow and the day after, one of which this customer answered with. */
+    private fun offer(conversation: String, picked: Int?): VisitOffer {
+        val eight = ZonedDateTime.now().withHour(8).withMinute(0)
+        val times = listOf(eight.plusDays(1), eight.plusDays(2)).map { OfferedSpan(it.toInstant().toString(), it.plusHours(2).toInstant().toString()) }
+        return VisitOffer("o-$conversation", "t-$conversation", conversation, times, picked)
+    }
+
+    @Test
+    fun `a customer who answered with a time says which, and nothing else changes`() {
+        val day = dayWithMissedCall()
+        // Leo picked one too, and rang after that.
+        open(day.copy(offers = listOf(offer("c3", picked = 1), offer("c4", picked = null), offer("c9", picked = 1))))
+        assertShown("They picked tomorrow 8 AM")
+        assertGone("Sounds good. One more thing, the upstairs bathroom faucet has really low pressure")
+        assertShown("Hey do you guys do tankless installs? Ballpark for a 2 bath house?")
+        assertShown("Missed call")
+        shoot("for-you-picked")
     }
 
     @Test

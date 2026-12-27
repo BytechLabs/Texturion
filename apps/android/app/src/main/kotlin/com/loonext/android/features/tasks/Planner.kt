@@ -910,7 +910,7 @@ private fun ToBookRow(task: PlannerTask, today: String, onOpen: () -> Unit) {
 internal fun DueLine(task: PlannerTask, today: String) {
     val day = TimestampFormat.weekdayDate(LocalDate.parse(task.due ?: return), false, LocalAppLocale.current)
     if (task.isOverdue(today)) {
-        WarningLine(t("inbox.forYouWhyOverdueSince", "when" to day), warningInk())
+        WarningLine(t("inbox.forYouWhyOverdueSince", "when" to day), ink = warningInk())
     } else {
         Text(
             t("contactsTasks.planDue", "day" to day),
@@ -951,8 +951,8 @@ private fun Muted(text: String) = Text(
 internal fun WarningRow(warning: PlannerWarning) = WarningLine(warningText(warning, LocalAppLocale.current))
 
 @Composable
-internal fun WarningLine(text: String, ink: Color = Color.Unspecified) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+internal fun WarningLine(text: String, modifier: Modifier = Modifier, ink: Color = Color.Unspecified) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = warningInk(), modifier = Modifier.size(IconSize.Small))
         Text(text, style = MaterialTheme.typography.bodySmall, color = ink)
     }
