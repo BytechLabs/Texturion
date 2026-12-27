@@ -398,7 +398,7 @@ struct TasksTab: View {
             menu?.onAssign = nil
             return
         }
-        menu?.onAssign = { task in assigning = DatedTask(task, now: Date()) }
+        menu?.onAssign = { task in assigning = DatedTask(task, clock: TaskClock(in: workspaceZone)) }
     }
 
     // MARK: - Selecting
