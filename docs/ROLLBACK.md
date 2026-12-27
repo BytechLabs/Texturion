@@ -172,6 +172,20 @@ aws rds restore-db-instance-to-point-in-time --region us-east-2 \
   --enable-cloudwatch-logs-exports '["postgresql"]'
 ```
 
+**From before those 14 days** there is a copy of every Sunday for 4 weeks and of the last day of
+each month for 3 months. List them, and use the ARN of the one you want:
+
+```bash
+aws backup list-recovery-points-by-backup-vault --region us-east-2 --backup-vault-name loonext \
+  --query 'RecoveryPoints[].[CreationDate,RecoveryPointArn]' --output table
+aws rds restore-db-instance-from-db-snapshot --region us-east-2 \
+  --db-snapshot-identifier <that ARN> \
+  --db-instance-identifier loonext-restored --db-instance-class db.t4g.micro \
+  --db-parameter-group-name <the first one's> --vpc-security-group-ids <the first one's> \
+  --publicly-accessible --enable-iam-database-authentication --deletion-protection \
+  --enable-cloudwatch-logs-exports '["postgresql"]'
+```
+
 Leave nothing out: the new one doesn't take the first one's settings, it takes Amazon's
 defaults. Then copy back the rows that are missing, or put it in the first one's place
 (`docs/DISASTER-RECOVERY.md` §3). Delete whichever is left over, because both count towards

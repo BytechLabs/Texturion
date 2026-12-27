@@ -234,6 +234,8 @@ affected leg (e.g. a Stripe test event after rotating the webhook secret).
 
 - Amazon keeps every change of the last 14 days. A check asks every day whether that is
   still so (`bash scripts/amazon/check-backups.sh`).
+- Beside that it keeps one copy a week for 4 weeks and one from the end of each month for 3
+  months, in the backup vault `loonext`. The same check notices a missing one.
 - A restore makes a second database beside the first. It was tried on production on
   2026-12-27.
 - Before a move or a risky change, a whole copy goes to the `loonext-backups` bucket.

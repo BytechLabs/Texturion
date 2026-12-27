@@ -154,9 +154,13 @@ de réglementation.
   pendant **30 jours** et irréversible par la suite.
 - **La suppression n'est pas complète dans tous les magasins de données, et les
   exceptions sont énumérées plutôt que sous-entendues.** Aujourd'hui, il y en a
-  une : un message envoyé par le formulaire de contact du site est conservé hors
+  deux. Un message envoyé par le formulaire de contact du site est conservé hors
   de tout espace de travail, est supprimé selon son propre calendrier au bout
-  d'un an, et peut être retiré plus tôt sur demande.
+  d'un an, et peut être retiré plus tôt sur demande. Les copies de sauvegarde de
+  notre base de données peuvent encore contenir des données supprimées pendant
+  environ trois mois. Nous les utilisons uniquement pour récupérer la
+  base de données ou le compte d'un client après un problème, et chaque copie se
+  supprime d'elle-même.
 - Un utilisateur qui détient la permission `records.delete` peut supprimer un
   message, une conversation, un appel, un message vocal ou un contact. Les
   éléments supprimés passent **30 jours** dans la corbeille, où le client peut

@@ -656,11 +656,16 @@ describe("#357 — the deletion page is bound to the facts, not to prose", () =>
     // answers cannot drift into three different promises — D48's own
     // requirement, applied to the surface where a mismatch reads as dishonesty
     // rather than staleness.
-    expect(DELETION_GAPS).toEqual(["contact_form_message"]);
+    expect(DELETION_GAPS).toEqual(["contact_form_message", "backup_copies"]);
     // A distinctive fragment: the rendered HTML escapes apostrophes, so the
     // whole sentence would never match literally.
-    const [fragment] = legalDeleteMyDataEn.boundaryItem.split(",");
-    expect(page.html, `missing boundary: ${fragment}`).toContain(fragment);
+    for (const item of [
+      legalDeleteMyDataEn.boundaryItem,
+      legalDeleteMyDataEn.boundaryBackups,
+    ]) {
+      const [fragment] = item.split(/[,.]/u);
+      expect(page.html, `missing boundary: ${fragment}`).toContain(fragment);
+    }
   });
 
   it("quotes the same reversible window everything else does", () => {

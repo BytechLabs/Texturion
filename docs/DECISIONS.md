@@ -11906,3 +11906,12 @@ Claude and ChatGPT, Zapier, a company's own bot, today's API keys and webhooks a
 - **What the other one had goes along.** Their address joins the other addresses. A second email address, another business name and other answers in the workspace's own fields join the notes, one to a line, where people read and correct them.
 - **A yes or no that differs is not copied**, because "Dog: No" under a customer who has one is worse than nothing.
 - Undo takes all of it away again.
+
+## D305 - backups: any minute of two weeks, then weekly, then monthly (amends D274)
+
+- **Any minute of the last 14 days**, as before.
+- **One copy a week, kept for 4 weeks, and one from the last day of each month, kept for 3 months.** Damage found late can still be undone, only less exactly. Each copy deletes itself.
+- **The copy from before the move deletes itself after 7 days.** It holds nothing the new database doesn't.
+- **The legal pages say it**: deleted data can be in a backup copy for about three months, and the copies are only used to recover the database or a customer's account.
+- **The daily check notices a missing copy**, not only a missing setting.
+- Stored files have no older versions. A deleted file is gone.

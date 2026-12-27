@@ -23,6 +23,10 @@ left out.
 will tell us, and neither has an SLA to us. A recovery is "done" when texting works; it is
 "correct" days later.
 
+**Damage found later than 14 days** can still be undone, only less exactly (D305). Amazon
+also keeps a copy from every Sunday for 4 weeks and one from the last day of every month for
+3 months, and each deletes itself. `docs/ROLLBACK.md` has the command for those too.
+
 ---
 
 ## 2. What we actually know, and how we know it
@@ -42,7 +46,8 @@ a real recovery no migration could have run. It can sign in to a restored one no
 
 
 - **Is it still possible today?** `backups` in `.github/workflows/ops.yml` asks every
-  day, and fails when fewer than 14 days are kept or the newest minute is over an hour old.
+  day, and fails when fewer than 14 days are kept, the newest minute is over an hour old, or
+  a weekly or monthly copy is missing.
   By hand: `bash scripts/amazon/check-backups.sh`.
 - **Does a plain dump restore?** `node scripts/ops/backup-drill.mjs` proves it on a local
   database: no constraint or extension bites only on reload.
