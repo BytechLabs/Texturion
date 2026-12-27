@@ -9,7 +9,8 @@ func messagePreview(_ last: ConversationSnippet?, locale: String?) -> String {
     if last.body.isBlank && last.has_attachments {
         body = attachmentLabel(
             kind: last.attachment_kind.map { MediaKind(rawValue: $0) ?? .file },
-            count: last.attachment_count ?? 1
+            count: last.attachment_count ?? 1,
+            locale: locale
         )
     } else {
         body = last.body

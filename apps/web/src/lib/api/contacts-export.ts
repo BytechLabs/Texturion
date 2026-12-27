@@ -3,6 +3,7 @@ import { DEFAULT_LOCALE } from "@loonext/shared";
 import { makeTranslate } from '@/i18n/translate';
 import type { Translate } from '@/i18n/translate';
 
+import type { ContactFieldFilter } from "./contacts";
 import { ApiError, parseErrorBody } from "./error";
 
 /**
@@ -46,11 +47,11 @@ export async function fetchContactsExport(
   q: string,
   deps: ExportDeps,
   /**
-   * #695: narrow the export the same way the list is narrowed - to one tag, or
-   * to an explicit selection of contacts. Both optional; absent means "what the
-   * search shows".
+   * #695: narrow the export the same way the list is narrowed - to one tag, to one
+   * answer in a field of the company's own, or to an explicit selection of contacts.
+   * All optional; absent means "what the search shows".
    */
-  selection: { tagId?: string; ids?: string[] } = {},
+  selection: { tagId?: string; field?: ContactFieldFilter; ids?: string[] } = {},
 ): Promise<{ blob: Blob; filename: string }> {
   const baseUrl = deps.baseUrl.replace(/\/$/, "");
 
@@ -73,6 +74,10 @@ export async function fetchContactsExport(
   const trimmed = q.trim();
   if (trimmed !== "") url.searchParams.set("q", trimmed);
   if (selection.tagId) url.searchParams.set("tag_id", selection.tagId);
+  if (selection.field) {
+    url.searchParams.set("field", selection.field.key);
+    url.searchParams.set("value", selection.field.value);
+  }
   if (selection.ids && selection.ids.length > 0) {
     url.searchParams.set("ids", selection.ids.join(","));
   }

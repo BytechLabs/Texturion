@@ -1,5 +1,18 @@
 import type { MmsMediaKind } from "@loonext/shared";
 
+import type { MessageKey, Translate } from "@/i18n/translate";
+
+const LABELS: Record<MmsMediaKind, readonly [one: MessageKey, many: MessageKey]> = {
+  image: ["domain.attachmentImageOne", "domain.attachmentImageMany"],
+  audio: ["domain.attachmentAudioOne", "domain.attachmentAudioMany"],
+  video: ["domain.attachmentVideoOne", "domain.attachmentVideoMany"],
+  contact: ["domain.attachmentContactOne", "domain.attachmentContactMany"],
+  calendar: ["domain.attachmentCalendarOne", "domain.attachmentCalendarMany"],
+  document: ["domain.attachmentDocumentOne", "domain.attachmentDocumentMany"],
+  text: ["domain.attachmentTextOne", "domain.attachmentTextMany"],
+  file: ["domain.attachmentFileOne", "domain.attachmentFileMany"],
+};
+
 /**
  * What to call an attachment in a one-line preview.
  *
@@ -13,36 +26,11 @@ import type { MmsMediaKind } from "@loonext/shared";
 export function attachmentLabel(
   kind: MmsMediaKind | null,
   count: number,
+  t: Translate,
 ): string {
-  const n = Math.max(count, 1);
-  const many = n > 1;
-  switch (kind) {
-    case "image": {
-      return many ? `${n} photos` : "Photo";
-    }
-    case "audio": {
-      return many ? `${n} audio messages` : "Audio message";
-    }
-    case "video": {
-      return many ? `${n} videos` : "Video";
-    }
-    case "contact": {
-      return many ? `${n} contact cards` : "Contact card";
-    }
-    case "calendar": {
-      return many ? `${n} calendar invites` : "Calendar invite";
-    }
-    case "document": {
-      return many ? `${n} PDFs` : "PDF";
-    }
-    case "text": {
-      return many ? `${n} text files` : "Text file";
-    }
-    default: {
-      // Unknown kind, or a message carrying a MIXED set: the honest noun.
-      return many ? `${n} attachments` : "Attachment";
-    }
-  }
+  // Unknown kind, or a message carrying a MIXED set: the honest noun.
+  const [one, many] = LABELS[kind ?? "file"];
+  return count > 1 ? t(many, { count: String(count) }) : t(one);
 }
 
 /**

@@ -351,50 +351,10 @@ func defaultMessage(
     return AppStrings.translate(locale, key)
 }
 
-private func firstNameOf(_ contactName: String?) -> String {
-    let trimmed = (contactName ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-    if trimmed.isEmpty { return "" }
-    return trimmed.split(whereSeparator: { $0.isWhitespace }).first.map(String.init) ?? ""
-}
-
-private func tidyDroppedTokens(_ text: String) -> String {
-    var tidied = replacingPattern(text, pattern: "[ \\t]+([,.;:!?])", template: "$1")
-    tidied = replacingPattern(tidied, pattern: "[ \\t]{2,}", template: " ")
-    tidied = replacingPattern(tidied, pattern: "[ \\t]+$", template: "", options: [.anchorsMatchLines])
-    tidied = replacingPattern(tidied, pattern: "^[ \\t]+", template: "", options: [.anchorsMatchLines])
-    return tidied
-}
-
 /// Substitute {first_name}/{business_name}; unknown or empty tokens are
 /// dropped cleanly — exactly what the server does at send time.
 func applyMergeFields(_ text: String, contactName: String?, businessName: String?) -> String {
-    guard text.contains("{") else { return text }
-    guard let regex = try? NSRegularExpression(pattern: "\\{([a-zA-Z_][a-zA-Z0-9_]*)\\}") else {
-        return text
-    }
-    let source = text as NSString
-    var result = ""
-    var cursor = 0
-    var anyDropped = false
-    let matches = regex.matches(in: text, range: NSRange(location: 0, length: source.length))
-    for match in matches {
-        result += source.substring(with: NSRange(location: cursor, length: match.range.location - cursor))
-        let token = source.substring(with: match.range(at: 1)).lowercased()
-        let replacement: String
-        switch token {
-        case "first_name":
-            replacement = firstNameOf(contactName)
-        case "business_name":
-            replacement = (businessName ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        default:
-            replacement = ""
-        }
-        if replacement.isEmpty { anyDropped = true }
-        result += replacement
-        cursor = match.range.location + match.range.length
-    }
-    result += source.substring(from: cursor)
-    return anyDropped ? tidyDroppedTokens(result) : result
+    MergeFields.applyMergeFields(text, contactName: contactName, businessName: businessName)
 }
 
 // MARK: - Voicemail default — mirror of apps/api messaging/inbound-ring.ts
@@ -1092,20 +1052,6 @@ func normalizeNanpInput(_ input: String) -> String? {
 
 private func wholeMatch(_ value: String, pattern: String) -> Bool {
     value.range(of: pattern, options: .regularExpression) != nil
-}
-
-private func replacingPattern(
-    _ text: String,
-    pattern: String,
-    template: String,
-    options: NSRegularExpression.Options = []
-) -> String {
-    guard let regex = try? NSRegularExpression(pattern: pattern, options: options) else { return text }
-    return regex.stringByReplacingMatches(
-        in: text,
-        range: NSRange(text.startIndex..., in: text),
-        withTemplate: template
-    )
 }
 
 // ---------------------------------------------------------------------------

@@ -28,6 +28,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import mockwebserver3.MockResponse
+import mockwebserver3.SocketEffect
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -174,6 +175,22 @@ class NewTaskSheetTest {
     }
 
     @Test
+    fun `pressing Create again after no answer sends the same key`() {
+        show()
+        server.refusal = MockResponse.Builder().onResponseStart(SocketEffect.CloseSocket()).build()
+        title().performTextInput("Order a filter")
+        press("Create task")
+        waitForText("Couldn't create the task. Try again.")
+        val lost = server.keys.toSet()
+        server.refusal = null
+        press("Create task")
+        waitUntil { !open }
+        assertEquals(1, lost.size)
+        assertTrue(lost.single().isNotEmpty())
+        assertEquals(lost.single(), server.keys.last())
+    }
+
+    @Test
     fun `a tag and a repeat are one press each`() {
         show()
         title().performTextInput("Service the boiler")
@@ -250,6 +267,8 @@ class NewTaskSheetTest {
         title().performTextInput("Quote the boiler")
         press("Create task")
         assertEquals("""POST /v1/tasks {"title":"Quote the boiler","assignee_ids":["usr_1"],"conversation_id":"c9"}""", created())
+        // One put away until later is still their conversation.
+        assertEquals(listOf("GET /v1/conversations?q=+14165550123&snoozed=all"), server.asked.filter { "/v1/conversations" in it })
     }
 
     @Test

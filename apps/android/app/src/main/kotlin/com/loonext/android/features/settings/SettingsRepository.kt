@@ -4,7 +4,7 @@ import com.loonext.android.core.net.apiUrl
 import com.loonext.android.core.net.pathSegment
 import com.loonext.android.core.roles.SelfDowngrade
 import com.loonext.android.BuildConfig
-import com.loonext.android.core.auth.await
+import com.loonext.android.core.auth.awaitText
 import com.loonext.android.core.diag.RecentErrors
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.model.AcceptedInvite
@@ -1245,8 +1245,8 @@ class SettingsRepository(
             .header("X-Company-Id", companyId)
             .put(body)
             .build()
-        val response = try {
-            api.http.newCall(request).await()
+        val answer = try {
+            api.http.newCall(request).awaitText()
         } catch (_: IOException) {
             throw ApiException(
                 ApiErrorCode.NETWORK,
@@ -1254,8 +1254,6 @@ class SettingsRepository(
                 0,
             )
         }
-        return response.use {
-            ApiClient.RawResponse(it.code, it.body.string()).expectSuccess(api.json)
-        }
+        return ApiClient.RawResponse(answer.status, answer.text).expectSuccess(api.json)
     }
 }

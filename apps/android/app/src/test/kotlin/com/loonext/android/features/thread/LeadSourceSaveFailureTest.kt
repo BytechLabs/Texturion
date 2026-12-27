@@ -18,6 +18,7 @@ import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.core.model.Contact
 import com.loonext.android.core.model.ConversationDetail
 import com.loonext.android.core.model.ConversationDetailContact
+import com.loonext.android.core.model.MessageLocale
 import com.loonext.android.core.model.Page
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
@@ -27,6 +28,7 @@ import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -35,8 +37,9 @@ import org.robolectric.annotation.Config
 
 private const val CREATED_AT = "2026-07-08T15:00:00Z"
 private const val REFUSAL = "That source is gone."
+private const val NO_ACCESS = "You can't change this customer."
 
-/** A lead source that does not save must say so. The exception used to end the app. */
+/** What does not save in the customer's details must say so. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
 class LeadSourceSaveFailureTest {
@@ -47,7 +50,32 @@ class LeadSourceSaveFailureTest {
     val sessionPreferences = SessionPreferencesRule()
 
     @Test
-    fun `a save that fails is said beside the choices, which stay usable`() {
+    fun `a save that fails is said beside the choices, which stay usable`() = withDetails { _ ->
+        awaitText("Yard sign")
+        compose.onNodeWithText("Yard sign").performScrollTo().performClick()
+        awaitText(REFUSAL)
+        compose.onNodeWithText("Yard sign").assertIsEnabled()
+    }
+
+    @Test
+    fun `a language that does not save says so and can be picked again`() = withDetails { _ ->
+        awaitText("Preferences")
+        compose.onNodeWithText("Preferences").performScrollTo().performClick()
+        awaitText("Français (Canada)")
+        compose.onNodeWithText("Français (Canada)").performScrollTo().performClick()
+        awaitText(NO_ACCESS)
+        compose.onNodeWithText("Français (Canada)").assertIsEnabled()
+    }
+
+    @Test
+    fun `an alert somebody else took is said in French`() = withDetails { controller ->
+        controller().locale = MessageLocale.FR_CA
+        controller().acknowledgeAlert("a1")
+        compose.waitUntil(timeoutMillis = 30_000) { controller().notice != null }
+        assertEquals("Quelqu'un d'autre s'en occupe", controller().notice?.text)
+    }
+
+    private fun withDetails(check: (controller: () -> ThreadController) -> Unit) {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val contact = Contact(
             id = "ct-1",
@@ -83,6 +111,9 @@ class LeadSourceSaveFailureTest {
                             MockResponse(body = """{"data":[{"id":"s1","name":"Yard sign"}],"next_cursor":null}""")
                         "PATCH /v1/conversations/cv-1" ->
                             MockResponse(code = 409, body = """{"error":{"code":"conflict","message":"$REFUSAL"}}""")
+                        "PATCH /v1/contacts/ct-1" ->
+                            MockResponse(code = 403, body = """{"error":{"code":"forbidden","message":"$NO_ACCESS"}}""")
+                        "POST /v1/on-call/alerts/a1/acknowledge" -> MockResponse(body = """{"outcome":"already_acknowledged"}""")
                         else -> MockResponse(code = 404)
                     }
             }
@@ -101,6 +132,7 @@ class LeadSourceSaveFailureTest {
                         ),
                     )
                 }
+                lateinit var shown: ThreadController
                 compose.setContent {
                     val controller = remember {
                         ThreadController(
@@ -115,6 +147,7 @@ class LeadSourceSaveFailureTest {
                             outboxCoordinator = graph.outbox,
                         )
                     }
+                    shown = controller
                     LaunchedEffect(controller) { controller.start() }
                     if (controller.contact != null) {
                         MaterialTheme {
@@ -130,10 +163,8 @@ class LeadSourceSaveFailureTest {
                         }
                     }
                 }
-                awaitText("Yard sign")
-                compose.onNodeWithText("Yard sign").performScrollTo().performClick()
-                awaitText(REFUSAL)
-                compose.onNodeWithText("Yard sign").assertIsEnabled()
+                compose.waitForIdle()
+                check { shown }
             } finally {
                 graph.appScope.cancel()
             }

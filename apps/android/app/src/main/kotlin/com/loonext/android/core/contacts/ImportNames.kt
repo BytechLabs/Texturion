@@ -18,7 +18,7 @@ object ImportNames {
         val wanted = (result.errors + result.consent_refusals + result.detail_warnings)
             .mapTo(mutableSetOf()) { it.row }
         if (wanted.isEmpty()) return emptyMap()
-        val text = String(bytes, Charsets.UTF_8)
+        val text = ContactFile.text(bytes)
         val names = when (kind) {
             ContactImportKind.CSV -> rowNames(text, declarations)
             ContactImportKind.VCARD -> cardNames(text)
@@ -44,12 +44,10 @@ object ImportNames {
     private fun cardNames(text: String): Map<Int, String> {
         val names = mutableMapOf<Int, String>()
         var card = 0
-        for (line in VCardProperties.unfold(text)) {
+        for (line in ContactFile.vcardLines(text)) {
             if (line.trim().equals("BEGIN:VCARD", ignoreCase = true)) card++
-            val parts = VCardProperties.lineValues(line)
-            val (property, value) = parts.firstOrNull() ?: continue
-            // An encoded name would show as its codes, so that card goes by its number.
-            if (property != "FN" || card in names || parts.any { it.first == "FN;ENCODING" }) continue
+            val (property, value) = VCardProperties.lineValues(line).firstOrNull() ?: continue
+            if (property != "FN" || card in names) continue
             val name = ESCAPED.replace(value) { it.groupValues[1] }.trim()
             if (name != "") names[card] = name
         }

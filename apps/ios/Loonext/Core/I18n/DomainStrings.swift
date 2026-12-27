@@ -74,6 +74,24 @@ enum DomainStrings {
     static let section = AppStrings.Section(
         name: "DomainStrings",
         en: [
+            // What an attachment is called in a one-line preview.
+            "domain.attachmentImageOne": "Photo",
+            "domain.attachmentImageMany": "{count} photos",
+            "domain.attachmentAudioOne": "Audio message",
+            "domain.attachmentAudioMany": "{count} audio messages",
+            "domain.attachmentVideoOne": "Video",
+            "domain.attachmentVideoMany": "{count} videos",
+            "domain.attachmentContactOne": "Contact card",
+            "domain.attachmentContactMany": "{count} contact cards",
+            "domain.attachmentCalendarOne": "Calendar invite",
+            "domain.attachmentCalendarMany": "{count} calendar invites",
+            "domain.attachmentDocumentOne": "PDF",
+            "domain.attachmentDocumentMany": "{count} PDFs",
+            "domain.attachmentTextOne": "Text file",
+            "domain.attachmentTextMany": "{count} text files",
+            "domain.attachmentFileOne": "Attachment",
+            "domain.attachmentFileMany": "{count} attachments",
+
             // ── What a caller said, pulled out of a voicemail (#367) — Model/Calls.swift ───
             "domain.voicemailIntakeSource": "From the voicemail",
             "domain.voicemailIntakeProblem": "Problem",
@@ -301,6 +319,7 @@ enum DomainStrings {
             "domain.onCallBannerWaiting": "Nobody has picked this up yet",
             "domain.onCallBannerClaim": "I have this",
             "domain.onCallBannerTaken": "has this",
+            "domain.onCallSomebodyElse": "Somebody else",
             "domain.onCallTakenLine": "{name} has this",
             "domain.onCallBannerYours": "You have this. The rest of the crew has been told.",
             "domain.quietHoursHeading": "Quiet hours",
@@ -532,6 +551,23 @@ enum DomainStrings {
             "domain.and": "and",
         ],
         frCA: [
+            "domain.attachmentImageOne": "Photo",
+            "domain.attachmentImageMany": "{count} photos",
+            "domain.attachmentAudioOne": "Message audio",
+            "domain.attachmentAudioMany": "{count} messages audio",
+            "domain.attachmentVideoOne": "Vidéo",
+            "domain.attachmentVideoMany": "{count} vidéos",
+            "domain.attachmentContactOne": "Fiche de contact",
+            "domain.attachmentContactMany": "{count} fiches de contact",
+            "domain.attachmentCalendarOne": "Invitation au calendrier",
+            "domain.attachmentCalendarMany": "{count} invitations au calendrier",
+            "domain.attachmentDocumentOne": "PDF",
+            "domain.attachmentDocumentMany": "{count} PDF",
+            "domain.attachmentTextOne": "Fichier texte",
+            "domain.attachmentTextMany": "{count} fichiers texte",
+            "domain.attachmentFileOne": "Pièce jointe",
+            "domain.attachmentFileMany": "{count} pièces jointes",
+
             // ── What a caller said, pulled out of a voicemail (#367) — Model/Calls.swift ───
             "domain.voicemailIntakeSource": "Tiré du message vocal",
             "domain.voicemailIntakeProblem": "Problème",
@@ -787,6 +823,7 @@ enum DomainStrings {
             "domain.onCallBannerWaiting": "Personne ne s'en est encore occupé",
             "domain.onCallBannerClaim": "Je m'en occupe",
             "domain.onCallBannerTaken": "s'en occupe",
+            "domain.onCallSomebodyElse": "Quelqu'un d'autre",
             "domain.onCallTakenLine": "{name} s'en occupe",
             "domain.onCallBannerYours":
                 "Vous vous en occupez. Le reste de l'équipe a été prévenu.",

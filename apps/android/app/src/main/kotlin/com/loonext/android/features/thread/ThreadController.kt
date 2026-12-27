@@ -627,7 +627,7 @@ class ThreadController(
                 val result = repo.acknowledgeAlert(companyId, alertId)
                 notify(
                     if (result.outcome == "already_acknowledged") {
-                        OnCall.alertTakenLine("Somebody else", locale)
+                        OnCall.alertTakenLine(say("domain.onCallSomebodyElse"), locale)
                     } else {
                         say(OnCall.BANNER_YOURS_KEY)
                     },

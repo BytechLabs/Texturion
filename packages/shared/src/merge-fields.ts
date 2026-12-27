@@ -121,10 +121,23 @@ function resolveToken(token: string, values: MergeFieldValues): string {
   }
 }
 
+/** Marks where a token was dropped until the line around it is tidied. */
+const DROPPED = "\uE000";
+
+/**
+ * A line that began with a dropped token, up to the first word that is left.
+ * The word's first letter is captured when it is safe to make it a capital:
+ * a web address keeps its own letters.
+ */
+const DROPPED_OPENING =
+  /^[ \t]*\uE000[ \t\uE000,.:;!?–—-]*(?=[^\s\uE000])(\p{Ll}(?=[\p{L}'’-]*(?:[,;!?]|\.?(?:\s|$))))?/gmu;
+
 /**
  * Collapse the whitespace/punctuation artifacts left when a token resolves to
  * "" — so "Hi {first_name}, thanks" with no name becomes "Hi, thanks", not
- * "Hi , thanks", and "Call {business_name}" becomes "Call" not "Call ".
+ * "Hi , thanks", and "Call {business_name}" becomes "Call" not "Call ". When
+ * the token opened the line, what followed it goes too: "{first_name}, we're on
+ * our way" becomes "We're on our way", not ", we're on our way".
  *
  * Only runs when at least one token was dropped, so text with no empty tokens
  * is returned byte-for-byte unchanged.
@@ -132,6 +145,10 @@ function resolveToken(token: string, values: MergeFieldValues): string {
 function tidyDroppedTokens(text: string): string {
   return (
     text
+      .replaceAll(DROPPED_OPENING, (_match, letter: string | undefined) =>
+        (letter ?? "").toUpperCase(),
+      )
+      .replaceAll(DROPPED, "")
       // " ," / " ." / " !" etc. left by a dropped token before punctuation.
       .replaceAll(/[ \t]+([,.;:!?])/g, "$1")
       // Collapse runs of intra-line spaces/tabs to a single space.
@@ -157,8 +174,9 @@ export function applyMergeFields(
   const substituted = text.replace(TOKEN_PATTERN, (_match, rawToken: string) => {
     const token = rawToken.toLowerCase();
     const replacement = resolveToken(token, values);
-    if (replacement.length === 0) anyDropped = true;
-    return replacement;
+    if (replacement.length > 0) return replacement;
+    anyDropped = true;
+    return DROPPED;
   });
 
   return anyDropped ? tidyDroppedTokens(substituted) : substituted;

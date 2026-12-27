@@ -14,6 +14,8 @@ import mockwebserver3.MockWebServer
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -122,6 +124,31 @@ class TaskMutationsTest {
         server.enqueue(MockResponse(body = taskBody))
         mutations.setAssignees("c1", "t1", emptyList())
         assertEquals("""{"assignee_ids":[]}""", server.takeRequest().body?.utf8())
+    }
+
+    private suspend fun keyOfCreate(answer: MockResponse, title: String = "Pour the slab"): String {
+        server.enqueue(answer)
+        runCatching { mutations.create(companyId = "c1", title = title) }
+        return server.takeRequest().headers["Idempotency-Key"].orEmpty()
+    }
+
+    @Test
+    fun `the same task keeps its key until it is made, then a new one starts`() = runTest {
+        val failed = MockResponse(code = 500, body = """{"error":{"code":"internal_error","message":"No."}}""")
+        val first = keyOfCreate(failed)
+        assertTrue(first.isNotEmpty())
+        assertEquals(first, keyOfCreate(MockResponse(code = 201, body = "cut off")))
+        assertEquals(first, keyOfCreate(MockResponse(code = 201, body = taskBody)))
+        assertNotEquals(first, keyOfCreate(MockResponse(code = 201, body = taskBody)))
+    }
+
+    @Test
+    fun `a changed task gets its own key, and so does one whose key was turned down`() = runTest {
+        val failed = MockResponse(code = 500, body = """{"error":{"code":"internal_error","message":"No."}}""")
+        val first = keyOfCreate(failed)
+        val changed = keyOfCreate(MockResponse(code = 409, body = """{"error":{"code":"conflict","message":"Used."}}"""), title = "Pour the step")
+        assertNotEquals(first, changed)
+        assertNotEquals(changed, keyOfCreate(failed, title = "Pour the step"))
     }
 
     @Test

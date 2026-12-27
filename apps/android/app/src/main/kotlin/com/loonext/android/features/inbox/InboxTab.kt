@@ -335,7 +335,7 @@ fun InboxTab(
  * One-shot snackbar payload for swipe outcomes (#185) — the id makes repeats
  * re-fire the LaunchedEffect, same grammar as ThreadNotice.
  */
-private data class InboxNotice(
+internal data class InboxNotice(
     val id: Long,
     val text: String,
     val actionLabel: String? = null,
@@ -357,7 +357,7 @@ private object BulkMenu {
 }
 
 @Stable
-private class InboxController(
+internal class InboxController(
     private val repo: MessagingRepository,
     private val cache: StoreCache,
     private val companyId: String,
@@ -735,12 +735,24 @@ private class InboxController(
     // --- #280 saved views -------------------------------------------------
 
     fun shareView(id: String, shared: Boolean) {
-        scope.launch {
-            runCatching { repo.shareSavedView(companyId, id, shared) }
-                .onSuccess { loadSavedViews() }
+        changeViews {
+            repo.shareSavedView(companyId, id, shared)
+            loadSavedViews()
         }
     }
 
+    /** Says why when it doesn't go through, and what is shown stays as it was. */
+    private fun changeViews(change: suspend () -> Unit) {
+        scope.launch {
+            try {
+                change()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (cause: Exception) {
+                notify(cause.userMessage(locale))
+            }
+        }
+    }
 
     /** The arrangement currently on screen, in the shape a view stores. */
     internal val currentSelection: ViewSelection
@@ -836,22 +848,23 @@ private class InboxController(
     }
 
     fun renameView(id: String, name: String) {
-        scope.launch {
-            runCatching { repo.renameSavedView(companyId, id, name.trim()) }
-                .onSuccess { loadSavedViews() }
+        changeViews {
+            repo.renameSavedView(companyId, id, name.trim())
+            loadSavedViews()
         }
     }
 
     fun deleteView(id: String) {
-        scope.launch {
-            runCatching { repo.deleteSavedView(companyId, id) }.onSuccess { loadSavedViews() }
+        changeViews {
+            repo.deleteSavedView(companyId, id)
+            loadSavedViews()
         }
     }
 
     fun setDefaultView(id: String?) {
-        scope.launch {
-            runCatching { repo.setDefaultSavedView(companyId, id) }
-                .onSuccess { defaultViewId = id }
+        changeViews {
+            repo.setDefaultSavedView(companyId, id)
+            defaultViewId = id
         }
     }
 

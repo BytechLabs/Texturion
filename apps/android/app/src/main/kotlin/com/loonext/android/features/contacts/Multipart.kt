@@ -1,6 +1,6 @@
 package com.loonext.android.features.contacts
 
-import com.loonext.android.core.auth.await
+import com.loonext.android.core.auth.awaitText
 import com.loonext.android.core.model.Attachment
 import com.loonext.android.core.net.ApiClient
 import com.loonext.android.core.net.ApiErrorCode
@@ -82,8 +82,8 @@ class MultipartClient(private val api: ApiClient, private val baseUrl: String) {
             .header("X-Company-Id", companyId)
             .post(body)
             .build()
-        val response = try {
-            api.http.newCall(request).await()
+        val answer = try {
+            api.http.newCall(request).awaitText()
         } catch (cause: IOException) {
             throw ApiException(
                 ApiErrorCode.NETWORK,
@@ -92,8 +92,7 @@ class MultipartClient(private val api: ApiClient, private val baseUrl: String) {
                 messageKey = "common.errNetwork",
             )
         }
-        val (status, text) = response.use { it.code to it.body?.string().orEmpty() }
-        return ApiClient.RawResponse(status, text).expectSuccess(api.json)
+        return ApiClient.RawResponse(answer.status, answer.text).expectSuccess(api.json)
     }
 
     /**

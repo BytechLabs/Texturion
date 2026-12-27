@@ -1,4 +1,4 @@
-import { CONTACT_IMPORT_COLUMN_VALUE_CEILING, CONTACT_IMPORT_IGNORE, VCARD_MAPPED_PROPERTIES, vcardParameterProperty } from '@loonext/shared';
+import { CONTACT_IMPORT_COLUMN_VALUE_CEILING, CONTACT_IMPORT_IGNORE, VCARD_MAPPED_PROPERTIES, vcardLines, vcardParameterProperty, vcardValue } from '@loonext/shared';
 import type { VCardPropertyAction, VCardPropertyDeclaration } from '@loonext/shared';
 
 /**
@@ -62,20 +62,6 @@ export function isVCard(name: string, head: string): boolean {
   return /\.(?:vcf|vcard)$/i.test(name) || /^\uFEFF?\s*BEGIN:VCARD/i.test(head);
 }
 
-/** Unfold RFC-folded lines: a line starting with SPACE or TAB continues prior. */
-function unfold(text: string): string[] {
-  const normalized = text.replaceAll(/\r\n?/g, "\n");
-  const lines: string[] = [];
-  for (const line of normalized.split("\n")) {
-    if ((line.startsWith(" ") || line.startsWith("\t")) && lines.length > 0) {
-      lines[lines.length - 1] += line.slice(1);
-    } else {
-      lines.push(line);
-    }
-  }
-  return lines;
-}
-
 /** One parameter of a content line: `TYPE=CELL` → name TYPE, value CELL. */
 interface ContentParameter {
   /** Upper-cased, as the server reports it. Half of the declared token. */
@@ -122,7 +108,7 @@ function parseContentLine(line: string): ContentLine | null {
   }
 
   const namePart = colon === -1 ? line : line.slice(0, colon);
-  const value = colon === -1 ? null : line.slice(colon + 1);
+  const value = colon === -1 ? null : vcardValue(line, line.slice(colon + 1));
 
   const segments = namePart.split(";");
   let name = (segments[0] ?? "").trim();
@@ -183,7 +169,6 @@ export interface VCardFile {
  * cards, a revocation on the one that matters.
  */
 export function readVCardProperties(text: string): VCardFile {
-  const lines = unfold(text);
   const mapped = new Set(VCARD_MAPPED_PROPERTIES);
   // Distinct values per property, and the cards each was seen on. Insertion
   // order is document order, which is the order a person reading the file in a
@@ -224,7 +209,7 @@ export function readVCardProperties(text: string): VCardFile {
     values.set(token, seen);
   };
 
-  for (const line of lines) {
+  for (const { text: line } of vcardLines(text)) {
     const trimmed = line.trim();
     if (/^BEGIN:VCARD$/i.test(trimmed)) {
       // A nested or duplicate BEGIN starts a fresh card, exactly as the
@@ -244,9 +229,7 @@ export function readVCardProperties(text: string): VCardFile {
 
     const parsed = parseContentLine(line);
     if (!parsed) continue;
-    // An encoded name would show as its codes, so those cards go by their number.
-    const isPlain = !parsed.params.some(({ name }) => name === "ENCODING");
-    if (parsed.name === "FN" && isPlain && names[cards - 1] === "") {
+    if (parsed.name === "FN" && names[cards - 1] === "") {
       names[cards - 1] = (parsed.value ?? "").replaceAll(/\\([,;\\])/g, "$1").trim();
     }
     // The property itself, unless the importer reads it — `TEL` is a number we
