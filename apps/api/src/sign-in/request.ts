@@ -1,0 +1,126 @@
+import type { Context } from "hono";
+import { z } from "zod";
+
+import type { AppEnv } from "../context";
+import { getEnv } from "../env";
+import { callerNetwork } from "../public-links/guard";
+import { verifyTurnstile } from "../http/turnstile";
+import { askSignIn } from "./database";
+import { invalid, RefusalError, tooManyTries } from "./refusals";
+import { keyedHash, toHex } from "./secrets";
+import type { SignIn } from "./secrets";
+
+const LARGEST_BODY = 32_768;
+
+/** The request's JSON, with what the apps send along for the captcha. */
+export async function readBody<Shape extends z.ZodRawShape>(
+  c: Context<AppEnv>,
+  shape: Shape,
+): Promise<z.infer<z.ZodObject<Shape>>> {
+  const text = await c.req.text();
+  if (text.length > LARGEST_BODY) throw new RefusalError(413, "validation_failed", "Request body is too large");
+  let raw: unknown;
+  try {
+    raw = text === "" ? {} : JSON.parse(text);
+  } catch {
+    throw new RefusalError(400, "bad_json", "Could not parse request body as JSON");
+  }
+  const read = z.object(shape).safeParse(raw);
+  if (!read.success) {
+    const [issue] = read.error.issues;
+    throw invalid(`${issue.path.join(".") || "body"}: ${issue.message}`);
+  }
+  return read.data;
+}
+
+const address = z.email().max(254);
+
+/** An address as it is kept: without spaces around it, in small letters. */
+export function readEmail(text: string): string {
+  const email = text.trim().toLowerCase();
+  if (!address.safeParse(email).success) {
+    throw new RefusalError(400, "validation_failed", "Unable to validate email address: invalid format");
+  }
+  return email;
+}
+
+/** Some details about themselves: a name, a language. They travel in every token. */
+export const details = z
+  .record(z.string().max(100), z.unknown())
+  .refine((data) => JSON.stringify(data).length <= 4096, "is too large");
+
+export const captcha = z.object({ captcha_token: z.string().max(4096).optional() }).optional();
+
+/** Refuses anyone who hasn't done the captcha, where there is one. */
+export async function requireCaptcha(
+  c: Context<AppEnv>,
+  given: z.infer<typeof captcha>,
+): Promise<void> {
+  const env = getEnv(c.env);
+  if (env.TURNSTILE_SECRET_KEY === undefined) return;
+  const token = given?.captcha_token;
+  const passed = token !== undefined && token !== "" && (await verifyTurnstile({
+    secret: env.TURNSTILE_SECRET_KEY,
+    token,
+    ip: ipOf(c) || "unknown",
+    action: null,
+    origins: [env.APP_ORIGIN],
+  }));
+  if (!passed) {
+    throw new RefusalError(400, "captcha_failed", "captcha protection: request disallowed");
+  }
+}
+
+export const ipOf = (c: Context<AppEnv>): string => c.req.header("cf-connecting-ip") ?? "";
+
+/** What a session is remembered by in the list of signed-in devices. */
+export const deviceOf = (c: Context<AppEnv>) => ({
+  agent: c.req.header("User-Agent") ?? "",
+  ip: ipOf(c),
+});
+
+/**
+ * How often something may be tried. Everything counts, not only what fails, so a
+ * hundred guesses at once are a hundred guesses.
+ */
+const LIMITS = {
+  /** Passwords for one account from one place, and from everywhere together. */
+  "password-here": [10, 900],
+  "password-account": [100, 3600],
+  "password-place": [100, 900],
+  /** Codes typed from one place. A code has a limit of its own as well. */
+  "code-place": [30, 300],
+  /** Codes from an authenticator for one person. */
+  factor: [10, 900],
+  /** Emails asked for from one place, to one address, and by everybody together. */
+  "email-place": [30, 300],
+  "email-address": [10, 3600],
+  "email-everybody": [2000, 3600],
+  trip: [60, 300],
+} as const;
+
+export async function countTry(signIn: SignIn, limit: keyof typeof LIMITS, who: string): Promise<void> {
+  const [most, seconds] = LIMITS[limit];
+  const key = await limitKey(signIn, limit, who);
+  if (!(await askSignIn(signIn, "count_try", { key, most, seconds }))) throw tooManyTries();
+}
+
+type PlaceLimit = Extract<keyof typeof LIMITS, `${string}-place`> | "trip";
+
+/** The same for one place, after the limiter in front of the database. */
+export async function countPlace(c: Context<AppEnv>, signIn: SignIn, limit: PlaceLimit): Promise<void> {
+  const permit = await getEnv(c.env).SIGN_IN_RATE_LIMITER?.limit({ key: placeOf(c) });
+  if (permit?.success === false) throw tooManyTries();
+  await countTry(signIn, limit, placeOf(c));
+}
+
+export async function forgetTries(signIn: SignIn, limit: keyof typeof LIMITS, who: string): Promise<void> {
+  await askSignIn(signIn, "forget_tries", { key: await limitKey(signIn, limit, who) });
+}
+
+/** Hashed, so the table of tries names nobody. */
+async function limitKey(signIn: SignIn, limit: string, who: string): Promise<string> {
+  return `${limit}:${toHex(await keyedHash(signIn, "limit", who))}`;
+}
+
+export const placeOf = (c: Context<AppEnv>): string => callerNetwork(c);

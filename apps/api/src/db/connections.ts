@@ -20,12 +20,17 @@ class Connections {
   private readonly waiting: ((client: Client | null) => void)[] = [];
   private open = 0;
   private over = false;
+  private readonly most: number;
+
+  constructor(most: number) {
+    this.most = most;
+  }
 
   /** An idle connection, a turn to open one (null), or a wait for either. */
   async take(): Promise<Client | null> {
     const client = this.idle.pop();
     if (client !== undefined) return client;
-    if (this.open < MOST_AT_ONCE) {
+    if (this.open < this.most) {
       this.open += 1;
       return null;
     }
@@ -59,15 +64,29 @@ class Connections {
   }
 }
 
-const scope = new AsyncLocalStorage<Connections>();
+/** Each way into the database has connections of its own: they sign in as different people. */
+type Shared = Map<string, Connections>;
+
+const scope = new AsyncLocalStorage<Shared>();
+
+function sharedFor(connectionString: string, most: number): Connections | undefined {
+  const shared = scope.getStore();
+  if (shared === undefined) return undefined;
+  let connections = shared.get(connectionString);
+  if (connections === undefined) {
+    connections = new Connections(most);
+    shared.set(connectionString, connections);
+  }
+  return connections;
+}
 
 /** Lets everything `work` asks the database share a few connections. */
 export async function shareConnections<T>(work: () => Promise<T>): Promise<T> {
-  const connections = new Connections();
+  const shared: Shared = new Map();
   try {
-    return await scope.run(connections, work);
+    return await scope.run(shared, work);
   } finally {
-    connections.finish();
+    for (const connections of shared.values()) connections.finish();
   }
 }
 
@@ -118,9 +137,13 @@ function wasRefused(error: unknown): boolean {
  * Runs one statement. Work outside a request (crons, Durable Object alarms) has
  * nothing to share with, so it opens a connection and closes it again.
  */
-export function runner(connectionString: string, signal: AbortSignal): RunStatement {
+export function runner(
+  connectionString: string,
+  signal: AbortSignal,
+  most: number = MOST_AT_ONCE,
+): RunStatement {
   return async (text, values) => {
-    const shared = scope.getStore();
+    const shared = sharedFor(connectionString, most);
     let client =
       shared === undefined
         ? null

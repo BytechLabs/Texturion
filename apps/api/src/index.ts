@@ -171,6 +171,7 @@ import { textEnablementRoutes } from "./routes/text-enablement";
 import { reportsRoutes } from "./routes/reports";
 import { rigRoutes } from "./routes/rig";
 import { usageRoutes } from "./routes/usage";
+import { signInRoutes } from "./sign-in/routes";
 import { startNextVisits } from "./crons/next-visits";
 import { expirePaymentRequests } from "./crons/payment-requests";
 import { pollPortRequests } from "./telnyx/porting";
@@ -353,6 +354,7 @@ app.get("/health/db", async (c) => {
  * Nothing here is sensitive: three version strings and a store URL, which
  * every copy of the app learns on first launch anyway.
  */
+app.route("/", signInRoutes);
 app.route("/", appReleaseRoutes);
 app.route("/", appReturnRoutes);
 // #294 — the page a customer opens with no account. Mounted at the ROOT, not

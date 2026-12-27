@@ -18,7 +18,8 @@ export interface TurnstileCheck {
   token: string;
   /** Sent only when known: Cloudflare refuses a malformed address. */
   ip: string;
-  action: TurnstileAction;
+  /** Null on the sign-in pages, which name none. */
+  action: TurnstileAction | null;
   /** The origins that serve the page. Unset ones are skipped. */
   origins: readonly (string | undefined)[];
 }
@@ -53,7 +54,7 @@ export async function verifyTurnstile(check: TurnstileCheck): Promise<boolean> {
     if (answer.success !== true) return false;
     if (TEST_SECRET.test(secret)) return true;
     return (
-      answer.action === action &&
+      (answer.action || null) === action &&
       origins.some((origin) => origin !== undefined && new URL(origin).hostname === answer.hostname)
     );
   } catch {

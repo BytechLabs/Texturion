@@ -97,6 +97,25 @@ const envSchema = z.object({
    * files go over HTTP to SUPABASE_URL instead.
    */
   FILES: filesSchema.optional(),
+  /**
+   * Sign-in's own way into Postgres, as `auth_server`, with query caching OFF. It can
+   * run the functions in the `sign_in` schema and read no table. Unset, people sign in
+   * at SUPABASE_URL instead (sign-in/routes.ts).
+   */
+  AUTH_DB: hyperdriveSchema.optional(),
+  /**
+   * With AUTH_DB: a JSON list of private P-256 keys, each a JWK with a `kid`. The first
+   * signs access tokens. Keep an old one after it for an hour when putting in a new one.
+   */
+  SIGN_IN_KEYS: z.string().min(1).optional(),
+  /**
+   * With AUTH_DB: what passwords, refresh tokens and authenticator secrets are protected
+   * with besides the database. Changing it signs everybody out and undoes every password.
+   */
+  SIGN_IN_SECRET: z.string().min(32).optional(),
+  /** "Continue with Google". Both, or the button says it isn't available. */
+  GOOGLE_SIGN_IN_CLIENT_ID: z.string().min(1).optional(),
+  GOOGLE_SIGN_IN_CLIENT_SECRET: z.string().min(1).optional(),
   TELNYX_API_KEY: z.string().min(1),
   TELNYX_PUBLIC_KEY: z.string().min(1),
   /**
@@ -591,6 +610,8 @@ const envSchema = z.object({
   FILE_LINK_RATE_LIMITER: rateLimiterSchema.optional(),
   /** GET /realtime/v1/websocket, keyed on the address it comes from. */
   LIVE_CONNECT_RATE_LIMITER: rateLimiterSchema.optional(),
+  /** Passwords, codes and emails asked for under /auth/v1, keyed on the address they come from. */
+  SIGN_IN_RATE_LIMITER: rateLimiterSchema.optional(),
 
   /** Signed-out calendar feed and unsubscribe requests, per connection. */
   CALENDAR_FEED_RATE_LIMITER: rateLimiterSchema.optional(),

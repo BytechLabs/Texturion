@@ -34,7 +34,7 @@ import type { FunctionShape, Read } from "./statement";
 /** One row of text columns, or a Postgres error thrown with its SQLSTATE in `code`. */
 export type RunStatement = (
   text: string,
-  values: string[],
+  values: (string | null)[],
 ) => Promise<Record<string, string | null> | undefined>;
 
 const PREFIX = "/rest/v1/";

@@ -456,12 +456,13 @@ jobs:
         run: pnpm --filter @loonext/api test:e2e
 
       # The same journeys with the server signed in to Postgres itself (the DB
-      # binding) instead of asking over HTTP.
+      # binding) instead of asking over HTTP, and signing people in by itself.
       - name: Run it again, straight to Postgres
         env:
           LOONEXT_E2E_DATABASE_URL: postgres://api_server:local@127.0.0.1:54322/postgres?options=-c%20storage.allow_delete_query%3Dtrue
+          LOONEXT_E2E_SIGN_IN_DATABASE_URL: postgres://auth_server:local@127.0.0.1:54322/postgres
         run: |
-          docker exec supabase_db_Loonext psql -U postgres -c "alter role api_server login password 'local'"
+          docker exec supabase_db_Loonext psql -U postgres -c "alter role api_server login password 'local'; alter role auth_server login password 'local'"
           pnpm --filter @loonext/api test:e2e
 
       - name: Stop Supabase

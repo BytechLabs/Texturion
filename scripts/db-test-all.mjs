@@ -196,6 +196,7 @@ const SUITES = [
   "agent_diag",
   // The server's own sign-in is service_role and nothing more.
   "api_server",
+  "our_own_sign_in",
   "stored_files_total",
   "live_updates_leave_with_the_server",
   // D146: posthog_reader, PostHog's Postgres source login, reads ops_metrics

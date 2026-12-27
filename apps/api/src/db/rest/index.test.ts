@@ -6,7 +6,7 @@ const HOST = "https://database.test";
 
 interface Asked {
   text: string;
-  values: string[];
+  values: (string | null)[];
 }
 
 /** Sends one request and records the statement it became. */

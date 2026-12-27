@@ -7,6 +7,8 @@ import { getEnv } from "../env";
 import type { Env } from "../env";
 import { errorResponse, OVERLOADED_MESSAGE } from "../http/errors";
 import { reportHandledFailure } from "../observability/capture";
+import { signInOf } from "../sign-in/secrets";
+import { ownKeySet } from "../sign-in/tokens";
 
 const LINKED_ACCOUNTS: LinkedAccount[] = ["google", "apple"];
 
@@ -18,6 +20,12 @@ const LINKED_ACCOUNTS: LinkedAccount[] = ["google", "apple"];
  * every call.
  */
 const jwksResolvers = new Map<string, ReturnType<typeof createRemoteJWKSet>>();
+
+/** The keys a token is checked with: our own when we sign people in, or those at SUPABASE_JWKS_URL. */
+function keySetOf(env: Env) {
+  const signIn = signInOf(env);
+  return signIn === null ? remoteJwks(env.SUPABASE_JWKS_URL) : ownKeySet(signIn);
+}
 
 function remoteJwks(url: string) {
   let resolver = jwksResolvers.get(url);
@@ -111,7 +119,7 @@ export async function verifyAccessToken(
   /** When the token ends, in seconds. */
   expiresAt: number;
 }> {
-  const { payload } = await jwtVerify(token, remoteJwks(env.SUPABASE_JWKS_URL), {
+  const { payload } = await jwtVerify(token, keySetOf(env), {
     algorithms: ["ES256"],
     issuer: expectedIssuer(env.SUPABASE_URL),
     audience: "authenticated",

@@ -414,6 +414,14 @@
         "type": "ratelimit",
         "namespace_id": "1405",
         "simple": { "limit": 120, "period": 60 }
+      },
+      {
+        // Passwords, codes and emails asked for under /auth/v1, keyed on the
+        // address. The limits per account are in src/sign-in/request.ts.
+        "name": "SIGN_IN_RATE_LIMITER",
+        "type": "ratelimit",
+        "namespace_id": "1406",
+        "simple": { "limit": 60, "period": 60 }
       }
     ]
   },

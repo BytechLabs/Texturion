@@ -7,7 +7,7 @@ const TIMEOUT_MS = 10_000;
 export async function askDirectly(
   connectionString: string,
   text: string,
-  values: string[],
+  values: (string | null)[],
 ): Promise<string> {
   const limit = deadline(TIMEOUT_MS);
   try {

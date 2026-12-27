@@ -13,6 +13,8 @@ import { answerFromDatabase, isRestRequest, maySave } from "./db/rest";
 import type { Env } from "./env";
 import { deadline, fetchWithDeadline } from "./http/deadline";
 import { announceSaved } from "./live/outbox";
+import { answerAdmin, isAdminRequest } from "./sign-in/admin";
+import { signInOf } from "./sign-in/secrets";
 import { answerFromFiles, isFileRequest } from "./storage/files";
 
 /**
@@ -78,13 +80,14 @@ function isDeadline(error: unknown): boolean {
 /**
  * One request, answered by Postgres itself when the Worker has a way there
  * (the `DB` binding), and over HTTP when it hasn't. Files come from R2 the same
- * way (`FILES`). Sign-in always goes over HTTP.
+ * way (`FILES`), and questions about people from our own sign-in (`AUTH_DB`).
  */
 async function ask(env: Env, input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
-  if (env.DB === undefined || input instanceof Request) {
-    return fetchWithDeadline(input, init, DB_TIMEOUT_MS);
-  }
+  if (input instanceof Request) return fetchWithDeadline(input, init, DB_TIMEOUT_MS);
   const url = new URL(input);
+  const signIn = signInOf(env);
+  if (signIn !== null && isAdminRequest(url)) return answerAdmin(signIn, url, init ?? {});
+  if (env.DB === undefined) return fetchWithDeadline(input, init, DB_TIMEOUT_MS);
   const files = isFileRequest(url) ? env.FILES : undefined;
   if (files === undefined && !isRestRequest(url)) {
     return fetchWithDeadline(input, init, DB_TIMEOUT_MS);

@@ -195,13 +195,15 @@ const NODE_HTTP_CLIENT = Symbol.for("undici.globalDispatcher.1");
 
 /**
  * With LOONEXT_E2E_DATABASE_URL set, the server signs in to Postgres itself and
- * keeps files in R2 (a local one), as it does in production.
+ * keeps files in R2 (a local one), as it does in production. With
+ * LOONEXT_E2E_SIGN_IN_DATABASE_URL too, it signs people in itself.
  */
 async function startDirect(): Promise<{
   bindings: Record<string, unknown>;
   close: () => Promise<void>;
 }> {
   const connectionString = process.env.LOONEXT_E2E_DATABASE_URL;
+  const signInDatabase = process.env.LOONEXT_E2E_SIGN_IN_DATABASE_URL;
   if (!connectionString) return { bindings: {}, close: async () => {} };
   // Loading Miniflare puts its own HTTP client behind every fetch in this
   // process, and that one refuses Stripe's requests. Put Node's back.
@@ -226,7 +228,11 @@ async function startDirect(): Promise<{
     ],
   });
   return {
-    bindings: { DB: { connectionString }, FILES: await local.getR2Bucket("FILES") },
+    bindings: {
+      DB: { connectionString },
+      FILES: await local.getR2Bucket("FILES"),
+      ...(signInDatabase ? { AUTH_DB: { connectionString: signInDatabase } } : {}),
+    },
     close: () => local.dispose(),
   };
 }
@@ -254,6 +260,8 @@ export async function startHarness(): Promise<Harness> {
     ...direct.bindings,
     SUPABASE_SECRET_KEY: secretKey,
     SUPABASE_JWKS_URL: jwks.jwksUrl,
+    SIGN_IN_KEYS: jwks.signInKeys,
+    SIGN_IN_SECRET: `${runId} signs nobody in anywhere else`,
     TELNYX_API_KEY: "KEY_E2E_TELNYX",
     TELNYX_PUBLIC_KEY: telnyx.publicKeyB64,
     TELNYX_VOICE_CONNECTION_ID: "2000000000000000001",
