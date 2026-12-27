@@ -490,10 +490,10 @@ object DomainStrings : AppStrings.Section {
         "domain.clockTheirTimeContact" to "their time, set on their contact",
         "domain.clockTheirTimeAreaCode" to "their time, from their area code",
         "domain.clockWorkspaceTime" to "your workspace's time, because we don't know theirs",
-        "domain.scheduledPresetTomorrow" to "Tomorrow, 8:00 AM",
+        "domain.scheduledPresetTomorrow" to "Tomorrow, 8 AM",
         "domain.contactConversationOne" to "1 conversation",
         "domain.contactConversationMany" to "{count} conversations",
-        "domain.scheduledPresetMonday" to "Monday, 8:00 AM",
+        "domain.scheduledPresetMonday" to "Monday, 8 AM",
         "domain.scheduledPresetCustom" to "Pick a time",
 
         // ── Referring another business (#288/#399) ───────────────────────────
