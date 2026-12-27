@@ -4,7 +4,7 @@ import rows from "../data/app-scopes.json" with { type: "json" };
 import { API_KEY_SCOPES } from "./api-keys";
 import {
   APP_NEVER,
-  APP_SCOPE_RESOURCES,
+  APP_SCOPE_KINDS,
   APP_SCOPES,
   appMayHold,
   appScopeKind,
@@ -37,9 +37,12 @@ describe("the list of permissions", () => {
     for (const scope of API_KEY_SCOPES) expect(all).toContain(scope);
   });
 
-  it("names nothing on the never list, and neither does the list of records", () => {
-    for (const resource of APP_SCOPE_RESOURCES) expect(APP_NEVER).not.toContain(resource);
-    for (const scope of all) {
+  it("lists only permissions that exist", () => {
+    for (const scope of all) expect(Object.keys(APP_SCOPE_KINDS)).toContain(scope);
+  });
+
+  it("names nothing on the never list, and neither does the fixed list", () => {
+    for (const scope of [...Object.keys(APP_SCOPE_KINDS), ...all]) {
       const [resource, verb] = scope.split(":");
       expect(APP_NEVER).not.toContain(resource);
       expect(APP_NEVER).not.toContain(verb);
@@ -65,6 +68,7 @@ describe("what a permission is comes from its name", () => {
     "api_keys:read", "users:write", "keys:read", "admin:write", "settings:write",
     "contacts:delete", "contacts:export", "contacts:erasure", "contacts:send", "tasks:manage",
     "messages:write", "drafts:read", "drafts:send", "webhooks:write", "webhooks:read",
+    "quotes:write", "calls:write", "conversations:write", "toString", "hasOwnProperty",
     "__proto__:read", "constructor:write",
   ])("%j is no permission", (scope) => {
     expect(appScopeKind(scope)).toBeNull();
@@ -93,6 +97,8 @@ describe("what the floor refuses in the list", () => {
     ["a send for an app for one person", [sample({ scope: "messages:send", person_app: true })], /one person change or send/],
     ["a write for an app for one person", [sample({ person_app: true })], /one person change or send/],
     ["webhooks for an app for one person", [sample({ scope: "webhooks:manage", person_app: true })], /one person change or send/],
+    ["a write nobody decided on", [sample({ scope: "quotes:write" })], /not something an app can be allowed/],
+    ["drafts for a bot", [sample({ scope: "drafts:write", person_app: true })], /a bot has no such person/],
     ["a permission nobody can hold", [sample({ company_app: false })], /held by nobody/],
     ["the same permission twice", [sample(), sample()], /listed twice/],
   ])("%s", (_name, list, problem) => {
@@ -113,6 +119,22 @@ describe("who may hold what", () => {
         expect(appMayHold(holder, scope), scope).toBe(false);
       }
     }
+  });
+
+  it("a bot never drafts, since nobody would confirm it", () => {
+    const row = (APP_SCOPES as AppScopeRow[]).find((entry) => entry.scope === PERSON_APP_DRAFT_SCOPE)!;
+    row.company_app = true;
+    try {
+      for (const holder of everyone) expect(appMayHold(holder, PERSON_APP_DRAFT_SCOPE)).toBe(false);
+    } finally {
+      row.company_app = false;
+    }
+    expect(appMayHold(ownBot, PERSON_APP_DRAFT_SCOPE)).toBe(false);
+    expect(appMayHold(person, PERSON_APP_DRAFT_SCOPE)).toBe(true);
+  });
+
+  it("the fixed list cannot be added to while the program runs", () => {
+    expect(Object.isFrozen(APP_SCOPE_KINDS)).toBe(true);
   });
 
   it("only an app whose record says so subscribes webhooks through the API", () => {
