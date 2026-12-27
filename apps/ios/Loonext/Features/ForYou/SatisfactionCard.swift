@@ -72,6 +72,7 @@ struct SatisfactionCard: View {
     /// AND `Core/I18n/InboxStrings.swift` for iOS, so the wording is still held
     /// word for word against web and Android.
     @Environment(\.appLocale) private var appLocale
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         PanelSection(
@@ -138,7 +139,11 @@ struct SatisfactionCard: View {
     @ViewBuilder
     private func content(for report: SatisfactionReport) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            HStack(alignment: .lastTextBaseline, spacing: 6) {
+            // The same headline as the response time beside it: at large text the words go under the figure.
+            let headline = textSize.isAccessibilitySize
+                ? AnyLayout(WrappingRows(spacing: 6))
+                : AnyLayout(HStackLayout(alignment: .lastTextBaseline, spacing: 6))
+            headline {
                 // #540: the mark, in place of the star. A star beside a score out
                 // of five was decoration — it said "this is a rating", which the
                 // words already say. The ring says how far up the scale the month
