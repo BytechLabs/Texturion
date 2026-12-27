@@ -1270,7 +1270,7 @@ enum ThreadStrings {
             "thread.schedule": "Programmer",
             "thread.whichClock": "Quelle heure",
             "thread.workspaceTime": "L'heure de votre espace de travail",
-            "thread.quietHoursTitle": "Ça arrive tard chez lui",
+            "thread.quietHoursTitle": "Ça arrive tard là-bas",
             "thread.scheduleAnyway": "Programmer quand même",
             "thread.pickAnotherTime": "Choisir une autre heure",
 
@@ -1293,13 +1293,13 @@ enum ThreadStrings {
             "thread.fromNumber": "De : {number}",
             "thread.fromNumberLabel": "Envoyer depuis",
             "thread.sendText": "Envoyer le texto",
-            "thread.lateThereTitle": "Il est tard chez lui",
+            "thread.lateThereTitle": "Il est tard là-bas",
             "thread.lateThereBody": "Il est {time} à ce numéro. Envoyer quand même ?",
             "thread.lateThereUnknown": "entre 20 h et 8 h",
             "thread.wait": "Attendre",
             "thread.theirTimeAskFirst":
                 "Il est {time} chez ce client. Nous demanderons avant d'envoyer.",
-            "thread.theirTime": "Il est {time} chez lui.",
+            "thread.theirTime": "Il est {time} là-bas.",
 
             // ── #228 pass 2: the composer, the timeline's system lines,
             //    the catch-up and the wrap-up ─────────────────────────────
@@ -1442,9 +1442,9 @@ enum ThreadStrings {
             "thread.clockAnHourBehind": "une heure en retard sur vous",
             "thread.clockHoursAhead": "{count} heures en avance sur vous",
             "thread.clockHoursBehind": "{count} heures en retard sur vous",
-            "thread.theirTimeSet": "Il est environ {time} chez lui.",
+            "thread.theirTimeSet": "Il est environ {time} là-bas.",
             "thread.theirTimeAreaCode":
-                "Il est environ {time} chez lui, d'après son indicatif régional.",
+                "Il est environ {time} là-bas, d'après l'indicatif régional.",
             "thread.theirTimeUnknown":
                 "Il est environ {time} à votre entreprise. Nous ne connaissons pas son fuseau horaire.",
             "thread.setTheirTimezone": "Régler son fuseau horaire",

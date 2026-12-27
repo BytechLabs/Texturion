@@ -40,9 +40,9 @@ final class DestinationClockCopyTests: XCTestCase {
 
     func testUsesACanadianFrenchHourForTheDestinationClock() throws {
         let line = try XCTUnwrap(theirTimeLine(clock(), locale: "fr-CA"))
-        XCTAssertEqual(line, "Il est environ 21 h chez lui, d'après son indicatif régional.")
+        XCTAssertEqual(line, "Il est environ 21 h là-bas, d'après l'indicatif régional.")
         let midnight = try XCTUnwrap(theirTimeLine(clock(hour: 0, source: "contact"), locale: "fr-CA"))
-        XCTAssertEqual(midnight, "Il est environ 0 h chez lui.")
+        XCTAssertEqual(midnight, "Il est environ 0 h là-bas.")
     }
 
     func testHandlesMidnightAndNoonWithoutSayingZero() {

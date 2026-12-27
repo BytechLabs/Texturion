@@ -755,7 +755,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
     "ne peut pas être seulement une pièce jointe.",
   composeLocalTimeQuiet:
     "Il est {time} chez ce client. Nous demanderons avant d'envoyer.",
-  composeLocalTime: "Il est {time} chez lui.",
+  composeLocalTime: "Il est {time} là-bas.",
   composeQuietTitle: "Il est {time} chez ce client.",
   composeQuietTitleUnknown: "Il est tard là où se trouve ce client.",
   composeQuietBody: "Envoyer quand même ?",

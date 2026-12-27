@@ -919,9 +919,9 @@ enum InboxStrings {
             "inbox.notifTaskAssignedFrom": "Tâche assignée pour {who}",
             "inbox.notifMissedCall": "Appel manqué",
             "inbox.notifMissedCallFrom": "Appel manqué de {who}",
-            "inbox.notifMention": "Vous avez été mentionné",
+            "inbox.notifMention": "On vous a mentionné",
             "inbox.notifWebhookDisabled": "Loonext a mis un webhook en pause",
-            "inbox.notifMentionFrom": "Vous avez été mentionné au sujet de {who}",
+            "inbox.notifMentionFrom": "On vous a mentionné au sujet de {who}",
             "inbox.notifUpdate": "Mise à jour",
             "inbox.notifUpdateFrom": "Nouveauté au sujet de {who}",
             "inbox.notifPaused":
