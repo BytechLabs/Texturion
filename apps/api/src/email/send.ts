@@ -79,7 +79,7 @@ export interface SentEmail {
   /**
    * Amazon's id (the first one, for several recipients), or null when there is
    * nothing for the caller to do: every recipient was suppressed, the day's
-   * alerts are used up, or the email is kept and sent later (#386, D302).
+   * alerts are used up, or the email is kept and sent later (#386, D303).
    */
   id: string | null;
 }

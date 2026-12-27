@@ -182,7 +182,7 @@ gets overlooked.
 | `email_events`, `email_suppressions` | **recipient email** | Events go after two years, and hold no subject. Suppressions outlive by design: they are how we stop mailing somebody who bounced or complained |
 | `email_ledger` | an email **key**, not the address | Rolling |
 | `email_sends` | a **hash** of an email's key and its address, and the email service's id (D266) | One day, then deleted with the next such email |
-| `waiting_emails` | an email Amazon refused, as it goes out: **recipient email**, subject and text (D302) | Deleted once it is sent, and after three days at the latest |
+| `waiting_emails` | an email Amazon refused, as it goes out: **recipient email**, subject and text (D303) | Deleted once it is sent, and after three days at the latest |
 | `public_link_access` | **country only**, deliberately never the IP (#335) | 30 days, swept daily by `job:prune-public-link-access` — `apps/api/src/crons/retention-prunes.ts`. The window was published here while the SQL that enforces it had no caller (#581); the number was always right, the sweep is what makes the row true |
 | `public_links` | token **hash** only, never the token | Life of the linked object |
 | `webhook_events` | provider payloads, which **contain message bodies and numbers** | Processed and abandoned events older than 30 days are pruned daily |

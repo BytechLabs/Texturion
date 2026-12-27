@@ -11907,7 +11907,7 @@ Claude and ChatGPT, Zapier, a company's own bot, today's API keys and webhooks a
 - **A yes or no that differs is not copied**, because "Dog: No" under a customer who has one is worse than nothing.
 - Undo takes all of it away again.
 
-## D302 - Resend goes, and Amazon sends every email (amends D266)
+## D303 - Resend goes, and Amazon sends every email (amends D266)
 
 - **Amazon sends every email, sign-in codes too.** Resend is out of the server, the settings and the documents, and nothing stands in for Amazon.
 - **An email Amazon is too busy to take is tried again twice, within two seconds.** Any other answer is a refusal, and a timeout may mean that the email went out, so neither is repeated on the spot.

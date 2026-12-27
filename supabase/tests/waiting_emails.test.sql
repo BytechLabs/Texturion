@@ -1,4 +1,4 @@
--- [D302] A refused email waits for its next try — assertion suite for
+-- [D303] A refused email waits for its next try — assertion suite for
 -- supabase/migrations/20261231235500_a_refused_email_waits_for_its_next_try.sql.
 --
 -- psql-runnable: every test is a DO block that RAISEs EXCEPTION on failure.
