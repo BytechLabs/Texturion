@@ -182,7 +182,7 @@ You keep using claude.ai/code or the Claude app as now. A scheduled task in the 
 
 They live in your password manager and in two GitHub environments:
 - **`production`** holds the deploy secrets;
-- **`production-ops`** holds the keys for `ops.yml`. That workflow runs one named `scripts/ops/*` command from `main`: `set-flag`, a global flag or kill switch, as a dry run unless `apply` is ticked. It also checks production's newest backup every day. Under the amendment it needs no tap. The `agent_diag` password is not set there (FA13).
+- **`production-ops`** is what lets `ops.yml` in at Amazon. It holds no secret. That workflow runs one named `scripts/ops/*` command from `main`: `set-flag`, a global flag or kill switch, as a dry run unless `apply` is ticked. It also checks every day that the database can go back in time. Under the amendment it needs no tap. The `agent_diag` password is not set there (FA13).
 
 **Read access stays prompt-free** for the agent user, because none of these can change anything:
 - the PostHog personal key that reads the `rig` exceptions;
@@ -1212,7 +1212,7 @@ Agents can still merge as before, because merging is Contents and Pull requests.
    - Put the key into environment `rig` as `RIG_APP_KEY`, and the App id as a variable.
 2. Texturion > Settings > Environments > New environment, five times:
    - **`guard`:** Deployment branches: `main` only. No required reviewers: under the amendment the guard's tests are its gate, and agents act under your GitHub identity, so a reviewer could not stop one anyway.
-   - **`production-ops`:** Deployment branches: `main` only. That rule is the real control for `ops.yml`, because a dispatch from another branch runs that branch's copy of the file. No required reviewers, per the amendment. Add secrets `SUPABASE_URL` and `SUPABASE_SECRET_KEY`, production's values, from your password manager. Without them, `ops.yml` fails and changes nothing.
+   - **`production-ops`:** Deployment branches: `main` only. That rule is the real control for `ops.yml`, because a dispatch from another branch runs that branch's copy of the file. No required reviewers, per the amendment. No secrets: the role `loonext-release` at Amazon lets this environment in (`docs/deploy/amazon-database.yaml`).
    - **`rig-cloud`** and **`rig`:** `main` only.
    - **`production`:** `main` and the release tag pattern the agent gives you, plus the secrets the agent lists.
 3. Settings > Rules > Rulesets > New branch ruleset. Target: default branch. Rule: Restrict updates. Bypass: Repository admin. The rig App is not an admin, so it can never write to `main`.
@@ -1222,14 +1222,14 @@ Agents can still merge as before, because merging is Contents and Pull requests.
    3. It proves `production-deploy` by redeploying the current release.
    4. After two green releases, delete the repo-level copies under Settings > Secrets and variables > Actions, and only those copies.
 
-**What each GitHub environment holds.** An agent sets everything below except the vendor values your founder actions name, `production-ops`' pair included (step 2). Each token and secret path it generates is 256 random bits.
+**What each GitHub environment holds.** An agent sets everything below except the vendor values your founder actions name. Each token and secret path it generates is 256 random bits.
 
 | Environment | Secrets | Variables | Read by |
 |---|---|---|---|
 | `guard` | `CF_GUARD_DEPLOY_TOKEN` (FA4), or `CF_API_TOKEN` (the existing Workers token) until it is made, `CLOUDFLARE_ACCOUNT_ID`, `EDGE_ORIGIN`, `NEXT_PUBLIC_POSTHOG_KEY` (FA7), `ROBOT_MAILBOX`, `NOTIFICATION_PATH_SECRET`, `GUARD_ADMIN_TOKEN`, and `AGENT_DIAG_DATABASE_URL` once FA13 has run | None. The account id and the edge's origin are secrets too, because Actions prints a step's environment in its public log and masks only secrets. | `guard.yml` |
 | `rig-cloud` | `CF_RIG_EDGE_DEPLOY_TOKEN` (FA4), or `CF_API_TOKEN` (the existing Workers token) until it is made, `TOKEN_SHA256_RIG_API`, `TOKEN_SHA256_ROBOT`, `TOKEN_SHA256_DIAG`, `TOKEN_SHA256_ADMIN`, `TOKEN_SHA256_RIG`, `TOKEN_SHA256_TRIAGE`, `ROBOT_WEBHOOK_SECRET_SHA256`, `NOTIFICATIONS_SECRET_SHA256` and `NEXT_PUBLIC_POSTHOG_KEY` (FA7) | `CLOUDFLARE_ACCOUNT_ID`, `TELNYX_PUBLIC_KEY` (the account's webhook key), `ROBOT_MAIL_ADDRESS` | `rig-cloud.yml`, and the store job of `rig-secrets.yml` |
 | `rig` | `STRIPE_SECRET_KEY` (FA5), `ANDROID_NONPROD_GOOGLE_SERVICES_JSON` (FA6), `NEXT_PUBLIC_POSTHOG_KEY`, `POSTHOG_RIG_READ_KEY` and `POSTHOG_PROJECT_ID` (FA7), `RIG_APP_KEY` (FA9), `CF_GUARD_ATTEST_TOKEN` (FA4), `CLOUDFLARE_ACCOUNT_ID` (the same value as in `guard`, for rigd's attestation), `RIG_TOKEN_UPLINK`, `RIG_TOKEN_RIG_API`, `RIG_TOKEN_ROBOT`, `ROBOT_WEBHOOK_SECRET` | `RIG_BUNDLE_PUBLIC_KEY`, `RIG_APP_ID` (FA9), `TELNYX_PUBLIC_KEY` (the same value as in `rig-cloud`), `RESEND_FROM` | The seal job of `rig-secrets.yml`, which delivers them to the rig's secret store |
-| `production-ops` | `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, and `SUPABASE_ACCESS_TOKEN` for the daily backup check | None | `ops.yml` |
+| `production-ops` | None | None | `ops.yml` |
 | `production` | What `ship.yml` reads as repository secrets today, once step 4 moves them | Likewise, once moved | `ship.yml` |
 
 Each `TOKEN_SHA256_*` and `*_SECRET_SHA256` is the lowercase hex SHA-256 of a value held somewhere else, so the edge never holds a usable token:
