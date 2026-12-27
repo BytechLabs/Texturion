@@ -1175,7 +1175,7 @@ struct CreateContactSheet: View {
                             .foregroundStyle(phoneFocused ? BrandColor.muted600 : BrandColor.destructive)
                     }
                 } header: {
-                    Text(t("contactsTasks.phoneField"))
+                    FormHeading(t("contactsTasks.phoneField"))
                 }
                 Section {
                     TextField(t("contactsTasks.optional"), text: $name)
@@ -1185,7 +1185,7 @@ struct CreateContactSheet: View {
                             }
                         }
                 } header: {
-                    Text(t("contactsTasks.nameField"))
+                    FormHeading(t("contactsTasks.nameField"))
                 }
                 Section {
                     TextField(t("contactsTasks.optional"), text: $address)
@@ -1195,7 +1195,7 @@ struct CreateContactSheet: View {
                             }
                         }
                 } header: {
-                    Text(t("contactsTasks.address"))
+                    FormHeading(t("contactsTasks.address"))
                 }
                 Section {
                     TextField(t("contactsTasks.optional"), text: $notes, axis: .vertical)
@@ -1206,7 +1206,7 @@ struct CreateContactSheet: View {
                             }
                         }
                 } header: {
-                    Text(t("contactsTasks.notesField"))
+                    FormHeading(t("contactsTasks.notesField"))
                 }
                 if let error {
                     Text(error)
