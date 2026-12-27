@@ -111,7 +111,8 @@ export function usePaymentLines(conversationId: string): MoneyLine[] {
       icon: failed ? CircleAlert : (wasReminded(row, can("remind")) ? Send : ICONS[row.state]),
       tone: failed ? "failed" : (isLate(row, now) ? "late" : toneOf(row.state)),
       title: titleOf(row, owed, now, t),
-      detail: `${stateNote(row, can("remind"), t)}${row.description}`,
+      state: stateNote(row, can("remind"), t),
+      detail: row.description,
       main: nextStep(),
       more,
     };
@@ -147,11 +148,11 @@ function titleOf(row: PaymentRequest, owed: boolean, now: number, t: Translate):
 
 /** What the title leaves out: how it was paid, what went back, that they were reminded. */
 function stateNote(row: PaymentRequest, canRemind: boolean, t: Translate): string {
-  if (row.state === "paid" && row.paid_by) return `${t(PAID_BY_KEYS[row.paid_by])}, `;
+  if (row.state === "paid" && row.paid_by) return t(PAID_BY_KEYS[row.paid_by]);
   if (row.state === "refunded" && row.amount_refunded_cents !== null) {
-    return `${t("payments.refundedBack", { amount: formatMoney(row.amount_refunded_cents, row.currency, row.currency, t.locale) })} `;
+    return t("payments.refundedBack", { amount: formatMoney(row.amount_refunded_cents, row.currency, row.currency, t.locale) });
   }
-  if (row.state === "disputed") return `${t("payments.disputedNote")} `;
-  if (!row.failed_text && wasReminded(row, canRemind)) return `${t("quotes.reminded")}, `;
+  if (row.state === "disputed") return t("payments.disputedNote");
+  if (!row.failed_text && wasReminded(row, canRemind)) return t("quotes.reminded");
   return "";
 }

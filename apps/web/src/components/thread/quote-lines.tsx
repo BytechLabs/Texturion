@@ -264,7 +264,7 @@ export function useQuoteLines({
     const booked = status === "accepted" && quote.task?.booked === true;
     const failed = quote.failed_text;
     const reminder = nextReminder(quote, now);
-    const waiting = open && !failed && quote.reminded_at && !allows("remind");
+    const waiting = open && !failed && quote.reminded_at && !allows("remind") && !reminder;
 
     // The first of these is the next step, the rest are in the menu.
     const steps: LineAction[] = [];
@@ -285,7 +285,6 @@ export function useQuoteLines({
     const next = steps.length;
     // It reminds them by itself, so doing it now is no longer the next step.
     if (reminder && allows("remind")) step("remind", t("quotes.remind"), () => textCustomer(remind, quote.id));
-    if (reminder && canSend) step("stop-reminders", t("quotes.stopReminders"), () => stopReminders(quote.id));
     if (allows("revise")) {
       step("revise", t(open ? "quotes.change" : "quotes.quoteAgain"), () => {
         setEditId(null);
@@ -302,6 +301,10 @@ export function useQuoteLines({
     }
     if (allows("accept")) step("accept", t("quotes.markAccepted"), () => recordYes(quote.id));
     for (const action of ["decline", "withdraw", "undo_acceptance"] as const) {
+      // Away from "Send a reminder", which a slip would text the customer with.
+      if (action === "withdraw" && reminder && canSend) {
+        step("stop-reminders", t("quotes.stopReminders"), () => stopReminders(quote.id));
+      }
       // Taking back a yes was never tied to being able to text (D223).
       if (action === "undo_acceptance" ? quote.allowed_actions?.includes(action) : allows(action)) {
         const decide = DECISION_IDS[action];
@@ -321,7 +324,12 @@ export function useQuoteLines({
     // Nobody presses "Change" next: only quoting again is a step of its own.
     const hasNext = next > 0 || steps[0]?.id === "revise" && !open;
     const [first, ...rest] = steps;
-    const since = [waiting && t("quotes.reminded"), booked && t("quotes.booked"), open && !failed && !waiting && t(QUOTE_STATUS_KEYS[status]), reminder && !waiting && t("quotes.reminderOn", { day: formatWeekday(reminder, t.locale) })];
+    const since = [
+      waiting && t("quotes.reminded"),
+      booked && t("quotes.booked"),
+      open && !failed && !waiting && t(QUOTE_STATUS_KEYS[status]),
+      reminder && t("quotes.reminderOn", { day: formatWeekday(reminder, t.locale) }),
+    ];
     const busy = (failed && retry.isPending && retry.variables === failed.message_id) || (send.isPending && send.variables === quote.id) || (remind.isPending && remind.variables === quote.id);
     return {
       id: quote.id,
@@ -329,7 +337,8 @@ export function useQuoteLines({
       icon: failed ? CircleAlert : iconOf(status, booked, Boolean(waiting)),
       tone: failed ? "failed" : (status === "accepted" ? "good" : undefined),
       title: t(failed ? "thread.leadQuoteFailed" : TITLES[status], { amount: price }),
-      detail: [...since, quote.description].filter(Boolean).join(", "),
+      state: since.filter(Boolean).join(", "),
+      detail: quote.description,
       toBook: toBook ?? undefined,
       main: hasNext ? { label: busy ? t("quotes.sending") : first.label, busy, actions: [first] } : undefined,
       more: hasNext ? rest : steps,

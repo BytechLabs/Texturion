@@ -64,8 +64,9 @@ final class MoneyLineTests: XCTestCase {
         let waiting = #","next_reminder_at":"\#(day.ISO8601Format())""#
         let shown = line(try quote("sent", ["remind", "revise"], waiting))
         XCTAssertNil(shown.main)
-        XCTAssertEqual(shown.detail, "Not opened yet, reminder \(TimestampFormat.shortWeekday(day, locale: "en")), Deck")
-        XCTAssertEqual(shown.more.map(\.label), ["Send a reminder", "Stop reminders", "Change"])
+        XCTAssertEqual(shown.state, "Not opened yet, reminder \(TimestampFormat.shortWeekday(day, locale: "en"))")
+        XCTAssertEqual(shown.detail, "Deck")
+        XCTAssertEqual(shown.more.map(\.label), ["Send a reminder", "Change", "Stop reminders"])
         XCTAssertTrue(line(try quote("sent", ["remind"], waiting), canAct: false).more.isEmpty)
     }
 

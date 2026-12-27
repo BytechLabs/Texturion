@@ -494,25 +494,25 @@ internal fun quoteLine(
     val rest = buildList {
         // It reminds them by itself, so doing it now is no longer the next step.
         if (remind != null && nextReminder != null) add(remind)
-        if (canAct && nextReminder != null) add(LineAction(t("quotes.stopReminders"), onSelect = onStopReminders))
         if (allowed("revise") && open) add(LineAction(t("quotes.change"), onSelect = onRevise))
         if (allowed("edit")) add(LineAction(t("quotes.change"), onSelect = onEdit))
         if (allowed("accept")) add(LineAction(t("quotes.markAccepted"), onSelect = onSaidYes))
-        listOfNotNull(
-            QuoteDecision.Decline.takeIf { allowed("decline") },
-            QuoteDecision.Withdraw.takeIf { allowed("withdraw") },
-            QuoteDecision.Undo.takeIf { canUndoAcceptance(quote, now) },
-        ).forEach { action -> add(LineAction(t(action.label)) { onDecision(action) }) }
+        fun decide(action: QuoteDecision, label: String) = add(LineAction(label) { onDecision(action) })
+        if (allowed("decline")) decide(QuoteDecision.Decline, t(QuoteDecision.Decline.label))
+        // Away from "Send a reminder", which a slip would text the customer with.
+        if (canAct && nextReminder != null) add(LineAction(t("quotes.stopReminders"), onSelect = onStopReminders))
+        if (allowed("withdraw")) decide(QuoteDecision.Withdraw, t(QuoteDecision.Withdraw.label))
+        if (canUndoAcceptance(quote, now)) decide(QuoteDecision.Undo, t(QuoteDecision.Undo.label))
         if (allowed("delete")) add(LineAction(t("quotes.deleteDraft"), destructive = true, onSelect = onDelete))
     }
-    val reminded = open && failed == null && quote.reminded_at != null && !allowed("remind")
+    val reminded = open && failed == null && quote.reminded_at != null && !allowed("remind") && nextReminder == null
     val state = when {
         booked -> "quotes.booked"
         reminded -> "quotes.reminded"
         open && failed == null -> QUOTE_STATUS_KEYS[status]
         else -> null
     }
-    val reminderDay = nextReminder?.takeIf { !reminded }?.let {
+    val reminderDay = nextReminder?.let {
         TimestampFormat.shortWeekday(it.atZone(ZoneId.systemDefault()).toLocalDate(), locale)
     }
     return MoneyLine(
@@ -555,11 +555,10 @@ internal fun quoteLine(
             "amount" to money,
         ),
         toBook = toBook?.id,
-        detail = listOfNotNull(
-            state?.let { t(it) },
-            reminderDay?.let { t("quotes.reminderOn", "day" to it) },
-            quote.description,
-        ).joinToString(", "),
+        state = listOfNotNull(state?.let { t(it) }, reminderDay?.let { t("quotes.reminderOn", "day" to it) })
+            .joinToString(", ")
+            .ifEmpty { null },
+        detail = quote.description,
         main = next.firstOrNull()?.let {
             NextStep(if (sending) t("quotes.sending") else it.label, listOf(it), busy = sending)
         },
