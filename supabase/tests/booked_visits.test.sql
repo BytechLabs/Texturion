@@ -131,13 +131,16 @@ begin
     where task_id = task and origin = 'correction' and status = 'pending';
   outcome := public.api_fire_scheduled_message(news_id, 1);
   if outcome ->> 'outcome' is distinct from 'fired' then raise exception 'The news did not go out: %', outcome; end if;
+  -- It went after the reminder, which one transaction's clock can't tell.
+  update public.scheduled_messages set updated_at = now() + interval '1 minute' where id = news_id;
 
-  -- With every day taken off, the customer hears it is canceled and not the due date.
+  -- With every day taken off, the customer hears which visit is canceled, and not the due date.
   perform pg_temp.save(company, owner_id, pg_temp.booking(second_day, task, owner_id, monday, true)
     || pg_temp.booking(later_day, task, owner_id, monday, true) || pg_temp.booking(first_day, task, sam, monday, true));
   if (select visit_at from public.tasks where id = task) is not null
   then raise exception 'A task with no bookings still has a visit'; end if;
-  if pg_temp.news(task) is distinct from 'Your appointment was canceled.'
+  if pg_temp.news(task) is distinct from
+    'Your appointment on ' || to_char(monday at time zone 'America/Toronto', 'FMDay, FMMonth FMDD') || ' at 10:00 AM was canceled.'
   then raise exception 'The canceled visit was described as: %', pg_temp.news(task); end if;
   update public.scheduled_messages set status = 'canceled', canceled_at = now()
    where task_id = task and origin = 'correction' and status = 'pending';

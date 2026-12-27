@@ -718,6 +718,8 @@ data class BulkTasksResult(
     val applied: List<BulkAppliedRow> = emptyList(),
     val failed: List<BulkFailedRow> = emptyList(),
     val capped: Boolean = false,
+    /** How many customers get a text because their visit was deleted. */
+    val customers_told: Int = 0,
 )
 
 @Serializable

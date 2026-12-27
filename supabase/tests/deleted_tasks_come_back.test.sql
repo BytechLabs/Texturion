@@ -239,10 +239,20 @@ begin
   values (company, thread, gutters, 'reminder', 1440, 'See you tomorrow', now() - interval '1 hour',
     'America/Toronto', 'company', now() + interval '1 day', owner_id, 'sent', tomorrow);
   result := public.delete_task(company, gutters, owner_id);
-  perform pg_temp.want('DT-10 told', result #>> '{correction,body}', 'Your appointment was canceled.');
+  perform pg_temp.want('DT-10 told', result #>> '{correction,body}',
+    'Your appointment on ' || public.appointment_words(tomorrow, null, 'America/Toronto', false) || ' was canceled.');
   result := public.api_restore_trash(company, owner_id, 'task', gutters);
   perform pg_temp.want('DT-10 back', result ->> 'correction', null);
   perform pg_temp.want('DT-10 waiting', pg_temp.waiting(gutters), null);
+  -- In French, and with only a day booked.
+  update public.contacts set locale = 'fr-CA' where company_id = company and id = (select contact_id from public.conversations where id = thread);
+  update public.scheduled_messages set advertised_due_at = null, advertised_due_on = date '2031-01-01' where task_id = gutters and status = 'sent';
+  result := public.delete_task(company, gutters, owner_id);
+  perform pg_temp.want('DT-10 in French', result #>> '{correction,body}', 'Votre rendez-vous du mercredi 1er janvier a été annulé.');
+  perform public.api_restore_trash(company, owner_id, 'task', gutters);
+  update public.contacts set locale = null where company_id = company and id = (select contact_id from public.conversations where id = thread);
+  update public.scheduled_messages set status = 'canceled', canceled_at = now() where task_id = gutters and status = 'pending';
+  update public.scheduled_messages set advertised_due_at = tomorrow, advertised_due_on = null where task_id = gutters and status = 'sent';
   -- Once that text is out, they hear that it is on again.
   perform public.delete_task(company, gutters, owner_id);
   update public.scheduled_messages set status = 'sent', updated_at = now() + interval '1 minute'

@@ -12080,3 +12080,10 @@ A finished task said when it had been due. A customer calls about the hallway, o
 - **The title is no longer struck through on the task's own page.** The tick and the line under it say it already, and the name has to be read there.
 - A tick made without a signal says when it was made, on every screen, and keeps that time once it is sent.
 - **The website's customer page shows their tasks by the same rules as the phones**, with visits and days without a time. It read an older list that knew neither. Tasks that are only mentioned in a note are no longer listed a second time there and in the conversation: the note names them, and pressing the name opens them. The phones never listed them.
+
+## D303 - a customer reads which visit is off (amends D300)
+
+"Your appointment was canceled." says nothing to somebody who has a visit on Tuesday and another on Friday. They call to ask, or nobody is home on the wrong day.
+
+- **The text names the visit they were told about**: "Your appointment on Tuesday, January 5 at 9:00 AM was canceled." It is the time in the last text they got, in their language.
+- **Deleting several tasks at once says how many customers get such a text**, in the notice that has "Undo". With one task the notice always said it. With ten nobody knew that texts were going out.

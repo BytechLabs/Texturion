@@ -2378,6 +2378,14 @@ describe("POST /v1/tasks/bulk (#478)", () => {
     capped: false,
   };
 
+  /** The texts that wait to tell these conversations' customers. */
+  const toldRoute = (conversationIds: string[]): FetchRoute => (url) => {
+    if (!url.pathname.endsWith("/rest/v1/scheduled_messages")) return undefined;
+    expect(url.searchParams.get("origin")).toBe("eq.correction");
+    expect(url.searchParams.get("status")).toBe("eq.pending");
+    return Response.json(conversationIds.map((conversation_id) => ({ conversation_id })));
+  };
+
   it("bulk delete needs records.delete; the other actions do not (#691)", async () => {
     const rpc = rpcStub({ ...ok, action: "delete" });
     stubFetch(jwksRoute(auth), membersRoute("member"), numberAccessRoute(), rpc.route);
@@ -2397,13 +2405,22 @@ describe("POST /v1/tasks/bulk (#478)", () => {
 
   it("an admin can bulk delete (#691)", async () => {
     const rpc = rpcStub({ ...ok, action: "delete" });
-    stubFetch(jwksRoute(auth), membersRoute("admin"), numberAccessRoute(), rpc.route);
+    stubFetch(jwksRoute(auth), membersRoute("admin"), numberAccessRoute(), rpc.route, toldRoute([]));
     const response = await request("POST", "/v1/tasks/bulk", {
       action: "delete",
       ids: ["11111111-1111-4111-8111-111111111111"],
     });
     expect(response.status).toBe(200);
     expect(rpc.calls).toHaveLength(1);
+  });
+
+  it("a bulk delete says how many customers are told", async () => {
+    const ids = [1, 2, 3].map((n) => `${String(n).repeat(8)}-1111-4111-8111-111111111111`);
+    const rpc = rpcStub({ ...ok, action: "delete", applied: ids.map((id) => ({ id, previous: {} })) });
+    // Two visits at one customer, and one at another.
+    stubFetch(jwksRoute(auth), membersRoute("admin"), numberAccessRoute(), rpc.route, toldRoute(["c1", "c1", "c2"]));
+    const response = await request("POST", "/v1/tasks/bulk", { action: "delete", ids });
+    expect(await response.json()).toMatchObject({ customers_told: 2 });
   });
 
   it("hands explicit ids straight to the RPC", async () => {
