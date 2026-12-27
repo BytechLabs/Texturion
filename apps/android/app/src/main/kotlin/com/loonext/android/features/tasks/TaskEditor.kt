@@ -73,6 +73,9 @@ internal class TaskEditor(
         private set
     var correction by mutableStateOf<BookingCorrection?>(null)
         private set
+    /** The time their customer picked is being booked. */
+    var bookingPicked by mutableStateOf(false)
+        private set
     private var deleting = false
     private var checklistChanges = 0
 
@@ -208,6 +211,28 @@ internal class TaskEditor(
                 changeChecklist(ChecklistChange(add = listOf(line), at = at))
             },
         )
+    }
+
+    /** D277: the time the customer answered with, when that couldn't be booked by itself. */
+    fun bookPicked(offerId: String) {
+        if (bookingPicked) return
+        bookingPicked = true
+        change { _, _ ->
+            try {
+                notice(VisitOffersApi(graph.api, companyId).book(offerId).news(locale))
+            } finally {
+                bookingPicked = false
+                refresh()
+            }
+        }
+    }
+
+    suspend fun stopWaiting(offerId: String) {
+        try {
+            VisitOffersApi(graph.api, companyId).end(offerId)
+        } finally {
+            refresh()
+        }
     }
 
     fun toggleConfirmed() = change(

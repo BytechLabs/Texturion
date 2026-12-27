@@ -294,8 +294,18 @@ private fun TaskDetailContent(
                     },
                 )
             },
+            onOffered = { news ->
+                editor.refresh()
+                graph.taskNotices.tryEmit(TaskNotice(news))
+            },
         )
     }
+    val offers = rememberCacheFirst(
+        graph.storeCache,
+        CacheKeys.visitOffers(companyId, task.id),
+        refreshKey = editor.reads,
+        enabled = !noAccess && !task.done && visitsAhead(task, workspaceNow()).isEmpty(),
+    ) { VisitOffersApi(graph.api, companyId).ofTask(task.id) }.valueOrNull()
     var linking by remember { mutableStateOf<String?>(null) }
     fun changeLinks(send: suspend () -> Unit) {
         editor.report(null)
@@ -469,6 +479,7 @@ private fun TaskDetailContent(
                 TaskDetailFields(
                     task = task,
                     noAccess = noAccess,
+                    offer = offers?.firstOrNull(),
                     blockers = { if (!noAccess) TaskBlockers(links, onOpenTask, onRemove = ::unlink) },
                     editor = editor,
                     choices = TaskChoices(
@@ -743,6 +754,8 @@ private fun TaskDetail.isFromSource() = message_id != null || source_call != nul
 private fun TaskDetailFields(
     task: TaskDetail,
     noAccess: Boolean,
+    /** The times its customer was texted. */
+    offer: VisitOffer?,
     blockers: @Composable () -> Unit,
     editor: TaskEditor,
     choices: TaskChoices,
@@ -812,7 +825,16 @@ private fun TaskDetailFields(
         onAddChecklist = onAddChecklist,
         onBook = onBook?.takeUnless { noAccess || task.done || bookedAt != null }?.let { { it(null) } },
         blockers = blockers,
-        booking = if (noAccess || bookedAt == null) null else ({ TaskVisits(task, visits, now, marks, crewText, onBook) }),
+        booking = if (noAccess) null else ({
+            if (bookedAt != null) TaskVisits(task, visits, now, marks, crewText, onBook)
+            if (offer != null && visits.isEmpty() && !task.done) {
+                TaskOffer(
+                    offer, now, editor.bookingPicked,
+                    onBook = onBook?.let { { editor.bookPicked(offer.id) } },
+                    onStop = onBook?.let { { editor.stopWaiting(offer.id) } },
+                )
+            }
+        }),
         peopleAreOnVisits = crewText != null && crewsNameEverybody(task.assigneeIdList, visits),
         bookedDay = bookedAt?.atZone(now.zone)?.toLocalDate(),
         dueMarks = marks.takeIf { bookedAt == null },

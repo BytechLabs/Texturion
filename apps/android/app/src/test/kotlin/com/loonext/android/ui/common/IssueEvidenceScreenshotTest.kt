@@ -159,6 +159,10 @@ import com.loonext.android.telephony.CallPhase
 import com.loonext.android.telephony.CallSnapshot
 import com.loonext.android.ui.theme.LoonextTheme
 import java.io.File
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
@@ -792,6 +796,82 @@ class IssueEvidenceScreenshotTest {
     )) { compose.waitUntil(10_000) { compose.onAllNodes(hasText("Was due", substring = true)).fetchSemanticsNodes().isNotEmpty() } }
 
     @Test fun `task-repeat light`() = task("task-repeat", dark = false) { press("Repeat", then = "Every month") }
+
+    @Test fun `offer-form light`() = offer("offer-form", dark = false, upTo = OfferStep.FORM)
+    @Test @Config(qualifiers = "w320dp-h844dp-xhdpi")
+    fun `offer-form-fr-small light`() =
+        offer("offer-form-fr-small", dark = false, upTo = OfferStep.FORM, widthDp = 320, locale = MessageLocale.FR_CA, fontScale = 1.5f)
+    @Test fun `offer-text light`() = offer("offer-text", dark = false)
+    @Test fun `offer-text dark`() = offer("offer-text", dark = true)
+    @Test fun `offer-text-fr light`() = offer("offer-text-fr", dark = false, locale = MessageLocale.FR_CA)
+    @Test @Config(qualifiers = "w320dp-h844dp-xhdpi")
+    fun `offer-text-fr-small light`() =
+        offer("offer-text-fr-small", dark = false, widthDp = 320, locale = MessageLocale.FR_CA, fontScale = 1.5f)
+    @Test fun `offer-time light`() = offer("offer-time", dark = false, upTo = OfferStep.TIME)
+
+    @Test fun `offer-waiting light`() = offered("offer-waiting", dark = false, picked = null)
+    @Test fun `offer-waiting dark`() = offered("offer-waiting", dark = true, picked = null)
+    @Test fun `offer-picked light`() = offered("offer-picked", dark = false, picked = 2)
+    @Test @Config(qualifiers = "w320dp-h844dp-xhdpi")
+    fun `offer-picked-fr-small light`() =
+        offered("offer-picked-fr-small", dark = false, picked = 2, widthDp = 320, locale = MessageLocale.FR_CA, fontScale = 1.5f)
+
+    private enum class OfferStep { FORM, TEXT, TIME }
+
+    /** From the booking form to the text Maria gets, whose second time Sam can't make. */
+    private fun offer(
+        name: String,
+        dark: Boolean,
+        upTo: OfferStep = OfferStep.TEXT,
+        widthDp: Int = 390,
+        locale: String = MessageLocale.EN,
+        fontScale: Float = 1f,
+    ) {
+        val times = listOf(1L to "08:00", 2L to "13:00", 3L to "08:00").map { (days, start) -> LocalDate.now().plusDays(days).atTime(LocalTime.parse(start)) }
+        val french = locale == MessageLocale.FR_CA
+        val clock = if (french) DateTimeFormatter.ofPattern("EEE d MMM 'à' H 'h' mm", Locale.CANADA_FRENCH) else DateTimeFormatter.ofPattern("EEE, MMM d 'at' h:mm a", Locale.US)
+        val question = if (french) "Brightside Plumbing : quand pouvons-nous passer? Répondez avec le numéro de votre choix."
+        else "Brightside Plumbing: when can we come by? Reply with the number that suits you."
+        val lines = times.mapIndexed { index, at -> "${index + 1}: ${at.format(clock)}" }
+        extraJson["/v1/visit-offers"] = """{"offers":[]}"""
+        extraJson["/v1/visit-offers/preview"] = """{"assignee_ids":["usr_3"],"times":[${
+            times.mapIndexed { index, at -> """{"date":"${at.toLocalDate()}","start":"${at.toLocalTime()}","end":"${at.toLocalTime().plusHours(2)}","busy":${index == 1}}""" }.joinToString(",")
+        }],"text":${JsonPrimitive((listOf(question) + lines).joinToString("\n"))}}"""
+        extraJson["/v1/planner"] = plannerWeekJson().replace("Dana Brightside", "Jordan Lee").replace("Priya Nair", "Sam Okafor").replace("Sam Rivera", "Priya Nair")
+            .replace("Replace kitchen shutoff valve", "Replace the kitchen faucet")
+            .replace(""""minutes":40,"assignee_ids":["usr_2"]""", """"minutes":120,"assignee_ids":["usr_3"],"place":["Maria Alvarez","14 Birch Lane"],"customer_text":{"customer":"Maria","on":true,"from":"2000-01-01T00:00"}""")
+        fun words(key: String) = AppStrings.translate(locale, "contactsTasks.$key")
+        task(name, dark, widthDp = widthDp, fields = customersTask(), locale = locale, fontScale = fontScale) {
+            press(words("bookTime"), then = words("offerInstead"))
+            if (upTo == OfferStep.FORM) return@task
+            press(words("offerInstead"), then = lines[1])
+            if (upTo == OfferStep.TIME) press(lines[1], then = words("offerRemove"))
+        }
+    }
+
+    private fun offered(
+        name: String,
+        dark: Boolean,
+        picked: Int?,
+        widthDp: Int = 390,
+        locale: String = MessageLocale.EN,
+        fontScale: Float = 1f,
+    ) {
+        val nine = ZonedDateTime.now().plusDays(1).withHour(9).withMinute(0)
+        val times = (0L until 3).joinToString(",") { """{"starts_at":"${nine.plusDays(it).toInstant()}","ends_at":"${nine.plusDays(it).plusHours(2).toInstant()}"}""" }
+        extraJson["/v1/visit-offers"] = """{"offers":[{"id":"o1","task_id":"t1","conversation_id":"c1","title":"Replace the kitchen faucet",
+            "customer":"Maria","times":[$times],"assignee_ids":["usr_3"],"expires_at":"${nine.toInstant()}","picked":$picked}]}"""
+        task(name, dark, widthDp = widthDp, fields = customersTask(), locale = locale, fontScale = fontScale) {
+            waitForText(AppStrings.translate(locale, if (picked == null) "contactsTasks.offerWaiting" else "contactsTasks.offerBook"))
+        }
+    }
+
+    /** An ordinary one, waiting for its visit. */
+    private fun customersTask(): List<String> {
+        val fields = fullTask().filterNot { "\"due_on\"" in it || "\"repeat\"" in it || "\"priority\"" in it }
+        extraJson["/v1/tasks/t1/links"] = EMPTY_PAGE_JSON
+        return fields + """"assignee_ids":["usr_3"]"""
+    }
 
     @Test fun `task-waiting-notes light`() = taskWithWaitingNotes("task-waiting-notes", dark = false)
     @Test fun `task-waiting-notes dark`() = taskWithWaitingNotes("task-waiting-notes", dark = true)

@@ -46,6 +46,8 @@ import com.loonext.android.core.realtime.RealtimeEvent
 import com.loonext.android.features.compose.StagedFile
 import com.loonext.android.features.compose.StagedPhoto
 import com.loonext.android.features.compose.forOutbox
+import com.loonext.android.features.tasks.VisitOffer
+import com.loonext.android.features.tasks.news
 import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.userMessage
 import java.time.Instant
@@ -53,6 +55,8 @@ import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonPrimitive
@@ -93,6 +97,7 @@ private data class ThreadSnapshot(
     val pinnedMessages: List<Message>,
     val notes: List<Message>,
     val tasks: List<Task>?,
+    val offers: List<VisitOffer>,
     val members: List<Member>,
     val contact: Contact?,
     val company: CompanyView?,
@@ -257,6 +262,14 @@ class ThreadController(
     var conversationTasks by mutableStateOf<LoadState<List<Task>>?>(null)
         private set
 
+    /** D277: the times they were texted for those tasks, read with them. */
+    internal var visitOffers by mutableStateOf<List<VisitOffer>>(emptyList())
+        private set
+
+    /** The time they picked is being booked. */
+    internal var bookingPicked by mutableStateOf(false)
+        private set
+
     private var loadedNotes by mutableStateOf<List<Message>>(emptyList())
 
     /** The crew's notes, newest first, whether or not the texts go back that far. */
@@ -319,6 +332,31 @@ class ThreadController(
                     notify(cause.userMessageForReader())
                 }
             }
+        }
+    }
+
+    /** They were texted the times they can pick from. */
+    fun offered(news: String) {
+        notify(news)
+        taskChangedTick++
+        refreshAfterReconnect()
+    }
+
+    /** Books the time they answered with, when that couldn't happen by itself. */
+    fun bookPicked(offerId: String) {
+        if (bookingPicked) return
+        bookingPicked = true
+        scope.launch {
+            try {
+                notify(repo.visitOffers(companyId).book(offerId).news(locale ?: MessageLocale.EN))
+            } catch (cause: CancellationException) {
+                throw cause
+            } catch (cause: Exception) {
+                notify(cause.userMessageForReader())
+            }
+            taskChangedTick++
+            refreshTasks()
+            bookingPicked = false
         }
     }
 
@@ -650,6 +688,7 @@ class ThreadController(
         pinnedMessages = snapshot.pinnedMessages
         loadedNotes = snapshot.notes
         conversationTasks = snapshot.tasks?.let { LoadState.Ready(it) }
+        visitOffers = snapshot.offers
         members = snapshot.members
         contact = snapshot.contact
         company = snapshot.company
@@ -676,6 +715,7 @@ class ThreadController(
                 pinnedMessages = pinnedMessages,
                 notes = loadedNotes,
                 tasks = (conversationTasks as? LoadState.Ready)?.value,
+                offers = visitOffers,
                 members = members,
                 contact = contact,
                 company = company,
@@ -798,9 +838,13 @@ class ThreadController(
         scope.launch { refreshTasks() }
     }
 
-    private suspend fun refreshTasks() {
+    private suspend fun refreshTasks() = coroutineScope {
+        // Both are shown at once, so a task never says one thing and then the other.
+        val offers = async { runCatching { repo.visitOffers(companyId).ofConversation(conversationId) }.getOrNull() }
         try {
-            conversationTasks = LoadState.Ready(repo.conversationTasks(companyId, conversationId).data)
+            val tasks = repo.conversationTasks(companyId, conversationId).data
+            visitOffers = offers.await() ?: visitOffers
+            conversationTasks = LoadState.Ready(tasks)
             persistSnapshot()
         } catch (cause: Exception) {
             // What was read before is still the best there is to show.

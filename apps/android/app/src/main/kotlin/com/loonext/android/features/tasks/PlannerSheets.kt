@@ -1,5 +1,6 @@
 package com.loonext.android.features.tasks
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -8,8 +9,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -21,6 +25,7 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.EventBusy
 import androidx.compose.material.icons.outlined.MoreHoriz
+import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -91,6 +96,7 @@ private fun List<String>.toggled(value: String): List<String> = if (value in thi
 internal fun BookingSheet(
     /** The two weeks it was opened from. */
     opened: PlannerWeek,
+    offers: VisitOffersApi,
     start: BookingStart,
     from: String?,
     busy: Boolean,
@@ -101,6 +107,8 @@ internal fun BookingSheet(
     onBook: (BookingChoice, PlannerWeek) -> Unit,
     /** With true, the visits after it go too. */
     onRemove: (List<PlannerBooking>, Boolean) -> Unit,
+    /** The customer was asked to pick instead, so there is nothing to book yet. Gets the words that say so. */
+    onOffered: (news: String) -> Unit,
     /** Null on the task's own page, which is right behind this. */
     onOpenTask: ((String) -> Unit)?,
 ) {
@@ -121,6 +129,9 @@ internal fun BookingSheet(
     var text by remember { mutableStateOf<Boolean?>(null) }
     var later by remember { mutableStateOf(false) }
     var repeat by remember { mutableStateOf<UsualRepeat?>(null) }
+    var choosesRepeat by remember { mutableStateOf(false) }
+    // D277. What was chosen here is still here after "Back".
+    var offering by remember { mutableStateOf(false) }
     val filledIn = listOf(people, dates, typedTimes, text, later, repeat)
     val opensWith = remember { filledIn }
     // With something to save, nothing here leads away from it.
@@ -165,6 +176,17 @@ internal fun BookingSheet(
         )
         return
     }
+    if (offering && task != null) {
+        OfferTimesSheet(
+            offers, week, task, people,
+            times = chosenTimes(dates, begins, ends),
+            minutes = minutesBetween(begins, ends),
+            onBack = { offering = false },
+            onDismiss = onDismiss,
+            onSent = onOffered,
+        )
+        return
+    }
 
     PlannerSheet(
         named?.title ?: t("contactsTasks.planBookTask"),
@@ -199,13 +221,21 @@ internal fun BookingSheet(
                 SwitchRow(t("contactsTasks.planLaterToo"), later) { later = it }
             }
             InlineError(error)
-            Button(
-                onClick = {
-                    onBook(BookingChoice(taskId, people, dates.sorted(), begins, ends, customer?.let { text ?: it.on }, later, repeat.takeIf { task?.repeats != true }), week)
-                },
-                enabled = ready && !busy,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            ) { Text(t(if (editing == null) "contactsTasks.planBook" else "common.save")) }
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val half = Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp)
+                if (canOffer(task, editing, repeat)) {
+                    SecondaryButton(onClick = { offering = true }, enabled = !busy, modifier = half) {
+                        Text(t("contactsTasks.offerInstead"), textAlign = TextAlign.Center)
+                    }
+                }
+                Button(
+                    onClick = {
+                        onBook(BookingChoice(taskId, people, dates.sorted(), begins, ends, customer?.let { text ?: it.on }, later, repeat.takeIf { task?.repeats != true }), week)
+                    },
+                    enabled = ready && !busy,
+                    modifier = half,
+                ) { Text(t(if (editing == null) "contactsTasks.planBook" else "common.save")) }
+            }
         },
     ) {
         if (start.taskId == null) {
@@ -267,6 +297,9 @@ internal fun BookingSheet(
                     goesElsewhere = true,
                 ) { open(task.id) }
             }
+        } else if (!choosesRepeat) {
+            // Few visits do, so it takes one more press.
+            IconTextButton(Icons.Outlined.Repeat, t("contactsTasks.repeat"), onClick = { choosesRepeat = true })
         } else {
             Column {
                 FieldLabel(t("contactsTasks.repeat"))
@@ -396,10 +429,10 @@ internal fun BookedDot(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun BookingTime(label: String, value: String, modifier: Modifier, onChange: (String) -> Unit) {
+internal fun BookingTime(label: String, value: String, modifier: Modifier, enabled: Boolean = true, onChange: (String) -> Unit) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         FieldLabel(label, Modifier.clearAndSetSemantics {})
-        TimeButton(label, value, onChange, Modifier.fillMaxWidth().heightIn(min = 48.dp))
+        TimeButton(label, value, onChange, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled)
     }
 }
 
@@ -447,11 +480,19 @@ internal fun PlannerSheet(
     onTitle: (() -> Unit)? = null,
     /** Beside the title. */
     menu: @Composable () -> Unit = {},
+    /** The phone's own Back goes a step back instead of closing it. */
+    onBack: (() -> Unit)? = null,
+    closesOnTouch: Boolean = true,
     /** What saves it. In view however long the rest is. */
     footer: @Composable ColumnScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    AppSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    AppSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        closesOnTouch = closesOnTouch,
+    ) {
+        BackHandler(enabled = onBack != null) { onBack?.invoke() }
         Column(Modifier.testTag("planner-sheet").fillMaxWidth()) {
             Column(
                 Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, bottom = 12.dp),

@@ -27,9 +27,11 @@ import com.loonext.android.features.settings.billingCurrencyOrNull
 import com.loonext.android.features.settings.formatMoney
 import com.loonext.android.features.tasks.TaskGroup
 import com.loonext.android.features.tasks.TaskWhen
+import com.loonext.android.features.tasks.VisitOffer
 import com.loonext.android.features.tasks.assigneeIdList
 import com.loonext.android.features.tasks.formatWhen
 import com.loonext.android.features.tasks.groupTasks
+import com.loonext.android.features.tasks.offerLine
 import com.loonext.android.features.tasks.taskClock
 import com.loonext.android.features.tasks.taskWhen
 import com.loonext.android.ui.common.LineAction
@@ -77,7 +79,17 @@ internal class ThreadWork(
     val onOpenNote: (noteId: String) -> Unit,
 )
 
-internal class TaskRow(val task: Task, val time: TaskWhen?, val late: Boolean, val line: String)
+internal class TaskRow(
+    val task: Task,
+    val time: TaskWhen?,
+    val late: Boolean,
+    val line: String,
+    /** The times they were texted for it, while it still waits for one. */
+    val offer: VisitOffer? = null,
+) {
+    /** Its line says when somebody is going. */
+    val visit: Boolean get() = offer == null && time?.booked == true
+}
 
 /** The money both halves of the conversation read, most pressing first. */
 internal class ThreadMoney(
@@ -155,6 +167,7 @@ internal fun rememberThreadMoney(
         onCloseDraft = { quoting = false },
         currency = billingCurrencyOrNull(controller.company?.billing_currency) ?: BillingCurrency.USD,
         onBook = onBook,
+        offered = controller.visitOffers.map { it.task_id }.toSet(),
         onAskForPayment = if (canCharge != null) ({ prefill = PaymentPrefill(it.amount_cents, it.description) }) else null,
         canCharge = canCharge == true,
         onNotice = onNotice,
@@ -217,9 +230,14 @@ internal fun rememberThreadWork(
     fun crewOf(task: Task) = task.assigneeIdList.map { id -> if (id == meUserId) you else names[id] ?: teammate }
 
     val all = (controller.conversationTasks as? LoadState.Ready)?.value.orEmpty()
+    // An answer is listed before newer times for the same task, so it is the one that stays.
+    val offers = controller.visitOffers.distinctBy { it.task_id }.associateBy { it.task_id }
     @Composable
-    fun row(task: Task, time: TaskWhen?, group: TaskGroup?) =
-        TaskRow(task, time, late = group == TaskGroup.Overdue, line = taskLine(time, late = group == TaskGroup.Overdue, crewOf(task), now, locale))
+    fun row(task: Task, time: TaskWhen?, group: TaskGroup?): TaskRow {
+        val late = group == TaskGroup.Overdue
+        val offer = offers[task.id]
+        return TaskRow(task, time, late, offer?.let { offerLine(it, now, locale) } ?: taskLine(time, late, crewOf(task), now, locale), offer)
+    }
     val grouped = groupTasks(all.filterNot { it.done }, now)
     val open = grouped.flatMap { (group, rows) -> rows.map { row(it.task, it.time, group) } }
     val today = grouped.firstOrNull { it.group == TaskGroup.Today }?.rows.orEmpty().associate { it.task.id to it.time?.at }
@@ -240,7 +258,7 @@ internal fun rememberThreadWork(
             LeadQuote(
                 id = it.id,
                 status = it.shownStatus(at),
-                toBook = it.task?.booked == false,
+                toBook = it.task?.booked == false && it.task.id !in offers,
                 canSend = it.allowed_actions?.contains("send") == true,
                 canRemind = it.allowed_actions?.contains("remind") == true && it.nextReminder(at) == null,
                 undelivered = it.failed_text != null,
@@ -249,6 +267,7 @@ internal fun rememberThreadWork(
         tasks = open.map {
             LeadTask(it.task.id, it.task.id in today, today[it.task.id]?.toInstant()?.toString(), it.late)
         },
+        offers = open.mapNotNull { row -> row.offer?.let { LeadOffer(row.task.id, picked = it.picked != null) } },
         note = newestNote?.let { LeadNote(it.id, it.created_at, linesSince(it.created_at)) },
     )
     // Whoever told them so in a text, which everybody here can see.
@@ -264,6 +283,8 @@ internal fun rememberThreadWork(
         left = coming != null,
         canWrite = canWrite,
         onDone = controller::toggleTaskDone,
+        onBookPicked = controller::bookPicked.takeIf { canWrite && canText },
+        bookingPicked = controller.bookingPicked,
         onMyWay = onMyWayStep(controller, onText).takeIf { canText && coming == null },
         isMine = { task -> task.assigneeIdList.isEmpty() || meUserId in task.assigneeIdList },
         crewOf = ::crewOf,
@@ -307,6 +328,9 @@ private class LeadWords(
     private val left: Boolean,
     private val canWrite: Boolean,
     private val onDone: (Task) -> Unit,
+    /** Books the time they answered with. Null for somebody who can't text them. */
+    private val onBookPicked: ((offerId: String) -> Unit)?,
+    private val bookingPicked: Boolean,
     /** Null once it went out, or when they can't be texted. */
     private val onMyWay: NextStep?,
     private val isMine: (Task) -> Boolean,
@@ -401,7 +425,19 @@ private class LeadWords(
         val task = row.task
         val visit = row.time?.booked == true
         if (lead.kind.quiet) {
-            return LeadLine(task.id, quiet = true, visit = visit, tone = LeadTone.PLAIN, title = task.title, detail = row.line)
+            return LeadLine(task.id, quiet = true, visit = row.visit, tone = LeadTone.PLAIN, title = task.title, detail = row.line)
+        }
+        if (lead.kind == LeadKind.PICKED) {
+            val label = t("contactsTasks.offerBook")
+            return LeadLine(
+                id = task.id,
+                tone = LeadTone.GOOD,
+                title = row.line,
+                detail = task.title,
+                step = row.offer?.let { offer ->
+                    onBookPicked?.let { book -> NextStep(label, listOf(LineAction(label) { book(offer.id) }), busy = bookingPicked) }
+                },
+            )
         }
         val said = formatWhen(row.time ?: return null, now, LocalAppLocale.current)
         val label = t("contactsTasks.markDone")

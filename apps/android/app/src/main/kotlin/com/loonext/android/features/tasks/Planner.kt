@@ -402,6 +402,7 @@ internal fun Planner(
     if (start != null && week != null) {
         BookingSheet(
             opened = week,
+            offers = remember(companyId) { VisitOffersApi(graph.api, companyId) },
             start = start,
             from = maxOf(date.toString(), week.today),
             busy = busy,
@@ -410,6 +411,10 @@ internal fun Planner(
             onDismiss = { booking = null },
             onBook = { choice, days -> book(choice, days, start.booking) },
             onRemove = ::remove,
+            onOffered = { news ->
+                booking = null
+                scope.launch { snackbar.showSnackbar(news) }
+            },
             onOpenTask = {
                 booking = null
                 onOpenTask(it)

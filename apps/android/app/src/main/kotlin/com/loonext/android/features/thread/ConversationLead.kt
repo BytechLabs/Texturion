@@ -28,6 +28,7 @@ internal enum class LeadKind(val quiet: Boolean = false) {
     @SerialName("disputed") DISPUTED,
     @SerialName("today") TODAY,
     @SerialName("undelivered") UNDELIVERED,
+    @SerialName("picked") PICKED,
     @SerialName("to_book") TO_BOOK,
     @SerialName("owed") OWED,
     @SerialName("overdue") OVERDUE,
@@ -35,6 +36,7 @@ internal enum class LeadKind(val quiet: Boolean = false) {
     @SerialName("paid") PAID,
     @SerialName("draft") DRAFT,
     @SerialName("unanswered") UNANSWERED,
+    @SerialName("offered") OFFERED(quiet = true),
     @SerialName("next") NEXT(quiet = true),
     @SerialName("asked") ASKED(quiet = true),
     @SerialName("sent") SENT(quiet = true),
@@ -58,6 +60,8 @@ internal data class LeadFacts(
     val quotes: List<LeadQuote>,
     /** The open ones, soonest first. */
     val tasks: List<LeadTask>,
+    /** Times they were texted for a visit (D277), while the task still waits for one. */
+    val offers: List<LeadOffer> = emptyList(),
     /** The newest note somebody else wrote. */
     val note: LeadNote?,
 )
@@ -77,7 +81,7 @@ internal data class LeadPayment(
 internal data class LeadQuote(
     val id: String,
     val status: String,
-    /** They said yes and the work has no day. */
+    /** They said yes, and the work has no day and no times offered for it. */
     @SerialName("to_book") val toBook: Boolean,
     @SerialName("can_send") val canSend: Boolean,
     @SerialName("can_remind") val canRemind: Boolean,
@@ -92,6 +96,13 @@ internal data class LeadTask(
     val today: Boolean,
     @SerialName("today_at") val todayAt: String?,
     val overdue: Boolean,
+)
+
+@Serializable
+internal data class LeadOffer(
+    @SerialName("task_id") val taskId: String,
+    /** They answered with one that couldn't be booked by itself. */
+    val picked: Boolean,
 )
 
 @Serializable
@@ -117,6 +128,7 @@ internal fun conversationLead(facts: LeadFacts): Lead? {
         LeadKind.TODAY to today?.id,
         // They were never asked, whatever else the quote or the payment says.
         LeadKind.UNDELIVERED to (facts.quotes.firstOrNull { it.undelivered }?.id ?: facts.payments.firstOrNull { it.undelivered }?.id),
+        LeadKind.PICKED to facts.offers.firstOrNull { it.picked }?.taskId,
         LeadKind.TO_BOOK to facts.quotes.firstOrNull { it.toBook }?.id,
         LeadKind.OWED to facts.payments.firstOrNull { it.late }?.id,
         LeadKind.OVERDUE to facts.tasks.firstOrNull { it.overdue }?.id,
@@ -124,6 +136,7 @@ internal fun conversationLead(facts: LeadFacts): Lead? {
         LeadKind.PAID to facts.payments.firstOrNull { it.state == "paid" && isAfter(it.paidAt, facts.seenUntil) }?.id,
         LeadKind.DRAFT to facts.quotes.firstOrNull { it.status == "draft" && it.canSend }?.id,
         LeadKind.UNANSWERED to facts.quotes.firstOrNull { it.canRemind }?.id,
+        LeadKind.OFFERED to facts.offers.firstOrNull { !it.picked }?.taskId,
         LeadKind.NEXT to facts.tasks.firstOrNull()?.id,
         LeadKind.ASKED to facts.payments.firstOrNull { it.state == "requested" }?.id,
         LeadKind.SENT to facts.quotes.firstOrNull { it.status == "sent" || it.status == "viewed" }?.id,

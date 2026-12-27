@@ -276,7 +276,7 @@ private fun TaskLine(
                         if (row.line.isNotEmpty()) {
                             LineUnder(
                                 row.line,
-                                visit = row.time?.booked == true,
+                                visit = row.visit,
                                 color = quiet,
                                 maxLines = 2,
                             )

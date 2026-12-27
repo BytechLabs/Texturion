@@ -766,6 +766,7 @@ private fun ThreadLoaded(
             onClose = { bookingTask = null },
             onOpenTask = { onOpenTask?.invoke(it) },
             onSaved = controller::booked,
+            onOffered = controller::offered,
         )
     }
 

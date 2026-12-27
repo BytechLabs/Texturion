@@ -34,6 +34,8 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlinx.serialization.json.JsonPrimitive
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
@@ -309,6 +311,57 @@ class ConversationScreenTest {
         waitFor("Undo")
         assertTrue("booked from here", shows("Booked Sam Rivera"))
         assertTrue("and still with the customer", shows("Send the invoice"))
+    }
+
+    /** The times they were texted for the water heater. */
+    private fun offers(picked: Int? = null): String {
+        val times = listOf(at(-2, "13:00") to at(-2, "15:00"), at(-3, "08:00") to at(-3, "10:00"), at(-4, "08:00") to at(-4, "10:00"))
+            .joinToString(",") { (from, to) -> """{"starts_at":"$from","ends_at":"$to"}""" }
+        return """{"offers":[{"id":"o1","task_id":"t1","conversation_id":"c1","title":"Replace the water heater","customer":"Maria","times":[$times],
+            "assignee_ids":["$SAM"],"expires_at":"${at(-2, "13:00")}","picked":$picked}]}"""
+    }
+
+    /** They said yes, and were asked which day. With an answer, that comes last. */
+    private fun saidYes(answer: String? = null) = Given(
+        listOfNotNull(
+            answer?.let { said("m9", at(0, "08:27"), "inbound", it) },
+            ours("m8", at(0, "08:05"), "Brightside Plumbing: when can we come by? Reply with the number that suits you.\n" +
+                listOf(2L to 13, 3L to 8, 4L to 8).mapIndexed { index, (days, hour) ->
+                    "${index + 1}: " + LocalDate.now().plusDays(days).atTime(hour, 0).format(DateTimeFormatter.ofPattern("EEE, MMM d 'at' h:mm a", Locale.US))
+                }.joinToString("\n")),
+            said("m7", at(0, "07:57"), "inbound", "Yes, let's go ahead. When can you put it in?"),
+            note("n1", at(1, "10:27"), "Order the 50 gallon tank and an expansion tank."),
+            ours("m3", at(1, "10:26"), "That one is off the shelf, so we can have it here in a day."),
+            said("m2", at(1, "10:12"), "inbound", "Could it be the 50 gallon one? It's in the garage."),
+            said("m1", at(1, "10:04"), "inbound", "Hi, our water heater is leaking. Can someone come this week?"),
+        ),
+        quotes = listOf(quote("accepted", """{"id":"t1","booked":false}""")),
+        tasks = listOf(task("t1", "Replace the water heater"), task("t2", "Send the invoice")),
+    )
+
+    @Test fun `a yes with its times out waits for them, and nobody is asked to book it again`() {
+        server.answer("GET /v1/visit-offers", offers())
+        show(saidYes())
+        waitFor("Waiting for them to pick")
+        assertFalse("the times are out", shows("Said yes to"))
+        shoot("thread-offer-waiting")
+        press("Waiting for them to pick")
+        waitFor("Send the invoice")
+        assertFalse(shows("Book the work"))
+        shoot("thread-work-offer-waiting")
+    }
+
+    @Test fun `the time they picked leads, and is booked from the line`() {
+        server.answer("GET /v1/visit-offers", offers(picked = 2))
+        server.answer("POST /v1/visit-offers/o1/book", """{"task_id":"t1","starts_at":"${at(-3, "08:00")}","clash":null,"text":null}""")
+        show(saidYes(answer = "2"))
+        waitFor("They picked")
+        shoot("thread-offer-picked")
+        server.answer("GET /v1/visit-offers", """{"offers":[]}""")
+        press("Book it")
+        waitFor("Booked. Call them, it’s too soon for a text.")
+        assertEquals(listOf("POST /v1/visit-offers/o1/book {}"), server.sent.filter { "visit-offers" in it })
+        waitUntil { !shows("They picked") }
     }
 
     @Test fun `a yes heard on the phone is noted from the quote, and a slip is taken back`() {
