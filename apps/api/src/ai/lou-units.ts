@@ -85,8 +85,19 @@ function fromCelsius(value: number, to: Unit): number {
   return to.en[0] === "kelvin" ? value + 273.15 : value;
 }
 
-/** An amount as it is written inside a reference: digits, with a full stop or a comma before its decimals. */
-const AMOUNT = /^-?\d+(?:[.,]\d+)?$/;
+/**
+ * An amount as it is written inside a reference. In English a comma parts thousands and a full
+ * stop the decimals. In French a comma or a full stop parts the decimals, and one of them before exactly three
+ * digits could be either, so it is no amount: "1,000" read as one would answer a question about a thousand.
+ */
+function amountOf(written: string, locale: "en" | "fr"): number | null {
+  if (locale === "en") {
+    if (/^-?\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(written)) return Number(written.replaceAll(",", ""));
+    return /^-?\d+(?:\.\d+)?$/.test(written) ? Number(written) : null;
+  }
+  if (!/^-?\d+(?:[.,]\d+)?$/.test(written) || /[.,]\d{3}$/.test(written)) return null;
+  return Number(written.replace(",", "."));
+}
 
 export interface LouConversion {
   /** The amount asked for, for checking that the person gave it. */
@@ -107,8 +118,8 @@ export const LOU_UNITS_KNOWN = UNITS.map((one) => one.en[1]).join(", ");
  */
 export function louConvert(asked: string, locale: "en" | "fr" = "en"): LouConversion | null {
   const [, written = "", fromName = "", toName = ""] = CONVERT.exec(asked.trim()) ?? [];
-  if (!AMOUNT.test(written)) return null;
-  const amount = Number(written.replace(",", "."));
+  const amount = amountOf(written, locale);
+  if (amount === null) return null;
   const from = BY_NAME.get(plain(fromName));
   const to = BY_NAME.get(plain(toName));
   if (from === undefined || to === undefined || from.kind !== to.kind || !Number.isFinite(amount)) return null;

@@ -18,6 +18,9 @@ describe("a unit conversion, worked out by the server", () => {
     expect(louConvert("30 psi to kPa")?.text).toBe("30 psi is about 206.84 kilopascals");
     expect(louConvert("10 lb to kg")?.text).toBe("10 pounds is about 4.536 kilograms");
     expect(louConvert("100000 btu/h to watts")?.text).toBe("100,000 BTU per hour is about 29,307 watts");
+    // A comma parts thousands in English: a thousand gallons is not one gallon.
+    expect(louConvert("1,000 gallons to litres")).toEqual({ amount: 1000, text: "1,000 US gallons is about 3,785 litres" });
+    expect(louConvert("1,250.5 gallons to litres")?.amount).toBe(1250.5);
   });
 
   it("converts a temperature by its own rule", () => {
@@ -30,12 +33,16 @@ describe("a unit conversion, worked out by the server", () => {
 
   it("answers in French with a comma for the decimals", () => {
     expect(louConvert("5 gallons en litres", "fr")?.text).toBe("5 gallons américains font environ 18,93 litres");
+    // A comma before three digits could part thousands or decimals there, so nothing is guessed.
+    expect(louConvert("1,000 gallons en litres", "fr")).toBeNull();
+    expect(louConvert("1.000 gallons en litres", "fr")).toBeNull();
+    expect(louConvert("1.5 gallons en litres", "fr")?.text).toBe("1,5 gallon américain font environ 5,678 litres".replace("gallon américain", "gallons américains"));
     expect(louConvert("3,5 pieds en mètres", "fr")?.text).toBe("3,5 pieds font environ 1,067 mètres");
     expect(louConvert("12 pouces en pieds", "fr")?.text).toBe("12 pouces font 1 pied");
   });
 
   it("guesses nothing: an unknown unit, two kinds, or no amount is no conversion", () => {
-    for (const asked of ["5 gallons to dollars", "5 gallons to metres", "five gallons to litres", "gallons to litres", "5 gallons", "5 widgets to litres", "5 to litres", "", "1e3 m to km", "5 gallons to litres to feet"]) {
+    for (const asked of ["5 gallons to dollars", "5 gallons to metres", "five gallons to litres", "gallons to litres", "5 gallons", "5 widgets to litres", "5 to litres", "", "1e3 m to km", "5 gallons to litres to feet", "1,5 gallons to litres", "1,00 gallons to litres", "1,0000 gallons to litres", ",5 gallons to litres"]) {
       expect(louConvert(asked), asked).toBeNull();
     }
     // What it knows is told to the model in one line.

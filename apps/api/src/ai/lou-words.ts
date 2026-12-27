@@ -217,15 +217,16 @@ export function louStandingProblem(word: string): string {
  * what the records shown are called, a column shown that holds a value, a status shown, and
  * what the lookup looked for. Whatever else there is to say is the record's to say.
  */
+const IS_OR_ARE = list("is are was were it's that's they're");
 const JOINING = list(
-  `a an the this that these those here there it its i you your yours we our they their them he she his her who whom whose
+  `a an the this that these those here there it its i you your we our they their them he she his her who whom whose
    which what is are was were be been am has have for with on at of in to from by about as per and or so then
    also too plus here's there's that's it's what's found see shows show showing says reads read lists list listed named
-   called titled makes gives number record records result results item items one ones still now currently far
+   called titled makes gives number record records result results item items one ones
    le la les un une des du de ce cet cette ces voici voilà il elle ils elles on je vous nous votre vos notre nos son sa ses
    leur leurs est sont était étaient ont avait ça cela ceci pour avec sur au aux dans en par et ou donc aussi puis comme qui
    que qu dont trouvé trouvée trouvés trouvées voir montre indique dit lit se fait donne numéro élément éléments résultat
-   résultats encore actuellement maintenant ve re ll`,
+   résultats ve re ll`,
 );
 
 /** Where a record stands in an order: true of the first row of a lookup ordered that way, and of no other. */
@@ -238,10 +239,10 @@ const NEXT = list("next upcoming coming prochain prochaine prochains prochaines 
 const TALLY = list("total totals together altogether sum count combined overall ensemble somme totalité");
 
 /** How a sentence that speaks to the person opens: an offer, a condition, a courtesy. */
-const SPEAKS_TO = list(
-  `want let if say tell please sure okay ok sorry thanks thank hi hello to just happy glad
-   voulez souhaitez si dites pour désolé désolée merci bonjour`,
-);
+const SPEAKS_TO = list("want voulez souhaitez");
+const COURTESY = list("hi hello hey thanks thank bonjour salut merci");
+/** Asks the person to say something: "Tell me which one", "Let me know", "Dites-moi". "Let me draft it" promises. */
+const ASKS_TO_SAY = /^(?:please\s+|just\s+)?(?:tell me|let me know|say|dites|précisez)\b/iu;
 /** Opens a line over a draft, and nothing else. */
 const OVER_A_DRAFT = list("here voici");
 const I_OR_YOU = list("i you je j vous");
@@ -260,15 +261,24 @@ const STOPPED = /[.!]["”»)\s]*$/u;
  * will, would or may.
  */
 export function louSpeaksToPerson(sentence: string): boolean {
-  const [first, second = "", third = ""] = tokens(sentence).map((word) => word.replaceAll("’", "'"));
+  const [first] = tokens(sentence).map((word) => word.replaceAll("’", "'"));
   if (first === undefined) return true;
   if (/\?["”»)\s]*$/u.test(sentence)) return true;
-  if (SPEAKS_TO.has(first)) return true;
-  const [who = "", short] = first.split("'");
-  if (OVER_A_DRAFT.has(who)) return !STOPPED.test(sentence);
-  if (!I_OR_YOU.has(who)) return false;
-  if (short !== undefined) return short === "ll" || short === "d";
-  return CAN.has(second) || ((second === "do" || second === "did") && third === "not");
+  const said = tokens(sentence).map((word) => word.replaceAll("’", "'"));
+  if (OWN_WHOLE.has(said.join(" "))) return true;
+  if (SPEAKS_TO.has(first) || ASKS_TO_SAY.test(sentence.trim().replaceAll("’", "'"))) return true;
+  if (OVER_A_DRAFT.has(first.split("'")[0] ?? "")) return !STOPPED.test(sentence);
+  // A greeting or a thank-you with a name: "Hello Sam." Whose name it may be is held elsewhere.
+  const rest = (sentence.normalize("NFC").match(TOKEN) ?? []).slice(1);
+  if (COURTESY.has(first) && rest.every((word) => word.toLowerCase() === "you" || /^\p{Lu}/u.test(word))) return true;
+  // An opening word holds nothing of what follows: "Sure thing." and "Just as you say." answer. So somewhere it says what I or you can do.
+  return said.some((word, at) => {
+    const [who = "", short] = word.split("'");
+    if (!I_OR_YOU.has(who)) return false;
+    if (short !== undefined) return short === "d";
+    const [next = "", after = ""] = [said[at + 1], said[at + 2]];
+    return CAN.has(next) || ((next === "do" || next === "did") && after === "not");
+  });
 }
 
 /**
@@ -776,6 +786,11 @@ export function louBesideProblems(text: string, beside: LouBeside): string[] {
     const token = typed.toLowerCase();
     const pieces = token.split(/['’]/).filter((piece) => piece.length > 1);
     const capital = /^\p{Lu}/u.test(typed);
+    // "Here is", "Here they are": here opens. After is or are it says where something is: "[[amount]] is here."
+    if ((token === "here" || token === "there") && IS_OR_ARE.has((all[index - 1] ?? "").toLowerCase())) {
+      other.add(token);
+      continue;
+    }
     // What a record is called and a status it has stand for several of them too: "voicemails" for calls whose outcome is voicemail.
     const fine = (word: string): boolean =>
       JOINING.has(word) ||
@@ -1301,11 +1316,13 @@ export function louSumOfTyped(note: string, typed: readonly string[], locale: "e
   return sumsIn(asSums(note)).every(({ left }) => (left.match(new RegExp(SUM_NUMBER, "gu")) ?? []).every((found) => has(figure(found, french)) || has(figure(found.replace(/%$/, ""), french))));
 }
 
+const PERCENT = /%|\bper ?cent|\bpour ?cent/iu;
+
 /** Whether a figure is one the person gave, in digits or in a plain word, in what they typed. */
 export function louTypedFigures(typed: readonly string[], locale: "en" | "fr" = "en"): (value: number) => boolean {
   const french = locale === "fr";
-  // A hundred is how a percentage is worked out.
-  const given = new Set<number>([100]);
+  // A hundred is how a percentage is worked out, and it is given only when a percentage was asked for.
+  const given = new Set<number>(typed.some((text) => PERCENT.test(text)) ? [100] : []);
   for (const text of typed) {
     const said = asSums(text);
     for (const [found] of said.matchAll(new RegExp(SUM_NUMBER, "gu"))) for (const value of [figure(found, french), figure(found.replace(/%$/, ""), french)]) given.add(value);
@@ -1328,6 +1345,24 @@ export const LOU_WRITE_A_SUM_PROBLEM =
 
 export const LOU_SUM_NOT_TYPED_PROBLEM =
   "A sum in your note starts from a figure the person did not type. A figure from their records is shown by reference, and adding records up is [[sum L1: column]]. A unit conversion is [[convert 5 gallons to litres]]. In a note, work only with the figures the person typed, or ask them for the missing one.";
+
+export const LOU_CONVERT_ALONE_PROBLEM =
+  "A conversion stands in a sentence of its own with no words of yours around it: write [[convert 5 gallons to litres]] and nothing else on that line. Loonext writes the whole sentence.";
+
+/** What a text to a customer says of how something stands. Wider than a status: "settled" and "owe" promise as much as "paid". */
+const DRAFT_CLAIMS = list(
+  `paid unpaid settled owe owes owed owing done finished completed complete cancelled canceled confirmed refunded received cleared approved
+   payé payée payés payées impayé impayée réglé réglée devez doit dû due terminé terminée fini finie annulé annulée confirmé confirmée
+   remboursé remboursée reçu reçue approuvé approuvée`,
+);
+
+export function louDraftClaims(draft: string): string[] {
+  return [...new Set(tokens(draft).filter((token) => DRAFT_CLAIMS.has(token)))];
+}
+
+export function louDraftClaimProblem(word: string): string {
+  return `Your draft tells the customer how something stands ("${word}"), and neither the person nor a value you filled into the draft says so. A customer would take it as the crew's word. Leave it out, or fill in the record's own value, as in [[L1.1.status]].`;
+}
 
 export function louConvertNotTypedProblem(asked: string): string {
   return `[[convert ${asked}]] converts an amount the person did not type. Convert only a figure they gave you, or one of the unit itself, as in [[convert 1 gallon to litres]].`;

@@ -44,6 +44,7 @@ import { LOU_UNITS_KNOWN, louConvert } from "./lou-units";
 import {
   LOU_AGREE_PROBLEM,
   LOU_AGREES_SHORT,
+  LOU_CONVERT_ALONE_PROBLEM,
   LOU_NOTE_PROBLEM,
   LOU_OVER_DRAFT_PROBLEM,
   LOU_OWN_PROBLEM,
@@ -56,6 +57,8 @@ import {
   louBesideProblems,
   louConvertNotTypedProblem,
   louDayWord,
+  louDraftClaimProblem,
+  louDraftClaims,
   louEverydayWord,
   louHasSign,
   louIsSum,
@@ -189,6 +192,8 @@ interface Words {
   readonly own: string;
   readonly draft: string;
   readonly unlooked: string;
+  /** Under a draft: which record its values were filled in from. */
+  readonly draftFrom: string;
   /** Whose words a text is, when its own row says. */
   readonly by: Readonly<Record<"crew" | "customer", string>>;
 }
@@ -256,6 +261,7 @@ const WORDS: Readonly<Record<LouLocale, Words>> = {
     own: "(my own working, not read from your records)",
     draft: "Draft, written by Lou:",
     unlooked: "(I did not look at your records for this.)",
+    draftFrom: "Filled in from",
     by: { crew: "the crew's own words", customer: "the customer's own words" },
   },
   fr: {
@@ -316,6 +322,7 @@ const WORDS: Readonly<Record<LouLocale, Words>> = {
     own: "(mon propre raisonnement, pas lu dans vos données)",
     draft: "Brouillon, rédigé par Lou :",
     unlooked: "(Je n'ai pas consulté vos données pour cela.)",
+    draftFrom: "Rempli à partir de",
     by: { crew: "les mots de l'équipe", customer: "les mots du client" },
   },
 };
@@ -1317,7 +1324,7 @@ export function louPartsText(parts: readonly LouPart[], showing: LouShowing): st
     // In a draft a name stands as the customer will read it, with no quotation marks.
     if (part.kind === "record") text += part.shape === "words" && part.draft !== true ? quoted(part.text, showing) : part.text;
     else if (part.kind === "own") text += `${part.text} ${words.own}`;
-    else if (part.kind === "draft") text += part.text.replaceAll("\n", "\n> ").replace(/\n> $/, "\n");
+    else if (part.kind === "draft") text += (part.text.startsWith(".") && closesItself(last) ? part.text.slice(1) : part.text).replaceAll("\n", "\n> ").replace(/\n> $/, "\n");
     else if (part.kind === "lou" && part.text.startsWith(".") && closesItself(last)) {
       // A value that ends in a full stop, such as "2:30 p.m.", at the end of a sentence.
       text += part.text.slice(1);
@@ -1347,6 +1354,8 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
   let inDraft = false;
   /** In a draft itself, which the customer would read: nothing of the server's goes into it. */
   let drafting = false;
+  /** The values the draft being read fills in. */
+  let drafted: Pointed[] = [];
   /** Lou's own words in the sentence being read, and those of the sentences before it that showed no value: "Avery Stone:" and then a line. */
   const wrote = { text: "", before: "" };
   /** Where in `parts` each row's last value of this sentence stands. */
@@ -1462,7 +1471,9 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
         `A value of one row of ${ofAll} stands beside the list, the count or the sum of ${ofAll}, or on the line over it, where it reads as said of every row. Leave it out: Loonext writes over each list and beside each count what it holds. A row's own value goes in a sentence of its own, ended with a full stop.`,
       );
     }
-    if (sentence.length > 0 || whole.size > 0 || wrote.text.trim() !== "") headed = new Set(inDraft || ENDED.test(wrote.text) ? [] : sentence.map((shown) => shown.ref));
+    // A line that shows nothing and that no full stop ended, "Here they are:", leaves the line before it standing over what comes.
+    if (sentence.length > 0 || whole.size > 0) headed = new Set(inDraft || ENDED.test(wrote.text) ? [] : sentence.map((shown) => shown.ref));
+    else if (ENDED.test(wrote.text)) headed = new Set();
     const ref = crossed(sentence);
     if (ref !== null) {
       problem(
@@ -1647,6 +1658,7 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
         if (!says(row[column])) return problem(`[[${reference}]] is empty, and a draft cannot say so to a customer. Leave it out of the draft.`);
         parts.push({ ...valuePart(lookup, row, column, showing), draft: true });
         sentence.push({ ref, row: index, column });
+        drafted.push({ ref, row: index, column });
         return;
       }
       parts.push(shownPart(lookup, row, column, showing));
@@ -1803,6 +1815,7 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
     let from = 0;
     inDraft = piece.voice !== "lou";
     drafting = piece.voice === "draft";
+    drafted = [];
     // A heading that a draft follows stood over no finding: it is a sentence of Lou's own, read before the draft's own references could take it for theirs.
     if (piece.voice === "draft" && ledger.lookups.length > 0) {
       closed();
@@ -1846,6 +1859,25 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
     }
     wording(piece.text.slice(from), from);
     if (piece.voice !== "lou") closed();
+    // A draft goes to one customer, so what it fills in is one record's, and a name typed in it is that record's.
+    // Nothing in the draft says whose a value is, so the server says it under the draft, where the person reads it and the customer never does.
+    const [filled] = drafted;
+    if (piece.voice === "draft" && filled !== undefined) {
+      const lookup = ledger.get(filled.ref);
+      const row = lookup?.rows[Number(filled.row) - 1];
+      if (drafted.some((one) => one.ref !== filled.ref || one.row !== filled.row)) {
+        problem(
+          "A draft fills in values of one row of one lookup, so that Loonext can say under it whose they are. Look the record up with all the draft needs, following a link with a dot, as in contact_id.name, and fill in from that one row.",
+        );
+      } else if (lookup !== undefined && row !== undefined) {
+        misnames(misnamed(piece.text.replaceAll(REFERENCE, " "), drafted, new Set(), ledger, own));
+        // Beside money, how its record stands, as anywhere else.
+        const money = drafted.map((one) => one.column).filter((column) => column.endsWith("_cents"));
+        const labels = labelsOf(row, money, lookup.tool === "search");
+        const beside = labelParts(lookup, row, labels, showing);
+        parts.push(server(`\n${WORDS[showing.locale].draftFrom}`), ...(beside.length > 0 ? beside : [server(` (${ledger.words(lookup)})`)]), server("\n"));
+      }
+    }
   }
   closed();
   if (ledger.lookups.length > 0) spoken(heading);
@@ -1853,6 +1885,21 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
   for (const word of standing) problem(louStandingProblem(word));
   if (problems.length > 0) return { ok: false, problems, used: [...used] };
   return { ok: true, text: louPartsText(parts, showing), parts, used: [...used] };
+}
+
+/**
+ * What a draft says of how something stands, "paid", "cancelled", "confirmed", with nothing behind it: the
+ * customer would take it as the crew's word. It stands when the person typed the word in their
+ * last messages, or a value filled into that draft says it.
+ */
+function draftClaims(template: string, parts: readonly LouPart[], heard: LouHeard): string[] {
+  const backed = new Set<string>();
+  wordsIn(heard.person.slice(-3), backed);
+  wordsIn(
+    parts.filter((part) => part.kind === "record" && part.draft === true).map((part) => part.text),
+    backed,
+  );
+  return voiced(template, "draft").flatMap((draft) => louDraftClaims(draft).filter((word) => !backed.has(word)));
 }
 
 export type LouChecked =
@@ -1871,6 +1918,8 @@ const NOW_STANDS = "\u2022";
 /** A conversion as the model writes it, in a whole answer and as one reference. */
 const CONVERT_OF = /\[\[\s*convert\s+([^\]\n]{1,200})\]\]/giu;
 const CONVERT_REF = /^convert\s+(.+)$/iu;
+/** Stands where a conversion goes, in a sentence read for what else it holds. No letter, no digit, and no end of a sentence. */
+const CONVERT_STANDS = "\u2023";
 
 /** A reference, a note of Lou's own, or a quotation typed in double or angled quotation marks. */
 const TYPED_QUOTE = /\[\[[^\]\n]{1,200}\]\]|\(\([\s\S]{1,600}?\)\)|["“«]\s?([^"“”«»\n]{3,400}?)\s?["”»]/gu;
@@ -1972,6 +2021,13 @@ export function louCheckAnswer(written: string, ledger: LouLedger, heard: LouHea
     const amount = louConvert(asked, ledger.showing.locale)?.amount;
     if (amount !== undefined && amount !== 1 && !typed(amount) && !typed(Math.abs(amount))) told([louConvertNotTypedProblem(asked.trim())]);
   }
+  // A conversion stands alone: "It is 5 US gallons is about 18.93 litres" reads as nothing, and words around it could say whose it is.
+  const around = pieces(template)
+    .filter((piece) => piece.voice === "lou")
+    .map((piece) => piece.text.replaceAll(CONVERT_OF, CONVERT_STANDS).replaceAll(REFERENCE, " "))
+    .join(" ");
+  if (louSentences(around).some((sentence) => sentence.includes(CONVERT_STANDS) && /[\p{L}\d]/u.test(sentence))) told([LOU_CONVERT_ALONE_PROBLEM]);
+  if (rendered.ok) for (const word of draftClaims(template, rendered.parts, known)) told([louDraftClaimProblem(word)]);
   // A sum is worked out again here, in a note and in a draft alike: the model's arithmetic is as good as its facts.
   for (const text of [...voiced(template, "own"), ...voiced(template, "draft")]) {
     for (const sum of louSums(text, ledger.showing.locale)) if (!sum.right) told([louSumProblem(sum)]);
@@ -2015,6 +2071,7 @@ export function louDraftKept(template: string, ledger: LouLedger, heard: LouHear
   if (!rendered.ok) return [];
   const read = { texts: ledger.texts(), numbers: ledger.numbers(), lookups: ledger.lookups.length };
   if (voiced(only, "draft").some((draft) => louWordProblems("draft", draft, read, heard).length > 0)) return [];
+  if (draftClaims(only, rendered.parts, heard).length > 0) return [];
   return rendered.parts;
 }
 

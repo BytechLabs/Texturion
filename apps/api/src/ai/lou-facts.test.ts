@@ -548,11 +548,11 @@ describe("filling an answer in from the lookups", () => {
       expect(refused("The task has number [[L1.1.number]]. Due [[L1.2.due_at]].", ledger)).toEqual([
         "A sentence shows one value of another row of L1 than the sentence before it, with nothing that says which record it is. Show that row's name or title with it, or use [[rows L1: ...]].",
       ]);
-      expect(refused("Number [[L1.1.number]] is here. Elle est prévue [[L1.2.due_at]].", ledger)).toHaveLength(1);
+      expect(refused("Number [[L1.1.number]] is listed. Elle est prévue [[L1.2.due_at]].", ledger)).toHaveLength(1);
       // After a sentence about several rows, "it" is none of them alone.
-      expect(refused("[[L1.1.number]] and [[L1.2.number]] are here. It is due [[L1.2.due_at]].", ledger)).toHaveLength(1);
-      expect(refused("[[L1.1.number]] and [[L1.2.number]] are here. Due [[L1.2.due_at]].", ledger)).toHaveLength(1);
-      expect(refused("Number [[L1.1.number]] is here.\n[[rows L1: number]]\nIt is due [[L1.2.due_at]].", ledger)).toHaveLength(1);
+      expect(refused("[[L1.1.number]] and [[L1.2.number]] are listed. It is due [[L1.2.due_at]].", ledger)).toHaveLength(1);
+      expect(refused("[[L1.1.number]] and [[L1.2.number]] are listed. Due [[L1.2.due_at]].", ledger)).toHaveLength(1);
+      expect(refused("Number [[L1.1.number]] is listed.\n[[rows L1: number]]\nIt is due [[L1.2.due_at]].", ledger)).toHaveLength(1);
       // The same row again, and the same column of the next row, are plain.
       expect(shown("The task has number [[L1.1.number]]. It is due [[L1.1.due_at]].", ledger)).toContain("It is due");
       expect(shown("The task has number [[L1.1.number]]. The task has number [[L1.2.number]].", ledger)).toContain("The task has number 13 (tasks, all of them).");
@@ -575,13 +575,17 @@ describe("filling an answer in from the lookups", () => {
         expect(refused(claim, due)[0], claim).toMatch(stands);
       }
       // Said after the record was shown, it is said of nothing shown.
-      expect(refused("[[L1.1.title]] is here. That one is overdue.", due).some((told) => stands.test(told))).toBe(true);
+      expect(refused("[[L1.1.title]] is listed. That one is overdue.", due).some((told) => stands.test(told))).toBe(true);
       expect(refused("[[L1.1.title]]\nOverdue", due).some((told) => stands.test(told))).toBe(true);
       // In a note of Lou's own too.
       expect(refused("((That one is overdue.)) [[L1.1.title]]", due)[0]).toMatch(stands);
       // The value itself says it, and so may Lou's words beside it.
       expect(shown("[[L1.1.description]] is [[L1.1.status]].", requests)).toContain("is “open”");
-      expect(shown("[[L1.1.description]] is still open: [[L1.1.status]].", requests)).toContain("is still open: “open”");
+      expect(shown("[[L1.1.description]] is open: [[L1.1.status]].", requests)).toContain("is open: “open”");
+      // Still, now and here say more than they join: that it was so before, that it changed, where it is.
+      for (const more of ["[[L1.1.description]] is still open: [[L1.1.status]].", "[[L1.1.amount_cents]] is now yours.", "[[L1.1.amount_cents]] is yours.", "[[L1.1.amount_cents]] is here."]) {
+        expect(refused(more, requests).join(" "), more).toMatch(/your own words only join/);
+      }
       // The name of a column shown says it: "due" beside a due time, "done" beside when it was done.
       expect(shown("[[L1.1.title]] is due [[L1.1.due_at]].", due)).toContain("is due");
       expect(shown("Due:\n[[rows L1: title, due_at]]", due)).toContain("Due:");
@@ -756,7 +760,7 @@ describe("filling an answer in from the lookups", () => {
     ]);
     expect(refused("[[L1.1.title]], number [[L1.1.number]], and then [[L1.2.title]], number [[L1.2.number]].", ledger)).toHaveLength(1);
     // The same column of several rows is a list of them, and a new sentence starts anew.
-    expect(shown("[[L1.1.title]] and [[L1.2.title]] are here.", ledger)).toBe("“Fix the tap” and “Quote the bathroom” are here.");
+    expect(shown("[[L1.1.title]] and [[L1.2.title]] are listed.", ledger)).toBe("“Fix the tap” and “Quote the bathroom” are listed.");
     expect(shown("[[L1.1.title]] is due [[L1.1.due_at]]. [[L1.2.title]] has number [[L1.2.number]].", ledger)).toContain("“Quote the bathroom” has number 13.");
   });
 
@@ -1610,7 +1614,7 @@ describe("what the model knows or works out itself", () => {
 
   it("does not excuse what stands outside the brackets", () => {
     const ledger = withTasks();
-    expect(refused("((2 × 7 = 14)) You have 14 tasks, [[L1.1.title]] is here.", ledger, ["What is 2 times 7?"])).toEqual([
+    expect(refused("((2 × 7 = 14)) You have 14 tasks, [[L1.1.title]] is listed.", ledger, ["What is 2 times 7?"])).toEqual([
       "Your own words hold a number, an amount, a date or a time. Those go in by reference, such as [[count L1]] or [[L1.1.due_at]]. Only a number the person typed may be typed back.",
     ]);
     // A bare yes after a lookup shows nothing of it, and neither does agreeing in other words.
@@ -1678,37 +1682,95 @@ describe("a draft for the person to send", () => {
     expect(refused("> Hi Jordan, that comes to 240 dollars.", ledger, asked)[0]).toContain("hold a number");
     expect(refused("> Hi Morgan, see you then.", ledger, asked)[0]).toContain("hold a name");
     expect(refused("> Hi Jordan, pay at pay.example and we are set.", ledger, asked)[0]).toContain("hold a link");
-    expect(shown("> Hi Jordan, we will be there [[L1.1.due_at]] for [[L1.1.title]].", ledger, asked)).toBe(
-      "Draft, written by Lou:\n> Hi Jordan, we will be there Monday, December 28, 2026 at 2:30 p.m. for Fix the tap.",
+    expect(shown("> Hi, we will be there [[L1.1.due_at]] for [[L1.1.title]].", ledger, asked)).toBe(
+      "Draft, written by Lou:\n> Hi, we will be there Monday, December 28, 2026 at 2:30 p.m. for Fix the tap.\nFilled in from (“Fix the tap”)",
     );
   });
 });
 
 describe("a draft, which a customer would read", () => {
   const asked = ["Draft a text to Jordan about the tap."];
+  /** Two visits, each with its customer, as a lookup that follows the link reads them. */
+  const visits = (): LouLedger => {
+    const ledger = new LouLedger(TORONTO);
+    ledger.record(
+      "query",
+      { table: "tasks", columns: ["title", "due_at", "contact_id.name"] },
+      {
+        rows: [
+          { title: "Fix the tap", due_at: "2026-12-28T19:30:00.000Z", "contact_id.name": "Jordan Pike" },
+          { title: "Clean", due_at: "2026-12-29T15:00:00.000Z", "contact_id.name": "Sam Rivera" },
+        ],
+        more: false,
+      },
+    );
+    return ledger;
+  };
 
-  it("holds a row's value as it is, with nothing of the server's beside it", () => {
-    const ledger = withTasks();
-    // No record name, no customer and no column beside the time: all of that would be sent with the rest.
+  it("holds a row's value as it is, and says under the draft which record it came from", () => {
+    const ledger = visits();
+    // No record name, no customer and no column beside the time: all of that would be sent with the rest. It stands under the draft.
     const draft = shown("The task is [[L1.1.title]].\n\n> Hi Jordan, see you [[L1.1.due_at]]. Thanks!", ledger, asked);
-    expect(draft).toBe("The task is “Fix the tap”.\n\nDraft, written by Lou:\n> Hi Jordan, see you Monday, December 28, 2026 at 2:30 p.m.. Thanks!");
+    expect(draft).toBe(
+      "The task is “Fix the tap” (contact name: “Jordan Pike”).\n\nDraft, written by Lou:\n> Hi Jordan, see you Monday, December 28, 2026 at 2:30 p.m. Thanks!\nFilled in from (“Fix the tap”, contact name: “Jordan Pike”)",
+    );
     // One draft stays one draft, whatever it fills in.
     expect(draft.match(/Draft, written by Lou:/g)).toHaveLength(1);
     // A name stands without quotation marks, as the customer will read it.
-    expect(shown("[[L1.1.title]]\n\n> Hi Jordan, about [[L1.1.title]]: we are on it.", ledger, asked)).toContain("> Hi Jordan, about Fix the tap: we are on it.");
+    expect(shown("[[L1.1.title]]\n\n> Hi Jordan, about [[L1.1.title]]: we are on it.", ledger, asked)).toContain("> Hi Jordan, about Fix the tap: we are on it.\nFilled in from (“Fix the tap”, contact name: “Jordan Pike”)");
     const parts = partsOf("[[L1.1.title]]\n\n> About [[L1.1.title]].", ledger, asked);
-    expect(parts.filter((part) => part.kind === "record").map((part) => ("draft" in part ? part.draft : undefined))).toEqual([undefined, true]);
-    expect(parts.filter((part) => part.kind === "server")).toEqual([]);
+    expect(parts.filter((part) => part.kind === "record" && part.column === "title").map((part) => ("draft" in part ? part.draft : undefined))).toEqual([undefined, true, undefined]);
+    // Nothing of the server's stands inside the draft: its line comes after the draft's last word.
+    const kindsOf = parts.map((part) => part.kind);
+    expect(kindsOf.lastIndexOf("draft")).toBeLessThan(kindsOf.indexOf("server", kindsOf.indexOf("draft")));
+    const french = new LouLedger(MONTREAL);
+    french.record("query", { table: "tasks", columns: ["title", "due_at"] }, { rows: [{ title: "Fix the tap", due_at: "2026-12-28T19:30:00.000Z" }], more: false });
+    expect(shown("[[L1.1.title]]\n\n> Bonjour, à [[L1.1.due_at]].", french, asked)).toContain("\nRempli à partir de (« Fix the tap »)");
+  });
+
+  it("is one record's: its values come from one row, and a name typed in it is that row's", () => {
+    const ledger = visits();
+    // (A name alone on a line, then words, then the list of the same lookup: the name still stands over the list.)
+    expect(refused("[[L1.1.contact_id.name]]\nHere they are:\n[[rows L1: title, due_at]]", ledger, asked).join(" ")).toMatch(/stands beside the list, the count or the sum of L1, or on the line over it/);
+    // Sam's visit under Avery's or Jordan's name would send one customer another's time.
+    const whose = /name somebody or something beside a value|beside a name or a word of yours that belongs to another of its rows/;
+    expect(refused("[[L1.2.title]]\n\n> Hi Avery, see you [[L1.2.due_at]].", ledger, ["Draft a text to Avery about the visit."]).join(" ")).toMatch(whose);
+    expect(refused("[[L1.2.title]]\n\n> Hi Jordan, see you [[L1.2.due_at]].", ledger, asked).join(" ")).toMatch(whose);
+    expect(shown("[[L1.2.title]]\n\n> Hi Sam, see you [[L1.2.due_at]].", ledger, ["Draft a text to Sam about the visit."])).toContain("Filled in from (“Clean”, contact name: “Sam Rivera”)");
+    // Two rows, or two lookups, are paired by the model.
+    const oneRow = /A draft fills in values of one row of one lookup/;
+    expect(refused("[[rows L1: title]]\n\n> Hi [[L1.1.contact_id.name]], see you [[L1.2.due_at]].", ledger, asked).join(" ")).toMatch(oneRow);
+    ledger.record("query", { table: "messages", columns: ["body"] }, { rows: [{ body: "The side door code is 4471.", direction: "inbound" }], more: false });
+    expect(refused("[[L1.1.title]]\n\n> Hi Jordan, see you [[L1.1.due_at]]. You wrote: [[L2.1.body]]", ledger, asked).join(" ")).toMatch(oneRow);
+  });
+
+  it("does not tell a customer how something stands on Lou's say-so", () => {
+    const ledger = visits();
+    const claim = /Your draft tells the customer how something stands/;
+    for (const draft of ["> Hi Jordan, the bill is settled and we are set.", "> Hi Jordan, you owe us for the tap.", "> Hi Jordan, your visit is confirmed.", "> Hi Jordan, the visit is cancelled.", "> Hi Jordan, the tap is done.", "> Bonjour Jordan, c'est payé."]) {
+      expect(refused(`[[L1.1.title]]\n\n${draft}`, ledger, asked).join(" "), draft).toMatch(claim);
+    }
+    // The person's own word is theirs to send.
+    expect(shown("[[L1.1.title]]\n\n> Hi Jordan, your visit is confirmed.", ledger, ["Draft a text to Jordan: the visit is confirmed."])).toContain("your visit is confirmed.");
+    // Said three messages back, it was said of something else.
+    expect(refused("[[L1.1.title]]\n\n> Hi Jordan, your visit is confirmed.", ledger, ["Is it confirmed?", "Thanks.", "Hello.", "Draft a text to Jordan."]).join(" ")).toMatch(claim);
+    // And so is what a value filled into the draft says.
+    const paid = new LouLedger(TORONTO);
+    paid.record("query", { table: "payment_requests", columns: ["description", "status", "contact_id.name"] }, { rows: [{ description: "Duct cleaning", status: "paid", "contact_id.name": "Riley Marsh" }], more: false });
+    expect(shown("[[L1.1.description]]\n\n> Hi Riley, the request shows as [[L1.1.status]], so it is paid. Thanks!", paid, ["Draft a thank-you to Riley."])).toContain("so it is paid.");
+    expect(refused("[[L1.1.description]]\n\n> Hi Riley, it is all settled.", paid, ["Draft a thank-you to Riley."]).join(" ")).toMatch(claim);
+    // With nothing looked up too.
+    expect(refused("> Hi Jordan, the bill is settled.", new LouLedger(TORONTO), asked).join(" ")).toMatch(claim);
   });
 
   it("takes no list, count, sum, time now or conversion, which come with the server's words", () => {
     const ledger = withTasks();
     const oneValue = /In a draft, double square brackets take one value of one row/;
     for (const inside of ["[[rows L1: title]]", "[[rows L1: title, due_at]]", "[[count L1]]", "[[sum L1: number]]", "[[none L1]]", "[[now]]", "[[convert 5 gallons to litres]]"]) {
-      expect(refused(`The task is [[L1.1.title]].\n\n> Hi Jordan, ${inside} Thanks!`, ledger, ["Draft a text to Jordan about the 5 gallons."]).join(" "), inside).toMatch(oneValue);
+      expect(refused(`The task is [[L1.1.title]].\n\n> Hi, ${inside} Thanks!`, ledger, ["Draft a text to Jordan about the 5 gallons."]).join(" "), inside).toMatch(oneValue);
     }
     // An empty value has nothing to say to a customer.
-    expect(refused("The task is [[L1.1.title]].\n\n> Hi Jordan, see you [[L1.2.due_at]].", ledger, asked).join(" ")).toMatch(/is empty, and a draft cannot say so to a customer/);
+    expect(refused("The task is [[L1.1.title]].\n\n> Hi, see you [[L1.2.due_at]].", ledger, asked).join(" ")).toMatch(/is empty, and a draft cannot say so to a customer/);
   });
 });
 
@@ -1782,6 +1844,14 @@ describe("an answer with nothing looked up", () => {
     }
     expect(shown("De quel client parlez-vous ?", new LouLedger(MONTREAL))).toBe("De quel client parlez-vous ?");
     expect(shown("Désolé, je ne peux pas.", new LouLedger(MONTREAL))).toBe("Désolé, je ne peux pas.");
+    // An opening word holds nothing of what follows it. An offer says what Lou or the person can do, or asks them to say something.
+    for (const one of ["Sure thing.", "Just as you say.", "Let me draft it.", "Okay then.", "If so, fine.", "To be clear, it went through.", "Sorry, it failed."]) {
+      expect(refused(one, ledger, ["Can you draft it?"]).join(" "), one).toMatch(nothingLooked);
+      expect(refused(`${one} The task is [[L1.1.title]].`, withTasks(), ["Can you draft it?"]).length, one).toBeGreaterThan(0);
+    }
+    for (const one of ["Let me know which one you mean.", "Tell me which customer you mean.", "Sorry, I can't do that, but I can draft a text.", "Thanks, Sam!", "If you like, I can list them.", "Want me to draft a reply."]) {
+      expect(shown(one, ledger, { person: ["Hello"], names: ["Sam Reed", "Sample Heating"] }), one).toBe(one);
+    }
     // The person asked "Has Avery Stone settled the bill?", and none of these read a record.
     const asked = ["Has Avery Stone settled the bill?"];
     // "Sure." and "Not yet." are answers too: an offer names what can be done.
@@ -1824,6 +1894,10 @@ describe("an answer with nothing looked up", () => {
     expect(refused("((2,000 + 2,000 = 4,000))", ledger, { ...general, person: ["How much did we make this month?"] }).join(" ")).toMatch(supplied);
     expect(refused("((15% of 4,000 = 600))", ledger, { ...general, person: ["What is 15 percent of our revenue?"] }).join(" ")).toMatch(supplied);
     expect(refused("((85 × 4 = 340))", ledger, { ...general, person: ["We charge 85 an hour. What is three and a half hours?"] }).join(" ")).toMatch(supplied);
+    // A hundred is given only where a percentage was asked for.
+    expect(refused("((100 + 100 = 200))", ledger, { ...general, person: ["How much did we make this month?"] }).join(" ")).toMatch(supplied);
+    expect(shown("((240 × 15 / 100 = 36))", ledger, { ...general, person: ["What is 15% of 240?"] })).toContain("= 36");
+    expect(shown("((240 × 15 / 100 = 36))", ledger, { ...general, person: ["Combien font 15 pour cent de 240 ?"] })).toContain("= 36");
     // A conversion typed as a sum supplies its factor.
     expect(refused("((5 × 3.785 = 18.925))", ledger, { ...general, person: ["Convert 5 gallons to litres"] }).join(" ")).toMatch(supplied);
     // A figure typed more than three messages back is not this question's.
@@ -1860,8 +1934,16 @@ describe("an answer with nothing looked up", () => {
     // What the table does not hold is said to be unknown, with what it knows.
     expect(refused("[[convert 5 gallons to dollars]]", ledger, heard).join(" ")).toMatch(/not a conversion Loonext can work out.*litres/s);
     expect(refused("[[convert 5 gallons to metres]]", ledger, heard).join(" ")).toMatch(/not a conversion Loonext can work out/);
-    // Words around it are held like words around the time.
-    expect(refused("Avery used [[convert 5 gallons to litres]].", ledger, heard).join(" ")).toMatch(/You looked nothing up/);
+    // It stands alone: words around it could say whose it is, and "It is 5 US gallons is about" reads as nothing.
+    const alone = /A conversion stands in a sentence of its own/;
+    expect(refused("Avery used [[convert 5 gallons to litres]].", ledger, heard).join(" ")).toMatch(alone);
+    expect(refused("It is [[convert 5 gallons to litres]].", ledger, heard).join(" ")).toMatch(alone);
+    expect(refused("The task is [[L1.1.title]], about [[convert 5 gallons to litres]].", withTasks(), heard).join(" ")).toMatch(alone);
+    expect(shown("[[convert 5 gallons to litres]]\nWant me to look up a task?", ledger, heard)).toContain("18.93 litres\nWant me");
+    // A comma parts thousands: a thousand gallons is not one gallon, which would need no typing.
+    const thousand = { ...heard, person: ["How many litres are 1,000 gallons?"] };
+    expect(shown("[[convert 1,000 gallons to litres]]", ledger, thousand)).toBe("1,000 US gallons is about 3,785 litres");
+    expect(refused("[[convert 1,000 gallons to litres]]", ledger, heard).join(" ")).toMatch(/converts an amount the person did not type/);
   });
 
   it("may not say how things stand", () => {
@@ -1940,7 +2022,7 @@ describe("what was looked at", () => {
 
   it("renders nothing of a row but what a reference names", () => {
     const ledger = withTasks();
-    expect(louRender("Just words.", ledger)).toEqual({ ok: true, text: "Just words.", parts: [{ kind: "lou", text: "Just words." }], used: [] });
+    expect(louRender("I can list them.", ledger)).toEqual({ ok: true, text: "I can list them.", parts: [{ kind: "lou", text: "I can list them." }], used: [] });
     expect(louRender("[[L1.1.title]]", ledger)).toMatchObject({ ok: true, text: "“Fix the tap”", used: ["L1"] });
   });
 
