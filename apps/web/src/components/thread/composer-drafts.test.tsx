@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { ApiError } from "@/lib/api/error";
 import type { Message } from "@/lib/api/types";
 import { loadDraft, openComposerDraftsFor } from "@/lib/messaging/composer-drafts";
 import { Composer } from "./composer";
@@ -128,7 +129,7 @@ describe("a note that didn't save", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save note" }));
     await waitFor(() => expect(saves()).toHaveLength(count));
   }
-  const refuse = () => act(async () => answer.reject(new Error("down")));
+  const refuse = (error = new Error("down")) => act(async () => answer.reject(error));
 
   beforeEach(async () => {
     apiFetch.mockImplementation((path: string) => {
@@ -162,5 +163,14 @@ describe("a note that didn't save", () => {
     act(() => notice.action.onClick());
     await waitFor(() => expect(saves()).toHaveLength(2));
     expect(saves()[1]).toEqual(saves()[0]);
+  });
+
+  it("offers its words instead when the server refuses it", async () => {
+    await save("Ask @Sam", 1);
+    fireEvent.change(noteBox(), { target: { value: "Gate code is on the door" } });
+    await refuse(new ApiError("validation_failed", "Sam can't see this conversation.", 422));
+    expect(toastError).toHaveBeenCalledWith("Sam can't see this conversation.", expect.objectContaining({
+      description: "Ask @Sam", action: expect.objectContaining({ label: "Copy text" }),
+    }));
   });
 });

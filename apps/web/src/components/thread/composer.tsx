@@ -987,20 +987,24 @@ export function Composer({
         workPhase: phase,
       });
     } catch (error) {
-      const message = error instanceof ApiError ? mentionAwareMessage(error, t) : t("thread.noteSaveFailed");
+      const refusal = error instanceof ApiError ? mentionAwareMessage(error, t) : null;
       if (restoreComposerDraft(conversationId, body, "note", mentions)) {
         noteStage.restore(files);
         setWorkPhase(phase);
-        toast.error(message);
+        toast.error(refusal ?? t("thread.noteSaveFailed"));
         return;
       }
       // Something else is being written there by now, so the notice keeps the note.
-      toast.error(message, {
+      // One the server refuses would be refused again, so its words can be taken along instead.
+      const canRetry = !(error instanceof ApiError) || error.retryable;
+      toast.error(refusal ?? t("thread.noteNotSaved"), {
         description: body,
-        classNames: { description: "line-clamp-3 whitespace-pre-line" },
+        classNames: { description: "line-clamp-3 whitespace-pre-line", closeButton: "tap-target absolute!" },
         duration: Infinity,
         closeButton: true,
-        action: { label: t("common.retry"), onClick: () => void saveNote(draft, key) },
+        action: canRetry
+          ? { label: t("common.retry"), onClick: () => void saveNote(draft, key) }
+          : { label: t("thread.copyText"), onClick: () => void navigator.clipboard.writeText(body) },
       });
       return;
     }
