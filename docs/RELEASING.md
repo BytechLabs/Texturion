@@ -60,8 +60,8 @@ phones, which is exactly as confusing as it sounds.
 
 **What that costs.** Migrations sit on `main` unapplied until you merge. A batch
 of work reaches production at once, so a bad release has a wider blast radius
-than a bad commit did — `wrangler rollback` is still seconds, `supabase db push`
-still is not.
+than a bad commit did — `wrangler rollback` is still seconds, a migration still
+is not.
 
 **One thing worth running afterwards (#586):**
 
@@ -433,6 +433,6 @@ A Worker rolls back in seconds — this is what makes shipping a batch safe:
 pnpm --filter @loonext/api exec wrangler rollback
 ```
 
-A **migration does not roll back**. That asymmetry is why `supabase db push` is
+A **migration does not roll back**. That asymmetry is why migrating is
 the one genuinely irreversible step in the pipeline, and why destructive
 migrations get their own guard (see docs/ENVIRONMENTS.md).

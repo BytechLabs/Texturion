@@ -112,7 +112,6 @@ import { cn, withOccurrenceKeys } from "@/lib/utils";
 import { useActiveCompany } from "@/lib/company/provider";
 
 import { CatchUpHint } from "./catch-up-hint";
-import { formatBytes } from "./gallery-grouping";
 import { segmentMeter, segmentTooltip } from "./segment-meter";
 import { MentionPicker } from "./mention-picker";
 import { ReferencePicker } from "@/components/tasks/reference-picker";
@@ -207,7 +206,6 @@ export function AttachmentChips({
             </span>
           );
         }
-        const size = formatBytes(attachment.file.size);
         return (
           <span
             key={attachment.id}
@@ -215,11 +213,6 @@ export function AttachmentChips({
           >
             <Paperclip className="size-3 shrink-0" strokeWidth={1.75} aria-hidden />
             <span className="max-w-40 truncate">{name}</span>
-            {size && (
-              <span className="shrink-0 tabular-nums text-muted-foreground">
-                {size}
-              </span>
-            )}
             <button
               type="button"
               onClick={() => onRemove(attachment.id)}
@@ -411,6 +404,7 @@ export function SegmentMeterLabel({
   contactName,
   businessName,
   identificationSuffix,
+  className,
 }: {
   text: string;
   hasMedia?: boolean;
@@ -425,6 +419,7 @@ export function SegmentMeterLabel({
    * drift from the body the server bills.
    */
   identificationSuffix?: string | null;
+  className?: string;
 }) {
   const t = useT();
   // #415: measure what SENDS, not what was typed. The preview one line below
@@ -455,25 +450,27 @@ export function SegmentMeterLabel({
   );
   if (!meter.visible) return null;
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <span
-          className={cn(
-            "cursor-default text-xs tabular-nums",
-            // amber-700 clears the G11 4.5:1 text bar on white (--warning
-            // amber-600 does not); stone-500 otherwise.
-            meter.warn
-              ? "text-amber-700 dark:text-warning"
-              : "text-muted-foreground",
-          )}
-        >
-          {meter.label}
-        </span>
-      </TooltipTrigger>
-      <TooltipContent className="max-w-64">
-        {segmentTooltip(meter.segments, t)}
-      </TooltipContent>
-    </Tooltip>
+    <div className={className}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span
+            className={cn(
+              "cursor-default text-xs tabular-nums",
+              // amber-700 clears the G11 4.5:1 text bar on white (--warning
+              // amber-600 does not); stone-500 otherwise.
+              meter.warn
+                ? "text-amber-700 dark:text-warning"
+                : "text-muted-foreground",
+            )}
+          >
+            {meter.label}
+          </span>
+        </TooltipTrigger>
+        <TooltipContent side="right" className="max-w-64">
+          {segmentTooltip(meter.segments, t)}
+        </TooltipContent>
+      </Tooltip>
+    </div>
   );
 }
 
@@ -1673,7 +1670,7 @@ export function Composer({
         )}
         <div
           className={cn(
-            "flex min-w-0 flex-1 items-end gap-1 rounded-[22px] border py-0.5 pl-2 pr-1.5 transition-[border-color,box-shadow]",
+            "flex min-w-0 flex-1 flex-wrap items-end gap-x-1 rounded-[22px] border py-0.5 pl-2 pr-1.5 transition-[border-color,box-shadow]",
             "focus-within:border-app-olive focus-within:ring-[3px] focus-within:ring-app-tint",
             isNote ? "border-app-note-line bg-app-note-field focus-within:ring-app-note-line" : "border-input bg-app-paper",
           )}
@@ -1713,19 +1710,11 @@ export function Composer({
             aria-label={isNote ? t("thread.noteAria") : t("thread.messageAria")}
             className={cn(
               // 16px on mobile (iOS zoom lock, §3.1); generous vertical padding.
-              "min-h-9 flex-1 resize-none border-0 bg-transparent px-2 py-2 text-[16px] leading-6 outline-none placeholder:text-muted-foreground focus-visible:ring-0 md:text-[15px]",
+              "min-h-9 min-w-0 flex-1 resize-none border-0 bg-transparent px-2 py-2 text-[16px] leading-6 outline-none placeholder:text-muted-foreground focus-visible:ring-0 md:text-[15px]",
             )}
           />
 
-          <div className="flex min-h-10 items-center gap-1">
-            {!isNote && (
-              <SegmentMeterLabel
-                text={text}
-                hasMedia={attachments.length > 0}
-                contactName={conversation.data?.contact?.name}
-                businessName={company.data?.name}
-              />
-            )}
+          <div className="flex min-h-10 items-center">
             {isNote ? (
               // #507: a wrap-up is spoken as often as it is typed.
               <WrapUpButton
@@ -1754,6 +1743,16 @@ export function Composer({
               </Tooltip>
             )}
           </div>
+          {!isNote && (
+            // Under the text, so a long one keeps the whole width of a phone.
+            <SegmentMeterLabel
+              text={text}
+              hasMedia={attachments.length > 0}
+              contactName={conversation.data?.contact?.name}
+              businessName={company.data?.name}
+              className="w-full px-2 pb-1.5"
+            />
+          )}
         </div>
         {/* #233: a SPLIT pill, not a second button. A note never goes to a
             customer, so there "later" is left out. */}

@@ -235,9 +235,6 @@ artifact is never deployed).
 | `NEXT_PUBLIC_API_URL` | yes (as GitHub secret) | Operator decision = API origin | the `backend` job's `env:` block in `ship.yml` (CI uses a fixed placeholder instead — the `build` job's `env:` block in `checks.yml`) |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` — **OPTIONAL** | yes (as CI secret) | Cloudflare Turnstile site key (section B) | the `backend` job's `env:` block in `ship.yml` — **must be set before enabling Supabase captcha** |
 | `NEXT_PUBLIC_APP_ORIGIN` — **OPTIONAL** | yes (as CI secret) | App origin for the D27 host split (section B) | the `backend` job's `env:` block in `ship.yml` — blank = no host split |
-| `SUPABASE_ACCESS_TOKEN` | yes | Supabase → Account → Access Tokens (`sbp_...`) | the `backend` job's “Push database migrations” step in `ship.yml` |
-| `SUPABASE_DB_PASSWORD` | yes | The project DB password (from project creation) | the `backend` job's “Push database migrations” step in `ship.yml` |
-| `SUPABASE_PROJECT_REF` | yes | The project ref (subdomain of the project URL) | the `backend` job's “Push database migrations” step in `ship.yml` |
 
 ---
 

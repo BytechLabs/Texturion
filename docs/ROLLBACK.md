@@ -71,7 +71,7 @@ comes before §2.
 
 ## 3. The migration question
 
-**This is the one that catches people.** `supabase db push` runs **before**
+**This is the one that catches people.** The database is migrated **before**
 `wrangler deploy`. So by the time a bad Worker is live, its migration already
 is too — and reverting the Worker does not revert the schema.
 

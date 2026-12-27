@@ -220,9 +220,6 @@ The origins must match the secrets exactly: CORS is `APP_ORIGIN` with **no wildc
 | `NEXT_PUBLIC_API_URL` | web build — the `backend` job's `env:` block in `ship.yml` (set to your API origin) |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` *(optional)* | web build — the `backend` job's `env:` block in `ship.yml` (only if Supabase captcha is enabled; see below) |
 | `NEXT_PUBLIC_APP_ORIGIN` *(optional)* | web build — the `backend` job's `env:` block in `ship.yml` (the D27 host split; production value `https://app.loonext.com`, blank = no split) |
-| `SUPABASE_ACCESS_TOKEN` | migrations — the `backend` job's “Push database migrations” step in `ship.yml` |
-| `SUPABASE_DB_PASSWORD` | migrations — the `backend` job's “Push database migrations” step in `ship.yml` |
-| `SUPABASE_PROJECT_REF` | migrations — the `backend` job's “Push database migrations” step in `ship.yml` |
 
 ### RESOLVED — `NEXT_PUBLIC_API_URL` is wired into both the gate and the deploy
 
@@ -277,7 +274,8 @@ Steps in the deploy itself (`.github/workflows/ship.yml` → the `backend` job):
    pinning, because `ship` is a job inside the same run as `gate` rather than a
    separate workflow reacting to one, so there is no other commit it could get.
 2. `pnpm install --frozen-lockfile`.
-3. `supabase link --project-ref <ref>` → `supabase db push` (**migrations first**).
+3. Nothing here touches the database: the `amazon` job before this one has already
+   applied the migrations (**migrations first**).
 4. The API Worker: `wrangler deploy --dry-run --outdir=dist` builds it,
    `scripts/ci/chunk-ids.mjs` stamps it with a chunk id and sets its source map
    aside, and
