@@ -1222,7 +1222,7 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
     "tout votre historique de messages restent exactement où ils sont, et les " +
     "textos que vos clients envoient arrivent toujours. Vous ne pouvez pas " +
     "envoyer ni prendre d'appels avant votre retour, et tout ce que vous aviez " +
-    "planifié attend plutôt que d'échouer. Rien n'expire pendant la pause, " +
+    "programmé attend plutôt que d'échouer. Rien n'expire pendant la pause, " +
     "alors il n'y a aucune échéance sur le numéro et rien à reconfigurer. " +
     "Revenez au même forfait quand le travail revient.",
   pauseOfferAction: "Mettre en pause pour {amount} par mois",
@@ -1238,7 +1238,7 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
     "ni prendre d'appels pendant que votre forfait est en pause.",
   pausedNothingLost:
     "Les textos que vos clients envoient arrivent toujours, alors rien n'est " +
-    "perdu, et tout ce que vous aviez planifié attend plutôt que d'échouer. " +
+    "perdu, et tout ce que vous aviez programmé attend plutôt que d'échouer. " +
     "Votre numéro et tout votre historique de messages sont exactement où " +
     "vous les avez laissés.",
   pausedPayingLead: "Vous payez",
@@ -1563,7 +1563,7 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   autoTextsMore: "Plus d'options",
   autoTextsGroupReply: "Si le client répond avant",
   autoTextsGroupReplyIntro: "Un texto rédigé avant sa réponse attend que vous l'envoyiez, pour ne jamais lui couper la parole.",
-  autoTextsHoldScheduled: "Retenir les textos que j'ai planifiés",
+  autoTextsHoldScheduled: "Retenir les textos que j'ai programmés",
   autoTextsHoldReminders: "Retenir les rappels de rendez-vous",
   autoTextsHoldRating: "Retenir la question « Comment ça s'est passé ? »",
   autoTextsHoldCalendar: "Retenir les rappels de rendez-vous jusqu'à la vérification du calendrier",
@@ -1574,7 +1574,7 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   autoTextsRatingExpiry: "Cesser de demander comment ça s'est passé après",
   autoTextsRatingCooldown: "Redemander au même client après",
   autoTextsGroupWait: "Combien de temps les textos attendent",
-  autoTextsScheduledExpiry: "Garder les textos planifiés retenus pendant",
+  autoTextsScheduledExpiry: "Garder les textos programmés retenus pendant",
   autoTextsReminderExpiry: "Après le rendez-vous, garder les rappels retenus pendant",
   autoTextsReplyCooldown: "Répondre de nouveau par texto au même client après",
   autoTextsFixedRules: "Un client qui envoie STOP n'en reçoit plus aucun. La nuit, nous n'envoyons pas de rappel et ne demandons pas comment ça s'est passé.",

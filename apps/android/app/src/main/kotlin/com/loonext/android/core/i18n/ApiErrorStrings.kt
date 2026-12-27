@@ -813,8 +813,8 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.bookingConfirmationNeedsDate" to "Fixez une date pour cette tâche ouverte avant de la confirmer.",
         "apiRefusals.bookingDuePrecision" to "Indiquez une heure ou une date pour cette tâche.",
         "apiRefusals.remindersWorkspaceNotFound" to "Cet espace de travail est introuvable.",
-        "apiRefusals.scheduledTextHorizon" to "Vous pouvez planifier un texto jusqu’à {days} jours à l’avance.",
-        "apiRefusals.scheduledTextTooLong" to "Un texto planifié peut contenir jusqu’à {max} caractères.",
+        "apiRefusals.scheduledTextHorizon" to "Vous pouvez programmer un texto jusqu’à {days} jours à l’avance.",
+        "apiRefusals.scheduledTextTooLong" to "Un texto programmé peut contenir jusqu’à {max} caractères.",
         "apiRefusals.scheduledTextQuietHours" to
             "Ce texto arrive vers {hour} h pendant les heures de silence du client. Confirmez pour le programmer quand même.",
         "apiRefusals.scheduledTextKeyUsed" to

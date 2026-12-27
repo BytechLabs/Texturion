@@ -820,7 +820,7 @@ enum DomainStrings {
             "domain.categoryTasks": "Changements aux tâches que je suis",
             "domain.categoryMissedCalls": "Appels manqués",
             "domain.categoryVoicemails": "Messages vocaux",
-            "domain.categoryScheduledTexts": "Textos planifiés retenus ou non envoyés",
+            "domain.categoryScheduledTexts": "Textos programmés retenus ou non envoyés",
             "domain.categorySendFailures": "Textos qui n’ont pas pu être livrés",
             // ── Automatic texts settings (#689) — Settings/AutomaticTextsSection.swift ─────
             "domain.autoTextsTitle": "Textos automatiques",
@@ -833,7 +833,7 @@ enum DomainStrings {
             "domain.autoTextsHoldTitle": "Si le client répond avant",
             "domain.autoTextsHoldIntro":
                 "Un texto rédigé avant sa réponse attend que vous l'envoyiez, pour ne jamais lui couper la parole.",
-            "domain.autoTextsHoldScheduled": "Retenir les textos que j'ai planifiés",
+            "domain.autoTextsHoldScheduled": "Retenir les textos que j'ai programmés",
             "domain.autoTextsHoldReminders": "Retenir les rappels de rendez-vous",
             "domain.autoTextsHoldRating": "Retenir la question « Comment ça s'est passé ? »",
             "domain.autoTextsHoldUnverified":
@@ -846,7 +846,7 @@ enum DomainStrings {
             "domain.autoTextsRatingExpiry": "Cesser de demander comment ça s'est passé après",
             "domain.autoTextsRatingCooldown": "Redemander au même client après",
             "domain.autoTextsWaitTitle": "Combien de temps les textos attendent",
-            "domain.autoTextsScheduledExpiry": "Garder les textos planifiés retenus pendant",
+            "domain.autoTextsScheduledExpiry": "Garder les textos programmés retenus pendant",
             "domain.autoTextsReminderExpiry": "Après le rendez-vous, garder les rappels retenus pendant",
             "domain.autoTextsReplyCooldown": "Répondre de nouveau par texto au même client après",
             "domain.autoTextsFixedRules":

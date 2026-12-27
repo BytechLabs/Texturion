@@ -1582,7 +1582,7 @@ private let settingsCoreFr: [String: String] = [
         "Vous serez facturé {price} par mois au lieu de votre forfait, à "
             + "compter de maintenant. Les textos et les appels s'arrêtent "
             + "immédiatement. Votre numéro, votre historique de messages et tout "
-            + "ce que vous aviez planifié restent exactement où ils sont, et les "
+            + "ce que vous aviez programmé restent exactement où ils sont, et les "
             + "textos que vos clients envoient continuent d'arriver. Rien de "
             + "tout cela n'a d'échéance. Reprenez quand vous voulez.",
     "settings.pauseOfferBody":
@@ -1591,7 +1591,7 @@ private let settingsCoreFr: [String: String] = [
             + "pause n'a aucun compte à rebours de {days} jours et rien ne "
             + "retourne à la compagnie de téléphone. Les textos et les appels "
             + "s'arrêtent ; les textos que vos clients envoient arrivent "
-            + "toujours et vous attendent, et tout ce que vous aviez planifié "
+            + "toujours et vous attendent, et tout ce que vous aviez programmé "
             + "est conservé plutôt qu'annulé.",
     "settings.pauseResume": "Reprendre",
     "settings.pauseResumeLabelNamed": "Reprendre le forfait {plan}",
@@ -1602,7 +1602,7 @@ private let settingsCoreFr: [String: String] = [
             + "reprise.",
     "settings.pausedLineArriving":
         "Les textos que vos clients envoient arrivent toujours, et tout ce "
-            + "que vous aviez planifié est conservé jusqu'à votre reprise. Rien "
+            + "que vous aviez programmé est conservé jusqu'à votre reprise. Rien "
             + "n'est perdu.",
     "settings.pausedLineNoDeadline":
         "Votre numéro et tout votre historique de messages restent "
