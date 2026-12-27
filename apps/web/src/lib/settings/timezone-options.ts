@@ -2,13 +2,18 @@ import { NANP_TIMEZONES } from "@loonext/shared";
 
 import { timezoneName } from "@/lib/format/time";
 
-/** "Pacific Time (Los Angeles)" for "America/Los_Angeles". */
-export function timezoneLabel(zone: string, locale: string): string {
+/** "Pacific Time" for "America/Los_Angeles", to start a line with. */
+export function timezoneTitle(zone: string, locale: string): string {
   // Some browsers add their own bracket: "Central Time (Canada)" for Winnipeg.
   const name = timezoneName(zone, locale).replace(/ \(.*\)$/, "");
+  // French writes these names in lower case.
+  return `${name.charAt(0).toLocaleUpperCase(locale)}${name.slice(1)}`;
+}
+
+/** "Pacific Time (Los Angeles)" for "America/Los_Angeles". */
+export function timezoneLabel(zone: string, locale: string): string {
   const city = zone.slice(zone.lastIndexOf("/") + 1).replaceAll("_", " ");
-  // French writes these names in lower case, and here each one starts a line.
-  return `${name.charAt(0).toLocaleUpperCase(locale)}${name.slice(1)} (${city})`;
+  return `${timezoneTitle(zone, locale)} (${city})`;
 }
 
 /**

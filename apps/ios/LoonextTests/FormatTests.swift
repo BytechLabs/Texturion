@@ -119,15 +119,15 @@ final class FormatTests: XCTestCase {
     }
 
     func testIsOverdue() throws {
-        let now = try date("2026-07-15T12:00:00Z")
+        let clock = TaskClock(now: try date("2026-07-15T12:00:00Z"), in: .gmt)
         // Past due + not done = overdue.
-        XCTAssertTrue(isOverdue(makeTask(done: false, dueAt: "2026-07-14T12:00:00Z"), now: now))
+        XCTAssertTrue(isOverdue(makeTask(done: false, dueAt: "2026-07-14T12:00:00Z"), clock: clock))
         // Done tasks are never overdue.
-        XCTAssertFalse(isOverdue(makeTask(done: true, dueAt: "2026-07-14T12:00:00Z"), now: now))
+        XCTAssertFalse(isOverdue(makeTask(done: true, dueAt: "2026-07-14T12:00:00Z"), clock: clock))
         // Future due is not overdue.
-        XCTAssertFalse(isOverdue(makeTask(done: false, dueAt: "2026-07-16T12:00:00Z"), now: now))
+        XCTAssertFalse(isOverdue(makeTask(done: false, dueAt: "2026-07-16T12:00:00Z"), clock: clock))
         // No due date / unparseable = never overdue.
-        XCTAssertFalse(isOverdue(makeTask(done: false, dueAt: nil), now: now))
-        XCTAssertFalse(isOverdue(makeTask(done: false, dueAt: "garbage"), now: now))
+        XCTAssertFalse(isOverdue(makeTask(done: false, dueAt: nil), clock: clock))
+        XCTAssertFalse(isOverdue(makeTask(done: false, dueAt: "garbage"), clock: clock))
     }
 }

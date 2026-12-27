@@ -56,6 +56,7 @@ vi.mock("@/lib/company/provider", () => ({
   // #239: the response-time panel resolves the company for its own query.
   useCompanyId: () => "co-1",
 }));
+vi.mock("@/lib/api/companies", () => ({ useCompany: () => ({ data: undefined }) }));
 vi.mock("@/lib/api/calendar", () => ({
   useCalendarAttention: () => ({ data: { attention: state.scheduleDecisions } }),
   useResolveCalendarAttention: () => ({ isPending: false, mutate: vi.fn() }),

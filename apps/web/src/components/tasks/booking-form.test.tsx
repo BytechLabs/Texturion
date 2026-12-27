@@ -13,7 +13,8 @@ import { BookingForm } from "./booking-form";
 import type { BookingStart } from "./booking-form";
 import type { PlannerBooking, PlannerTask, PlannerWeek } from "./planner-data";
 
-const { apiFetch } = vi.hoisted(() => ({ apiFetch: vi.fn() }));
+const { apiFetch, company } = vi.hoisted(() => ({ apiFetch: vi.fn(), company: { data: undefined as { timezone: string } | undefined } }));
+vi.mock("@/lib/api/companies", () => ({ useCompany: () => company }));
 vi.mock("@/lib/api/client", () => ({ apiFetch }));
 vi.mock("@/lib/company/provider", () => ({ useActiveCompany: () => ({ companyId: "co_1" }) }));
 
@@ -52,7 +53,10 @@ function pick(name: string) {
   fireEvent.click(screen.getByRole("menuitem", { name }));
 }
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  company.data = undefined;
+});
 
 describe("booking a task", () => {
   it("says right away that somebody is busy then", () => {
@@ -60,6 +64,12 @@ describe("booking a task", () => {
     expect(screen.getByRole("status").textContent).toBe("Overlaps Paint the hall");
     fireEvent.change(screen.getByLabelText("From"), { target: { value: "12:00" } });
     expect(screen.getByRole("status").textContent).toBe("");
+  });
+
+  it("says whose times they are where the reader's clock says something else", () => {
+    company.data = { timezone: "Asia/Tokyo" };
+    open({ taskId: "paint" });
+    expect(screen.getByText("Japan Standard Time")).toBeInstanceOf(Element);
   });
 
   it("is ready to book as soon as it opens", () => {

@@ -43,6 +43,7 @@ import com.loonext.android.core.model.PipelineReportResponse
 import com.loonext.android.core.model.ResponseTimeReport
 import com.loonext.android.core.model.SatisfactionReport
 import com.loonext.android.core.model.SpamReviewItem
+import com.loonext.android.core.time.workspaceNow
 import com.loonext.android.features.payments.MoneyOwed
 import com.loonext.android.features.payments.PaymentChanger
 import com.loonext.android.features.quotes.Quote
@@ -200,7 +201,7 @@ internal fun ForYouPage(
     onRetryDecisions: (() -> Unit)? = null,
     referral: @Composable () -> Unit = {},
 ) {
-    val now = ZonedDateTime.now()
+    val now = workspaceNow()
     // What can't be arranged comes first, whatever this member did with the rest.
     val notArranged = buildList<Panel> {
         scheduleDecisions?.let { add(Panel("schedule_decisions", isLine = true, it)) }

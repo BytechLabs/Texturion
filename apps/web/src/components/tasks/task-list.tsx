@@ -22,6 +22,8 @@ import { useTaskRowActions } from "./task-actions";
 import { TaskCalendarHold, TaskChecklistProgress, TaskConfirmation, TaskDoneCheckbox } from "./task-atoms";
 import { taskAssigneeIds } from "./task-assignees";
 import { TaskBulkBar } from "./task-bulk-bar";
+import { useTaskClock } from "./task-clock";
+import type { TaskClock } from "./task-clock";
 import { EmptyTasks } from "./task-empty";
 import { taskCallerName } from "./task-format";
 import { InlineAssignee, InlineWhen } from "./task-inline-edit";
@@ -61,6 +63,7 @@ export function TaskList({
   onPickingChange?: (picking: boolean) => void;
 }) {
   const t = useT();
+  const clock = useTaskClock();
   const filters = toTaskFilters(state);
   const open = useAllTasks({ ...filters, status: "open" });
   const showPeople = useHasTeammates();
@@ -77,7 +80,6 @@ export function TaskList({
   }
 
   const tasks = flattenPages(open.data);
-  const now = new Date();
   const row: RowContext = { showPeople, onToggleSelected };
   const busy = open.isPlaceholderData;
   /** Directions only make sense for one person's day. */
@@ -92,17 +94,17 @@ export function TaskList({
       {tasks.length === 0 && (
         <EmptyTasks onShowAll={isNarrowed(state) ? () => onChange({ done: state.done }) : undefined} />
       )}
-      {groupTasks(tasks, now).map((group) => (
+      {groupTasks(tasks, clock).map((group) => (
         <TaskSection
           key={group.group}
           group={group}
-          now={now}
+          clock={clock}
           selection={selection}
           route={onePerson && (group.group === "today" || group.group === "tomorrow")}
           row={row}
         />
       ))}
-      {state.done && <DoneTasks filters={filters} now={now} selection={selection} row={row} />}
+      {state.done && <DoneTasks filters={filters} clock={clock} selection={selection} row={row} />}
       <Button
         variant="ghost"
         size="sm"
@@ -118,13 +120,13 @@ export function TaskList({
 
 function TaskSection({
   group: { group, rows },
-  now,
+  clock,
   selection,
   route,
   row,
 }: {
   group: GroupedTasks;
-  now: Date;
+  clock: TaskClock;
   selection: Selection;
   route: boolean;
   row: RowContext;
@@ -154,7 +156,7 @@ function TaskSection({
           <TaskRow
             key={task.id}
             task={task}
-            now={now.getTime()}
+            clock={clock}
             underHeading={group === "overdue" || group === "today" || group === "tomorrow"}
             selected={selection && selection.has(task.id)}
             {...row}
@@ -172,12 +174,12 @@ function TaskSection({
 
 function DoneTasks({
   filters,
-  now,
+  clock,
   selection,
   row,
 }: {
   filters: TaskListFilters;
-  now: Date;
+  clock: TaskClock;
   selection: Selection;
   row: RowContext;
 }) {
@@ -202,7 +204,7 @@ function DoneTasks({
           <TaskRow
             key={task.id}
             task={task}
-            now={now.getTime()}
+            clock={clock}
             underHeading={false}
             selected={selection && selection.has(task.id)}
             {...row}
@@ -228,7 +230,7 @@ const TaskRow = memo(TaskRowView);
 
 function TaskRowView({
   task,
-  now,
+  clock,
   underHeading,
   selected,
   showPeople,
@@ -236,7 +238,7 @@ function TaskRowView({
 }: {
   task: Task;
   /** A number, so a row only redraws when the list does. */
-  now: number;
+  clock: TaskClock;
   underHeading: boolean;
   /** Null outside of selecting. */
   selected: boolean | null;
@@ -289,7 +291,7 @@ function TaskRowView({
         <div className="col-start-2 row-start-2 flex min-w-0 flex-wrap items-center gap-x-2.5 text-[13px] text-app-muted md:contents">
           {!task.done && (
             <div inert={selecting} className="z-10 -ml-1.5 md:col-start-3 md:row-span-2 md:row-start-1 md:ml-0">
-              <InlineWhen task={task} now={new Date(now)} underHeading={underHeading} />
+              <InlineWhen task={task} clock={clock} underHeading={underHeading} />
             </div>
           )}
           <div className="contents md:col-start-2 md:row-start-2 md:flex md:min-w-0 md:flex-wrap md:items-center md:gap-x-2.5 md:gap-y-1">

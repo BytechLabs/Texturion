@@ -6,7 +6,8 @@ import { toast } from "sonner";
 
 import { SCHEDULED_BODY_MAX, scheduledHoldText } from "@loonext/shared";
 
-import { dayInZone, formatClock, formatWhen } from "@/components/tasks/task-when";
+import { dayInZone } from "@/components/tasks/day-keys";
+import { formatClock, formatWhen } from "@/components/tasks/task-when";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -217,7 +218,7 @@ export function sendAtLabel(
   const at = new Date(row.send_at);
   if (Number.isNaN(at.getTime())) return t("thread.scheduledFallback");
   const on = (timeZone?: string) =>
-    formatWhen({ day: dayInZone(at, timeZone), at: row.send_at, booked: false }, now, t, { timeZone });
+    formatWhen({ day: dayInZone(at, timeZone), at: row.send_at, booked: false }, { now, timeZone }, t, { signed: false });
   // A zone this browser doesn't know says one plain time instead of guessing at a second.
   const theirZone = zonedWallClock(row.send_at, row.clock_timezone) ? row.clock_timezone : readerZone;
   const there = on(theirZone);

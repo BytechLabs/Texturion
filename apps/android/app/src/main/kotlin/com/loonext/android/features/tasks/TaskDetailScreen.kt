@@ -74,7 +74,9 @@ import com.loonext.android.core.model.canDeleteRecords
 import com.loonext.android.core.model.doneToggleAllowed
 import com.loonext.android.core.net.ApiErrorCode
 import com.loonext.android.core.net.ApiException
+import com.loonext.android.core.time.LocalWorkspaceZone
 import com.loonext.android.core.time.TimestampFormat
+import com.loonext.android.core.time.workspaceNow
 import com.loonext.android.features.calls.CallsRepository
 import com.loonext.android.features.calls.VoicemailPlayerRow
 import com.loonext.android.features.thread.LeadTone
@@ -101,7 +103,6 @@ import com.loonext.android.ui.common.taskActions
 import com.loonext.android.ui.common.userMessage
 import com.loonext.android.ui.common.valueOrNull
 import java.time.LocalDate
-import java.time.ZoneId
 import java.time.ZonedDateTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -128,9 +129,11 @@ internal fun TaskDetailScreen(
     BackHandler(onBack = onBack)
 
     val locale = LocalAppLocale.current
-    val editor = remember(taskId) { TaskEditor(graph, mutations, companyId, taskId, locale) }
+    val zone = LocalWorkspaceZone.current
+    val editor = remember(taskId) { TaskEditor(graph, mutations, companyId, taskId, locale, zone) }
     SideEffect {
         editor.locale = locale
+        editor.zone = zone
         editor.onDeleted = onBack
     }
     DisposableEffect(editor) { onDispose(editor::close) }
@@ -473,7 +476,6 @@ private fun TaskDetailContent(
                     ),
                     references = references,
                     onPlan = { planner = it },
-                    workspaceZone = workspaceZone(me.company?.timezone),
                     onOpenContact = onOpenContact,
                     onOpenConversation = onOpenConversation,
                     onAddChecklist = { startsChecklist = true }.takeUnless { noAccess || hasChecklist },
@@ -743,14 +745,13 @@ private fun TaskDetailFields(
     editor: TaskEditor,
     choices: TaskChoices,
     references: ReferenceSource,
-    workspaceZone: ZoneId,
     onPlan: (PlannerStart) -> Unit,
     onOpenContact: ((contactId: String) -> Unit)?,
     onOpenConversation: ((conversationId: String, messageId: String?) -> Unit)?,
     onAddChecklist: (() -> Unit)?,
 ) {
     val locale = LocalAppLocale.current
-    val now = ZonedDateTime.now()
+    val now = workspaceNow()
     val due = taskDue(task, now.zone)
     val bookedAt = parseInstant(task.scheduled_at)
     val isVisitOver = bookedAt != null && !task.done && bookedAt.atZone(now.zone).toLocalDate() < now.toLocalDate()
@@ -815,7 +816,7 @@ private fun TaskDetailFields(
                             if (isVisitOver) "thread.leadWasBooked" else "contactsTasks.bookedWhen",
                             "when" to formatWhen(TaskWhen(at.toLocalDate(), at, booked = true), now, locale),
                         ),
-                        onClick = { onPlan(PlannerStart(day = bookedAt.atZone(workspaceZone).toLocalDate(), bookTask = null)) },
+                        onClick = { onPlan(PlannerStart(day = at.toLocalDate(), bookTask = null)) },
                         color = if (isVisitOver) LeadTone.LATE.colors().ink else MaterialTheme.colorScheme.onSurface,
                     )
                 }

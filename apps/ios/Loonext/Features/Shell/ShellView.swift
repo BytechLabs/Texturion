@@ -498,6 +498,7 @@ struct ShellView: View {
             guard microphoneAskDue else { return }
             _ = await CallsManager.get(graph: graph).requestMicPermission()
         }
+        .environment(\.workspaceZone, workspaceZone)
     }
 
     /// A call answered from the lock screen can't stop to ask for the
@@ -510,6 +511,10 @@ struct ShellView: View {
             && activeSheet == nil && path.isEmpty
             && canBeRung(role: role, me: hydratedMe, companyId: companyId)
             && CallsManager.get(graph: graph).canAskForMicrophone
+    }
+
+    private var workspaceZone: TimeZone {
+        workspaceCalendar(timeZoneId: hydratedMe.company?.timezone).timeZone
     }
 
     /// #286: finished, or skipped — the same call either way, because a skip
@@ -1172,7 +1177,7 @@ struct ShellView: View {
         // resurrect a just-cleared dot (#201).
         if let badges { notifReadState.offerServerCount(badges.count) }
         counts.apply(
-            forYou: forYou.map { $0.needsYou(now: Date()).count },
+            forYou: forYou.map { $0.needsYou(TaskClock(in: workspaceZone)).count },
             unread: badges?.unread_conversations,
             openTasks: openTasks
         )

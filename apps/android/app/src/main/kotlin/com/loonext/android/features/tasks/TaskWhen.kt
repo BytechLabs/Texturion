@@ -5,6 +5,7 @@ import com.loonext.android.core.model.Task
 import com.loonext.android.core.time.TimestampFormat
 import java.time.Duration
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.ZonedDateTime
 
 /** The task list's headings, in order. The web twin of this file is `task-when.ts`. */
@@ -84,10 +85,23 @@ internal fun groupTasks(tasks: List<Task>, now: ZonedDateTime): List<GroupedTask
         .toSortedMap()
         .map { (group, rows) -> GroupedTasks(group, rows.sortedWith(SOONEST_FIRST)) }
 
+/** "9 AM", or "9 AM EST" when [phone]'s own clock says something else. */
+internal fun taskClock(at: ZonedDateTime, locale: String?, phone: ZoneId = ZoneId.systemDefault()): String {
+    val clock = TimestampFormat.shortClock(at, locale)
+    val sameClock = at.withZoneSameInstant(phone).offset == at.offset
+    return if (sameClock) clock else "$clock ${TimestampFormat.zoneSign(at, locale)}"
+}
+
 /** "9 AM", "tomorrow", "Fri 9 AM" or "Jan 8, 9 AM". [underHeading] leaves out a day the heading already says. */
-internal fun formatWhen(time: TaskWhen, now: ZonedDateTime, locale: String?, underHeading: Boolean = false): String {
+internal fun formatWhen(
+    time: TaskWhen,
+    now: ZonedDateTime,
+    locale: String?,
+    underHeading: Boolean = false,
+    phone: ZoneId = ZoneId.systemDefault(),
+): String {
     val today = now.toLocalDate()
-    val clock = time.at?.let { TimestampFormat.shortClock(it, locale) }
+    val clock = time.at?.let { taskClock(it, locale, phone) }
     val named = when (time.day) {
         today -> "contactsTasks.onToday"
         today.plusDays(1) -> "contactsTasks.onTomorrow"

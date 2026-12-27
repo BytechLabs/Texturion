@@ -8,10 +8,10 @@ func taskLink(origin: URL, taskId: String) -> String {
 }
 
 /// What a menu choice makes of a due date, as the API takes it.
-func dueFields(_ choice: DueChoice, for task: TaskItem, now: Date = Date()) -> [String: JSONValue] {
-    let day = quickDueDays(from: taskDateKey(now)).first { $0.choice == choice }?.day
-    let time = TaskDue(dueOn: task.due_on, dueAt: task.due_at)?.at
-    return taskDueFields(day.map { TaskDue.on($0, keeping: time, now: now) })
+func dueFields(_ choice: DueChoice, for task: TaskItem, clock: TaskClock) -> [String: JSONValue] {
+    let day = quickDueDays(from: clock.today).first { $0.choice == choice }?.day
+    let time = TaskDue(dueOn: task.due_on, dueAt: task.due_at, clock: clock)?.at
+    return taskDueFields(day.map { TaskDue.on($0, keeping: time, clock: clock) })
 }
 
 /// #712: a task row's action menu. The task list provides it in the environment; a row
@@ -96,7 +96,7 @@ final class TaskMenuController {
 
     /// The task's action list. A list row does not carry the viewer's level, so access to
     /// the source conversation is assumed; the server refuses what is not theirs.
-    func actions(for task: TaskItem) -> [RecordAction] {
+    func actions(for task: TaskItem, clock: TaskClock) -> [RecordAction] {
         taskActions(
             TaskActionsInput(
                 done: task.done,
@@ -104,7 +104,7 @@ final class TaskMenuController {
                 canDelete: canDelete,
                 canOpen: true,
                 canCopyLink: true,
-                movesDue: !hasVisitAhead(task, now: Date()),
+                movesDue: !hasVisitAhead(task, clock: clock),
                 hasDue: task.due_on != nil || task.due_at != nil,
                 canAssign: onAssign != nil,
                 allowedActions: task.allowed_actions
@@ -112,7 +112,7 @@ final class TaskMenuController {
         )
     }
 
-    func perform(_ task: TaskItem, actionId: String, subId: String?) {
+    func perform(_ task: TaskItem, actionId: String, subId: String?, clock: TaskClock) {
         switch actionId {
         case TaskActionId.open:
             onOpen(task.id)
@@ -126,7 +126,7 @@ final class TaskMenuController {
         case TaskActionId.due:
             guard let choice = subId.flatMap(DueChoice.init(rawValue:)) else { return }
             Haptics.tap()
-            let fields = dueFields(choice, for: task)
+            let fields = dueFields(choice, for: task, clock: clock)
             let scope = taskNeedsScope(task.repeatRule) ? "this" : nil
             Task {
                 do {
@@ -191,6 +191,7 @@ private struct TaskMenuDeleteDialog: ViewModifier {
 /// controller exists.
 struct TaskMenuInstaller: ViewModifier {
     let controller: TaskMenuController?
+    @Environment(\.workspaceZone) private var workspaceZone
 
     func body(content: Content) -> some View {
         if let controller {
@@ -198,9 +199,11 @@ struct TaskMenuInstaller: ViewModifier {
                 .environment(
                     \.taskMenuHost,
                     TaskMenuHost(
-                        actions: { controller.actions(for: $0) },
+                        actions: { controller.actions(for: $0, clock: TaskClock(in: workspaceZone)) },
                         perform: { task, actionId, subId in
-                            controller.perform(task, actionId: actionId, subId: subId)
+                            controller.perform(
+                                task, actionId: actionId, subId: subId, clock: TaskClock(in: workspaceZone)
+                            )
                         }
                     )
                 )

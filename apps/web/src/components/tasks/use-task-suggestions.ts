@@ -9,6 +9,7 @@ import { useCompanyId } from "@/lib/company/provider";
 
 import { addressLine } from "./task-address";
 import type { AddressParts } from "./task-address";
+import { useTaskClock } from "./task-clock";
 import { dueFromInstant, sameDue } from "./task-due";
 import type { TaskDue } from "./task-due";
 
@@ -20,9 +21,9 @@ export interface TaskSuggestion {
   address: { line: string; parts: AddressParts; from: AddressProvenance | null } | null;
 }
 
-function readSuggestion(found: TaskEnrichment, wants: { due: boolean; address: boolean }): TaskSuggestion {
+function readSuggestion(found: TaskEnrichment, wants: { due: boolean; address: boolean }, timeZone?: string): TaskSuggestion {
   return {
-    due: wants.due && found.due_at ? dueFromInstant(found.due_at) : null,
+    due: wants.due && found.due_at ? dueFromInstant(found.due_at, timeZone) : null,
     address: wants.address && found.address
       ? { line: addressLine(found.address), parts: found.address, from: found.address_provenance }
       : null,
@@ -40,6 +41,8 @@ export function useTaskSuggestions(
   const asked = useRef(false);
   const apply = useRef(onSuggest);
   apply.current = onSuggest;
+  const zone = useRef<string>(undefined);
+  zone.current = useTaskClock().timeZone;
   const { conversationId, message, voicemailCallId } = source;
   const text = message?.body.trim();
 
@@ -59,7 +62,7 @@ export function useTaskSuggestions(
     const wait = new Promise((resolve) => { setTimeout(resolve, APPLY_DELAY_MS); });
     void Promise.all([pending, wait]).then(([found]) => {
       if (closed || found.enrichment_disabled) return;
-      suggested.current = readSuggestion(found, wants);
+      suggested.current = readSuggestion(found, wants, zone.current);
       apply.current(suggested.current);
     });
     return () => {

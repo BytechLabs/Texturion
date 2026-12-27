@@ -99,6 +99,7 @@ struct TaskQueueRow<Row: QueuedTask>: View {
     let onOpen: @MainActor () -> Void
 
     @Environment(\.appLocale) private var appLocale
+    @Environment(\.workspaceZone) private var workspaceZone
 
     var body: some View {
         TickRow(title: task.title, tick: tick, onOpen: onOpen) { details }
@@ -111,7 +112,7 @@ struct TaskQueueRow<Row: QueuedTask>: View {
     @ViewBuilder
     private var details: some View {
         let place = queuedTaskPlace(task)
-        if let timing = queuedTaskTiming(task, now: Date(), locale: appLocale) {
+        if let timing = queuedTaskTiming(task, clock: TaskClock(in: workspaceZone), locale: appLocale) {
             RowDetail(
                 text: timing.text,
                 symbol: timing.booked ? "calendar" : nil,

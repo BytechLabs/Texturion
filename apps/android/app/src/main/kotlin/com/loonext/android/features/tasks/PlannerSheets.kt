@@ -249,6 +249,7 @@ internal fun BookingSheet(
                 }
                 BookingTime(t("contactsTasks.planTo"), ends, Modifier.weight(1f)) { typedTimes = begins to it }
             }
+            ZoneLine()
             Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { clash?.let { WarningRow(it) } }
         }
         if (task?.repeats == true) {

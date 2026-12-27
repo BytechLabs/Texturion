@@ -5,7 +5,9 @@ import { billingCurrencyOf, conversationLead, formatMoney, LINES_IN_SIGHT, lines
 import type { Lead } from "@loonext/shared";
 
 import { assigneeNames, isAssignedTo, taskAssigneeIds } from "@/components/tasks/task-assignees";
-import { formatClock, formatWhen, groupTasks, taskGroup, taskWhen, upperFirst } from "@/components/tasks/task-when";
+import { useTaskClock } from "@/components/tasks/task-clock";
+import type { TaskClock } from "@/components/tasks/task-clock";
+import { formatTaskClock, formatWhen, groupTasks, taskGroup, taskWhen } from "@/components/tasks/task-when";
 import { useMemberNames } from "@/components/inbox/member-avatar";
 import type { LeadTone } from "@/components/thread/lead-tone";
 import { useOnMyWay } from "@/components/thread/on-my-way";
@@ -125,11 +127,12 @@ export function useWork({
   const [seenNote, setSeenNote] = useState<string | null>(null);
 
   // It changes by itself: a visit gets under way while the screen is open.
-  const now = new Date(useNow());
+  const clock = useTaskClock(new Date(useNow()));
+  const { now } = clock;
   // Whoever told them so in a text, which everybody here can see.
   const coming = onTheWay(newest, now.toISOString());
   const tasks = checklist.data?.data ?? [];
-  const open = groupTasks(tasks.filter((task) => !task.done), now)
+  const open = groupTasks(tasks.filter((task) => !task.done), clock)
     .flatMap(({ rows }) => rows.map(({ task }) => task as ChecklistTask));
   // A note that became a task is that task here, so it isn't said twice.
   const taskNotes = new Set(tasks.map((task) => task.message_id));
@@ -156,8 +159,8 @@ export function useWork({
       undelivered: Boolean(quote.failed_text),
     })),
     tasks: open.map((task) => {
-      const when = taskWhen(task, now);
-      const group = taskGroup(task, when, now);
+      const when = taskWhen(task, clock);
+      const group = taskGroup(task, when, clock);
       return { id: task.id, today: group === "today", today_at: group === "today" ? when?.at ?? null : null, overdue: group === "overdue" };
     }),
     note: newestNote && newestNote.id !== seenNote
@@ -229,12 +232,12 @@ export function useWork({
       };
     }
     const task = open.find((row) => row.id === about);
-    const when = task && taskWhen(task, now);
+    const when = task && taskWhen(task, clock);
     if (task && quiet) {
-      return { id: about, quiet, visit: when?.booked, tone: "plain", title: task.title, detail: taskLine(task, who(task), now, t) };
+      return { id: about, quiet, visit: when?.booked, tone: "plain", title: task.title, detail: taskLine(task, who(task), clock, t) };
     }
     if (task && when) {
-      const said = formatWhen(when, now, t);
+      const said = formatWhen(when, clock, t);
       if (kind === "overdue") {
         return {
           id: about,
@@ -259,7 +262,7 @@ export function useWork({
         title: coming?.driving
           ? t(coming.by === userId ? "thread.leadYouOnTheWay" : "thread.leadOnTheWay", {
               name: names.get(coming.by) ?? t("tasks.aTeammate"),
-              time: formatClock(new Date(coming.there_at), t),
+              time: formatTaskClock(new Date(coming.there_at), clock, t),
             })
           : (crew ? `${day}, ${crew}` : day),
         detail: task.title,
@@ -281,7 +284,7 @@ export function useWork({
   return {
     lead: lead && say(lead),
     tasks: [...open, ...tasks.filter((task) => task.done)],
-    sold: new Set(open.filter((task) => !taskWhen(task, now) && held.lines.some((line) => line.toBook === task.id)).map((task) => task.id)),
+    sold: new Set(open.filter((task) => !taskWhen(task, clock) && held.lines.some((line) => line.toBook === task.id)).map((task) => task.id)),
     tasksFailed: checklist.isLoadingError,
     retryTasks: () => void checklist.refetch(),
     // Pinned ones first, as they are above the texts on a phone; finished ones last.
@@ -303,11 +306,11 @@ export function crewLine(task: ChecklistTask, names: ReadonlyMap<string, string>
 }
 
 /** "Booked Thu 9 AM, Sam", "Was due yesterday", or only who has it. */
-export function taskLine(task: ChecklistTask, crew: string, now: Date, t: Translate): string {
-  const when = taskWhen(task, now);
-  const isOver = !task.done && taskGroup(task, when, now) === "overdue";
+export function taskLine(task: ChecklistTask, crew: string, clock: TaskClock, t: Translate): string {
+  const when = taskWhen(task, clock);
+  const isOver = !task.done && taskGroup(task, when, clock) === "overdue";
   const [booked, due] = isOver ? ["thread.leadWasBooked", "thread.leadWasDue"] as const : ["tasks.bookedWhen", "tasks.dueWhen"] as const;
-  const day = when && t(when.booked ? booked : due, { when: formatWhen(when, now, t) });
+  const day = when && t(when.booked ? booked : due, { when: formatWhen(when, clock, t) });
   return upperFirst([day, crew].filter(Boolean).join(", "));
 }
 

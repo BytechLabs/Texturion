@@ -27,9 +27,10 @@ import { formatPhone } from "@/lib/format/phone";
 import { cn } from "@/lib/utils";
 
 import { AssigneeField } from "./assignee-field";
-import { dayKey } from "./day-keys";
+import { dayInZone } from "./day-keys";
 import { DueField } from "./due-field";
 import { AddButton, FieldButton, FieldLink, FieldRow, FieldText, PromptButton } from "./field-row";
+import { useTaskClock } from "./task-clock";
 import { dueText, dueWhen } from "./task-due";
 import type { TaskDue } from "./task-due";
 import { draftSummary, firstRepeatDay, isFlaggedPriority, PRIORITY_CHOICES, priorityLabelKey } from "./task-planning";
@@ -105,7 +106,7 @@ export function TaskFields({
 }: TaskFieldsProps) {
   const t = useT();
   const hasTeammates = useHasTeammates();
-  const now = new Date();
+  const clock = useTaskClock();
   const flagged = isFlaggedPriority(priority);
   /** The empty detail being filled in, which has its row until another one is. */
   const [adding, setAdding] = useState<Detail | null>(null);
@@ -113,7 +114,7 @@ export function TaskFields({
   const offersDue = due === null && !repeatSaved;
   const isShown = (detail: Detail, filled: boolean) => filled || adding === detail;
 
-  const today = dayKey(now);
+  const today = dayInZone(clock.now, clock.timeZone);
   const bookedOrToday = bookedDay && bookedDay > today ? bookedDay : today;
   const countsFrom = due ? dueText(due) : bookedOrToday;
   const repeatField = {
@@ -146,7 +147,7 @@ export function TaskFields({
         <FieldRow icon={CalendarDays} action={dueMarks} late={overdue}>
           <DueField value={due} onCommit={onDue} defaultOpen={adding === "due"}>
             <FieldButton empty={!due}>
-              {due ? t(overdue ? "thread.leadWasDue" : "tasks.dueWhen", { when: formatWhen(dueWhen(due), now, t) }) : t("tasks.addDueDate")}
+              {due ? t(overdue ? "thread.leadWasDue" : "tasks.dueWhen", { when: formatWhen(dueWhen(due, clock), clock, t) }) : t("tasks.addDueDate")}
             </FieldButton>
           </DueField>
         </FieldRow>

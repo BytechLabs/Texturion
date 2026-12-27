@@ -4,6 +4,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
@@ -29,11 +30,16 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.core.content.IntentCompat
 import com.loonext.android.core.auth.SessionPreferencesRule
+import com.loonext.android.core.time.LocalWorkspaceZone
+import com.loonext.android.core.time.TimestampFormat
+import com.loonext.android.ui.common.keepPicture
+import com.loonext.android.ui.common.onAPhoneIn
 import com.loonext.android.ui.common.pictureOfAllWindows
 import com.loonext.android.ui.common.previewMe
 import com.loonext.android.ui.theme.LoonextTheme
 import java.io.File
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.ZonedDateTime
 import mockwebserver3.MockResponse
 import org.junit.Assert.assertEquals
@@ -62,23 +68,25 @@ class TaskDetailTest {
 
     private val opened = mutableListOf<String>()
 
-    private fun show(vararg fields: String, waitFor: String = "Fix the sink") {
+    private fun show(vararg fields: String, waitFor: String = "Fix the sink", zone: ZoneId = ZoneId.systemDefault()) {
         server.task = TaskTestServer.task("Fix the sink", *fields)
         compose.setContent {
             LoonextTheme {
-                Column {
-                    TaskDetailScreen(
-                        graph = server.graph,
-                        mutations = TaskMutations(server.graph.api),
-                        companyId = "co_1",
-                        me = previewMe(),
-                        taskId = "t1",
-                        onBack = { opened += "back" },
-                        onOpenConversation = { id, message -> opened += "conversation $id $message" },
-                        onOpenContact = { opened += "customer $it" },
-                        modifier = Modifier.weight(1f),
-                    )
-                    TaskNoticeHost(server.graph, onOpenTask = {})
+                CompositionLocalProvider(LocalWorkspaceZone provides zone) {
+                    Column {
+                        TaskDetailScreen(
+                            graph = server.graph,
+                            mutations = TaskMutations(server.graph.api),
+                            companyId = "co_1",
+                            me = previewMe(),
+                            taskId = "t1",
+                            onBack = { opened += "back" },
+                            onOpenConversation = { id, message -> opened += "conversation $id $message" },
+                            onOpenContact = { opened += "customer $it" },
+                            modifier = Modifier.weight(1f),
+                        )
+                        TaskNoticeHost(server.graph, onOpenTask = {})
+                    }
                 }
             }
         }
@@ -155,6 +163,21 @@ class TaskDetailTest {
         compose.onNodeWithText("Booked tomorrow 9", substring = true).assertExists()
         assertTrue(!shows("Add a due date"))
         assertTrue(!shows("Book a time"))
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `a visit and a due time are on the business's clock, whatever the phone's says`() = onAPhoneIn("America/Vancouver") {
+        val toronto = ZoneId.of("America/Toronto")
+        val nine = ZonedDateTime.now(toronto).plusDays(1).withHour(9).withMinute(0).withSecond(0).withNano(0)
+        show(""""scheduled_at":"${nine.toInstant()}","due_at":"${nine.withHour(23).toInstant()}"""", zone = toronto)
+        val sign = TimestampFormat.zoneSign(nine, "en")
+        compose.onNodeWithText("Booked tomorrow 9 AM $sign").assertExists()
+        compose.onNodeWithText("Due tomorrow 11 PM $sign").assertExists()
+        compose.keepPicture("task-elsewhere")
+        press("Due tomorrow 11 PM $sign")
+        compose.onNodeWithText("Eastern Time").assertExists()
+        compose.keepPicture("due-elsewhere")
     }
 
     @Test
