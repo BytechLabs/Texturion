@@ -248,7 +248,7 @@ function literalPattern(text: string): string {
  */
 function isCustomerOf(table: string, column: string): boolean {
   const leads = own(LOU_FOLLOWS, table);
-  return column === "contact_id" && table !== "conversations" && own(leads, "contact_id") === "contacts.id" && own(leads, "conversation_id") === "conversations.id";
+  return column === "contact_id" && own(leads, "contact_id") === "contacts.id" && own(leads, "conversation_id") === "conversations.id";
 }
 
 /**

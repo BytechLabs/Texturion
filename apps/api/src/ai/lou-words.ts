@@ -1373,10 +1373,11 @@ function ownIn(question: string, people: ReadonlySet<string>): string[] {
       if (token !== "US" && (OURS.has(token.toLowerCase()) || OURS.has(word))) out.add(token.toLowerCase());
       else if ((word === "i" || word === "je") && short === undefined && !ANYBODY_AFTER.has(before)) out.add(word);
       // A name with a capital, away from the start: "Dana" may be somebody this person cannot read, or nobody at all.
-      else if (at > 0 && /^\p{Lu}\p{Ll}/u.test(token) && !KNOWN_CAPITALS.has(word) && !ASKS_BEFORE.has(word)) out.add(token);
+      else if (at > 0 && /^\p{Lu}\p{Ll}/u.test(token) && !KNOWN_CAPITALS.has(word)) out.add(token);
     }
   }
-  for (const day of [...(question.match(WHEN) ?? []), ...(question.match(WHEN_CAPITAL) ?? []), ...(CLOCK.exec(question) ?? [])]) out.add(day.toLowerCase());
+  // A month with a capital is caught as a name already.
+  for (const day of [...(question.match(WHEN) ?? []), ...(CLOCK.exec(question) ?? [])]) out.add(day.toLowerCase());
   return [...out];
 }
 

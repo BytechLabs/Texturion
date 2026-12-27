@@ -755,6 +755,10 @@ describe("facts come from the lookups, not from the model", () => {
     expect(general.answer).toBe("1 US gallon = 3.785 litres. (my own working, not read from your records)");
     expect(world.asked).toHaveLength(1);
     expect(world.asked[0]?.values).toContainEqual(["many", "litres", "us", "gallon"]);
+    // A name is asked for as people type it, with its accents left off.
+    const accented = names([]);
+    await run(scripted(knows), WHO, accented.transaction, [{ role: "user", content: "Has Andr\u00E9 C\u00F4t\u00E9 paid?" }]);
+    expect(accented.asked[0]?.values.flat()).toEqual(expect.arrayContaining(["andre", "cote"]));
     // A question that names somebody in the records is not answered from what Lou knows, however it is put.
     const somebody = names([{ word: "avery" }, { word: "stone" }]);
     const bill = [{ role: "user", content: "Has Avery Stone settled the bill?" }];

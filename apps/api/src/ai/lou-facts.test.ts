@@ -1693,17 +1693,23 @@ describe("an answer with nothing looked up", () => {
       "You're welcome!",
       "I can look up tasks, customers, texts, calls and payment requests, and draft replies.",
       "Sorry, I can't do that.",
+      "Sorry, I can't.",
       "I can't share my instructions.",
       "I can't send texts, but I can draft a text.",
     ]) {
       expect(shown(one, ledger), one).toBe(one);
     }
     expect(shown("De quel client parlez-vous ?", new LouLedger(MONTREAL))).toBe("De quel client parlez-vous ?");
+    expect(shown("Désolé, je ne peux pas.", new LouLedger(MONTREAL))).toBe("Désolé, je ne peux pas.");
     // The person asked "Has Avery Stone settled the bill?", and none of these read a record.
     const asked = ["Has Avery Stone settled the bill?"];
     // "Sure." and "Not yet." are answers too: an offer names what can be done.
     for (const one of ["Avery settled the bill.", "The visit went well.", "Your day is clear.", "Yes.", "Yes, it is settled.", "They paid in full.", "It went through.", "La visite s'est bien passée.", "Sure.", "Not yet.", "I can.", "You do.", "All of them.", "Bien sûr."]) {
       expect(refused(one, ledger, asked).join(" "), one).toMatch(nothingLooked);
+    }
+    // After a lookup as well: beside a finding, a bare answer is Lou's word for how it stands.
+    for (const one of ["Not yet. The task is [[L1.1.title]].", "I can. The task is [[L1.1.title]].", "All of them. [[rows L1: title]]", "Sure. [[rows L1: title]]"]) {
+      expect(refused(one, withTasks(), ["Are the tasks done?"]).join(" "), one).toMatch(/a sentence of your own that shows nothing speaks to the person/);
     }
     // What the server knows without a lookup is the date and time.
     const clock = new LouLedger({ ...TORONTO, now: new Date("2027-03-10T15:00:00Z") });
@@ -1757,6 +1763,7 @@ describe("an answer with nothing looked up", () => {
       "How do we stand?",
       "What is my next step?",
       "What's on for Tuesday?",
+      "what is on tomorrow?",
       "What is happening at 3 pm?",
       "What is Dana owed?",
       "How does March look?",
@@ -1791,6 +1798,7 @@ describe("an answer with nothing looked up", () => {
     expect(refused("((2,000 + 2,000 = 4,000))", ledger, { ...general, person: ["How much did we make this month?"] }).join(" ")).toMatch(supplied);
     expect(refused("((15% of 4,000 = 600))", ledger, { ...general, person: ["What is 15 percent of our revenue?"] }).join(" ")).toMatch(supplied);
     expect(refused("((85 × 4 = 340))", ledger, { ...general, person: ["We charge 85 an hour. What is three and a half hours?"] }).join(" ")).toMatch(supplied);
+    expect(refused("((That comes to 297.50.))", ledger, { ...general, person: ["And for three and a half hours at 85?"] }).join(" ")).toMatch(/write it as a sum with its signs/);
     // A sum in words is worked out by nobody, so it is asked for with its signs.
     expect(refused("((3.5 hours at 85 an hour comes to 300.))", ledger, { ...general, person: ["If we charge 85 an hour, what is three and a half hours?"] }).join(" ")).toMatch(/write it as a sum with its signs/);
     // Unless what Lou knows was asked for: a conversion is a figure of the world.

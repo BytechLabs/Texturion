@@ -414,6 +414,7 @@ describe("the language of Lou's own words", () => {
       "I can't make the call, but I can draft a text.",
       "You can get the list from me.",
       "I can draft a reply and you can send it.",
+      "I can make a list you can text to the crew.",
       "Je peux faire une liste.",
       "Je peux faire un résumé des tâches.",
     ];

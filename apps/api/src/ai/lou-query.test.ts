@@ -405,6 +405,9 @@ describe("a column of the record a row leads to", () => {
     expect(louQuerySql({ table: "task_comments", count: true, where: [{ column: "task_id.contact_id.name", op: "=", value: "Avery Stone" }] }).query.text).toBe(
       `select count(*)::int as count from "task_comments" where "task_id" in (select "id" from "tasks" where ${theirs("", "via")} in (select "id" from "contacts" where "name" = $1))`,
     );
+    expect(louQuerySql({ table: "tasks", count_by: "contact_id" }).query.text).toBe(
+      `select ${theirs('"tasks".', "via")} as value, count(*)::int as count from "tasks" group by ${theirs('"tasks".', "via")} order by count(*) desc limit $1`,
+    );
     expect(louQuerySql({ table: "calls", count_by: "contact_id.name" }).query.text).toContain(`where "f1"."id" = ${theirs('"calls".', "v1")} limit 1) as value`);
     expect(louQuerySql({ table: "task_comments", columns: ["task_id.contact_id.name"] }).query.text).toContain(`where "f2"."id" = ${theirs('"f1".', "v2")} limit 1)`);
     // A conversation's customer is its own, and the name inside the select means the row outside only while conversations has no such column.
