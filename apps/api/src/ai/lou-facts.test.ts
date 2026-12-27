@@ -190,7 +190,7 @@ describe("a tool whose results are kept", () => {
     const kept = louKept(
       tool(async (input) => {
         ran.push(input);
-        return input.count === true ? { rows: [{ count: 2 }] } : { rows: [{ body: "See you then." }], more: false };
+        return input.count === true ? { rows: [{ count: 2 }] } : { rows: [{ body: "See you then." }], more: input.limit === 1 };
       }),
       ledger,
     );
@@ -211,6 +211,10 @@ describe("a tool whose results are kept", () => {
     // A count asked twice is the same count.
     await expect(kept.run({ count: true, table: "messages" }, context)).resolves.toMatchObject({ lookup: "L5", count: 2, again: expect.stringContaining("It is L5,") });
     expect(ran).toHaveLength(5);
+    // Handed again, it is what was handed then, to the word: that there was more than was read too.
+    const some = await kept.run({ ...texts, limit: 1 }, context);
+    expect(some).toMatchObject({ lookup: "L6", more: true });
+    await expect(kept.run({ ...texts, limit: 1 }, context)).resolves.toEqual({ ...(some as object), again: expect.stringContaining("It is L6,") });
     // Another tool asking the same thing is another lookup.
     expect(ledger.again("search", texts)).toBeUndefined();
     expect(ledger.again("query", texts)).toMatchObject({ lookup: "L1" });
