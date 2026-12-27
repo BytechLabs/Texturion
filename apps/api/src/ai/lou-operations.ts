@@ -143,8 +143,10 @@ export type LouPress = "customer_or_money" | "crew_change" | "careful";
  *   and the reminders before a visit follow the new time.
  * - `rating_ask`: the customer is asked how the work went.
  * - `texts_return`: texts that were waiting to go are waiting again.
+ * - `reminder_words`: the reminders waiting to go before every visit are written again
+ *   with the words in the request.
  */
-export const LOU_REACHES = ["visit_time", "rating_ask", "texts_return"] as const;
+export const LOU_REACHES = ["visit_time", "rating_ask", "texts_return", "reminder_words"] as const;
 export type LouReach = (typeof LOU_REACHES)[number];
 
 /**
@@ -172,10 +174,11 @@ export type LouReachRule =
 
 /**
  * Fields that say a person promised something: that the customer agreed to be texted,
- * or that a text late at night is meant. Only the press can set them, so the model is
- * never told of them and a request that carries one is refused.
+ * that a text late at night is meant, that an address is the right one. Only the press
+ * can set them, so the model is never told of them and a request that carries one is
+ * refused.
  */
-export const LOU_PERSON_ONLY: readonly string[] = ["consent_attested", "quiet_hours_confirmed"];
+export const LOU_PERSON_ONLY: readonly string[] = ["consent_attested", "quiet_hours_confirmed", "confirm_address"];
 
 export interface LouOperation {
   /** `METHOD /v1/path`, as the server mounts it. */
@@ -193,7 +196,8 @@ export interface LouOperation {
   readonly reaches: LouReachRule | null;
   /**
    * Body fields Lou is not told of and may not send, beside `LOU_PERSON_ONLY`: a phone
-   * number nobody has saved, and "everything that matches" in place of named rows.
+   * number nobody has saved, "everything that matches" in place of named rows, and a
+   * customer's time zone, which decides when a text counts as late at night.
    */
   readonly withheld: readonly string[];
 }
@@ -219,13 +223,13 @@ const VISIT = always("visit_time");
 const DONE: readonly LouReach[] = ["rating_ask", "visit_time"];
 
 export const LOU_OPERATIONS: readonly LouOperation[] = [
-  row("PUT /v1/appointment-reminders", "careful", "settings.manage", "Set the rules for the texts customers get before a visit.", appointmentRemindersPutSchema),
+  row("PUT /v1/appointment-reminders", "customer_or_money", "settings.manage", "Set the rules for the texts customers get before a visit.", appointmentRemindersPutSchema, null, always("reminder_words")),
   row("DELETE /v1/attachments/:id", "careful", "conversations.note", "Move a file on a note, comment or task to the Trash.", null),
   row("POST /v1/blocked-senders", "careful", "conversations.note", "Block a phone number from texting or calling the business.", blockedSendersBlockSchema),
   row("DELETE /v1/blocked-senders/:id", "careful", "conversations.note", "Unblock a phone number.", null),
   row("POST /v1/conversations", "customer_or_money", "conversations.send", "Start a conversation with a saved customer by sending a first text.", composeComposeSchema, null, { withheld: ["phone_e164"] }),
-  row("POST /v1/contacts", "crew_change", "conversations.note", "Add a customer.", contactsCreateSchema),
-  row("PATCH /v1/contacts/:id", "crew_change", "conversations.note", "Change a customer: name, email, notes, lead source or custom fields.", contactsPatchSchema),
+  row("POST /v1/contacts", "careful", "conversations.note", "Add a customer, or change the saved one who has that number.", contactsCreateSchema),
+  row("PATCH /v1/contacts/:id", "crew_change", "conversations.note", "Change a customer: name, email, notes, lead source or custom fields.", contactsPatchSchema, null, { withheld: ["timezone"] }),
   row("DELETE /v1/contacts/:id", "careful", "records.delete", "Move a customer to the Trash.", null),
   row("POST /v1/contacts/:id/merge", "careful", "settings.manage", "Merge another customer into this one.", contactsMergeSchema),
   row("POST /v1/contacts/:id/unmerge", "careful", "settings.manage", "Take back the last merge on this customer.", null),
@@ -619,4 +623,53 @@ export function louReaches(operation: LouOperation, body: unknown): LouReach[] {
  */
 export function louPressFor(operation: LouOperation, body: unknown): LouPress {
   return louReaches(operation, body).length > 0 ? "customer_or_money" : operation.press;
+}
+
+export type LouRequestCheck =
+  /** The request as the route's own schemas read it. This, and nothing else, is what may be sent. */
+  | { readonly ok: true; readonly body: unknown; readonly query: unknown; readonly press: LouPress; readonly reaches: readonly LouReach[] }
+  /** It carries fields Lou may not send. */
+  | { readonly ok: false; readonly why: "not_lous"; readonly fields: readonly string[] }
+  /** The route would not take it. `problems` are the schema's own words, with no value from the request. */
+  | { readonly ok: false; readonly why: "not_valid"; readonly problems: readonly string[] };
+
+const NOTHING = z.union([z.null(), z.undefined(), z.strictObject({})]);
+
+function problemsOf(part: string, error: z.ZodError): string[] {
+  return error.issues.slice(0, 5).map((issue) => `${[part, ...issue.path].join(".")}: ${issue.message}`.slice(0, 160));
+}
+
+/**
+ * Read a request Lou wrote, before it is shown to anybody. The route's own schemas read
+ * it first, so that what a person sees at the press is what the route will be sent: a
+ * body that is no object, or one the route would refuse, never gets as far as a press.
+ * The press and the ways it reaches a customer are told from what was written and from
+ * what was read, whichever asks for more.
+ */
+export function louCheckRequest(operation: LouOperation, body: unknown, query: unknown = null): LouRequestCheck {
+  const fields = louFieldsNotLous(operation, body, query);
+  if (fields.length > 0) return { ok: false, why: "not_lous", fields };
+
+  const readBody = (operation.body ?? NOTHING).safeParse(body);
+  const readQuery = (operation.query ?? NOTHING).safeParse(query);
+  if (!readBody.success || !readQuery.success) {
+    return {
+      ok: false,
+      why: "not_valid",
+      problems: [
+        ...(readBody.success ? [] : problemsOf("body", readBody.error)),
+        ...(readQuery.success ? [] : problemsOf("query", readQuery.error)),
+      ],
+    };
+  }
+  // A field the schema fills in or drops must not change what a person is asked to press.
+  const ways = new Set([...louReaches(operation, body ?? {}), ...louReaches(operation, readBody.data ?? {})]);
+  const reaches = LOU_REACHES.filter((way) => ways.has(way));
+  return {
+    ok: true,
+    body: operation.body === null ? null : readBody.data,
+    query: operation.query === null ? null : readQuery.data,
+    press: reaches.length > 0 ? "customer_or_money" : operation.press,
+    reaches,
+  };
 }

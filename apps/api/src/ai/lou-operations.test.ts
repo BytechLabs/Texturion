@@ -26,6 +26,7 @@ import {
   LOU_OPERATIONS,
   LOU_PERSON_ONLY,
   LOU_REACHES,
+  louCheckRequest,
   louFieldsNotLous,
   louOperation,
   louOperationsFor,
@@ -270,9 +271,16 @@ describe("what a person must see first follows from what the route may do", () =
   });
 
   it("asks for a press each time for a setting or a deletion", () => {
-    expect([...pressesOf("settings.manage")]).toEqual(["careful"]);
-    // A deletion a customer may hear of takes the press for a customer.
+    // One a customer may hear of takes the press for a customer.
+    expect([...pressesOf("settings.manage")].toSorted()).toEqual(["careful", "customer_or_money"]);
     expect([...pressesOf("records.delete")].toSorted()).toEqual(["careful", "customer_or_money"]);
+    expect(
+      LOU_OPERATIONS.filter((row) => row.capability === "settings.manage" && row.press !== "careful").map((row) => row.op),
+    ).toEqual(["PUT /v1/appointment-reminders"]);
+  });
+
+  it("asks for a press each time for a customer added by number, which may be one already saved", () => {
+    expect(louOperation("POST /v1/contacts")?.press).toBe("careful");
   });
 
   it("asks for a press each time for a customer's number and for who is blocked", () => {
@@ -489,6 +497,7 @@ describe("a change that is no text can still reach a customer", () => {
     ["POST /v1/tasks/:id/comments", { body: "On my way" }, [], "crew_change"],
     ["DELETE /v1/contacts/:id", null, [], "careful"],
     ["POST /v1/messages/send", { conversation_id: "c", body: "On my way" }, [], "customer_or_money"],
+    ["PUT /v1/appointment-reminders", { rules: [] }, ["reminder_words"], "customer_or_money"],
   ] as const)("%s with %j reaches %j and takes %s", (op, body, ways, press) => {
     expect(louReaches(rowOf(op), body)).toEqual(ways);
     expect(louPressFor(rowOf(op), body)).toBe(press);
@@ -507,6 +516,12 @@ describe("what only a person can say", () => {
       "POST /v1/conversations",
       "POST /v1/scheduled-messages",
     ]);
+    // And deeper than the top: the word that an address is right, on each visit of a plan.
+    const publish = rowOf("POST /v1/dispatch/publish");
+    expect(JSON.stringify(z.toJSONSchema(publish.body ?? z.null(), { io: "input", unrepresentable: "any" }))).toContain(
+      "confirm_address",
+    );
+    expect(louFieldsNotLous(publish, { blocks: [{ id: "b", confirm_address: true }] })).toEqual(["confirm_address"]);
   });
 
   it("is refused in a request, however deep it sits", () => {
@@ -542,6 +557,20 @@ describe("what Lou may not choose", () => {
     expect(louFieldsNotLous(compose, { contact_id: "c", contact_phone_e164: "+15555550123", body: "Hello" })).toEqual([]);
   });
 
+  it("is a customer's time zone, which decides when a text is late at night", () => {
+    const change = rowOf("PATCH /v1/contacts/:id");
+    const told = JSON.stringify(louRequestShape(change));
+    expect(told).not.toContain("timezone");
+    // Their language may be set: it changes how a text reads, not when it may go.
+    expect(told).toContain("locale");
+    expect(louFieldsNotLous(change, { timezone: "Europe/Berlin" })).toEqual(["timezone"]);
+    expect(louCheckRequest(change, { name: "Sam Rivera", timezone: "Europe/Berlin" })).toEqual({
+      ok: false,
+      why: "not_lous",
+      fields: ["timezone"],
+    });
+  });
+
   it("is everything that matches, in place of rows named by id", () => {
     const sets = LOU_OPERATIONS.filter((row) => fieldsOf(row).includes("filter"));
     expect(sets.map((row) => row.op).toSorted()).toEqual(["POST /v1/conversations/bulk", "POST /v1/tasks/bulk"]);
@@ -556,6 +585,72 @@ describe("what Lou may not choose", () => {
   it("names only fields the route takes", () => {
     for (const row of LOU_OPERATIONS) {
       for (const name of row.withheld) expect(fieldsOf(row), row.op).toContain(name);
+    }
+  });
+});
+
+describe("a request Lou wrote is read by the route's own schema first", () => {
+  it("gives back what the schema read, with the press it takes", () => {
+    const read = louCheckRequest(rowOf("PATCH /v1/tasks/:id"), { title: "  Fix the gate  " });
+    expect(read).toEqual({ ok: true, body: { title: "Fix the gate" }, query: null, press: "crew_change", reaches: [] });
+
+    const moved = louCheckRequest(rowOf("PATCH /v1/tasks/:id"), { due_at: "2027-01-01T05:29:00Z" });
+    expect(moved).toMatchObject({ ok: true, press: "customer_or_money", reaches: ["visit_time"] });
+  });
+
+  it.each([
+    ["a string", "due_at"],
+    ["a list", [{ title: "Fix the gate" }]],
+    ["a number", 7],
+    ["nothing", null],
+  ])("refuses a body that is %s where the route takes an object", (_what, body) => {
+    expect(louCheckRequest(rowOf("PATCH /v1/tasks/:id"), body)).toMatchObject({ ok: false, why: "not_valid" });
+  });
+
+  it("refuses what the route would refuse, in the schema's words and none of the request's", () => {
+    const read = louCheckRequest(rowOf("PATCH /v1/tasks/:id"), { title: "Fix the gate", made_up: "sk_sample_shown_once" });
+    expect(read).toMatchObject({ ok: false, why: "not_valid" });
+    expect(JSON.stringify(read)).not.toContain("sk_sample_shown_once");
+
+    const none = louCheckRequest(rowOf("PATCH /v1/tasks/:id"), {});
+    expect(none).toEqual({ ok: false, why: "not_valid", problems: ["body: Provide at least one field to update."] });
+  });
+
+  it("takes no body and no query where the route reads none", () => {
+    const trash = rowOf("DELETE /v1/contacts/:id");
+    expect(louCheckRequest(trash, null)).toEqual({ ok: true, body: null, query: null, press: "careful", reaches: [] });
+    expect(louCheckRequest(trash, {})).toMatchObject({ ok: true, body: null });
+    expect(louCheckRequest(trash, { anything: 1 })).toMatchObject({ ok: false, why: "not_valid" });
+    expect(louCheckRequest(trash, null, { force: "1" })).toMatchObject({ ok: false, why: "not_valid" });
+  });
+
+  it("refuses a field that is not Lou's before anything else", () => {
+    expect(
+      louCheckRequest(rowOf("POST /v1/conversations"), { phone_e164: "+15555550123", body: "Hello", consent_attested: true }),
+    ).toEqual({ ok: false, why: "not_lous", fields: ["consent_attested", "phone_e164"] });
+  });
+
+  it("asks for the stricter press when what was written and what was read differ", () => {
+    // The schema drops a field it does not know. What was written still decides.
+    const restore = rowOf("POST /v1/trash/restore");
+    expect(louCheckRequest(restore, { kind: "conversation", id: "10000000-0000-4000-8000-0000000000e1" })).toMatchObject({
+      ok: true,
+      press: "customer_or_money",
+      reaches: ["visit_time", "texts_return"],
+    });
+    expect(louCheckRequest(restore, { kind: "file", id: "10000000-0000-4000-8000-0000000000e1" })).toMatchObject({
+      ok: true,
+      press: "crew_change",
+      reaches: [],
+    });
+  });
+
+  it("reads every row's schema without a fault, whatever is thrown at it", () => {
+    for (const row of LOU_OPERATIONS) {
+      for (const body of [null, {}, [], "x", 0, { a: { b: { c: [] } } }]) {
+        const read = louCheckRequest(row, body, body);
+        expect(read.ok, row.op).toBeTypeOf("boolean");
+      }
     }
   });
 });
