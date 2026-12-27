@@ -176,7 +176,7 @@ function ContactRowView({
   return (
     <ContactRowMenu contact={contact}>
       <TableRow
-        className={cn("group/row cursor-pointer", selected && PICKED_ROW_CLASS)}
+        className={cn("group/row group/phone cursor-pointer", selected && PICKED_ROW_CLASS)}
         onFocus={prefetch}
         onTouchStart={prefetch}
         onPointerEnter={(event) => {

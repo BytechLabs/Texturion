@@ -130,7 +130,6 @@ private struct NewConversationLoaded: View {
 
     /// " · Opted out", assembled rather than written: the separator is
     /// punctuation and the words are the catalogue's.
-    private var optedOutSuffix: String { ", " + t("thread.optedOut") }
 
     private var rawDigits: String { Nanp.nationalDigits(recipientInput) }
     private var rawE164: String? { Nanp.toE164(recipientInput) }
@@ -428,14 +427,13 @@ private struct NewConversationLoaded: View {
                 let recipientNumber = alternate?.phone_e164 ?? selectedContact.phone_e164
                 HStack {
                     HStack(spacing: 8) {
-                        Text(
-                            (selectedContact.name ?? formatPhone(recipientNumber))
-                                + ((alternate.map { $0.opted_out == true } ?? selectedContact.opted_out)
-                                    ? optedOutSuffix : "")
-                        )
-                        .font(.golos(13.5, weight: .semibold))
-                        .foregroundStyle(BrandColor.ink)
-                        .phoneNumberCopyOnHold(selectedContact.name == nil ? recipientNumber : nil)
+                        Text(selectedContact.name ?? formatPhone(recipientNumber))
+                            .font(.golos(13.5, weight: .semibold))
+                            .foregroundStyle(BrandColor.ink)
+                            .phoneNumberCopyOnHold(selectedContact.name == nil ? recipientNumber : nil)
+                        if alternate.map({ $0.opted_out == true }) ?? selectedContact.opted_out {
+                            OptedOutBadge()
+                        }
                         Button {
                             onContactChange(nil)
                         } label: {
@@ -522,15 +520,19 @@ private struct NewConversationLoaded: View {
                                 size: 32
                             )
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(contact.name ?? formatPhone(contact.phone_e164))
-                                    .font(.golos(13.5, weight: .semibold))
-                                    .foregroundStyle(BrandColor.ink)
-                                Text(
-                                    formatPhone(contact.phone_e164)
-                                        + (contact.opted_out ? optedOutSuffix : "")
-                                )
-                                .font(.golos(11))
-                                .foregroundStyle(BrandColor.muted500)
+                                HStack(spacing: 6) {
+                                    Text(contact.name ?? formatPhone(contact.phone_e164))
+                                        .font(.golos(13.5, weight: .semibold))
+                                        .foregroundStyle(BrandColor.ink)
+                                        .lineLimit(1)
+                                    if contact.opted_out { OptedOutBadge() }
+                                }
+                                // Without a name, the number is the title already.
+                                if contact.name != nil {
+                                    Text(formatPhone(contact.phone_e164))
+                                        .font(.golos(11))
+                                        .foregroundStyle(BrandColor.muted500)
+                                }
                             }
                             Spacer()
                         }

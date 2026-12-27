@@ -32,6 +32,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
+import com.loonext.android.features.compose.NewConversationScreen
 import com.loonext.android.features.thread.EditNoteSheet
 import com.loonext.android.features.thread.MessageActionsSheet
 import com.loonext.android.features.thread.PendingBubble
@@ -1766,6 +1767,19 @@ class IssueEvidenceScreenshotTest {
             ContactsTab(graph = graph, companyId = "co_1", me = previewMe())
         }
     }
+    @Test
+    fun `new-text matches`() {
+        extraJson["/v1/contacts"] = page(contactRows().filter { it.id in listOf("p5", "p6", "p11") })
+        extraJson["/v1/me"] = Json.encodeToString(previewMe().copy(company = previewCompany()))
+        shoot("new-text-matches", dark = false, settle = true, afterShow = {
+            compose.waitUntil(5_000) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
+            compose.onAllNodes(hasSetTextAction())[0].performTextInput("mar")
+            waitForText("Marcus Bell")
+        }) {
+            NewConversationScreen(graph, "co_1", previewMe(), prefillContactId = null, onCreated = {}, onBack = {})
+        }
+    }
+
     @Test fun `contacts consent`() = shoot("contacts-consent", dark = false, afterShow = {
         compose.onNodeWithContentDescription("More").performClick()
         press("Import contacts", "Everyone in this file agreed to be texted by this business.")

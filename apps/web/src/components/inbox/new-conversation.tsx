@@ -14,6 +14,7 @@ import { AttachmentChips, fileToBase64, MediaErrors, MergeFieldPreview, SegmentM
 import type { DraftAttachment } from '@/components/thread/composer';
 import { QuietHoursConfirm, SendLaterDialog, SendLaterMenuItems } from "@/components/thread/send-later-menu";
 import { TemplatePicker } from "@/components/thread/template-picker";
+import { OptedOutBadge } from "@/components/blocked/blocked-badge";
 import { Button } from "@/components/ui/button";
 import { CopyablePhoneNumber } from "@/components/ui/copyable-phone-number";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -617,16 +618,19 @@ export function NewConversation() {
                         onClick={() => selectContact(contact)}
                         onMouseMove={() => setActiveIndex(index)}
                         className={cn(
-                          "flex min-w-0 flex-1 items-center justify-between gap-2 px-3 py-2 text-left text-sm transition-colors duration-150 ease-out hover:bg-app-hover",
+                          "flex min-w-0 flex-1 items-center gap-2 px-3 py-2 text-left text-sm transition-colors duration-150 ease-out hover:bg-app-hover",
                           index === active && "bg-secondary/60",
                         )}
                       >
                         <span className="truncate font-medium">
                           {contactDisplayName(contact)}
                         </span>
-                        <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-                          {formatPhone(contact.phone_e164)}
-                        </span>
+                        {contact.opted_out && <OptedOutBadge />}
+                        {contact.name?.trim() && (
+                          <span className="ml-auto shrink-0 text-xs tabular-nums text-muted-foreground">
+                            {formatPhone(contact.phone_e164)}
+                          </span>
+                        )}
                       </button>
                       <CopyablePhoneNumber number={contact.phone_e164} iconOnly inRow className="p-2" />
                     </div>
