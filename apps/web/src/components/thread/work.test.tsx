@@ -117,6 +117,7 @@ afterEach(() => {
   vi.useRealTimers();
   onJump.mockReset();
   openTask.mockReset();
+  undoableToast.mockClear();
 });
 
 it("isn't there when nothing is open", async () => {
@@ -326,6 +327,25 @@ it("offers the booking with the quote they said yes to, in the words of the line
   const booked = await show({ quotes: [quote({ task: { id: "t9", booked: true } })], tasks: [{ ...wanted, scheduled_at: from(30) }] });
   await expect(booked.panel.findByText("Repipe the bath")).resolves.toBeInstanceOf(Element);
   expect(booked.panel.queryByRole("button", { name: "Book the work" })).toBeNull();
+});
+
+it("says when a quote reminds them by itself, and stops it with a way back", async () => {
+  const day = new Date(Date.now() + 2 * 86_400_000);
+  const { panel } = await show({ quotes: [quote({
+    status: "sent", effective_status: "sent", task: null, allowed_actions: ["revise", "remind"], next_reminder_at: day.toISOString(),
+  })] });
+  const line = await panel.findByRole("button", { name: /^Quote for/ });
+  expect(line.closest("li")?.textContent).toContain(`Not opened yet, reminder ${day.toLocaleDateString("en", { weekday: "short" })}`);
+  // It goes out by itself, so sending one now moves out of the button.
+  expect(panel.queryByRole("button", { name: "Send a reminder" })).toBeNull();
+  fireEvent.keyDown(line, { key: "Enter" });
+  await expect(screen.findByRole("menuitem", { name: "Send a reminder" })).resolves.toBeDefined();
+  fireEvent.click(screen.getByRole("menuitem", { name: "Stop reminders" }));
+  await waitFor(() => expect(undoableToast).toHaveBeenCalledOnce());
+  const path = "/v1/quotes/q1/reminders";
+  expect(apiFetch).toHaveBeenCalledWith(path, expect.objectContaining({ body: { on: false } }));
+  undoableToast.mock.calls[0][0].onUndo();
+  await waitFor(() => expect(apiFetch).toHaveBeenCalledWith(path, expect.objectContaining({ body: { on: true } })));
 });
 
 it("notes a yes heard on the phone, and takes back a slip", async () => {

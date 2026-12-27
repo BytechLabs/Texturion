@@ -236,12 +236,13 @@ internal fun rememberThreadWork(
         seenUntil = controller.seenUntil,
         payments = money.payments.map { LeadPayment(it.id, it.state.wire, it.paid_at, isLate(it), undelivered = it.failed_text != null) },
         quotes = money.quotes.map {
+            val at = now.toInstant().toEpochMilli()
             LeadQuote(
                 id = it.id,
-                status = it.shownStatus(now.toInstant().toEpochMilli()),
+                status = it.shownStatus(at),
                 toBook = it.task?.booked == false,
                 canSend = it.allowed_actions?.contains("send") == true,
-                canRemind = it.allowed_actions?.contains("remind") == true,
+                canRemind = it.allowed_actions?.contains("remind") == true && it.nextReminder(at) == null,
                 undelivered = it.failed_text != null,
             )
         },

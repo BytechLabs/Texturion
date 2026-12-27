@@ -59,6 +59,16 @@ final class MoneyLineTests: XCTestCase {
         XCTAssertEqual(steps, ["yes"])
     }
 
+    func testAQuoteThatRemindsThemByItselfSaysWhenAndCanBeStopped() throws {
+        let day = Date().addingTimeInterval(2 * 86_400)
+        let waiting = #","next_reminder_at":"\#(day.ISO8601Format())""#
+        let shown = line(try quote("sent", ["remind", "revise"], waiting))
+        XCTAssertNil(shown.main)
+        XCTAssertEqual(shown.detail, "Not opened yet, reminder \(TimestampFormat.shortWeekday(day, locale: "en")), Deck")
+        XCTAssertEqual(shown.more.map(\.label), ["Send a reminder", "Stop reminders", "Change"])
+        XCTAssertTrue(line(try quote("sent", ["remind"], waiting), canAct: false).more.isEmpty)
+    }
+
     func testAnAnswerSaysWhoWroteItDown() {
         func said(_ type: String, by actor: String?) -> String {
             let event = ConversationEvent(

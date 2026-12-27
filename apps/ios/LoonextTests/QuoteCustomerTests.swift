@@ -12,7 +12,7 @@ final class QuoteCustomerTests: XCTestCase {
         let until = Date().addingTimeInterval(14 * 86_400).ISO8601Format()
         let quote = try await api.create(
             companyId: "c1", contactId: "k1", amountCents: 125_000,
-            description: "Porch steps", expiresAt: until
+            description: "Porch steps", expiresAt: until, autoRemind: true
         )
         XCTAssertEqual(quote.conversation_id, "c9")
         let sent = await server.sent
@@ -21,6 +21,7 @@ final class QuoteCustomerTests: XCTestCase {
             "amount_cents": .number(125_000),
             "description": .string("Porch steps"),
             "expires_at": .string(until),
+            "auto_remind": .bool(true),
         ]))
     }
 

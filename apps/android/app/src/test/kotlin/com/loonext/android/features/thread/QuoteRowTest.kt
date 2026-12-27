@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.loonext.android.core.model.FailedText
 import com.loonext.android.features.foryou.OutstandingQuoteRow
+import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.features.quotes.Quote
 import com.loonext.android.features.quotes.QuoteContact
 import com.loonext.android.features.quotes.QuoteStatus
@@ -16,6 +17,7 @@ import com.loonext.android.features.quotes.QuoteTask
 import com.loonext.android.ui.common.LineAction
 import com.loonext.android.ui.theme.LoonextTheme
 import java.time.Instant
+import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -64,6 +66,7 @@ class QuoteRowTest {
         onSend = { pressed += "send" },
         onSendAgain = { pressed += "again $it" },
         onRemind = { pressed += "remind" },
+        onStopReminders = { pressed += "stop" },
         onRevise = { pressed += "revise" },
         onBook = { pressed += "book $it" },
         onAskForPayment = if (canCharge) ({ pressed += "pay" }) else null,
@@ -113,6 +116,19 @@ class QuoteRowTest {
         more()
         compose.onNodeWithText("Withdraw").performClick()
         assertEquals(listOf("remind", "revise", "yes", "Withdraw"), pressed)
+    }
+
+    @Test
+    fun `a quote that reminds them by itself says when, and can be stopped`() {
+        // Two days on is never today, so the day is said.
+        val next = Instant.ofEpochMilli(now + 2 * 86_400_000L)
+        val day = TimestampFormat.shortWeekday(next.atZone(ZoneId.systemDefault()).toLocalDate(), "en")
+        show(quote(QuoteStatus.SENT, listOf("remind", "revise")).copy(next_reminder_at = next.toString()))
+        compose.onNodeWithText("Not opened yet, reminder $day", substring = true).assertExists()
+        more()
+        compose.onNodeWithText("Send a reminder").assertExists()
+        compose.onNodeWithText("Stop reminders").performClick()
+        assertEquals(listOf("stop"), pressed)
     }
 
     @Test

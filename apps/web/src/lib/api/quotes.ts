@@ -43,6 +43,9 @@ export interface Quote {
   failed_text?: { message_id: string; send_again: boolean } | null;
   /** D223: when the customer was last texted a reminder. */
   reminded_at?: string | null;
+  /** D274: whether it reminds the customer by itself, and when it does next. */
+  auto_remind?: boolean;
+  next_reminder_at?: string | null;
   /** Who it is for. Only the list answers it. */
   contact?: { name: string | null; phone_e164: string } | null;
   /** The task an accepted quote became, and whether it has a day yet. */
@@ -82,6 +85,35 @@ export function useOutstandingQuotes(enabled = true) {
   });
 }
 
+/** When an open quote reminds them by itself next. Until then nobody has to. */
+export function nextReminder(quote: Quote, now: number): string | null {
+  const open = quote.effective_status === "sent" || quote.effective_status === "viewed";
+  const next = quote.next_reminder_at;
+  return open && !quote.failed_text && next && Date.parse(next) > now ? next : null;
+}
+
+/** Whether a new quote starts out reminding the customer by itself: as the last one did. */
+export function useLastQuoteReminded(enabled: boolean) {
+  const companyId = useCompanyId();
+  const last = useQuery({
+    queryKey: keys.quotes.lastChoice(companyId),
+    queryFn: () => apiFetch<{ auto_remind: boolean }>("/v1/quotes/last-choice", { companyId }),
+    enabled,
+  });
+  return last.data?.auto_remind ?? false;
+}
+
+/** Stop the reminders a quote sends by itself, or start them again. */
+export function useQuoteReminders() {
+  const companyId = useCompanyId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, on }: { id: string; on: boolean }) =>
+      apiFetch<Quote>(`/v1/quotes/${id}/reminders`, { method: "POST", companyId, body: { on } }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: keys.quotes.all(companyId) }),
+  });
+}
+
 export function useCreateQuote(conversationId: string) {
   const companyId = useCompanyId();
   const queryClient = useQueryClient();
@@ -90,6 +122,7 @@ export function useCreateQuote(conversationId: string) {
       amountCents: number;
       description: string;
       expiresAt: string;
+      autoRemind: boolean;
       /** The quote this one stands in for. */
       replaces?: string;
     }) =>
@@ -107,6 +140,7 @@ export function useCreateQuote(conversationId: string) {
           // the business cannot take payment for.
           description: args.description,
           expires_at: args.expiresAt,
+          auto_remind: args.autoRemind,
           replaces_quote_id: args.replaces,
         },
       }),
@@ -130,7 +164,7 @@ export function useQuoteCustomer(contactId: string) {
   const companyId = useCompanyId();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (args: { amountCents: number; description: string; sendNow: boolean }) => {
+    mutationFn: async (args: { amountCents: number; description: string; autoRemind: boolean; sendNow: boolean }) => {
       const quote = await apiFetch<Quote>("/v1/quotes", {
         method: "POST",
         companyId,
@@ -139,6 +173,7 @@ export function useQuoteCustomer(contactId: string) {
           amount_cents: args.amountCents,
           description: args.description,
           expires_at: new Date(Date.now() + QUOTE_EXPIRY_DAYS * 24 * 60 * 60 * 1000).toISOString(),
+          auto_remind: args.autoRemind,
         },
       });
       if (!args.sendNow) return { quote, sendError: null };
@@ -182,7 +217,7 @@ export function useChangeQuoteDraft(conversationId: string) {
   const companyId = useCompanyId();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (action: { id: string; draft?: { amount_cents: number; description: string; expires_at: string } }) =>
+    mutationFn: (action: { id: string; draft?: { amount_cents: number; description: string; expires_at: string; auto_remind: boolean } }) =>
       apiFetch<Quote | { deleted: true }>(`/v1/quotes/${action.id}`, {
         method: action.draft ? "PATCH" : "DELETE",
         companyId,

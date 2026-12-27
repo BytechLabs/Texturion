@@ -15,6 +15,7 @@
  * - `missed_call_text`: the text-back after a missed call.
  * - `job_rating`: the ask for a rating after a job is done.
  * - `reminder`: a task's reminder to the customer.
+ * - `quote_reminder`: a reminder about a quote they have not answered (D274).
  */
 export const MESSAGE_AUTOMATIONS = [
   "away_reply",
@@ -24,6 +25,7 @@ export const MESSAGE_AUTOMATIONS = [
   "missed_call_text",
   "job_rating",
   "reminder",
+  "quote_reminder",
 ] as const;
 
 export type MessageAutomation = (typeof MESSAGE_AUTOMATIONS)[number];

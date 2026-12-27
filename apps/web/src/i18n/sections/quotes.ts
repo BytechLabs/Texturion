@@ -79,6 +79,11 @@ export const quotesEn = {
   /* D223 — the customer gets a text, so the button says so. */
   remind: "Send a reminder",
   reminded: "Reminded",
+  /* D274 — the ones that go out by themselves. */
+  remindChoice: "Remind them after {first} and {last} days",
+  reminderOn: "reminder {day}",
+  stopReminders: "Stop reminders",
+  remindersStopped: "Reminders stopped",
   opened: "Opened",
   change: "Change",
   quoteAgain: "Quote again",
@@ -151,6 +156,10 @@ export const quotesFr: Translated<typeof quotesEn> = {
   showAll: "Tout afficher ({count})",
   remind: "Envoyer un rappel",
   reminded: "Rappel envoyé",
+  remindChoice: "Envoyer un rappel après {first} et {last} jours",
+  reminderOn: "rappel {day}",
+  stopReminders: "Arrêter les rappels",
+  remindersStopped: "Rappels arrêtés",
   opened: "Ouvert",
   change: "Modifier",
   quoteAgain: "Refaire le devis",

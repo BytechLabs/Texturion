@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { EN as WEB_EN, FR_CA as WEB_FR } from "../../../apps/web/src/i18n/catalog";
 
-import { canTransitionQuote,effectiveQuoteStatus,isQuoteDecided,isQuoteDecidedForWinRate,isQuoteOutstanding,isQuoteStatus,QUOTE_STATUS_KEYS,QUOTE_STATUSES,quoteSms } from "./quotes";
+import { canTransitionQuote,effectiveQuoteStatus,isQuoteDecided,isQuoteDecidedForWinRate,isQuoteOutstanding,isQuoteStatus,nextQuoteReminderAt,QUOTE_STATUS_KEYS,QUOTE_STATUSES,quoteSms } from "./quotes";
 
 import type { QuoteState, QuoteStatus } from './quotes';
 
@@ -237,5 +237,24 @@ describe("#228 the quote text speaks the customer's language", () => {
     for (const locale of ["en", "fr-CA"] as const) {
       expect(quoteSms({ ...args, locale })).toContain(args.url);
     }
+  });
+});
+
+describe("D274 when a quote reminds the customer by itself", () => {
+  const TORONTO = "America/Toronto";
+  // Sent on a Wednesday at 9 PM there, which is Thursday in UTC.
+  const offer = { sent_at: "2026-10-29T01:00:00Z", expires_at: "2026-11-12T01:00:00Z" };
+  const after = (at: string) => nextQuoteReminderAt(offer, TORONTO, new Date(at))?.toISOString() ?? null;
+
+  it("counts days on their calendar, and keeps ten o'clock across a clock change", () => {
+    expect(after(offer.sent_at)).toBe("2026-10-31T14:00:00.000Z");
+    // The clocks went back on November 1.
+    expect(after("2026-10-31T14:00:00Z")).toBe("2026-11-04T15:00:00.000Z");
+    expect(after("2026-11-04T15:00:00Z")).toBeNull();
+  });
+
+  it("leaves the last day of the offer alone", () => {
+    const short = { ...offer, expires_at: "2026-11-01T01:00:00Z" };
+    expect(nextQuoteReminderAt(short, TORONTO, new Date(offer.sent_at))).toBeNull();
   });
 });

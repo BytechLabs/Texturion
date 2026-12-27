@@ -167,7 +167,7 @@ extension ThreadWork {
             status: quote.shownStatus(),
             to_book: quote.task?.booked == false,
             can_send: quote.allowed_actions?.contains("send") == true,
-            can_remind: quote.allowed_actions?.contains("remind") == true,
+            can_remind: quote.allowed_actions?.contains("remind") == true && quote.nextReminder() == nil,
             undelivered: quote.failed_text != nil
         )
     }

@@ -11912,3 +11912,15 @@ A task's page said "Book a time" and "Booked Wed 1 PM", and both left for the Pl
 - **The visit being changed is the one that was pressed**, even when somebody moves it while the form is open. A visit is never booked a second time because the page behind learned of another time.
 - Somebody who can only read sees the same line, and it can't be pressed.
 - The Planner is for the whole week, and is opened from the task list.
+
+## D274 - a quote reminds the customer by itself (amends D223)
+
+Quotes are won by whoever follows up, and following up meant opening For you every day and pressing the same button for each one. A crew on a roof doesn't.
+
+- **One box in the form where a quote is written: "Remind them after 3 and 7 days".** It starts as this person's last quote did, or else the workspace's last one. It is off until somebody ticks it, and there is nothing in Settings about it.
+- **A reminder goes at 10:00 on the customer's own clock**, never in their quiet hours, and never in the last day before the price expires. It is the text a crew member would have sent by pressing "Send a reminder", with a link of its own.
+- **It stops when the customer does anything**: writes, calls, says yes or no. It also stops when the quote is withdrawn, replaced or expired, and when they opt out.
+- **Nobody hears from the business twice in a day because of it.** When somebody has texted the customer in the last 20 hours, that reminder is left out. One that is more than a day late is left out too.
+- **A quote that will remind them is nobody's next step.** Its line says "reminder Wed", "Send a reminder" moves into its menu beside "Stop reminders", it no longer leads the conversation as unanswered, and it leaves "Quotes with no answer" in For you. It comes back there when the last reminder has gone, or when one couldn't be sent.
+- The conversation says that the text went by itself: "Sent automatically: Quote reminder".
+- It counts as a text like any other, and the same rules decide whether it may go.
