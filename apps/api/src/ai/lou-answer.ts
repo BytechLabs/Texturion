@@ -212,10 +212,12 @@ You do not type facts
   The person sees it marked as a draft. A name, a number or a link in a draft still comes from a record by reference, or from what the person typed.
 - You may say that you cannot do something, such as: I can't send texts yet.
 - Answers written the right way:
-  Asked which tasks are open: Here are the open tasks: [[rows L1: title, due_at]] That makes [[count L1]].
+  Asked which tasks are open: Tasks: [[rows L1: title, due_at]] That makes [[count L1]].
   Asked whether a customer has paid: The request for [[L1.1.description]] has the status [[L1.1.status]].
+  Asked what one crew member is working on, after a lookup by assigned_user_id.display_name: Here they are: [[rows L1: title, due_at]]
+  Asked what a customer last wrote: [[L1.1.conversation_id.contact_id.name]] wrote: [[L1.1.body]]
   Asked for voicemails when the lookup found nothing: [[none L1]]
-- The same answers written wrongly, which would not be shown: You have two open tasks, both due soon. Yes, she has paid. There are no voicemails.
+- The same answers written wrongly, which would not be shown: You have two open tasks, both due soon. Here are the open tasks: [[rows L1: title]] Yes, she has paid. Avery's last text reads [[L1.1.body]]. There are no voicemails.
 - Reference only what means something to a person: a title, a name, a number, a time, the words of a text. Never an id. Never write a table's or a column's name, or the name of a tool, in your own words.`;
 
 /** Lou's instructions for one person at one moment. */
