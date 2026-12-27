@@ -76,6 +76,7 @@ import com.loonext.android.features.calls.CallsScreen
 import com.loonext.android.features.contacts.ContactsTab
 import com.loonext.android.features.foryou.ForYouTab
 import com.loonext.android.features.inbox.InboxDestination
+import com.loonext.android.features.inbox.InboxKeeper
 import com.loonext.android.features.inbox.InboxTab
 import com.loonext.android.features.settings.SettingsSection
 import com.loonext.android.features.tasks.TasksTab
@@ -536,6 +537,7 @@ fun ShellContent(
     onSelectConversationsTab: (ShellTab) -> Unit = {},
 ) {
     var scheduledOpen by rememberSaveable { mutableStateOf(false) }
+    val inboxKeeper = remember { InboxKeeper() }
     when (tab) {
         ShellTab.Inbox, ShellTab.Calls -> Column(modifier) {
             ConversationsHeader(
@@ -560,6 +562,7 @@ fun ShellContent(
                     onSelectPhoneLine = onSelectLine,
                     scheduledOpen = scheduledOpen,
                     onCloseScheduled = { scheduledOpen = false },
+                    keeper = inboxKeeper,
                 )
             } else {
                 CallsScreen(

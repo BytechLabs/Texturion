@@ -86,6 +86,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -307,6 +308,8 @@ fun InboxTab(
     /** The workspace's queued texts, over the list. */
     scheduledOpen: Boolean = false,
     onCloseScheduled: () -> Unit = {},
+    /** Held above the tabs, so the inbox is as it was left when somebody comes back to it. */
+    keeper: InboxKeeper = remember { InboxKeeper() },
 ) {
     // Threads and compose are ROUTES above the shell now (founder mandate:
     // nothing pushed shows the pill nav) — this tab is only ever the list, so
@@ -328,7 +331,16 @@ fun InboxTab(
         onSelectPhoneLine = onSelectPhoneLine,
         scheduledOpen = scheduledOpen,
         onCloseScheduled = onCloseScheduled,
+        keeper = keeper,
     )
+}
+
+/** The inbox's filters, search and rows while another tab is on screen. */
+class InboxKeeper {
+    private var kept: Pair<Any, InboxController>? = null
+
+    internal fun controller(of: Any, make: () -> InboxController): InboxController =
+        kept?.takeIf { it.first == of }?.second ?: make().also { kept = of to it }
 }
 
 /**
@@ -875,6 +887,8 @@ internal class InboxController(
      * never-fetched filter may show the pane spinner.
      */
     private fun showPane() {
+        // What was picked, or "all matching", belonged to the list that is going away.
+        clearSelection()
         val snapshot = cache.flowOf<InboxSnapshot>(cacheKey).value
         if (snapshot == null) {
             reload(showLoading = true)
@@ -1068,6 +1082,16 @@ internal class InboxController(
                 val page = fetchPage(cursor = null, pinned = "exclude")
                 val pinnedPage = runCatching { fetchPage(null, pinned = "only") }
                 if (seq != loadSeq) return@launch
+                val known = rows.mapTo(HashSet()) { it.id }
+                if (page.next_cursor != null && page.data.none { it.id in known }) {
+                    // So much is new that between this page and the rows from before there
+                    // are others: start again from here, or nobody would see those.
+                    rows = page.data
+                    cursor = page.next_cursor
+                    pinnedPage.getOrNull()?.let { pinnedRows = it.data }
+                    persist()
+                    return@launch
+                }
                 val merged = mergeFirstPage(
                     rows,
                     page.data,
@@ -1141,6 +1165,12 @@ internal class InboxController(
 
     fun clearSelection() {
         selection = BulkSelection.EMPTY
+    }
+
+    /** Another tab is on screen: the filters and the search stay, what was picked doesn't. */
+    fun leave() {
+        clearSelection()
+        notice = null
     }
 
     /**
@@ -1559,6 +1589,7 @@ private fun InboxList(
     onSelectPhoneLine: ((String?) -> Unit)?,
     scheduledOpen: Boolean,
     onCloseScheduled: () -> Unit,
+    keeper: InboxKeeper,
 ) {
     val repo = remember(graph) { MessagingRepository(graph.api) }
     val compact by graph.prefs.inboxCompact.collectAsState(initial = false)
@@ -1577,8 +1608,11 @@ private fun InboxList(
     // controller kept across a language change would keep saying the old one.
     val locale = LocalAppLocale.current
     val controller = remember(companyId, locale) {
-        InboxController(repo, graph.storeCache, companyId, me.user_id, graph.appScope, locale, phoneLineId)
+        keeper.controller(of = companyId to locale) {
+            InboxController(repo, graph.storeCache, companyId, me.user_id, graph.appScope, locale, phoneLineId)
+        }
     }
+    DisposableEffect(controller) { onDispose(controller::leave) }
     LaunchedEffect(controller) { controller.start() }
     LaunchedEffect(controller, phoneLineId) { controller.selectShellLine(phoneLineId) }
     // #508: land on the filter another surface asked for. Keyed on the token so
@@ -1632,7 +1666,7 @@ private fun InboxList(
             .collect { controller.runSearch() }
     }
 
-    var searchOpen by rememberSaveable(companyId) { mutableStateOf(false) }
+    var searchOpen by rememberSaveable(companyId) { mutableStateOf(controller.query.isNotEmpty()) }
     var filtersOpen by remember { mutableStateOf(false) }
     LaunchedEffect(controller, scheduledOpen) { if (scheduledOpen) controller.refreshScheduled() }
     val haptics = rememberHaptics()
