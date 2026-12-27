@@ -74,6 +74,8 @@ struct AutoMessageForm<Content: View>: View {
             hint: hint,
             status: status
         )
+        // Shut, the card would take the words that didn't get through with it.
+        .keepsCardOpen(when: error != nil)
         .onDisappear { autosave.flush() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { autosave.flush() }

@@ -24,19 +24,29 @@ struct AwayReplyCard: View {
             saved: company.away_enabled,
             onByDefault: false,
             label: t("settings.awayEnable"),
+            summary: MergeFields.messageInBox(sent, words: words),
+            notice: { on in
+                AnyView(Group {
+                    // #721: with no hours set, only a closed date sends the reply.
+                    if on, !hasBusinessHours(company.business_hours) {
+                        ReachNote(text: t("settings.awayNoHours"))
+                        Button(t("settings.afterHoursSetHours")) { onOpenHours() }
+                            .buttonStyle(.secondary)
+                            .padding(.top, 8)
+                    }
+                    if on, let savedAdvice, savedAdvice.tone == .warn {
+                        EmergencyNotice(notice: savedAdvice)
+                    }
+                })
+            },
             onCompanyUpdated: onCompanyUpdated
         ) { on in
-            if on {
-                // #721: with no hours set, only a closed date sends the reply.
-                if !hasBusinessHours(company.business_hours) {
-                    ReachNote(text: t("settings.awayNoHours"))
-                    Button(t("settings.afterHoursSetHours")) { onOpenHours() }
-                        .buttonStyle(.secondary)
-                        .padding(.vertical, 8)
-                }
-                form
-            }
+            if on { form }
         }
+    }
+
+    private var words: [String: String] {
+        MergeFields.messageWords(awayReplyTokens, businessName: company.name, locale: appLocale)
     }
 
     private var form: some View {
@@ -44,25 +54,30 @@ struct AwayReplyCard: View {
             scope: scope,
             settingKey: "away_message",
             label: t("settings.awayMessageLabel"),
-            words: MergeFields.messageWords(
-                awayReplyTokens, businessName: company.name, locale: appLocale
-            ),
+            words: words,
             saved: company.away_message,
             defaultText: awayDefaultText(company),
             onCompanyUpdated: onCompanyUpdated
         ) { message in
-            // With the emergency alert off, the Emergency card says so.
-            if company.emergency_keyword_enabled {
-                EmergencyNotice(
-                    notice: awayEmergencyNotice(
-                        emergencyEnabled: true,
-                        awayMessage: message,
-                        keywords: company.effectiveEmergencyWords,
-                        locale: appLocale
-                    )
-                )
+            // What needs changing stands above, whether the card is open or not.
+            if let advice = advice(on: message), advice.tone == .hint {
+                EmergencyNotice(notice: advice)
             }
         }
+    }
+
+    private var sent: String { company.away_message ?? awayDefaultText(company) }
+    private var savedAdvice: AwayEmergencyNotice? { advice(on: sent) }
+
+    /// With the emergency alert off, the Emergency card says so.
+    private func advice(on message: String) -> AwayEmergencyNotice? {
+        guard company.emergency_keyword_enabled else { return nil }
+        return awayEmergencyNotice(
+            emergencyEnabled: true,
+            awayMessage: message,
+            keywords: company.effectiveEmergencyWords,
+            locale: appLocale
+        )
     }
 }
 

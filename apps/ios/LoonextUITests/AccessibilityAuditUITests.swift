@@ -511,11 +511,15 @@ final class AccessibilityAuditUITests: XCTestCase {
     private func evidenceCallingSettings(_ theme: String) {
         let app = launchEvidence("callingSettings", theme)
         defer { app.terminate() }
-        let note = element(app, labelContains: "chose this on")
-        for _ in 0..<14 where !note.exists {
+        let card = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Send to voicemail")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 20), "the after-hours card never appeared")
+        attach(app, "callingSettings shut", theme)
+        for _ in 0..<14 where !card.isHittable {
             app.swipeUp()
             sleep(1)
         }
+        card.tap()
+        let note = element(app, labelContains: "chose this on")
         XCTAssertTrue(note.waitForExistence(timeout: 20), "the choice note never appeared")
         attach(app, "callingSettings", theme)
     }

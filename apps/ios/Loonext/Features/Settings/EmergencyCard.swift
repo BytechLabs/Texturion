@@ -31,6 +31,7 @@ struct EmergencyCard: View {
             onByDefault: true,
             label: t("settings.emergencyAlertLabel"),
             supporting: t("settings.emergencyAlertHelp"),
+            summary: company.effectiveEmergencyWords.joined(separator: ", "),
             onCompanyUpdated: onCompanyUpdated
         ) { alerting in
             if alerting {
@@ -118,6 +119,7 @@ private struct EmergencyWords: View {
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.characters)
                     .disabled(saving)
+                    .keepsCardOpen(when: !draft.isEmpty)
                     .onChange(of: draft) { _, value in
                         if value.count > wordMaxLength {
                             draft = String(value.prefix(wordMaxLength))

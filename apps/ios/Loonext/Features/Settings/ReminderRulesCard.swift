@@ -33,6 +33,14 @@ struct ReminderRulesCard: View {
     private var canEdit: Bool { SettingsRoleGate.canEditWorkspace(scope.role) }
     private var starting: [ReminderRule] { Self.startingRules(saved, suggested) }
     private var dirty: Bool { draft != starting }
+
+    /// "The day before, 2 hours before", or "Off".
+    private var summary: String {
+        guard loaded else { return t("settingsMore.loading") }
+        let on = starting.filter(\.enabled)
+            .map { AppointmentReminders.offsetLabel($0.offset_minutes, locale: appLocale).lowercased() }
+        return (on.isEmpty ? t("settingsMore.choiceOff") : on.joined(separator: ", ")).capitalizedFirst
+    }
     private var words: [String: String] {
         MergeFields.messageWords(MergeFields.tokens, businessName: businessName, locale: appLocale)
     }
@@ -52,7 +60,8 @@ struct ReminderRulesCard: View {
     var body: some View {
         SettingsCard(
             title: t("settingsMore.remindersTitle"), anchor: "appointment-reminders",
-            description: t("settingsMore.remindersDesc")
+            description: t("settingsMore.remindersDesc"),
+            summary: loadError != nil || (dirty && !saving) ? nil : summary
         ) {
             if let loadError {
                 LoadError(message: loadError, variant: .inline) {

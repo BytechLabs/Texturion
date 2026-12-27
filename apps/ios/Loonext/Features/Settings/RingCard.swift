@@ -29,7 +29,13 @@ struct RingCard: View {
     private var canEdit: Bool { SettingsRoleGate.canEditWorkspace(scope.role) }
 
     var body: some View {
-        SettingsCard(title: t("settings.ringTitle"), anchor: "phone-ringing") {
+        SettingsCard(
+            title: t("settings.ringTitle"), anchor: "phone-ringing",
+            summary: [
+                t(company.ring_strategy == "in_turn" ? "settings.ringInTurn" : "settings.ringAll"),
+                lengthLabel(company.ring_seconds),
+            ].joined(separator: ", ")
+        ) {
             ChoiceCards(
                 options: [
                     ChoiceOption("all", title: t("settings.ringAll"), detail: t("settings.ringAllDetail")),

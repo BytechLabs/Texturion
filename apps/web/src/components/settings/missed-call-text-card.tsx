@@ -1,6 +1,6 @@
 "use client";
 
-import { copyForContact } from "@loonext/shared";
+import { copyForContact, messageInBox } from "@loonext/shared";
 
 import { useMessageWords } from "@/components/settings/auto-message-field";
 import { AutoMessageForm } from "@/components/settings/auto-message-form";
@@ -20,7 +20,7 @@ export function MissedCallTextCard({
   const t = useT();
   // Sent with no contact name, because most of these callers are new.
   const words = useMessageWords(["business_name"], company.name);
-  const isLandlineOnly = onlyHostedNumbers(company.numbers);
+  const defaultText = copyForContact(null, company.locale).missedCallTextBack;
 
   return (
     <CompanySwitchCard
@@ -31,23 +31,20 @@ export function MissedCallTextCard({
       canEdit={canEdit}
       label={t("appShell.mctbEnabledLabel")}
       hint={t("appShell.mctbEnabledBody")}
+      renderNotice={() => onlyHostedNumbers(company.numbers) && (
+        <p className="text-sm text-muted-foreground">{t("appShell.callingHostedOnly")}</p>
+      )}
+      summary={messageInBox(company.mctb_message ?? defaultText, words)}
     >
-      {(on) => (on || isLandlineOnly) && (
-        <div className="space-y-5">
-          {isLandlineOnly && (
-            <p className="text-sm text-muted-foreground">{t("appShell.callingHostedOnly")}</p>
-          )}
-          {on && (
-            <AutoMessageForm
-              settingKey="mctb_message"
-              label={t("appShell.mctbMessageLabel")}
-              words={words}
-              saved={company.mctb_message}
-              defaultText={copyForContact(null, company.locale).missedCallTextBack}
-              canEdit={canEdit}
-            />
-          )}
-        </div>
+      {(on) => on && (
+        <AutoMessageForm
+          settingKey="mctb_message"
+          label={t("appShell.mctbMessageLabel")}
+          words={words}
+          saved={company.mctb_message}
+          defaultText={defaultText}
+          canEdit={canEdit}
+        />
       )}
     </CompanySwitchCard>
   );

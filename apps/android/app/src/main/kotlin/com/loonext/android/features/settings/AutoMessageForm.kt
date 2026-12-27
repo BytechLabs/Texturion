@@ -86,5 +86,7 @@ internal fun AutoMessageForm(
         onLeave = autosave::flush,
     )
     InlineError(error)
+    // Shut, the card would take the words that didn't get through with it.
+    KeepsCardOpen(error != null)
     content(customMessage(draft, defaultText) ?: defaultText)
 }

@@ -82,11 +82,14 @@ export function VoicemailCard({
     });
   }
 
+  const line = readsAloud ? saved : playing?.name ?? t("appShell.voicemailPlaysLabel");
+
   return (
     <SettingsCard
       id="voicemail"
       title={t("appShell.voicemailTitle")}
       description={t("appShell.voicemailDescription")}
+      summary={changed && !update.isPending ? undefined : line}
     >
       <div className="space-y-4">
         {recordings.length > 0 && (
