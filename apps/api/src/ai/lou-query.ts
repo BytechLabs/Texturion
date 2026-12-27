@@ -33,7 +33,7 @@ export const LOU_QUERY_CONDITIONS = 8;
  */
 export const LOU_TABLE_WORDS: Readonly<Record<string, string>> = {
   attachments: "files on a conversation, a task or a contact",
-  calls: "phone calls, with who called, the outcome and when; a voicemail is a call that has a voicemail_transcript",
+  calls: "phone calls, with who called, the outcome and when",
   company_members: "the crew: one row for each person, with their role",
   contact_addresses: "the addresses of a contact",
   contact_phones: "the extra phone numbers of a contact",

@@ -52,13 +52,43 @@ from (
 ) t;
 `;
 
-function generate() {
-  const raw = execFileSync(
-    "docker",
-    ["exec", "-i", CONTAINER, "psql", "-U", "postgres", "-d", "postgres", "-At", "-c", LOU_READABLE_QUERY],
-    { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 },
+// A column held to a few values by a rule on it alone: `outcome = ANY (ARRAY['answered', ...])`.
+// The model has to be told those values just as it is told an enum's, or it guesses at them.
+const LOU_ALLOWED_QUERY = `
+select coalesce(json_agg(json_build_object('table', c.relname, 'column', a.attname, 'rule', pg_get_constraintdef(k.oid))
+  order by c.relname, a.attname, k.conname), '[]'::json)
+from pg_constraint k
+join pg_class c on c.oid = k.conrelid
+join pg_namespace n on n.oid = c.relnamespace
+join pg_attribute a on a.attrelid = c.oid and k.conkey = array[a.attnum]
+where n.nspname = 'public' and c.relkind = 'r' and k.contype = 'c'
+  and has_column_privilege('lou_reader', c.oid, a.attnum, 'SELECT');
+`;
+
+const ONE_OF = /^CHECK (?:(\w+) IS NULL OR )?(\w+) = ANY ARRAY\[((?:'[\w -]+'::text(?:, )?)+)\]$/;
+
+/** The values a rule allows, when the rule is "one of these" and nothing else. */
+function allowed(column, rule) {
+  const match = ONE_OF.exec(rule.replaceAll(/[()]/g, ""));
+  if (match === null || match[2] !== column || (match[1] !== undefined && match[1] !== column)) return null;
+  return [...match[3].matchAll(/'([\w -]+)'::text/g)].map((found) => found[1]);
+}
+
+function ask(query) {
+  return JSON.parse(
+    execFileSync("docker", ["exec", "-i", CONTAINER, "psql", "-U", "postgres", "-d", "postgres", "-At", "-c", query], {
+      encoding: "utf8",
+      maxBuffer: 16 * 1024 * 1024,
+    }),
   );
-  const tables = JSON.parse(raw);
+}
+
+function generate() {
+  const tables = ask(LOU_READABLE_QUERY);
+  for (const { table, column, rule } of ask(LOU_ALLOWED_QUERY)) {
+    const values = allowed(column, rule);
+    if (values !== null && tables[table]?.[column] === "text") tables[table][column] = `one of ${values.join("|")}`;
+  }
   // One table per line, so a migration shows up as a small diff.
   const lines = Object.entries(tables).map(
     ([name, columns]) => `  ${JSON.stringify(name)}: ${JSON.stringify(columns)}`,
