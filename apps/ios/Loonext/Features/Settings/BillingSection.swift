@@ -93,10 +93,19 @@ struct BillingSectionView: View {
     @State private var pauseFetch: PauseFetch = .loading
     /// Bumped by a pause, a resume, or a retry, so the read runs again.
     @State private var pauseRefresh = 0
+    /// The answer is known before the workspace has been read again.
+    @State private var askedNow: MoneyBack?
 
     @Environment(\.appLocale) private var appLocale
 
     private var canManage: Bool { SettingsRoleGate.canManageBilling(scope.role) }
+
+    private var moneyBack: MoneyBack? {
+        guard let askedNow, askedNow.until == company.money_back?.until else { return company.money_back }
+        return askedNow
+    }
+
+    private var isEnding: Bool { company.cancel_at_period_end || moneyBack?.asked_at != nil }
 
     /// The read as every card on this screen must see it, derived in ONE place.
     ///
@@ -108,7 +117,9 @@ struct BillingSectionView: View {
     }
 
     var body: some View {
-        StatusNotices(scope: scope, company: company, canManage: canManage)
+        StatusNotices(
+            scope: scope, company: company, canManage: canManage, moneyBackAskedAt: moneyBack?.asked_at
+        )
         // #490: directly under the notice that says the line is off, because it
         // is the consequence of that sentence rather than a separate topic.
         MissedWhileOffNote(scope: scope, company: company)
@@ -120,6 +131,7 @@ struct BillingSectionView: View {
             company: company,
             canManage: canManage,
             read: pauseKnown,
+            moneyBackAskedAt: moneyBack?.asked_at,
             pauseRefresh: pauseRefresh,
             onRead: { pauseFetch = $0 },
             // A retry re-runs the read WITHOUT discarding an answer we already
@@ -156,7 +168,7 @@ struct BillingSectionView: View {
         if canManage {
             // Once a cancellation is scheduled, the notice at the top says so instead.
             // After a failed payment it stays: leaving is never harder than a new card.
-            if (company.subscriptionActive || company.hasFailedPayment) && !company.cancel_at_period_end {
+            if (company.subscriptionActive || company.hasFailedPayment) && !isEnding {
                 CancelCard(
                     scope: scope,
                     company: company,
@@ -183,8 +195,13 @@ struct BillingSectionView: View {
                     onRefreshCompany: onRefreshCompany
                 )
             }
-            if let moneyBack = company.money_back {
-                MoneyBackCard(scope: scope, moneyBack: moneyBack, onRefreshCompany: onRefreshCompany)
+            // Once asked, the plan card says so, for as long as there is one.
+            if let moneyBack,
+               moneyBack.asked_at == nil || company.subscription_status == SubscriptionStatus.canceled {
+                MoneyBackCard(scope: scope, moneyBack: moneyBack) { answer in
+                    askedNow = answer
+                    onRefreshCompany()
+                }
             }
             // Below the way out: it arrives late, and above it would push that button away
             // from a thumb already on its way there.
@@ -193,13 +210,13 @@ struct BillingSectionView: View {
             // `POST /v1/billing/modules` refuses a paused workspace, so the card is
             // offered only on an answer that came back and said "not paused".
             if company.billing_writes_enabled && company.plan != nil
-                && company.subscriptionActive && mayBuyAddOns(pauseKnown) {
+                && company.subscriptionActive && moneyBack?.asked_at == nil && mayBuyAddOns(pauseKnown) {
                 ModulesCard(scope: scope)
             }
             if company.plan != nil && company.subscriptionActive {
                 PrepaidYearCard(
                     scope: scope,
-                    canBuy: company.billing_writes_enabled && !company.cancel_at_period_end
+                    canBuy: company.billing_writes_enabled && !isEnding
                 )
             }
             // #288/#399: the referral link, on the billing screen because the
@@ -216,7 +233,7 @@ struct BillingSectionView: View {
             // should stand between an owner and leaving.
             //
             // On an ending plan, "Keep my plan" is the only choice about it.
-            if company.plan != nil && company.subscriptionActive && !company.cancel_at_period_end {
+            if company.plan != nil && company.subscriptionActive && !isEnding {
                 ReferralCardSection(scope: scope)
             }
         } else {
@@ -357,6 +374,7 @@ private struct StatusNotices: View {
     let scope: SettingsScope
     let company: CompanyView
     let canManage: Bool
+    let moneyBackAskedAt: String?
 
     @Environment(\.appLocale) private var appLocale
 
@@ -401,7 +419,8 @@ private struct StatusNotices: View {
             ) {
                 HostedPageButton(scope: scope, label: t("shell.needsYouUpdateCard"), solid: true)
             }
-        } else if company.subscriptionActive && company.cancel_at_period_end {
+        } else if company.subscriptionActive && company.cancel_at_period_end && moneyBackAskedAt == nil {
+            // With the money asked back it ends sooner, and the plan card says so.
             AttentionNotice(endingText, hasButtons: canUndo) {
                 HostedPageButton(scope: scope, label: t("settings.noticeKeepMyPlan"), solid: true)
                 ExportContactsButton(scope: scope)
@@ -460,6 +479,7 @@ private struct PlanCard: View {
     /// #277 — what the screen KNOWS about the pause, derived once by the section
     /// above and written by this card's own read.
     let read: PauseRead
+    let moneyBackAskedAt: String?
     /// Changes when a pause, a resume or a retry asks for the read again.
     let pauseRefresh: Int
     /// What the REQUEST did. The role is applied by the section above, so this
@@ -610,7 +630,10 @@ private struct PlanCard: View {
     /// The notices already give the date of a plan that is ending or changing.
     @ViewBuilder
     private var nextBillLine: some View {
-        if company.subscriptionActive, !company.cancel_at_period_end, company.pending_plan == nil,
+        if let moneyBackAskedAt {
+            MoneyBackAsked(at: moneyBackAskedAt)
+                .padding(.top, 6)
+        } else if company.subscriptionActive, !company.cancel_at_period_end, company.pending_plan == nil,
            let date = TimestampFormat.longDate(company.current_period_end, locale: appLocale) {
             Text(t("settings.planNextBill", ["date": date]))
                 .font(.golos(15))
@@ -621,7 +644,7 @@ private struct PlanCard: View {
     /// The switch to the other plan, or the way back from one already asked for.
     @ViewBuilder
     private var planChange: some View {
-        if canManage && company.pending_plan == "starter",
+        if canManage && moneyBackAskedAt == nil && company.pending_plan == "starter",
            let date = TimestampFormat.longDate(company.pending_plan_effective_at, locale: appLocale) {
             Text(t("settings.starterStarts", ["date": date]))
             Button(t("settings.keepPro")) { keepPro() }
@@ -630,7 +653,7 @@ private struct PlanCard: View {
         }
         if canManage && company.billing_writes_enabled
             && company.subscriptionActive && !company.cancel_at_period_end
-            && company.pending_plan == nil {
+            && company.pending_plan == nil && moneyBackAskedAt == nil {
             Button(
                 t(
                     company.plan == "pro"
@@ -782,6 +805,7 @@ private struct PlanCard: View {
                 InlineError(resumeError)
             }
             CallEffectNote(scope: scope, reason: "paused")
+            if let moneyBackAskedAt { MoneyBackAsked(at: moneyBackAskedAt) }
             paymentRow
         }
     }

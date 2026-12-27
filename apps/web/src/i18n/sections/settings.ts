@@ -173,11 +173,11 @@ export const settingsEn = {
   moneyBackAction: "Get my money back",
   moneyBackConfirmTitle: "Get your money back?",
   moneyBackConfirmBody:
-    "Your plan ends, and we refund your whole first payment, usually within one business day. We keep your number for 30 days in case you come back.",
+    "We end your plan and refund your whole first payment, usually within one business day. We keep your number for 30 days in case you come back.",
   moneyBackAsking: "Asking…",
   moneyBackFailed: "That didn't go through. Try again.",
   moneyBackAsked:
-    "You asked for your money back on {date}. The refund goes to the card you paid with, usually within one business day. Banks can take up to 10 days to show it.",
+    "You asked for your money back on {date}. We end your plan and refund the card you paid with, usually within one business day. Banks can take up to 10 days to show it.",
 
   /* Cancelling (#277).
 
@@ -718,11 +718,11 @@ export const settingsFr: Translated<typeof settingsEn> = {
   moneyBackAction: "Me faire rembourser",
   moneyBackConfirmTitle: "Vous faire rembourser ?",
   moneyBackConfirmBody:
-    "Votre forfait prend fin et nous remboursons tout votre premier paiement, habituellement dans un jour ouvrable. Nous gardons votre numéro 30 jours, au cas où vous reviendriez.",
+    "Nous mettons fin à votre forfait et remboursons tout votre premier paiement, habituellement dans un jour ouvrable. Nous gardons votre numéro 30 jours, au cas où vous reviendriez.",
   moneyBackAsking: "Envoi…",
   moneyBackFailed: "La demande n'est pas partie. Réessayez.",
   moneyBackAsked:
-    "Vous avez demandé votre remboursement le {date}. Il retourne sur la carte utilisée pour payer, habituellement dans un jour ouvrable. La banque peut prendre jusqu'à 10 jours pour l'afficher.",
+    "Vous avez demandé votre remboursement le {date}. Nous mettons fin à votre forfait et remboursons la carte utilisée pour payer, habituellement dans un jour ouvrable. La banque peut prendre jusqu'à 10 jours pour l'afficher.",
 
 
   cancelTitle: "Résilier",

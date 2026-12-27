@@ -417,15 +417,20 @@ class CancellationFlowTest {
      */
     @Test
     fun `only two conditions may stand between arrival and the exit`() {
-        val open = ExitPath.exitConditions(readMainSource(ExitPath.BILLING_SECTION))
+        val source = readMainSource(ExitPath.BILLING_SECTION)
+        val open = ExitPath.exitConditions(source)
         assertEquals(
             "a condition was added between landing on the billing screen and the " +
                 "card that carries the way out. Only two may stand there: whether " +
                 "the reader can manage billing, and whether there is a live " +
                 "subscription that isn't ending already. Anything else withdraws the exit from " +
                 "somebody permanently, and no notice anywhere says it has happened.",
-            listOf("canManage", "(company.subscriptionActive || company.hasFailedPayment) && !company.cancel_at_period_end"),
+            listOf("canManage", "(company.subscriptionActive || company.hasFailedPayment) && !isEnding"),
             open,
+        )
+        assertTrue(
+            "a plan is ending once a cancellation is scheduled or the first payment was asked back, and for no other reason",
+            source.contains("val isEnding = company.cancel_at_period_end || moneyBackAskedAt != null\n"),
         )
     }
 

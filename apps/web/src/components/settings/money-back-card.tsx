@@ -10,7 +10,16 @@ import { useT } from "@/i18n/provider";
 import { useAskMoneyBack } from "@/lib/api/billing";
 import { ApiError } from "@/lib/api/error";
 import type { MoneyBack } from "@/lib/api/types";
-import { formatCalendarDate } from "@/lib/format/time";
+import { formatLongDate } from "@/lib/format/time";
+
+export function MoneyBackAsked({ at }: { at: string }) {
+  const t = useT();
+  return (
+    <p className="max-w-prose text-sm">
+      {t("settings.moneyBackAsked", { date: formatLongDate(at, t.locale) })}
+    </p>
+  );
+}
 
 /** The 30-day guarantee, where the plan is cancelled. Below that card, so leaving never moves. */
 export function MoneyBackCard({ moneyBack }: { moneyBack: MoneyBack }) {
@@ -21,9 +30,7 @@ export function MoneyBackCard({ moneyBack }: { moneyBack: MoneyBack }) {
   if (moneyBack.asked_at !== null) {
     return (
       <SettingsCard id="money-back" title={t("settings.moneyBackTitle")}>
-        <p className="text-sm">
-          {t("settings.moneyBackAsked", { date: formatCalendarDate(moneyBack.asked_at, t.locale) })}
-        </p>
+        <MoneyBackAsked at={moneyBack.asked_at} />
       </SettingsCard>
     );
   }
@@ -31,8 +38,8 @@ export function MoneyBackCard({ moneyBack }: { moneyBack: MoneyBack }) {
   return (
     <SettingsCard id="money-back" title={t("settings.moneyBackTitle")}>
       <div className="space-y-3">
-        <p className="text-sm">
-          {t("settings.moneyBackOffer", { date: formatCalendarDate(moneyBack.until, t.locale) })}
+        <p className="text-sm text-muted-foreground">
+          {t("settings.moneyBackOffer", { date: formatLongDate(moneyBack.until, t.locale) })}
         </p>
         <Button type="button" variant="outline" onClick={() => setConfirming(true)}>
           {t("settings.moneyBackAction")}

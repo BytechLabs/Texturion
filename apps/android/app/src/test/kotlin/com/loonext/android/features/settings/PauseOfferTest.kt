@@ -1230,7 +1230,8 @@ class PauseOfferTest {
             "the plan switch requires a running plan without a pending change. Before the " +
                 "answer lands it only holds its space",
             Regex(
-                "company\\.subscriptionActive &&\\s+!company\\.cancel_at_period_end && \\(running \\|\\| unknown\\) && company\\.pending_plan == null\\s+" +
+                "company\\.subscriptionActive &&\\s+!company\\.cancel_at_period_end && \\(running \\|\\| unknown\\) && company\\.pending_plan == null &&" +
+                    "\\s+moneyBackAskedAt == null\\s+" +
                     "\\) \\{\\s+Box\\(Modifier\\.holdSpace\\(unknown\\)\\) \\{\\s+ChangePlanControl\\(",
             ).containsMatchIn(card),
         )

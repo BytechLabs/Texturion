@@ -128,11 +128,6 @@ const ROSTER: readonly { file: string; call: string; reason: string }[] = [
     reason: "Reads what the clock says in the contact's zone right now; it is a clock, not a moment.",
   },
   {
-    file: "app/(app)/settings/billing/page.tsx",
-    call: "toLocaleDateString(",
-    reason: "A billing-period end, stated as a calendar day.",
-  },
-  {
     file: "app/(app)/settings/usage/page.tsx",
     call: "toLocaleDateString(",
     reason: 'Billing-period bounds ("Jul 1 to Jul 31") and month names on the history bars: calendar days and months.',

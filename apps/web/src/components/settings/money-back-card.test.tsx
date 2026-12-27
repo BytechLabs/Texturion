@@ -46,7 +46,7 @@ describe("the money-back card", () => {
     const asked: MoneyBack = { ...OPEN, asked_at: "2026-03-10T12:00:00.000Z" };
     apiFetch.mockResolvedValue({ money_back: asked });
     const client = show(OPEN);
-    expect(document.body.textContent).toContain("Until Mar 31, 2026");
+    expect(document.body.textContent).toContain("Until March 31, 2026");
     askAndConfirm();
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(apiFetch).toHaveBeenCalledExactlyOnceWith("/v1/billing/money-back", {
@@ -66,7 +66,7 @@ describe("the money-back card", () => {
 
   it("says when it was asked for, with nothing left to press", () => {
     show({ ...OPEN, asked_at: "2026-03-10T12:00:00.000Z" });
-    expect(document.body.textContent).toContain("You asked for your money back on Mar 10, 2026.");
+    expect(document.body.textContent).toContain("You asked for your money back on March 10, 2026.");
     expect(screen.queryByRole("button")).toBeNull();
   });
 });

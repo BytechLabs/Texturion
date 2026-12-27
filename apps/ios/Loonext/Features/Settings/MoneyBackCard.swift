@@ -1,20 +1,34 @@
 import SwiftUI
 
+struct MoneyBackAsked: View {
+    let at: String
+
+    @Environment(\.appLocale) private var appLocale
+
+    var body: some View {
+        Text(
+            AppStrings.translate(
+                appLocale,
+                "settings.moneyBackAsked",
+                ["date": TimestampFormat.longDate(at, locale: appLocale) ?? ""]
+            )
+        )
+        .font(.golos(15))
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
 /// The 30-day guarantee, where the plan is cancelled. Below that card, so leaving never moves.
 struct MoneyBackCard: View {
     let scope: SettingsScope
     let moneyBack: MoneyBack
-    let onRefreshCompany: @MainActor () -> Void
+    let onAsked: @MainActor (MoneyBack) -> Void
 
     @State private var confirming = false
     @State private var pending = false
     @State private var error: String?
-    /// The answer is known before the workspace has been read again.
-    @State private var askedNow: String?
 
     @Environment(\.appLocale) private var appLocale
-
-    private var askedAt: String? { askedNow ?? moneyBack.asked_at }
 
     private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
         AppStrings.translate(appLocale, key, vars)
@@ -26,12 +40,13 @@ struct MoneyBackCard: View {
 
     var body: some View {
         SettingsCard(title: t("settings.moneyBackTitle"), anchor: "money-back") {
-            if let askedAt {
-                Text(t("settings.moneyBackAsked", ["date": day(askedAt)]))
-                    .font(.golos(15))
+            if let askedAt = moneyBack.asked_at {
+                MoneyBackAsked(at: askedAt)
             } else {
                 Text(t("settings.moneyBackOffer", ["date": day(moneyBack.until)]))
                     .font(.golos(15))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 Button(t("settings.moneyBackAction")) { confirming = true }
                     .buttonStyle(.secondary)
             }
@@ -58,9 +73,9 @@ struct MoneyBackCard: View {
         Task {
             defer { pending = false }
             do {
-                askedNow = try await scope.repo.askMoneyBack(scope.companyId).money_back.asked_at
+                let answer = try await scope.repo.askMoneyBack(scope.companyId).money_back
                 confirming = false
-                onRefreshCompany()
+                onAsked(answer)
             } catch {
                 self.error = error.userMessage
             }

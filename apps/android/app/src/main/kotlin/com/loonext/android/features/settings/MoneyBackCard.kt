@@ -21,32 +21,34 @@ import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.launch
 
+@Composable
+internal fun MoneyBackAsked(at: String) {
+    val date = TimestampFormat.longDate(at, LocalAppLocale.current).orEmpty()
+    Text(t("settings.moneyBackAsked", "date" to date), style = MaterialTheme.typography.bodyMedium)
+}
+
 /** The 30-day guarantee, where the plan is cancelled. Below that card, so leaving never moves. */
 @Composable
 internal fun MoneyBackCard(
     scope: SettingsScope,
     moneyBack: MoneyBack,
-    onRefreshCompany: () -> Unit,
+    onAsked: (MoneyBack) -> Unit,
 ) {
     val coroutines = rememberCoroutineScope()
     val locale = LocalAppLocale.current
     var confirming by remember { mutableStateOf(false) }
     var pending by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    // The answer is known before the workspace has been read again.
-    var asked by remember(moneyBack) { mutableStateOf(moneyBack.asked_at) }
 
     SettingsCard(title = t("settings.moneyBackTitle"), anchor = "money-back") {
-        if (asked != null) {
-            Text(
-                t("settings.moneyBackAsked", "date" to TimestampFormat.longDate(asked, locale).orEmpty()),
-                style = MaterialTheme.typography.bodyMedium,
-            )
+        moneyBack.asked_at?.let {
+            MoneyBackAsked(it)
             return@SettingsCard
         }
         Text(
             t("settings.moneyBackOffer", "date" to TimestampFormat.longDate(moneyBack.until, locale).orEmpty()),
             style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(10.dp))
         SecondaryButton(onClick = { confirming = true }) { Text(t("settings.moneyBackAction")) }
@@ -69,9 +71,9 @@ internal fun MoneyBackCard(
                 error = null
                 coroutines.launch {
                     try {
-                        asked = scope.repo.askMoneyBack(scope.companyId).money_back.asked_at
+                        val answer = scope.repo.askMoneyBack(scope.companyId).money_back
                         confirming = false
-                        onRefreshCompany()
+                        onAsked(answer)
                     } catch (cause: Exception) {
                         error = cause.userMessage(locale)
                     } finally {

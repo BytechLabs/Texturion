@@ -33,7 +33,7 @@ fun AndroidComposeTestRule<*, out ComponentActivity>.pictureOfAllWindows(): Bitm
             // Nothing lays a dialog's own window out here, so it is dimmed and centred as a phone does.
             val params = window.layoutParams as? WindowManager.LayoutParams
             val isDialog = params?.type == WindowManager.LayoutParams.TYPE_APPLICATION &&
-                window.width < base.width && window.height < base.height
+                window.height < base.height - top
             if (isDialog) {
                 canvas.drawColor(android.graphics.Color.argb(0.6f, 0f, 0f, 0f))
                 at[0] = (base.width - window.width) / 2
