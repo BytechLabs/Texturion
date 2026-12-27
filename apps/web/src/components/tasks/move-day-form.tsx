@@ -14,37 +14,40 @@ import { useT } from "@/i18n/provider";
 import { formatScheduleDay, formatWallDay, formatWallDays, formatWallTimes } from "@/lib/format/time";
 
 import { BookingDaysGrid } from "./booking-days-grid";
-import { areAllOff, bookedOn, useBookingDays, useDayMove } from "./planner-data";
+import { areAllOff, bookedOn, hasWork, useBookingDays, useDayMove } from "./planner-data";
 import type { BookingChange, DayMove, PlannerWeek } from "./planner-data";
-import { WarningLine } from "./planner-views";
+import { EachName, WarningLine } from "./planner-views";
 
 const EVERYBODY = "everybody";
 
 /** Moves everything on one day, or gives one person's day to somebody else, showing where each visit lands first. */
-export function MoveDayForm({ week: opened, date, personId, saving, onMove }: {
+export function MoveDayForm({ week: opened, dates, people, saving, onMove }: {
   week: PlannerWeek;
-  date: string;
-  /** Whose visits, when it was opened from their name. */
-  personId?: string;
+  /** The day to move. Of several, it is chosen here. */
+  dates: string[];
+  /** Whose visits, when it was opened from their row. They all have the same ones. */
+  people?: string[];
   saving: boolean;
   onMove: (change: BookingChange, message: string) => void;
 }) {
   const t = useT();
   const shown = useBookingDays(opened);
   const week = shown.all;
+  const [date, setDate] = useState(dates[0]);
   const bookings = bookedOn(opened, date);
-  const busy = opened.people.filter((person) => bookings.some((booking) => booking.assignee_id === person.id));
-  const isOnePerson = busy.length === 1 && bookings.every((booking) => booking.assignee_id !== null);
-  const [person, setPerson] = useState(isOnePerson ? busy[0].id : personId);
+  const busy = opened.people.filter(({ id }) => (people?.includes(id) ?? true) && bookings.some((booking) => booking.assignee_id === id));
+  const isOnePerson = busy.length === 1 && (people !== undefined || bookings.every((booking) => booking.assignee_id !== null));
+  const [person, setPerson] = useState(isOnePerson ? busy[0].id : undefined);
   const [giveTo, setGiveTo] = useState<string>();
   const [to, setTo] = useState<string>();
   const [text, setText] = useState(true);
-  const { data: move, isError, isPlaceholderData, refetch } = useDayMove({ from: date, to, person, give_to: giveTo });
+  const { data: move, isError, isPlaceholderData, refetch } = useDayMove({ from: date, to, person: person ?? people?.[0], give_to: giveTo });
 
   const nameOf = (id: string | undefined) => week.people.find((candidate) => candidate.id === id)?.name ?? t("tasks.teammate");
   const going = giveTo ?? person;
-  /** Nobody is named on a visit when the one person chosen above goes to it. */
-  const namesOn = (ids: string[]) => (week.people.length === 1 || ids.every((id) => id === going) ? [] : ids.map(nameOf));
+  /** Nobody is named on a visit when only those chosen above go to it. */
+  const namesOn = (ids: string[]) =>
+    (week.people.length === 1 || ids.every((id) => (going ? id === going : people?.includes(id))) ? [] : ids.map(nameOf));
   const working = week.people.filter(({ id }) => (going ? id === going : busy.some((candidate) => candidate.id === id)));
   /** The time a visit has now, when it has to change. */
   const timeBefore = (visit: { task_id: string; start: string; end: string }) => {
@@ -58,9 +61,14 @@ export function MoveDayForm({ week: opened, date, personId, saving, onMove }: {
     return visit.warning || visit.assignee_ids.length === 0 ? 1 : 2;
   };
   const visits = (move?.visits ?? []).toSorted((a, b) => a.date.localeCompare(b.date) || rank(a) - rank(b));
-  /** One day is the one chosen in the grid, and doesn't need saying again. */
-  const isOverDays = new Set(visits.map((visit) => visit.date)).size > 1;
+  /** The day marked in the grid isn't said again. A visit it has no room for goes to another, maybe past the days on screen. */
+  const isElsewhere = visits.some((visit) => visit.date !== move?.to || !week.days.includes(visit.date));
   const isReady = move !== undefined && !isPlaceholderData && move.save.length + move.remove.length > 0;
+
+  function title() {
+    if (!people) return t("tasks.planMoveDayTitle", { day: formatWallDay(date, t.locale) });
+    return isOnePerson ? t("tasks.planMoveVisitsTitle", { name: nameOf(people[0]) }) : t("tasks.planMoveVisits");
+  }
 
   function submit() {
     if (!move || !isReady) return;
@@ -78,14 +86,22 @@ export function MoveDayForm({ week: opened, date, personId, saving, onMove }: {
     <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
       <DialogHeader>
         <DialogTitle className="px-4 leading-tight sm:pr-6 sm:pl-0">
-          {personId ? t("tasks.planMoveVisitsTitle", { name: nameOf(personId) }) : t("tasks.planMoveDayTitle", { day: formatWallDay(date, t.locale) })}
+          {title()}
         </DialogTitle>
-        {personId && <p className="text-sm text-app-muted first-letter:uppercase">{formatWallDay(date, t.locale)}</p>}
+        {people && !isOnePerson && <p className="text-sm"><EachName people={busy} /></p>}
+        {people && dates.length === 1 && <p className="text-sm text-app-muted first-letter:uppercase">{formatWallDay(date, t.locale)}</p>}
         <DialogDescription className="sr-only">{t("tasks.planMoveAria")}</DialogDescription>
       </DialogHeader>
       <form className="space-y-5" onSubmit={(event) => { event.preventDefault(); submit(); }}>
+        {dates.length > 1 && (
+          <div className="space-y-1.5">
+            <Label htmlFor="move-from">{t("tasks.planMoveFrom")}</Label>
+            <SimpleSelect id="move-from" value={date} options={dates.map((day) => ({ value: day, label: formatWallDay(day, t.locale) }))}
+              onValueChange={(day) => { setDate(day); setTo(undefined); }} />
+          </div>
+        )}
         <div className="grid gap-3 min-[360px]:grid-flow-col min-[360px]:auto-cols-fr empty:hidden">
-          {!personId && !isOnePerson && busy.length > 0 && (
+          {!people && !isOnePerson && busy.length > 0 && (
             <div className="min-w-0 space-y-1.5">
               <Label htmlFor="move-whose">{t("tasks.planWhose")}</Label>
               <SimpleSelect id="move-whose" value={person ?? EVERYBODY} options={[
@@ -105,7 +121,8 @@ export function MoveDayForm({ week: opened, date, personId, saving, onMove }: {
           <legend className="sr-only">{t("tasks.planDays")}</legend>
           <BookingDaysGrid shown={shown} chosen={move ? [to ?? move.to] : []} today={week.today} onPick={setTo}
             isOff={(day) => areAllOff(working, day)}
-            isDisabled={(day) => day < week.today || (day === date && !giveTo)} />
+            isBooked={(day) => hasWork(week, working.map(({ id }) => id), day)}
+            isDisabled={(day) => day < week.today || (day === date && !giveTo) || (move?.full?.includes(day) ?? false)} />
         </fieldset>
         {isError && <LoadError variant="inline" onRetry={() => void refetch()} />}
         {!move && !isError && <ListSkeleton rows={bookings.length} />}
@@ -113,7 +130,7 @@ export function MoveDayForm({ week: opened, date, personId, saving, onMove }: {
           <ul aria-label={t("tasks.planNewTimes")} aria-busy={isPlaceholderData} className="space-y-1.5">
             {visits.map((visit, index) => (
               <li key={`${visit.task_id}/${visit.date}/${visit.start}`} className="space-y-1.5">
-                {isOverDays && visit.date !== visits[index - 1]?.date && (
+                {isElsewhere && visit.date !== visits[index - 1]?.date && (
                   <h3 className="pt-2 text-sm font-medium first-letter:uppercase">{formatScheduleDay(visit.date, t.locale)}</h3>
                 )}
                 <div className="rounded-md bg-app-tint px-3 py-2.5 text-app-ink">

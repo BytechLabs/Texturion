@@ -63,6 +63,26 @@ describe("moving a day", () => {
     ]), { from: TUESDAY })).toEqual([`sink ${THURSDAY} 09:00 11:00 sam`, `paint ${FRIDAY} 13:00 17:00 sam`]);
   });
 
+  it("names the day a crew's visit really lands on, when they are on the same task all week", () => {
+    const week = [DATES[0], TUESDAY, WEDNESDAY, THURSDAY, FRIDAY].flatMap((date) =>
+      ["sam", "mia"].map((id) => visit(`${id}/${date}`, "paint", id, date, 8, 16)));
+    const move = dayMove(plan(week), { from: TUESDAY, person: "sam" }, NOW);
+    expect(move.to).toBe("2026-12-14");
+    expect(move.visits).toMatchObject([{ date: "2026-12-14", start: "08:00", assignee_ids: ["sam", "mia"], warning: null }]);
+    // The rest of this week can't be chosen. Its weekend can, and so can the week after.
+    expect(move.full).toEqual([DATES[0], WEDNESDAY, THURSDAY, FRIDAY]);
+    expect(dayMove(plan(week), { from: TUESDAY, to: WEDNESDAY, person: "sam" }, NOW))
+      .toMatchObject({ to: WEDNESDAY, visits: [{ date: "2026-12-14" }], full: [DATES[0], THURSDAY, FRIDAY] });
+  });
+
+  it("leaves a day open while there is room for one of the visits", () => {
+    const stored = plan([
+      visit("1", "paint", "sam", TUESDAY, 8, 16), visit("2", "sink", "sam", TUESDAY, 16, 17), visit("3", "roof", "sam", WEDNESDAY, 9, 17),
+      visit("4", "gate", "sam", THURSDAY, 8, 17),
+    ]);
+    expect(dayMove(stored, { from: TUESDAY }, NOW).full).toEqual([THURSDAY]);
+  });
+
   it("goes where it is asked to, even on a day off, and says so", () => {
     const { visits } = dayMove(plan([visit("1", "paint", "sam", TUESDAY, 9, 11)]), { from: TUESDAY, to: "2026-12-12" }, NOW);
     expect(visits).toMatchObject([{ date: "2026-12-12", start: "09:00" }]);

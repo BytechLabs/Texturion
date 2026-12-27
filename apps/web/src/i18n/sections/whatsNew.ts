@@ -2,6 +2,8 @@
 import type { Translated } from "../translated";
 
 export const whatsNewEn = {
+  crewsShareARowTitle: "A crew is one row in the Planner",
+  crewsShareARowBody: "People who go to the same visits share a row, so three crews fit on one phone screen. Press their names to book a task for all of them, or to move their visits together.",
   visitSaysWhereTitle: "Every visit says where to go",
   visitSaysWhereBody: "The Planner shows whose visit it is and the street, so nobody has to open the task to find out. Press the task’s name to see the rest.",
   plannerOpensAheadTitle: "The Planner opens where the work is",
@@ -24,11 +26,11 @@ export const whatsNewEn = {
   quoteFromTheirPageBody: "What you know is on top with one Edit button, then their tasks, photos, calls and history. Press New to send a quote, even if you never texted them. Paid in cash or by cheque? Mark it as paid.",
   planTheWeekTitle: "Plan the whole week from your phone",
   planTheWeekBody: "Press Book all, and everything waiting gets a day, a time and somebody to go. A repeating task books itself every time. Anyone can put in their days off, and the Planner shows who is off and who is free.",
-  tasksOneListTitle: "One simple Tasks list",
-  tasksOneListBody: "Your tasks are in one list, soonest first. Search by customer or address, and add one by typing “Fix Maria’s sink tomorrow 9am”. It replaces the board, calendar, map and saved views.",
 };
 
 export const whatsNewFr: Translated<typeof whatsNewEn> = {
+  crewsShareARowTitle: "Une équipe tient sur une ligne dans le Planificateur",
+  crewsShareARowBody: "Les personnes qui vont aux mêmes visites partagent une ligne. Touchez leurs noms pour leur planifier une tâche à toutes, ou pour déplacer leurs visites ensemble.",
   visitSaysWhereTitle: "Chaque visite dit où aller",
   visitSaysWhereBody: "Le Planificateur montre pour qui est la visite et la rue, sans avoir à ouvrir la tâche. Appuyez sur le nom de la tâche pour voir le reste.",
   plannerOpensAheadTitle: "Le Planificateur s’ouvre là où il y a du travail",
@@ -51,6 +53,4 @@ export const whatsNewFr: Translated<typeof whatsNewEn> = {
   quoteFromTheirPageBody: "Ce que vous savez est en haut, puis ses tâches, photos, appels et activités. Appuyez sur Nouveau pour un devis, même sans lui avoir jamais écrit. Payé comptant ou par chèque? Marquez-le comme payé.",
   planTheWeekTitle: "Planifiez toute la semaine sur votre téléphone",
   planTheWeekBody: "Appuyez sur Tout planifier : chaque tâche en attente reçoit un jour, une heure et une personne. Une tâche répétitive se planifie seule. Chacun inscrit ses congés, et on voit qui est libre.",
-  tasksOneListTitle: "Une seule liste de tâches",
-  tasksOneListBody: "Vos tâches sont dans une seule liste, la plus proche en premier. Cherchez par client ou par adresse, et appuyez sur une ligne pour la modifier. Elle remplace le tableau, le calendrier, la carte et les vues enregistrées.",
 };

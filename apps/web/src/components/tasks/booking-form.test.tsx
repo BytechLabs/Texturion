@@ -60,7 +60,7 @@ afterEach(() => {
 
 describe("booking a task", () => {
   it("says right away that somebody is busy then", () => {
-    open({ taskId: "order", assigneeId: "sam", date: "2026-12-23" }, null, false, [{ ...week.tasks[0], id: "order", title: "Order paint" }]);
+    open({ taskId: "order", assigneeIds: ["sam"], date: "2026-12-23" }, null, false, [{ ...week.tasks[0], id: "order", title: "Order paint" }]);
     expect(screen.getByRole("status").textContent).toBe("Overlaps Paint the hall");
     fireEvent.change(screen.getByLabelText("From"), { target: { value: "12:00" } });
     expect(screen.getByRole("status").textContent).toBe("");
@@ -79,7 +79,7 @@ describe("booking a task", () => {
   });
 
   it("offers what was typed when no task matches it", async () => {
-    const { onBook } = open({ assigneeId: "sam", date: "2026-12-23" });
+    const { onBook } = open({ assigneeIds: ["sam"], date: "2026-12-23" });
     fireEvent.change(await screen.findByPlaceholderText("Search or type a new task"), { target: { value: "Hang the doors" } });
     fireEvent.click(screen.getByRole("option", { name: "Use “Hang the doors”" }));
     press("Book");
@@ -87,7 +87,7 @@ describe("booking a task", () => {
   });
 
   it("lists what is still to book, and finds the rest by name with the day it has", async () => {
-    open({ assigneeId: "sam", date: "2026-12-23" }, null, false, [{ ...week.tasks[0], id: "sink", title: "Fix the sink", booked: false }]);
+    open({ assigneeIds: ["sam"], date: "2026-12-23" }, null, false, [{ ...week.tasks[0], id: "sink", title: "Fix the sink", booked: false }]);
     const search = await screen.findByPlaceholderText("Search or type a new task");
     expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["Fix the sink"]);
     fireEvent.change(search, { target: { value: "paint" } });
@@ -165,7 +165,7 @@ describe("booking a task", () => {
   });
 
   it("starts with nobody when it was made in that row, whoever is on the task", async () => {
-    open({ assigneeId: null, date: "2026-12-23" });
+    open({ assigneeIds: [], date: "2026-12-23" });
     fireEvent.click(await screen.findByRole("option", { name: /^Paint the hall/ }));
     expect(screen.getByRole("button", { name: "Nobody yet" }).getAttribute("aria-pressed")).toBe("true");
   });

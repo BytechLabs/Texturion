@@ -304,7 +304,7 @@ struct BookingSheet: View {
     private func choose(_ id: String) {
         taskId = id
         textsCustomer = nil
-        if start.assigneeId == nil { people = week.likelyPeople(BookingStart(taskId: id)) }
+        if start.assigneeIds.isEmpty { people = week.likelyPeople(BookingStart(taskId: id)) }
     }
 
     // MARK: - Who
