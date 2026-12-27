@@ -11839,6 +11839,10 @@ A contact's page was a form: every field open, two rows of tabs, and four places
 - **Unread has one sign**, the bold name with a dot by the time.
 - **A search looks through everything**, so while it runs the list's name and its filters are gone. They are back once it is cleared. A contact it finds is one row that opens the conversation, or their own page when they opted out and there is none. Everything it finds says who is blocked or opted out.
 - A row stays shaded while its menu is open, so it is clear which one the menu is for.
+- **A saved text is a "saved reply" everywhere**, in every client, on the website and in the history, in place of "template" (amends D255). In the message box a saved reply is one row to press, with no button on it. Its form asks for a category only once there is one, or from ten saved replies on.
+- **One call back for each person.** Only somebody's newest missed call or voicemail is marked and has Call back, on the calls list and on their page. A call the carrier marked as likely spam has neither, unless they are in Contacts or left a voicemail.
+- **At night the text can wait with one press.** Where the message box says how late it is for the customer, "Send at 8 AM" stands beside it and sends what is written in their next morning. The note is one short line: "about" says that the hour may come from their area code, and only when we don't know their time zone does it say so, with the way to set it. The waiting text says by itself when it goes: it comes into view when it is put off, is read out, and no notice repeats it. The line under it has the arrow of something that opens, and opens the same menu as the text.
+- **A dialog has one way out.** A question has Cancel and no cross. A form, a picker or a list has the cross and no Cancel. Pressing outside and Escape close both, as before.
 
 ## D274 - everything runs on Amazon and Cloudflare, and Supabase goes (amends D266)
 
@@ -11853,11 +11857,6 @@ One vendor held the database, sign-in, files and live updates, with one ceiling 
 - **Both Amazon projects have a spend limit** (D266), email and the database apart, so that a flood of email can't pause the database.
 - **One setting switches everybody at once.** While `SUPABASE_URL` is Supabase's address, the server works as before and passes the new addresses on. When it is our own, everything is answered here. Nothing is written in two places, so no two copies can disagree.
 - Supabase's copy is deleted once the new places have proved themselves. Until then the vendor list says that it exists.
-
-- **A saved text is a "saved reply" everywhere**, in every client, on the website and in the history, in place of "template" (amends D255). In the message box a saved reply is one row to press, with no button on it. Its form asks for a category only once there is one, or from ten saved replies on.
-- **One call back for each person.** Only somebody's newest missed call or voicemail is marked and has Call back, on the calls list and on their page. A call the carrier marked as likely spam has neither, unless they are in Contacts or left a voicemail.
-- **At night the text can wait with one press.** Where the message box says how late it is for the customer, "Send at 8 AM" stands beside it and sends what is written in their next morning. The note is one short line: "about" says that the hour may come from their area code, and only when we don't know their time zone does it say so, with the way to set it. The waiting text says by itself when it goes: it comes into view when it is put off, is read out, and no notice repeats it. The line under it has the arrow of something that opens, and opens the same menu as the text.
-- **A dialog has one way out.** A question has Cancel and no cross. A form, a picker or a list has the cross and no Cancel. Pressing outside and Escape close both, as before.
 
 ## D279 - Calls says what is new, and one caller is one row (amends D174, D264)
 
