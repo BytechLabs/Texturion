@@ -532,14 +532,30 @@ describe.runIf(process.env.LOONEXT_E2E_SIGN_IN_DATABASE_URL)("signing in on our 
       expect((await app.auth.getUser()).data.user?.email).toBe(address);
 
       await expect((await press(fresh)).text()).resolves.toContain("Not changed yet");
+      // The same link again says the same, however it is opened.
+      await expect((await open(fresh)).text()).resolves.toContain("Not changed yet");
+      await expect((await press(fresh)).text()).resolves.toContain("Not changed yet");
       expect((await app.auth.getUser()).data.user?.email).toBe(address);
       await expect((await press(old)).text()).resolves.toContain("Your email is changed");
-      expect((await open(old)).status).toBe(410);
       expect((await app.auth.getUser()).data.user?.email).toBe(next);
-      expect((await press(old)).status).toBe(410);
+      for (const link of [old, fresh]) {
+        // oxlint-disable-next-line no-await-in-loop -- one after the other
+        await expect((await open(link)).text()).resolves.toContain("Your email is changed");
+      }
+      await expect((await press(old)).text()).resolves.toContain("Your email is changed");
 
       expect((await signIn(address)).error).toMatchObject({ code: "invalid_credentials" });
       await expect(signIn(next)).resolves.toMatchObject({ error: null });
+    });
+
+    it("has links that end when it is called off", async () => {
+      const { app, address } = await newPerson();
+      const next = newAddress();
+      await app.auth.updateUser({ email: next });
+      const link = linkSentTo(next);
+      expect((await app.auth.updateUser({ password: OTHER_PASSWORD })).error).toBeNull();
+      expect((await h.fetch(new Request(link))).status).toBe(410);
+      expect((await app.auth.getUser()).data.user?.email).toBe(address);
     });
 
     it("says so in French, and shows a strange address as text", async () => {

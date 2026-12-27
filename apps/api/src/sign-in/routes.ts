@@ -292,7 +292,7 @@ signInRoutes.get("/verify", async (c) => {
   const token = c.req.query("token_hash") ?? "";
   const stored = await hashOf(signIn, token);
   const email = stored === null ? null : await askSignIn(signIn, "email_asked_for", { token: stored });
-  return emailChangePage(c, email === null ? { step: "expired" } : { step: "ask", token, email });
+  return emailChangePage(c, email === null ? { step: await becameOf(signIn, stored) } : { step: "ask", token, email });
 });
 
 signInRoutes.post("/verify/email-change", async (c) => {
@@ -300,9 +300,13 @@ signInRoutes.post("/verify/email-change", async (c) => {
   const token = new URLSearchParams(await c.req.text()).get("token_hash") ?? "";
   const { outcome } = await spendCode(c, signIn, { type: "email_change", token_hash: token });
   return emailChangePage(c, {
-    step: outcome === "half" || outcome === "changed" ? outcome : "expired",
+    step: outcome === "half" || outcome === "changed" ? outcome : await becameOf(signIn, await hashOf(signIn, token)),
   });
 });
+
+/** People open the same link twice, so a used one says where the change stands. */
+const becameOf = async (signIn: SignIn, stored: string | null) =>
+  (stored === null ? null : await askSignIn(signIn, "became_of_link", { token: stored })) ?? "expired";
 
 // ---------------------------------------------------------------------------
 // Signing in, and staying signed in
