@@ -706,7 +706,7 @@ describe("facts come from the lookups, not from the model", () => {
     expect(answer.answer).toBe(
       "I could not word this in a way I can stand behind, so here is exactly what I found.\n\n" +
         "customers, all of them:\n- name: “Sample Customer One”\n- name: “Sample Customer Three”\n\n" +
-        "Draft, written by Lou. Check it before you send it:\n> Hi! The visit is $180.\n> Want to book a time?",
+        "Draft, written by Lou. Lou's own words in it are not from your records. Check it before you send it:\n> Hi! The visit is $180.\n> Want to book a time?",
     );
     expect(answer.parts.at(-1)).toEqual({ kind: "draft", text: "Hi! The visit is $180.\nWant to book a time?" });
     expect(answer.answer).not.toContain("Nine");
@@ -718,7 +718,7 @@ describe("facts come from the lookups, not from the model", () => {
     const answer = await run(scripted(lookUp, wrong, wrong, wrong), WHO, reads(CUSTOMERS).transaction, said);
     expect(answer.outcome).toBe("found_only");
     // In the draft the name stands as the customer will read it, with nothing of the server's beside it.
-    expect(answer.answer).toContain("\n\nDraft, written by Lou. Check it before you send it:\n> Hi Sample Customer One, the visit is on.");
+    expect(answer.answer).toContain("\n\nDraft, written by Lou. Lou's own words in it are not from your records. Check it before you send it:\n> Hi Sample Customer One, the visit is on.");
     expect(answer.answer).not.toContain("Nine");
   });
 
@@ -911,7 +911,7 @@ describe("facts come from the lookups, not from the model", () => {
     const script = scripted(turn("((15% of 180 is 27.))\n\n> Hi Jordan, replacing a thermostat is 180 dollars installed.\n> Want us to book a time today?"));
     const answer = await run(script, WHO, reads().transaction, said);
     expect(answer.answer).toBe(
-      "15% of 180 is 27. (my own working, not read from your records)\n\nDraft, written by Lou. Check it before you send it:\n> Hi Jordan, replacing a thermostat is 180 dollars installed.\n> Want us to book a time today?\nFrom your message, not from your records: “installed”.\n\n(I did not look at your records for this.)",
+      "15% of 180 is 27. (my own working, not read from your records)\n\nDraft, written by Lou. Lou's own words in it are not from your records. Check it before you send it:\n> Hi Jordan, replacing a thermostat is 180 dollars installed.\n> Want us to book a time today?\nFrom your message, not from your records: “installed”.\n\n(I did not look at your records for this.)",
     );
     expect(answer.parts.map((part) => part.kind)).toEqual(["own", "lou", "draft", "server", "server", "server"]);
   });

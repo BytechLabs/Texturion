@@ -65,6 +65,7 @@ import {
   louConvertNotTypedProblem,
   louDayWord,
   louDraftClaimProblem,
+  louDraftClaims,
   louDraftCutProblem,
   louDraftFillProblem,
   louEverydayWord,
@@ -172,6 +173,8 @@ interface Words {
   /** The same comparisons of a time or a day, which is before or after and never above or below. */
   readonly whenOps: Readonly<Record<string, string>>;
   readonly tables: Readonly<Record<string, string>>;
+  /** One record of a table, for the line under a draft: "Filled in from a quote". */
+  readonly oneOf: Readonly<Record<string, string>>;
   readonly all: (table: string) => string;
   readonly where: (table: string, conditions: string) => string;
   readonly and: string;
@@ -214,7 +217,7 @@ interface Words {
   readonly draft: string;
   readonly unlooked: string;
   /** Under a draft: which record its values were filled in from. */
-  readonly draftFrom: string;
+  readonly draftFrom: (kind: string | undefined) => string;
   /** Under a draft: what it says on the person's word alone, and how the record itself stands. */
   readonly yourWord: (words: string) => string;
   readonly statusNow: (of: string | null) => string;
@@ -261,6 +264,22 @@ const WORDS: Readonly<Record<LouLocale, Words>> = {
       templates: "saved replies",
       tags: "tags",
     },
+    oneOf: {
+      calls: "a call",
+      contacts: "a customer",
+      conversations: "a conversation",
+      messages: "a text or note",
+      tasks: "a task",
+      task_comments: "a task comment",
+      profiles: "a crew name",
+      company_members: "a crew member",
+      phone_numbers: "a phone line",
+      payment_requests: "a payment request",
+      quotes: "a quote",
+      scheduled_messages: "a scheduled text",
+      templates: "a saved reply",
+      tags: "a tag",
+    },
     all: (table) => `${table}, all of them`,
     where: (table, conditions) => `${table} where ${conditions}`,
     and: " and ",
@@ -293,9 +312,9 @@ const WORDS: Readonly<Record<LouLocale, Words>> = {
     found: "I could not word this in a way I can stand behind, so here is exactly what I found.",
     failed: "One lookup did not work, so something may be missing here.",
     own: "(my own working, not read from your records)",
-    draft: "Draft, written by Lou. Check it before you send it:",
+    draft: "Draft, written by Lou. Lou's own words in it are not from your records. Check it before you send it:",
     unlooked: "(I did not look at your records for this.)",
-    draftFrom: "Filled in from",
+    draftFrom: (kind) => (kind === undefined ? "Filled in from" : `Filled in from ${kind}`),
     yourWord: (words) => `From your message, not from your records: ${words}.`,
     statusNow: (of) => (of === null ? "Status in your records:" : `Status in your records (${of}):`),
     flagOn: "Lou's note on ",
@@ -333,6 +352,22 @@ const WORDS: Readonly<Record<LouLocale, Words>> = {
       templates: "réponses enregistrées",
       tags: "étiquettes",
     },
+    oneOf: {
+      calls: "un appel",
+      contacts: "un client",
+      conversations: "une conversation",
+      messages: "un texto ou une note",
+      tasks: "une tâche",
+      task_comments: "un commentaire de tâche",
+      profiles: "un nom de l'équipe",
+      company_members: "un membre de l'équipe",
+      phone_numbers: "une ligne téléphonique",
+      payment_requests: "une demande de paiement",
+      quotes: "un devis",
+      scheduled_messages: "un texto programmé",
+      templates: "une réponse enregistrée",
+      tags: "une étiquette",
+    },
     all: (table) => `${table}, sans filtre`,
     where: (table, conditions) => `${table} où ${conditions}`,
     and: " et ",
@@ -364,9 +399,9 @@ const WORDS: Readonly<Record<LouLocale, Words>> = {
     found: "Je n'ai pas pu formuler cela de façon sûre, alors voici exactement ce que j'ai trouvé.",
     failed: "Une recherche n'a pas fonctionné : il peut manquer quelque chose ici.",
     own: "(mon propre raisonnement, pas lu dans vos données)",
-    draft: "Brouillon, rédigé par Lou. Vérifiez-le avant de l'envoyer :",
+    draft: "Brouillon, rédigé par Lou. Les mots de Lou n'y viennent pas de vos dossiers. Vérifiez-le avant de l'envoyer :",
     unlooked: "(Je n'ai pas consulté vos données pour cela.)",
-    draftFrom: "Rempli à partir de",
+    draftFrom: (kind) => (kind === undefined ? "Rempli à partir de" : `Rempli à partir d'${kind}`),
     yourWord: (words) => `D'après votre message, pas d'après vos dossiers : ${words}.`,
     statusNow: (of) => (of === null ? "Statut dans vos dossiers :" : `Statut dans vos dossiers (${of}) :`),
     flagOn: "Note de Lou sur ",
@@ -933,13 +968,19 @@ function isCut(lookup: LouLookup, row: Row, column: string, showing: LouShowing)
 }
 
 /**
+ * What a lookup can be a step through: who or where something belongs to. A task, a text, a call or a
+ * comment is what somebody asked about, and one that is found and passed over is always said.
+ */
+const STEPS = new Set(["contacts", "conversations", "company_members", "profiles", "phone_numbers", "tags"]);
+
+/**
  * Whether a lookup was only a step on the way: each row's own id was asked by in a lookup of
  * another table, as when a customer is found by name and the tasks by that customer. Any other
  * id a row holds says nothing of it: five texts all hold the id of their conversation. And a
  * lookup with more rows than were read is never one, or the unread ones would go unsaid.
  */
 function steppedOn(lookup: LouLookup, lookups: readonly LouLookup[]): boolean {
-  if (lookup.more || lookup.rows.length === 0) return false;
+  if (lookup.more || lookup.rows.length === 0 || !STEPS.has(tableOf(lookup) ?? "")) return false;
   const asked = new Set<string>();
   for (const other of lookups) {
     if (other.input.table === lookup.input.table || !Array.isArray(other.input.where)) continue;
@@ -950,6 +991,14 @@ function steppedOn(lookup: LouLookup, lookups: readonly LouLookup[]): boolean {
   }
   return lookup.rows.every((row) => typeof row.id === "string" && asked.has(row.id.toLowerCase()));
 }
+
+/** The column that is the text of a record somebody wrote or said, for the records that are one: a text, a voicemail, a comment, what a search found. */
+function textOf(lookup: LouLookup): string | null {
+  if (lookup.tool === "search") return "words";
+  const table = tableOf(lookup) ?? "";
+  return Object.hasOwn(TEXT_OF, table) ? (TEXT_OF[table] ?? null) : null;
+}
+const TEXT_OF: Readonly<Record<string, string>> = { messages: "body", calls: "voicemail_transcript", task_comments: "body" };
 
 /** One value of one row, as a part that says where it is from. */
 /** The column a value is of: in a count by something, the value of a group is that something's. */
@@ -1635,6 +1684,8 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
   const rowsShown = new Map<string, Set<number>>();
   /** Rows a draft took a value from. Each is named under its draft, and the person is shown nothing else of it. */
   const rowsDrafted = new Map<string, Set<number>>();
+  /** Of those, the rows whose own text a draft holds. A text whose customer's name alone is in a draft was never in front of the person. */
+  const textsDrafted = new Map<string, Set<number>>();
   const noned = new Set<string>();
   /** Words about how a record stands, from sentences that showed nothing yet. */
   let standing: string[] = [];
@@ -1927,6 +1978,7 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
         if (!says(row[column])) { problem(`[[${reference}]] is empty, and a draft cannot say so to a customer. Leave it out of the draft.`); return; }
         parts.push({ ...valuePart(lookup, row, column, showing), draft: true });
         rowsDrafted.set(ref, (rowsDrafted.get(ref) ?? new Set<number>()).add(Number(index)));
+        if (column === textOf(lookup)) textsDrafted.set(ref, (textsDrafted.get(ref) ?? new Set<number>()).add(Number(index)));
         sentence.push({ ref, row: index, column });
         drafted.push({ ref, row: index, column });
         return;
@@ -2219,14 +2271,16 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
         const one = labels.length > 0 ? beside : [...labelParts(lookup, row, [], showing, theirs).slice(0, 1), server(`${theirs === "customer" ? ", " : " ("}${ledger.words(lookup)})`)];
         // On the line under the draft, whether the draft ended its own line or the answer ended with it.
         const broke = parts.at(-1)?.text.endsWith("\n") === true;
-        parts.push(server(`${broke ? "" : "\n"}${WORDS[showing.locale].draftFrom}`), ...one, server("\n"));
+        // With the kind of record it is: a time a quote was sent says nothing of a payment link.
+        const kind = WORDS[showing.locale].oneOf[tableOf(lookup) ?? ""];
+        parts.push(server(`${broke ? "" : "\n"}${WORDS[showing.locale].draftFrom(kind)}`), ...one, server("\n"));
       }
       // What a draft says of how something stands, "paid", "cancelled", "confirmed", a customer takes as the crew's word.
       // A status filled into the draft stands behind it. So does the person's own word, said the same way in their last
       // messages, and then the line under the draft says that it is their word and not their records', with how the
       // record itself stands. With neither behind it, the draft is not shown.
       const typed = piece.text.replaceAll(REFERENCE, " ");
-      const claims = louClaims(typed);
+      const claims = louDraftClaims(typed);
       const record = several || lookup === undefined || row === undefined ? null : { lookup, row };
       if (claims.length > 0) {
         const claimed = (claim: { readonly word: string; readonly not: boolean }): string => `${claim.not ? "not " : ""}${claim.word}`;
@@ -2238,7 +2292,11 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
           for (const one of drafted) {
             // A time only: an amount received can be $0.00, and its column's name would say "received" all the same.
             const { kind } = record.lookup.tool === "search" ? { kind: "" } : columnOf(tableOf(record.lookup), columnShown(record.lookup, one.column));
-            if (DRAFT_KINDS.has(kind)) for (const word of louClaimsOfTime(ownName(one.column))) byStatus.add(word);
+            if (!DRAFT_KINDS.has(kind)) continue;
+            // A visit is booked while its time is still to come and its record is not done.
+            const at = record.row[one.column];
+            const ahead = typeof at === "string" && Date.parse(at) > (showing.now ?? new Date()).getTime() && !says(record.row.done_at);
+            for (const word of louClaimsOfTime(ownName(one.column), ahead)) byStatus.add(word);
           }
         }
         // The person's word counts for the record the draft is for. A sentence that names somebody else says nothing of this one:
@@ -2295,7 +2353,9 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
     const filled = rowsDrafted.get(ref)?.size ?? 0;
     if (rows.size === 0 && filled > 0) {
       // The line under the draft names each row it was filled in from. When those are all there is, nothing is left to say.
-      if (lookup.more || filled < counted) left.push(WORDS[showing.locale].draftOnly(filled, found, ledger.words(lookup)));
+      const text = textOf(lookup);
+      const inFront = text === null ? filled : (textsDrafted.get(ref)?.size ?? 0);
+      if (lookup.more || inFront < counted) left.push(WORDS[showing.locale].draftOnly(filled, found, ledger.words(lookup)));
       continue;
     }
     left.push(rows.size === 0 ? WORDS[showing.locale].notShown(found, ledger.words(lookup)) : WORDS[showing.locale].shownOf(rows.size, found, ledger.words(lookup)));

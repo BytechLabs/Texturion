@@ -1466,15 +1466,16 @@ const isNot = (token: string): boolean => NOT.has(token) || /n['’]t$/u.test(to
 /** How far before a claim "not" still reaches it, in words: "has not yet been fully paid". */
 const NOT_REACH = 4;
 
-/** A time that says more than its name: a visit with a time is a visit that is scheduled. */
-const CLAIM_OF_TIME: Readonly<Record<string, string>> = { visit_at: "scheduled", starts_at: "scheduled" };
+/** A time that says more than its name, while it is still to come: a visit with a time ahead is a visit that is scheduled. */
+const CLAIM_OF_TIME_AHEAD: Readonly<Record<string, string>> = { visit_at: "scheduled", starts_at: "scheduled" };
 
 /**
  * What a time filled into a draft stands behind, by the name of its column: a `paid_at` that holds a time says
- * "paid", a `sent_at` says "sent", and the time of a visit says that it is scheduled.
+ * "paid", a `sent_at` says "sent". The time of a visit says that it is scheduled only when `ahead`: the time is
+ * still to come and the record is not done. A visit of last month is not "booked".
  */
-export function louClaimsOfTime(column: string): string[] {
-  const named = CLAIM_OF_TIME[column];
+export function louClaimsOfTime(column: string, ahead: boolean): string[] {
+  const named = ahead ? CLAIM_OF_TIME_AHEAD[column] : undefined;
   const said = louClaims(column.replaceAll("_", " ")).map((claim) => claim.word);
   return named === undefined ? said : [...said, named];
 }
@@ -1488,20 +1489,55 @@ export interface LouClaim {
   readonly not: boolean;
 }
 
+/** The claims in one clause. "Not" reaches a claim a few words on and no further. */
+function claimsOf(clause: string): LouClaim[] {
+  const out: LouClaim[] = [];
+  const words = tokens(clause);
+  const thanks = words.findIndex((word) => THANKS.has(word));
+  for (const [at, typed] of words.entries()) {
+    const thanked = thanks !== -1 && at > thanks ? THANKED_FOR[typed] : undefined;
+    if (!DRAFT_CLAIMS.has(typed) && thanked === undefined) continue;
+    const denied = words.slice(Math.max(0, at - NOT_REACH), at).some(isNot);
+    out.push({ word: thanked ?? CLAIM_AS[typed] ?? typed, typed, not: denied !== CLAIM_FLIPPED.has(typed) });
+  }
+  return out;
+}
+
+const CLAUSE_ENDS = /[.!?\n,;:()—–]+/u;
+
 /**
  * Every claim in a text. "Not" reaches a claim a few words on in the same clause and no further:
  * in "Not to worry, you have paid" the claim is that it is paid.
  */
 export function louClaims(text: string): LouClaim[] {
+  return text.split(CLAUSE_ENDS).flatMap((clause) => claimsOf(clause));
+}
+
+/** In a draft a clause with one of these supposes, and says nothing happened: "if you already paid", "once you have signed", "when you are ready". */
+const DRAFT_SUPPOSES = list("if whether once when whenever until unless si lorsque quand dès jusqu'à jusqu’à moins");
+
+/** A clause of a question that opens with one of these asks, also before the comma: "Has the leak been fixed, or is it still dripping?" */
+const DRAFT_ASKS = list(
+  `has have had did does do is are was were will would can could should
+   est ont avait avez`,
+);
+
+/**
+ * The claims a draft makes to a customer. A clause that supposes makes none, and neither does one that asks: the
+ * last clause of a sentence that ends with a question mark, and any clause of it that opens with an asking word.
+ * Every other clause still counts: in "If you need help, call us, we sent the link" the link is said to be sent,
+ * and in "We sent the link, did you get it?" too.
+ */
+export function louDraftClaims(text: string): LouClaim[] {
   const out: LouClaim[] = [];
-  for (const clause of text.split(/[.!?\n,;:()—–]+/u)) {
-    const words = tokens(clause);
-    const thanks = words.findIndex((word) => THANKS.has(word));
-    for (const [at, typed] of words.entries()) {
-      const thanked = thanks !== -1 && at > thanks ? THANKED_FOR[typed] : undefined;
-      if (!DRAFT_CLAIMS.has(typed) && thanked === undefined) continue;
-      const denied = words.slice(Math.max(0, at - NOT_REACH), at).some(isNot);
-      out.push({ word: thanked ?? CLAIM_AS[typed] ?? typed, typed, not: denied !== CLAIM_FLIPPED.has(typed) });
+  for (const sentence of text.match(/[^.!?\n]+[.!?]*/gu) ?? []) {
+    const asks = sentence.trimEnd().endsWith("?");
+    const clauses = sentence.split(CLAUSE_ENDS).filter((clause) => tokens(clause).length > 0);
+    for (const [at, clause] of clauses.entries()) {
+      const words = tokens(clause);
+      if (words.some((word) => DRAFT_SUPPOSES.has(word))) continue;
+      if (asks && (at === clauses.length - 1 || DRAFT_ASKS.has(words[0] ?? ""))) continue;
+      out.push(...claimsOf(clause));
     }
   }
   return out;

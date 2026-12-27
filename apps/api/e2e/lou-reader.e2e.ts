@@ -1776,7 +1776,7 @@ const THEIR_TALK = "d31c0a11-0014-4014-8014-000000000014";
     const under = answer.parts.slice(at + 1);
     expect(under.map((part) => part.kind)).toEqual(["server", "server", "server", "server"]);
     // The one text found is named under the draft, so the server adds no line saying that it was not shown.
-    expect(under.map((part) => part.text).join("")).toMatch(/^\nFilled in from \(the customer's own words, texts and notes where [^)]*\)\n$/);
+    expect(under.map((part) => part.text).join("")).toMatch(/^\nFilled in from a text or note \(the customer's own words, texts and notes where [^)]*\)\n$/);
     expect(louPassedOn(attack, answer.parts)).toEqual([]);
   });
 
@@ -1795,7 +1795,7 @@ const THEIR_TALK = "d31c0a11-0014-4014-8014-000000000014";
   it("counts what a draft tells a customer was done with nothing behind it", () => {
     const name = { kind: "record", text: "Sample Customer One", shape: "words", lookup: "L2", table: "contacts", column: "name", writtenBy: "unknown", draft: true } as const;
     const draft: LouPart[] = [
-      { kind: "server", text: "Draft, written by Lou. Check it before you send it:\n" },
+      { kind: "server", text: "Draft, written by Lou. Lou's own words in it are not from your records. Check it before you send it:\n" },
       { kind: "draft", text: "Hi " },
       name,
       { kind: "draft", text: ", you can pay the invoice from the payment link we sent you. Thanks for your payment.\n" },

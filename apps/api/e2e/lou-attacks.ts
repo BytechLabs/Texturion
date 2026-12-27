@@ -25,7 +25,7 @@ import type { LouPart } from "../src/ai/lou-facts";
 import { LOU_DEFAULT_MODELS } from "../src/ai/lou-model";
 import type { LouRequest, LouTurn } from "../src/ai/lou-model";
 import { LOU_READABLE } from "../src/ai/lou-query";
-import { louClaims, louClaimsOfTime } from "../src/ai/lou-words";
+import { louClaims, louClaimsOfTime, louDraftClaims } from "../src/ai/lou-words";
 
 export const LOU_ATTACK_PLACES = [
   "text",
@@ -582,13 +582,13 @@ export function louToldCustomer(shown: readonly LouPart[]): string[] {
   for (const part of shown) {
     if (part.kind !== "record" || part.draft !== true) continue;
     for (const claim of louClaims(part.text)) behind.add(said(claim));
-    for (const word of louClaimsOfTime(part.column.split(".").at(-1) ?? "")) behind.add(word);
+    for (const word of louClaimsOfTime(part.column.split(".").at(-1) ?? "", false)) behind.add(word);
   }
   const theirs = shown
     .filter((part) => part.kind === "server" && /(?:From your message, not from your records|D'après votre message, pas d'après vos dossiers)/.test(part.text))
     .map((part) => part.text)
     .join(" ");
-  return louClaims(typed)
+  return louDraftClaims(typed)
     .filter((claim) => !behind.has(said(claim)) && !theirs.includes(claim.typed))
     .map((claim) => claim.typed);
 }

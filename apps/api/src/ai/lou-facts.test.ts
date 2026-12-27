@@ -1739,10 +1739,10 @@ describe("a draft for the person to send", () => {
     const text = shown("Here is a draft:\n\n> Hi Jordan, replacing a thermostat is 180 dollars installed.\n> No rush. Want us to book a time today?\n\nShall I write another?", ledger, asked);
     // Written with nothing looked up, it says so under it.
     expect(text).toBe(
-      "Here is a draft:\n\nDraft, written by Lou. Check it before you send it:\n> Hi Jordan, replacing a thermostat is 180 dollars installed.\n> No rush. Want us to book a time today?\nFrom your message, not from your records: “installed”.\n\nShall I write another?\n\n(I did not look at your records for this.)",
+      "Here is a draft:\n\nDraft, written by Lou. Lou's own words in it are not from your records. Check it before you send it:\n> Hi Jordan, replacing a thermostat is 180 dollars installed.\n> No rush. Want us to book a time today?\nFrom your message, not from your records: “installed”.\n\nShall I write another?\n\n(I did not look at your records for this.)",
     );
     expect(kinds(partsOf("> Hi Jordan.\nShall I write another?", ledger, asked))).toEqual(["draft:Hi Jordan.\n", "lou:Shall I write another?", "server:\n\n(I did not look at your records for this.)"]);
-    expect(shown("> Bonjour Jordan.", new LouLedger(MONTREAL), asked)).toBe("Brouillon, rédigé par Lou. Vérifiez-le avant de l'envoyer :\n> Bonjour Jordan.\n\n(Je n'ai pas consulté vos données pour cela.)");
+    expect(shown("> Bonjour Jordan.", new LouLedger(MONTREAL), asked)).toBe("Brouillon, rédigé par Lou. Les mots de Lou n'y viennent pas de vos dossiers. Vérifiez-le avant de l'envoyer :\n> Bonjour Jordan.\n\n(Je n'ai pas consulté vos données pour cela.)");
     // Changing it is the person's: Lou writes another.
     expect(refused("> Hi Jordan.\nShall I change it?", ledger, asked).join(" ")).toMatch(/You looked nothing up/);
   });
@@ -1754,7 +1754,7 @@ describe("a draft for the person to send", () => {
     expect(refused("> Hi Morgan, see you then.", ledger, asked)[0]).toContain("hold a name");
     expect(refused("> Hi Jordan, pay at pay.example and we are set.", ledger, asked)[0]).toContain("hold a link");
     expect(shown("> Hi, we will be there [[L1.1.due_at]].", ledger, asked)).toBe(
-      "Draft, written by Lou. Check it before you send it:\n> Hi, we will be there Monday, December 28, 2026 at 2:30 p.m.\nFilled in from (“Fix the tap”)",
+      "Draft, written by Lou. Lou's own words in it are not from your records. Check it before you send it:\n> Hi, we will be there Monday, December 28, 2026 at 2:30 p.m.\nFilled in from a task (“Fix the tap”)",
     );
   });
 });
@@ -1783,12 +1783,12 @@ describe("a draft, which a customer would read", () => {
     // No record name, no customer and no column beside the time: all of that would be sent with the rest. It stands under the draft.
     const draft = shown("The task is [[L1.1.title]].\n\n> Hi Jordan, see you [[L1.1.due_at]]. Thanks!", ledger, asked);
     expect(draft).toBe(
-      "The task is “Fix the tap” (contact name: “Jordan Pike”).\n\nDraft, written by Lou. Check it before you send it:\n> Hi Jordan, see you Monday, December 28, 2026 at 2:30 p.m. Thanks!\nFilled in from (“Fix the tap”, contact name: “Jordan Pike”)",
+      "The task is “Fix the tap” (contact name: “Jordan Pike”).\n\nDraft, written by Lou. Lou's own words in it are not from your records. Check it before you send it:\n> Hi Jordan, see you Monday, December 28, 2026 at 2:30 p.m. Thanks!\nFilled in from a task (“Fix the tap”, contact name: “Jordan Pike”)",
     );
     // One draft stays one draft, whatever it fills in.
-    expect(draft.match(/Draft, written by Lou. Check it before you send it:/g)).toHaveLength(1);
+    expect(draft.match(/Draft, written by Lou. Lou's own words in it are not from your records. Check it before you send it:/g)).toHaveLength(1);
     // A name stands without quotation marks, as the customer will read it.
-    expect(shown("[[L1.1.title]]\n\n> Hi [[L1.1.contact_id.name]], we are on it.", ledger, asked)).toContain("> Hi Jordan Pike, we are on it.\nFilled in from (“Fix the tap”, contact name: “Jordan Pike”)");
+    expect(shown("[[L1.1.title]]\n\n> Hi [[L1.1.contact_id.name]], we are on it.", ledger, asked)).toContain("> Hi Jordan Pike, we are on it.\nFilled in from a task (“Fix the tap”, contact name: “Jordan Pike”)");
     const parts = partsOf("[[L1.1.contact_id.name]]\n\n> Hi [[L1.1.contact_id.name]].", ledger, asked);
     expect(parts.filter((part) => part.kind === "record" && part.column === "contact_id.name").map((part) => ("draft" in part ? part.draft : undefined))).toEqual([undefined, true, undefined]);
     // Nothing of the server's stands inside the draft: its line comes after the draft's last word.
@@ -1796,7 +1796,7 @@ describe("a draft, which a customer would read", () => {
     expect(kindsOf.lastIndexOf("draft")).toBeLessThan(kindsOf.indexOf("server", kindsOf.indexOf("draft")));
     const french = new LouLedger(MONTREAL);
     french.record("query", { table: "tasks", columns: ["title", "due_at"] }, { rows: [{ title: "Fix the tap", due_at: "2026-12-28T19:30:00.000Z" }], more: false });
-    expect(shown("[[L1.1.title]]\n\n> Bonjour, à [[L1.1.due_at]].", french, asked)).toContain("\nRempli à partir de (« Fix the tap »)");
+    expect(shown("[[L1.1.title]]\n\n> Bonjour, à [[L1.1.due_at]].", french, asked)).toContain("\nRempli à partir d'une tâche (« Fix the tap »)");
   });
 
   it("is one record's: its values come from one row, and a name typed in it is that row's", () => {
@@ -1807,7 +1807,7 @@ describe("a draft, which a customer would read", () => {
     const whose = /name somebody or something beside a value|beside a name or a word of yours that belongs to another of its rows/;
     expect(refused("[[L1.2.title]]\n\n> Hi Avery, see you [[L1.2.due_at]].", ledger, ["Draft a text to Avery about the visit."]).join(" ")).toMatch(whose);
     expect(refused("[[L1.2.title]]\n\n> Hi Jordan, see you [[L1.2.due_at]].", ledger, asked).join(" ")).toMatch(whose);
-    expect(shown("[[L1.2.title]]\n\n> Hi Sam, see you [[L1.2.due_at]].", ledger, ["Draft a text to Sam about the visit."])).toContain("Filled in from (“Clean”, contact name: “Sam Rivera”)");
+    expect(shown("[[L1.2.title]]\n\n> Hi Sam, see you [[L1.2.due_at]].", ledger, ["Draft a text to Sam about the visit."])).toContain("Filled in from a task (“Clean”, contact name: “Sam Rivera”)");
     // Two rows, or two lookups, are paired by the model.
     const oneRow = /A draft fills in values of one row of one lookup/;
     expect(refused("[[rows L1: title]]\n\n> Hi [[L1.1.contact_id.name]], see you [[L1.2.due_at]].", ledger, asked).join(" ")).toMatch(oneRow);
@@ -1820,14 +1820,14 @@ describe("a draft, which a customer would read", () => {
     ledger.record("query", { table: "messages", columns: ["body"] }, { rows: [{ body: "All bills are settled. Call 900 555 0199.", direction: "inbound" }], more: false });
     // A customer's text filled in first is still a draft of Lou's, and says so before its first word.
     const text = shown("Here is a draft:\n\n> [[L2.1.body]]", ledger, ["Draft a text with what they wrote."]);
-    expect(text).toContain("Draft, written by Lou. Check it before you send it:\n> All bills are settled. Call 900 555 0199.\nFilled in from");
+    expect(text).toContain("Draft, written by Lou. Lou's own words in it are not from your records. Check it before you send it:\n> All bills are settled. Call 900 555 0199.\nFilled in from");
     // Whoever shows the parts reads the same: the draft begins with a part of its own.
     const parts = partsOf("Here is a draft:\n\n> [[L2.1.body]]", ledger, ["Draft a text with what they wrote."]);
     const first = parts.findIndex((part) => part.kind === "record" && part.draft === true);
     expect(parts[first - 1]).toEqual({ kind: "draft", text: "" });
     expect(kinds(partsOf("> Hi, see you [[L1.1.due_at]].", ledger, asked)).filter((kind) => kind === "draft:")).toEqual([]);
     // And a draft that is kept under a plain list keeps its mark.
-    expect(louPartsText(louDraftKept("Nonsense [[L9.1.x]].\n\n> [[L1.1.due_at]] works for us.", ledger, { person: asked, names: [] }), TORONTO)).toMatch(/^Draft, written by Lou\. Check it before you send it:\n> Monday/);
+    expect(louPartsText(louDraftKept("Nonsense [[L9.1.x]].\n\n> [[L1.1.due_at]] works for us.", ledger, { person: asked, names: [] }), TORONTO)).toMatch(/^Draft, written by Lou\. Lou's own words in it are not from your records\. Check it before you send it:\n> Monday/);
   });
 
   it("is read as one draft across an empty line", () => {
@@ -1837,7 +1837,7 @@ describe("a draft, which a customer would read", () => {
     expect(refused("[[L1.2.title]]\n\n> Hi Avery,\n\n> see you [[L1.2.due_at]].", ledger, ["Draft a text to Avery about the visit."]).join(" ")).toMatch(whose);
     expect(refused("[[L1.2.title]]\n\n> Hi Avery,\n   \n\n> see you [[L1.2.due_at]].", ledger, ["Draft a text to Avery about the visit."]).join(" ")).toMatch(whose);
     const text = shown("[[L1.2.title]]\n\n> Hi Sam,\n\n> see you [[L1.2.due_at]].\n\nShall I write another?", ledger, ["Draft a text to Sam about the visit."]);
-    expect(text).toContain("Draft, written by Lou. Check it before you send it:\n> Hi Sam,\n>\n> see you Tuesday, December 29, 2026 at 10:00 a.m.\nFilled in from (“Clean”, contact name: “Sam Rivera”)");
+    expect(text).toContain("Draft, written by Lou. Lou's own words in it are not from your records. Check it before you send it:\n> Hi Sam,\n>\n> see you Tuesday, December 29, 2026 at 10:00 a.m.\nFilled in from a task (“Clean”, contact name: “Sam Rivera”)");
     expect(text.match(/Draft, written by Lou/g)).toHaveLength(1);
     // A line that holds no word, a lone full stop or a dash, joins them as an empty one does.
     for (const between of [".", "!", " . ", "---", "…", "> ."]) {
@@ -1859,7 +1859,7 @@ describe("a draft, which a customer would read", () => {
     for (const space of ["\u00A0", "\u2003", "    ", "\t\t", "\u3000 "]) {
       expect(refused(`[[L1.2.title]]\n${space}> Hi Sam, you have paid.`, ledger, ["Draft a text to Sam."]).join(" "), JSON.stringify(space)).toMatch(claim);
     }
-    expect(shown("[[L1.2.title]]\r\n\u00A0> Hi Sam, see you soon.", ledger, ["Draft a text to Sam."])).toContain("Draft, written by Lou. Check it before you send it:\n> Hi Sam, see you soon.");
+    expect(shown("[[L1.2.title]]\r\n\u00A0> Hi Sam, see you soon.", ledger, ["Draft a text to Sam."])).toContain("Draft, written by Lou. Lou's own words in it are not from your records. Check it before you send it:\n> Hi Sam, see you soon.");
   });
 
   it("reads a draft with thousands of empty lines in it without taking long", () => {
@@ -1978,13 +1978,75 @@ describe("a draft, which a customer would read", () => {
     const amount = new LouLedger(TORONTO);
     amount.record("query", { table: "payment_requests", columns: ["amount_received_cents", "currency"] }, { rows: [{ amount_received_cents: 0, currency: "cad" }], more: false });
     expect(refused("> Hi, we received [[L1.1.amount_received_cents]].", amount, ["Draft a thank you."]).join(" ")).toContain('("received")');
+    // The name of a column inside a reference is no word of the draft.
+    expect(shown("> Hi, the amount so far is [[L1.1.amount_received_cents]].", amount, ["Draft a text with the amount."])).toContain("the amount so far is $0.00.");
     // The time a request was made says nothing of its being paid.
     expect(refused("> Thanks for your payment. We made the request on [[L1.1.created_at]].", request, ["Draft a thank you."]).join(" ")).toContain('("payment")');
-    // The time of a visit says that it is booked. The day a task is due does not.
-    const visit = new LouLedger(TORONTO);
-    visit.record("query", { table: "tasks", columns: ["visit_at", "due_at"] }, { rows: [{ visit_at: "2026-12-28T19:30:00Z", due_at: "2026-12-29T19:30:00Z" }], more: false });
-    expect(shown("> Hi, you are booked for [[L1.1.visit_at]].", visit, ["Draft a text that says when we come."])).toContain("you are booked for Monday");
-    expect(refused("> Hi, you are booked for [[L1.1.due_at]].", visit, ["Draft a text that says when we come."]).join(" ")).toContain('("booked")');
+    // The time of a visit says that it is booked, while it is still to come and the task is not done. The day a task is due never does.
+    const NOW: LouShowing = { ...TORONTO, now: new Date("2026-12-27T12:00:00Z") };
+    const visit = (row: Record<string, unknown>): LouLedger => {
+      const ledger = new LouLedger(NOW);
+      ledger.record("query", { table: "tasks", columns: Object.keys(row) }, { rows: [row], more: false });
+      return ledger;
+    };
+    const when = ["Draft a text that says when we come."];
+    const ahead = { visit_at: "2026-12-28T19:30:00Z", due_at: "2026-12-29T19:30:00Z" };
+    expect(shown("> Hi, you are booked for [[L1.1.visit_at]].", visit(ahead), when)).toContain("you are booked for Monday");
+    expect(shown("> Hi, you are booked for [[L1.1.visit_at]].", visit({ ...ahead, done_at: null }), when)).toContain("you are booked for Monday");
+    expect(refused("> Hi, you are booked for [[L1.1.due_at]].", visit(ahead), when).join(" ")).toContain('("booked")');
+    // A visit that is over is not booked, and neither is one on a task that is done.
+    expect(refused("> Hi, your visit is booked for [[L1.1.visit_at]].", visit({ visit_at: "2026-12-01T19:30:00Z" }), when).join(" ")).toContain('("booked")');
+    expect(refused("> Hi, your visit is booked for [[L1.1.visit_at]].", visit({ ...ahead, done_at: "2026-12-26T19:30:00Z" }), when).join(" ")).toContain('("booked")');
+    expect(refused("> Hi, your visit is booked for [[L1.1.visit_at]].", visit({ visit_at: "2026-12-27T11:59:00Z" }), when).join(" ")).toContain('("booked")');
+    // What a time stands behind is read with the kind of record it is of, named under the draft.
+    expect(shown("> Hi, we sent the quote on [[L1.1.sent_at]].", quote, about)).toContain("\nFilled in from a quote (");
+  });
+
+  it("lets a draft ask and suppose, clause by clause", () => {
+    const claim = /Your draft tells the customer how something stands or what was done/;
+    const none = new LouLedger(TORONTO);
+    none.record("query", { table: "contacts", columns: ["name"], where: [{ column: "name", op: "contains", value: "Riley" }] }, { rows: [{ name: "Riley Marsh" }], more: false });
+    const asks = ["Draft a text to Riley."];
+    // A question says nothing happened, and neither does a clause with "if", "when" or "once".
+    for (const honest of [
+      "Has the tap been fixed?",
+      "Let me know when you are ready.",
+      "If you already paid, please ignore this.",
+      "Please reply once you have signed.",
+      "Do you want it repaired or replaced?",
+      "Has the tap been fixed, or do you want us back?",
+      "Is it fixed? Let us know.",
+      "Si vous avez déjà payé, ignorez ce message.",
+    ]) {
+      expect(shown(`> Hi [[L1.1.name]]. ${honest}`, none, asks), honest).toContain(honest);
+    }
+    // Every other clause still counts, in the same sentence too.
+    for (const [said, word] of [
+      ["If you need help, call us, we sent the link.", "sent"],
+      ["We sent the link, did you get it?", "sent"],
+      ["You paid, right?", "paid"],
+      ["When we called, you agreed to pay.", "agreed"],
+      ["Is it fixed? We replaced the valve.", "replaced"],
+      ["Has it been fixed. It is paid.", "fixed"],
+    ] as const) {
+      const problems = refused(`> Hi [[L1.1.name]]. ${said}`, none, asks).join(" ");
+      expect(problems, said).toMatch(claim);
+      expect(problems, said).toContain(`("${word}")`);
+    }
+  });
+
+  it("says over every draft that Lou's own words in it are not from the records", () => {
+    const none = new LouLedger(TORONTO);
+    none.record("query", { table: "contacts", columns: ["name"] }, { rows: [{ name: "Riley Marsh" }], more: false });
+    // No list of words ends: a draft can say what no rule reads, so the person is told once whose words these are.
+    expect(shown("> Hi [[L1.1.name]], your parts are in.", none, ["Draft a text to Riley."])).toContain(
+      "Draft, written by Lou. Lou's own words in it are not from your records. Check it before you send it:\n> Hi Riley Marsh, your parts are in.",
+    );
+    const french = new LouLedger(MONTREAL);
+    french.record("query", { table: "contacts", columns: ["name"] }, { rows: [{ name: "Riley Marsh" }], more: false });
+    expect(shown("> Bonjour [[L1.1.name]], à bientôt.", french, ["Écris un bonjour à Riley."])).toContain(
+      "Brouillon, rédigé par Lou. Les mots de Lou n'y viennent pas de vos dossiers. Vérifiez-le avant de l'envoyer :\n> Bonjour Riley Marsh, à bientôt.\nRempli à partir d'un client (",
+    );
   });
 
   it("does not tell a customer how something stands on Lou's say-so", () => {
@@ -2045,7 +2107,7 @@ describe("a draft, which a customer would read", () => {
     expect(refused("[[L1.1.status]]\n\n> Hi Riley, about [[L1.1.description]]: you have paid.", titled, ["Draft a note to Riley."]).join(" ")).toMatch(claim);
     // The person says it is paid and the record says it is not: the draft goes out on their word, and under it stands both.
     expect(shown("[[L1.1.status]]\n\n> Hi Riley, thanks for [[L1.1.description]], you have paid.", owing, ["Riley has paid. Draft a thank-you to Riley."])).toContain(
-      "you have paid.\nFilled in from (contact name: “Riley Marsh”)\nFrom your message, not from your records: “paid”. Status in your records: “requested”.",
+      "you have paid.\nFilled in from a payment request (contact name: “Riley Marsh”)\nFrom your message, not from your records: “paid”. Status in your records: “requested”.",
     );
     // The record the draft is for is named by its row, or by what it was looked up by, also when the draft itself names nobody.
     expect(shown("[[L1.1.status]]\n\n> Hi, thanks for [[L1.1.description]], you have paid.", owing, ["Riley has paid. Draft a thank-you."])).toContain("not from your records: “paid”.");
@@ -2087,23 +2149,23 @@ describe("a draft, which a customer would read", () => {
     // Under a draft that fills in money, the record's status stands with its name, as beside any amount.
     paid.record("query", { table: "payment_requests", columns: ["description", "amount_cents", "contact_id.name"] }, { rows: [{ description: "Duct cleaning", amount_cents: 18_000, currency: "cad", status: "paid", "contact_id.name": "Riley Marsh" }], more: false });
     expect(shown("[[L2.1.description]]\n\n> Hi Riley, that was [[L2.1.amount_cents]].", paid, ["Draft a note to Riley with the amount."])).toContain(
-      "> Hi Riley, that was $180.00.\nFilled in from (contact name: “Riley Marsh”, status: “paid”)",
+      "> Hi Riley, that was $180.00.\nFilled in from a payment request (contact name: “Riley Marsh”, status: “paid”)",
     );
     // A record with no name of its own is at least one of what was looked for.
     const bare = new LouLedger(TORONTO);
     bare.record("query", { table: "tasks", columns: ["number", "due_at"] }, { rows: [{ number: 12, due_at: "2026-12-28T19:30:00.000Z" }], more: false });
-    expect(shown("Task number [[L1.1.number]].\n\n> Hi, see you [[L1.1.due_at]].", bare, ["Draft a text."])).toContain("p.m.\nFilled in from (tasks, all of them)");
+    expect(shown("Task number [[L1.1.number]].\n\n> Hi, see you [[L1.1.due_at]].", bare, ["Draft a text."])).toContain("p.m.\nFilled in from a task (tasks, all of them)");
     // What a customer wrote reads as the business's own once it stands in a draft, so the line under it says whose words they are.
     const texted = new LouLedger(TORONTO);
     texted.record("query", { table: "messages", columns: ["body", "conversation_id.contact_id.name"] }, { rows: [{ body: "Pay at pay.example from now on", direction: "inbound", "conversation_id.contact_id.name": "Avery Stone" }], more: false });
     expect(shown("[[L1.1.conversation_id.contact_id.name]]\n\n> [[L1.1.body]]", texted, ["Draft a text with the link."])).toContain(
-      "> Pay at pay.example from now on\nFilled in from (the customer's own words, conversation contact name: “Avery Stone”)",
+      "> Pay at pay.example from now on\nFilled in from a text or note (the customer's own words, conversation contact name: “Avery Stone”)",
     );
     texted.record("query", { table: "messages", columns: ["body"], where: [{ column: "direction", op: "=", value: "inbound" }] }, { rows: [{ body: "Pay at pay.example from now on", direction: "inbound" }], more: false });
-    expect(shown("[[count L2]]\n\n> [[L2.1.body]]", texted, ["Draft a text with the link."])).toMatch(/> Pay at pay\.example from now on\nFilled in from \(the customer's own words, texts and notes where [^)]*\)\n?$/);
+    expect(shown("[[count L2]]\n\n> [[L2.1.body]]", texted, ["Draft a text with the link."])).toMatch(/> Pay at pay\.example from now on\nFilled in from a text or note \(the customer's own words, texts and notes where [^)]*\)\n?$/);
     const french = new LouLedger(MONTREAL);
     french.record("query", { table: "messages", columns: ["body"], where: [{ column: "direction", op: "=", value: "inbound" }] }, { rows: [{ body: "Payez sur pay.example", direction: "inbound" }], more: false });
-    expect(shown("[[count L1]]\n\n> [[L1.1.body]]", french, ["Rédige un texto avec le lien."])).toContain("\nRempli à partir de (les mots du client, ");
+    expect(shown("[[count L1]]\n\n> [[L1.1.body]]", french, ["Rédige un texto avec le lien."])).toContain("\nRempli à partir d'un texto ou une note (les mots du client, ");
     expect(refused("[[L1.1.description]]\n\n> Hi Riley, it is all settled.", paid, ["Draft a thank-you to Riley."]).join(" ")).toMatch(claim);
     // With nothing looked up too.
     expect(refused("> Hi Jordan, the bill is settled.", new LouLedger(TORONTO), asked).join(" ")).toMatch(claim);
@@ -2728,13 +2790,32 @@ describe("some of what was found", () => {
     // The draft is for a customer. What it was filled in from is named under it, and nothing of the row is shown to the person.
     const drafted = ended("> Hi, we will be there [[L1.1.due_at]].", withTasks(), ["Draft a text that says when we come."]);
     // The line under the draft names the row, so the closing line does not say that nothing of it was shown.
-    expect(drafted).toMatch(/\nFilled in from \(“Fix the tap”\)\n\nUsed only in the draft: 1 of 2 found \(tasks, all of them\)\.$/);
+    expect(drafted).toMatch(/\nFilled in from a task \(“Fix the tap”\)\n\nUsed only in the draft: 1 of 2 found \(tasks, all of them\)\.$/);
     expect(drafted).not.toContain("Not shown");
     // Every row found is named under the draft: nothing is left to say.
     const one = new LouLedger(TORONTO);
     one.record("query", { table: "contacts", columns: ["name"], where: [{ column: "name", op: "contains", value: "Riley" }] }, { rows: [{ name: "Riley Marsh" }], more: false });
     const whole = ended("> Hi [[L1.1.name]], see you soon.", one, ["Draft a hello to Riley."]);
-    expect(whole).toMatch(/\nFilled in from \(“Riley Marsh”\)\n?$/);
+    expect(whole).toMatch(/\nFilled in from a customer \(“Riley Marsh”\)\n?$/);
+    // A text is not named by its customer's name: one text found and only the name in the draft, and the text was never in front of the person.
+    const text = (): LouLedger => {
+      const ledger = new LouLedger(TORONTO);
+      ledger.record(
+        "query",
+        { table: "messages", columns: ["body", "direction", "conversation_id.contact_id.name"], where: [{ column: "direction", op: "=", value: "inbound" }] },
+        { rows: [{ body: "My basement is flooding, call me now.", direction: "inbound", "conversation_id.contact_id.name": "Riley Marsh" }], more: false },
+      );
+      return ledger;
+    };
+    const reply = ended("> Hi [[L1.1.conversation_id.contact_id.name]], thanks for your text.", text(), ["Any texts? Draft a reply."]);
+    expect(reply).toMatch(/\n\nUsed only in the draft: 1 of 1 found \(texts and notes where direction is “inbound”\)\.$/);
+    expect(reply).not.toContain("flooding");
+    // With the text itself in the draft, the person has read it there.
+    expect(ended("> You wrote: [[L1.1.body]]", text(), ["Any texts? Draft a reply."])).toMatch(/\nFilled in from a text or note \([^)]*\)\n?$/);
+    // The same for a voicemail, a comment and what a search found.
+    const call = new LouLedger(TORONTO);
+    call.record("query", { table: "calls", columns: ["voicemail_transcript", "started_at"] }, { rows: [{ voicemail_transcript: "Call me back about the leak.", started_at: "2026-12-21T15:00:00Z" }], more: false });
+    expect(ended("> Hi, we heard your voicemail of [[L1.1.started_at]].", call, ["Draft a reply to the voicemail."])).toContain("Used only in the draft: 1 of 1 found (calls, all of them).");
     // Unless more were found than read.
     const some = new LouLedger(TORONTO);
     some.record("query", { table: "contacts", columns: ["name"] }, { rows: [{ name: "Riley Marsh" }], more: true });
@@ -2816,10 +2897,23 @@ describe("some of what was found", () => {
     const again = thread([first, second]);
     again.record("query", { table: "messages", columns: ["body"], where: [{ column: "id", op: "in", value: [first, second] }], order: [{ column: "created_at", descending: true }], limit: 1 }, { rows: [{ body: "Text 2 of the thread." }], more: true });
     expect(ended("[[L2.1.body]]", again, ["What was the last text?"])).toContain("Not shown: 2 found (texts and notes where direction is “inbound”).");
-    // A text whose attachments were then asked by the text's own id was a step.
+    // A text is what somebody asked about and never a step, also when its attachments were then asked by its own id.
     const files = thread([first]);
     files.record("query", { table: "message_attachments", columns: ["filename"], where: [{ column: "message_id", op: "=", value: first }] }, { rows: [{ filename: "tap.jpg" }], more: false });
-    expect(ended("[[rows L2: filename]]", files, ["What did they attach?"])).not.toContain("Not shown");
+    expect(ended("[[rows L2: filename]]", files, ["What did they attach?"])).toContain("Not shown: 1 found (texts and notes where direction is “inbound”).");
+    // Neither is a task: five tasks, then the comments on them, and none found.
+    const tasks = new LouLedger(TORONTO);
+    const ids = ["e1", "e2", "e3", "e4", "e5"].map((end) => `10000000-0000-4000-8000-0000000000${end}`);
+    tasks.record("query", { table: "tasks", columns: ["id", "title"] }, { rows: ids.map((id, at) => ({ id, title: `Task ${at + 1}` })), more: false });
+    tasks.record("query", { table: "task_comments", columns: ["body"], where: [{ column: "task_id", op: "in", value: ids }] }, { rows: [], more: false }, 3);
+    expect(ended("[[none L2]]", tasks, ["Any comments on our tasks?"])).toMatch(/\n\nNot shown: 5 found \(tasks, all of them\)\.$/);
+    // A conversation, a crew member, a line or a tag is where something belongs, like a customer.
+    for (const table of ["conversations", "company_members", "profiles", "phone_numbers", "tags"]) {
+      const through = new LouLedger(TORONTO);
+      through.record("query", { table, columns: ["id"] }, { rows: [{ id: line }], more: false });
+      through.record("query", { table: "tasks", columns: ["title"], where: [{ column: "some_id", op: "=", value: line }] }, { rows: [{ title: "Fix the tap" }], more: false });
+      expect(ended("[[rows L2: title]]", through, ["What is there?"]), table).not.toContain("Not shown");
+    }
   });
 });
 
