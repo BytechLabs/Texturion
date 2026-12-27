@@ -12,8 +12,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertTouchHeightIsEqualTo
 import androidx.compose.ui.test.assertTouchWidthIsEqualTo
-import androidx.compose.ui.test.hasScrollToNodeAction
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -21,7 +19,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.core.data.CacheKeys
@@ -43,8 +40,6 @@ import java.time.ZoneId
 import kotlinx.serialization.json.Json
 import mockwebserver3.MockResponse
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -57,7 +52,6 @@ private const val PRIYA_SAID = "Hi, it's Priya. The kitchen tap is dripping agai
 private const val HEARD_WORDS = "Hello, I found you online. I would like a price for painting two bedrooms and a hallway before the end of the month."
 
 private const val OFFER = "Text back missed calls"
-private const val HINT = "Missed calls text the customer back automatically"
 
 /** The calls list with a busy day on it. */
 @RunWith(RobolectricTestRunner::class)
@@ -168,14 +162,9 @@ class CallsListTest {
     /** The phone asks for its own token too. */
     private fun companyChanges() = server.sent.filter { "/v1/company" in it }
 
-    private fun showsTheHint(): Boolean = runCatching {
-        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(HINT))
-    }.isSuccess
-
     @Test
     fun `turning on the text back shows its words first, and the offer goes once it is on`() {
         show(me = canTextBack)
-        assertFalse(showsTheHint())
         compose.onNodeWithText(OFFER).assertTouchHeightIsEqualTo(48.dp).performClick()
         compose.onNodeWithText("When nobody answers, the caller gets this text.").assertExists()
         compose.onNodeWithText("This is Northside Plumbing.", substring = true).assertExists()
@@ -196,7 +185,6 @@ class CallsListTest {
         picture("text-back-on")
         compose.onNodeWithText("When nobody answers, the caller gets this text.").assertDoesNotExist()
         compose.onNodeWithText(OFFER).assertDoesNotExist()
-        assertTrue(showsTheHint())
         // The answer leaves the numbers out, and Settings reads the same copy.
         val kept = server.graph.storeCache.flowOf<CompanyView>(CacheKeys.settingsHome("co_1")).value
         assertEquals(previewCompany().numbers, kept?.numbers)

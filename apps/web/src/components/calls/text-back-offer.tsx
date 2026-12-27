@@ -56,25 +56,25 @@ function Offer({ company }: { company: CompanyView }) {
   const words = useMessageWords(["business_name"], company.name);
   if (putAway !== false) return null;
 
-  function turnOn() {
-    update.mutate(
-      { mctb_enabled: true },
-      {
-        onSuccess: () => {
-          setOpen(false);
-          toast.success(t("shell.textBackOn"));
-        },
-        onError: (cause) =>
-          toast.error(cause instanceof ApiError ? cause.message : t("settings.saveFailed")),
-      },
-    );
+  // Not a callback of `mutate`: once the setting is on this offer is gone, and so would they be.
+  async function turnOn() {
+    try {
+      await update.mutateAsync({ mctb_enabled: true });
+      setOpen(false);
+      toast.success(t("shell.textBackOn"));
+    } catch {
+      // The dialog stays open and says why.
+    }
   }
 
   return (
     <div className="inline-flex max-w-full items-center rounded-full border border-app-line bg-app-paper">
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          update.reset();
+          setOpen(true);
+        }}
         className="tap-target flex min-h-9 items-center gap-2 rounded-l-full py-1 pl-3 pr-1 text-[13px] font-medium text-app-ink transition-colors duration-150 ease-out hover:bg-app-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <MessageSquareReply className="size-4" strokeWidth={1.75} aria-hidden />
@@ -95,10 +95,15 @@ function Offer({ company }: { company: CompanyView }) {
         description={t("shell.textBackOfferBody")}
         confirmLabel={t("misc.turnOn")}
         pending={update.isPending}
-        onConfirm={turnOn}
+        onConfirm={() => void turnOn()}
         tone="default"
       >
         <MessagePreview text={messageInBox(company.mctb_effective_message, words)} />
+        {update.isError && (
+          <p role="alert" className="text-sm text-destructive">
+            {update.error instanceof ApiError ? update.error.message : t("settings.saveFailed")}
+          </p>
+        )}
       </ConfirmDialog>
     </div>
   );

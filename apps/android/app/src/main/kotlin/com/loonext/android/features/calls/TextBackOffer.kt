@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Message
+import androidx.compose.material.icons.automirrored.outlined.Reply
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -165,7 +165,7 @@ private fun OfferPill(onOpen: () -> Unit, onNotNow: () -> Unit, modifier: Modifi
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.AutoMirrored.Outlined.Message, contentDescription = null, modifier = Modifier.size(IconSize.Default))
+                Icon(Icons.AutoMirrored.Outlined.Reply, contentDescription = null, modifier = Modifier.size(IconSize.Default))
                 // Small enough for the French to stay on one line.
                 Text(t("settings.textBackSwitch"), style = MaterialTheme.typography.labelLarge, fontSize = 13.sp)
             }

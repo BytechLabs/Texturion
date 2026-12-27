@@ -8,9 +8,10 @@ import { offersTextBack, TextBackOffer } from "./text-back-offer";
 
 const state = vi.hoisted(() => ({ company: {} as unknown, role: "owner" }));
 const update = vi.hoisted(() => vi.fn());
+const failed = vi.hoisted(() => ({ isError: false }));
 vi.mock("@/lib/api/companies", () => ({
   useCompany: () => ({ data: state.company }),
-  useUpdateCompany: () => ({ mutate: update, isPending: false }),
+  useUpdateCompany: () => ({ mutateAsync: update, reset: vi.fn(), isPending: false, error: null, ...failed }),
 }));
 vi.mock("@/lib/company/provider", () => ({ useActiveCompany: () => ({ role: state.role }) }));
 
@@ -34,6 +35,7 @@ beforeEach(() => {
   state.company = company();
   state.role = "owner";
   update.mockReset();
+  failed.isError = false;
   localStorage.clear();
 });
 afterEach(cleanup);
@@ -70,6 +72,13 @@ describe("the offer", () => {
     expect(update).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Turn on" }));
     expect(update.mock.calls[0]?.[0]).toStrictEqual({ mctb_enabled: true });
+  });
+
+  it("says in the dialog that it didn't work", () => {
+    failed.isError = true;
+    render(<TextBackOffer calls={[call()]} />);
+    fireEvent.click(screen.getByRole("button", { name: "Text back missed calls" }));
+    expect(screen.getByRole("alert").textContent).toBe("Couldn't save. Try again.");
   });
 
   it("stays away once it is put away", () => {

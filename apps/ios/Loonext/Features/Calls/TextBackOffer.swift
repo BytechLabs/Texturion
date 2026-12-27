@@ -23,7 +23,7 @@ struct TextBackOffer: View {
                     onOpen()
                 } label: {
                     HStack(spacing: 8) {
-                        Image(systemName: "text.bubble")
+                        Image(systemName: "arrowshape.turn.up.left")
                             .font(.scaled(IconSize.standard, weight: .medium))
                             .accessibilityHidden(true)
                         Text(AppStrings.translate(appLocale, "settings.textBackSwitch"))

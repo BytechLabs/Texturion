@@ -11845,3 +11845,12 @@ A contact's page was a form: every field open, two rows of tabs, and four places
 - **A heard voicemail is a plain row** with its first words. It plays on the call's page.
 - The server notes it when the recording or the page is fetched, so no app can forget to. Voicemails from before this count as heard.
 - **Somebody who opted out says so in Calls too, and has no Call back.** The server refuses that call, so the button could only fail.
+
+## D280 - Calls offers to text missed callers back, with our words (amends D26, D162)
+
+Texting a missed caller back is off until somebody turns it on, and it sat in Settings where few people look. A missed call is the moment it matters.
+
+- **Calls has one offer**, "Text back missed calls", with a cross. An owner or admin sees it when somebody rang and nobody answered, the setting is off, and the text could go out: their number is ours and texting is approved.
+- **The exact text is shown before anything is turned on.** It is our default with the business's name in it. The owner can change the words in Settings, and no longer has to write them first.
+- **Once put away, it stays away on that device.** A business with words of its own used the setting and turned it off, so it isn't offered there.
+- It is the only offer on Calls. Android's line at the end of the list, which said that the setting was on, is gone.
