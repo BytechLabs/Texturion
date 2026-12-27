@@ -102,15 +102,16 @@ struct NeedsYouList: View {
             )),
             detailColor: bad == nil ? BrandColor.muted600 : BrandColor.destructive,
             at: customer.at,
-            chip: chip(customer),
+            chip: chip(customer, hasPicked: offer != nil),
             sign: bad ?? (offer == nil ? nil : RowSign(symbol: "calendar.badge.clock")),
             onOpen: { actions.openConversation(customer.conversationId) }
         )
     }
 
-    private func chip(_ customer: WaitingCustomer) -> DsChip? {
+    /// Whose conversation it is says nothing beside a visit, where it would read as if nobody had the visit.
+    private func chip(_ customer: WaitingCustomer, hasPicked: Bool) -> DsChip? {
         if customer.isNew { return DsChip(text: text("inbox.forYouNewLead")) }
-        guard customer.isUntaken else { return nil }
+        guard customer.isUntaken, !hasPicked else { return nil }
         return DsChip(text: text("thread.unassigned"), container: BrandColor.inset, content: BrandColor.muted700)
     }
 

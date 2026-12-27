@@ -68,7 +68,8 @@ function WaitingRow({ item, isUntaken, offer }: {
       title={name}
       chip={
         item.status === "new" ? { says: t("inbox.forYouNewLead") }
-          : (isUntaken ? { says: t("thread.unassigned"), quiet: true } : undefined)
+          // Beside a visit it would read as if nobody had the visit.
+          : (isUntaken && !offer ? { says: t("thread.unassigned"), quiet: true } : undefined)
       }
       detail={why()}
       tone={missed || failed ? "failed" : undefined}

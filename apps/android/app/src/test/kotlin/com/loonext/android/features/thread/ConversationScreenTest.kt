@@ -125,7 +125,7 @@ class ConversationScreenTest {
     private val happened = listOf(
         event("e6", at(0, "07:27"), "call_completed", """{"outcome":"answered","direction":"inbound","call_session_id":"s1","forward_seconds":272}""", by = null),
         event("e5", at(2, "10:29"), "task_created", """{"task_id":"t1"}"""),
-        event("e4", at(3, "10:39"), "tag_added", """{"name":"Scheduled"}"""),
+        event("e4", at(3, "10:39"), "tag_added", """{"name":"Repeat customer"}"""),
         event("e3", at(3, "10:31"), "assigned", """{"to":"$ME"}"""),
     )
 
@@ -162,7 +162,7 @@ class ConversationScreenTest {
             """{"id":"c1","company_id":"co_1","contact_id":"k1","contact_phone_e164":"+14155560111","phone_number_id":"num1","status":"${given.status}","is_spam":false,
                 "assigned_user_id":"$ME","last_message_at":"${at(0, "08:27")}","last_read_at":"${from(-1.0)}","created_at":"${at(3, "10:27")}",
                 "updated_at":"${at(0, "08:27")}","viewer_level":"text","allowed_actions":["mark_new","mark_waiting","close","mark_spam","trash"],
-                "destination_clock":{"timezone":"America/Los_Angeles","source":"area_code"},"tags":[{"id":"g1","name":"Scheduled","color":"#15803D"}],
+                "destination_clock":{"timezone":"America/Los_Angeles","source":"area_code"},"tags":[{"id":"g1","name":"Repeat customer","color":"#15803D"}],
                 "contact":{"id":"k1",$person${given.contact}},"messages":$texts${given.detail}}""",
         )
         server.answer("$route/messages", texts)

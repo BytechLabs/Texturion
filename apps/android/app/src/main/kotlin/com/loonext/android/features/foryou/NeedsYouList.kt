@@ -141,7 +141,8 @@ private fun WaitingRow(
         at = need.at,
         chip = when {
             need.isNew -> ({ DsChip(t("inbox.forYouNewLead")) })
-            need.isUntaken -> ({ UntakenChip() })
+            // Beside a visit it would read as if nobody had the visit.
+            need.isUntaken && offer == null -> ({ UntakenChip() })
             else -> null
         },
         sign = when {
