@@ -1,5 +1,6 @@
 package com.loonext.android.features.tasks
 
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -7,25 +8,26 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.MoreHoriz
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
@@ -33,23 +35,26 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.loonext.android.AppGraph
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.TaskAttachmentItem
 import com.loonext.android.core.model.TaskFeedFile
 import com.loonext.android.core.model.TaskFeedItem
 import com.loonext.android.core.time.TimestampFormat
-import com.loonext.android.features.activity.ActivityCategory
-import com.loonext.android.features.activity.ActivityEmpty
 import com.loonext.android.features.activity.ActivityFailed
-import com.loonext.android.features.activity.ActivityFilters
 import com.loonext.android.features.activity.ActivityItem
-import com.loonext.android.features.activity.ActivityPages
 import com.loonext.android.features.activity.ActivityRecordType
 import com.loonext.android.features.activity.ActivityRow
 import com.loonext.android.features.activity.ShowEarlier
+import com.loonext.android.features.activity.rememberActivityPages
+import com.loonext.android.features.thread.FoldRow
+import com.loonext.android.features.thread.QueuedSend
+import com.loonext.android.features.thread.WaitingNote
+import com.loonext.android.features.thread.WaitingNoteText
 import com.loonext.android.ui.common.ActionGroup
-import com.loonext.android.ui.common.IconSize
+import com.loonext.android.ui.common.LoadError
+import com.loonext.android.ui.common.LoadErrorVariant
 import com.loonext.android.ui.common.RecordAction
 import com.loonext.android.ui.common.RecordMenu
 import com.loonext.android.ui.common.SecondaryButton
@@ -61,10 +66,14 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 
-/** A shorter list is read faster than it is filtered. */
-private const val LONG_LIST_ROWS = 12
 private const val COMMENT_MAX_LENGTH = 4_000
+/** More than this, and the older ones fold so the photos under them stay in reach. */
+private const val NOTES_SHOWN = 4
 private const val EDIT = "edit"
 private const val DELETE = "delete"
 private val COMMENT_ACTIONS = listOf(
@@ -109,103 +118,161 @@ internal class TaskNotes(
     }
 }
 
-internal sealed interface TaskActivityRow {
-    val at: String
-
-    data class Change(val item: ActivityItem) : TaskActivityRow {
-        override val at get() = item.occurred_at
-    }
-
-    data class Note(val item: TaskFeedItem) : TaskActivityRow {
-        override val at get() = item.created_at
-    }
-}
-
-/** One list, oldest first. "Created" comes before anything else of the same moment. */
-internal fun taskActivityRows(changes: List<ActivityItem>, notes: List<TaskFeedItem>): List<TaskActivityRow> =
-    (changes.asReversed().map { TaskActivityRow.Change(it) } + notes.map { TaskActivityRow.Note(it) })
-        .sortedWith(
-            compareBy<TaskActivityRow> { parseInstant(it.at) }
-                .thenBy { it !is TaskActivityRow.Change || it.item.kind != "created" },
-        )
-
-/** What was written on a task and what changed, in one list, so the newest sits above the note box. */
+/**
+ * What the crew wrote about a task, oldest first. They come before the photos, because a gate
+ * code is what somebody at the gate opens the task for. Nothing until somebody writes.
+ */
 @Composable
-internal fun TaskActivity(
-    taskId: String,
-    changes: ActivityPages,
+internal fun TaskNotesSection(
     notes: TaskNotes,
-    nameOf: (String?) -> String?,
-    onOpenConversation: ((conversationId: String, messageId: String?) -> Unit)?,
-    onOpenTask: ((taskId: String) -> Unit)?,
-    onOpenContact: ((contactId: String) -> Unit)?,
+    waiting: List<QueuedSend>,
     modifier: Modifier = Modifier,
+    /** Where the last one ends, for whoever has just written it. */
+    newest: BringIntoViewRequester = remember { BringIntoViewRequester() },
+    waitingNote: @Composable (QueuedSend) -> Unit,
     note: @Composable (TaskFeedItem) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val haptics = rememberHaptics()
-    val filter = changes.category
-    val showsNotes = filter == null || filter == ActivityCategory.CHANGE
-    val changeItems = changes.items
-    val noteItems = notes.items
-    val rows = remember(changeItems, noteItems, showsNotes) {
-        taskActivityRows(changeItems.orEmpty(), if (showsNotes) noteItems.orEmpty() else emptyList())
-    }
-    val loading = (changeItems == null && !changes.failed) || (noteItems == null && !notes.failed)
-    val hasEarlier = changes.hasEarlier || (showsNotes && notes.hasEarlier)
-
+    val items = notes.items.orEmpty()
+    var showsEarlier by rememberSaveable { mutableStateOf(false) }
+    val folded = !showsEarlier && items.size > NOTES_SHOWN + 1
+    if (items.isEmpty() && waiting.isEmpty() && !notes.failed && !notes.hasEarlier) return
     Column(modifier.fillMaxWidth()) {
-        TaskSectionHeading(t("contactsTasks.activity"), Modifier.padding(horizontal = TASK_SIDE))
-        if (filter != null || changes.hasEarlier || rows.size > LONG_LIST_ROWS) {
-            ActivityFilters(filter, onChoose = changes::choose, modifier = Modifier.padding(horizontal = TASK_SIDE))
-        }
-        if (loading) {
-            SkeletonList(rows = 3, avatarSize = TASK_CIRCLE, rowPadding = PaddingValues(horizontal = TASK_SIDE, vertical = 10.dp))
-            return@Column
-        }
-        if (changes.failed || notes.failed) {
-            ActivityFailed(
-                onRetry = {
-                    scope.launch { changes.load() }
-                    scope.launch { notes.load() }
-                },
+        TaskSectionHeading(t("thread.workNotes"), Modifier.padding(horizontal = TASK_SIDE))
+        if (notes.failed) {
+            LoadError(
+                onRetry = { scope.launch { notes.load() } },
                 modifier = Modifier.padding(horizontal = TASK_SIDE),
-            )
-        } else if (rows.isEmpty()) {
-            ActivityEmpty(filtered = filter != null)
-        }
-        if (hasEarlier) {
-            ShowEarlier(
-                loading = changes.loadingEarlier,
-                onClick = {
-                    haptics.tap()
-                    scope.launch { changes.loadEarlier() }
-                    if (showsNotes) scope.launch { notes.loadEarlier() }
-                },
+                variant = LoadErrorVariant.Inline,
             )
         }
-        rows.forEach { row ->
-            when (row) {
-                is TaskActivityRow.Change -> key(row.item.id) {
-                    ActivityRow(
-                        item = row.item,
-                        recordType = ActivityRecordType.TASK,
-                        recordId = taskId,
-                        nameOf = nameOf,
-                        onOpenConversation = onOpenConversation,
-                        onOpenTask = onOpenTask,
-                        onOpenContact = onOpenContact,
-                        modifier = Modifier.padding(start = TASK_ROW_START, end = TASK_SIDE, top = 8.dp, bottom = 8.dp),
-                        iconColumn = TASK_TOUCH,
-                    )
-                }
-                is TaskActivityRow.Note -> key(row.item.id) { note(row.item) }
+        if (folded || notes.hasEarlier) {
+            ShowEarlier(loading = false, onClick = {
+                haptics.tap()
+                showsEarlier = true
+                if (!folded) scope.launch { notes.loadEarlier() }
+            })
+        }
+        (if (folded) items.takeLast(NOTES_SHOWN) else items).forEach { key(it.id) { note(it) } }
+        waiting.forEach { key(it.localId) { waitingNote(it) } }
+        Spacer(Modifier.bringIntoViewRequester(newest))
+    }
+}
+
+/** "Created" comes before anything else of the same moment. */
+internal fun newestFirst(changes: List<ActivityItem>): List<ActivityItem> =
+    changes.sortedWith(compareByDescending<ActivityItem> { parseInstant(it.occurred_at) }.thenBy { it.kind == "created" })
+
+/**
+ * A task's log says how each thing stands, not every turn it took: ticked, reopened and
+ * ticked again is one line. Takes the newest first and keeps the first about each thing.
+ *
+ * Mirrors `latestOfEach` in apps/web/src/components/activity/task-edit.ts.
+ */
+internal fun latestOfEach(items: List<ActivityItem>): List<ActivityItem> {
+    val seen = mutableSetOf<String>()
+    return items.filter { item -> thingChanged(item)?.let(seen::add) ?: true }
+}
+
+/** What a line is about. Null when it stands for itself, like a text or a mention. */
+private fun thingChanged(item: ActivityItem): String? {
+    fun text(from: JsonElement?): String? = (from as? JsonPrimitive)?.contentOrNull
+    val payload = item.payload
+    return when (item.kind) {
+        "completed", "reopened" -> "done"
+        "deleted", "restored" -> "trash"
+        "tagged", "untagged" -> "tag:${text(payload["name"])}"
+        "assigned" -> text(payload["to_user_id"])?.let { "person:$it" }
+        "unassigned" -> text(payload["from_user_id"])?.let { "person:$it" }
+        "edited" -> when (val field = text(payload["field"])) {
+            "link_added", "link_removed" -> {
+                val link = payload[if (field == "link_added") "to" else "from"] as? JsonObject
+                "link:${text(link?.get("task_id"))}"
             }
+            else -> "field:$field"
+        }
+        else -> null
+    }
+}
+
+/**
+ * What changed on a task, and the texts and calls about it. Few people need it, so it
+ * is one closed row until somebody asks (D245), and only then is it read.
+ */
+@Composable
+internal fun TaskLog(
+    graph: AppGraph,
+    companyId: String,
+    taskId: String,
+    /** Moves on when the task is changed. */
+    reloadKey: Int,
+    nameOf: (String?) -> String?,
+    onOpenConversation: ((conversationId: String, messageId: String?) -> Unit)?,
+    onOpenTask: ((taskId: String) -> Unit)?,
+    onOpenContact: ((contactId: String) -> Unit)?,
+) {
+    val scope = rememberCoroutineScope()
+    val haptics = rememberHaptics()
+    var open by rememberSaveable(taskId) { mutableStateOf(false) }
+    val place = remember { BringIntoViewRequester() }
+    Column(Modifier.fillMaxWidth().bringIntoViewRequester(place)) {
+        FoldRow(t("thread.whatHappened"), open, style = MaterialTheme.typography.titleSmall, side = TASK_SIDE) {
+            haptics.tap()
+            open = !open
+        }
+        if (!open) return@Column
+        val changes = rememberActivityPages(graph, companyId, ActivityRecordType.TASK, taskId, reloadKey)
+        val items = changes.items
+        // The row is the last thing on the page, so what it opens would be below the edge.
+        LaunchedEffect(items == null) {
+            withFrameNanos {}
+            place.bringIntoView()
+        }
+        if (changes.failed) {
+            ActivityFailed(onRetry = { scope.launch { changes.load() } }, modifier = Modifier.padding(horizontal = TASK_SIDE))
+        } else if (items == null) {
+            SkeletonList(rows = 3, avatarSize = TASK_CIRCLE, rowPadding = PaddingValues(horizontal = TASK_SIDE, vertical = 10.dp))
+        }
+        remember(items) { latestOfEach(newestFirst(items.orEmpty())) }.forEach { item ->
+            key(item.id) {
+                ActivityRow(
+                    item = item,
+                    recordType = ActivityRecordType.TASK,
+                    recordId = taskId,
+                    nameOf = nameOf,
+                    onOpenConversation = onOpenConversation,
+                    onOpenTask = onOpenTask,
+                    onOpenContact = onOpenContact,
+                    modifier = Modifier.padding(start = TASK_ROW_START, end = TASK_SIDE, top = 8.dp, bottom = 8.dp),
+                    iconColumn = TASK_TOUCH,
+                )
+            }
+        }
+        if (changes.hasEarlier) {
+            ShowEarlier(loading = changes.loadingEarlier, onClick = {
+                haptics.tap()
+                scope.launch { changes.loadEarlier() }
+            })
         }
     }
 }
 
-/** Something a person wrote. A comment can be changed or taken back; a note belongs to its thread. */
+/** A note this phone has kept and the server does not have yet. It stands where the saved one will. */
+@Composable
+internal fun WaitingTaskNote(author: String, userId: String, note: WaitingNote, onRetry: () -> Unit, onDelete: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(start = TASK_ROW_START, end = TASK_SIDE)) {
+        Box(Modifier.width(TASK_TOUCH).padding(top = 8.dp), contentAlignment = Alignment.TopCenter) {
+            TaskAvatar(author, size = 24.dp, fontSize = 9.sp, memberId = userId)
+        }
+        Column(Modifier.weight(1f).padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(author, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+            WaitingNoteText(note, onRetry = onRetry, onDelete = onDelete)
+        }
+    }
+}
+
+/** Something a person wrote, which they can change or take back. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun TaskNote(
@@ -218,9 +285,12 @@ internal fun TaskNote(
     saves: CoroutineScope,
     companyId: String,
     taskId: String,
+    onDelete: suspend () -> Unit,
     onChanged: () -> Unit,
     onError: (String) -> Unit,
     references: ReferenceSource?,
+    /** The files the task shows itself. Here they are only counted. */
+    taskFileIds: Set<String>,
 ) {
     val locale = LocalAppLocale.current
     var menuOpen by remember { mutableStateOf(false) }
@@ -250,7 +320,13 @@ internal fun TaskNote(
         Box(Modifier.width(TASK_TOUCH).padding(top = 8.dp), contentAlignment = Alignment.TopCenter) {
             TaskAvatar(author, size = 24.dp, fontSize = 9.sp, memberId = item.author?.user_id)
         }
-        Column(Modifier.weight(1f).padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        val press = if (actions.isEmpty() || saving || draft != null) Modifier else Modifier.combinedClickable(
+            onClickLabel = t("thread.more"),
+            onLongClick = { menuOpen = true },
+            onClick = { menuOpen = true },
+        )
+        // A tap and a hold both open it, as they do on a text.
+        Column(press.weight(1f).padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                 Text(author, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                 Timestamp(item.created_at, style = TimestampFormat.Style.LONG, fontSize = 12.sp, color = quiet)
@@ -274,40 +350,43 @@ internal fun TaskNote(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SecondaryButton(
                         enabled = !saving && (editing.isNotBlank() || item.attachments.isNotEmpty()),
-                        onClick = { change { mutations.editComment(companyId, taskId, item.id, editing.trim()) } },
+                        onClick = { change { mutations.changeWords(companyId, taskId, item, editing.trim()) } },
                         compact = true,
                     ) { Text(t("contactsTasks.commentSave")) }
                     SecondaryButton(compact = true, onClick = { draft = null }) { Text(t("common.cancel")) }
                 }
             }
-            if (item.attachments.isNotEmpty()) {
-                AttachmentRow(item.attachments.map(::commentFile), mutations, companyId, onDeleted = null, onError)
+            val (listed, others) = item.attachments.partition { it.id in taskFileIds }
+            if (listed.isNotEmpty()) {
+                Text(addedFilesText(listed), style = MaterialTheme.typography.bodyMedium, color = quiet)
             }
-        }
-        if (actions.isNotEmpty() && draft == null) {
-            Box {
-                IconButton(onClick = { menuOpen = true }, enabled = !saving) {
-                    Icon(
-                        Icons.Outlined.MoreHoriz,
-                        contentDescription = t("contactsTasks.commentActions"),
-                        tint = quiet,
-                        modifier = Modifier.size(IconSize.Default),
-                    )
-                }
-                RecordMenu(
-                    expanded = menuOpen,
-                    onDismiss = { menuOpen = false },
-                    actions = actions,
-                    onSelect = { action, _ ->
-                        if (action == EDIT) {
-                            draft = item.body.orEmpty()
-                        } else {
-                            change { mutations.deleteComment(companyId, taskId, item.id) }
-                        }
-                    },
-                )
+            if (others.isNotEmpty()) {
+                AttachmentRow(others.map(::commentFile), mutations, companyId, onError)
             }
+            RecordMenu(
+                expanded = menuOpen,
+                onDismiss = { menuOpen = false },
+                actions = actions,
+                onSelect = { action, _ ->
+                    if (action == EDIT) {
+                        draft = item.body.orEmpty()
+                    } else {
+                        change(onDelete)
+                    }
+                },
+            )
         }
+    }
+}
+
+/** "Added 2 photos". */
+@Composable
+private fun addedFilesText(files: List<TaskFeedFile>): String {
+    val photos = files.all { it.content_type.orEmpty().startsWith("image/") }
+    return when {
+        files.size > 1 -> t(if (photos) "contactsTasks.addedPhotos" else "contactsTasks.addedFiles", "count" to "${files.size}")
+        photos -> t("contactsTasks.addedPhoto")
+        else -> t("contactsTasks.addedFile")
     }
 }
 

@@ -11,7 +11,7 @@ struct ThreadNotice: Identifiable, Sendable {
     var trashLabel: String?
 }
 
-private extension ApiError {
+extension ApiError {
     var scheduleQuietHoursOutcome: ScheduleOutcome {
         let hour = messageVars["hour"].flatMap(Int.init).flatMap { (0...23).contains($0) ? $0 : nil }
         return .needsQuietHoursConfirm(localHour: hour)
@@ -28,11 +28,13 @@ final class ThreadController {
     let repo: MessagingRepository
 
     private let meApi: MeApi
-    private let uploader: NoteFileUploader
+    /// Ticks a task or the message it came from, and keeps the tick when there is no signal (D226).
+    typealias TickTask = @MainActor (_ taskId: String?, _ messageId: String?, _ done: Bool) async throws -> Void
+    private let tickTask: TickTask
     /// The contact-field writes reuse the contacts feature's tested mutation
     /// (explicit-null clears) rather than growing a duplicate here.
     private let contacts: ContactMutations
-    private let companyId: String
+    let companyId: String
     /// Read by the make-a-task sheet so a new task defaults to its creator.
     let meUserId: String
 
@@ -89,7 +91,7 @@ final class ThreadController {
     /// timeline must not be able to see one — showing an unsent message as sent
     /// is the worst failure this feature has.
     private(set) var scheduled: [ScheduledMessage] = []
-    @ObservationIgnored private var scheduleAttempt: (body: String, sendAt: String, key: String)?
+    @ObservationIgnored private var scheduleAttempt: (body: String, media: [String], sendAt: String, key: String)?
 
     private let outbox: Outbox
     private let requestOutboxFlush: () -> Void
@@ -106,7 +108,6 @@ final class ThreadController {
     @ObservationIgnored private var blockedSenderRevision = 0
     private(set) var company: CompanyView?
     private(set) var usage: Usage?
-    var filter = ThreadFilter()
     private(set) var notice: ThreadNotice?
 
     /// Bumps when an inbound message lands while this thread is open.
@@ -115,7 +116,7 @@ final class ThreadController {
     /// #607: bumps when a payment on THIS thread is paid, refunded or disputed.
     ///
     /// A TICK RATHER THAN THE PAYMENT ITSELF. The strip above the composer is
-    /// `ThreadPaymentsPane` and it owns the list it renders; a copy of that list
+    /// `ThreadPaymentsHost` and it owns the list it renders; a copy of that list
     /// here would be a second answer to "what is this thread owed", and the one
     /// nobody refetched would be the one on screen. So this carries no payment
     /// state at all — it is the routing hint, forwarded, and the pane turns it
@@ -128,7 +129,10 @@ final class ThreadController {
     private(set) var paymentChangedTick = 0
     private(set) var quoteChangedTick = 0
 
-    /// Goes up when a task of this conversation changes, so On my way can look again.
+    /// Goes up when a text here failed, or went out after all: a quote or a payment request may have been in it.
+    private(set) var deliveryTick = 0
+
+    /// Goes up when a task of this conversation changes: a booked one ends its quote's offer to book it.
     private(set) var taskChangedTick = 0
 
     // MARK: Contact-panel state — loaded lazily when the sheet opens.
@@ -136,11 +140,26 @@ final class ThreadController {
     /// Prior conversations with this contact (current thread excluded).
     private(set) var otherConversations: LoadState<[ConversationListItem]>?
 
-    /// The conversation's task checklist (T5.2).
+    /// The conversation's tasks, open and done.
     private(set) var conversationTasks: LoadState<[TaskItem]>?
 
+    private var loadedNotes: [Message] = []
+
+    /// The crew's notes, newest first, whether or not the texts go back that far.
+    var notes: [Message] {
+        var seen = Set<String>()
+        return (messages.filter { $0.direction == MessageDirection.note } + loadedNotes)
+            .filter { seen.insert($0.id).inserted }
+            .sorted { $0.created_at > $1.created_at }
+    }
+
+    /// When this member last had it open before now, so what was new then stays new until they leave.
+    private(set) var seenUntil: String?
+    @ObservationIgnored private var opened = false
+
+    private(set) var eventsExhausted = false
+    private(set) var loadingEvents = false
     @ObservationIgnored private var eventsCursor: String?
-    @ObservationIgnored private var eventsExhausted = false
     @ObservationIgnored private var started = false
     @ObservationIgnored private var noticeSeq: Int64 = 0
     @ObservationIgnored private var convRefreshTask: Task<Void, Never>?
@@ -148,17 +167,17 @@ final class ThreadController {
     init(
         repo: MessagingRepository,
         meApi: MeApi,
-        uploader: NoteFileUploader,
         contacts: ContactMutations,
         companyId: String,
         conversationId: String,
         meUserId: String,
+        tickTask: @escaping TickTask,
         outbox: Outbox = Outbox(),
         requestOutboxFlush: @escaping () -> Void = {}
     ) {
         self.repo = repo
         self.meApi = meApi
-        self.uploader = uploader
+        self.tickTask = tickTask
         self.contacts = contacts
         self.companyId = companyId
         self.conversationId = conversationId
@@ -232,6 +251,26 @@ final class ThreadController {
         )
     }
 
+    /// Work they said yes to now has a day.
+    func booked(_ news: String, undo: @escaping @MainActor () async throws -> Void) {
+        workMoved()
+        notifyUndoable(news) {
+            Task {
+                do {
+                    try await undo()
+                    self.workMoved()
+                } catch {
+                    self.notify(error.userMessage)
+                }
+            }
+        }
+    }
+
+    private func workMoved() {
+        taskChangedTick += 1
+        Task { await self.refreshTasks() }
+    }
+
     /// UI-originated notices (copy confirmations, picker rejections) ride the
     /// same toast channel as controller notices.
     func notifyExternally(
@@ -281,13 +320,20 @@ final class ThreadController {
             load = .failed(error.userMessage)
             return
         }
+        if !opened {
+            seenUntil = detail.last_read_at
+            opened = true
+        }
         showInitialDetail(detail)
+        markRead()
 
         restoreQueued()
 
         // Secondary loads — quiet failures; they gate niceties, not the thread.
         Task { try? await self.refreshEvents() }
         Task { try? await self.refreshPinned() }
+        Task { await self.refreshTasks() }
+        Task { try? await self.refreshNotes() }
         Task {
             if let page = try? await self.repo.members(companyId: self.companyId) {
                 self.members = page.data
@@ -443,10 +489,12 @@ final class ThreadController {
     func scheduleSend(
         body: String,
         sendAtISO: String,
-        quietHoursConfirmed: Bool
+        quietHoursConfirmed: Bool,
+        media: [OutboundMedia] = []
     ) async -> ScheduleOutcome {
-        if scheduleAttempt?.body != body || scheduleAttempt?.sendAt != sendAtISO {
-            scheduleAttempt = (body, sendAtISO, UUID().uuidString)
+        let files = media.map(\.base64)
+        if scheduleAttempt?.body != body || scheduleAttempt?.media != files || scheduleAttempt?.sendAt != sendAtISO {
+            scheduleAttempt = (body, files, sendAtISO, UUID().uuidString)
         }
         let key = scheduleAttempt?.key
         do {
@@ -456,7 +504,8 @@ final class ThreadController {
                 body: body,
                 sendAtISO: sendAtISO,
                 quietHoursConfirmed: quietHoursConfirmed,
-                idempotencyKey: key
+                idempotencyKey: key,
+                media: media
             )
             if scheduleAttempt?.key == key { scheduleAttempt = nil }
             try? await refreshScheduled()
@@ -470,20 +519,9 @@ final class ThreadController {
         }
     }
 
-    func updateScheduled(
-        id: String,
-        body: String?,
-        sendAtISO: String?,
-        quietHoursConfirmed: Bool
-    ) async -> ScheduleOutcome {
+    func updateScheduled(id: String, change: ScheduledTextChange) async -> ScheduleOutcome {
         do {
-            _ = try await repo.rescheduleMessage(
-                companyId: companyId,
-                id: id,
-                sendAtISO: sendAtISO,
-                body: body,
-                quietHoursConfirmed: quietHoursConfirmed
-            )
+            _ = try await repo.changeScheduledMessage(companyId: companyId, id: id, change)
             try? await refreshScheduled()
             return .scheduled
         } catch let error as ApiError
@@ -652,6 +690,47 @@ final class ThreadController {
         }
     }
 
+    /// An older page of what happened, for its list.
+    func loadOlderEvents() {
+        if eventsExhausted || loadingEvents { return }
+        loadingEvents = true
+        Task {
+            defer { loadingEvents = false }
+            do {
+                let page = try await repo.events(
+                    companyId: companyId,
+                    conversationId: conversationId,
+                    cursor: eventsCursor
+                )
+                events = appendPage(events, page.data) { $0.id }
+                eventsCursor = page.next_cursor
+                eventsExhausted = page.next_cursor == nil
+            } catch {
+                notify(error.userMessage)
+            }
+        }
+    }
+
+    private func refreshNotes() async throws {
+        loadedNotes = try await repo.notes(companyId: companyId, conversationId: conversationId).data
+    }
+
+    func retryTasks() {
+        Task { await refreshTasks() }
+    }
+
+    private func refreshTasks() async {
+        do {
+            conversationTasks = .ready(
+                try await repo.conversationTasks(companyId: companyId, conversationId: conversationId).data
+            )
+        } catch {
+            // What was read before is still the best there is to show.
+            if case .ready? = conversationTasks { return }
+            conversationTasks = .failed(error.userMessage)
+        }
+    }
+
     private func refreshPinned() async throws {
         pinnedMessages = try await repo.pinnedMessages(
             companyId: companyId,
@@ -717,6 +796,8 @@ final class ThreadController {
                 eventsExhausted = page.next_cursor == nil
             }
             try? await refreshPinned()
+            await refreshTasks()
+            try? await refreshNotes()
             refreshGates()
             try? await refreshBlocked()
             if !scheduled.isEmpty { try? await refreshScheduled() }
@@ -737,6 +818,7 @@ final class ThreadController {
             Task {
                 try? await self.refreshMessagesFirstPage()
                 if direction == MessageDirection.inbound { self.newInboundTick += 1 }
+                if direction == MessageDirection.note { try? await self.refreshNotes() }
                 if direction == MessageDirection.inbound
                     || (direction == MessageDirection.outbound && !self.scheduled.isEmpty) {
                     try? await self.refreshScheduled()
@@ -751,6 +833,7 @@ final class ThreadController {
             if index < 0, !inPinned { return }
             let deep = index >= 50 || (index < 0 && inPinned)
             let payloadKeys = event.payload.objectValue?.keys.map { $0 } ?? []
+            let hadFailed = hasFailed(id)
             Task {
                 do {
                     if deep {
@@ -758,6 +841,7 @@ final class ThreadController {
                     } else {
                         try await self.refreshMessagesFirstPage()
                     }
+                    if self.hasFailed(id) != hadFailed { self.deliveryTick += 1 }
                     // Key PRESENCE routes the extra refetches; values are
                     // never trusted — the API rows are.
                     if payloadKeys.contains("pinned_at") { try await self.refreshPinned() }
@@ -782,8 +866,14 @@ final class ThreadController {
             }
 
         case "task.changed":
-            guard payloadString(event, "conversation_id") == conversationId else { return }
+            let changed = payloadString(event, "conversation_id")
+            guard changed == conversationId else {
+                // The customer's tasks from outside this conversation are in its list too.
+                if changed == nil { Task { await self.refreshTasks() } }
+                return
+            }
             taskChangedTick += 1
+            Task { await self.refreshTasks() }
             Task {
                 try? await self.refreshMessagesFirstPage()
                 try? await self.refreshEvents()
@@ -798,7 +888,7 @@ final class ThreadController {
         //
         // TWO THINGS MOVE, because a settled payment shows in two places on this
         // screen. The strip above the composer is one — `paymentChangedTick` is
-        // how it hears, since `ThreadPaymentsPane` owns that list. The timeline
+        // how it hears, since `ThreadPaymentsHost` owns that list. The timeline
         // is the other: the same insert wrote an audit row, and `refreshEvents`
         // is exactly what `task.changed` above does for the same reason.
         //
@@ -842,6 +932,8 @@ final class ThreadController {
     // MARK: - Read receipts
 
     func markRead() {
+        // Reading it first would lose what was new when it was opened.
+        guard opened else { return }
         Task {
             try? await repo.markRead(companyId: companyId, conversationId: conversationId)
         }
@@ -890,10 +982,15 @@ final class ThreadController {
     }
 
     func updateQueuedRows(_ rows: [QueuedSend]) {
-        let restored = rows.filter { row in
-            row.companyId == companyId && row.conversationId == conversationId &&
+        let mine = rows.filter { row in
+            row.companyId == companyId && row.conversationId == conversationId && row.what != .done &&
                 (row.ownerUserId == nil || row.ownerUserId == meUserId)
-        }.sorted { $0.createdAt < $1.createdAt }.map { row in
+        }
+        // A note already in the thread shows its own files arriving.
+        let arriving = Set(mine.filter(\.isAddingFiles).compactMap(\.savedNoteId))
+        let hasArrived = !notesGettingFiles.subtracting(arriving).isEmpty
+        notesGettingFiles = arriving
+        let restored = mine.filter { !$0.isAddingFiles }.sorted { $0.createdAt < $1.createdAt }.map { row in
             PendingSend(
                 localId: row.localId,
                 body: row.body,
@@ -901,7 +998,8 @@ final class ThreadController {
                 createdAt: row.createdAt,
                 idempotencyKey: row.localId,
                 queued: !row.blocked,
-                blockedReason: row.blocked ? row.lastError : nil
+                blockedReason: row.blocked ? row.lastError : nil,
+                note: row.what == .note ? WaitingNote(row) : nil
             )
         }
         let known = Set(restored.map(\.localId))
@@ -910,7 +1008,7 @@ final class ThreadController {
         pendingSends = pendingSends.filter {
             !known.contains($0.localId) && !$0.queued && $0.blockedReason == nil
         } + restored
-        if delivered { refreshAfterReconnect() }
+        if delivered || hasArrived { refreshAfterReconnect() }
         if restored.contains(where: { $0.blockedReason != nil && !alreadyBlocked.contains($0.localId) }) {
             refreshGates()
         }
@@ -927,18 +1025,7 @@ final class ThreadController {
     /// they still want it sent. Clears the block so the next flush actually
     /// asks, rather than reporting the old answer.
     func retryQueued(_ localId: String) {
-        guard var row = outbox.all().first(where: { $0.localId == localId }) else { return }
-        row.blocked = false
-        row.lastError = nil
-        // Photos whose files are gone are dropped HERE rather than at flush,
-        // because the row said "send the text on its own" and this is the
-        // person taking it up. Leaving them on would make the next flush refuse
-        // for the same reason and the button do nothing.
-        row.media = row.media.filter { outbox.readMedia(localId, $0) != nil }
-        // They have been told it is old and chose to send it, so the age-out
-        // must not stop it again.
-        row.staleAcknowledged = true
-        outbox.put(row)
+        guard outbox.release(localId) != nil else { return }
         restoreQueued()
         requestOutboxFlush()
     }
@@ -947,8 +1034,10 @@ final class ThreadController {
     func retrySend(_ messageId: String) {
         Task {
             do {
-                let updated = try await repo.retry(companyId: companyId, messageId: messageId)
-                replaceMessage(updated)
+                let sent = try await repo.retry(companyId: companyId, messageId: messageId)
+                // One that carried a private link goes out as a new text, with a new link.
+                if sent.id == messageId { replaceMessage(sent) } else { try await refreshMessagesFirstPage() }
+                deliveryTick += 1
             } catch {
                 if (error as? ApiError)?.code == ApiErrorCode.conflict {
                     // #263: SHOW THE SERVER'S SENTENCE, don't replace it. A 409
@@ -977,7 +1066,7 @@ final class ThreadController {
         )) ?? []
     }
 
-    /// D28 chain: the note row first, then each staged file against its id.
+    /// The note and its files are kept on the phone first, so no signal loses neither (D226).
     func saveNote(
         body: String,
         files: [StagedFile],
@@ -986,69 +1075,42 @@ final class ThreadController {
         workPhase: String? = nil,
         onRestore: @escaping @MainActor () -> Void
     ) {
-        Task {
-            let note: Message
-            do {
-                note = try await repo.createNote(
-                    companyId: companyId,
-                    conversationId: conversationId,
-                    body: body,
-                    mentionUserIds: mentionUserIds,
-                    workPhase: workPhase
-                )
-            } catch {
-                onRestore()
-                notify(error.userMessage)
-                return
-            }
-            messages = mergeMessagesFirstPage(messages, [note])
-            await upload(files, toNote: note.id)
-        }
+        var row = newNote(body)
+        row.mentionUserIds = mentionUserIds
+        row.workPhase = workPhase
+        if !keep(row, files) { onRestore() }
     }
 
     /// Adds files to a note that is already saved.
     func addFiles(_ files: [StagedFile], toNote noteId: String) {
-        Task { await upload(files, toNote: noteId) }
+        if files.isEmpty { return }
+        var row = newNote("")
+        row.savedNoteId = noteId
+        keep(row, files)
     }
 
-    private func upload(_ files: [StagedFile], toNote noteId: String) async {
-        if files.isEmpty { return }
-        notesGettingFiles.insert(noteId)
-        var failedCount = 0
-        for file in files {
-            guard let bytes = await Task.detached(operation: { readStagedFile(file) }).value
-            else {
-                failedCount += 1
-                continue
-            }
-            do {
-                let landed = try await uploader.upload(
-                    companyId: companyId,
-                    noteId: noteId,
-                    fileName: file.name,
-                    contentType: file.contentType,
-                    bytes: bytes
-                )
-                showFile(landed, onNote: noteId)
-            } catch {
-                failedCount += 1
-            }
-            Task.detached { discardStagedFile(file) }
+    private func newNote(_ body: String) -> QueuedSend {
+        QueuedSend(
+            localId: UUID().uuidString,
+            companyId: companyId,
+            conversationId: conversationId,
+            body: body,
+            createdAt: ISO8601DateFormatter().string(from: Date()),
+            ownerUserId: meUserId,
+            kind: .note
+        )
+    }
+
+    @discardableResult
+    private func keep(_ row: QueuedSend, _ files: [StagedFile]) -> Bool {
+        guard outbox.enqueue(row, media: files.map(\.forOutbox)) else {
+            notify(t("thread.noteCannotKeep"))
+            return false
         }
-        notesGettingFiles.remove(noteId)
-        if failedCount > 0 {
-            notify(
-                failedCount == files.count
-                    ? t("thread.noteFilesAllFailed")
-                    : t(
-                        "thread.noteFilesSomeFailed",
-                        [
-                            "failed": String(failedCount),
-                            "total": String(files.count),
-                        ]
-                    )
-            )
-        }
+        files.forEach(discardStagedFile)
+        updateQueuedRows(outbox.all())
+        requestOutboxFlush()
+        return true
     }
 
     func deleteFile(_ fileId: String) async {
@@ -1063,27 +1125,26 @@ final class ThreadController {
         replaceMessage(note)
     }
 
-    private func showFile(_ file: Attachment, onNote noteId: String) {
-        guard var note = messages.first(where: { $0.id == noteId }) else { return }
-        // The live update may have brought the file in already.
-        if note.attachments.contains(where: { $0.id == file.id }) { return }
-        note.attachments.append(
-            AttachmentSummary(
-                id: file.id,
-                content_type: file.content_type ?? "application/octet-stream",
-                size_bytes: file.size_bytes,
-                file_name: file.file_name,
-                uploaded_by_user_id: file.uploaded_by_user_id
-            )
-        )
-        replaceMessage(note)
-    }
-
     // MARK: - Per-message facets
+
+    private func hasFailed(_ messageId: String) -> Bool {
+        messages.contains { $0.id == messageId && $0.status == MessageStatus.failed }
+    }
 
     private func replaceMessage(_ updated: Message) {
         messages = messages.map { $0.id == updated.id ? updated : $0 }
+        loadedNotes = loadedNotes.map { $0.id == updated.id ? updated : $0 }
         pinnedMessages = pinnedMessages.map { $0.id == updated.id ? updated : $0 }
+    }
+
+    /// New words for a note. Throws, so the sheet they were typed in can say so and keep them.
+    func saveNote(_ note: Message, words: String) async throws {
+        let saved = try await repo.editNote(companyId: companyId, messageId: note.id, body: words)
+        var shown = messages.first { $0.id == note.id } ?? note
+        shown.body = saved.body
+        shown.edited_at = saved.edited_at
+        replaceMessage(shown)
+        try? await refreshEvents()
     }
 
     /// Optimistic done toggle with rollback.
@@ -1096,9 +1157,8 @@ final class ThreadController {
         replaceMessage(optimistic)
         Task {
             do {
-                replaceMessage(
-                    try await repo.setDone(companyId: companyId, messageId: message.id, done: turningOn)
-                )
+                try await tickTask(nil, message.id, turningOn)
+                if message.has_task { await refreshTasks() }
                 try? await refreshEvents()
             } catch {
                 replaceMessage(message)
@@ -1127,6 +1187,7 @@ final class ThreadController {
 
     /// Marks the text a task was just made from.
     func becameTask(_ message: Message, _ task: TaskRowPatch) {
+        retryTasks()
         replaceMessage(message.replacingPromotedTask(MessageTaskLink(id: task.id, title: task.title)))
     }
 
@@ -1257,6 +1318,30 @@ final class ThreadController {
         }
     }
 
+    /// Takes the urgent mark off, with the way back to the time it had.
+    func notUrgent() {
+        guard let since = conversation?.emergency_at else { return }
+        setEmergencyAt(nil) { [weak self] in
+            guard let self else { return }
+            self.notifyUndoable(self.t("thread.notUrgentToast")) { [weak self] in
+                self?.setEmergencyAt(since)
+            }
+        }
+    }
+
+    private func setEmergencyAt(_ at: String?, done: @escaping @MainActor () -> Void = {}) {
+        Task {
+            do {
+                applyConversationRow(
+                    try await repo.setEmergencyAt(companyId: companyId, conversationId: conversationId, at: at)
+                )
+                done()
+            } catch {
+                notify(error.userMessage)
+            }
+        }
+    }
+
     func setAssignee(_ userId: String?) {
         Task {
             do {
@@ -1314,7 +1399,12 @@ final class ThreadController {
 
     /// Both a note and a message. Goes to the Trash, so the toast carries an
     /// Undo that restores it.
-    func deleteMessage(_ message: Message, includeTasks: Bool = false) {
+    func deleteMessage(
+        _ message: Message,
+        includeTasks: Bool = false,
+        /// Not for somebody who has no Trash to look in.
+        offerTrash: Bool = true
+    ) {
         Task {
             do {
                 try await deletion.deleteMessage(
@@ -1323,11 +1413,12 @@ final class ThreadController {
                     includeTasks: includeTasks
                 )
                 messages = messages.filter { $0.id != message.id }
+                loadedNotes = loadedNotes.filter { $0.id != message.id }
                 pinnedMessages = pinnedMessages.filter { $0.id != message.id }
                 try? await refreshEvents()
                 notifyUndoable(
                     t(RecordDeletion.messageDeletedKey(message)),
-                    trashLabel: t("trash.viewTrash")
+                    trashLabel: offerTrash ? t("trash.viewTrash") : nil
                 ) { [weak self] in
                     self?.restoreMessage(message.id)
                 }
@@ -1346,6 +1437,7 @@ final class ThreadController {
                     id: messageId
                 )
                 try? await refetchLoadedWindow()
+                try? await refreshNotes()
                 try? await refreshPinned()
                 try? await refreshEvents()
                 notify(t(RecordDeletion.restoredKey(.message)))
@@ -1484,7 +1576,7 @@ final class ThreadController {
                 notify(
                     snoozeReturnLabel(
                         untilISO,
-                        lead: kind == .followUp ? .remindToast : .snoozedToast,
+                        lead: .toast,
                         locale: locale
                     )
                 )
@@ -1502,16 +1594,10 @@ final class ThreadController {
                     companyId: companyId,
                     conversationId: conversationId
                 )
-                let wasFollowUp =
-                    conversation?.snooze_kind == DeferralKind.followUp.rawValue
                 conversation?.snoozed_until = nil
                 conversation?.snooze_note = nil
                 conversation?.snooze_kind = nil
-                notify(
-                    wasFollowUp
-                        ? t("thread.reminderCancelled")
-                        : t("thread.backInYourInbox")
-                )
+                notify(t("thread.reminderCancelled"))
             } catch {
                 notify(error.userMessage)
             }
@@ -1621,19 +1707,6 @@ final class ThreadController {
                 }
             }
         }
-        conversationTasks = .loading
-        Task {
-            do {
-                conversationTasks = .ready(
-                    try await repo.conversationTasks(
-                        companyId: companyId,
-                        conversationId: conversationId
-                    ).data
-                )
-            } catch {
-                conversationTasks = .failed(error.userMessage)
-            }
-        }
     }
 
     /// One contact field write for the sheet's auto-save (the G6 800ms clock
@@ -1673,12 +1746,15 @@ final class ThreadController {
         conversationTasks = .ready(swap(rows, turningOn))
         Task {
             do {
-                try await repo.setTaskDone(
-                    companyId: companyId,
-                    taskId: task.id,
-                    messageId: task.message_id,
-                    done: turningOn
-                )
+                try await tickTask(task.id, task.message_id, turningOn)
+                if turningOn {
+                    notifyUndoable(t("contactsTasks.markedDone")) { [weak self] in
+                        guard let self, case .ready(let rows)? = self.conversationTasks,
+                              let now = rows.first(where: { $0.id == task.id }), now.done
+                        else { return }
+                        self.toggleTaskDone(now)
+                    }
+                }
                 try? await refreshMessagesFirstPage()
                 try? await refreshEvents()
             } catch {
@@ -1768,6 +1844,7 @@ extension ConversationDetail {
             status: status,
             is_spam: is_spam,
             assigned_user_id: assigned_user_id,
+            last_read_at: last_read_at,
             pinned_at: pinned_at,
             pinned_by_user_id: pinned_by_user_id,
             last_message_at: last_message_at,
@@ -1805,6 +1882,7 @@ extension ConversationDetail {
             status: row.status,
             is_spam: row.is_spam,
             assigned_user_id: row.assigned_user_id,
+            last_read_at: last_read_at,
             pinned_at: row.pinned_at,
             pinned_by_user_id: row.pinned_by_user_id,
             last_message_at: last_message_at,
@@ -1869,7 +1947,9 @@ extension Message {
             task_id: task_id,
             task: task,
             automated: automated,
-            automation: automation
+            automation: automation,
+            edited_at: edited_at,
+            public_link_ids: public_link_ids
         )
     }
 }
@@ -1943,7 +2023,9 @@ extension Message {
             task_id: task_id,
             task: task,
             automated: automated,
-            automation: automation
+            automation: automation,
+            edited_at: edited_at,
+            public_link_ids: public_link_ids
         )
     }
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { X } from "lucide-react";
 import type { KeyboardEvent, MouseEvent } from "react";
 
 import { AiOrb } from "@/components/ui/ai-orb";
@@ -11,15 +12,10 @@ const fromKeyboard = (event: MouseEvent) => event.detail === 0;
 /**
  * #716: Lou offering a catch-up, as one line above the composer's Lou orb.
  *
- * It replaces the card's resting row above the stream, which was a second
- * block of chrome before the first message on every long thread. It asks for
- * nothing by itself: Recap is the press that spends a call, and Not now is
- * never a dead end, because the header menu keeps Catch me up.
- *
- * A hairline and paper, no shadow and no motion of its own: it is a remark
- * beside the input, not a layer over it. *Applying: Zen of Clarity (one line,
- * two choices) and Prioritize Intent (it sits beside the input it interrupts
- * least).*
+ * It asks for nothing by itself: pressing it is what spends a call, and
+ * putting it away is never a dead end, because the header menu keeps the same
+ * words. A hairline and paper, no shadow and no motion of its own: it is a
+ * remark beside the input, not a layer over it.
  */
 export function CatchUpHint({
   onRecap,
@@ -48,29 +44,27 @@ export function CatchUpHint({
     <div className="mx-auto max-w-[42rem] px-1 pb-2">
       <div
         role="status"
-        className="inline-flex max-w-full items-center gap-1.5 rounded-app-card border border-app-line bg-app-paper py-1 pl-2.5 pr-1"
+        className="inline-flex max-w-full items-center rounded-full border border-app-line bg-app-paper"
       >
-        <AiOrb size={14} />
-        <span className="min-w-0 truncate text-[13px] text-app-ink">
-          {t("thread.catchUpHint")}
-        </span>
         <button
           type="button"
           // Says what pressing it does, because pressing it is what costs.
           title={t("thread.louReadsRecent")}
           onClick={(event) => answer(onRecap, fromKeyboard(event))}
           onKeyDown={handleEscape}
-          className="tap-target shrink-0 rounded-md px-1.5 py-0.5 text-[12px] font-semibold text-app-olive-deep transition-colors duration-150 ease-out hover:bg-app-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="tap-target flex min-h-9 items-center gap-2 rounded-l-full py-1 pl-3 pr-1 text-[13px] font-medium text-app-ink transition-colors duration-150 ease-out hover:bg-app-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          {t("thread.catchUpRecap")}
+          <AiOrb size={14} />
+          {t("thread.catchMeUp")}
         </button>
         <button
           type="button"
+          aria-label={t("thread.notNow")}
           onClick={(event) => answer(onNotNow, fromKeyboard(event))}
           onKeyDown={handleEscape}
-          className="tap-target shrink-0 rounded-md px-1.5 py-0.5 text-[12px] text-app-muted transition-colors duration-150 ease-out hover:bg-app-hover hover:text-app-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="tap-target flex size-9 shrink-0 items-center justify-center rounded-full text-app-muted transition-colors duration-150 ease-out hover:bg-app-hover hover:text-app-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          {t("thread.notNow")}
+          <X className="size-4" strokeWidth={1.75} aria-hidden />
         </button>
       </div>
     </div>

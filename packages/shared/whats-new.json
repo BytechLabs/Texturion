@@ -10,6 +10,58 @@
   ],
   "entries": [
     {
+      "id": "whatTheyNeedFirst",
+      "date": "2026-12-26",
+      "href": "/inbox",
+      "en": {
+        "title": "See what a customer needs first",
+        "body": "A line under the customer’s name says it: a quote to answer, money owed, a visit today. Press it for their tasks, notes, photos and files. The texts below are only what was said."
+      },
+      "fr": {
+        "title": "Voyez d’abord ce qu’il faut au client",
+        "body": "Une ligne sous son nom le dit : devis sans réponse, argent dû, visite du jour. Touchez-la pour ses tâches, notes, photos et fichiers. En dessous, il ne reste que ce que vous vous êtes dit."
+      }
+    },
+    {
+      "id": "taskChecklists",
+      "date": "2026-12-26",
+      "href": "/tasks",
+      "en": {
+        "title": "Give a task a checklist",
+        "body": "List what there is to do, and the crew ticks it off on site. A repeating task starts with a fresh list every time. With no signal, your ticks, notes and photos are kept and saved later."
+      },
+      "fr": {
+        "title": "Ajoutez une liste de contrôle à une tâche",
+        "body": "Notez ce qu’il y a à faire, et l’équipe le coche sur place. Une tâche répétitive repart chaque fois avec une liste neuve. Sans réseau, vos coches, notes et photos sont enregistrées plus tard."
+      }
+    },
+    {
+      "id": "anyTextLater",
+      "date": "2026-12-26",
+      "href": "/inbox",
+      "en": {
+        "title": "Write any text now, send it in the morning",
+        "body": "Send later now works for the first text to a new customer, and for photos and files. The text waits in the conversation, where you can change it, send it now or stop it."
+      },
+      "fr": {
+        "title": "Écrivez maintenant, envoyez demain matin",
+        "body": "L’envoi plus tard fonctionne aussi pour le premier texto à un nouveau client, et pour les photos et fichiers. Le texto attend dans la conversation : modifiez-le, envoyez-le ou arrêtez-le."
+      }
+    },
+    {
+      "id": "quoteFromTheirPage",
+      "date": "2026-12-26",
+      "href": "/contacts",
+      "en": {
+        "title": "Quote a customer from their page",
+        "body": "Press New quote there, even if you never texted them. All their photos and files are on the page too, from every conversation and task. Paid in cash or by cheque? Mark it as paid."
+      },
+      "fr": {
+        "title": "Faites un devis depuis la fiche du client",
+        "body": "Appuyez sur Nouveau devis, même si vous ne lui avez jamais écrit. Ses photos et fichiers y sont tous réunis. Payé comptant ou par chèque? Marquez la demande comme payée."
+      }
+    },
+    {
       "id": "planTheWeek",
       "date": "2026-12-26",
       "href": "/tasks/planner",

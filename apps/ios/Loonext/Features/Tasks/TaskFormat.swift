@@ -30,113 +30,8 @@ func dueSentenceTime(_ iso: String, now: Date = Date(), calendar: Calendar = .cu
     TimestampFormat.label(iso, style: .long, now: now, timeZone: calendar.timeZone)
 }
 
-/// One quiet line for a change to a task (#689), the same words as the web.
-/// `by` is the resolved actor name. A kind this build does not know says the
-/// task was updated.
-func taskHistorySentence(
-    _ item: TaskFeedItem,
-    by: String,
-    locale: String? = nil,
-    timeZone: TimeZone = .current,
-    now: Date = Date()
-) -> String {
-    func say(_ key: String, _ vars: [String: String] = [:]) -> String {
-        AppStrings.translate(locale, key, vars.merging(["by": by]) { mine, _ in mine })
-    }
-    func text(_ value: JSONValue?) -> String? {
-        guard let string = value?.stringValue, !string.isEmpty else { return nil }
-        return string
-    }
-    let nothing: Bool = {
-        guard let to = item.to else { return true }
-        if case .null = to { return true }
-        return false
-    }()
-
-    switch item.event {
-    case "created":
-        return say("contactsTasks.histCreated")
-    case "title":
-        guard let title = text(item.to) else { return say("contactsTasks.histUpdated") }
-        return say("contactsTasks.histTitle", ["title": title])
-    case "description":
-        return say("contactsTasks.histDescription")
-    case "address":
-        return say(nothing ? "contactsTasks.histAddressCleared" : "contactsTasks.histAddress")
-    case "assignee":
-        guard text(item.to) != nil else { return say("contactsTasks.histUnassigned") }
-        if let name = item.to_user?.display_name, !name.isEmpty {
-            return say("contactsTasks.histAssigned", ["name": name])
-        }
-        return say("contactsTasks.histReassigned")
-    case "assignee_added":
-        // #689 C: one line per person added to the crew. A person the roster
-        // cannot name reads as a plain update rather than a guess.
-        guard let name = item.to_user?.display_name, !name.isEmpty else {
-            return say("contactsTasks.histUpdated")
-        }
-        return say("contactsTasks.histAssigneeAdded", ["name": name])
-    case "assignee_removed":
-        guard let name = item.from_user?.display_name, !name.isEmpty else {
-            return say("contactsTasks.histUpdated")
-        }
-        return say("contactsTasks.histAssigneeRemoved", ["name": name])
-    case "due":
-        guard let due = text(item.to) else {
-            return say("contactsTasks.histDueCleared")
-        }
-        if due.count == 10 { return say("contactsTasks.histDueDay", ["date": due]) }
-        guard parseWireTimestamp(due) != nil else { return say("contactsTasks.histDueCleared") }
-        let label = TimestampFormat.label(
-            due, style: .long, locale: locale, now: now, timeZone: timeZone)
-        return say("contactsTasks.histDue", ["due": label])
-    case "customer":
-        return say("contactsTasks.histCustomer")
-    case "reminders":
-        return say(
-            item.to?.boolValue == true
-                ? "contactsTasks.histRemindersOff"
-                : "contactsTasks.histRemindersOn"
-        )
-    case "confirmation":
-        return say(
-            nothing ? "contactsTasks.histConfirmationCleared" : "contactsTasks.histConfirmed"
-        )
-    case "priority":
-        guard let raw = text(item.to) else { return say("contactsTasks.histUpdated") }
-        return say(
-            "contactsTasks.histPriority",
-            ["priority": AppStrings.translate(locale, TaskPriority.from(raw).labelKey)]
-        )
-    case "label_added":
-        guard let name = text(item.to?["name"]) else { return say("contactsTasks.histUpdated") }
-        return say("contactsTasks.histLabelAdded", ["name": name])
-    case "label_removed":
-        guard let name = text(item.from?["name"]) else { return say("contactsTasks.histUpdated") }
-        return say("contactsTasks.histLabelRemoved", ["name": name])
-    case "repeat":
-        if nothing { return say("contactsTasks.histRepeatCleared") }
-        guard let rule = taskRepeatRule(from: item.to) else {
-            return say("contactsTasks.histUpdated")
-        }
-        return say(
-            "contactsTasks.histRepeat",
-            ["rule": taskRepeatSummary(rule, locale: locale)]
-        )
-    case "done":
-        return say("contactsTasks.histDone")
-    case "reopened":
-        return say("contactsTasks.histReopened")
-    case "deleted":
-        return say("contactsTasks.histDeleted")
-    default:
-        return say("contactsTasks.histUpdated")
-    }
-}
-
 /// #693: read a repeat rule out of the summary object an activity event carries.
-/// Nil when the object has no kind and unit, so the line says "updated" rather
-/// than guessing at a rule.
+/// Nil when the object has no kind and unit.
 func taskRepeatRule(from value: JSONValue?) -> TaskRepeatRule? {
     guard let object = value?.objectValue,
           let kind = object["kind"]?.stringValue,
@@ -149,7 +44,9 @@ func taskRepeatRule(from value: JSONValue?) -> TaskRepeatRule? {
         month_day: object["month_day"]?.intValue,
         nth: object["nth"]?.intValue,
         nth_weekday: object["nth_weekday"]?.intValue,
-        ends: nil,
+        ends: object["ends_kind"]?.stringValue.map {
+            TaskRepeatEnds(kind: $0, on: object["ends_on"]?.stringValue, after: object["ends_after"]?.intValue)
+        },
         paused: object["paused"]?.boolValue,
         stopped: object["stopped"]?.boolValue,
         id: nil
@@ -195,14 +92,4 @@ func taskEventSentence(
     default:
         return nil
     }
-}
-
-/// "512 B" / "12 KB" / "3.5 MB" for a file cell; nil size renders nothing.
-func formatBytes(_ bytes: Int?) -> String {
-    guard let bytes else { return "" }
-    if bytes >= 1024 * 1024 {
-        return String(format: "%.1f MB", Double(bytes) / 1024.0 / 1024.0)
-    }
-    if bytes >= 1024 { return "\(bytes / 1024) KB" }
-    return "\(bytes) B"
 }

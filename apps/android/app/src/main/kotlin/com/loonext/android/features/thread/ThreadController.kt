@@ -2,6 +2,7 @@ package com.loonext.android.features.thread
 
 import android.content.Context
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -10,6 +11,7 @@ import com.loonext.android.core.oncall.OnCall
 import com.loonext.android.core.data.CacheKeys
 import com.loonext.android.core.data.MeRepository
 import com.loonext.android.core.data.StoreCache
+import com.loonext.android.core.model.OutboundMedia
 import com.loonext.android.core.model.Attachment
 import com.loonext.android.core.model.AttachmentSummary
 import com.loonext.android.core.model.BlockedSender
@@ -26,6 +28,7 @@ import com.loonext.android.core.model.ConversationListItem
 import com.loonext.android.core.model.Member
 import com.loonext.android.core.model.Message
 import com.loonext.android.core.model.MessageDirection
+import com.loonext.android.core.model.MessageStatus
 import com.loonext.android.core.model.MessageLocale
 import com.loonext.android.core.model.MessageTaskLink
 import com.loonext.android.core.model.ScheduledMessage
@@ -40,10 +43,9 @@ import com.loonext.android.core.net.ApiErrorCode
 import com.loonext.android.core.net.ApiDecodeException
 import com.loonext.android.core.net.ApiException
 import com.loonext.android.core.realtime.RealtimeEvent
-import com.loonext.android.features.compose.NoteFileUploader
 import com.loonext.android.features.compose.StagedFile
 import com.loonext.android.features.compose.StagedPhoto
-import com.loonext.android.features.compose.readStagedFile
+import com.loonext.android.features.compose.forOutbox
 import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.userMessage
 import java.time.Instant
@@ -54,6 +56,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 
 /** One-shot snackbar payload (id makes repeats re-fire the effect). */
 data class ThreadNotice(
@@ -65,7 +68,7 @@ data class ThreadNotice(
     val trashLabel: String? = null,
 )
 
-private fun quietHoursOutcome(cause: Exception): ScheduleOutcome.NeedsQuietHoursConfirm? {
+internal fun quietHoursOutcome(cause: Exception): ScheduleOutcome.NeedsQuietHoursConfirm? {
     val error = cause as? ApiException ?: return null
     if (error.code != ApiErrorCode.QUIET_HOURS_CONFIRMATION_REQUIRED) return null
     val hour = error.messageVars["hour"]?.toIntOrNull()?.takeIf { it in 0..23 }
@@ -88,6 +91,8 @@ private data class ThreadSnapshot(
     val eventsCursor: String?,
     val eventsExhausted: Boolean,
     val pinnedMessages: List<Message>,
+    val notes: List<Message>,
+    val tasks: List<Task>?,
     val members: List<Member>,
     val contact: Contact?,
     val company: CompanyView?,
@@ -102,10 +107,9 @@ private data class ThreadSnapshot(
 class ThreadController(
     private val repo: MessagingRepository,
     private val meRepo: MeRepository,
-    private val uploader: NoteFileUploader,
     private val appContext: Context,
     private val cache: StoreCache,
-    private val companyId: String,
+    val companyId: String,
     val conversationId: String,
     private val meUserId: String,
     private val scope: CoroutineScope,
@@ -201,11 +205,20 @@ class ThreadController(
     var quoteChangedTick by mutableStateOf(0)
         private set
 
+    /** Goes up when a text here failed, or went out after all: a quote or a payment request may have been in it. */
+    var deliveryTick by mutableStateOf(0)
+        private set
+
     /** Goes up when a task of this conversation changes, so On my way can look again. */
     var taskChangedTick by mutableStateOf(0)
         private set
 
-    private data class ScheduleAttempt(val body: String, val sendAt: String, val key: String)
+    private data class ScheduleAttempt(
+        val body: String,
+        val media: List<OutboundMedia>,
+        val sendAt: String,
+        val key: String,
+    )
     private var scheduleAttempt: ScheduleAttempt? = null
 
     private val outbox = outboxCoordinator.store
@@ -227,7 +240,6 @@ class ThreadController(
     private var blockedSenderRevision = 0
     var usage by mutableStateOf<Usage?>(null)
         private set
-    var filter by mutableStateOf(ThreadFilter())
     var notice by mutableStateOf<ThreadNotice?>(null)
         private set
 
@@ -245,8 +257,24 @@ class ThreadController(
     var conversationTasks by mutableStateOf<LoadState<List<Task>>?>(null)
         private set
 
+    private var loadedNotes by mutableStateOf<List<Message>>(emptyList())
+
+    /** The crew's notes, newest first, whether or not the texts go back that far. */
+    val notes: List<Message> by derivedStateOf {
+        (messages.filter { it.direction == MessageDirection.NOTE } + loadedNotes)
+            .distinctBy { it.id }
+            .sortedByDescending { it.created_at }
+    }
+
+    /** When this member last had it open before now, so what was new then stays new until they leave. */
+    var seenUntil by mutableStateOf<String?>(null)
+        private set
+    private var opened = false
     private var eventsCursor: String? = null
-    private var eventsExhausted = false
+    var eventsExhausted by mutableStateOf(false)
+        private set
+    var loadingEvents by mutableStateOf(false)
+        private set
     private var started = false
     private var noticeSeq = 0L
     private var convRefreshJob: Job? = null
@@ -270,6 +298,28 @@ class ThreadController(
         action: (() -> Unit)? = null,
     ) {
         notice = ThreadNotice(++noticeSeq, text, actionLabel, action, trashLabel)
+    }
+
+    /** Says what happened, with the way back beside it. */
+    fun offerUndo(text: String, undo: () -> Unit) = notify(text, say("thread.undo"), action = undo)
+
+    /** Work they said yes to now has a day. */
+    fun booked(news: String, undo: suspend () -> Unit) {
+        taskChangedTick++
+        scope.launch { refreshTasks() }
+        offerUndo(news) {
+            scope.launch {
+                try {
+                    undo()
+                    taskChangedTick++
+                    refreshTasks()
+                } catch (cause: CancellationException) {
+                    throw cause
+                } catch (cause: Exception) {
+                    notify(cause.userMessageForReader())
+                }
+            }
+        }
     }
 
     /** One of our own sentences, in the reader's language. See [locale]. */
@@ -317,6 +367,10 @@ class ThreadController(
             return
         }
         conversation = detail
+        if (!opened) {
+            seenUntil = detail.last_read_at
+            opened = true
+        }
         if (seeded) {
             // Merge page 1 instead of trimming — the snapshot may hold pages
             // the user had already scrolled back through.
@@ -335,11 +389,14 @@ class ThreadController(
         }
         persistSnapshot()
 
+        markRead()
         scope.launch { restoreQueued() }
 
         // Secondary loads — quiet failures; they gate niceties, not the thread.
         scope.launch { runCatching { refreshEvents() } }
         scope.launch { runCatching { refreshPinned() } }
+        scope.launch { refreshTasks() }
+        scope.launch { runCatching { refreshNotes() } }
         scope.launch {
             runCatching { members = repo.members(companyId).data }
             persistSnapshot()
@@ -481,11 +538,12 @@ class ThreadController(
         body: String,
         sendAtIso: String,
         quietHoursConfirmed: Boolean,
+        media: List<OutboundMedia> = emptyList(),
     ): ScheduleOutcome {
-        val attempt = scheduleAttempt?.takeIf { it.body == body && it.sendAt == sendAtIso }
-            ?: ScheduleAttempt(body, sendAtIso, UUID.randomUUID().toString()).also { scheduleAttempt = it }
+        val attempt = scheduleAttempt?.takeIf { it.body == body && it.media == media && it.sendAt == sendAtIso }
+            ?: ScheduleAttempt(body, media, sendAtIso, UUID.randomUUID().toString()).also { scheduleAttempt = it }
         try {
-            repo.scheduleMessage(companyId, conversationId, body, sendAtIso, quietHoursConfirmed, attempt.key)
+            repo.scheduleMessage(companyId, conversationId, body, sendAtIso, quietHoursConfirmed, attempt.key, media)
         } catch (cause: ApiDecodeException) {
             // A decode failure follows a successful write.
         } catch (cause: Exception) {
@@ -499,13 +557,8 @@ class ThreadController(
         return ScheduleOutcome.Scheduled
     }
 
-    suspend fun updateScheduled(
-        id: String,
-        body: String?,
-        sendAtIso: String?,
-        quietHoursConfirmed: Boolean,
-    ): ScheduleOutcome = try {
-        repo.rescheduleMessage(companyId, id, sendAtIso, body, quietHoursConfirmed)
+    suspend fun updateScheduled(id: String, change: ScheduledTextChange): ScheduleOutcome = try {
+        repo.changeScheduledMessage(companyId, id, change)
         runCatching { refreshScheduled() }
         ScheduleOutcome.Scheduled
     } catch (cause: ApiDecodeException) {
@@ -595,6 +648,8 @@ class ThreadController(
         eventsCursor = snapshot.eventsCursor
         eventsExhausted = snapshot.eventsExhausted
         pinnedMessages = snapshot.pinnedMessages
+        loadedNotes = snapshot.notes
+        conversationTasks = snapshot.tasks?.let { LoadState.Ready(it) }
         members = snapshot.members
         contact = snapshot.contact
         company = snapshot.company
@@ -619,6 +674,8 @@ class ThreadController(
                 eventsCursor = eventsCursor,
                 eventsExhausted = eventsExhausted,
                 pinnedMessages = pinnedMessages,
+                notes = loadedNotes,
+                tasks = (conversationTasks as? LoadState.Ready)?.value,
                 members = members,
                 contact = contact,
                 company = company,
@@ -714,6 +771,43 @@ class ThreadController(
         }
     }
 
+    /** An older page of what happened, for its list. */
+    fun loadOlderEvents() {
+        if (eventsExhausted || loadingEvents) return
+        loadingEvents = true
+        scope.launch {
+            try {
+                val page = repo.events(companyId, conversationId, eventsCursor)
+                events = appendPage(events, page.data) { it.id }
+                eventsCursor = page.next_cursor
+                eventsExhausted = page.next_cursor == null
+            } catch (cause: Exception) {
+                notify(cause.userMessageForReader())
+            } finally {
+                loadingEvents = false
+            }
+        }
+    }
+
+    private suspend fun refreshNotes() {
+        loadedNotes = repo.notes(companyId, conversationId).data
+        persistSnapshot()
+    }
+
+    fun retryTasks() {
+        scope.launch { refreshTasks() }
+    }
+
+    private suspend fun refreshTasks() {
+        try {
+            conversationTasks = LoadState.Ready(repo.conversationTasks(companyId, conversationId).data)
+            persistSnapshot()
+        } catch (cause: Exception) {
+            // What was read before is still the best there is to show.
+            if (conversationTasks !is LoadState.Ready) conversationTasks = LoadState.Failed(cause.userMessageForReader())
+        }
+    }
+
     private suspend fun refreshPinned() {
         pinnedMessages = repo.pinnedMessages(companyId, conversationId).data
         persistSnapshot()
@@ -779,6 +873,8 @@ class ThreadController(
             // messages arm above already uses.
             runCatching { refreshEvents() }
             runCatching { refreshPinned() }
+            refreshTasks()
+            runCatching { refreshNotes() }
             refreshGates()
             runCatching { refreshBlocked() }
             if (scheduled.isNotEmpty()) runCatching { refreshScheduled() }
@@ -789,7 +885,7 @@ class ThreadController(
     // --- Realtime ----------------------------------------------------------------
 
     private fun payloadString(event: RealtimeEvent, key: String): String? =
-        (event.payload[key] as? JsonPrimitive)?.content
+        (event.payload[key] as? JsonPrimitive)?.contentOrNull
 
     fun onRealtime(event: RealtimeEvent) {
         when (event.event) {
@@ -799,6 +895,7 @@ class ThreadController(
                 scope.launch {
                     runCatching { refreshMessagesFirstPage() }
                     if (direction == MessageDirection.INBOUND) newInboundTick++
+                    if (direction == MessageDirection.NOTE) runCatching { refreshNotes() }
                     if (direction == MessageDirection.INBOUND ||
                         (direction == MessageDirection.OUTBOUND && scheduled.isNotEmpty())
                     ) {
@@ -814,9 +911,12 @@ class ThreadController(
                 val inPinned = pinnedMessages.any { it.id == id }
                 if (index < 0 && !inPinned) return
                 val deep = index >= 50 || (index < 0 && inPinned)
+                fun failed() = messages.any { it.id == id && it.status == MessageStatus.FAILED }
+                val hadFailed = failed()
                 scope.launch {
                     runCatching {
                         if (deep) refetchLoadedWindow() else refreshMessagesFirstPage()
+                        if (failed() != hadFailed) deliveryTick++
                         // Key PRESENCE routes the extra refetches; values are
                         // never trusted — the API rows are.
                         if (event.payload.containsKey("pinned_at")) refreshPinned()
@@ -842,8 +942,14 @@ class ThreadController(
             }
 
             "task.changed" -> {
-                if (payloadString(event, "conversation_id") != conversationId) return
+                val changed = payloadString(event, "conversation_id")
+                // The customer's tasks from outside this conversation are in its list too.
+                if (changed != conversationId) {
+                    if (changed == null) scope.launch { refreshTasks() }
+                    return
+                }
                 taskChangedTick++
+                scope.launch { refreshTasks() }
                 scope.launch {
                     runCatching {
                         refreshMessagesFirstPage()
@@ -878,6 +984,8 @@ class ThreadController(
     // --- Read receipts -----------------------------------------------------------
 
     fun markRead() {
+        // Reading it first would lose what was new when it was opened.
+        if (!opened) return
         scope.launch { runCatching { repo.markRead(companyId, conversationId) } }
     }
 
@@ -904,13 +1012,7 @@ class ThreadController(
             templateId = templateId,
             templateEdited = templateEdited,
         )
-        val saved = try {
-            outboxCoordinator.enqueue(row, photos.map { OutboxMediaBytes(it.contentType, it.bytes) })
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            false
-        }
+        val saved = outboxCoordinator.keep(row, photos.map { OutboxMediaBytes(it.contentType, it.bytes) })
         if (saved) {
             scope.launch { outboxCoordinator.flush() }
         } else {
@@ -928,17 +1030,22 @@ class ThreadController(
     }
 
     fun updateQueuedRows(rows: List<QueuedSend>) {
-        val restored = rows.filter { row ->
-            row.companyId == companyId && row.conversationId == conversationId &&
+        val mine = rows.filter { row ->
+            row.companyId == companyId && row.conversationId == conversationId && row.kind != QueuedKind.DONE &&
                 (row.ownerUserId == null || row.ownerUserId == meUserId)
-        }.sortedBy { it.createdAt }.map { row ->
+        }
+        // A note already in the thread shows its own files arriving.
+        val (arriving, waiting) = mine.partition { it.savedNoteId != null && it.lastError == null }
+        notesGettingFiles = arriving.mapNotNull { it.savedNoteId }.toSet()
+        val restored = waiting.sortedBy { it.createdAt }.map { row ->
             PendingSend(
                 localId = row.localId,
                 body = row.body,
                 mediaCount = row.media.size,
                 createdAt = row.createdAt,
                 idempotencyKey = row.localId,
-                queued = row.blocked.not(),
+                queued = !row.blocked,
+                note = row.takeIf { it.kind == QueuedKind.NOTE }?.asWaitingNote(),
                 blockedReason = if (row.blocked) row.lastError else null,
             )
         }
@@ -954,7 +1061,8 @@ class ThreadController(
         val row = delivery.row
         if (row.companyId != companyId || row.conversationId != conversationId) return
         pendingSends = pendingSends.filterNot { it.localId == row.localId }
-        messages = mergeMessagesFirstPage(messages, listOf(delivery.message))
+        delivery.message?.let { messages = mergeMessagesFirstPage(messages, listOf(it)) }
+        delivery.file?.let { file -> row.savedNoteId?.let { showFileOnNote(it, file) } }
         persistSnapshot()
         markRead()
     }
@@ -975,36 +1083,23 @@ class ThreadController(
      */
     fun retryQueued(localId: String) {
         scope.launch {
-            val row = runCatching { outbox.all() }.getOrNull()
-                ?.firstOrNull { it.localId == localId } ?: return@launch
-            // Photos whose files are gone are dropped HERE rather than at
-            // flush, because the row said "send the text on its own" and this
-            // is the person taking it up. Leaving them on would make the next
-            // flush refuse for the same reason and the button do nothing.
-            val surviving = row.media.filter { outbox.readMedia(localId, it) != null }
-            runCatching {
-                outbox.put(
-                    row.copy(
-                        blocked = false,
-                        lastError = null,
-                        media = surviving,
-                        // They have been told it is old and chose to send it,
-                        // so the age-out must not stop it again.
-                        staleAcknowledged = true,
-                    ),
-                )
-            }
+            runCatching { outboxCoordinator.retry(localId) }
             restoreQueued()
-            outboxCoordinator.flush()
         }
+    }
+
+    /** The same text, or a new one when it carried a private link, which the server has to write again. Throws. */
+    suspend fun sendAgain(messageId: String) {
+        val sent = repo.retry(companyId, messageId)
+        if (sent.id == messageId) replaceMessage(sent) else refreshMessagesFirstPage()
+        deliveryTick++
     }
 
     /** Retry a failed row (server-side rules; retryable gate is in the UI). */
     fun retrySend(messageId: String) {
         scope.launch {
             try {
-                val updated = repo.retry(companyId, messageId)
-                replaceMessage(updated)
+                sendAgain(messageId)
             } catch (cause: Exception) {
                 if ((cause as? ApiException)?.code == ApiErrorCode.CONFLICT) {
                     // #263: SHOW THE SERVER'S SENTENCE, don't replace it. A 409
@@ -1029,7 +1124,7 @@ class ThreadController(
     suspend fun mentionableMembers(): List<MentionableMember> =
         runCatching { repo.mentionableMembers(companyId, conversationId) }.getOrDefault(emptyList())
 
-    /** D28 chain: the note row first, then each staged file against its id. */
+    /** The note and its files are kept on the phone first, so no signal loses neither (D226). */
     fun saveNote(
         body: String,
         files: List<StagedFile>,
@@ -1038,60 +1133,30 @@ class ThreadController(
         workPhase: String? = null,
         onRestore: () -> Unit,
     ) {
-        scope.launch {
-            val note = try {
-                repo.createNote(
-                    companyId,
-                    conversationId,
-                    body,
-                    mentionUserIds = mentionUserIds,
-                    workPhase = workPhase,
-                )
-            } catch (cause: Exception) {
-                onRestore()
-                notify(cause.userMessageForReader())
-                return@launch
-            }
-            messages = mergeMessagesFirstPage(messages, listOf(note))
-            persistSnapshot()
-            uploadToNote(note.id, files)
-        }
+        keepNote(newNote(body).copy(mentionUserIds = mentionUserIds, workPhase = workPhase), files, onRestore)
     }
 
     /** Adds files to a note that is already saved. */
-    fun addFiles(noteId: String, files: List<StagedFile>) {
-        scope.launch { uploadToNote(noteId, files) }
-    }
+    fun addFiles(noteId: String, files: List<StagedFile>) = keepNote(newNote("").copy(savedNoteId = noteId), files)
 
-    private suspend fun uploadToNote(noteId: String, files: List<StagedFile>) {
-        if (files.isEmpty()) return
-        notesGettingFiles = notesGettingFiles + noteId
-        var failedCount = 0
-        for (file in files) {
-            val bytes = readStagedFile(appContext, file)
-            if (bytes == null) {
-                failedCount++
-                continue
+    private fun newNote(body: String) = QueuedSend(
+        localId = UUID.randomUUID().toString(),
+        companyId = companyId,
+        conversationId = conversationId,
+        body = body,
+        createdAt = Instant.now().toString(),
+        ownerUserId = meUserId,
+        kind = QueuedKind.NOTE,
+    )
+
+    private fun keepNote(row: QueuedSend, files: List<StagedFile>, onRestore: () -> Unit = {}) {
+        scope.launch {
+            if (outboxCoordinator.keep(row, files.map { it.forOutbox(appContext) })) {
+                outboxCoordinator.flush()
+            } else {
+                onRestore()
+                notify(say("thread.noteCannotKeep"))
             }
-            try {
-                showFileOnNote(noteId, uploader.upload(companyId, noteId, file.name, file.contentType, bytes))
-            } catch (_: Exception) {
-                failedCount++
-            }
-        }
-        notesGettingFiles = notesGettingFiles - noteId
-        if (failedCount > 0) {
-            notify(
-                if (failedCount == files.size) {
-                    say("thread.noteFilesAllFailed")
-                } else {
-                    say(
-                        "thread.noteFilesSomeFailed",
-                        "failed" to failedCount.toString(),
-                        "total" to files.size.toString(),
-                    )
-                },
-            )
         }
     }
 
@@ -1119,8 +1184,17 @@ class ThreadController(
 
     private fun replaceMessage(updated: Message) {
         messages = messages.map { if (it.id == updated.id) updated else it }
+        loadedNotes = loadedNotes.map { if (it.id == updated.id) updated else it }
         pinnedMessages = pinnedMessages.map { if (it.id == updated.id) updated else it }
         persistSnapshot()
+    }
+
+    /** New words for a note. Throws, so the sheet they were typed in can say so and keep them. */
+    suspend fun saveNote(note: Message, words: String) {
+        val saved = repo.editNote(companyId, note.id, words)
+        val shown = messages.firstOrNull { it.id == note.id } ?: note
+        replaceMessage(shown.copy(body = saved.body, edited_at = saved.edited_at))
+        runCatching { refreshEvents() }
     }
 
     /** Optimistic done toggle with rollback. */
@@ -1133,7 +1207,8 @@ class ThreadController(
         replaceMessage(optimistic)
         scope.launch {
             try {
-                replaceMessage(repo.setDone(companyId, message.id, turningOn))
+                outboxCoordinator.setTaskDone(companyId, null, message.id, turningOn, conversationId)
+                if (message.has_task) refreshTasks()
                 runCatching { refreshEvents() }
             } catch (cause: Exception) {
                 replaceMessage(message)
@@ -1147,8 +1222,14 @@ class ThreadController(
      * refusal brings it back by re-reading, never by guessing at its position.
      * Undo is the Trash restore.
      */
-    fun deleteMessage(message: Message, includeTasks: Boolean = false) {
+    fun deleteMessage(
+        message: Message,
+        includeTasks: Boolean = false,
+        /** Not for somebody who has no Trash to look in. */
+        offerTrash: Boolean = true,
+    ) {
         messages = messages.filterNot { it.id == message.id }
+        loadedNotes = loadedNotes.filterNot { it.id == message.id }
         pinnedMessages = pinnedMessages.filterNot { it.id == message.id }
         persistSnapshot()
         scope.launch {
@@ -1164,10 +1245,11 @@ class ThreadController(
                         },
                     ),
                     actionLabel = say("thread.undo"),
-                    trashLabel = say("trash.viewTrash"),
+                    trashLabel = if (offerTrash) say("trash.viewTrash") else null,
                 ) { restoreMessage(message.id) }
             } catch (cause: Exception) {
                 runCatching { refetchLoadedWindow() }
+                runCatching { refreshNotes() }
                 notify(cause.userMessageForReader())
             }
         }
@@ -1178,6 +1260,7 @@ class ThreadController(
             try {
                 repo.deletion.restoreMessage(companyId, messageId)
                 runCatching { refetchLoadedWindow() }
+                runCatching { refreshNotes() }
                 runCatching { refreshPinned() }
                 runCatching { refreshEvents() }
             } catch (cause: Exception) {
@@ -1230,6 +1313,7 @@ class ThreadController(
 
     /** [task] is null when it was made but the answer couldn't be read, so the text is read again. */
     fun taskMade(message: Message, task: Task?) {
+        retryTasks()
         if (task == null) {
             scope.launch { runCatching { refreshMessagesFirstPage() } }
             return
@@ -1266,6 +1350,23 @@ class ThreadController(
             try {
                 applyConversationRow(repo.setStatus(companyId, conversationId, status))
                 runCatching { refreshEvents() }
+            } catch (cause: Exception) {
+                notify(cause.userMessageForReader())
+            }
+        }
+    }
+
+    /** Takes the urgent mark off, with the way back to the time it had. */
+    fun notUrgent() {
+        val since = conversation?.emergency_at ?: return
+        setEmergencyAt(null) { notify(say("thread.notUrgentToast"), actionLabel = say("thread.undo")) { setEmergencyAt(since) } }
+    }
+
+    private fun setEmergencyAt(at: String?, done: () -> Unit = {}) {
+        scope.launch {
+            try {
+                applyConversationRow(repo.setEmergencyAt(companyId, conversationId, at))
+                done()
             } catch (cause: Exception) {
                 notify(cause.userMessageForReader())
             }
@@ -1423,9 +1524,7 @@ class ThreadController(
                     snooze_kind = kind,
                 )
                 persistSnapshot()
-                val lead =
-                    if (kind == DeferralKind.FOLLOW_UP) SnoozeLead.REMIND_TOAST else SnoozeLead.SNOOZED_TOAST
-                notify(snoozeReturnLabel(untilIso, lead, locale))
+                notify(snoozeReturnLabel(untilIso, SnoozeLead.TOAST, locale))
             } catch (cause: Exception) {
                 notify(cause.userMessageForReader())
             }
@@ -1437,18 +1536,13 @@ class ThreadController(
         scope.launch {
             try {
                 repo.unsnooze(companyId, conversationId)
-                val wasFollowUp =
-                    conversation?.snooze_kind == DeferralKind.FOLLOW_UP
                 conversation = conversation?.copy(
                     snoozed_until = null,
                     snooze_note = null,
                     snooze_kind = null,
                 )
                 persistSnapshot()
-                notify(
-                    if (wasFollowUp) say("thread.reminderCancelled")
-                    else say("thread.backInYourInbox"),
-                )
+                notify(say("thread.reminderCancelled"))
             } catch (cause: Exception) {
                 notify(cause.userMessageForReader())
             }
@@ -1547,14 +1641,6 @@ class ThreadController(
                 }
             }
         }
-        conversationTasks = LoadState.Loading
-        scope.launch {
-            conversationTasks = try {
-                LoadState.Ready(repo.conversationTasks(companyId, conversationId).data)
-            } catch (cause: Exception) {
-                LoadState.Failed(cause.userMessageForReader())
-            }
-        }
     }
 
     /**
@@ -1595,9 +1681,13 @@ class ThreadController(
         conversationTasks = LoadState.Ready(swap(ready.value, turningOn))
         scope.launch {
             try {
-                val messageId = task.message_id
-                if (messageId != null) repo.setDone(companyId, messageId, turningOn)
-                else repo.setCallTaskDone(companyId, task.id, turningOn)
+                outboxCoordinator.setTaskDone(companyId, task.id, task.message_id, turningOn, conversationId)
+                if (turningOn) {
+                    offerUndo(say("contactsTasks.markedDone")) {
+                        val now = (conversationTasks as? LoadState.Ready)?.value?.firstOrNull { it.id == task.id }
+                        if (now?.done == true) toggleTaskDone(now)
+                    }
+                }
                 runCatching { refreshMessagesFirstPage() }
                 runCatching { refreshEvents() }
             } catch (cause: Exception) {

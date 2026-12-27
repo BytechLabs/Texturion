@@ -108,9 +108,7 @@ const FR_CA: ScheduledDisclosureCopy = {
     // sentence is asking the crew to decide about a conversation, so being
     // vague about whose reply arrived would cost them the decision.
     customer_replied:
-      "Le client a répondu après votre programmation, alors nous avons retenu " +
-      "le message plutôt que de lui couper la parole. Envoyez-le quand même, " +
-      "ou annulez-le.",
+      "Le client a écrit entre-temps, alors ce texto n'est pas parti.",
     // STOP stays English: it is the keyword the carrier network matches, and a
     // customer told to send a word Telnyx does not listen for would be worse
     // off. Same rule as the SMS copy in `locale.ts`.

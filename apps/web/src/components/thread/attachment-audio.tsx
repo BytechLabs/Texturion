@@ -9,7 +9,6 @@ import type { AttachmentSummary } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 import { attachmentDownloadUrl, attachmentFileName } from "@/lib/attachments/download";
 
-import { formatBytes } from "./gallery-grouping";
 
 /**
  * An audio MMS attachment, PLAYABLE in the thread.
@@ -40,7 +39,6 @@ export function AttachmentAudio({
   const url = useAttachmentUrl(attachment.id, true, "original", {
     refreshBeforeExpiry: true,
   });
-  const size = formatBytes(attachment.size_bytes);
   const href = url.data?.url;
   const audioRef = useRef<HTMLAudioElement>(null);
   // A new src restarts playback, so a refreshed URL waits for the clip to pause.
@@ -87,9 +85,6 @@ export function AttachmentAudio({
         <span className="min-w-0 flex-1 truncate text-[13px] text-foreground">
           {attachment.file_name ?? t("thread.audioMessage")}
         </span>
-        {size && (
-          <span className="shrink-0 text-[11px] tabular-nums">{size}</span>
-        )}
         {href && (
           <a
             href={attachmentDownloadUrl(href, attachmentFileName(attachment))}

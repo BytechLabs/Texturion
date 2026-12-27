@@ -67,7 +67,7 @@ function Thread({ conversationId = "c-1" }: { conversationId?: string }) {
   );
 }
 
-const hint = () => screen.queryByText("Catch up on this conversation?");
+const hint = () => screen.queryByRole("button", { name: "Catch me up" });
 const token = () => screen.getByTestId("token").textContent;
 
 beforeEach(() => {
@@ -81,7 +81,7 @@ describe("useCatchUp — when the hint shows", () => {
     render(<Thread />);
     expect(hint()).toBeInstanceOf(Element);
     // Announced, not just drawn.
-    expect(screen.getByRole("status").textContent).toContain("Catch up on this conversation?");
+    expect(screen.getByRole("status").textContent).toContain("Catch me up");
   });
 
   it("does not show on a thread too short to be worth one", () => {
@@ -95,7 +95,7 @@ describe("useCatchUp — when the hint shows", () => {
 describe("useCatchUp — Not now", () => {
   it("hides the hint, and keeps it hidden across a reload", () => {
     const view = render(<Thread />);
-    fireEvent.click(screen.getByText("Not now"));
+    fireEvent.click(screen.getByRole("button", { name: "Not now" }));
     expect(hint()).toBeNull();
 
     view.unmount();
@@ -105,7 +105,7 @@ describe("useCatchUp — Not now", () => {
 
   it("comes back when a newer message arrives", () => {
     const view = render(<Thread />);
-    fireEvent.click(screen.getByText("Not now"));
+    fireEvent.click(screen.getByRole("button", { name: "Not now" }));
 
     arrives(message());
     view.rerender(<Thread />);
@@ -115,7 +115,7 @@ describe("useCatchUp — Not now", () => {
   /** The person's own reply is not news they need a recap of. */
   it("stays away for a message the viewer sent themselves", () => {
     const view = render(<Thread />);
-    fireEvent.click(screen.getByText("Not now"));
+    fireEvent.click(screen.getByRole("button", { name: "Not now" }));
 
     arrives(message({ direction: "outbound", sent_by_user_id: ME }));
     view.rerender(<Thread />);
@@ -124,20 +124,20 @@ describe("useCatchUp — Not now", () => {
 
   it("is remembered per conversation", () => {
     const view = render(<Thread conversationId="c-1" />);
-    fireEvent.click(screen.getByText("Not now"));
+    fireEvent.click(screen.getByRole("button", { name: "Not now" }));
     view.rerender(<Thread conversationId="c-2" />);
     expect(hint()).toBeInstanceOf(Element);
   });
 
   it("asks nothing", () => {
     render(<Thread />);
-    fireEvent.click(screen.getByText("Not now"));
+    fireEvent.click(screen.getByRole("button", { name: "Not now" }));
     expect(token()).toBe("0");
   });
 
   it("is what Escape does inside the hint", () => {
     render(<Thread />);
-    fireEvent.keyDown(screen.getByText("Recap"), { key: "Escape" });
+    fireEvent.keyDown(screen.getByRole("button", { name: "Catch me up" }), { key: "Escape" });
     expect(hint()).toBeNull();
     expect(token()).toBe("0");
   });
@@ -147,7 +147,7 @@ describe("useCatchUp — Recap", () => {
   it("asks, by moving the token the card watches", () => {
     render(<Thread />);
     expect(token()).toBe("0");
-    fireEvent.click(screen.getByText("Recap"));
+    fireEvent.click(screen.getByRole("button", { name: "Catch me up" }));
     expect(token()).toBe("1");
     // The card is up now, so the hint has done its job.
     expect(hint()).toBeNull();
@@ -155,7 +155,7 @@ describe("useCatchUp — Recap", () => {
 
   it("does not offer again over a recap that is still open", () => {
     const view = render(<Thread />);
-    fireEvent.click(screen.getByText("Recap"));
+    fireEvent.click(screen.getByRole("button", { name: "Catch me up" }));
     // The card says the thread moved and offers its own re-ask.
     arrives(message());
     view.rerender(<Thread />);
@@ -168,7 +168,7 @@ describe("useCatchUp — Recap", () => {
 
   it("does not offer again for the same messages once the card is dismissed", () => {
     render(<Thread />);
-    fireEvent.click(screen.getByText("Recap"));
+    fireEvent.click(screen.getByRole("button", { name: "Catch me up" }));
     fireEvent.click(screen.getByTestId("close-recap"));
     expect(hint()).toBeNull();
   });
@@ -176,7 +176,7 @@ describe("useCatchUp — Recap", () => {
   /** A token from one thread must never make the next thread's card spend. */
   it("starts every conversation from nothing asked", () => {
     const view = render(<Thread conversationId="c-1" />);
-    fireEvent.click(screen.getByText("Recap"));
+    fireEvent.click(screen.getByRole("button", { name: "Catch me up" }));
     expect(token()).toBe("1");
     view.rerender(<Thread conversationId="c-2" />);
     expect(token()).toBe("0");

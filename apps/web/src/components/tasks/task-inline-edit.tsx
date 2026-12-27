@@ -13,7 +13,7 @@ import { AssigneeField } from "./assignee-field";
 import { DueField } from "./due-field";
 import { taskAssigneeIds } from "./task-assignees";
 import { dueRequest, dueWhen, taskDue } from "./task-due";
-import { isOverdue, taskThreadId } from "./task-format";
+import { isOverdue } from "./task-format";
 import { formatWhen, taskWhen } from "./task-when";
 
 const WHEN_CLASS =
@@ -24,7 +24,7 @@ const REVEAL_CLASS =
 
 export function InlineAssignee({ task }: { task: Task }) {
   const t = useT();
-  const update = useUpdateTask(taskThreadId(task));
+  const update = useUpdateTask();
   return (
     <AssigneeField
       compact
@@ -63,7 +63,7 @@ export function InlineWhen({ task, now: listedAt, underHeading }: WhenProps) {
 
 function InlineDue({ task, now, underHeading }: WhenProps & { now: Date }) {
   const t = useT();
-  const update = useUpdateTask(taskThreadId(task));
+  const update = useUpdateTask();
   const overdue = isOverdue(task, now);
   const due = taskDue(task);
   const shown = due && formatWhen(dueWhen(due), now, t, { underHeading });

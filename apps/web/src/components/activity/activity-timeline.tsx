@@ -3,14 +3,16 @@
 import { ListSkeleton } from "@/components/ui/list-skeleton";
 import {
   AtSign,
-  Ban,
   CheckCircle2,
   Clock,
   GitMerge,
   Link2,
+  MessageCircleOff,
   MessageSquare,
   Pencil,
   Phone,
+  Plus,
+  RotateCcw,
   Tag,
   Trash2,
   UserRound,
@@ -35,6 +37,7 @@ import { cn } from "@/lib/utils";
 
 import { activityLine } from './activity-line';
 import type { ActivityIcon } from './activity-line';
+import { latestOfEach } from './task-edit';
 
 /**
  * #714: the ONE timeline every record uses (a customer, a job, a thread, a
@@ -43,20 +46,12 @@ import type { ActivityIcon } from './activity-line';
  * the date jump, and per row the sentence, who did it, when, and a link to the
  * source.
  *
- * `extraItems` lets a surface that has rows of its own in the same story (a
- * job's comments) fold them in by time, under All and Changes.
  * *Applying: Chunking (one list, four filters) and Zen of Clarity (an icon and
  * one sentence per row; detail in the tooltip of the time).*
  */
-export interface ActivityExtraItem {
-  id: string;
-  occurred_at: string;
-  node: React.ReactNode;
-}
-
 type Filter = "all" | ActivityCategory;
 
-/** A side panel shorter than this is read, not filtered. */
+/** A list shorter than this is read: no filters, no date jump and no day headings. */
 const LONG_LIST_ROWS = 12;
 
 const FILTERS: { value: Filter; key: "filterAll" | "filterMessages" | "filterCalls" | "filterChanges" }[] = [
@@ -74,8 +69,10 @@ const ICONS: Record<ActivityIcon, React.ComponentType<{ className?: string; stro
   tag: Tag,
   person: UserRound,
   link: Link2,
-  stop: Ban,
+  stop: MessageCircleOff,
+  add: Plus,
   check: CheckCircle2,
+  reopen: RotateCcw,
   merge: GitMerge,
   trash: Trash2,
   mention: AtSign,
@@ -89,30 +86,15 @@ function automationName(origin: unknown, t: Translate): string {
   return t("activity.actorAutomation");
 }
 
-type Entry =
-  | { type: "event"; at: string; key: string; item: ActivityItem }
-  | { type: "extra"; at: string; key: string; extra: ActivityExtraItem };
-
-/** Whoever makes a task is put on it in the same moment, and "Created" comes before that. */
-const isCreation = (entry: Entry) => entry.type === "event" && entry.item.kind === "created";
-
 export function ActivityTimeline({
   recordType,
   recordId,
-  extraItems,
-  extraMore,
-  oldestFirst = false,
   compact = false,
   hideHeading = false,
 }: {
   recordType: ActivityRecordType;
   recordId: string;
-  extraItems?: ActivityExtraItem[];
-  /** The surface's own rows may have earlier pages too; "Show earlier" fetches them with ours. */
-  extraMore?: { hasMore: boolean; fetching: boolean; fetch: () => void };
-  /** A pinned composer under the list reads oldest to newest. */
-  oldestFirst?: boolean;
-  /** For a side panel: no card, no day headings, and filters only on a long list. */
+  /** Behind a row on another page: no card, no filters and no day headings. */
   compact?: boolean;
   hideHeading?: boolean;
 }) {
@@ -124,47 +106,18 @@ export function ActivityTimeline({
   const nameOf = (userId: string | null): string | null =>
     userId ? (members.data?.data.find((m) => m.user_id === userId)?.display_name ?? null) : null;
 
-  const entries = useMemo<Entry[]>(() => {
-    const events: Entry[] = flattenPages(activity.data).map((item) => ({
-      type: "event",
-      at: item.occurred_at,
-      key: `e:${item.id}`,
-      item,
-    }));
-    const extras: Entry[] =
-      filter === "all" || filter === "change"
-        ? (extraItems ?? []).map((extra) => ({
-            type: "extra",
-            at: extra.occurred_at,
-            key: `x:${extra.id}`,
-            extra,
-          }))
-        : [];
-    const merged = [...events, ...extras].toSorted(
-      (a, b) => b.at.localeCompare(a.at) || Number(isCreation(a)) - Number(isCreation(b)),
-    );
-    return oldestFirst ? merged.toReversed() : merged;
-  }, [activity.data, extraItems, filter, oldestFirst]);
+  // Whoever makes a record is put on it in the same moment, and "Created" comes before that.
+  const entries = useMemo(() => {
+    const newestFirst = flattenPages(activity.data).toSorted((a, b) =>
+      b.occurred_at.localeCompare(a.occurred_at) || Number(a.kind === "created") - Number(b.kind === "created"));
+    return recordType === "task" ? latestOfEach(newestFirst) : newestFirst;
+  }, [activity.data, recordType]);
 
-  const moreExtra = (filter === "all" || filter === "change") && extraMore?.hasMore === true;
-  const fetchingMore = activity.isFetchingNextPage || (moreExtra &&  extraMore?.fetching);
-  const loadMore = activity.hasNextPage || moreExtra ? (
-    <div className={cn("text-center", oldestFirst ? "pb-2" : "border-t border-app-line-soft p-2")}>
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={() => {
-          if (activity.hasNextPage) void activity.fetchNextPage();
-          if (moreExtra) extraMore?.fetch();
-        }}
-        disabled={fetchingMore}
-      >
-        {fetchingMore ? t("activity.loadingMore") : t("activity.showEarlier")}
-      </Button>
-    </div>
-  ) : null;
+  const isLong = filter !== "all" || activity.hasNextPage || entries.length > LONG_LIST_ROWS;
+  const showsDays = !compact && isLong;
 
-  const offersFilters = !compact || filter !== "all" || activity.hasNextPage || entries.length > LONG_LIST_ROWS;
+  // A call's first line is the call itself, which its page has just told.
+  if (recordType === "call" && !activity.isError && !isLong && entries.length < 2) return null;
 
   let body: React.ReactNode;
   if (activity.isPending) {
@@ -198,38 +151,37 @@ export function ActivityTimeline({
   } else {
     body = (
       <>
-        {oldestFirst ? loadMore : null}
         <ol>
           {groupByDay(entries, t.locale).map(({ isoDay, label, rows }) => (
-            <li key={isoDay}>
+            <li key={isoDay} className={cn(!compact && !showsDays && "border-t border-app-line-soft first:border-t-0")}>
               {/* The jump target, keyed by the local day an <input type="date"> emits. */}
-              {!compact && (
+              {showsDays && (
                 <h3 data-timeline-day={isoDay} className={cn(SECTION_LABEL_CLASS, "bg-app-tint px-3 py-1.5")}>
                   {label}
                 </h3>
               )}
               <ol className={cn(!compact && "divide-y divide-app-line-soft")}>
-                {rows.map((entry) =>
-                  entry.type === "extra" ? (
-                    <li key={entry.key} className={cn("py-2.5", !compact && "px-3")}>
-                      {entry.extra.node}
-                    </li>
-                  ) : (
-                    <ActivityRow
-                      key={entry.key}
-                      item={entry.item}
-                      recordType={recordType}
-                      recordId={recordId}
-                      nameOf={nameOf}
-                      compact={compact}
-                    />
-                  ),
-                )}
+                {rows.map((item) => (
+                  <ActivityRow
+                    key={item.id}
+                    item={item}
+                    recordType={recordType}
+                    recordId={recordId}
+                    nameOf={nameOf}
+                    compact={compact}
+                  />
+                ))}
               </ol>
             </li>
           ))}
         </ol>
-        {oldestFirst ? null : loadMore}
+        {activity.hasNextPage && (
+          <div className={cn(compact ? "pt-1" : "border-t border-app-line-soft p-2 text-center")}>
+            <Button variant="ghost" size="sm" onClick={() => void activity.fetchNextPage()} disabled={activity.isFetchingNextPage}>
+              {t(activity.isFetchingNextPage ? "activity.loadingMore" : "activity.showEarlier")}
+            </Button>
+          </div>
+        )}
       </>
     );
   }
@@ -239,10 +191,11 @@ export function ActivityTimeline({
       {hideHeading ? null : (
         <h2 className={cn(SECTION_LABEL_CLASS, "flex items-baseline gap-2 px-1 pb-2")}>
           {t("activity.heading")}
-          {entries.length > 0 ? <JumpToDate /> : null}
+          {showsDays && entries.length > 0 ? <JumpToDate /> : null}
         </h2>
       )}
-      {offersFilters && (
+      {/* A customer's page lists their conversations and calls beside this one. */}
+      {isLong && !compact && recordType !== "contact" && (
         <div role="group" aria-label={t("activity.filterAria")} className="flex flex-wrap gap-1.5 pb-2">
           {FILTERS.map((option) => (
             <ChoiceChip
@@ -361,14 +314,14 @@ interface DayGroup {
   /** YYYY-MM-DD in LOCAL time, which is what <input type="date"> emits. */
   isoDay: string;
   label: string;
-  rows: Entry[];
+  rows: ActivityItem[];
 }
 
 /** Contiguous day groups in the order given. The key is the local day, not the UTC one. */
-export function groupByDay(entries: Entry[], locale: string): DayGroup[] {
+export function groupByDay(entries: ActivityItem[], locale: string): DayGroup[] {
   const groups: DayGroup[] = [];
   for (const entry of entries) {
-    const at = new Date(entry.at);
+    const at = new Date(entry.occurred_at);
     const isoDay = `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, "0")}-${String(at.getDate()).padStart(2, "0")}`;
     const last = groups[groups.length - 1];
     if (last?.isoDay === isoDay) {

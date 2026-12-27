@@ -153,6 +153,33 @@ final class ActivityLineTests: XCTestCase {
         )
     }
 
+    func testAChangeToATaskReadsAsWordsNeverAsACode() {
+        let none: JSONValue = ["contact_id": nil, "conversation_id": nil]
+        let maria: JSONValue = ["contact_id": "a0000000-1", "conversation_id": "b0000000-1"]
+        let other: JSONValue = ["contact_id": "a0000000-2", "conversation_id": nil]
+        let link: JSONValue = ["relation": "blocks", "number": 4, "title": "Order the tile"]
+        let weekly: JSONValue = ["kind": "schedule", "unit": "week", "every": 1, "weekdays": [2], "ends_kind": "never"]
+        func edit(_ field: String, _ from: JSONValue, _ to: JSONValue, _ locale: String? = nil) -> String {
+            say(item("edited", ["field": .string(field), "from": from, "to": to]), locale)
+        }
+        XCTAssertEqual(edit("customer", none, maria), "Added the customer")
+        XCTAssertEqual(edit("customer", maria, other), "Changed the customer")
+        XCTAssertEqual(edit("customer", maria, none), "Removed the customer")
+        XCTAssertEqual(edit("confirmation", nil, "2026-12-26T15:27:35Z"), "Customer confirmed")
+        XCTAssertEqual(edit("confirmation", "2026-12-26T15:27:35Z", nil), "Took back the confirmation")
+        XCTAssertEqual(edit("description", "Old", "New"), "Changed the details")
+        XCTAssertEqual(edit("reminders", false, true), "Turned reminders off")
+        XCTAssertEqual(edit("reminders", true, false), "Turned reminders on")
+        XCTAssertEqual(edit("repeat", nil, weekly), "Repeats every Tuesday")
+        XCTAssertEqual(edit("repeat", weekly, nil), "Stopped it repeating")
+        XCTAssertEqual(edit("link_added", nil, link), "Linked T-4 Order the tile")
+        XCTAssertEqual(edit("link_removed", link, nil), "Unlinked T-4 Order the tile")
+        XCTAssertEqual(edit("due", nil, "2026-12-24"), "Set due date to Dec 24")
+        XCTAssertEqual(edit("priority", "normal", "urgent"), "Changed priority from Normal to Urgent")
+        XCTAssertEqual(edit("status", "open", "closed"), "Changed status from Open to Closed")
+        XCTAssertEqual(edit("customer", maria, none, fr), "Client retiré")
+    }
+
     func testNamesTheTeammateInAnAssignmentAndAMentionAndFallsBackForOneWhoLeft() {
         XCTAssertEqual(say(item("assigned", ["to_user_id": "u1"])), "Assigned to Sam Ortiz")
         XCTAssertEqual(say(item("mentioned", ["user_id": "gone"])), "Mentioned someone")
@@ -211,25 +238,46 @@ final class ActivityLineTests: XCTestCase {
         XCTAssertEqual(activityValue("address", address), "14 Birch Lane, Napa, CA 94559")
     }
 
-    @MainActor
-    func testAPageReadsOldestFirstWithWhatPeopleWroteInItsPlace() {
+    func testTheNewestIsFirstAndBeingCreatedLast() {
         func event(_ kind: String, _ id: String, _ iso: String) -> ActivityItem {
             ActivityItem(
                 id: id, kind: kind, category: "change", occurred_at: iso,
                 actor: ActivityActor(type: "system"), payload: [:]
             )
         }
-        let written = ActivityExtra(id: "c1", occurredAt: "2026-11-10T09:00:00Z", view: AnyView(EmptyView()))
         // The server sends the newest first, and puts the person on the task in the same moment it is made.
-        let entries = activityInOrder(
-            [
-                event("completed", "a3", "2026-11-10T10:00:00Z"),
-                event("created", "a1", "2026-11-10T08:00:00Z"),
-                event("edited", "a2", "2026-11-10T08:00:00Z"),
-            ],
-            extras: [written]
-        )
-        XCTAssertEqual(entries.map(\.id), ["event a1", "event a2", "extra c1", "event a3"])
+        let rows = newestFirst([
+            event("completed", "a3", "2026-11-10T10:00:00Z"),
+            event("created", "a1", "2026-11-10T08:00:00Z"),
+            event("edited", "a2", "2026-11-10T08:00:00Z"),
+        ])
+        XCTAssertEqual(rows.map(\.id), ["a3", "a2", "a1"])
+    }
+
+    func testATaskSaysHowEachThingStandsNotEveryTurnItTook() {
+        let steps: [(kind: String, payload: [String: JSONValue])] = [
+            ("reopened", [:]),
+            ("completed", [:]),
+            ("edited", ["field": "customer", "to": nil]),
+            ("edited", ["field": "due", "to": "2026-12-24"]),
+            ("edited", ["field": "customer", "to": ["contact_id": "a1"]]),
+            ("edited", ["field": "link_removed", "from": ["task_id": "t4"]]),
+            ("edited", ["field": "link_added", "to": ["task_id": "t4"]]),
+            ("edited", ["field": "link_added", "to": ["task_id": "t5"]]),
+            ("unassigned", ["from_user_id": "u1"]),
+            ("assigned", ["to_user_id": "u2"]),
+            ("assigned", ["to_user_id": "u1"]),
+            ("text_out", [:]),
+            ("text_out", [:]),
+            ("created", [:]),
+        ]
+        let newest = steps.enumerated().map { place, step in
+            ActivityItem(
+                id: String(place), kind: step.kind, category: "change", occurred_at: "2026-12-20T10:00:00Z",
+                actor: ActivityActor(type: "system"), payload: step.payload
+            )
+        }
+        XCTAssertEqual(latestOfEach(newest).map(\.id), ["0", "2", "3", "5", "7", "8", "9", "11", "12", "13"])
     }
 
     func testSpeaksFrenchForEveryKindItKnows() {

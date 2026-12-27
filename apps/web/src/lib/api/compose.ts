@@ -7,6 +7,7 @@ import type { ThreadData } from './cache';
 import { apiFetch } from "./client";
 import { keys } from "./keys";
 import type { OutboundMedia } from "./messages";
+import { scheduledKeys } from "./scheduled-messages";
 import type { ComposeResult } from "./types";
 
 /**
@@ -33,6 +34,8 @@ export interface ComposeInput {
   idempotencyKey?: string;
   /** #475: the saved reply this message was built from, if any. */
   template_id?: string;
+  /** Send it then rather than now. */
+  send_at?: string;
   /** #274: whether the words changed after it was inserted. */
   template_edited?: boolean;
 }
@@ -50,13 +53,17 @@ export function useStartConversation() {
       }),
     onSuccess: ({ conversation, message }) => {
       // Seed the thread so navigating into /inbox/[id] renders instantly.
-      queryClient.setQueryData<ThreadData>(
-        keys.thread(companyId, conversation.id),
-        (thread) =>
-          threadUpsertMessages(thread, [
-            { ...message, attachments: message.attachments ?? [] },
-          ]),
-      );
+      if (message) {
+        queryClient.setQueryData<ThreadData>(
+          keys.thread(companyId, conversation.id),
+          (thread) =>
+            threadUpsertMessages(thread, [
+              { ...message, attachments: message.attachments ?? [] },
+            ]),
+        );
+      } else {
+        void queryClient.invalidateQueries({ queryKey: scheduledKeys.all(companyId) });
+      }
       // The list needs the contact/tags embed the compose response doesn't
       // carry — one targeted refetch of active lists, then realtime keeps up.
       void queryClient.invalidateQueries({

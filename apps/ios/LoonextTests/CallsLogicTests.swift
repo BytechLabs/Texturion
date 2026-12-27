@@ -14,7 +14,8 @@ final class CallsLogicTests: XCTestCase {
         screening: String? = nil,
         answeredByName: String? = nil,
         conversationId: String? = nil,
-        contactId: String? = nil
+        contactId: String? = nil,
+        returned: Bool? = nil
     ) -> Call {
         Call(
             id: "c1",
@@ -33,7 +34,8 @@ final class CallsLogicTests: XCTestCase {
             voicemail_seconds: nil,
             answered_by_user_id: nil,
             answered_by_name: answeredByName,
-            started_at: "2026-07-15T12:00:00Z"
+            started_at: "2026-07-15T12:00:00Z",
+            returned: returned
         )
     }
 
@@ -95,7 +97,7 @@ final class CallsLogicTests: XCTestCase {
     func testOutcomeLabelsMatchTheWebsPlainLanguage() {
         XCTAssertEqual("Missed", callOutcomeLabel(call(outcome: "missed")))
         XCTAssertEqual(
-            "No answer",
+            "Called, no answer",
             callOutcomeLabel(call(outcome: "missed", direction: "outbound"))
         )
         XCTAssertEqual("Voicemail", callOutcomeLabel(call(outcome: "voicemail")))
@@ -178,6 +180,7 @@ final class CallsLogicTests: XCTestCase {
         XCTAssertTrue(isActionableMiss(call(outcome: "missed")))
         XCTAssertFalse(isActionableMiss(call(outcome: "missed", direction: "outbound")))
         XCTAssertFalse(isActionableMiss(call(outcome: "answered")))
+        XCTAssertFalse(isActionableMiss(call(outcome: "missed", returned: true)))
     }
 
     private struct ScreeningVector: Decodable {
@@ -209,6 +212,7 @@ final class CallsLogicTests: XCTestCase {
             )
         }
         XCTAssertEqual("Spam likely", screeningLabel("spam_likely", callerName: nil))
+        XCTAssertEqual("Probablement du pourriel", screeningLabel("spam_likely", callerName: nil, locale: "fr-CA"))
         XCTAssertNil(screeningLabel(#"{"action":"flag_calls","reputation":0}"#, callerName: nil))
     }
 
@@ -343,32 +347,17 @@ final class CallsLogicTests: XCTestCase {
         XCTAssertEqual("Note", noteControlLabel(linked: true, resolving: true))
     }
 
-    /// #734 — mirrors CallsLogicTest.kt's `each outcome gets its one primary
-    /// action`, case for case.
-    func testEachOutcomeGetsItsOnePrimaryAction() {
+    /// #734: only a missed call or a voicemail has a button in the list.
+    func testOnlyAMissedCallOrAVoicemailDrawsCallBack() {
         let number = "+14155550101"
-        // Missed and voicemail want a call back.
-        XCTAssertEqual(CallRowAction.callBack, callPrimaryAction(call(outcome: "missed", callerE164: number)))
-        XCTAssertEqual(CallRowAction.callBack, callPrimaryAction(call(outcome: "voicemail", callerE164: number)))
-        // Answered and outbound want a message, whatever their outcome.
-        XCTAssertEqual(CallRowAction.message, callPrimaryAction(call(outcome: "answered", callerE164: number)))
-        XCTAssertEqual(
-            CallRowAction.message,
-            callPrimaryAction(call(outcome: "answered", direction: "outbound", callerE164: number))
-        )
-        XCTAssertEqual(
-            CallRowAction.message,
-            callPrimaryAction(call(outcome: "missed", direction: "outbound", callerE164: number))
-        )
-        // A caller we cannot reach gets none; a thread alone can still be messaged.
-        XCTAssertNil(callPrimaryAction(call(outcome: "missed")))
-        XCTAssertEqual(
-            CallRowAction.message,
-            callPrimaryAction(call(outcome: "missed", conversationId: "conv-1"))
-        )
-        // The spoken name is the same key on both, and carries whose it is.
-        XCTAssertEqual("shell.callActionCallBackFor", callRowActionLabelKey(.callBack))
-        XCTAssertEqual("shell.callActionMessageFor", callRowActionLabelKey(.message))
+        XCTAssertTrue(callWantsCallBack(call(outcome: "missed", callerE164: number)))
+        XCTAssertTrue(callWantsCallBack(call(outcome: "voicemail", callerE164: number)))
+        XCTAssertFalse(callWantsCallBack(call(outcome: "answered", callerE164: number)))
+        XCTAssertFalse(callWantsCallBack(call(outcome: "missed", callerE164: number, returned: true)))
+        XCTAssertFalse(callWantsCallBack(call(outcome: "missed", direction: "outbound", callerE164: number)))
+        // A caller we cannot reach gets none; a thread alone can still be rung.
+        XCTAssertFalse(callWantsCallBack(call(outcome: "missed")))
+        XCTAssertTrue(callWantsCallBack(call(outcome: "missed", conversationId: "conv-1")))
     }
 
     /// #734 — everything else that leaves the row is in the record menu, and the

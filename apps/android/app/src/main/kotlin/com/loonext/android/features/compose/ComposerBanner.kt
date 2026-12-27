@@ -107,9 +107,12 @@ sealed interface ComposerBanner {
     data object ReadOnly : ComposerBanner
 }
 
+/** An opt-out the crew wrote down. The conversation's header says it, and its menu takes it back. */
+val ComposerBanner.isInHeader: Boolean
+    get() = this is ComposerBanner.OptedOut && !carrierBlocked
+
 /** What this reader can do about a blocked text, right from the banner. */
 enum class BannerFix(val labelKey: String) {
-    RemoveOptOut("recordMenu.optIn"),
     UpdatePayment("thread.updatePayment"),
     OpenBilling("thread.openBilling"),
     AddUsTexting("thread.addUsTexting"),
@@ -120,8 +123,6 @@ class BannerAction(val labelKey: String, val enabled: Boolean = true, val onClic
 
 fun bannerFix(banner: ComposerBanner, role: String?, capMultiplier: Double?): BannerFix? =
     when (banner) {
-        is ComposerBanner.OptedOut -> BannerFix.RemoveOptOut.takeIf { !banner.carrierBlocked }
-
         is ComposerBanner.Subscription -> when {
             !SettingsRoleGate.canManageBilling(role) -> null
             banner.status in PAYMENT_FAILED -> BannerFix.UpdatePayment
@@ -235,14 +236,14 @@ fun usTextingOff(company: CompanyView): Boolean =
  * two of its callers are not either — the pattern this repo already uses for
  * `AuthError`. [bannerCopy] resolves them.
  */
-fun bannerCopyKeys(banner: ComposerBanner): Pair<String, String> = when (banner) {
+fun bannerCopyKeys(banner: ComposerBanner): Pair<String, String?> = when (banner) {
     // Say what can actually be done about it, rather than covering both cases
     // at once and leaving the reader to guess which one they are in.
     is ComposerBanner.OptedOut ->
         if (banner.carrierBlocked) {
             "thread.bannerOptedOutTitle" to "thread.bannerOptedOutCarrierBody"
         } else {
-            "thread.bannerOptedOutTitle" to "thread.bannerOptedOutManualBody"
+            "thread.bannerOptedOut" to null
         }
 
     // #363: what is true, and what to do. No call offer either — whether a
@@ -289,8 +290,7 @@ fun bannerCopyKeys(banner: ComposerBanner): Pair<String, String> = when (banner)
 }
 
 /** What the banner says to somebody who can end the block themselves. */
-private fun bannerFixCopyKeys(fix: BannerFix): Pair<String, String>? = when (fix) {
-    BannerFix.RemoveOptOut -> null
+private fun bannerFixCopyKeys(fix: BannerFix): Pair<String, String?> = when (fix) {
     BannerFix.UpdatePayment -> "thread.bannerSubscriptionTitle" to "thread.bannerPastDueFixBody"
     BannerFix.OpenBilling -> "thread.bannerSubscriptionTitle" to "thread.bannerSubscriptionFixBody"
     BannerFix.AddUsTexting -> "thread.bannerUsTextingOffTitle" to "thread.bannerUsTextingOffFixBody"
@@ -307,10 +307,10 @@ fun bannerCopy(
     banner: ComposerBanner,
     locale: String? = null,
     fix: BannerFix? = null,
-): Pair<String, String> {
+): Pair<String, String?> {
     val (titleKey, bodyKey) = fix?.let(::bannerFixCopyKeys) ?: bannerCopyKeys(banner)
     return AppStrings.translate(locale, titleKey) to
-        AppStrings.translate(locale, bodyKey)
+        bodyKey?.let { AppStrings.translate(locale, it) }
 }
 
 /**
@@ -362,28 +362,23 @@ fun ComposerBannerCard(
             .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 4.dp),
     ) {
         Text(title, style = MaterialTheme.typography.titleSmall)
-        Text(
-            body,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 2.dp),
-        )
+        body?.let {
+            Text(
+                it,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
         FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            actions.forEachIndexed { index, action ->
-                if (index == 0) {
-                    SecondaryButton(onClick = action.onClick, enabled = action.enabled) {
-                        Text(t(action.labelKey))
-                    }
-                } else {
-                    SecondaryButton(onClick = action.onClick, enabled = action.enabled) {
-                        Text(t(action.labelKey))
-                    }
-                }
+            actions.forEach { action ->
+                SecondaryButton(onClick = action.onClick, enabled = action.enabled) { Text(t(action.labelKey)) }
             }
-            if (onReport != null) {
+            // Their wish isn't a problem to report.
+            if (onReport != null && banner !is ComposerBanner.OptedOut) {
                 SecondaryButton(onClick = onReport) {
                     Text(t("thread.reportThis"))
                 }

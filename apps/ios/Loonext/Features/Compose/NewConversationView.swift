@@ -5,6 +5,7 @@ private struct ComposeIntentKey: Equatable {
     let recipient: String
     let body: String
     let photoIds: [String]
+    let sendAt: String?
 }
 
 /// Outbound-first compose: pick a contact or type a US/CA number (live NANP
@@ -106,6 +107,9 @@ private struct NewConversationLoaded: View {
     @State private var composer: ComposerState?
     @State private var sending = false
     @State private var quietHoursPrompt: ComposeBody?
+    @State private var sendLaterOpen = false
+    @State private var pickTimeOpen = false
+    @State private var quietSchedule: ScheduleQuietHoursConfirmation?
     @State private var templatePickerOpen = false
     /// #475: which saved reply is in the box, and what it said on arrival.
     @State private var templateUse: (id: String, body: String)?
@@ -152,12 +156,13 @@ private struct NewConversationLoaded: View {
     }
 
     private var recipientHint: String? {
-        if let rawE164 {
-            return contactMatches.isEmpty
-                ? t("thread.noContactMatch")
-                : t("thread.willText", ["number": formatPhone(rawE164)])
-        }
         let raw = recipientInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let rawE164 {
+            if contactMatches.isEmpty { return t("thread.noContactMatch") }
+            // Written that way in the field, the line would only say it twice.
+            let number = formatPhone(rawE164)
+            return raw == number ? nil : t("thread.willText", ["number": number])
+        }
         return rawDigits.count >= 10 || raw.hasPrefix("+") ? t("apiRefusals.outboundDestination") : nil
     }
 
@@ -198,7 +203,7 @@ private struct NewConversationLoaded: View {
             // and correct what they dialed.
             if let prefillPhone, !prefillApplied {
                 prefillApplied = true
-                recipientInput = prefillPhone
+                recipientInput = formatPhone(prefillPhone)
             }
             if composer == nil {
                 composer = ComposerState(
@@ -382,44 +387,8 @@ private struct NewConversationLoaded: View {
                     .padding(.top, 4)
                 }
 
-                HStack(spacing: 10) {
-                    if AttachmentCamera.isAvailable {
-                        PaperIconButton(systemImage: "camera", label: t("thread.takePhoto")) {
-                            cameraOpen = true
-                        }
-                        .disabled(composer.photos.count >= maxPhotos)
-                    }
-                    PaperIconButton(
-                        systemImage: "photo",
-                        label: t("thread.photoLibrary")
-                    ) {
-                        photosPickerOpen = true
-                    }
-                    .disabled(composer.photos.count >= maxPhotos)
-
-                    // A text carries more than photos. This screen could only
-                    // send those, so an audio clip or a PDF meant starting the
-                    // conversation somewhere else.
-                    PaperIconButton(
-                        systemImage: "paperclip",
-                        label: t("thread.attachFile")
-                    ) {
-                        fileImporterOpen = true
-                    }
-                    .disabled(composer.photos.count >= maxPhotos)
-
-                    Spacer()
-
-                    Button {
-                        templatePickerOpen = true
-                    } label: {
-                        Text(t("thread.templates"))
-                    }
-                    .buttonStyle(.secondary)
-                    .controlSize(.small)
-                    .accessibilityLabel(t("thread.savedReplies"))
-                }
-                .padding(.top, 8)
+                tools(composer: composer)
+                    .padding(.top, 8)
 
                 ComposerHints(
                     text: composer.text,
@@ -655,7 +624,43 @@ private struct NewConversationLoaded: View {
         .buttonStyle(.plain)
         .disabled(!canSend)
         .padding(.horizontal, 18)
-        .padding(.vertical, 12)
+        .padding(.top, 12)
+        .padding(.bottom, 12)
+    }
+
+    /// What else a first text can carry, and sending it later. One row, so the message and the
+    /// button that sends it stay the two things to see.
+    private func tools(composer: ComposerState) -> some View {
+        WrappingRows(spacing: 8) {
+            Menu {
+                AttachmentSourceActions(
+                    locale: appLocale,
+                    onCamera: { cameraOpen = true },
+                    onPhotos: { photosPickerOpen = true },
+                    onFiles: { fileImporterOpen = true }
+                )
+            } label: {
+                PaperIconButton.icon(systemImage: "paperclip", foreground: BrandColor.ink)
+            }
+            .disabled(composer.photos.count >= maxPhotos)
+            .accessibilityLabel(t("thread.addToMessage"))
+            Button(t("thread.savedReply")) { templatePickerOpen = true }
+                .buttonStyle(.secondary)
+                .controlSize(.small)
+            Button(t("thread.sendLater")) { sendLaterOpen = true }
+                .buttonStyle(.secondary)
+                .controlSize(.small)
+                .disabled(!canSend)
+        }
+        .modifier(SendLaterFlow(
+            clock: recipientE164.flatMap {
+                Nanp.sendLaterClock($0, contactTimezone: selectedContact?.timezone)
+            },
+            choosing: $sendLaterOpen,
+            picking: $pickTimeOpen,
+            quiet: $quietSchedule,
+            onSchedule: { at, confirmed in send(at: at, confirmed: confirmed) }
+        ))
     }
 
     // MARK: - Sending
@@ -674,7 +679,12 @@ private struct NewConversationLoaded: View {
         if let apiError = error as? ApiError,
            apiError.code == ApiErrorCode.quietHoursConfirmationRequired {
             // lastIntent keeps its key — the confirmed resend replays under it.
-            quietHoursPrompt = body
+            if let sendAt = body.send_at.flatMap(parseSnoozeInstant),
+               case .needsQuietHoursConfirm(let localHour) = apiError.scheduleQuietHoursOutcome {
+                quietSchedule = ScheduleQuietHoursConfirmation(sendAt: sendAt, localHour: localHour)
+            } else {
+                quietHoursPrompt = body
+            }
             return
         }
         notify(error.userMessage)
@@ -695,16 +705,18 @@ private struct NewConversationLoaded: View {
         }
     }
 
-    private func send(resend: ComposeBody? = nil) {
+    private func send(resend: ComposeBody? = nil, at: Date? = nil, confirmed: Bool = false) {
         guard let composer else { return }
         if resend == nil, !canSend { return }
         let photos = composer.photos
         let bodyText = composer.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let recipientKey = recipientE164 else { return }
+        let sendAt = at.map { ISO8601DateFormatter().string(from: $0) } ?? resend?.send_at
         let intentKey = ComposeIntentKey(
             recipient: recipientKey,
             body: bodyText,
-            photoIds: photos.map(\.id)
+            photoIds: photos.map(\.id),
+            sendAt: sendAt
         )
         let key: String
         if let existing = lastIntent, existing.key == intentKey {
@@ -727,14 +739,15 @@ private struct NewConversationLoaded: View {
                 phone_e164: selectedContact == nil ? rawE164 : nil,
                 phone_number_id: fromNumberId,
                 body: bodyText,
-                quiet_hours_confirmed: nil,
+                quiet_hours_confirmed: confirmed ? true : nil,
                 media: photos.isEmpty ? nil : photos.map { $0.toOutboundMedia() },
                 template_id: used?.id,
                 template_edited: used.map {
                     $0.body.trimmingCharacters(in: .whitespacesAndNewlines)
                         != bodyText.trimmingCharacters(in: .whitespacesAndNewlines)
                 },
-                contact_phone_e164: selectedContact == nil ? nil : alternateNumber
+                contact_phone_e164: selectedContact == nil ? nil : alternateNumber,
+                send_at: sendAt
             )
         }
         dispatch(request, key: key)

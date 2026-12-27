@@ -174,6 +174,23 @@ describe("a submenu built on open", () => {
     expect(onLater).toHaveBeenCalledOnce();
   });
 
+  it("takes the menu's own place on a phone, and goes back", () => {
+    vi.spyOn(window, "matchMedia").mockImplementation((query) =>
+      Object.assign(new EventTarget(), { matches: query.includes("max-width"), media: query, onchange: null, addListener: vi.fn(), removeListener: vi.fn() }));
+    const onLater = vi.fn();
+    render(<RecordOverflowMenu label="More" before={<p>Find</p>} actions={lazy(() => [{ id: "later", label: "Later today", onSelect: onLater }])} />);
+    fireEvent.keyDown(screen.getByRole("button", { name: "More" }), { key: "Enter" });
+    fireEvent.click(screen.getByText("Snooze until"));
+    expect(menuIds()).toEqual(["snooze.later"]);
+    expect(screen.queryByText("Find")).toBeNull();
+    fireEvent.click(screen.getByText("Snooze until"));
+    expect(menuIds()).toEqual(["open", "copy", "pin", "snooze", "delete"]);
+    fireEvent.click(screen.getByText("Snooze until"));
+    fireEvent.click(screen.getByText("Later today"));
+    expect(onLater).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
   it("is never built for a row whose only action is not allowed", () => {
     const build = vi.fn(() => []);
     const list = [

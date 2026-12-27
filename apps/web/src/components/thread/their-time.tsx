@@ -24,9 +24,10 @@ const LINES = {
  * time it is in a 613 area code, and finding out from an annoyed customer is
  * the expensive way.
  *
- * SHOWN ONLY WHEN IT IS ACTUALLY QUIET THERE. A clock that sits on screen all
- * day is furniture, and furniture is not read. This appears when the answer
- * would change what somebody does, and is absent the rest of the time.
+ * SHOWN ONLY WHEN IT IS ACTUALLY QUIET THERE, and only once there is something
+ * to send. A clock that sits on screen all day is furniture, and furniture is
+ * not read. This appears when the answer would change what somebody does, and
+ * is absent the rest of the time.
  *
  * #539: an area code is a guess that can be wrong, because a mobile keeps its
  * code when its owner moves. So the line says when it is guessing and links to
@@ -44,8 +45,8 @@ export function TheirTime({
   if (!clock?.quiet) return null;
 
   return (
-    <div className="shrink-0 px-4 pb-1.5 md:px-6">
-      <p className="mx-auto flex w-full max-w-[42rem] items-start gap-1.5 text-xs text-muted-foreground">
+    <div className="px-1 pb-2">
+      <p className="flex items-start gap-1.5 text-[13px] text-app-ink">
         <Moon
           className="mt-0.5 size-3.5 shrink-0"
           strokeWidth={1.75}

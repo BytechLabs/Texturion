@@ -4,7 +4,6 @@ import com.loonext.android.core.model.DestinationClock
 import com.loonext.android.core.model.ScheduledMessage
 import com.loonext.android.core.scheduled.ScheduledSend
 import com.loonext.android.features.thread.sendAtOf
-import com.loonext.android.features.thread.sendAtSpokenOf
 import java.time.Instant
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
@@ -142,7 +141,7 @@ class SendLaterTest {
     }
 
     @Test
-    fun `scheduled rows use the reader locale in visible and spoken clock labels`() {
+    fun `scheduled rows use the reader locale in clock labels`() {
         val at = Instant.parse("2026-01-15T16:00:00Z")
         val here = ZoneId.systemDefault()
         val there = if (here.rules.getOffset(at) == toronto.rules.getOffset(at)) vancouver else toronto
@@ -156,9 +155,7 @@ class SendLaterTest {
         )
 
         val visible = sendAtOf(row, "fr-CA")
-        val spoken = sendAtSpokenOf(row, "fr-CA")
         assertTrue(visible, visible.contains("à leur heure, ") && visible.endsWith("à la vôtre"))
-        assertTrue(spoken, spoken.contains("à leur heure, ce qui fait ") && spoken.endsWith("à la vôtre"))
         val english = sendAtOf(row, "en")
         assertTrue(english, english.contains("their time, ") && english.endsWith("yours"))
     }
@@ -177,6 +174,5 @@ class SendLaterTest {
         )
 
         assertEquals(sendAtLabel(at, here), sendAtOf(row, "fr-CA"))
-        assertEquals(sendAtOf(row, "fr-CA"), sendAtSpokenOf(row, "fr-CA"))
     }
 }

@@ -1838,7 +1838,8 @@ tasksRoutes.get("/tasks/export.csv", requireCapability("contacts.bulk"), async (
 
 /**
  * GET /v1/conversations/:id/tasks — the conversation checklist (T5.2). All
- * live tasks for the thread, (created_at) order, no cursor (a thread's task
+ * live tasks of its customer that the caller may see (D245), whichever thread
+ * they belong to, or none, (created_at) order, no cursor (a thread's task
  * count is small). Each row carries the derived `done` + attachment_count.
  */
 /**
@@ -2103,6 +2104,44 @@ tasksRoutes.get("/conversations/:id/tasks/source", requireCapability("conversati
   return c.json({ data: rows.map(({ done_state, ...task }) => ({ ...task, done: done_state !== null })) });
 });
 
+/** The open task each of these waits for, by its title. One on a number this person can't see is left out. */
+async function openBlockers(
+  db: Db,
+  companyId: string,
+  taskIds: string[],
+  hiddenNumberIds: string[] | null,
+): Promise<Map<string, string>> {
+  if (taskIds.length === 0) return new Map();
+  const links = unwrap<unknown>(
+    await db
+      .from("task_links")
+      .select(
+        "to_task_id,blocker:tasks!task_links_from_task_id_fkey(" +
+          `title,deleted_at,${TASK_DONE_SELECT},conversation:conversations(phone_number_id))`,
+      )
+      .eq("company_id", companyId)
+      .eq("kind", "blocks")
+      .in("to_task_id", taskIds)
+      .order("created_at", { ascending: true }),
+    "tasks these wait for",
+  ) as {
+    to_task_id: string;
+    blocker: {
+      title: string;
+      deleted_at: string | null;
+      done_state: string | null;
+      conversation: { phone_number_id: string | null } | null;
+    };
+  }[];
+  const waits = links.filter(({ blocker }) =>
+    blocker.deleted_at === null &&
+    blocker.done_state === null &&
+    !hiddenNumberIds?.includes(blocker.conversation?.phone_number_id ?? "")
+  );
+  // The first one linked is the one said.
+  return new Map(waits.toReversed().map((link) => [link.to_task_id, link.blocker.title]));
+}
+
 tasksRoutes.get(
   "/conversations/:id/tasks",
   requireCapability("conversations.read"),
@@ -2112,10 +2151,10 @@ tasksRoutes.get(
     const db = getDb(getEnv(c.env));
 
     // Company-scoped existence check (§10) — 404 before listing.
-    const conversations = unwrap<{ id: string }[]>(
+    const conversations = unwrap<{ id: string; contact_id: string | null }[]>(
       await db
         .from("conversations")
-        .select("id")
+        .select("id,contact_id")
         .eq("company_id", companyId)
         .eq("id", conversationId)
         .limit(1),
@@ -2124,6 +2163,7 @@ tasksRoutes.get(
     if (conversations.length === 0) {
       return errorResponse(c, "not_found", "No such conversation.");
     }
+    const contactId = conversations[0]?.contact_id ?? null;
     // #106: the checklist is a per-conversation view — a member with no access
     // to this number gets the same 404 as a missing thread (its tasks would
     // expose the hidden conversation's work).
@@ -2142,18 +2182,38 @@ tasksRoutes.get(
       source_call: SourceCallRow | null;
       [key: string]: unknown;
     }
-    const rows = unwrap<unknown>(
-      await db
-        .from("tasks")
-        // A visit today leads the conversation (D245), so the list says when each one is.
-        .select(`${TASK_COLUMNS},scheduled_at:task_scheduled_start,${TASK_DONE_SELECT},${SOURCE_CALL_EMBED}`)
-        .eq("company_id", companyId)
-        .eq("conversation_id", conversationId)
-        .is("deleted_at", null)
-        .order("created_at", { ascending: true })
-        .order("id", { ascending: true }),
-      "conversation tasks",
-    ) as ChecklistRow[];
+    const threads = contactId === null
+      ? [{ id: conversationId, phone_number_id: null }]
+      : unwrap<{ id: string; phone_number_id: string | null }[]>(
+          await db
+            .from("conversations")
+            .select("id,phone_number_id")
+            .eq("company_id", companyId)
+            .eq("contact_id", contactId)
+            .is("deleted_at", null)
+            .limit(CONTACT_CONVERSATION_CEILING),
+          "customer conversations",
+        );
+    const { hiddenNumberIds } = await resolveNumberAccess(db, {
+      companyId, userId: c.get("userId"), role: c.get("role"),
+    });
+    const visible = threads
+      .filter((thread) => !hiddenNumberIds?.includes(thread.phone_number_id ?? ""))
+      .map((thread) => thread.id);
+    const inThreads = [...new Set([conversationId, ...visible])];
+    let query = db
+      .from("tasks")
+      // A visit today leads the conversation (D245), so the list says when each one is.
+      .select(`${TASK_COLUMNS},scheduled_at:task_scheduled_start,${TASK_DONE_SELECT},${SOURCE_CALL_EMBED}`)
+      .eq("company_id", companyId)
+      .is("deleted_at", null)
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true });
+    // One somebody typed for this customer in the task list belongs to no conversation.
+    query = contactId === null
+      ? query.in("conversation_id", inThreads)
+      : query.or(`conversation_id.in.(${inThreads.join(",")}),and(contact_id.eq.${contactId},conversation_id.is.null)`);
+    const rows = unwrap<unknown>(await query, "conversation tasks") as ChecklistRow[];
 
     // attachment_count: the size of the D28 derived union (source-message MMS
     // + linked-note files + legacy task rows) — the SAME loader the detail's
@@ -2162,6 +2222,10 @@ tasksRoutes.get(
       db,
       companyId,
       rows.map((row) => ({ id: row.id, message_id: row.message_id })),
+    );
+
+    const blockers = await openBlockers(
+      db, companyId, rows.filter((row) => !row.done_state).map((row) => row.id), hiddenNumberIds,
     );
 
     const data = await withLabelsAndRepeat(
@@ -2174,6 +2238,7 @@ tasksRoutes.get(
           ...rest,
           done,
           status: done ? "done" : "open",
+          blocked_by: blockers.get(row.id) ?? null,
           call: publicSourceCall(source_call),
           attachment_count: attachmentUnions.get(row.id)?.length ?? 0,
         });
@@ -2462,10 +2527,11 @@ tasksRoutes.get("/tasks/:id", requireCapability("conversations.read"), async (c)
     (v): v is string => v !== null,
   );
   const profilesRead = loadProfiles(db, userIds, "profiles lookup");
+  const itsCustomer = linkedContact(row.linked_contact);
 
-  const { messages, done_state, done_by, source_call, linked_contact, thread, reminders, calendar_hold, ...task } = row;
+  const { messages, done_state, done_by, source_call, linked_contact: _linked, thread, reminders, calendar_hold, ...task } = row;
   // Conversation-derived reads run beside the access check and are dropped at 'none'.
-  const [profiles, subscriptionRes, labelled, viewerLevel, attachmentUnions, activity, photoShare] =
+  const [profiles, subscriptionRes, labelled, viewerLevel, attachmentUnions, activity, photoShare, theirTexts] =
     await Promise.all([
       profilesRead,
       // #689 D: whether THIS member follows the task. A remembered unfollow is a
@@ -2502,6 +2568,9 @@ tasksRoutes.get("/tasks/:id", requireCapability("conversations.read"), async (c)
       // drawer reads oldest-first, like the thread.
       loadTaskActivity(db, companyId, row, profilesRead),
       loadPhotoShare(db, companyId, id, row.conversation_id),
+      row.conversation_id === null && itsCustomer
+        ? latestConversationWith(c, db, itsCustomer.id)
+        : null,
     ]);
   const subscription = unwrap<{ unsubscribed_at: string | null }[]>(
     subscriptionRes,
@@ -2513,7 +2582,9 @@ tasksRoutes.get("/tasks/:id", requireCapability("conversations.read"), async (c)
     ...labelled,
     calendar_hold: (calendar_hold?.length ?? 0) > 0,
     subscribed: subscription[0] ? subscription[0].unsubscribed_at === null : false,
-    contact: linkedContact(linked_contact) ?? (viewerLevel === "none" ? null : linkedContact(thread?.contact)),
+    contact: itsCustomer ?? (viewerLevel === "none" ? null : linkedContact(thread?.contact)),
+    // Where to text the customer of a task that hangs off no conversation.
+    customer_conversation_id: theirTexts,
     done,
     done_at: done_state ?? null,
     done_by_user_id: done ? done_by ?? null : null,
@@ -2549,6 +2620,25 @@ tasksRoutes.get("/tasks/:id", requireCapability("conversations.read"), async (c)
     activity,
   });
 });
+
+/** The customer's newest conversation this member may read, or null. */
+async function latestConversationWith(c: Context<AppEnv>, db: Db, contactId: string): Promise<string | null> {
+  const companyId = c.get("companyId");
+  const [access, found] = await Promise.all([
+    resolveNumberAccess(db, { companyId, userId: c.get("userId"), role: c.get("role") }),
+    db
+      .from("conversations")
+      .select("id,phone_number_id")
+      .eq("company_id", companyId)
+      .eq("contact_id", contactId)
+      .eq("is_spam", false)
+      .is("deleted_at", null)
+      .order("last_message_at", { ascending: false })
+      .limit(20),
+  ]);
+  const rows = unwrap<{ id: string; phone_number_id: string | null }[]>(found, "task customer conversation lookup");
+  return rows.find((row) => access.levelFor(row.phone_number_id) !== "none")?.id ?? null;
+}
 
 interface PhotoShare {
   expires_at: string;

@@ -1,7 +1,7 @@
 import type { Translate } from "@/i18n/translate";
 import type { MessageKey } from "@/i18n/provider";
 import type { Task } from "@/lib/api/types";
-import { getFormatter } from "@/lib/format/time";
+import { getFormatter, zonedWallClock } from "@/lib/format/time";
 
 import { dayFromKey, dayKey, mondayOf, shiftDay, WEEK_DAYS } from "./day-keys";
 import { isOverdue } from "./task-format";
@@ -89,24 +89,40 @@ export function groupTasks(tasks: readonly Task[], now: Date): GroupedTasks[] {
     }));
 }
 
+/** The calendar day an instant falls on, on the device's clock or another. */
+export function dayInZone(at: Date, timeZone?: string): string {
+  return (timeZone && zonedWallClock(at.toISOString(), timeZone)?.date) || dayKey(at);
+}
+
+/** "9 AM" or "5:30 PM", "9 h" or "17 h 30": the minutes show only when there are any. An hour alone is "09 h" in Intl's French. */
+export function formatClock(at: Date, t: Translate, timeZone?: string): string {
+  const minutes = timeZone ? zonedWallClock(at.toISOString(), timeZone)?.minute : at.getMinutes();
+  return getFormatter(t.locale, timeZone, { hour: "numeric", ...(minutes && { minute: "2-digit" }) })
+    .format(at)
+    .replace(/^0(?=\d)/, "");
+}
+
 /** "9 AM", "Fri 9 AM" or "Jan 8, 9 AM", worded to follow "Due" or "Booked". `underHeading` leaves out a day the heading already says. */
 export function formatWhen(
   when: TaskWhen,
   now: Date,
   t: Translate,
-  { underHeading = false }: { underHeading?: boolean } = {},
+  { underHeading = false, timeZone }: {
+    underHeading?: boolean;
+    /** Another clock than the device's, which `when.day` is on too. */
+    timeZone?: string;
+  } = {},
 ): string {
-  const today = dayKey(now);
-  const at = when.at ? new Date(when.at) : null;
+  const today = dayInZone(now, timeZone);
   const day = dayFromKey(when.day);
   const format = (date: Date, options: Intl.DateTimeFormatOptions) =>
     getFormatter(t.locale, undefined, options).format(date);
-  const time = at && format(at, { hour: "numeric", ...(at.getMinutes() > 0 && { minute: "2-digit" }) });
+  const time = when.at && formatClock(new Date(when.at), t, timeZone);
   // Browsers disagree on the comma between a weekday and a time, so they are joined here.
   const say = (named: string, between = " ") => (time ? `${named}${between}${time}` : named);
 
   const named = when.day === today ? "tasks.onToday" : (when.day === shiftDay(today, 1) ? "tasks.onTomorrow" : null);
-  if (named) return underHeading ? (time ?? "") : say(t(named));
+  if (named) return underHeading ? (time || "") : say(t(named));
   const nearby = when.day > today && when.day < shiftDay(mondayOf(today), 2 * WEEK_DAYS);
   if (nearby) return say(format(day, { weekday: "short" }));
   const farOff = Math.abs(day.getTime() - now.getTime()) > HALF_YEAR_MS;

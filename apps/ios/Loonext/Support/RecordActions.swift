@@ -52,14 +52,31 @@ struct RecordAction: Identifiable, Equatable, Sendable {
     var note: Bool = false
     /// Non-empty means choosing it opens these choices.
     var submenu: [RecordSubAction] = []
+    /// Rarely used actions behind this one line. With one of them allowed, that one stands here itself.
+    var inside: [RecordAction] = []
     /// What the label's one gap says, such as the 12 of "Select all 12".
     var count: Int?
+
+    /// Choosing it shows more to choose from, rather than doing something.
+    var opens: Bool { !submenu.isEmpty || !inside.isEmpty }
 }
 
 extension Array where Element == RecordAction {
     /// The actions this viewer may take, in group order (stable within a group).
     var visible: [RecordAction] {
-        let allowed = filter(\.allowed)
+        var allowed: [RecordAction] = []
+        for action in self where action.allowed {
+            let inside = action.inside.visible
+            if action.inside.isEmpty {
+                allowed.append(action)
+            } else if inside.count > 1 {
+                var line = action
+                line.inside = inside
+                allowed.append(line)
+            } else {
+                allowed += inside
+            }
+        }
         return ActionGroup.allCases.flatMap { group in
             allowed.filter { $0.group == group }
         }
@@ -97,15 +114,14 @@ enum ConversationActionId {
     static let assign = "assign"
     static let reopen = "reopen"
     static let close = "close"
+    static let stopWaiting = "stop-waiting"
+    static let notUrgent = "not-urgent"
     static let pin = "pin"
-    static let newTask = "new-task"
     static let unsnooze = "unsnooze"
-    static let snooze = "snooze"
-    static let followUp = "follow-up"
+    static let later = "later"
     static let unmute = "unmute"
     static let mute = "mute"
     static let follow = "follow"
-    static let attachments = "attachments"
     static let spam = "spam"
     static let unblock = "unblock"
     static let block = "block"
@@ -113,6 +129,14 @@ enum ConversationActionId {
     static let optIn = "opt-in"
     static let carrierStop = "carrier-stop"
     static let optOut = "opt-out"
+    static let stopBlockDelete = "stop-block-delete"
+}
+
+/// The choices of `later` and `mute` that are not a time.
+enum ConversationChoiceId {
+    static let whenTheyReply = "reply"
+    static let pickADate = "custom"
+    static let unfollow = "unfollow"
 }
 
 struct OptOutState: Equatable, Sendable {
@@ -122,22 +146,24 @@ struct OptOutState: Equatable, Sendable {
     var canOptIn: Bool = true
 }
 
-/// What this surface can offer at all: an inbox row has no gallery, the thread has no "open".
+/// What this surface can offer at all: an inbox row has no catch-up, the thread has no "open".
 struct ConversationSurface: Equatable, Sendable {
     let canOpen: Bool
-    let hasGallery: Bool
     let hasCatchUp: Bool
-    /// Phones only: a task can start from the conversation sheet.
-    let hasNewTask: Bool
 }
 
 struct ConversationActionsInput: Sendable {
     let unread: Bool
     let closed: Bool
+    let waiting: Bool
+    let urgent: Bool
     let pinned: Bool
-    let deferred: Bool
+    /// How it comes back, or nil when it was not put off.
+    let hasReminder: Bool
     let muted: Bool
     let followed: Bool
+    /// New texts reach this person anyway: theirs, nobody's, or one they follow.
+    let hears: Bool
     let spam: Bool
     /// Nil where the surface does not know: neither block nor unblock is offered.
     let blocked: Bool?
@@ -147,20 +173,33 @@ struct ConversationActionsInput: Sendable {
     let hasMembers: Bool
     let surface: ConversationSurface
     var assignChoices: [RecordSubAction] = []
-    var snoozeChoices: [RecordSubAction] = []
-    var followUpChoices: [RecordSubAction] = []
-    var muteChoices: [RecordSubAction] = []
+    var laterChoices: [RecordSubAction] = []
     /// #722: the server's status, spam and trash actions for this member; nil keeps the viewer checks alone.
     var allowedActions: [String]? = nil
 }
 
 /// The mute durations the server takes, in the order the web menu lists them.
-let recordMuteChoices: [RecordSubAction] = [
+private let muteChoices: [RecordSubAction] = [
     RecordSubAction(id: "1h", labelKey: "thread.mute1h"),
     RecordSubAction(id: "8h", labelKey: "thread.mute8h"),
     RecordSubAction(id: "1w", labelKey: "thread.mute1w"),
     RecordSubAction(id: "forever", labelKey: "thread.muteForever"),
 ]
+
+/// The times behind "Remind me later", each an instant the server takes.
+func laterChoices(_ kind: DeferralKind, locale: String?) -> [RecordSubAction] {
+    laterPresets(kind, locale: locale).map { time in
+        // "Tomorrow morning" names its day, "Next week" doesn't.
+        let namesItsDay = snoozeReturnShape(until: time.at) == .tomorrow
+        return RecordSubAction(
+            id: snoozeInstantISO(time.at),
+            label: time.label,
+            trailing: namesItsDay
+                ? TimestampFormat.clock(time.at, locale: locale)
+                : TimestampFormat.label(time.at, style: .long, locale: locale)
+        )
+    }
+}
 
 func conversationActions(_ input: ConversationActionsInput) -> [RecordAction] {
     let viewer = input.viewer
@@ -204,72 +243,32 @@ func conversationActions(_ input: ConversationActionsInput) -> [RecordAction] {
             )
     )
     list.append(RecordAction(
-        id: ConversationActionId.pin, labelKey: "recordMenu.pin",
+        id: ConversationActionId.stopWaiting, labelKey: "recordMenu.stopWaiting",
+        group: .state,
+        allowed: input.waiting && viewer.canWrite && input.allowedActions.allows(ConversationAllowed.markOpen)
+    ))
+    list.append(RecordAction(
+        id: ConversationActionId.notUrgent, labelKey: "recordMenu.notUrgent",
+        group: .state, allowed: viewer.canWrite && input.urgent
+    ))
+    list.append(RecordAction(
+        id: ConversationActionId.pin, labelKey: "thread.pinnedInInbox",
         group: .state, allowed: viewer.canWrite, checked: input.pinned
     ))
-    list.append(RecordAction(
-        id: ConversationActionId.newTask, labelKey: "recordMenu.newTask",
-        group: .state, allowed: surface.hasNewTask
-    ))
-    list.append(
-        input.deferred
-            ? RecordAction(
-                id: ConversationActionId.unsnooze, labelKey: "recordMenu.unsnooze", group: .state
-            )
-            : RecordAction(
-                id: ConversationActionId.snooze, labelKey: "recordMenu.snooze",
-                group: .state, submenu: input.snoozeChoices
-            )
+    list.append(laterAction(input))
+    list.append(alertsAction(input))
+
+    // Taking one back is one press; the rest is behind one line.
+    let canMarkSpam = viewer.canWrite && input.allowedActions.allows(
+        input.spam ? ConversationAllowed.unmarkSpam : ConversationAllowed.markSpam
     )
-    list.append(RecordAction(
-        id: ConversationActionId.followUp, labelKey: "recordMenu.followUp",
-        group: .state, allowed: !input.deferred, submenu: input.followUpChoices
-    ))
-
-    list.append(
-        input.muted
-            ? RecordAction(
-                id: ConversationActionId.unmute, labelKey: "recordMenu.unmute", group: .alerts
-            )
-            : RecordAction(
-                id: ConversationActionId.mute, labelKey: "recordMenu.mute",
-                group: .alerts, submenu: input.muteChoices
-            )
-    )
-    list.append(RecordAction(
-        id: ConversationActionId.follow, labelKey: "recordMenu.follow",
-        group: .alerts, checked: input.followed
-    ))
-
-    list.append(RecordAction(
-        id: ConversationActionId.attachments, labelKey: "recordMenu.attachments",
-        group: .attachments, allowed: surface.hasGallery
-    ))
-
     list.append(RecordAction(
         id: ConversationActionId.spam, labelKey: "recordMenu.spam",
-        group: .danger,
-        allowed: viewer.canWrite && input.allowedActions.allows(
-            input.spam ? ConversationAllowed.unmarkSpam : ConversationAllowed.markSpam
-        ),
-        checked: input.spam
+        group: .danger, allowed: input.spam && canMarkSpam, checked: true
     ))
-    list.append(
-        input.blocked == true
-            ? RecordAction(
-                id: ConversationActionId.unblock, labelKey: "recordMenu.unblock",
-                group: .danger, allowed: viewer.canWrite
-            )
-            : RecordAction(
-                id: ConversationActionId.block, labelKey: "recordMenu.block",
-                group: .danger, allowed: viewer.canWrite && input.blocked != nil
-            )
-    )
     list.append(RecordAction(
-        id: ConversationActionId.delete, labelKey: "recordMenu.deleteConversation",
-        group: .danger,
-        allowed: viewer.canDelete && input.allowedActions.allows(ConversationAllowed.trash),
-        destructive: true
+        id: ConversationActionId.unblock, labelKey: "recordMenu.unblock",
+        group: .danger, allowed: viewer.canWrite && input.blocked == true
     ))
     let optedOut = input.optOut?.optedOut ?? false
     let carrier = input.optOut?.carrierEnforced ?? false
@@ -283,10 +282,67 @@ func conversationActions(_ input: ConversationActionsInput) -> [RecordAction] {
         group: .danger, allowed: input.optOut != nil && optedOut && carrier, note: true
     ))
     list.append(RecordAction(
-        id: ConversationActionId.optOut, labelKey: "recordMenu.optOut",
-        group: .danger, allowed: input.optOut != nil && !optedOut
+        id: ConversationActionId.stopBlockDelete, labelKey: "recordMenu.stopBlockDelete", group: .danger,
+        inside: [
+            RecordAction(
+                id: ConversationActionId.spam, labelKey: "recordMenu.markSpam",
+                group: .danger, allowed: !input.spam && canMarkSpam
+            ),
+            RecordAction(
+                id: ConversationActionId.block, labelKey: "recordMenu.block",
+                group: .danger, allowed: viewer.canWrite && input.blocked == false
+            ),
+            RecordAction(
+                id: ConversationActionId.optOut, labelKey: "recordMenu.optOut",
+                group: .danger, allowed: input.optOut != nil && !optedOut
+            ),
+            RecordAction(
+                id: ConversationActionId.delete, labelKey: "recordMenu.deleteConversation",
+                group: .danger,
+                allowed: viewer.canDelete && input.allowedActions.allows(ConversationAllowed.trash),
+                destructive: true
+            ),
+        ]
     ))
     return list
+}
+
+/// Putting it off, or bringing it back.
+private func laterAction(_ input: ConversationActionsInput) -> RecordAction {
+    if input.hasReminder {
+        return RecordAction(
+            id: ConversationActionId.unsnooze,
+            labelKey: "thread.cancelReminder",
+            group: .state
+        )
+    }
+    var choices = input.laterChoices
+    if input.viewer.canWrite, !input.closed, !input.waiting,
+        input.allowedActions.allows(ConversationAllowed.markWaiting) {
+        choices.insert(
+            RecordSubAction(id: ConversationChoiceId.whenTheyReply, labelKey: "recordMenu.whenTheyReply"), at: 0
+        )
+    }
+    return RecordAction(
+        id: ConversationActionId.later, labelKey: "recordMenu.later", group: .state, submenu: choices
+    )
+}
+
+/// One line about alerts, by what this person hears now.
+private func alertsAction(_ input: ConversationActionsInput) -> RecordAction {
+    if input.muted {
+        return RecordAction(id: ConversationActionId.unmute, labelKey: "recordMenu.unmute", group: .state)
+    }
+    guard input.hears else {
+        return RecordAction(id: ConversationActionId.follow, labelKey: "recordMenu.follow", group: .state)
+    }
+    var choices = muteChoices
+    if input.followed {
+        choices.append(RecordSubAction(id: ConversationChoiceId.unfollow, labelKey: "recordMenu.unfollow"))
+    }
+    return RecordAction(
+        id: ConversationActionId.mute, labelKey: "recordMenu.mute", group: .state, submenu: choices
+    )
 }
 
 // MARK: - Message
@@ -294,9 +350,11 @@ func conversationActions(_ input: ConversationActionsInput) -> [RecordAction] {
 enum MessageActionId {
     static let copyText = "copy-text"
     static let selectText = "select-text"
+    static let edit = "edit"
     static let retry = "retry"
     static let done = "done"
     static let makeTask = "make-task"
+    static let openTask = "open-task"
     static let pin = "pin"
     static let addFiles = "add-files"
     static let delete = "delete"
@@ -305,36 +363,51 @@ enum MessageActionId {
 func messageActions(
     _ message: Message,
     viewer: RecordViewer,
+    /// Whoever wrote a note can change it.
+    canEdit: Bool = false,
     /// A simulator has no camera.
     fileSources: [NoteFileSource] = NoteFileSource.allCases
 ) -> [RecordAction] {
     let note = message.direction == MessageDirection.note
+    // Nothing was delivered, so there is nothing to track or to finish.
+    let sent = message.direction != MessageDirection.outbound
+        || (message.status != MessageStatus.failed && message.status != MessageStatus.queued)
+    let hasTask = taskLink(of: message) != nil
     return [
-        RecordAction(
-            id: MessageActionId.copyText, labelKey: "recordMenu.copyText",
-            group: .primary, allowed: !message.body.isBlank
-        ),
         RecordAction(
             id: MessageActionId.retry, labelKey: "recordMenu.retry",
             group: .primary, allowed: message.retryable
+        ),
+        RecordAction(
+            id: MessageActionId.openTask, labelKey: "thread.openTask",
+            group: .primary, allowed: sent && hasTask
+        ),
+        RecordAction(
+            id: MessageActionId.makeTask,
+            // One text can ask for two things, and each is a task of its own (D173).
+            labelKey: hasTask ? "thread.makeAnotherTask" : "recordMenu.makeTask",
+            group: .primary, allowed: sent
+        ),
+        RecordAction(
+            id: MessageActionId.done,
+            labelKey: message.done_at == nil ? "thread.markDone" : "thread.markNotDone",
+            group: .primary, allowed: sent
+        ),
+        RecordAction(
+            id: MessageActionId.copyText, labelKey: "recordMenu.copyText",
+            group: .primary, allowed: !message.body.isBlank
         ),
         RecordAction(
             id: MessageActionId.selectText, labelKey: "thread.selectMessageText",
             group: .primary, allowed: !message.body.isBlank
         ),
         RecordAction(
-            id: MessageActionId.done, labelKey: "recordMenu.done",
-            group: .state, checked: message.done_at != nil
-        ),
-        RecordAction(
-            id: MessageActionId.makeTask, labelKey: "recordMenu.makeTask",
-            group: .state,
-            // A promoted message cannot be promoted twice, and a note is not a customer's ask.
-            allowed: !note
-        ),
-        RecordAction(
-            id: MessageActionId.pin, labelKey: "recordMenu.pin",
+            id: MessageActionId.pin, labelKey: "thread.pinnedOnTop",
             group: .state, checked: message.pinned_at != nil
+        ),
+        RecordAction(
+            id: MessageActionId.edit, labelKey: "recordMenu.editNote",
+            group: .attachments, allowed: canEdit
         ),
         RecordAction(
             id: MessageActionId.addFiles, labelKey: "recordMenu.addFiles",
@@ -358,6 +431,8 @@ enum CallActionId {
     static let addContact = "add-contact"
     static let task = "task"
     static let details = "details"
+    static let block = "block"
+    static let unblock = "unblock"
     static let deleteVoicemail = "delete-voicemail"
     static let deleteCall = "delete-call"
 }
@@ -373,6 +448,8 @@ struct CallActionsInput: Sendable {
     var canMakeTask: Bool = false
     /// The call's own page; false where that page is already open.
     var canOpenDetails: Bool = false
+    var canBlock: Bool = false
+    var blocked: Bool = false
     /// #722: the server's call_back for this member; nil keeps the checks above alone.
     var allowedActions: [String]? = nil
 }
@@ -407,6 +484,11 @@ func callActions(_ input: CallActionsInput) -> [RecordAction] {
             group: .primary, allowed: input.canOpenDetails
         ),
         RecordAction(
+            id: input.blocked ? CallActionId.unblock : CallActionId.block,
+            labelKey: input.blocked ? "recordMenu.unblock" : "recordMenu.block",
+            group: .danger, allowed: input.canBlock && hasNumber
+        ),
+        RecordAction(
             id: CallActionId.deleteVoicemail, labelKey: "recordMenu.deleteVoicemail",
             group: .danger, allowed: input.canDelete && input.hasVoicemail, destructive: true
         ),
@@ -426,6 +508,7 @@ enum TaskActionId {
     static let due = "due"
     static let confirmed = "confirmed"
     static let link = "link"
+    static let removeCustomer = "remove-customer"
     static let following = "following"
     static let delete = "delete"
 }
@@ -463,6 +546,8 @@ struct TaskActionsInput: Sendable {
     /// Whether the viewer hears about changes. Nil leaves it out, as a list row does.
     var isFollowing: Bool? = nil
     var canLink = false
+    /// False where there is no customer, or the text or call it came from decides who it is.
+    var canRemoveCustomer = false
     /// #722: the server's complete, reopen and trash for this member; nil keeps the checks above alone.
     var allowedActions: [String]? = nil
 }
@@ -498,6 +583,10 @@ func taskActions(_ input: TaskActionsInput) -> [RecordAction] {
             id: TaskActionId.link, labelKey: "recordMenu.linkTask",
             group: .state, allowed: input.canLink,
             submenu: TaskRelation.all.map { RecordSubAction(id: $0, labelKey: TaskRelation.labelKey($0)) }
+        ),
+        RecordAction(
+            id: TaskActionId.removeCustomer, labelKey: "contactsTasks.removeCustomer",
+            group: .state, allowed: input.canRemoveCustomer
         ),
         RecordAction(
             id: TaskActionId.following, labelKey: "recordMenu.tellMeOfChanges",

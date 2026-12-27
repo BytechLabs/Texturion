@@ -35,9 +35,9 @@ object TimestampFormat {
      * read against each other ("Started 3:42 PM, Ended 3:51 PM"). [SCHEDULE] is
      * for a planned time days away, inside a sentence: "until Sun 8 AM", with the
      * minutes only when there are some, the weekday where [LONG] says "Tomorrow",
-     * and no year.
+     * and no year. [TIME] is the hour alone, under a heading that says the day.
      */
-    enum class Style { SHORT, LONG, CLOCK, SCHEDULE }
+    enum class Style { SHORT, LONG, CLOCK, SCHEDULE, TIME }
 
     /**
      * The reader's language for callers that have no composition to read it
@@ -178,6 +178,7 @@ object TimestampFormat {
         val tag = tagOf(locale)
         val key = locale ?: readerLocale
         val at = instant.atZone(zone)
+        if (style == Style.TIME) return drawClock(at, tag)
         val long = style != Style.SHORT
         val isExact = style == Style.CLOCK || style == Style.SCHEDULE
         val time = if (style == Style.SCHEDULE) shortClock(at, locale) else drawClock(at, tag)

@@ -49,6 +49,32 @@ final class TaskDetailFieldsTests: XCTestCase {
         XCTAssertFalse(rows(try task()).isOverdue)
     }
 
+    // MARK: Photos
+
+    /// D224: the customer's page shows what the crew took, and only an image is a photo.
+    func testOnlyTheCrewsPhotosCanBeGivenToTheCustomer() throws {
+        func holding(_ source: String, _ kind: String) throws -> Bool {
+            try task(#""attachments":[{"id":"f1","source":"\#(source)","kind":"\#(kind)","created_at":"2026-12-20T15:00:00Z"}]"#).hasCrewPhotos
+        }
+        XCTAssertTrue(try holding("note", "image"))
+        XCTAssertFalse(try holding("mms", "image"))
+        XCTAssertFalse(try holding("note", "file"))
+    }
+
+    func testALiveLinkIsReadOnAnyVisit() throws {
+        XCTAssertEqual(
+            try task(#""photo_share":{"expires_at":"2027-01-20T15:00:00Z"}"#).photo_share?.expires_at,
+            "2027-01-20T15:00:00Z"
+        )
+        XCTAssertNil(try task(#""photo_share":null"#).photo_share)
+        XCTAssertNil(try task().photo_share)
+    }
+
+    func testTakingALabelOffIsSentAsNull() {
+        XCTAssertEqual(photoLabelBody("after"), .object(["work_phase": .string("after")]))
+        XCTAssertEqual(photoLabelBody(nil), .object(["work_phase": .null]))
+    }
+
     // MARK: Reminders
 
     func testAReminderIsOfferedOnlyWhereATextCanGoOut() throws {

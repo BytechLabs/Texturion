@@ -30,13 +30,6 @@ final class TasksMutationBodyTests: XCTestCase {
         XCTAssertEqual(try encoded(taskDescribeBody("")), "{\"description\":\"\"}")
     }
 
-    func testDiscussionNotesCarryTheTaskLink() throws {
-        XCTAssertEqual(
-            try decoded(taskNoteBody(body: "On it", taskId: "t1")),
-            .object(["body": .string("On it"), "task_id": .string("t1")])
-        )
-    }
-
     func testCreateBodyOmitsAbsentOptionals() throws {
         XCTAssertEqual(
             try decoded(

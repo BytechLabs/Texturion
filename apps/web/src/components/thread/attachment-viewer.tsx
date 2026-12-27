@@ -2,6 +2,7 @@
 
 import { Download, ImageOff, Play, ZoomIn, ZoomOut } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -18,6 +19,9 @@ export function AttachmentViewer({
   fileName,
   preview,
   original: initialOriginal,
+  title,
+  choices,
+  menu,
   onClose,
 }: {
   id: string;
@@ -26,6 +30,12 @@ export function AttachmentViewer({
   fileName: string;
   preview?: string;
   original?: string;
+  /** What the heading says, when more is known than that this is a photo. */
+  title?: string;
+  /** What can be said about this photo, pressed under it. */
+  choices?: ReactNode;
+  /** What else can be done with it. */
+  menu?: ReactNode;
   onClose: () => void;
 }) {
   const t = useT();
@@ -79,7 +89,7 @@ export function AttachmentViewer({
         className="max-w-[calc(100%-1rem)] gap-0 overflow-hidden border-app-line bg-app-paper p-0 text-app-ink sm:max-w-4xl"
       >
         <DialogTitle className="px-4 py-4 pr-14 text-base">
-          {kind === "image" ? t("thread.photo") : t("thread.mediaVideo")}
+          {title ?? (kind === "image" ? t("thread.photo") : t("thread.mediaVideo"))}
         </DialogTitle>
         <div
           ref={viewport}
@@ -137,6 +147,12 @@ export function AttachmentViewer({
             )}
           </div>
         </div>
+        {(choices || menu) && (
+          <div className="flex items-center gap-1.5 border-t border-app-line px-3 py-2">
+            {choices}
+            <span className="ml-auto">{menu}</span>
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-1 border-t border-app-line px-2 py-2">
           {kind === "image" && (
             <>

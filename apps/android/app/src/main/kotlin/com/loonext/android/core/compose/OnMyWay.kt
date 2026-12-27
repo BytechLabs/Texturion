@@ -1,5 +1,12 @@
 package com.loonext.android.core.compose
 
+import com.loonext.android.core.model.Message
+import com.loonext.android.core.model.MessageDirection
+import com.loonext.android.core.model.MessageStatus
+import com.loonext.android.core.time.parseServerTime
+import java.time.Duration
+import java.time.Instant
+
 import com.loonext.android.core.model.MessageLocale
 
 /**
@@ -80,23 +87,49 @@ object OnMyWay {
     /** The label on the choice, which is shorter than the sentence it sends. */
     fun presetLabel(minutes: Int): String = "$minutes min"
 
+    /**
+     * The last "On my way" from the crew, read from the texts, which are its only
+     * record (D245). Null when nobody sent one, or that visit is long over. A port
+     * of `packages/shared/src/on-the-way.ts`, answering the same cases.
+     */
+    fun onTheWay(texts: List<Message>, now: Instant): OnTheWay? {
+        val (text, at, minutes) = texts
+            .filter { it.direction == MessageDirection.OUTBOUND && it.status != MessageStatus.FAILED && it.sent_by_user_id != null }
+            .mapNotNull { text ->
+                val minutes = PRESETS.firstOrNull { said -> BODIES.values.any { text(said, it) in text.body } }
+                val at = parseServerTime(text.created_at)
+                if (minutes == null || at == null) null else Triple(text, at, minutes)
+            }
+            .maxByOrNull { it.second } ?: return null
+        val there = at.plus(Duration.ofMinutes(minutes.toLong()))
+        val past = Duration.between(there, now)
+        if (past > SAID_FOR) return null
+        val step = Duration.ofMinutes(5).toMillis()
+        return OnTheWay(
+            by = text.sent_by_user_id.orEmpty(),
+            thereAt = Instant.ofEpochMilli((there.toEpochMilli() + step / 2).floorDiv(step) * step),
+            driving = past <= LATE_ARRIVAL,
+        )
+    }
+
+    /** They said "about", so nobody is late yet, and the visit is still ahead. */
+    private val LATE_ARRIVAL = Duration.ofMinutes(15)
+
+    /** Until then it is about this visit; after it, about one that is over. */
+    private val SAID_FOR = Duration.ofHours(4)
+
     /** What the clients call it, in one place. */
     object Copy {
         /** Not "ETA" — that is a word for dispatchers, not for a crew. */
         const val ACTION = "domain.onMyWayAction"
 
         /**
-         * Shown while choosing, so the tap that sends is not a surprise.
-         * Somebody expecting a picker and getting a sent message has texted a
-         * customer by accident.
+         * Over the choices. It says that pressing one texts the customer,
+         * because somebody expecting a picker would have sent it by accident.
          */
         const val PROMPT = "domain.onMyWayPrompt"
-
-        /**
-         * Said once, where the choice is made. The gates can still refuse this
-         * — an opt-out is binding however fast the send is meant to be — and a
-         * refusal with no warning reads as the button being broken.
-         */
-        const val GATED_NOTE = "domain.onMyWayGatedNote"
     }
 }
+
+/** Who told the customer they are coming, when they said they'd be there, and whether they are still on the road. */
+data class OnTheWay(val by: String, val thereAt: Instant, val driving: Boolean)

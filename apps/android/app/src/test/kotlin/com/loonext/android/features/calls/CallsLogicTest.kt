@@ -117,7 +117,7 @@ class CallsLogicTest {
     @Test
     fun `outcome labels match the web's plain language`() {
         assertEquals("Missed", callOutcomeLabel(call(outcome = "missed")))
-        assertEquals("No answer", callOutcomeLabel(call(outcome = "missed", direction = "outbound")))
+        assertEquals("Called, no answer", callOutcomeLabel(call(outcome = "missed", direction = "outbound")))
         assertEquals("Voicemail", callOutcomeLabel(call(outcome = "voicemail")))
         assertEquals("Answered", callOutcomeLabel(call(outcome = "answered")))
         assertEquals(
@@ -217,6 +217,7 @@ class CallsLogicTest {
         assertTrue(isActionableMiss(call(outcome = "missed")))
         assertFalse(isActionableMiss(call(outcome = "missed", direction = "outbound")))
         assertFalse(isActionableMiss(call(outcome = "answered")))
+        assertFalse(isActionableMiss(call(outcome = "missed").copy(returned = true)))
     }
 
     /**
@@ -245,6 +246,7 @@ class CallsLogicTest {
             )
         }
         assertEquals("Spam likely", screeningLabel("spam_likely", null))
+        assertEquals("Probablement du pourriel", screeningLabel("spam_likely", null, "fr-CA"))
         assertNull(screeningLabel("""{"action":"flag_calls","reputation":0}""", null))
     }
 
@@ -301,32 +303,18 @@ class CallsLogicTest {
         )
     }
 
-    /** #734: one primary action inline, chosen by what the call needs. */
+    /** #734: only a missed call or a voicemail has a button in the list. */
     @Test
-    fun `each outcome gets its one primary action`() {
+    fun `only a missed call or a voicemail draws Call back`() {
         val number = "+14155550101"
-        // Missed and voicemail want a call back.
-        assertEquals(CallRowAction.CALL_BACK, callPrimaryAction(call(outcome = "missed", callerE164 = number)))
-        assertEquals(CallRowAction.CALL_BACK, callPrimaryAction(call(outcome = "voicemail", callerE164 = number)))
-        // Answered and outbound want a message, whatever their outcome.
-        assertEquals(CallRowAction.MESSAGE, callPrimaryAction(call(outcome = "answered", callerE164 = number)))
-        assertEquals(
-            CallRowAction.MESSAGE,
-            callPrimaryAction(call(outcome = "answered", direction = "outbound", callerE164 = number)),
-        )
-        assertEquals(
-            CallRowAction.MESSAGE,
-            callPrimaryAction(call(outcome = "missed", direction = "outbound", callerE164 = number)),
-        )
-        // A caller we cannot reach gets none; a thread alone can still be messaged.
-        assertNull(callPrimaryAction(call(outcome = "missed")))
-        assertEquals(
-            CallRowAction.MESSAGE,
-            callPrimaryAction(call(outcome = "missed").copy(conversation_id = "conv-1")),
-        )
-        // The spoken name is the same key on both, and carries whose it is.
-        assertEquals("shell.callActionCallBackFor", callRowActionLabelKey(CallRowAction.CALL_BACK))
-        assertEquals("shell.callActionMessageFor", callRowActionLabelKey(CallRowAction.MESSAGE))
+        assertTrue(callWantsCallBack(call(outcome = "missed", callerE164 = number)))
+        assertTrue(callWantsCallBack(call(outcome = "voicemail", callerE164 = number)))
+        assertFalse(callWantsCallBack(call(outcome = "answered", callerE164 = number)))
+        assertFalse(callWantsCallBack(call(outcome = "missed", callerE164 = number).copy(returned = true)))
+        assertFalse(callWantsCallBack(call(outcome = "missed", direction = "outbound", callerE164 = number)))
+        // A caller we cannot reach gets none; a thread alone can still be rung.
+        assertFalse(callWantsCallBack(call(outcome = "missed")))
+        assertTrue(callWantsCallBack(call(outcome = "missed").copy(conversation_id = "conv-1")))
     }
 
     /** #734: everything else that leaves the row is in the record menu. */
@@ -406,18 +394,20 @@ class CallsLogicTest {
     }
 
     @Test
-    fun `the call page says what happened and why there are no words`() {
-        assertEquals("shell.outcomeLeftVoicemail", callOutcomeLineKey(call(outcome = "voicemail")))
-        assertEquals("shell.outcomeNoAnswer", callOutcomeLineKey(call(outcome = "missed", direction = "outbound")))
-        assertEquals("shell.outcomeInProgress", callOutcomeLineKey(call()))
-        val lost = callTranscriptState(call(outcome = "voicemail"))
+    fun `the call page says why there are no words, and nothing without a voicemail`() {
+        assertNull(callTranscriptState(call(outcome = "missed")))
+        val lost = checkNotNull(callTranscriptState(call(outcome = "voicemail")))
         assertEquals("shell.transcriptRecordingLost", lost.key)
         assertTrue(lost.muted)
-        val tried = callTranscriptState(
-            call(outcome = "voicemail").copy(has_voicemail = true, voicemail_transcript_attempted_at = "2026-07-15T12:05:00Z"),
+        val tried = checkNotNull(
+            callTranscriptState(
+                call(outcome = "voicemail").copy(has_voicemail = true, voicemail_transcript_attempted_at = "2026-07-15T12:05:00Z"),
+            ),
         )
         assertEquals("shell.transcriptNoWords", tried.key)
-        val words = callTranscriptState(call(outcome = "voicemail").copy(has_voicemail = true, voicemail_transcript = "Call me"))
+        val words = checkNotNull(
+            callTranscriptState(call(outcome = "voicemail").copy(has_voicemail = true, voicemail_transcript = "Call me")),
+        )
         assertEquals("Call me", words.text)
         assertFalse(words.muted)
     }

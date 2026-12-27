@@ -149,7 +149,7 @@ class ActivityLineTest {
     @Test
     fun `a due day is said as that day, and an address as one line`() {
         val due = item("edited", buildJsonObject { put("field", "due"); put("to", "2026-12-24") })
-        assertEquals("Set due time to Dec 24", say(due))
+        assertEquals("Set due date to Dec 24", say(due))
         val address = obj("street" to JsonPrimitive("14 Birch Lane"), "city" to JsonPrimitive("Napa"), "state" to JsonPrimitive("CA"), "unit" to JsonNull)
         assertEquals(
             "Set address to 14 Birch Lane, Napa, CA",
@@ -286,5 +286,35 @@ class ActivityLineTest {
     fun `a day heading is a calendar day in the reader's language`() {
         assertEquals("November 10, 2026", activityDayLabel(LocalDate.parse("2026-11-10"), null))
         assertTrue(activityDayLabel(LocalDate.parse("2026-11-10"), fr).contains("novembre"))
+    }
+
+    @Test
+    fun `a change to a task reads as words, never as a code`() {
+        val none = obj("contact_id" to JsonNull, "conversation_id" to JsonNull)
+        val maria = obj("contact_id" to JsonPrimitive("a0000000-1"), "conversation_id" to JsonPrimitive("b0000000-1"))
+        val other = obj("contact_id" to JsonPrimitive("a0000000-2"), "conversation_id" to JsonNull)
+        val link = obj("relation" to JsonPrimitive("blocks"), "number" to JsonPrimitive(4), "title" to JsonPrimitive("Order the tile"))
+        val weekly = obj(
+            "kind" to JsonPrimitive("schedule"), "unit" to JsonPrimitive("week"), "every" to JsonPrimitive(1),
+            "weekdays" to JsonArray(listOf(JsonPrimitive(2))), "ends_kind" to JsonPrimitive("never"),
+        )
+        val moment = JsonPrimitive("2026-12-26T15:27:35Z")
+        fun edit(field: String, from: JsonElement, to: JsonElement, locale: String? = null) =
+            say(item("edited", obj("field" to JsonPrimitive(field), "from" to from, "to" to to)), locale)
+        assertEquals("Added the customer", edit("customer", none, maria))
+        assertEquals("Changed the customer", edit("customer", maria, other))
+        assertEquals("Removed the customer", edit("customer", maria, none))
+        assertEquals("Customer confirmed", edit("confirmation", JsonNull, moment))
+        assertEquals("Took back the confirmation", edit("confirmation", moment, JsonNull))
+        assertEquals("Changed the details", edit("description", JsonPrimitive("Old"), JsonPrimitive("New")))
+        assertEquals("Turned reminders off", edit("reminders", JsonPrimitive(false), JsonPrimitive(true)))
+        assertEquals("Turned reminders on", edit("reminders", JsonPrimitive(true), JsonPrimitive(false)))
+        assertEquals("Repeats every Tuesday", edit("repeat", JsonNull, weekly))
+        assertEquals("Stopped it repeating", edit("repeat", weekly, JsonNull))
+        assertEquals("Linked T-4 Order the tile", edit("link_added", JsonNull, link))
+        assertEquals("Unlinked T-4 Order the tile", edit("link_removed", link, JsonNull))
+        assertEquals("Changed priority from Normal to Urgent", edit("priority", JsonPrimitive("normal"), JsonPrimitive("urgent")))
+        assertEquals("Changed status from Open to Closed", edit("status", JsonPrimitive("open"), JsonPrimitive("closed")))
+        assertEquals("Client retiré", edit("customer", maria, none, fr))
     }
 }

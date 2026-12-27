@@ -98,7 +98,7 @@ internal fun contactCallDuration(seconds: Int, locale: String? = null): String =
 
 /**
  * The row's plain-language outcome line. Outbound speaks from the crew's side
- * ("You called…", "No answer"). An answered call NAMES the acting member (#191):
+ * ("You called…", "Called, no answer"). An answered call NAMES the acting member (#191):
  * the placer of an outbound call, the answerer of an inbound one; the bare
  * "You called"/"Answered" is the fallback for legacy rows with no actor. A null
  * outcome is a session still in flight.
@@ -106,13 +106,6 @@ internal fun contactCallDuration(seconds: Int, locale: String? = null): String =
  */
 internal fun contactCallOutcomeLabel(call: Call, locale: String? = null): String =
     callOutcomeLabel(call, locale)
-
-/**
- * An INBOUND miss is the row's one urgent (coral) element; nothing else is.
- * Source: features/calls/CallsLogic.kt isActionableMiss.
- */
-internal fun isContactActionableMiss(call: Call): Boolean =
-    call.outcome == CallOutcome.MISSED && call.direction != "outbound"
 
 /** "0:42" / "12:04" / "1:02:33". Source: features/calls/CallsLogic.kt formatTimer. */
 internal fun contactCallTimer(elapsedMs: Long): String {

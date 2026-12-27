@@ -6,7 +6,15 @@ import com.loonext.android.core.model.allows
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.model.Message
 import com.loonext.android.core.model.MessageDirection
+import com.loonext.android.core.model.MessageStatus
 import com.loonext.android.core.model.canDeleteRecords
+import com.loonext.android.core.snooze.DeferralKind
+import com.loonext.android.core.snooze.SnoozeReturnShape
+import com.loonext.android.core.snooze.laterPresets
+import com.loonext.android.core.snooze.snoozeReturnShape
+import com.loonext.android.core.time.TimestampFormat
+import java.time.Instant
+import java.time.ZoneId
 
 /**
  * #712: ONE action list per record type.
@@ -66,13 +74,22 @@ data class RecordAction(
     val note: Boolean = false,
     /** Non-empty means choosing it opens these choices. */
     val submenu: List<RecordSubAction> = emptyList(),
+    /** Rarely used actions behind this one line. With one of them allowed, that one stands here itself. */
+    val inside: List<RecordAction> = emptyList(),
     /** What the label's one gap says, such as the 12 of "Select all 12". */
     val count: Int? = null,
-)
+) {
+    /** Choosing it shows more to choose from, rather than doing something. */
+    val opens: Boolean get() = submenu.isNotEmpty() || inside.isNotEmpty()
+}
 
 /** The actions this viewer may take, in group order (stable within a group). */
 fun List<RecordAction>.visible(): List<RecordAction> {
-    val allowed = filter { it.allowed }
+    val allowed = filter { it.allowed }.flatMap { action ->
+        if (action.inside.isEmpty()) return@flatMap listOf(action)
+        val inside = action.inside.visible()
+        if (inside.size > 1) listOf(action.copy(inside = inside)) else inside
+    }
     return ActionGroup.entries.flatMap { group -> allowed.filter { it.group == group } }
 }
 
@@ -101,15 +118,14 @@ object ConversationActionId {
     const val ASSIGN = "assign"
     const val REOPEN = "reopen"
     const val CLOSE = "close"
+    const val STOP_WAITING = "stop-waiting"
+    const val NOT_URGENT = "not-urgent"
     const val PIN = "pin"
-    const val NEW_TASK = "new-task"
     const val UNSNOOZE = "unsnooze"
-    const val SNOOZE = "snooze"
-    const val FOLLOW_UP = "follow-up"
+    const val LATER = "later"
     const val UNMUTE = "unmute"
     const val MUTE = "mute"
     const val FOLLOW = "follow"
-    const val ATTACHMENTS = "attachments"
     const val SPAM = "spam"
     const val UNBLOCK = "unblock"
     const val BLOCK = "block"
@@ -117,6 +133,14 @@ object ConversationActionId {
     const val OPT_IN = "opt-in"
     const val CARRIER_STOP = "carrier-stop"
     const val OPT_OUT = "opt-out"
+    const val STOP_BLOCK_DELETE = "stop-block-delete"
+}
+
+/** The choices of `later` and `mute` that are not a time. */
+object ConversationChoiceId {
+    const val WHEN_THEY_REPLY = "reply"
+    const val PICK_A_DATE = "custom"
+    const val UNFOLLOW = "unfollow"
 }
 
 data class OptOutState(
@@ -126,22 +150,24 @@ data class OptOutState(
     val canOptIn: Boolean = true,
 )
 
-/** What this surface can offer at all: an inbox row has no gallery, the thread has no "open". */
+/** What this surface can offer at all: an inbox row has no catch-up, the thread has no "open". */
 data class ConversationSurface(
     val canOpen: Boolean,
-    val hasGallery: Boolean,
     val hasCatchUp: Boolean,
-    /** Phones only: a task can start from the conversation sheet. */
-    val hasNewTask: Boolean,
 )
 
 data class ConversationActionsInput(
     val unread: Boolean,
     val closed: Boolean,
+    val waiting: Boolean,
+    val urgent: Boolean,
     val pinned: Boolean,
-    val deferred: Boolean,
+    /** How it comes back, a `DeferralKind`, or null when it was not put off. */
+    val hasReminder: Boolean,
     val muted: Boolean,
     val followed: Boolean,
+    /** New texts reach this person anyway: theirs, nobody's, or one they follow. */
+    val hears: Boolean,
     val spam: Boolean,
     /** Null where the surface does not know: neither block nor unblock is offered. */
     val blocked: Boolean?,
@@ -151,24 +177,40 @@ data class ConversationActionsInput(
     val hasMembers: Boolean,
     val surface: ConversationSurface,
     val assignChoices: List<RecordSubAction> = emptyList(),
-    val snoozeChoices: List<RecordSubAction> = emptyList(),
-    val followUpChoices: List<RecordSubAction> = emptyList(),
-    val muteChoices: List<RecordSubAction> = emptyList(),
+    val laterChoices: List<RecordSubAction> = emptyList(),
     /** #722: the server's status, spam and trash actions for this member; null keeps the viewer checks alone. */
     val allowedActions: List<String>? = null,
 )
 
 /** The mute durations the server takes, in the order the web menu lists them. */
-val MUTE_CHOICES: List<RecordSubAction> = listOf(
+private val MUTE_CHOICES: List<RecordSubAction> = listOf(
     RecordSubAction("1h", labelKey = "thread.mute1h"),
     RecordSubAction("8h", labelKey = "thread.mute8h"),
     RecordSubAction("1w", labelKey = "thread.mute1w"),
     RecordSubAction("forever", labelKey = "thread.muteForever"),
 )
 
+/** The times behind "Remind me later", each an instant the server takes. */
+fun laterChoices(kind: String, zone: ZoneId, locale: String?): List<RecordSubAction> =
+    laterPresets(kind, zone = zone, locale = locale).map { time ->
+        val at = Instant.ofEpochMilli(time.at)
+        // "Tomorrow morning" names its day, "Next week" doesn't.
+        val hint = if (snoozeReturnShape(time.at, zone = zone) == SnoozeReturnShape.TOMORROW) {
+            TimestampFormat.clock(at, zone, locale)
+        } else {
+            TimestampFormat.label(at.toString(), TimestampFormat.Style.LONG, locale, zone = zone)
+        }
+        RecordSubAction(at.toString(), label = time.label, trailing = hint)
+    }
+
 fun conversationActions(input: ConversationActionsInput): List<RecordAction> {
     val viewer = input.viewer
     val surface = input.surface
+    val canWait = viewer.canWrite && !input.closed && !input.waiting &&
+        input.allowedActions.allows(ConversationAllowed.MARK_WAITING)
+    val canMarkSpam = viewer.canWrite && input.allowedActions.allows(
+        if (input.spam) ConversationAllowed.UNMARK_SPAM else ConversationAllowed.MARK_SPAM,
+    )
     return listOf(
         RecordAction(ConversationActionId.OPEN, "recordMenu.open", ActionGroup.PRIMARY, allowed = surface.canOpen),
 
@@ -198,64 +240,50 @@ fun conversationActions(input: ConversationActionsInput): List<RecordAction> {
             )
         },
         RecordAction(
-            ConversationActionId.PIN, "recordMenu.pin", ActionGroup.STATE,
+            ConversationActionId.STOP_WAITING, "recordMenu.stopWaiting", ActionGroup.STATE,
+            allowed = input.waiting && viewer.canWrite && input.allowedActions.allows(ConversationAllowed.MARK_OPEN),
+        ),
+        RecordAction(
+            ConversationActionId.NOT_URGENT, "recordMenu.notUrgent", ActionGroup.STATE,
+            allowed = viewer.canWrite && input.urgent,
+        ),
+        RecordAction(
+            ConversationActionId.PIN, "thread.pinnedInInbox", ActionGroup.STATE,
             allowed = viewer.canWrite, checked = input.pinned,
         ),
-        RecordAction(
-            ConversationActionId.NEW_TASK, "recordMenu.newTask", ActionGroup.STATE,
-            allowed = surface.hasNewTask,
-        ),
-        if (input.deferred) {
-            RecordAction(ConversationActionId.UNSNOOZE, "recordMenu.unsnooze", ActionGroup.STATE)
+        if (input.hasReminder) {
+            RecordAction(
+                ConversationActionId.UNSNOOZE, "thread.cancelReminder", ActionGroup.STATE,
+            )
         } else {
             RecordAction(
-                ConversationActionId.SNOOZE, "recordMenu.snooze", ActionGroup.STATE,
-                submenu = input.snoozeChoices,
+                ConversationActionId.LATER, "recordMenu.later", ActionGroup.STATE,
+                submenu = listOfNotNull(
+                    RecordSubAction(ConversationChoiceId.WHEN_THEY_REPLY, labelKey = "recordMenu.whenTheyReply").takeIf { canWait },
+                ) + input.laterChoices,
             )
         },
-        RecordAction(
-            ConversationActionId.FOLLOW_UP, "recordMenu.followUp", ActionGroup.STATE,
-            allowed = !input.deferred,
-            submenu = input.followUpChoices,
-        ),
 
-        if (input.muted) {
-            RecordAction(ConversationActionId.UNMUTE, "recordMenu.unmute", ActionGroup.ALERTS)
-        } else {
-            RecordAction(
-                ConversationActionId.MUTE, "recordMenu.mute", ActionGroup.ALERTS,
-                submenu = input.muteChoices,
+        // One line about alerts, by what this person hears now.
+        when {
+            input.muted -> RecordAction(ConversationActionId.UNMUTE, "recordMenu.unmute", ActionGroup.STATE)
+            input.hears -> RecordAction(
+                ConversationActionId.MUTE, "recordMenu.mute", ActionGroup.STATE,
+                submenu = MUTE_CHOICES + listOfNotNull(
+                    RecordSubAction(ConversationChoiceId.UNFOLLOW, labelKey = "recordMenu.unfollow").takeIf { input.followed },
+                ),
             )
+            else -> RecordAction(ConversationActionId.FOLLOW, "recordMenu.follow", ActionGroup.STATE)
         },
-        RecordAction(
-            ConversationActionId.FOLLOW, "recordMenu.follow", ActionGroup.ALERTS,
-            checked = input.followed,
-        ),
 
-        RecordAction(
-            ConversationActionId.ATTACHMENTS, "recordMenu.attachments", ActionGroup.ATTACHMENTS,
-            allowed = surface.hasGallery,
-        ),
-
+        // Taking one back is one press; the rest is behind one line.
         RecordAction(
             ConversationActionId.SPAM, "recordMenu.spam", ActionGroup.DANGER,
-            allowed = viewer.canWrite && input.allowedActions.allows(
-                if (input.spam) ConversationAllowed.UNMARK_SPAM else ConversationAllowed.MARK_SPAM,
-            ),
-            checked = input.spam,
+            allowed = input.spam && canMarkSpam, checked = true,
         ),
-        if (input.blocked == true) {
-            RecordAction(ConversationActionId.UNBLOCK, "recordMenu.unblock", ActionGroup.DANGER, allowed = viewer.canWrite)
-        } else {
-            RecordAction(
-                ConversationActionId.BLOCK, "recordMenu.block", ActionGroup.DANGER,
-                allowed = viewer.canWrite && input.blocked != null,
-            )
-        },
         RecordAction(
-            ConversationActionId.DELETE, "recordMenu.deleteConversation", ActionGroup.DANGER,
-            allowed = viewer.canDelete && input.allowedActions.allows(ConversationAllowed.TRASH),
-            destructive = true,
+            ConversationActionId.UNBLOCK, "recordMenu.unblock", ActionGroup.DANGER,
+            allowed = viewer.canWrite && input.blocked == true,
         ),
         RecordAction(
             ConversationActionId.OPT_IN, "recordMenu.optIn", ActionGroup.DANGER,
@@ -267,8 +295,26 @@ fun conversationActions(input: ConversationActionsInput): List<RecordAction> {
             note = true,
         ),
         RecordAction(
-            ConversationActionId.OPT_OUT, "recordMenu.optOut", ActionGroup.DANGER,
-            allowed = input.optOut?.optedOut == false,
+            ConversationActionId.STOP_BLOCK_DELETE, "recordMenu.stopBlockDelete", ActionGroup.DANGER,
+            inside = listOf(
+                RecordAction(
+                    ConversationActionId.SPAM, "recordMenu.markSpam", ActionGroup.DANGER,
+                    allowed = !input.spam && canMarkSpam,
+                ),
+                RecordAction(
+                    ConversationActionId.BLOCK, "recordMenu.block", ActionGroup.DANGER,
+                    allowed = viewer.canWrite && input.blocked == false,
+                ),
+                RecordAction(
+                    ConversationActionId.OPT_OUT, "recordMenu.optOut", ActionGroup.DANGER,
+                    allowed = input.optOut?.optedOut == false,
+                ),
+                RecordAction(
+                    ConversationActionId.DELETE, "recordMenu.deleteConversation", ActionGroup.DANGER,
+                    allowed = viewer.canDelete && input.allowedActions.allows(ConversationAllowed.TRASH),
+                    destructive = true,
+                ),
+            ),
         ),
     )
 }
@@ -279,38 +325,52 @@ fun conversationActions(input: ConversationActionsInput): List<RecordAction> {
 
 object MessageActionId {
     const val COPY_TEXT = "copy-text"
+    const val EDIT = "edit"
     const val RETRY = "retry"
     const val DONE = "done"
     const val MAKE_TASK = "make-task"
+    const val OPEN_TASK = "open-task"
     const val PIN = "pin"
     const val ADD_FILES = "add-files"
     const val DELETE = "delete"
 }
 
-fun messageActions(message: Message, viewer: RecordViewer): List<RecordAction> {
+/** Whoever wrote a note can change it and take it back. */
+fun isOwnNote(message: Message, meUserId: String): Boolean =
+    message.direction == MessageDirection.NOTE && message.sent_by_user_id == meUserId
+
+fun messageActions(message: Message, viewer: RecordViewer, meUserId: String): List<RecordAction> {
     val note = message.direction == MessageDirection.NOTE
+    val ownNote = viewer.canWrite && isOwnNote(message, meUserId)
+    // Nothing was delivered, so there is nothing to track or to finish.
+    val sent = message.direction != MessageDirection.OUTBOUND ||
+        (message.status != MessageStatus.FAILED && message.status != MessageStatus.QUEUED)
+    val done = message.done_at != null
+    val hasTask = message.promoted_task != null || message.promoted_tasks?.isNotEmpty() == true || message.task != null
     return listOf(
+        RecordAction(
+            MessageActionId.RETRY, "recordMenu.retry", ActionGroup.PRIMARY,
+            allowed = message.retryable,
+        ),
+        RecordAction(MessageActionId.OPEN_TASK, "thread.openTask", ActionGroup.PRIMARY, allowed = sent && hasTask),
+        RecordAction(
+            // One text can ask for two things, and each is a task of its own (D173).
+            MessageActionId.MAKE_TASK, if (hasTask) "thread.makeAnotherTask" else "recordMenu.makeTask", ActionGroup.PRIMARY,
+            allowed = sent,
+        ),
+        RecordAction(
+            MessageActionId.DONE, if (done) "thread.markNotDone" else "thread.markDone", ActionGroup.PRIMARY,
+            allowed = sent,
+        ),
         RecordAction(
             MessageActionId.COPY_TEXT, "recordMenu.copyText", ActionGroup.PRIMARY,
             allowed = message.body.isNotBlank(),
         ),
         RecordAction(
-            MessageActionId.RETRY, "recordMenu.retry", ActionGroup.PRIMARY,
-            allowed = message.retryable,
-        ),
-        RecordAction(
-            MessageActionId.DONE, "recordMenu.done", ActionGroup.STATE,
-            checked = message.done_at != null,
-        ),
-        RecordAction(
-            MessageActionId.MAKE_TASK, "recordMenu.makeTask", ActionGroup.STATE,
-            // A promoted message cannot be promoted twice, and a note is not a customer's ask.
-            allowed = !note,
-        ),
-        RecordAction(
-            MessageActionId.PIN, "recordMenu.pin", ActionGroup.STATE,
+            MessageActionId.PIN, "thread.pinnedOnTop", ActionGroup.STATE,
             checked = message.pinned_at != null,
         ),
+        RecordAction(MessageActionId.EDIT, "recordMenu.editNote", ActionGroup.ATTACHMENTS, allowed = ownNote),
         RecordAction(
             MessageActionId.ADD_FILES, "recordMenu.addFiles", ActionGroup.ATTACHMENTS,
             allowed = note && viewer.canWrite,
@@ -319,7 +379,7 @@ fun messageActions(message: Message, viewer: RecordViewer): List<RecordAction> {
             MessageActionId.DELETE,
             if (note) "recordMenu.deleteNote" else "recordMenu.deleteMessage",
             ActionGroup.DANGER,
-            allowed = viewer.canDelete, destructive = true,
+            allowed = viewer.canDelete || ownNote, destructive = true,
         ),
     )
 }
@@ -335,6 +395,8 @@ object CallActionId {
     const val ADD_CONTACT = "add-contact"
     const val TASK = "task"
     const val DETAILS = "details"
+    const val BLOCK = "block"
+    const val UNBLOCK = "unblock"
     const val DELETE_VOICEMAIL = "delete-voicemail"
     const val DELETE_CALL = "delete-call"
 }
@@ -349,6 +411,8 @@ data class CallActionsInput(
     val canMakeTask: Boolean = false,
     /** The call's own page; false where that page is already open. */
     val canOpenDetails: Boolean = false,
+    val canBlock: Boolean = false,
+    val blocked: Boolean = false,
     /** #722: the server's call_back for this member; null keeps the checks above alone. */
     val allowedActions: List<String>? = null,
 )
@@ -380,6 +444,12 @@ fun callActions(input: CallActionsInput): List<RecordAction> = listOf(
         allowed = input.canOpenDetails,
     ),
     RecordAction(
+        if (input.blocked) CallActionId.UNBLOCK else CallActionId.BLOCK,
+        if (input.blocked) "recordMenu.unblock" else "recordMenu.block",
+        ActionGroup.DANGER,
+        allowed = input.canBlock && !input.callerE164.isNullOrBlank(),
+    ),
+    RecordAction(
         CallActionId.DELETE_VOICEMAIL, "recordMenu.deleteVoicemail", ActionGroup.DANGER,
         allowed = input.canDelete && input.hasVoicemail, destructive = true,
     ),
@@ -400,6 +470,7 @@ object TaskActionId {
     const val DUE = "due"
     const val CONFIRMED = "confirmed"
     const val LINK = "link"
+    const val REMOVE_CUSTOMER = "remove-customer"
     const val FOLLOWING = "following"
     const val DELETE = "delete"
 }
@@ -442,6 +513,8 @@ data class TaskActionsInput(
     /** Whether this member hears of changes. Null where that can't be changed. */
     val following: Boolean? = null,
     val canLink: Boolean = false,
+    /** False where there is no customer, or the text or call it came from decides who it is. */
+    val canRemoveCustomer: Boolean = false,
 )
 
 fun taskActions(input: TaskActionsInput): List<RecordAction> = listOf(
@@ -467,6 +540,10 @@ fun taskActions(input: TaskActionsInput): List<RecordAction> = listOf(
     RecordAction(
         TaskActionId.LINK, "contactsTasks.linkTask", ActionGroup.STATE,
         allowed = input.canLink, submenu = TASK_LINKS,
+    ),
+    RecordAction(
+        TaskActionId.REMOVE_CUSTOMER, "contactsTasks.removeCustomer", ActionGroup.STATE,
+        allowed = input.canRemoveCustomer,
     ),
     RecordAction(
         TaskActionId.FOLLOWING, "contactsTasks.tellMeOfChanges", ActionGroup.ALERTS,

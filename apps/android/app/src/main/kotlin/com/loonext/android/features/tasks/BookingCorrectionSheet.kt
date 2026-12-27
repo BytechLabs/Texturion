@@ -28,6 +28,7 @@ import com.loonext.android.core.model.BookingCorrection
 import com.loonext.android.core.net.ApiClient
 import com.loonext.android.core.scheduled.ScheduledSend
 import com.loonext.android.features.thread.MessagingRepository
+import com.loonext.android.features.thread.ScheduledTextChange
 import com.loonext.android.ui.common.AppSheet
 import com.loonext.android.ui.common.InlineError
 import com.loonext.android.ui.common.SecondaryButton
@@ -101,7 +102,7 @@ internal fun BookingCorrectionSheet(
                     enabled = !saving && draft.isNotBlank(),
                     onClick = {
                         if (changed) {
-                            closeAfter { repository.rescheduleMessage(companyId, notice.id, body = draft) }
+                            closeAfter { repository.changeScheduledMessage(companyId, notice.id, ScheduledTextChange(body = draft)) }
                         } else {
                             onClose()
                         }

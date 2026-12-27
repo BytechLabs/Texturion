@@ -101,10 +101,8 @@ export function SendLaterMenuItems({
             onSelect={() => onSchedule((preset.at!).toISOString())}
           >
             <Clock className="size-4" strokeWidth={1.75} />
-            <span>{preset.label}</span>
-            <span className="ml-auto pl-4 text-xs tabular-nums text-muted-foreground">
-              {formatPresetHint(preset.at, zone, t)}
-            </span>
+            <span className="whitespace-nowrap">{preset.label}</span>
+            {yourTime(preset.at, zone, t)}
           </DropdownMenuItem>
         ) : null,
       )}
@@ -284,11 +282,14 @@ export function SendLaterDialog({
 export function QuietHoursConfirm({
   open,
   localHour,
+  now = false,
   onOpenChange,
   onConfirm,
 }: {
   open: boolean;
   localHour: number | null;
+  /** It would go now, so there is no other time to pick. */
+  now?: boolean;
   onOpenChange: (open: boolean) => void;
   onConfirm: () => void;
 }) {
@@ -309,8 +310,8 @@ export function QuietHoursConfirm({
           {t("thread.quietHoursTail")}
         </>
       }
-      cancelLabel={t("thread.pickAnotherTime")}
-      confirmLabel={t("thread.scheduleItAnyway")}
+      cancelLabel={t(now ? "common.cancel" : "thread.pickAnotherTime")}
+      confirmLabel={t(now ? "thread.sendNow" : "thread.scheduleItAnyway")}
       onConfirm={() => {
         onOpenChange(false);
         onConfirm();
@@ -319,9 +320,16 @@ export function QuietHoursConfirm({
   );
 }
 
-/** "Tue 8:00 AM" in the DESTINATION's zone — enough to know what you picked. */
-function formatPresetHint(at: Date, timeZone: string, t: Translate): string {
-  return formatTimestamp(at.toISOString(), { style: "long", t, timeZone });
+/** "3:00 PM for you", beside a time on the customer's clock. Nothing when both read the same. */
+function yourTime(at: Date, timeZone: string, t: Translate) {
+  const here = deviceZone();
+  if (sameClock(clockAt(at, here, "en-US"), clockAt(at, timeZone, "en-US"))) return null;
+  const time = formatTimestamp(at.toISOString(), { style: "timeOnly", t });
+  return (
+    <span className="ml-auto whitespace-nowrap pl-4 text-xs tabular-nums text-muted-foreground">
+      {t("thread.sendLaterYours", { time })}
+    </span>
+  );
 }
 
 /** The browser's own zone, when we have no contact to resolve one from. */

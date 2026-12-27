@@ -191,23 +191,35 @@ final class SnoozeLogicTests: XCTestCase {
 
     func testTheLabelNamesTheMomentItComesBack() {
         let en = MessageLocale.en
-        XCTAssertEqual(label(15, day: 5, .back, en), "Back at 3:00 PM")
-        XCTAssertEqual(label(8, day: 6, .chase, en), "Chase tomorrow, 8:00 AM")
-        XCTAssertEqual(label(8, day: 8, .snoozedToast, en), "Snoozed, back Saturday, 8:00 AM")
-        XCTAssertEqual(label(8, day: 12, .remindToast, en), "I'll remind you, back Aug 12")
+        XCTAssertEqual(label(15, day: 5, .back, en), "Reminder at 3:00 PM")
+        XCTAssertEqual(label(8, day: 6, .back, en), "Reminder tomorrow, 8:00 AM")
+        XCTAssertEqual(label(8, day: 8, .back, en), "Reminder Saturday, 8:00 AM")
+        XCTAssertEqual(label(8, day: 12, .toast, en), "I'll remind you Aug 12")
     }
 
-    func testAFollowUpIsChasedAnythingElseComesBack() {
-        XCTAssertEqual(SnoozeLead.of(DeferralKind.followUp.rawValue), .chase)
-        XCTAssertEqual(SnoozeLead.of(nil), .back)
+    func testLaterIsDaysAwayWhenTheyOweUsAnAnswerAndHoursWhenWeOweThemOne() {
+        XCTAssertEqual(laterKind(MessageDirection.outbound), .followUp)
+        XCTAssertEqual(laterKind(MessageDirection.inbound), .snooze)
+        XCTAssertEqual(laterKind(nil), .snooze)
+    }
+
+    func testLaterOffersTheSoonestFirstAndNoMomentTwice() {
+        func labels(_ kind: DeferralKind, _ day: Int) -> [String] {
+            laterPresets(kind, now: at(9, day: day), calendar: calendar).map(\.label)
+        }
+        XCTAssertEqual(labels(.followUp, 5), ["In 3 days", "Next week", "In 2 weeks"])
+        XCTAssertEqual(labels(.followUp, 7), ["In 3 days", "In 2 weeks"])
+        XCTAssertEqual(labels(.followUp, 8), ["Next week", "In 3 days", "In 2 weeks"])
+        XCTAssertEqual(labels(.snooze, 5), ["This afternoon", "This evening", "Tomorrow morning", "Next week"])
+        XCTAssertEqual(labels(.snooze, 9), ["This afternoon", "This evening", "Tomorrow morning"])
     }
 
     func testAFrenchReaderGetsEveryPartOfTheLabelInFrench() {
         let fr = MessageLocale.frCA
-        XCTAssertEqual(label(15, day: 5, .back, fr), "De retour à 15 h 00")
-        XCTAssertEqual(label(8, day: 6, .chase, fr), "Relancer demain, 8 h 00")
-        XCTAssertEqual(label(8, day: 8, .snoozedToast, fr), "Reportée, de retour samedi, 8 h 00")
-        XCTAssertEqual(label(8, day: 12, .remindToast, fr), "Je vous le rappellerai, de retour le 12 août")
+        XCTAssertEqual(label(15, day: 5, .back, fr), "Rappel à 15 h 00")
+        XCTAssertEqual(label(8, day: 6, .back, fr), "Rappel demain, 8 h 00")
+        XCTAssertEqual(label(8, day: 8, .back, fr), "Rappel samedi, 8 h 00")
+        XCTAssertEqual(label(8, day: 12, .toast, fr), "Je vous le rappellerai le 12 août")
     }
 
     // MARK: - The wire

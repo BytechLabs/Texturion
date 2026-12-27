@@ -219,6 +219,31 @@ struct SavedBookings: Decodable, Sendable {
     let text: VisitText?
     /// Every time the task repeats is now booked like this.
     let repeated: Bool?
+
+    /// `message`, and what else came of it: every repeat booked like this, or a text to the customer.
+    func news(_ message: String, locale: String?) -> String {
+        let everyTime = repeated == true ? AppStrings.translate(locale, "contactsTasks.planEveryTime") : nil
+        return [message, everyTime, text?.news(locale: locale)].compactMap { $0 }.joined(separator: " ")
+    }
+}
+
+extension PlannerWeek {
+    /// "Sam is booked for Thu Jan 2."
+    func bookedMessage(_ choice: BookingChoice, locale: String?) -> String {
+        var when = AppStrings.translate(locale, "contactsTasks.planDayCount", ["count": String(choice.dates.count)])
+        if choice.dates.count == 1 {
+            let day = PlannerClock.day(choice.dates[0])
+            when = TimestampFormat.weekdayDate(day, includeYear: false, locale: locale, timeZone: .gmt)
+        }
+        if choice.assigneeIds.isEmpty {
+            return AppStrings.translate(locale, "contactsTasks.planBookedNobody", ["when": when])
+        }
+        let names = choice.assigneeIds.map { id in
+            person(id)?.shownName(locale: locale) ?? AppStrings.translate(locale, "contactsTasks.teammate")
+        }
+        let who = namesInWords(names, locale: locale)
+        return AppStrings.translate(locale, "contactsTasks.planBooked", ["who": who, "when": when])
+    }
 }
 
 struct TimeOffRequest: Encodable, Sendable {

@@ -89,6 +89,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.rowStateRead" to "Read",
         "inbox.rowPreviewNote" to "Note, {body}",
         "inbox.rowPreviewYou" to "You: {body}",
+        "inbox.rowScheduledFor" to "Scheduled: {when}",
         "inbox.rowNotDelivered" to "Not delivered",
         // Not a sentence, but it is on screen and a language that counts
         // differently would want it: "+3" beside three visible tags.
@@ -138,7 +139,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.filterUnansweredOnly" to "Unanswered only",
         "inbox.filterUnreadOnly" to "Unread only",
         "inbox.filterSpamOnly" to "Spam only",
-        "inbox.filterSnoozedOnly" to "Snoozed only",
+        "inbox.filterSnoozedOnly" to "Reminders only",
         "inbox.filtersApply" to "Show conversations",
 
         // --- Search -----------------------------------------------------------
@@ -224,7 +225,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.viewNameAssigned" to "Assigned",
         "inbox.viewNameUnread" to "Unread",
         "inbox.viewNameSpam" to "Spam",
-        "inbox.viewNameSnoozed" to "Snoozed",
+        "inbox.viewNameSnoozed" to "Reminders",
         "inbox.viewNameUnanswered" to "Unanswered",
 
         // --- Scheduled (#233) ---------------------------------------------------
@@ -312,14 +313,14 @@ object InboxStrings : AppStrings.Section {
             "Move a panel, change its width, or take it off. Changes save as you go.",
         "inbox.forYouAddPanel" to "Add a panel",
         "inbox.forYouAddPanelNone" to "Every panel is on your page.",
+        "inbox.forYouSizeThird" to "a third",
+        "inbox.forYouSizeTwoThirds" to "two thirds",
+        "inbox.forYouSizeFull" to "full width",
         "inbox.forYouResetLayout" to "Reset to default",
         "inbox.forYouMoveEarlier" to "Move {panel} earlier",
         "inbox.forYouMoveLater" to "Move {panel} later",
         "inbox.forYouResizePanel" to "Change the width of {panel}, now {size}",
         "inbox.forYouRemovePanel" to "Take {panel} off your page",
-        "inbox.forYouSizeThird" to "a third",
-        "inbox.forYouSizeTwoThirds" to "two thirds",
-        "inbox.forYouSizeFull" to "full width",
         "inbox.forYouPanelMoved" to "{panel} moved to position {position} of {count}",
         "inbox.forYouPanelResized" to "{panel} is now {size}",
         "inbox.forYouPanelRemoved" to "{panel} taken off your page",
@@ -510,6 +511,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.rowStateRead" to "Lue",
         "inbox.rowPreviewNote" to "Note, {body}",
         "inbox.rowPreviewYou" to "Vous : {body}",
+        "inbox.rowScheduledFor" to "Programmé : {when}",
         "inbox.rowNotDelivered" to "Non livré",
         "inbox.tagOverflow" to "+{count}",
         "inbox.spamLabel" to "Pourriel",
@@ -557,7 +559,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.filterUnansweredOnly" to "Sans réponse seulement",
         "inbox.filterUnreadOnly" to "Non lues seulement",
         "inbox.filterSpamOnly" to "Pourriels seulement",
-        "inbox.filterSnoozedOnly" to "En veille seulement",
+        "inbox.filterSnoozedOnly" to "Rappels seulement",
         "inbox.filtersApply" to "Afficher les conversations",
 
         // --- Search --------------------------------------------------------------
@@ -644,7 +646,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.viewNameAssigned" to "Assignées",
         "inbox.viewNameUnread" to "Non lues",
         "inbox.viewNameSpam" to "Pourriels",
-        "inbox.viewNameSnoozed" to "En veille",
+        "inbox.viewNameSnoozed" to "Rappels",
         "inbox.viewNameUnanswered" to "Sans réponse",
 
         // --- Scheduled -------------------------------------------------------------------
@@ -729,14 +731,14 @@ object InboxStrings : AppStrings.Section {
             "Déplacez un panneau, changez sa largeur ou retirez-le. Tout est enregistré au fur et à mesure.",
         "inbox.forYouAddPanel" to "Ajouter un panneau",
         "inbox.forYouAddPanelNone" to "Tous les panneaux sont sur votre page.",
+        "inbox.forYouSizeThird" to "un tiers",
+        "inbox.forYouSizeTwoThirds" to "deux tiers",
+        "inbox.forYouSizeFull" to "pleine largeur",
         "inbox.forYouResetLayout" to "Rétablir la disposition par défaut",
         "inbox.forYouMoveEarlier" to "Avancer {panel}",
         "inbox.forYouMoveLater" to "Reculer {panel}",
         "inbox.forYouResizePanel" to "Changer la largeur de {panel}, actuellement {size}",
         "inbox.forYouRemovePanel" to "Retirer {panel} de votre page",
-        "inbox.forYouSizeThird" to "un tiers",
-        "inbox.forYouSizeTwoThirds" to "deux tiers",
-        "inbox.forYouSizeFull" to "pleine largeur",
         "inbox.forYouPanelMoved" to "{panel} déplacé en position {position} sur {count}",
         "inbox.forYouPanelResized" to "{panel} fait maintenant {size}",
         "inbox.forYouPanelRemoved" to "{panel} retiré de votre page",

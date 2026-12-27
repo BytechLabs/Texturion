@@ -404,8 +404,7 @@ enum DomainStrings {
                 "Calendar sync is disconnected or has not checked in recently, so this "
                 + "reminder is waiting. It will send after sync is verified again.",
             "domain.scheduledHoldCustomerReplied":
-                "They replied after you scheduled this, so we held it rather than "
-                + "talk over them. Send it anyway, or cancel it.",
+                "They wrote back first, so this text hasn't gone out.",
             "domain.scheduledHoldOptedOut":
                 "They replied STOP after you scheduled this, so it was not sent. Only "
                 + "they can undo that.",
@@ -432,7 +431,7 @@ enum DomainStrings {
             "domain.clockTheirTimeContact": "their time, set on their contact",
             "domain.clockTheirTimeAreaCode": "their time, from their area code",
             "domain.clockWorkspaceTime": "your workspace's time, because we don't know theirs",
-            "domain.scheduledPresetTomorrow": "Tomorrow, 8:00am",
+            "domain.scheduledPresetTomorrow": "Tomorrow, 8:00 AM",
             // #228 — the relationship line and its months.
             "domain.monthJanuary": "January",
             "domain.monthFebruary": "February",
@@ -449,7 +448,7 @@ enum DomainStrings {
             "domain.contactSince": "Customer since {since}, {conversations}",
             "domain.contactConversationOne": "1 conversation",
             "domain.contactConversationMany": "{count} conversations",
-            "domain.scheduledPresetMonday": "Monday, 8:00am",
+            "domain.scheduledPresetMonday": "Monday, 8:00 AM",
             "domain.scheduledPresetCustom": "Pick a time",
             // ── Recommending us to another business (#288) — ReferralShare.swift ────
             "domain.referralNote":
@@ -504,8 +503,7 @@ enum DomainStrings {
             // ── Before and after, on a job's photos — WorkPhase.swift ───────────────
             // #228 — the on-my-way control.
             "domain.onMyWayAction": "On my way",
-            "domain.onMyWayPrompt": "How long?",
-            "domain.onMyWayGatedNote": "Sends straight away, and follows the same rules as any text.",
+            "domain.onMyWayPrompt": "Text them you'll arrive in",
             "domain.workPhaseBefore": "Before",
             "domain.workPhaseAfter": "After",
             "domain.workPhaseUnset": "Not a before or after",
@@ -521,7 +519,7 @@ enum DomainStrings {
             "domain.snoozePresetNextWeek": "Next week",
             "domain.followUpPresetThreeDays": "In 3 days",
             "domain.followUpPresetTwoWeeks": "In 2 weeks",
-            "domain.snoozeFallback": "Snoozed",
+            "domain.snoozeFallback": "Reminder set",
             // ── How long before an appointment to remind — AppointmentReminders.swift ───
             "domain.reminderOffsetDayBefore": "The day before",
             "domain.reminderOffsetDays": "{count} days before",
@@ -914,9 +912,7 @@ enum DomainStrings {
                 + "vérifiée récemment, alors ce rappel est en attente. Il partira après "
                 + "une nouvelle vérification.",
             "domain.scheduledHoldCustomerReplied":
-                "Le client a répondu après votre programmation, alors nous avons "
-                + "retenu le message plutôt que de lui couper la parole. Envoyez-le "
-                + "quand même, ou annulez-le.",
+                "Le client a écrit entre-temps, alors ce texto n'est pas parti.",
             "domain.scheduledHoldOptedOut":
                 "Le client a répondu STOP après votre programmation, alors le message "
                 + "n'a pas été envoyé. Lui seul peut annuler cela.",
@@ -1029,8 +1025,7 @@ enum DomainStrings {
             "domain.markupUndo": "Annuler",
             // ── Before and after, on a job's photos — WorkPhase.swift ───────────────
             "domain.onMyWayAction": "En route",
-            "domain.onMyWayPrompt": "Dans combien de temps ?",
-            "domain.onMyWayGatedNote": "S'envoie immédiatement, et suit les mêmes règles que n'importe quel texto.",
+            "domain.onMyWayPrompt": "Leur texter que vous arrivez dans",
             "domain.workPhaseBefore": "Avant",
             "domain.workPhaseAfter": "Après",
             "domain.workPhaseUnset": "Ni un avant ni un après",
@@ -1046,7 +1041,7 @@ enum DomainStrings {
             "domain.snoozePresetNextWeek": "Semaine prochaine",
             "domain.followUpPresetThreeDays": "Dans 3 jours",
             "domain.followUpPresetTwoWeeks": "Dans 2 semaines",
-            "domain.snoozeFallback": "Reportée",
+            "domain.snoozeFallback": "Rappel prévu",
             // ── How long before an appointment to remind — AppointmentReminders.swift ───
             "domain.reminderOffsetDayBefore": "La veille",
             "domain.reminderOffsetDays": "{count} jours avant",

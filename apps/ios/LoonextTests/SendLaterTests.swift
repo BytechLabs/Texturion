@@ -198,6 +198,30 @@ final class SendLaterTests: XCTestCase {
         XCTAssertEqual(sendAtOf(row), "Scheduled")
     }
 
+    private func waiting(_ id: String, at: String = "2099-01-05T16:00:00Z", status: String = "pending") -> ScheduledMessage {
+        ScheduledMessage(
+            id: id,
+            conversation_id: "c1",
+            body: "Text",
+            send_at: at,
+            clock_timezone: "America/Toronto",
+            status: status
+        )
+    }
+
+    func testALongQueueFoldsToTheNextOneAndAnyThatIsStuck() {
+        let rows = [waiting("a"), waiting("b"), waiting("c", status: "held"), waiting("d")]
+        XCTAssertEqual(ScheduledStrip.folded(rows).map(\.id), ["a", "c"])
+        XCTAssertEqual(ScheduledStrip.folded(Array(rows.prefix(2))).map(\.id), ["a", "b"])
+    }
+
+    func testAWaitingTextSaysWhenItGoesOutOrWhyItHasNot() {
+        XCTAssertTrue(scheduledWords(waiting("a"), locale: "en").hasPrefix("Goes out "))
+        XCTAssertEqual(scheduledWords(waiting("a", at: "2020-01-05T16:00:00Z"), locale: "en"), "Going out now")
+        XCTAssertEqual(scheduledWords(waiting("a", at: "not a time"), locale: "en"), "Waiting")
+        XCTAssertEqual(scheduledWords(waiting("a", status: "held"), locale: "fr-CA"), "En attente")
+    }
+
     func testAFractionalSecondsInstantStillParses() {
         // PostgREST renders timestamptz with a fractional part only sometimes,
         // and a single ISO8601DateFormatter silently returns nil for the other
@@ -211,5 +235,31 @@ final class SendLaterTests: XCTestCase {
             status: "pending"
         )
         XCTAssertNotEqual(sendAtOf(row), "Scheduled")
+    }
+
+    // MARK: - The first text to a new customer (D232)
+
+    func testAContactsOwnZoneOutranksTheirAreaCode() {
+        let known = Nanp.sendLaterClock("+16045550142", contactTimezone: "America/Toronto")
+        XCTAssertEqual(known?.timezone, "America/Toronto")
+        XCTAssertEqual(known?.source, "contact")
+
+        let guessed = Nanp.sendLaterClock("+16045550142", contactTimezone: nil)
+        XCTAssertEqual(guessed?.timezone, "America/Vancouver")
+        XCTAssertEqual(guessed?.source, "area_code")
+    }
+
+    func testAWaitingTextSaysWhatGoesWithIt() {
+        var row = ScheduledMessage(
+            id: "s4",
+            conversation_id: "c1",
+            body: "",
+            send_at: "2026-01-15T16:00:00Z",
+            clock_timezone: "America/Vancouver",
+            status: "pending"
+        )
+        XCTAssertNil(scheduledMediaLabel(row))
+        row.media = [ScheduledMedia(content_type: "image/jpeg"), ScheduledMedia(content_type: "image/png")]
+        XCTAssertEqual(scheduledMediaLabel(row), "2 photos")
     }
 }

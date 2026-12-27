@@ -12,8 +12,12 @@ struct TaskTextField: View {
     let allowsEmpty: Bool
     /// A form reads each letter, so its button never misses the field being typed in.
     let savesWhileTyping: Bool
+    /// It was just asked for, so the keyboard comes up with it.
+    let startsFocused: Bool
     /// `#` offers tasks and customers to refer to.
     let references: (@MainActor (String) async -> [ReferencePick])?
+    /// Whether the cursor is in it, for a row that shows more while it is.
+    let isWriting: Binding<Bool>?
     let onSave: @MainActor (String) -> Void
 
     @State private var text: String
@@ -29,7 +33,9 @@ struct TaskTextField: View {
         isMultiline: Bool = false,
         allowsEmpty: Bool = true,
         savesWhileTyping: Bool = false,
+        startsFocused: Bool = false,
         references: (@MainActor (String) async -> [ReferencePick])? = nil,
+        isWriting: Binding<Bool>? = nil,
         onSave: @escaping @MainActor (String) -> Void
     ) {
         self.value = value
@@ -39,7 +45,9 @@ struct TaskTextField: View {
         self.isMultiline = isMultiline
         self.allowsEmpty = allowsEmpty
         self.savesWhileTyping = savesWhileTyping
+        self.startsFocused = startsFocused
         self.references = references
+        self.isWriting = isWriting
         self.onSave = onSave
         _text = State(initialValue: value)
         _saved = State(initialValue: value)
@@ -50,6 +58,7 @@ struct TaskTextField: View {
             .lineLimit(1 ... 12)
             .submitLabel(isMultiline ? .return : .done)
             .focused($focused)
+            .onAppear { if startsFocused { focused = true } }
             .accessibilityLabel(text.isEmpty ? offer : name)
             .padding(.vertical, 12)
             .frame(minHeight: 44)
@@ -66,6 +75,7 @@ struct TaskTextField: View {
                 saved = next
             }
             .onChange(of: focused) { _, isFocused in
+                isWriting?.wrappedValue = isFocused
                 // Coming back to a field that failed to save tries it again.
                 if isFocused { saved = value } else { save() }
             }

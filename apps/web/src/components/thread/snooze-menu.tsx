@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { DEFAULT_LOCALE, followUpPresets, isSnoozeTargetValid, SNOOZE_NOTE_MAX, snoozePresets, snoozeReturnShape } from '@loonext/shared';
+import { DEFAULT_LOCALE, isSnoozeTargetValid, laterPresets, SNOOZE_NOTE_MAX, snoozeReturnShape } from '@loonext/shared';
 import type { DeferralKind } from '@loonext/shared';
 
 import { Button } from "@/components/ui/button";
@@ -18,15 +18,12 @@ import {
 import { Input } from "@/components/ui/input";
 import { makeTranslate, useT } from '@/i18n/provider';
 import type { Translate } from '@/i18n/provider';
-import { browserTimezone, formatTimestamp, getFormatter } from "@/lib/format/time";
+import { browserTimezone, formatScheduledTime, formatTimestamp, getFormatter } from "@/lib/format/time";
 
 /** English, for a caller with no provider around it. */
 const EN = makeTranslate(DEFAULT_LOCALE);
 
-/**
- * The custom-date dialog. Rendered by the PARENT, outside the dropdown — see
- * SnoozeMenuItems for why that is not a style choice.
- */
+/** "Pick a date…". Rendered outside the menu it opens from, which closes as it opens. */
 export function SnoozeDialog({
   open,
   kind,
@@ -34,120 +31,97 @@ export function SnoozeDialog({
   onConfirm,
 }: {
   open: boolean;
-  /** Which ladder the reader came from — it changes what this promises. */
+  /** Which ladder it was opened from: it starts on that one's first time. */
   kind: DeferralKind;
   onOpenChange: (open: boolean) => void;
   onConfirm: (untilIso: string, note?: string) => void;
 }) {
   const t = useT();
-  // Smart Defaults: the field starts on the next preset, so "pick a date" is an
-  // adjustment rather than a blank form. Read at open time, not at mount, so a
-  // dialog opened tomorrow does not still offer yesterday.
-  const initial = () =>
-    (kind === "follow_up" ? followUpPresets() : snoozePresets())[0]?.at ??
-    Date.now() + 3_600_000;
-  const [value, setValue] = useState(() => toLocalInput(initial()));
-  // The reason, optional, and only here. A preset is one tap and stays one tap;
-  // somebody who has opened a date picker is already deliberating, and "waiting
-  // on the supplier" three days later is the difference between a list you can
-  // read and a list of names.
-  const [note, setNote] = useState("");
-
-  const parsed = value === "" ? Number.NaN : new Date(value).getTime();
-  const valid = !Number.isNaN(parsed) && isSnoozeTargetValid(parsed);
-
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (next) {
-          setValue(toLocalInput(initial()));
-          setNote("");
-        }
-        onOpenChange(next);
-      }}
-    >
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle>
-            {kind === "follow_up"
-              ? t("thread.remindMeToChaseTitle")
-              : t("thread.snoozeUntilTitle")}
-          </DialogTitle>
-          <DialogDescription>
-            {kind === "follow_up"
-              ? // The cancellation is the reassuring half, and the half nobody
-                // believes until it is written down.
-                t("thread.followUpDescription")
-              : t("thread.snoozeDescription")}
-          </DialogDescription>
+          <DialogTitle>{t("recordMenu.later")}</DialogTitle>
+          <DialogDescription>{t("thread.laterDescription")}</DialogDescription>
         </DialogHeader>
-        <div className="space-y-2">
-          <Input
-            type="datetime-local"
-            value={value}
-            aria-label={t("thread.returnDateAria")}
-            onChange={(event) => setValue(event.target.value)}
-          />
-          <Input
-            value={note}
-            // The column's CHECK, stated once in shared. Stopping here turns a
-            // Postgres error into a field that simply stops taking characters.
-            maxLength={SNOOZE_NOTE_MAX}
-            placeholder={t("thread.whyPlaceholder")}
-            aria-label={t("thread.whySnoozingAria")}
-            onChange={(event) => setNote(event.target.value)}
-          />
-        </div>
-        <DialogFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            {t("common.cancel")}
-          </Button>
-          <Button
-            disabled={!valid}
-            onClick={() => {
-              if (!valid) return;
-              onOpenChange(false);
-              onConfirm(
-                new Date(parsed).toISOString(),
-                note.trim() === "" ? undefined : note.trim(),
-              );
-            }}
-          >
-            {kind === "follow_up" ? t("thread.remindMe") : t("thread.snooze")}
-          </Button>
-        </DialogFooter>
+        <WhenAndWhy
+          kind={kind}
+          onCancel={() => onOpenChange(false)}
+          onConfirm={(untilIso, note) => {
+            onOpenChange(false);
+            onConfirm(untilIso, note);
+          }}
+        />
       </DialogContent>
     </Dialog>
   );
 }
 
-/** "3:00 PM" / "Mon 8:00 AM" — enough to know what you are choosing. */
-export function formatPresetHint(at: number, t: Translate): string {
-  return formatTimestamp(new Date(at).toISOString(), { style: "long", t });
+/** Mounted only while the dialog is open, so it starts from now and from the ladder it was opened from. */
+function WhenAndWhy({ kind, onCancel, onConfirm }: {
+  kind: DeferralKind;
+  onCancel: () => void;
+  onConfirm: (untilIso: string, note?: string) => void;
+}) {
+  const t = useT();
+  const [value, setValue] = useState(() => toLocalInput(laterPresets(kind)[0]?.at ?? Date.now() + 3_600_000));
+  const [note, setNote] = useState("");
+  const parsed = value === "" ? Number.NaN : new Date(value).getTime();
+  const valid = !Number.isNaN(parsed) && isSnoozeTargetValid(parsed);
+
+  return (
+    <>
+      <div className="space-y-2">
+        <Input
+          type="datetime-local"
+          value={value}
+          aria-label={t("thread.returnDateAria")}
+          onChange={(event) => setValue(event.target.value)}
+        />
+        <Input
+          value={note}
+          // The column's CHECK, stated once in shared.
+          maxLength={SNOOZE_NOTE_MAX}
+          placeholder={t("thread.whyPlaceholder")}
+          aria-label={t("thread.whyPlaceholder")}
+          onChange={(event) => setNote(event.target.value)}
+        />
+      </div>
+      <DialogFooter>
+        <Button variant="ghost" onClick={onCancel}>
+          {t("common.cancel")}
+        </Button>
+        <Button
+          disabled={!valid}
+          onClick={() => {
+            if (valid) onConfirm(new Date(parsed).toISOString(), note.trim() === "" ? undefined : note.trim());
+          }}
+        >
+          {t("thread.remindMe")}
+        </Button>
+      </DialogFooter>
+    </>
+  );
 }
 
-/**
- * The four sentences a return time can lead with.
- *
- * A LEAD is a whole sentence in the catalogue, not a word spliced onto the
- * front of one. The version this replaces was
- * `snoozeReturnLabel(until).replace("Back", "Chase")` — a rule about English
- * grammar written as a regex, which does nothing at all once the label is
- * French and fails silently when it does: the chip goes on saying "back" where
- * it means "chase", and nothing in the type system notices.
- */
+/** "8:00 AM" beside "Tomorrow morning", "Mon 8:00 AM" beside "Next week": the day only where the choice doesn't name it. */
+export function formatPresetHint(at: number, t: Translate): string {
+  const iso = new Date(at).toISOString();
+  return snoozeReturnShape(at) === "tomorrow"
+    ? formatScheduledTime(iso, t.locale)
+    : formatTimestamp(iso, { style: "long", t });
+}
+
+/** The sentences a time can stand in: on a conversation, and in the message that says it was set. */
 const DEFERRAL_LEAD_KEYS = {
   back: "thread.snoozeLeadBack",
-  chase: "thread.snoozeLeadChase",
-  snoozedToast: "thread.snoozeLeadSnoozedToast",
-  remindToast: "thread.snoozeLeadRemindToast",
+  toast: "thread.snoozeLeadToast",
 } as const;
 
 export type DeferralLead = keyof typeof DEFERRAL_LEAD_KEYS;
 
 /**
- * "Back at 3:00 PM" / "Chase Thursday, 8:00 AM" / "Back 12 Aug".
+ * "Reminder at 3:00 PM" / "Reminder Thursday, 8:00 AM" / "Reminder 12 Aug".
  *
  * The shared module decides the SHAPE; the day and month names are the
  * browser's `Intl`, so a phone in French says août rather than whatever a
@@ -196,18 +170,8 @@ export function deferralReturnLabel(
 }
 
 /** Shared toast copy, so the thread and the inbox say the same thing. */
-export function toastSnoozed(
-  until: string,
-  kind: DeferralKind = "snooze",
-  t: Translate = EN,
-): void {
-  toast.success(
-    deferralReturnLabel(
-      until,
-      kind === "follow_up" ? "remindToast" : "snoozedToast",
-      t,
-    ),
-  );
+export function toastSnoozed(until: string, t: Translate): void {
+  toast.success(deferralReturnLabel(until, "toast", t));
 }
 
 /** ISO instant / epoch ms → the local wall-clock string datetime-local wants. */

@@ -3,6 +3,26 @@
 let whatsNewGeneratedEntries: [WhatsNewEntry] = [
     WhatsNewEntry(
         date: "2026-12-26",
+        title: "whatsNew.whatTheyNeedFirstTitle",
+        body: "whatsNew.whatTheyNeedFirstBody"
+    ),
+    WhatsNewEntry(
+        date: "2026-12-26",
+        title: "whatsNew.taskChecklistsTitle",
+        body: "whatsNew.taskChecklistsBody"
+    ),
+    WhatsNewEntry(
+        date: "2026-12-26",
+        title: "whatsNew.anyTextLaterTitle",
+        body: "whatsNew.anyTextLaterBody"
+    ),
+    WhatsNewEntry(
+        date: "2026-12-26",
+        title: "whatsNew.quoteFromTheirPageTitle",
+        body: "whatsNew.quoteFromTheirPageBody"
+    ),
+    WhatsNewEntry(
+        date: "2026-12-26",
         title: "whatsNew.planTheWeekTitle",
         body: "whatsNew.planTheWeekBody"
     ),
@@ -40,25 +60,5 @@ let whatsNewGeneratedEntries: [WhatsNewEntry] = [
         date: "2026-12-24",
         title: "whatsNew.teamJoinAndLeaveTitle",
         body: "whatsNew.teamJoinAndLeaveBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-12-24",
-        title: "whatsNew.exportRecordsTitle",
-        body: "whatsNew.exportRecordsBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-12-24",
-        title: "whatsNew.prepaidYearOnPhonesTitle",
-        body: "whatsNew.prepaidYearOnPhonesBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-12-24",
-        title: "whatsNew.emailCodesTitle",
-        body: "whatsNew.emailCodesBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-12-24",
-        title: "whatsNew.auditLogEverywhereTitle",
-        body: "whatsNew.auditLogEverywhereBody"
     ),
 ]

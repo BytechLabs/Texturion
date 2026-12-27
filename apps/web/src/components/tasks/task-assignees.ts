@@ -17,6 +17,20 @@ export function taskAssigneeIds(task: CrewFields): string[] {
   return task.assigned_user_id ? [task.assigned_user_id] : [];
 }
 
+/**
+ * Whoever made a task or is on it hears about its changes, and nobody else does. A sign is only
+ * for somebody who chose otherwise.
+ */
+export function alertSign(
+  task: CrewFields & { created_by_user_id: string; subscribed: boolean },
+  userId: string | undefined,
+): "following" | "muted" | null {
+  if (userId === undefined) return null;
+  const isTheirs = task.created_by_user_id === userId || isAssignedTo(task, userId);
+  if (task.subscribed === isTheirs) return null;
+  return task.subscribed ? "following" : "muted";
+}
+
 /** "Mine" means being one of them. */
 export function isAssignedTo(task: CrewFields, userId: string): boolean {
   return taskAssigneeIds(task).includes(userId);

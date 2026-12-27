@@ -288,7 +288,7 @@ final class DeviceChecklists: XCTestCase {
     }
 
     func testQuoteAcceptanceRefreshesStripAndAlertsOnce() async throws {
-        let title = "Ada Fixture accepted the quote"
+        let title = "Ada Fixture said yes to the quote"
         try await control("quote")
         try signIn(notifications: true)
         try openThread("Ada Fixture")

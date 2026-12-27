@@ -7,17 +7,15 @@ import { buildCallActions } from "@/components/calls/call-actions";
 import { buildContactActions } from "@/components/contacts/contact-record-actions";
 import { buildScheduledActions } from "@/components/scheduled/scheduled-view";
 import { buildTaskActions } from "@/components/tasks/task-actions";
-import {
-  buildConversationActions,
-  statusChoices,
-} from "@/components/thread/conversation-actions";
+import { buildConversationActions } from "@/components/thread/conversation-actions";
+import type { ConversationActionsInput } from "@/components/thread/conversation-actions";
 import { buildMessageActions } from "@/components/thread/message-actions";
 import {
   RecordContextMenu,
   RecordOverflowMenu,
 } from "@/components/ui/record-menu";
 import { makeTranslate } from "@/i18n/translate";
-import { actionIds, submenuItems } from './types';
+import { actionIds, submenuItems, visibleActions } from './types';
 import type { RecordAction } from './types';
 
 // The builders live beside the surfaces that use them. Mocked so importing
@@ -92,54 +90,82 @@ describe("#712 conversation", () => {
       unread: false,
       muted: false,
       followed: false,
+      hears: true,
+      laterKind: "snooze" as const,
       snoozedUntil: null,
-      snoozeKind: null,
+      urgent: false,
       assignedUserId: null,
     },
     members: [{ id: "u-1", name: "Sam", isYou: true }],
     blocked: false,
     unblocking: false,
-    surface: { openHref: "/inbox/c-1", hasGallery: false, hasCatchUp: false },
+    surface: { openHref: "/inbox/c-1", hasCatchUp: false },
     run: noopRun() as Parameters<typeof buildConversationActions>[0]["run"],
   };
   const build = (canWrite: boolean, canDelete: boolean) =>
     buildConversationActions({ ...base, viewer: { canWrite, canDelete } });
 
   expectOneList("owner on an inbox row", build(true, true), [
-    "open", "open-new-tab", "mark-unread", "assign", "close", "pin", "snooze",
-    "follow-up", "mute", "follow", "spam", "block", "delete",
+    "open", "open-new-tab", "mark-unread", "assign", "close", "pin", "later", "mute", "stop-block-delete",
   ]);
   expectOneList("member on an inbox row (no records.delete)", build(true, false), [
-    "open", "open-new-tab", "mark-unread", "assign", "close", "pin", "snooze",
-    "follow-up", "mute", "follow", "spam", "block",
+    "open", "open-new-tab", "mark-unread", "assign", "close", "pin", "later", "mute", "stop-block-delete",
   ]);
   expectOneList("read-only on an inbox row", build(false, false), [
-    "open", "open-new-tab", "mark-unread", "snooze", "follow-up", "mute", "follow",
+    "open", "open-new-tab", "mark-unread", "later", "mute",
   ]);
 
   const header = buildConversationActions({
     ...base,
     viewer: { canWrite: true, canDelete: true },
-    surface: { hasGallery: true, hasCatchUp: true },
+    surface: { hasCatchUp: true },
     optOut: { optedOut: false, carrierEnforced: false },
   });
   expectOneList("owner in the thread header", header, [
-    "mark-unread", "catch-up", "assign", "close", "pin", "snooze", "follow-up",
-    "mute", "follow", "attachments", "spam", "block", "delete", "opt-out",
+    "mark-unread", "catch-up", "assign", "close", "pin", "later", "mute", "stop-block-delete",
   ]);
 
-  it("follows the #710 grouping: state, then alerts, attachments, and the spam/block/delete group last", () => {
-    const list = actionIds(header);
-    const groupOf = (id: string) => header.find((a) => a.id === id)?.group;
-    expect(groupOf(list[0])).toBe("state");
-    expect(groupOf(list[list.length - 1])).toBe("danger");
-    expect(list.indexOf("mute")).toBeGreaterThan(list.indexOf("snooze"));
-    expect(list.indexOf("attachments")).toBeGreaterThan(list.indexOf("follow"));
-    expect(list.indexOf("spam")).toBeGreaterThan(list.indexOf("attachments"));
-    expect(header.find((a) => a.id === "delete")?.destructive).toBe(true);
+  const behind = (over: Partial<ConversationActionsInput>) => {
+    const list = buildConversationActions({ ...base, viewer: { canWrite: true, canDelete: true }, ...over });
+    return visibleActions(list).find((action) => action.id === "stop-block-delete")?.inside ?? [];
+  };
+
+  it("puts spam, block, stopping texts and delete behind one line, with only delete in red", () => {
+    const inside = behind({ optOut: { optedOut: false, carrierEnforced: false } });
+    expect(actionIds(inside)).toEqual(["spam", "block", "opt-out", "delete"]);
+    expect(inside.filter((action) => action.destructive).map((action) => action.id)).toEqual(["delete"]);
+    expect(actionIds(behind({ viewer: { canWrite: true, canDelete: false } }))).toEqual(["spam", "block"]);
   });
 
-  it("swaps Snooze for Bring back while deferred, and the opt-out for the carrier note after a STOP", () => {
+  expectOneList("a blocked spam sender: taking it back is one press, and delete needs no line of its own",
+    buildConversationActions({
+      ...base,
+      surface: { hasCatchUp: false },
+      state: { ...base.state, isSpam: true },
+      blocked: true,
+      viewer: { canWrite: true, canDelete: true },
+    }), ["mark-unread", "assign", "close", "pin", "later", "mute", "spam", "unblock", "delete"]);
+
+  it("offers one line about alerts, by what this person hears now", () => {
+    const alerts = (over: Partial<ConversationActionsInput["state"]>) => {
+      const list = buildConversationActions({ ...base, state: { ...base.state, ...over }, viewer: { canWrite: true, canDelete: true } });
+      return visibleActions(list).filter((action) => ["mute", "unmute", "follow"].includes(action.id))
+        .map((action) => [action.id, submenuItems(action).map((item) => item.id).includes("unfollow")]);
+    };
+    expect(alerts({})).toEqual([["mute", false]]);
+    expect(alerts({ followed: true })).toEqual([["mute", true]]);
+    expect(alerts({ hears: false })).toEqual([["follow", false]]);
+    expect(alerts({ muted: true })).toEqual([["unmute", false]]);
+  });
+
+  it("offers to take the urgent mark off only while it is on", () => {
+    const urgent = { ...base, state: { ...base.state, urgent: true } };
+    expect(actionIds(buildConversationActions({ ...urgent, viewer: { canWrite: true, canDelete: true } }))).toContain("not-urgent");
+    expect(actionIds(buildConversationActions({ ...urgent, viewer: { canWrite: false, canDelete: false } }))).not.toContain("not-urgent");
+    expect(actionIds(header)).not.toContain("not-urgent");
+  });
+
+  it("swaps Remind me later for Bring back while deferred, and the opt-out for the carrier note after a STOP", () => {
     const deferred = buildConversationActions({
       ...base,
       state: { ...base.state, snoozedUntil: "2026-12-01T09:00:00Z" },
@@ -148,8 +174,7 @@ describe("#712 conversation", () => {
     });
     const listed = actionIds(deferred);
     expect(listed).toContain("unsnooze");
-    expect(listed).not.toContain("snooze");
-    expect(listed).not.toContain("follow-up");
+    expect(listed).not.toContain("later");
     expect(listed).toContain("carrier-stop");
     expect(listed).not.toContain("opt-out");
     expect(listed).not.toContain("opt-in");
@@ -183,16 +208,20 @@ describe("#712 conversation", () => {
     expect(withMoves("closed", [])).not.toContain("reopen");
   });
 
-  it("#722: the status picker offers the current status and each allowed move's target", () => {
-    expect(statusChoices("open", ["mark_waiting", "close"], true)).toEqual([
-      "open", "waiting", "closed",
-    ]);
-    expect(statusChoices("closed", ["reopen"], true)).toEqual(["open", "closed"]);
-    expect(statusChoices("open", [], true)).toEqual(["open"]);
-    expect(statusChoices("open", undefined, true)).toEqual([
-      "new", "open", "waiting", "closed",
-    ]);
-    expect(statusChoices("open", undefined, false)).toEqual(["open"]);
+  it("#722: offers to wait until they write back, and Mark as open once it does", () => {
+    const withMoves = (status: "open" | "waiting" | "closed", allowedActions: string[]) => {
+      const list = visibleActions(buildConversationActions({
+        ...base,
+        state: { ...base.state, status, allowedActions },
+        viewer: { canWrite: true, canDelete: false },
+      }));
+      return [...list.map((action) => action.id), ...list.filter((action) => action.id === "later").flatMap((action) => submenuItems(action).map((item) => item.id))];
+    };
+    expect(withMoves("open", ["mark_waiting", "close"])).toContain("reply");
+    expect(withMoves("open", ["mark_waiting", "close"])).not.toContain("stop-waiting");
+    expect(withMoves("waiting", ["mark_open", "close"])).toContain("stop-waiting");
+    expect(withMoves("waiting", ["mark_open", "close"])).not.toContain("reply");
+    expect(withMoves("closed", ["reopen"])).not.toContain("reply");
   });
 });
 
@@ -201,30 +230,39 @@ describe("#712 message", () => {
     t,
     message: { body: "Running late", direction: "inbound" as const, pinned: false, done: false },
     completable: true,
+    canEdit: false,
     canWriteNotes: true,
-    promotable: true,
+    hasTask: false,
+    details: "",
     retryable: false,
     retrying: false,
     deleting: false,
     run: noopRun() as Parameters<typeof buildMessageActions>[0]["run"],
   };
   expectOneList("owner", buildMessageActions({ ...base, canDelete: true }), [
-    "copy-text", "done", "make-task", "pin", "delete",
+    "make-task", "done", "copy-text", "pin", "delete",
   ]);
   expectOneList("member (no records.delete)", buildMessageActions({ ...base, canDelete: false }), [
-    "copy-text", "done", "make-task", "pin",
+    "make-task", "done", "copy-text", "pin",
   ]);
+  expectOneList("a text that became a task", buildMessageActions({ ...base, hasTask: true, canDelete: false }), [
+    "open-task", "make-task", "done", "copy-text", "pin",
+  ]);
+  expectOneList(
+    "a member on the note they wrote",
+    buildMessageActions({ ...base, message: { ...base.message, direction: "note" }, canEdit: true, canDelete: true }),
+    ["make-task", "done", "copy-text", "pin", "edit", "note-files", "delete"],
+  );
   expectOneList(
     "owner on a failed send",
     buildMessageActions({
       ...base,
       message: { body: "On my way", direction: "outbound", pinned: true, done: false },
       completable: false,
-      promotable: false,
       retryable: true,
       canDelete: true,
     }),
-    ["copy-text", "retry", "pin", "delete"],
+    ["retry", "copy-text", "pin", "delete"],
   );
 
   it("names the delete for a note as a note", () => {
@@ -250,9 +288,11 @@ describe("#712 message", () => {
 describe("#712 call", () => {
   const base = {
     t,
-    callerName: "Dana",
     hasVoicemail: true,
-    conversationId: "c-1" as string | null,
+    canCallBack: true,
+    canBlock: true,
+    blocked: false,
+    unblocking: false,
     contactId: "k-1" as string | null,
     callerE164: "+12125550123" as string | null,
     // What a call row passes (#734): the row keeps one action, the menu the rest.
@@ -265,17 +305,17 @@ describe("#712 call", () => {
     run: noopRun() as Parameters<typeof buildCallActions>[0]["run"],
   };
   expectOneList("owner", buildCallActions({ ...base, canDelete: true }), [
-    "call-back", "text", "contact", "details", "delete-voicemail", "delete-call",
+    "call-back", "text", "contact", "details", "block", "delete-voicemail", "delete-call",
   ]);
   expectOneList("member (no records.delete)", buildCallActions({ ...base, canDelete: false }), [
-    "call-back", "text", "contact", "details",
+    "call-back", "text", "contact", "details", "block",
   ]);
   expectOneList(
     "member on a call from a withheld number",
     buildCallActions({
       ...base,
       canDelete: false,
-      conversationId: null,
+      canCallBack: false,
       contactId: null,
       callerE164: null,
       messageHref: null,
@@ -286,7 +326,7 @@ describe("#712 call", () => {
   expectOneList(
     "owner on a call with no voicemail",
     buildCallActions({ ...base, canDelete: true, hasVoicemail: false }),
-    ["call-back", "text", "contact", "details", "delete-call"],
+    ["call-back", "text", "contact", "details", "block", "delete-call"],
   );
 });
 
@@ -314,6 +354,11 @@ describe("#712 task", () => {
     "owner in the detail panel",
     buildTaskActions({ ...base, hasAccess: true, canDelete: true, canCopyLink: false }),
     ["done", "due", "delete"],
+  );
+  expectOneList(
+    "a task somebody gave a customer",
+    buildTaskActions({ ...base, hasAccess: true, canDelete: true, canCopyLink: false, onRemoveCustomer: vi.fn() }),
+    ["done", "due", "remove-customer", "delete"],
   );
   expectOneList(
     "member without access in the detail panel: nothing, so no menu (#713)",

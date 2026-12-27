@@ -95,21 +95,13 @@ export const ON_MY_WAY_COPY = {
   /** The control. Not "ETA" — a word for dispatchers, not for a crew. */
   action: "domain.onMyWayAction",
   /**
-   * Shown while choosing, so the tap that sends is not a surprise. Somebody
-   * expecting a picker and getting a sent message would have texted a customer
-   * by accident.
+   * Over the choices. It says that pressing one texts the customer, because
+   * somebody expecting a picker would have sent it by accident.
    */
   prompt: "domain.onMyWayPrompt",
-  /**
-   * Said once, where the choice is made. The gates can still refuse this — an
-   * opt-out is binding no matter how fast the send is meant to be — and a
-   * refusal arriving with no explanation reads as the button being broken.
-   */
-  gated_note: "domain.onMyWayGatedNote",
 } as const;
 
 /** Every catalogue key this module names. */
 export type OnMyWayKey =
   | "domain.onMyWayAction"
-  | "domain.onMyWayPrompt"
-  | "domain.onMyWayGatedNote";
+  | "domain.onMyWayPrompt";

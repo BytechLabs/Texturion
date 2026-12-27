@@ -19,6 +19,8 @@ export interface MessageRow {
   encoding: string | null;
   sent_by_user_id: string | null;
   error_code: string | null;
+  /** #241: why it failed, in our words rather than the carrier's code. */
+  error_reason?: string | null;
   error_detail: string | null;
   idempotency_key: string | null;
   provider_cost: number | string | null;

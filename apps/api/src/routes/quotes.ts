@@ -16,7 +16,9 @@ import {
 } from "../auth/number-access";
 import { ApiError, errorResponse } from "../http/errors";
 import { mintPublicLink } from "../public-links/tokens";
-import { dispatchOutbound, gateOutboundSend, runPreSendGates } from "../messaging/send";
+import { claimMessageRetry, dispatchOutbound, gateOutboundSend, runPreSendGates, STUCK_SEND_SECONDS } from "../messaging/send";
+import { CARRIED_BY_EMBED, failedText } from "../messaging/failed-text";
+import type { CarriedBy } from "../messaging/failed-text";
 import { conversationForContact } from "./compose";
 import { insertConversationEvents } from "./core/events";
 import { parseJsonBody, pathUuid, unwrap } from "./core/http";
@@ -48,7 +50,7 @@ import { parseJsonBody, pathUuid, unwrap } from "./core/http";
 const QUOTE_COLUMNS =
   "id,conversation_id,contact_id,amount_cents,currency,description," +
   "status,expires_at,sent_at,viewed_at,decided_at,decided_by_name,decline_reason,created_by,created_at,updated_at," +
-  "sending_at,message_id,reminded_at,replaces_quote_id";
+  `sending_at,message_id,reminded_at,replaces_quote_id,${CARRIED_BY_EMBED}`;
 
 /** Who it is for, so a list of quotes reads as a list of people. */
 const CONTACT_EMBED = "contact:contacts!contact_id(name,phone_e164)";
@@ -71,6 +73,7 @@ interface QuoteRow extends QuoteState {
   updated_at: string;
   sending_at: string | null;
   message_id: string | null;
+  message?: CarriedBy | null;
   sent_at: string | null;
   reminded_at: string | null;
   replaces_quote_id: string | null;
@@ -96,19 +99,23 @@ interface SendView {
  * expiry itself, which is three implementations of a rule that has one home.
  */
 function withEffectiveStatus(
-  { sending_at, message_id, ...row }: QuoteRow,
+  { sending_at, message_id, message, ...row }: QuoteRow,
   now: Date,
   role: MemberRole,
 ): Record<string, unknown> {
   const status = effectiveQuoteStatus(row, now);
   const actions = stateMachines.allowedActions(stateMachines.quoteMachine, status, role);
-  const draftLocked = status === "draft" && (sending_at !== null || message_id !== null);
+  // Once they opened it, or its time ran out, what became of the text says nothing.
+  const failed = status === "draft" || status === "sent" ? failedText(message_id, message) : null;
+  // A draft on its way out. One whose text never arrived is still theirs to change or delete.
+  const locked = status === "draft" && (sending_at !== null || (message_id !== null && failed === null));
   const offerExpired = Date.parse(row.expires_at) <= now.getTime();
   return {
     ...row,
     effective_status: status,
+    failed_text: failed,
     allowed_actions: actions.filter((action) =>
-      !(draftLocked && (action === "edit" || action === "delete")) &&
+      !(locked && (action === "edit" || action === "delete")) &&
       !(offerExpired && (action === "send" || action === "undo_acceptance")) &&
       (action !== "remind" || canRemindAboutQuote(row, now))
     ),
@@ -291,6 +298,32 @@ async function requireQuoteTextAccess(c: Context<AppEnv>) {
   return { db, companyId, id };
 }
 
+/** The text that carried a quote and never arrived. */
+async function lostTextOf(db: ReturnType<typeof getDb>, companyId: string, id: string) {
+  const [quote] = unwrap<unknown>(
+    await db.from("quotes").select(QUOTE_COLUMNS).eq("company_id", companyId).eq("id", id).limit(1),
+    "quote draft lookup",
+  ) as QuoteRow[];
+  return quote ? failedText(quote.message_id, quote.message) : null;
+}
+
+/**
+ * A quote that was changed or deleted has nothing to do any more with the text
+ * that never arrived: its link opens nothing, and the quote goes out in a new text.
+ */
+async function letGoOfLostText(db: ReturnType<typeof getDb>, companyId: string, id: string, messageId: string) {
+  unwrap(
+    await db.from("public_links").update({ revoked_at: new Date().toISOString(), revoke_reason: "quote changed" })
+      .eq("company_id", companyId).eq("subject_type", "quote").eq("subject_id", id).is("revoked_at", null).select("id"),
+    "lost quote links",
+  );
+  unwrap(
+    await db.from("messages").update({ idempotency_key: null })
+      .eq("company_id", companyId).eq("id", messageId).eq("status", "failed").select("id"),
+    "lost quote text",
+  );
+}
+
 quotesRoutes.patch("/quotes/:id", requireCapability("conversations.send"), async (c) => {
   const { db, companyId, id } = await requireQuoteTextAccess(c);
   const changes = await parseJsonBody(c, editDraftSchema);
@@ -301,26 +334,29 @@ quotesRoutes.patch("/quotes/:id", requireCapability("conversations.send"), async
     });
   }
 
-  const [updated] = unwrap<QuoteRow[]>(
-    await db.from("quotes").update({ ...changes, updated_at: now.toISOString() })
-      .eq("company_id", companyId).eq("id", id).eq("status", "draft")
-      .is("sending_at", null).is("message_id", null).select(QUOTE_COLUMNS),
+  const lost = await lostTextOf(db, companyId, id);
+  const unsent = db.from("quotes").update({ ...changes, message_id: null, updated_at: now.toISOString() })
+    .eq("company_id", companyId).eq("id", id).eq("status", "draft").is("sending_at", null);
+  const [updated] = unwrap<unknown>(
+    await (lost ? unsent.eq("message_id", lost.message_id) : unsent.is("message_id", null)).select(QUOTE_COLUMNS),
     "quote draft update",
-  );
+  ) as QuoteRow[];
   if (!updated) {
     return errorResponse(c, "conflict", "This quote draft can no longer be changed.", {
       key: "apiRefusals.quoteDraftLocked",
     });
   }
+  if (lost) await letGoOfLostText(db, companyId, id, lost.message_id);
   return c.json(withEffectiveStatus(updated, now, c.get("role")));
 });
 
 quotesRoutes.delete("/quotes/:id", requireCapability("conversations.send"), async (c) => {
   const { db, companyId, id } = await requireQuoteTextAccess(c);
+  const lost = await lostTextOf(db, companyId, id);
+  const unsent = db.from("quotes").delete()
+    .eq("company_id", companyId).eq("id", id).eq("status", "draft").is("sending_at", null);
   const [deleted] = unwrap<{ id: string }[]>(
-    await db.from("quotes").delete()
-      .eq("company_id", companyId).eq("id", id).eq("status", "draft")
-      .is("sending_at", null).is("message_id", null).select("id"),
+    await (lost ? unsent.eq("message_id", lost.message_id) : unsent.is("message_id", null)).select("id"),
     "quote draft delete",
   );
   if (!deleted) {
@@ -328,6 +364,7 @@ quotesRoutes.delete("/quotes/:id", requireCapability("conversations.send"), asyn
       key: "apiRefusals.quoteDraftLocked",
     });
   }
+  if (lost) await letGoOfLostText(db, companyId, id, lost.message_id);
   return c.json({ deleted: true });
 });
 
@@ -446,7 +483,7 @@ quotesRoutes.get("/quotes", requireCapability("conversations.read"), async (c) =
       .order("sent_at", { ascending: true, nullsFirst: false }).order("id")
     : query.order("created_at", { ascending: false });
   const result = await query.limit(500);
-  const rows = unwrap<QuoteRow[]>(result, "quotes list");
+  const rows = unwrap<unknown>(result, "quotes list") as QuoteRow[];
 
   // A quote that another one took over is history, not something to act on.
   const replaced = new Set(rows.flatMap((row) => (row.sent_at ? row.replaces_quote_id ?? [] : [])));
@@ -766,7 +803,18 @@ quotesRoutes.post(
       await releaseSend(db, companyId, id);
       throw error;
     }
-    const {message} = gated;
+    let { message } = gated;
+    // The same quote after a text that failed: that text goes out again, rather than a second one.
+    if (gated.existing && message.status === "failed") {
+      message = await claimMessageRetry(db, {
+        companyId,
+        messageId: message.id,
+        stuckAfterSeconds: STUCK_SEND_SECONDS,
+      }).catch(async (error: unknown) => {
+        await releaseSend(db, companyId, id);
+        throw error;
+      });
+    }
 
     // The receipt: WHICH text carried this quote. #287 opens with "nobody can
     // answer what did we quote", and the answer is the message, not the row.

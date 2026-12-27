@@ -11612,6 +11612,177 @@ Both pages explained themselves at length, and what mattered most came last or h
 - **One customer's texts on one day are one notification**, with how many. Pressing it marks them all read.
 - **Lou's skills have one short line each.** People who can't change them see the skills that are on, without switches.
 
+## D223 - a quote is followed through to booked and paid (amends D75)
+
+A sent quote could only be withdrawn. Nobody could remind the customer or send a new price, a "no" told nobody, and a "yes" led nowhere. The list of open quotes showed six amounts without names, and "Chase" only hid the row.
+
+- **"Send a reminder"** texts the customer the quote again. It is there while the quote is open and 20 hours have passed since it was sent or last reminded.
+- **"Change" writes another version**, and the first one is withdrawn when the new one is sent. The customer's old link says there is a newer quote. A quote that was declined, withdrawn or expired has "Quote again".
+- **An accepted quote offers "Book the work"** until its task has a day, and "Ask for payment" when the business can take cards, with the amount and the work filled in.
+- **Writing a quote can send it.** "Send for" the amount is the main button and saving a draft is the other one.
+- A customer's "no" alerts the same people a "yes" does, and the conversation says what happened to each quote.
+- The list of open quotes says who each is for and what for, and shows the rest on request.
+- Withdraw, mark declined and undo are behind one button, because they are rare.
+
+## D224 - photos on any task reach the customer (amends D28)
+
+A task typed by hand or made from a call keeps its files on its own comments. Those never counted as the task's photos, so most tasks could not label or share them. Where sharing worked, the link could only be copied, and nobody could turn it off once the screen had closed.
+
+- Files on a task's comments are its files, beside those on its notes. They answer as `source: "note"`, so apps already installed show them.
+- **"Text the photos to Maria"** sends the link in the task's conversation, in the customer's language. A task without a conversation offers the link alone, and the phones open their own share sheet for it.
+- The task shows each photo once, as a small square. Before and After are pressed under the open photo, on any day, and count for all the photos of that visit. Pressing the chosen one again takes it off.
+- The task says until when a link works, on every visit. The link alone and "Stop sharing" are behind the dots beside the one button. Stopping ends every link to its photos.
+- A new link leaves the earlier ones working, because the customer may hold one. A text that is refused leaves no link behind.
+- **Only what a task says is a row.** What it doesn't say yet is a button or two for the next thing to do, and the rest is behind "More". A form for a new task is the same.
+
+## D226 - ticks, notes and photos wait on the phone for a signal (extends D28 and D118)
+
+Only texts to customers waited for a signal. Ticking off a task, writing a private note and adding a photo failed in a basement or on a rural site, which is where that work happens. On an iPhone, photos picked for a note could be gone by the time they were sent.
+
+- **Both phone apps save these on the phone first**, in the same outbox that holds texts (D28), and send them when there is a signal. The apps keep a copy of each file, so clearing the photo from the phone loses nothing.
+- A tick shows everywhere at once and stays after the app is closed. Only the last answer for a task is sent.
+- A waiting note stands where it will be, with one quiet line that says it waits for a signal. It asks for nothing, because it saves by itself. Only one the server refused shows its reason with Try again and Delete, and a refused file only Delete. A note doesn't go stale after a day the way a text does, because what somebody wrote about a task stays true.
+- The words go first, then the files one at a time. Each picks up where the signal dropped, and one file the server refuses doesn't hold back the others.
+- The server saves each once, even when a phone sends it twice: a note and a comment carry the phone's own key, and the same file on the same note is the same file.
+- Texts, ticks and notes each have their own line, so a text to a customer never waits behind ten photos.
+- When the server says no later on, a notification leads to the task or the conversation.
+- The website is unchanged. It says it couldn't save and keeps what was typed (D118).
+
+## D228 - whoever wrote a note can fix it or delete it (amends D150)
+
+A note could never be changed, and only the owner or an admin could delete one. A crew member who typed the wrong gate code had to write a second note and hope everybody read both.
+
+- **Whoever wrote a note can change its words and delete it, at any time.** Nobody else can change it. The owner and admins can still delete any note.
+- A changed note says "edited" beside the name. The earlier words are not kept: this is for the crew, and the point is one right note.
+- Your own note goes at once with Undo. Nobody is asked to confirm. The owner or an admin deleting somebody else's from a conversation still gets the question, because it isn't theirs.
+- It goes to the Trash like everything else. "View Trash" is only offered to those who have a Trash.
+- **It works the same from the task the note belongs to**, and a deleted note now leaves that task too. It used to stay there.
+- A change or a deletion shows on everybody else's open screen at once.
+- What was sent to a customer, or came from one, can't be changed.
+
+## D229 - a call's own page is where you deal with the caller
+
+Opening a call showed what happened and stopped there. Ringing back meant going out to the list again, and blocking somebody who keeps calling meant saving them as a contact first.
+
+- **Call back, Message and the contact are buttons on the call's page.** A number nobody saved can be called and texted from there, and saved in one press.
+- The rest is behind the more button: make a task, block or unblock the number, delete the voicemail, delete the call.
+- **Blocking is on the call list too**, for whoever may block, and asks the same question as everywhere else. Unblocking goes at once.
+- The list and the page share one list of actions on each client, so they can't differ.
+- **Call back rings at once on Android**, as on the iPhone. It used to open the dialer with the number typed in, one press short of a call.
+- Deleting the call closes its page and offers Undo.
+
+## D259 - see who owes money, and write down money that didn't come by card
+
+A payment request was only ever a card link. With cash in hand, somebody called it off or let it run out, and a business that hadn't set up Stripe couldn't record a payment at all. Nobody could see who still owed what without opening every conversation.
+
+- **"Money you're owed" is on For you**, after the queues: the total, and each amount with who owes it, oldest first. It isn't there when everybody has paid.
+- **An amount is owed until somebody settles it.** A link that ran out no longer hides the money it was for.
+- **Paid, then cash, cheque, transfer or another way.** Marking it paid switches the link off, so nobody pays twice. It can be taken back at once with Undo, or later with "Not paid".
+- A card payment can't be taken back here. Refunds stay in Stripe.
+- If a customer still pays by card on something marked paid by hand, the card payment is what the record says.
+- **"Send a reminder" texts the customer again**, at most once a day, with a link that works. A business without cards sends the same text without a link.
+- **The payment form has a second way out: "Already paid".** Nothing is texted. A business without Stripe gets the same form as "Record a payment", with "They still owe it" beside "Paid".
+- Whoever can text customers can do all of this. The conversation keeps a line saying who did it.
+
+## D232 - any text can wait, the first one and its photos included
+
+"Send later" worked only inside a conversation that already existed, and only for words. Somebody writing to a new customer at nine in the evening had to send it then or remember it in the morning, and a text with a photo said "can't carry photos yet".
+
+- **"Send later" is on the new-text screen**, beside Send, with the same two mornings and the same picker. The times are the customer's, from their time zone or their area code.
+- **The conversation opens right away with the text waiting in it.** It can be changed, moved or cancelled there like any other, and the inbox row says when it goes instead of showing nothing.
+- What the first text carries is settled when it is written: the names filled in, and the signature if the business signs first texts. It counts as signed only once a text has really gone.
+- The late-hour question is about the hour the text arrives, not the hour it is written.
+- **Photos and files go with a scheduled text**, up to the three a text can carry, with or without words. They are stored when it is scheduled. If they can't be reached at the time, the text waits and tries again. It never goes without them.
+- A cancelled text keeps its files while Undo can bring it back, and in the Trash as long as its conversation does. After that they are deleted.
+
+## D233 - a quote starts from the customer
+
+A price could only be written inside a conversation. Somebody back from a visit with the customer's page open had to go and find the thread, and a customer who had only ever called, or was added by hand, had to be texted about something else first.
+
+- **"New quote" is on the customer's page**, beside "New task". It asks for the amount and the work, like the one in a conversation, and says how long the price holds.
+- **The server picks the conversation**: the newest open one this person may text in, then the newest closed one. A customer with none gets one, on the number a first text would go out from. Starting it says they agreed to be texted, as writing them a first text does.
+- Sending lands in that conversation, where the answer shows up. A price that was saved but could not be texted lands there too, with the reason, and its Send button is waiting.
+- A customer who said stop is not offered a quote, and the server refuses to start a conversation for one.
+
+## D234 - a customer's files are all of their files
+
+The Files tab on a customer read one conversation. Photos from an earlier, closed conversation, from another of the business's numbers, or on a task made without a conversation were not there, and nothing said so. The phones listed photos by their file type and opened them in the browser.
+
+- **Files shows everything the customer has with the business**: every conversation this person may see, and the tasks that belong to none, newest first.
+- **Photos are pictures.** The six newest, then the five newest other files, and "See all photos and files" when there is more. That opens the same gallery a conversation has.
+- A photo or video opens inside the app, and can be saved or reported from there, on all three clients.
+
+## D235 - a selection of tasks handed over tells the crew
+
+Giving somebody one task told them. Choosing six tasks and giving them all to somebody told nobody, so the boss had to text the crew as well.
+
+- **Each person gets one alert that says how many tasks are new to them**, and it opens their tasks. A task they already had is not counted, and somebody with nothing new hears nothing.
+- It follows the same rules as the alert for one task: nobody is told about what they did themselves, and quiet hours and each person's own settings hold.
+
+## D236 - a task has a checklist
+
+What there was to do on a visit went into the notes, where nothing could be ticked off. The office could not see how far along somebody was without calling.
+
+- **"Checklist" is a small button on a task**, beside Priority and Repeat. It opens a line to write in. Enter adds the line and waits for the next one, and a pasted list becomes one line each. There is nothing to save.
+- A line can be ticked, reworded in place, or removed. The X to remove it shows only beside the line somebody is writing in, so a list being worked through is ticks and words. Removing has Undo, which puts it back where it was.
+- What a task says about itself is its **details**. A **note** is what somebody writes on it later. The two used to share one word on the same page.
+- Up to 50 lines of 200 letters.
+- **The lines belong to the repeat, and the ticks to the visit.** Every occurrence starts with the whole list, unticked. A line added, reworded or removed changes the open occurrences after this one too, without asking which.
+- An open task's row says "2 of 5 done". Ticking the last line doesn't finish the task: somebody may still have to talk to the customer.
+- Ticking a line tells nobody.
+- **It works with no signal on the phones**, like ticking a task off (D226). Changes are kept in order and sent later.
+
+## D243 - money is one line with one next step
+
+Payments (D259) and quotes (D223) each grew a row of buttons, on For you and above the message box, and each change added a line to the conversation. One $450 payment could fill half a phone.
+
+- **In a conversation each payment and each quote is one line behind the line under the name** (D245), with one button on the first for its next step: book the work, mark it paid, send the draft, send a reminder. Pressing a line offers the rest.
+- **On For you a row is who, what for and how much.** Pressing it offers what can be done. Three of each show, oldest first. With nothing to do but look, it opens the conversation.
+- **What happened to each is one line of history**, with the latest thing. Marking something paid and undoing it leaves no line behind. This changes D223 and D248, which gave every change its own.
+- Asking for a payment and writing a quote are both in the plus menu.
+- The words say the state: "owed", "not opened yet", "opened, no answer", "accepted and booked". Each has its own icon, so colour is never the only difference.
+
+## D244 - a blocked number says so wherever it shows (amends D167)
+
+Blocking a number changed only the menu, so nobody could see who was blocked, and somebody would call them back.
+
+- **"Blocked" is on the call's page, in the calls list and on the contact**, with one sign everywhere. In a list it goes under the name, where "Spam likely" goes, and takes its place.
+- **A call's page says each thing once**: who, what happened, when and the number, then the voicemail if there is one. The card that repeated them is gone, and so is the one saying there was no voicemail.
+- "Call back" leads and "Message" is quieter. The name opens the contact.
+- The page's activity shows once more has happened than the call itself, such as a task made from it.
+- **A row in the calls list is who, when and what happened.** Only a missed call or a voicemail draws a button, Call back, and a blocked one doesn't. Pressing the row opens the page, which has the rest; pressing and holding still opens the menu.
+- Voicemails and missed calls each have their own icon in the lists. A call the crew placed keeps its arrow. A missed call from a blocked number isn't marked as waiting, because nobody calls it back, and says only "Missed".
+- **A missed call is red words, not a coloured pill**, the same in the list and on its page. A call the crew placed that nobody took is "Called, no answer".
+- **The list doesn't advertise.** Every voicemail carried a link to switch on what Lou picks out of one. Lou's page has it, once.
+- **A short activity list has no filters, date box or day headings**, on every record. They come back once it runs past twelve lines.
+
+## D245 - a conversation is what was said, and one line says what the customer needs (amends D14, D21, D173, D243)
+
+Texts, calls, notes, statuses, money, quotes, tasks and history were all in one list, on one white ground. Nobody could tell what was what, and what a customer needed was wherever it had scrolled to.
+
+- **The conversation holds what people said**: their texts on the left, ours on the right, calls and voicemails on the side of whoever called, a missed one with a red sign, and the crew's notes in yellow across the whole width where they were written. A time shows once for a stretch of talk. Only our newest text says whether it arrived. A text that did not go has a dashed outline and "Send again".
+- **One line under the name says what the customer needs first**, with its one button: book the work they said yes to, "On my way" on the day of a visit, mark paid what they owe, answer a quote that was opened. Once somebody sent "On my way" it says "Sam is on the way, about 10:05 AM", read from the text itself, so the whole crew sees it and nobody sends it twice. Its colour is its kind, and a yes stays green until the work is booked. Booking opens over the conversation, so nobody loses their place. A visit offers "Mark done" only once it has started. When nothing presses it quietly says what comes next, and when nothing is open it isn't there.
+- **Pressing that line opens everything that isn't a text**: money and tasks, each with a plus, then their notes, photos and files, and what happened, each one row. Notes open where they stand, by themselves when the line is about one, and pressing one goes to where it was written. The photos and files are all of the customer's, those on their tasks included. What the line leads with keeps its colour and its button here, on every screen, so it is the same thing in both places: a yes to a quote is on the quote. Nothing else in the list has a button. When somebody owes two amounts neither has one, since "Mark paid" between two rows gets pressed for the wrong one: pressing the amount says what can be done with it. On a computer it sits beside the texts once both have room, from 1,360 pixels. On a phone and a small laptop it covers them, and the arrow goes back.
+- **On a phone the name opens the same list as the line**, so there is one door, and it starts with who they are: the number, the address, their tags, and the way to their details. What is written in their details for good, such as a gate code, is the first of the notes, so what the crew knows is in one place. Where the list is already beside the texts, the name opens the details. What the customer's panel used to repeat, their tasks and the activity list, is gone from it, and so are "Customer since" and the filter that hid notes or events (D21).
+- **The tasks behind the line are all of the customer's**: from this conversation, from their others this person may see, and those typed in the task list without one. A list that leaves one out sends somebody home early.
+- **A note that became a task is listed once**, as the task, and so is a quote that became one.
+- Who wrote a note is said inside it, not on a line of its own above it.
+- The header shows only what is out of the ordinary: urgent, blocked, opted out, spam, closed, waiting, muted, followed, back later. Following says nothing on one that is muted or is your own, since it changes nothing there. The call button sits next to the menu.
+- **An opt-out is said once, in the header.** There is no call button then, and one the crew wrote down is taken back from the menu. Writing one down is called "Stop texting them".
+- **A text's own menu is where it is marked done or made a task** (D173): tap it on Android, hold it on iPhone, point at it on a computer. No text carries a control. One that has a task says "Task" in small grey under it until the task is done; its day is behind the line. What you send yourself always comes into view.
+- What is still to come stands before what is done: a visit ahead is named before one that is over.
+- **What happened keeps one line for each thing**, with its latest state. Something done and taken back leaves no line.
+- **A text that goes out later stands at the end of the conversation**, outlined, with "Goes out" and the time under it. Pressing it sends it now, changes it or stops it. One that is held back says why and has "Send now". From three, only the next one and any held one show, and one line opens the rest.
+- **The menu behind the three dots is eight lines, one for each thing somebody wants to do** (amends #293 and #710). It had grown to fourteen. "Close conversation" takes the place of four status pills on the phones, and "Not urgent any more" is there while a conversation is urgent. "Remind me later" is one line that works out what is meant: after our text it offers days, since the customer owes an answer, and after theirs it offers hours. It can also wait until they reply. One line is about notifications, and says the one thing that changes what this person hears now. What stops or removes is behind "Stop, block or delete", but what is on already, a block or an opt-out, is taken back in one press. A line with more to choose opens in its own place on a phone, never beside itself.
+- **A pinned text or note is above the talk on every screen.** How late it is where the customer is shows only once there is something to send them.
+- **A quote is "Said yes" or "Said no"** wherever the crew reads it, in the words of the line. The customer's own page still says "Accept". How it ended is in the bold words, such as "Quote for $1,400, withdrawn", and an amount that was let go says "No longer owed", as the button did.
+- **A quote or a request for payment whose text never arrived leads in red.** "Send again" sends it with a new private link, which only the server can make. While the text itself is in sight the button is there and not on the line. Such a quote can still be changed or deleted, and the link in the lost text stops working when it is.
+- **A form for money takes the place of the row it changes, right under the heading**, and its button is the only one while it is open. "Save as owed" only writes it down. A text to the customer is shown before it goes.
+- **A teammate's note leads only when it is out of sight**, since what can be read below isn't news.
+- A note is written in the same box, which turns yellow so it is never sent to the customer by mistake.
+- **A new task is started from the plus beside Tasks**, not from a second place in the menu.
+- **A task's page follows the same rule.** The crew's notes stand on their own, oldest first and before the text it came from and the photos, because a gate code is what somebody at the gate opens it for. From six, the older ones fold. What happened is one closed line at the end, newest first, and it says how each thing stands, not every turn it took. "Done" is the circle beside the name, not a second time in the menu. What is out of the ordinary stands first, right under its name: "Urgent", with the sign it has over a conversation, and "Blocked by" with the task it waits on, until that is done. An urgent task says so in the customer's list too, unless it waits for another: then it names that one, since nobody can start it yet. A visit the customer said yes to says "Confirmed", and somebody who follows a task that isn't theirs, or muted one that is, sees that under its name. Its customer is taken off from the menu, with Undo, never from a cross beside the button that opens their conversation. A file opens when it is pressed, and pressing and holding saves or deletes it.
+- A customer who opted out has no "Report this": there is nothing wrong to report.
 ## D261 - the iPhone app runs on iOS 17 and later (amends D44)
 
 - **iOS 17 is the oldest iOS we support, not iOS 26.** D44 asked for iOS 26 so that Apple's glass was there everywhere. Only three places used something from iOS 26, and the price was every phone that can't have it.

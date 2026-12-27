@@ -294,6 +294,16 @@ final class TaskReferencesTests: XCTestCase {
         }
     }
 
+    func testAFinishedTaskHoldsNothingUp() {
+        func link(_ relation: String, _ done: Bool) -> TaskLink {
+            TaskLink(relation: relation, task_id: "\(relation) \(done)", number: 4, title: "Order the part", done: done)
+        }
+        let links = [
+            link(TaskRelation.blockedBy, true), link(TaskRelation.blockedBy, false), link(TaskRelation.subTask, true),
+        ]
+        XCTAssertEqual(blockersOf(links).map(\.task_id), ["blocked_by false"])
+    }
+
     func testLinkResponsesDecode() throws {
         let json = """
         {"data":[{"relation":"blocked_by","task_id":"t2","number":139,"title":"Order the part","done":false},
@@ -348,31 +358,5 @@ final class TaskReferencesTests: XCTestCase {
             taskReferenceSentence(out, by: "Rehman", locale: "en"),
             "Linked to contact Jane Smith"
         )
-    }
-
-    func testLinkEventsNameTheTask() throws {
-        let added = try JSONDecoder().decode(
-            TaskFeedItem.self,
-            from: Data(
-                """
-                {"kind":"event","id":"e1","created_at":"2026-11-10T12:00:00Z","event":"link_added",
-                 "to":{"relation":"blocked_by","task_id":"t2","number":139,"title":"Order the part"}}
-                """.utf8
-            )
-        )
-        let sentence = taskLinkSentence(added, by: "Rehman", locale: "en")
-        XCTAssertTrue(sentence.contains("T-139 Order the part"))
-        XCTAssertTrue(sentence.contains("blocked by"))
-
-        let removed = try JSONDecoder().decode(
-            TaskFeedItem.self,
-            from: Data(
-                """
-                {"kind":"event","id":"e2","created_at":"2026-11-10T12:00:00Z","event":"link_removed",
-                 "from":{"relation":"sub_task","task_id":"t3","number":140,"title":"Call supplier"}}
-                """.utf8
-            )
-        )
-        XCTAssertTrue(taskLinkSentence(removed, by: "Rehman", locale: "en").contains("T-140 Call supplier"))
     }
 }

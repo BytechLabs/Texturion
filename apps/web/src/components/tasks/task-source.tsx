@@ -9,7 +9,7 @@ import { Timestamp } from "@/components/ui/timestamp";
 import { useT } from "@/i18n/provider";
 import type { TaskDetail } from "@/lib/api/types";
 import { formatCallDuration } from "@/lib/format/call";
-import { useIsXl } from "@/lib/use-is-xl";
+import { useHasPanelBeside } from "@/lib/use-is-xl";
 
 import { taskSourceLink } from "./task-format";
 
@@ -17,7 +17,7 @@ import { taskSourceLink } from "./task-format";
 export function TaskSource({ task }: { task: TaskDetail }) {
   const t = useT();
   // A narrow screen can't show the task beside the conversation.
-  const besideTask = useIsXl();
+  const besideTask = useHasPanelBeside();
   const { source_message: message, source_call: call } = task;
   if (!message && !call) return null;
   const link = taskSourceLink(task, t, { besideTask });

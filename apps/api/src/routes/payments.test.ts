@@ -854,7 +854,7 @@ describe("#224 the customer's page", () => {
   });
 });
 
-describe("what customers owe (D248)", () => {
+describe("what customers owe (D259)", () => {
   const REQUEST_ID = "55555555-0000-4000-8000-000000000228";
   const owed = (fields: Record<string, unknown> = {}) => ({
     id: REQUEST_ID,
@@ -903,6 +903,20 @@ describe("what customers owe (D248)", () => {
     });
     expect(body.data[0]).not.toHaveProperty("conversations");
     expect(body.totals).toEqual([{ currency: "usd", amount_cents: 50_000 }]);
+  });
+
+  it("says when the text asking for it never arrived", async () => {
+    const text = { message_id: MESSAGE_ID, message: { status: "failed", error_reason: "content_blocked", error_code: "40002" } };
+    const harness = buildHarness({
+      requests: [
+        owed(text),
+        owed({ ...text, id: "55555555-0000-4000-8000-000000000229", status: "expired" }),
+      ],
+    });
+    const response = await harness.request("/v1/payment-requests");
+    const { data } = await response.json<{ data: Record<string, unknown>[] }>();
+    expect(data.map((row) => row.failed_text)).toEqual([{ message_id: MESSAGE_ID, send_again: true }, null]);
+    expect(data[0]).not.toHaveProperty("message");
   });
 
   it("marks one paid by hand, stops the link and says how in the thread", async () => {
