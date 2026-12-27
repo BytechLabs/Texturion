@@ -242,6 +242,7 @@ jobs:
 
       # The build above and the tests are Debug. A preview that used a Debug-only sample
       # compiled here and stopped ios-v0.33.0 on the day it shipped, so build that one too.
+      # Without optimising, which took 17 minutes and finds no mistakes in our code.
       - name: Build what ships
         run: |
           xcodebuild build \
@@ -250,6 +251,9 @@ jobs:
             -scheme Loonext \
             -configuration Release \
             -destination "generic/platform=iOS" \
+            SWIFT_COMPILATION_MODE=singlefile \
+            SWIFT_OPTIMIZATION_LEVEL=-Onone \
+            GCC_OPTIMIZATION_LEVEL=0 \
             CODE_SIGNING_ALLOWED=NO
 
       # #238: the scheme's tests are LoonextTests and LoonextUITests. The second
