@@ -227,7 +227,6 @@ object InboxStrings : AppStrings.Section {
         "inbox.scheduledTitle" to "Scheduled",
         "inbox.scheduledNeedsYou" to "Needs you",
         "inbox.scheduledGoingOut" to "Going out",
-        "inbox.scheduledWaiting" to "Waiting",
         "inbox.scheduledThisConversation" to "This conversation",
 
         // --- The first-run checklist (#476) --------------------------------------
@@ -587,7 +586,6 @@ object InboxStrings : AppStrings.Section {
         "inbox.scheduledTitle" to "Programmés",
         "inbox.scheduledNeedsYou" to "Demande votre attention",
         "inbox.scheduledGoingOut" to "À envoyer",
-        "inbox.scheduledWaiting" to "En attente",
         "inbox.scheduledThisConversation" to "Cette conversation",
 
         // --- The first-run checklist -------------------------------------------------------

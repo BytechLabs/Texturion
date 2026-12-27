@@ -56,9 +56,7 @@ import com.loonext.android.features.compose.QuietHoursScheduleDialog
 import com.loonext.android.features.compose.ScheduleOutcome
 import com.loonext.android.features.compose.SendLaterPicker
 import com.loonext.android.features.compose.attachmentLabel
-import com.loonext.android.features.compose.clockOf
 import com.loonext.android.features.compose.mmsKindOf
-import com.loonext.android.features.compose.sendAtLabel
 import com.loonext.android.features.compose.sharedMmsKind
 import com.loonext.android.features.tasks.TaskWhen
 import com.loonext.android.features.tasks.formatWhen
@@ -353,7 +351,7 @@ internal fun scheduledWords(row: ScheduledMessage, locale: String): String {
     return AppStrings.translate(
         locale,
         "thread.scheduledGoesOut",
-        mapOf("when" to sendAtOf(row, locale, inSentence = true)),
+        mapOf("when" to sendAtOf(row, locale)),
     ).replace(CLOCK_SPACE, "\u00A0")
 }
 
@@ -384,22 +382,21 @@ internal fun scheduledMediaLabel(row: ScheduledMessage, locale: String): String?
  * the label stays quiet — rather than inventing a third clock and announcing a
  * difference about nothing.
  */
-internal fun sendAtOf(row: ScheduledMessage, locale: String, inSentence: Boolean = false): String {
+internal fun sendAtOf(row: ScheduledMessage, locale: String): String {
     val at = parseServerTime(row.send_at) ?: return "Scheduled"
     val here = ZoneId.systemDefault()
     val zone = zoneOf(row.clock_timezone) ?: here
-    fun said(on: ZonedDateTime) =
-        if (inSentence) formatWhen(TaskWhen(on.toLocalDate(), on, booked = false), ZonedDateTime.now(on.zone), locale, phone = on.zone)
-        else sendAtLabel(at, on.zone)
+    fun said(on: ZonedDateTime) = sendAtLabel(on, locale)
     val theirs = at.atZone(zone)
     val ours = at.atZone(here)
     val there = said(theirs)
     if (TwoClocks.sameClock(there, said(ours))) return there
     // The day is said once when it is the same day for both.
-    val mine = when {
-        theirs.toLocalDate() != ours.toLocalDate() -> said(ours)
-        inSentence -> TimestampFormat.shortClock(ours, locale)
-        else -> clockOf(at, here)
-    }
+    val mine =
+        if (theirs.toLocalDate() == ours.toLocalDate()) TimestampFormat.shortClock(ours, locale) else said(ours)
     return TwoClocks.bothClocks(there, mine, locale)
 }
+
+/** "tomorrow 8 AM", on one clock. */
+internal fun sendAtLabel(at: ZonedDateTime, locale: String): String =
+    formatWhen(TaskWhen(at.toLocalDate(), at, booked = false), ZonedDateTime.now(at.zone), locale, phone = at.zone)

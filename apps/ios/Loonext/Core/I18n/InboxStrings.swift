@@ -212,7 +212,6 @@ enum InboxStrings {
             "inbox.scheduledEmptyTitle": "Nothing scheduled",
             "inbox.scheduledNeedsYou": "Needs you",
             "inbox.scheduledGoingOut": "Going out",
-            "inbox.scheduledWaiting": "Waiting",
             "inbox.scheduledThisConversation": "This conversation",
 
             // --- First-run guidance (#476 GettingStartedCard.swift) ----------------------
@@ -607,7 +606,6 @@ enum InboxStrings {
             "inbox.scheduledEmptyTitle": "Rien de programmé",
             "inbox.scheduledNeedsYou": "Demande votre attention",
             "inbox.scheduledGoingOut": "À envoyer",
-            "inbox.scheduledWaiting": "En attente",
             "inbox.scheduledThisConversation": "Cette conversation",
 
             // --- First-run guidance (#476 GettingStartedCard.swift) ----------------------

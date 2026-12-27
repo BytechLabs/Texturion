@@ -312,11 +312,6 @@ func clockOf(_ at: Date, in zone: TimeZone) -> String {
     TimestampFormat.clock(at, timeZone: zone)
 }
 
-/// "Tue 8:00 AM" — enough to recognise what you picked, and no more.
-func sendAtLabel(_ at: Date, in zone: TimeZone, now: Date = Date()) -> String {
-    TimestampFormat.label(at, style: .long, now: now, timeZone: zone)
-}
-
 /// The destination's zone, falling back to this device's when unresolved.
 func destinationZone(_ clock: DestinationClock?) -> TimeZone {
     guard let name = clock?.timezone, let zone = TimeZone(identifier: name) else {
