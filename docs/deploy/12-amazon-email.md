@@ -1,5 +1,7 @@
 # 12. Amazon for everyday email
 
+**Status: CURRENT DIRECTION (D266).** The click path for sending everyday email through Amazon.
+
 D266. Alerts and other everyday emails go through Amazon SES. Sign-in codes, billing
 and security emails stay on Resend. Until step 6 is done, everything goes through Resend.
 
