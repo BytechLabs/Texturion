@@ -11,6 +11,19 @@ extension TaskDetail {
 
     func booking(_ clock: TaskClock) -> TaskWhen? { visitWhen(scheduled_at, clock: clock) }
 
+    /// The one to do next, once this one is finished.
+    func nextOne(_ clock: TaskClock) -> OtherTask? {
+        guard done, let next = next_task else { return nil }
+        let due = TaskDue(dueOn: next.due_on, dueAt: next.due_at, clock: clock)
+        return (visitWhen(next.scheduled_at, clock: clock) ?? due?.when).map { OtherTask(id: next.id, when: $0) }
+    }
+
+    /// The last time it was done, on the one that came after.
+    func lastOne(_ clock: TaskClock) -> OtherTask? {
+        guard !done, let last = last_task, let at = parseWireTimestamp(last.done_at) else { return nil }
+        return OtherTask(id: last.id, when: TaskWhen(day: clock.day(of: at), at: nil, booked: false))
+    }
+
     /// The visits still to come, soonest first. A task that is done has none, and one that is over stays as it was.
     func visitsAhead(_ clock: TaskClock, nameOf: (String) -> String?) -> [VisitAhead] {
         guard !done, !isHidden, let next = booking(clock), next.day >= clock.today else { return [] }
@@ -51,7 +64,10 @@ extension TaskFieldValues {
             priority: task.priorityValue,
             repeatRule: taskNeedsScope(task.repeatRule) ? task.repeatRule : nil,
             isRepeatSaved: true,
-            labels: task.labelList
+            labels: task.labelList,
+            isDone: task.done,
+            nextOne: task.nextOne(clock),
+            lastOne: task.lastOne(clock)
         )
     }
 }

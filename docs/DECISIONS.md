@@ -12023,6 +12023,18 @@ One vendor held the database, sign-in, files and live updates, with one ceiling 
 - **One setting switches everybody at once.** While `SUPABASE_URL` is Supabase's address, the server works as before and passes the new addresses on. When it is our own, everything is answered here. Nothing is written in two places, so no two copies can disagree.
 - Supabase's copy is deleted once the new places have proved themselves. Until then the vendor list says that it exists.
 
+## D295 - finished work is done again months later (amends D231, D242)
+
+A furnace is serviced once a year and gutters are cleaned twice, and for a small business that is the easiest work there is to sell. It has to happen at the moment the work is finished, since nobody goes back to a finished task to fill in "Repeat". That form had 21 choices, and a finished task offered it beside "Add due date" and "Assign someone".
+
+- **A finished task offers one thing: "Do this again"**, every 3 months, every 6 months or every year. It takes the place of the due date, the people and the repeat, which say nothing about work that is over.
+- **The next one is a task of its own**, with the same customer, address, details and people, due on that day. It comes back each time after it is done, until somebody stops it.
+- **It has a day and no visit.** Nobody can promise nine o'clock a year ahead, so it is agreed with the customer first. A repeat with visits (D242) still books itself.
+- **Both ends show the other.** The finished one says "Next one Dec 27, 2027" and the one that came back says "Last done Dec 27, 2026". Pressing it opens the other task, with its notes and photos. That line takes the place of the rule on a finished task.
+- **Work for months ahead waits out of sight.** A task that repeats joins the Planner in the weeks its day falls in, and For you two weeks before. It used to wait among the tasks to book from the day it was made, where "Book all" would have booked next year's service this week.
+- **There is no list of customers from a year ago.** It was the first idea. We can't tell which finished work comes back, so such a list would be mostly wrong, and it would be empty for every business in its first year. The crew knows it on the day, and says it in two presses.
+- Undo in the notice takes the next one away again.
+
 ## D297 - a reminder names the right day, and a yes lets the next one go (amends D158)
 
 - **A reminder that falls in the customer's night goes at the first allowed hour of the same day**, when that is still an hour before the visit. "The day before" then stays the day before. Only when it can't does it go the evening before, as D158 says.

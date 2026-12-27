@@ -783,6 +783,11 @@ enum ContactsTasksStrings {
 
             // Repeat (#693)
             "contactsTasks.repeat": "Repeat",
+            "contactsTasks.doAgain": "Do this again",
+            "contactsTasks.againMonths": "Every {count} months",
+            "contactsTasks.againSet": "It comes back by itself.",
+            "contactsTasks.nextOne": "Next one {when}",
+            "contactsTasks.lastDone": "Last done {when}",
             "contactsTasks.repeatingTask": "Repeating task",
             "contactsTasks.everyDay": "Every day",
             "contactsTasks.everyWeek": "Every week",
@@ -841,6 +846,8 @@ enum ContactsTasksStrings {
             "contactsTasks.repeatAfterWeekMany": "Repeats {n} weeks after it's done",
             "contactsTasks.repeatAfterMonthOne": "Repeats 1 month after it's done",
             "contactsTasks.repeatAfterMonthMany": "Repeats {n} months after it's done",
+            "contactsTasks.repeatAfterYearOne": "Repeats 1 year after it's done",
+            "contactsTasks.repeatAfterYearMany": "Repeats {n} years after it's done",
 
             // Which occurrences (#693)
             "contactsTasks.scopeTitle": "Repeating task",
@@ -1593,6 +1600,11 @@ enum ContactsTasksStrings {
 
             // Repeat (#693)
             "contactsTasks.repeat": "Répéter",
+            "contactsTasks.doAgain": "Refaire cette tâche",
+            "contactsTasks.againMonths": "Tous les {count} mois",
+            "contactsTasks.againSet": "Elle reviendra d'elle-même.",
+            "contactsTasks.nextOne": "La prochaine : {when}",
+            "contactsTasks.lastDone": "Dernière fois : {when}",
             "contactsTasks.repeatingTask": "Tâche récurrente",
             "contactsTasks.everyDay": "Chaque jour",
             "contactsTasks.everyWeek": "Chaque semaine",
@@ -1651,6 +1663,8 @@ enum ContactsTasksStrings {
             "contactsTasks.repeatAfterWeekMany": "Se répète {n} semaines après avoir été terminée",
             "contactsTasks.repeatAfterMonthOne": "Se répète 1 mois après avoir été terminée",
             "contactsTasks.repeatAfterMonthMany": "Se répète {n} mois après avoir été terminée",
+            "contactsTasks.repeatAfterYearOne": "Se répète 1 an après avoir été terminée",
+            "contactsTasks.repeatAfterYearMany": "Se répète {n} ans après avoir été terminée",
 
             // Which occurrences (#693)
             "contactsTasks.scopeTitle": "Tâche récurrente",
