@@ -20,8 +20,8 @@ interface MissedCallCopy {
   voicemailTitle(contactName: string): string;
   voicemailBody: string;
   voicemailDuration(seconds: number): string;
-  /** In the place of a name, when the caller hid their number. */
-  privateCaller: string;
+  /** The caller hid their number. */
+  privateVoicemailTitle: string;
   /** There is no conversation to open. */
   voicemailInCalls: string;
   /**
@@ -43,8 +43,8 @@ interface MissedCallCopy {
 const EN: MissedCallCopy = {
   voicemailTitle: (contactName) => `Voicemail from ${contactName}`,
   voicemailBody: "Open the conversation to listen.",
-  voicemailDuration: (seconds) => `Voicemail, ${seconds} s`,
-  privateCaller: "a private number",
+  voicemailDuration: (seconds) => `${seconds} s`,
+  privateVoicemailTitle: "Voicemail from a private number",
   voicemailInCalls: "Open Calls to listen.",
   title: (contactName) => `Missed call from ${contactName}`,
   bodyTexted: "We texted them so they can book by reply.",
@@ -70,9 +70,9 @@ const EN: MissedCallCopy = {
 const FR_CA: MissedCallCopy = {
   voicemailTitle: (contactName) => `Message vocal de ${contactName}`,
   voicemailBody: "Ouvrez la conversation pour l’écouter.",
-  voicemailDuration: (seconds) => `Message vocal, ${seconds} s`,
-  privateCaller: "un numéro masqué",
-  voicemailInCalls: "Ouvrez les appels pour l’écouter.",
+  voicemailDuration: (seconds) => `${seconds} s`,
+  privateVoicemailTitle: "Message vocal d’un numéro masqué",
+  voicemailInCalls: "Ouvrez Appels pour l’écouter.",
   title: (contactName) => `Appel manqué de ${contactName}`,
   bodyTexted:
     "Nous leur avons envoyé un texto pour qu'ils puissent réserver en répondant.",

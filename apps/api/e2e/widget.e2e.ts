@@ -205,7 +205,7 @@ describe("#748 the website widget, from a customer's page to the inbox", () => {
     const emailsBefore = h.emails.length;
     await page.locator("button.send").click();
     await expect
-      .poll(() => page.getByText("Sent. They will text you back on that number.").count(), {
+      .poll(() => page.getByText("We will text you back on 604 555 0149.").count(), {
         timeout: 20_000,
       })
       .toBe(1);

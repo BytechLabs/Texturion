@@ -290,7 +290,7 @@ export async function notifyPrivateVoicemail(
   const alert = (locale: Locale) => {
     const copy = MISSED_CALL_COPY[locale];
     return {
-      title: copy.voicemailTitle(copy.privateCaller),
+      title: copy.privateVoicemailTitle,
       body: preview ?? copy.voicemailDuration(input.seconds),
       url: `${env.APP_ORIGIN}/calls/${input.callSessionId}`,
     };

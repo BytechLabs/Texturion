@@ -135,7 +135,7 @@ it("tells everybody who can see the line about a voicemail from a hidden number"
 
   const data = service.sends[0].message.data as Record<string, string>;
   expect(data.title).toBe("Voicemail from a private number");
-  expect(data.body).toBe("Voicemail, 35 s");
+  expect(data.body).toBe("35 s");
   expect(data.url).toMatch(/\/calls\/call-sess-1$/);
 });
 
@@ -223,7 +223,7 @@ describe(notifyVoicemail, () => {
   });
 
   it.each([
-    [null, "Voicemail, 35 s"],
+    [null, "35 s"],
     ["🧰".repeat(141), "🧰".repeat(140)],
   ])("falls back to the transcript or duration", async (transcript, body) => {
     const { sb, routes } = buildWorld();

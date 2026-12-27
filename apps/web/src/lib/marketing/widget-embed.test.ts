@@ -89,6 +89,8 @@ describe("the embed", () => {
 
     expect(panel.hidden).toBe(false);
     expect(launcher.getAttribute("aria-expanded")).toBe("true");
+    // Its words are the panel's heading now.
+    expect(launcher.hidden).toBe(true);
     expect(panel.getAttribute("role")).toBe("dialog");
     expect(panel.getAttribute("aria-modal")).toBe("true");
     // NAMED. `role="dialog"` with no accessible name announces itself as
@@ -188,7 +190,7 @@ describe("the embed", () => {
         { status: 200, body: { ok: true } },
       );
       await submit(root);
-      expect(root.querySelector(".sub")!.textContent).toContain("604 555 0148");
+      expect(root.querySelector(".sub")!.textContent).toContain("604\u00A0555\u00A00148");
 
       field(root, "#lx-code").value = "111111";
       await submit(root);
@@ -205,6 +207,36 @@ describe("the embed", () => {
 
       expect(sent.at(-1)!.body).toMatchObject({ verificationId: "second", code: "222222", message: "Burst pipe" });
       expect(root.querySelector("form")!.hidden).toBe(true);
+      expect(root.querySelector("h2")!.textContent).toBe("Sent");
+      expect(root.querySelector(".sub")!.textContent).toBe("We will text you back on 604\u00A0555\u00A00149.");
+      expect(root.activeElement).toBe(root.querySelector(".close"));
+    });
+
+    it("goes back to the code on its way instead of asking for another within a minute", async () => {
+      const root = mount();
+      root.querySelector<HTMLButtonElement>(".launch")!.click();
+      field(root, "#lx-phone").value = "604 555 0149";
+      field(root, "#lx-msg").value = "Burst pipe";
+      answers.push({ status: 202, body: { verificationId: "first" } });
+      await submit(root);
+
+      root.querySelector<HTMLButtonElement>(".again")!.click();
+      await submit(root);
+
+      expect(sent).toHaveLength(1);
+      expect(problem(root)).toBe("");
+      expect(root.querySelector(".sub")!.textContent).toBe("We just texted 604\u00A0555\u00A00149. It can take a minute.");
+      expect((root.activeElement as HTMLElement).id).toBe("lx-code");
+    });
+
+    it("never shows the visitor what a failed spam check is called", async () => {
+      const root = mount({ "data-lang": "fr-CA" });
+      root.querySelector<HTMLButtonElement>(".launch")!.click();
+      field(root, "#lx-phone").value = "604 555 0149";
+      field(root, "#lx-msg").value = "Fuite";
+      answers.push({ status: 422, body: { error: { code: "validation_failed", message: "Captcha token is required." } } });
+      await submit(root);
+      expect(problem(root)).toBe("Ça n'a pas fonctionné. Réessayez dans un moment.");
     });
   });
 
@@ -245,7 +277,7 @@ describe("the embed", () => {
   });
 
   it("is plain ASCII, so a page that isn't UTF-8 still reads its accents right", () => {
-    expect(/^[\0-\x7F]*$/.test(SOURCE)).toBe(true);
+    expect(/^[\0-\u007F]*$/.test(SOURCE)).toBe(true);
     expect(mount({ "data-lang": "fr-CA" }).querySelector(".launch")!.textContent).toBe("Écrivez-nous");
   });
 
