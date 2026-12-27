@@ -362,7 +362,6 @@ const LOUS_CAN = list(
    préparer prépare afficher affiche consulter faire fasse`,
 );
 const OWN_I = list("i i'll i'd me je j moi");
-const OWN_TURNS = list("but and then so mais et puis alors");
 const OWN_YOU = list("you you'll you'd we we'll we'd vous nous");
 const OWN_NOT = list("can't cannot won't don't couldn't wouldn't shouldn't not ne n pas");
 /** What a doing word follows when somebody is asked or offered to do it: "to draft", "can list", "or check". */
@@ -429,11 +428,10 @@ export function louOwnWordsOutside(sentence: string, given: ReadonlySet<string> 
     const prev = elided ? lead : (said[at - 1] ?? START);
     const earlier = elided ? (said[at - 1] ?? START) : (said[at - 2] ?? START);
     for (const one of elided ? [lead, word] : [word]) {
+      // "I can't call them, but I will text them": what Lou cannot do ends at the next "I".
       if (OWN_I.has(one)) [lous, cannot] = [true, false];
       else if (OWN_YOU.has(one)) [lous, cannot] = [false, false];
       else if (OWN_NOT.has(one)) cannot = true;
-      // "I can't call them, but I will text them": what it cannot do ends where the next part begins.
-      else if (OWN_TURNS.has(one)) cannot = false;
     }
     if (OWN_DOES.has(word) || NOT_LOUS.has(word)) {
       // "The draft reply" and "a thank-you text" are things.
