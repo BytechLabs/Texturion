@@ -52,7 +52,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -203,6 +202,7 @@ import com.loonext.android.ui.common.SelectAction
 import com.loonext.android.ui.common.asToggleButton
 import com.loonext.android.ui.common.cappedAtLargeText
 import com.loonext.android.ui.common.phoneNumberCopyAction
+import com.loonext.android.ui.common.rememberListFromTop
 import com.loonext.android.ui.common.selectableRow
 import com.loonext.android.ui.common.stepsAside
 import kotlinx.serialization.json.JsonObject
@@ -2053,7 +2053,9 @@ private fun ConversationListPane(
     barHeight: Dp,
     onOpen: (String) -> Unit,
 ) {
-    val listState = rememberLazyListState()
+    val pinned = controller.pinnedRows
+    val rows = controller.rows
+    val listState = rememberListFromTop(if (pinned.isEmpty()) rows.firstOrNull()?.id else "pinned")
     LaunchedEffect(listState, controller) {
         snapshotFlow {
             val info = listState.layoutInfo
@@ -2065,7 +2067,7 @@ private fun ConversationListPane(
             }
     }
 
-    val empty = controller.rows.isEmpty() && controller.pinnedRows.isEmpty()
+    val empty = rows.isEmpty() && pinned.isEmpty()
     if (empty) {
         EmptyState(
             title = when {
@@ -2101,18 +2103,17 @@ private fun ConversationListPane(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = maxOf(24.dp, barHeight)),
     ) {
-        val hasPinned = controller.pinnedRows.isNotEmpty()
-        if (hasPinned) {
+        if (pinned.isNotEmpty()) {
             item(key = "pinned-header") {
-                SectionHeader(t("inbox.sectionPinned"), count = controller.pinnedRows.size)
+                SectionHeader(t("inbox.sectionPinned"), count = pinned.size)
             }
             itemsIndexed(
-                controller.pinnedRows,
+                pinned,
                 key = { _, row -> "pin:${row.id}" },
             ) { index, row ->
                 GroupedRow(
                     first = index == 0,
-                    last = index == controller.pinnedRows.lastIndex,
+                    last = index == pinned.lastIndex,
                     // Realtime arrivals fade in; re-sorts glide instead of jump.
                     modifier = Modifier.animateItem()
                         .then(if (selecting) Modifier else conversationRowActions(row, controller)),
@@ -2135,17 +2136,17 @@ private fun ConversationListPane(
                     }
                 }
             }
-            if (controller.rows.isNotEmpty()) {
+            if (rows.isNotEmpty()) {
                 item(key = "rest-header") {
                     Spacer(Modifier.height(14.dp))
                     SectionHeader(t("inbox.sectionConversations"))
                 }
             }
         }
-        itemsIndexed(controller.rows, key = { _, row -> row.id }) { index, row ->
+        itemsIndexed(rows, key = { _, row -> row.id }) { index, row ->
             GroupedRow(
                 first = index == 0,
-                last = index == controller.rows.lastIndex,
+                last = index == rows.lastIndex,
                 modifier = Modifier.animateItem()
                     .then(if (selecting) Modifier else conversationRowActions(row, controller)),
                 // #275: in selection mode a tap toggles rather than opens. That is

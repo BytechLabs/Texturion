@@ -12,7 +12,7 @@ import {
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/utils"
-import { keepOpenForCallBar } from "@/components/ui/call-bar-outside"
+import { keepOpenForCallBar } from "@/components/ui/outside-press"
 
 function DropdownMenu({
   ...props

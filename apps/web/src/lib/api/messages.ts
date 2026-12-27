@@ -352,6 +352,7 @@ export function useEditNote() {
 export function useSetMessageDone(conversationId: string) {
   const companyId = useCompanyId();
   const queryClient = useQueryClient();
+  const t = useT();
   return useMutation({
     mutationFn: (input: { messageId: string; done: boolean }) =>
       apiFetch<Message>(`/v1/messages/${input.messageId}`, {
@@ -395,7 +396,8 @@ export function useSetMessageDone(conversationId: string) {
         detailInverse: detailInversePatch(previousDetail, input.messageId, patch),
       };
     },
-    onError: (_error, input, context) => {
+    onError: (error, input, context) => {
+      toast.error(error instanceof ApiError ? error.message : t("common.saveFailed"));
       if (context?.threadInverse) {
         queryClient.setQueryData<ThreadData>(
           keys.thread(companyId, conversationId),
@@ -450,6 +452,7 @@ export function useSetMessageDone(conversationId: string) {
 export function useSetMessagePinned(conversationId: string) {
   const companyId = useCompanyId();
   const queryClient = useQueryClient();
+  const t = useT();
   return useMutation({
     mutationFn: (input: { messageId: string; pinned: boolean }) =>
       apiFetch<Message>(`/v1/messages/${input.messageId}`, {
@@ -489,7 +492,8 @@ export function useSetMessagePinned(conversationId: string) {
         detailInverse: detailInversePatch(previousDetail, input.messageId, patch),
       };
     },
-    onError: (_error, input, context) => {
+    onError: (error, input, context) => {
+      toast.error(error instanceof ApiError ? error.message : t("thread.pinUpdateFailed"));
       if (context?.threadInverse) {
         queryClient.setQueryData<ThreadData>(
           keys.thread(companyId, conversationId),

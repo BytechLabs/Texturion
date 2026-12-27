@@ -359,7 +359,7 @@ function ConversationRowView({
           )}
           <span className={cn("min-w-0 break-words", compact ? "line-clamp-1" : "line-clamp-2")}>
             {deliveryFailure && (
-              <span className={cn("mr-1 whitespace-nowrap font-medium", unsent !== null && isSending ? "text-app-muted" : "text-destructive")}>
+              <span className={cn("mr-1 whitespace-nowrap font-medium", unsent !== null && isSending ? "text-app-muted" : "text-app-clay")}>
                 {(unsent === null || !isSending) && <TriangleAlert className="mr-1 inline size-3 align-[-1px]" aria-hidden />}
                 {deliveryFailure}
               </span>
