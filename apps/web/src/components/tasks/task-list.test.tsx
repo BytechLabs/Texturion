@@ -15,7 +15,9 @@ import type { TaskPageState } from "./task-view-url";
 type Query = Record<string, string | number | boolean | undefined>;
 interface Options { method?: string; searchParams?: Query; body?: unknown }
 
-const { apiFetch, openTask, mutate, undoToast, team } = vi.hoisted(() => ({
+const { apiFetch, openTask, mutate, undoToast, team, canDelete, sayDeleted } = vi.hoisted(() => ({
+  canDelete: { value: false },
+  sayDeleted: vi.fn(),
   apiFetch: vi.fn<(path: string, options?: Options) => Promise<unknown>>(),
   openTask: vi.fn(),
   mutate: vi.fn(),
@@ -34,7 +36,7 @@ vi.mock("@/lib/company/provider", () => ({
   useCompanyId: () => "c-1",
   useActiveCompany: () => ({ companyId: "c-1", role: "owner", userId: "u1" }),
 }));
-vi.mock("@/lib/hooks/use-records-delete", () => ({ useCanDeleteRecords: () => false, useDeletedToast: () => vi.fn() }));
+vi.mock("@/lib/hooks/use-records-delete", () => ({ useCanDeleteRecords: () => canDelete.value, useDeletedToast: () => sayDeleted }));
 vi.mock("./task-actions", () => ({ useTaskRowActions: () => ({ actions: [], dialogs: null }) }));
 vi.mock("./use-task-drawer", () => ({ useTaskDrawer: () => ({ openTask }) }));
 vi.mock("./use-task-mutations", () => ({ useTickTask: () => ({ tick: mutate, isPending: false }) }));
@@ -55,6 +57,7 @@ beforeEach(() => {
   server = { open: [], done: [] };
   team.members = [DANA, SAM];
   team.timezone = undefined;
+  canDelete.value = false;
   vi.clearAllMocks();
   apiFetch.mockImplementation(async (path, options) => {
     if (path === "/v1/tasks/bulk") return { matched: 1, applied: [{ id: "a" }], failed: [], capped: false };
@@ -160,6 +163,24 @@ describe("selecting", () => {
     await waitFor(() => expect(screen.queryByText("1 selected")).toBeNull());
     expect(apiFetch).toHaveBeenCalledWith("/v1/tasks/bulk", expect.objectContaining({ body: { action: "mark_done", ids: ["a"] } }));
   });
+});
+
+describe("deleting several", () => {
+  it.each([[1, "A text will tell the customer that their visit is canceled."], [2, "A text will tell 2 customers that their visit is canceled."]])(
+    "says that %i of the customers are told", async (told, line) => {
+      canDelete.value = true;
+      server.open = [task("a"), task("b")];
+      const lists = apiFetch.getMockImplementation();
+      apiFetch.mockImplementation(async (path, options) => path === "/v1/tasks/bulk"
+        ? { matched: 2, applied: [{ id: "a" }, { id: "b" }], failed: [], capped: false, customers_told: told }
+        : lists?.(path, options));
+      renderList({ selecting: true });
+      fireEvent.click(await screen.findByRole("button", { name: "Task a" }));
+      fireEvent.keyDown(screen.getByRole("button", { name: "More actions" }), { key: "Enter" });
+      fireEvent.click(screen.getByText("Delete"));
+      await waitFor(() => expect(sayDeleted).toHaveBeenCalledOnce());
+      expect(sayDeleted.mock.calls[0][0]).toBe(`2 tasks moved to Trash. ${line}`);
+    });
 });
 
 describe("finished tasks", () => {
