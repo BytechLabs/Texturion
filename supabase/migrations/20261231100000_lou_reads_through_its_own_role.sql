@@ -9,8 +9,9 @@
 -- lou_reader can only read, only the tables and columns listed here, and only
 -- the rows of the one workspace named in the signed pass the server sets for
 -- the transaction. A query that forgets the workspace still gets one workspace
--- back. A pass that names no workspace gets nothing. Postgres ends any query of
--- this role after two seconds, so a lookup can never hold the database.
+-- back. A pass that names no workspace gets nothing. The role's own settings
+-- end a query after two seconds and a transaction left open after five, and the
+-- role can hold only a few connections, so a lookup does not hold the database.
 --
 -- The database checks the pass itself, with plain Postgres and pgcrypto: no
 -- gateway stands between Lou and these rules, so they hold wherever this
@@ -30,8 +31,12 @@ begin
 end $$;
 
 -- Applied when the role signs in, which is why Lou signs in as this role and
--- does not switch to it from another.
+-- does not switch to it from another. They are the role's defaults: the reader
+-- on the server never changes a setting, and it is the only thing that signs in
+-- as this role.
 alter role lou_reader set statement_timeout = '2s';
+alter role lou_reader set idle_in_transaction_session_timeout = '5s';
+alter role lou_reader connection limit 10;
 
 grant usage on schema public to lou_reader;
 
@@ -143,74 +148,135 @@ end $$;
 grant execute on function public.lou_pass() to lou_reader;
 grant execute on function public.lou_company_id() to lou_reader;
 
+-- What Lou may read, table by table and column by column. A column is Lou's
+-- only when it is written here, so one added later is not read until a
+-- migration says so. The rule for a column: every member who may open the inbox
+-- already sees it in the app. Settings, who is kept off which line, what a
+-- provider sent back, and anything about a sign-in are not on the list.
 do $$
 declare
-  t text;
-  cols text;
+  r record;
 begin
-  foreach t in array array[
-    'attachments',
-    'call_records',
-    'calls',
-    'company_members',
-    'contact_addresses',
-    'contact_phones',
-    'contact_tags',
-    'contacts',
-    'conversation_events',
-    'conversation_summaries',
-    'conversations',
-    'job_ratings',
-    'lead_sources',
-    'member_time_off',
-    'message_attachments',
-    'messages',
-    'number_access',
-    'opt_outs',
-    'payment_requests',
-    'phone_numbers',
-    'quotes',
-    'scheduled_messages',
-    'tags',
-    'task_assignees',
-    'task_comments',
-    'task_events',
-    'task_schedule_blocks',
-    'task_series',
-    'task_tags',
-    'tasks',
-    'templates'
-  ]
+  for r in
+    select l.t, string_to_array(l.cols, ' ') as cols
+    from (values
+    ('attachments',
+      'id company_id owner_type owner_id conversation_id file_name content_type '
+      'size_bytes uploaded_by_user_id created_at quarantined_at'),
+    ('calls',
+      'id company_id phone_number_id caller_e164 caller_name contact_id '
+      'conversation_id direction outcome state started_at answered_at ended_at '
+      'answered_by_user_id forward_seconds voicemail_seconds voicemail_transcript '
+      'voicemail_intake screening_result created_at'),
+    ('company_members',
+      'id company_id user_id role deactivated_at created_at'),
+    ('contact_addresses',
+      'id company_id contact_id label address is_primary created_at updated_at'),
+    ('contact_phones',
+      'id company_id contact_id phone_e164 label created_at'),
+    ('contact_tags',
+      'company_id contact_id tag_id created_at'),
+    ('contacts',
+      'id company_id phone_e164 name business_name email address notes '
+      'custom_values timezone locale primary_number_label consent_source consent_at '
+      'created_by_user_id created_at updated_at'),
+    ('conversation_events',
+      'id company_id conversation_id actor_user_id type created_at'),
+    ('conversation_summaries',
+      'conversation_id company_id lines created_at'),
+    ('conversations',
+      'id company_id contact_id phone_number_id contact_phone_e164 status is_spam '
+      'assigned_user_id last_message_at awaiting_reply_since closed_at pinned_at '
+      'emergency_at lead_source_id last_outbound_failed_at created_at updated_at'),
+    ('job_ratings',
+      'id company_id task_id conversation_id contact_id rated_user_id score '
+      'asked_at answered_at created_at'),
+    ('lead_sources',
+      'id company_id name archived_at created_at'),
+    ('member_time_off',
+      'id company_id user_id starts_on ends_on created_at'),
+    ('message_attachments',
+      'id message_id company_id content_type size_bytes created_at quarantined_at'),
+    ('messages',
+      'id company_id conversation_id direction body status sent_by_user_id '
+      'automated source media_count task_id work_phase done_at done_by_user_id '
+      'pinned_at reaction_to_message_id reaction_emoji reaction_removed '
+      'error_reason edited_at created_at'),
+    ('opt_outs',
+      'id company_id phone_e164 source created_at revoked_at'),
+    ('payment_requests',
+      'id company_id conversation_id contact_id message_id amount_cents currency '
+      'description status amount_received_cents amount_refunded_cents paid_at '
+      'paid_by refunded_at disputed_at cancelled_at expires_at reminded_at '
+      'created_by created_at updated_at'),
+    ('phone_numbers',
+      'id company_id status number_e164 label country timezone created_at'),
+    ('quotes',
+      'id company_id conversation_id contact_id message_id amount_cents currency '
+      'description status expires_at sent_at viewed_at decided_at decided_by_name '
+      'decline_reason replaces_quote_id reminded_at created_by created_at '
+      'updated_at'),
+    ('scheduled_messages',
+      'id company_id conversation_id task_id body send_at clock_timezone status '
+      'held_reason held_at expires_at sent_message_id canceled_at canceled_by '
+      'created_by origin reminder_offset_minutes created_at updated_at'),
+    ('tags',
+      'id company_id name color pipeline_stage description created_at updated_at'),
+    ('task_assignees',
+      'company_id task_id user_id added_at added_by'),
+    ('task_comments',
+      'id company_id task_id author_user_id body work_phase created_at edited_at'),
+    ('task_events',
+      'id company_id task_id actor_user_id kind from_value to_value origin '
+      'created_at'),
+    ('task_schedule_blocks',
+      'id company_id task_id assignee_id starts_at ends_at locked'),
+    ('task_series',
+      'id company_id kind unit every weekdays month_day nth nth_weekday ends_kind '
+      'ends_on ends_after paused stopped_at time_zone due_time due_time_set '
+      'anchor_on title description assigned_user_id assignee_ids priority '
+      'addr_street addr_unit addr_city addr_state addr_postal_code addr_country '
+      'contact_id conversation_id label_ids remind_customer visits checklist '
+      'created_by_user_id created_at updated_at'),
+    ('task_tags',
+      'company_id task_id tag_id created_at'),
+    ('tasks',
+      'id company_id number title description priority assigned_user_id due_at '
+      'due_on due_time_set visit_at done_at done_by_user_id confirmed_at '
+      'confirmed_by reminders_off conversation_id contact_id message_id '
+      'source_call_id series_id occurrence_no occurrence_on addr_street addr_unit '
+      'addr_city addr_state addr_postal_code addr_country lat lng checklist '
+      'dispatch_estimate dispatch_windows created_by_user_id created_at updated_at'),
+    ('templates',
+      'id company_id name body category created_by created_at updated_at')
+    ) as l(t, cols)
   loop
     if not exists (
       select 1 from information_schema.columns
-      where table_schema = 'public' and table_name = t and column_name = 'company_id'
+      where table_schema = 'public' and table_name = r.t and column_name = 'company_id'
     ) then
-      raise exception 'lou_reader: public.% has no company_id to fence it by', t;
+      raise exception 'lou_reader: public.% has no company_id to fence it by', r.t;
     end if;
     if not (
       select c.relrowsecurity from pg_class c
       join pg_namespace n on n.oid = c.relnamespace
-      where n.nspname = 'public' and c.relname = t
+      where n.nspname = 'public' and c.relname = r.t
     ) then
-      raise exception 'lou_reader: public.% has row security off', t;
+      raise exception 'lou_reader: public.% has row security off', r.t;
+    end if;
+    if not ('company_id' = any (r.cols)) then
+      raise exception 'lou_reader: the list for public.% leaves out company_id', r.t;
     end if;
 
-    -- Column by column, so a column added later is not Lou's to read until a
-    -- migration says so, and nothing that looks like a key or a provider's
-    -- reference is ever granted.
-    select string_agg(quote_ident(column_name), ', ' order by ordinal_position)
-      into cols
-    from information_schema.columns
-    where table_schema = 'public'
-      and table_name = t
-      and column_name !~ '(token|secret|password|credential|signature|idempotency|call_control|call_session|call_leg|_hash$|_key$|_path$|_url$|^stripe_|^telnyx_|^provider_)';
-
-    execute format('grant select (%s) on public.%I to lou_reader', cols, t);
+    execute format(
+      'grant select (%s) on public.%I to lou_reader',
+      (select string_agg(quote_ident(c), ', ') from unnest(r.cols) c),
+      r.t
+    );
     execute format(
       'create policy lou_reads_one_workspace on public.%I for select to lou_reader '
       'using (company_id = (select public.lou_company_id()))',
-      t
+      r.t
     );
   end loop;
 end $$;
