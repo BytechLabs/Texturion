@@ -34,7 +34,7 @@ vi.mock("@/lib/company/provider", () => ({
   useCompanyId: () => "c-1",
   useActiveCompany: () => ({ companyId: "c-1", role: "owner", userId: "u1" }),
 }));
-vi.mock("@/lib/hooks/use-records-delete", () => ({ useCanDeleteRecords: () => false }));
+vi.mock("@/lib/hooks/use-records-delete", () => ({ useCanDeleteRecords: () => false, useDeletedToast: () => vi.fn() }));
 vi.mock("./task-actions", () => ({ useTaskRowActions: () => ({ actions: [], dialogs: null }) }));
 vi.mock("./use-task-drawer", () => ({ useTaskDrawer: () => ({ openTask }) }));
 vi.mock("./use-task-mutations", () => ({ useTickTask: () => ({ tick: mutate, isPending: false }) }));

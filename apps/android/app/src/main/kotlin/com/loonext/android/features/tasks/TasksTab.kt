@@ -37,6 +37,7 @@ import com.loonext.android.core.data.CacheKeys
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
+import com.loonext.android.core.model.BookingCorrection
 import com.loonext.android.core.model.Capability
 import com.loonext.android.core.model.Me
 import com.loonext.android.core.model.MemberRole
@@ -107,6 +108,9 @@ fun TasksTab(
     var newTaskOpen by remember { mutableStateOf(false) }
     var plannerOpen by remember { mutableStateOf(false) }
     var assigning by remember { mutableStateOf<Task?>(null) }
+    var asksWhichToDelete by remember { mutableStateOf<Task?>(null) }
+    /** Deleted, with the text its customer will get. */
+    var deleted by remember { mutableStateOf<Pair<Task, BookingCorrection>?>(null) }
 
     val members = rememberCacheFirst(cache, CacheKeys.inboxMembers(companyId), refreshKey) {
         mutations.members(companyId).data
@@ -222,13 +226,46 @@ fun TasksTab(
         graph.finish { save { mutations.setAssignees(companyId, task.id, ids) } }
     }
 
+    fun sayDeleted(ids: List<String>, message: String) =
+        graph.sayDeleted(companyId, ids, message, locale, onRestored = { refreshKey++ })
+
+    fun sayDeleted(task: Task, told: BookingCorrection?) =
+        sayDeleted(listOf(task.id), withCorrection(translate("contactsTasks.taskDeleted"), told, locale))
+
+    fun delete(task: Task, reach: TaskScope?) {
+        haptics.reject()
+        graph.finish {
+            var queued: BookingCorrection? = null
+            if (!save { queued = mutations.delete(companyId, task.id, reach) }) return@finish
+            val told = queued
+            if (told != null && scope.isActive) deleted = task to told else sayDeleted(task, told)
+        }
+    }
+    asksWhichToDelete?.let { task ->
+        DeleteScopeDialog(
+            onPick = {
+                asksWhichToDelete = null
+                delete(task, it)
+            },
+            onDismiss = { asksWhichToDelete = null },
+        )
+    }
+    deleted?.let { (task, told) ->
+        BookingCorrectionSheet(told, graph, companyId, onClose = {
+            deleted = null
+            sayDeleted(task, told = null)
+        })
+    }
+
     fun changePicked(picked: List<Task>, change: BulkTaskChange) {
         savingBulk = true
         graph.finish {
             try {
                 val result = mutations.bulk(companyId, picked.map { it.id }, change)
                 selection = null
-                say(bulkTaskMessage(change, result, locale))
+                val message = bulkTaskMessage(change, result, locale)
+                val deleted = if (change.action == "delete") result.applied.map { it.id } else emptyList()
+                if (deleted.isEmpty()) say(message) else sayDeleted(deleted, message)
             } catch (cause: CancellationException) {
                 throw cause
             } catch (_: Exception) {
@@ -348,6 +385,7 @@ fun TasksTab(
                                     onToggleDone = ::toggleDone,
                                     onAssign = { it: Task -> assigning = it }.takeIf { showPeople },
                                     onOpen = onOpenTask,
+                                    onDelete = { if (needsScopeChoice(it.repeat)) asksWhichToDelete = it else delete(it, null) },
                                     onChanged = { refreshKey++ },
                                     onMessage = ::say,
                                 )

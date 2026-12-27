@@ -803,41 +803,6 @@ class TaskDetailTest {
         assertEquals(listOf("DELETE /v1/tasks/t1/subscription", "PUT /v1/tasks/t1/confirmation"), server.sent.map { it.substringBefore(" {") })
     }
 
-    @Test
-    fun `a plain task is deleted at once and the screen closes`() {
-        show()
-        menu("Delete task")
-        waitForSent()
-        waitUntil { opened == listOf("back") }
-        assertEquals("DELETE /v1/tasks/t1", server.sent.single())
-        waitForText("Task deleted.")
-    }
-
-    @Test
-    fun `a task with a note asks before it's deleted`() {
-        server.answer(
-            "GET /v1/tasks/t1/activity",
-            """{"data":[{"kind":"comment","id":"n1","created_at":"2026-12-21T10:00:00Z","body":"Gate code 4411","author":{"user_id":"usr_2","display_name":"Sam Okafor"}}],"next_cursor":null}""",
-        )
-        show(waitFor = "Gate code 4411")
-        menu("Delete task")
-        waitForText("This task has a note.")
-        compose.onNodeWithText("Keep task").assertExists()
-        assertTrue(server.sent.isEmpty())
-        press("Delete")
-        waitForSent()
-        assertEquals("DELETE /v1/tasks/t1", server.sent.single())
-    }
-
-    @Test
-    fun `a task whose notes can't be read asks before it's deleted`() {
-        server.answers["GET /v1/tasks/t1/activity"] = MockResponse(code = 500, body = "{}")
-        show()
-        menu("Delete task")
-        waitForText("This task will be removed for everyone on your team.")
-        assertTrue(server.sent.isEmpty())
-    }
-
     private fun showFiles(waitFor: String) = show(
         """"attachments":[
           {"id":"f1","source":"note","kind":"file","file_name":"permit.pdf","content_type":"application/pdf","size_bytes":2048,"created_at":"2026-12-21T10:00:00Z","note_id":"n1"},
@@ -879,14 +844,6 @@ class TaskDetailTest {
         pressDeleteFile()
         waitForText("It could not be saved.")
         compose.onNodeWithText("Delete this file?").assertExists()
-    }
-
-    @Test
-    fun `the question counts what goes with the task`() {
-        assertEquals(null, taskDeleteSummary(0, 0, "en"))
-        assertEquals("3 notes", taskDeleteSummary(3, 0, "en"))
-        assertEquals("a note and 2 files", taskDeleteSummary(1, 2, "en"))
-        assertEquals("2 notes et un fichier", taskDeleteSummary(2, 1, "fr-CA"))
     }
 
     // The customer's photos

@@ -15,8 +15,8 @@ import androidx.compose.ui.unit.dp
 /** How strongly a button is filled with its label's own colour. */
 internal const val BUTTON_FILL_ALPHA = 0.1f
 private const val DISABLED_ALPHA = 0.4f
-private val COMPACT_HEIGHT = 32.dp
-private val COMPACT_PADDING = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+internal val COMPACT_HEIGHT = 32.dp
+internal val COMPACT_PADDING = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
 
 /**
  * The button for everything but a view's one main action, drawn like the iPhone's: a wash of

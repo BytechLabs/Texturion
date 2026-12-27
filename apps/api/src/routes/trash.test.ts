@@ -318,6 +318,39 @@ describe("#691 trash, restore, delete forever", () => {
     });
   });
 
+  it("lists tasks for an app that asks for them, beside its files", async () => {
+    const sb = world("admin", {
+      api_list_trash: (args) => (args.p_include_files && args.p_include_tasks
+        ? [{
+            kind: "task",
+            id: MESSAGE_ID,
+            deleted_at: "2026-12-28T10:00:00Z",
+            deleted_by_user_id: null,
+            purge_after: "2027-01-27T10:00:00Z",
+            title: "Fix the sink",
+            later: 0,
+          }]
+        : []),
+    });
+    await expect((await call(sb, "GET", "/trash?include=files")).json()).resolves.toMatchObject({ data: [] });
+    await expect((await call(sb, "GET", "/trash?include=files,tasks")).json()).resolves.toMatchObject({
+      data: [{ kind: "task", task: { title: "Fix the sink", later: 0 } }],
+    });
+  });
+
+  it("restores a task, and says what its customer is about to be told", async () => {
+    const correction = { id: CALL_ID, body: "Your appointment is now Tue, Jan 5.", recipient: "Ann" };
+    let told: typeof correction | null = correction;
+    const sb = world("admin", { api_restore_trash: () => ({ outcome: "restored", correction: told }) });
+    const target = { kind: "task", id: MESSAGE_ID };
+    await expect((await call(sb, "POST", "/trash/restore", target)).json()).resolves.toEqual({ ...target, correction });
+    told = null;
+    await expect((await call(sb, "POST", "/trash/restore", target)).json()).resolves.toEqual(target);
+    expect(sb.find("POST", "/rest/v1/audit_log")[0].body).toMatchObject({
+      action: "record.restored", target_type: "task", target_id: MESSAGE_ID,
+    });
+  });
+
   it("restores a file and deletes one forever", async () => {
     const sb = world("admin", {
       api_restore_trash: () => ({ outcome: "restored" }),
@@ -355,9 +388,9 @@ describe("#691 trash, restore, delete forever", () => {
   it("refuses an unknown kind", async () => {
     const sb = world("admin");
     expect(
-      (await call(sb, "POST", "/trash/restore", { kind: "task", id: MESSAGE_ID })).status,
+      (await call(sb, "POST", "/trash/restore", { kind: "quote", id: MESSAGE_ID })).status,
     ).toBe(422);
-    expect((await call(sb, "DELETE", `/trash/task/${MESSAGE_ID}`)).status).toBe(422);
+    expect((await call(sb, "DELETE", `/trash/quote/${MESSAGE_ID}`)).status).toBe(422);
   });
 
   it("returns the scheduled text counts when a conversation is restored", async () => {
