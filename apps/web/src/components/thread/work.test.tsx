@@ -32,7 +32,6 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), useSea
 vi.mock("@/lib/api/client", () => ({ apiFetch }));
 vi.mock("@/components/ui/optimistic-undo", () => ({ undoableToast }));
 vi.mock("@/components/tasks/use-task-drawer", () => ({ useTaskDrawer: () => ({ openTask }) }));
-vi.mock("@/components/tasks/linked-tasks", () => ({ LinkedTasks: () => null }));
 vi.mock("@/components/inbox/member-avatar", () => ({ useMemberNames: () => new Map([["sam", "Sam"], ["me", "Dana"]]) }));
 
 const HOUR = 3_600_000;
@@ -287,7 +286,7 @@ it("shows a teammate's note that has gone out of sight, and takes you to it", as
 it("lists the money, the tasks and the notes, each thing once", async () => {
   const { panel } = await show({
     payments: [owed()],
-    tasks: [task({ due_on: "2099-01-05", message_id: "n2" }), task({ id: "t2", title: "Old job", done: true })],
+    tasks: [task({ due_on: "2099-01-05", message_id: "n2" }), task({ id: "t2", title: "Old job", done: true, done_at: "2020-01-15T18:00:00Z", assignee_ids: ["sam"] })],
     messages: [note("n1", -40), note("n2", -41, { body: "Swap the heater when it comes in" })],
   });
   // How late it is, here as in the line under the name.
@@ -298,7 +297,8 @@ it("lists the money, the tasks and the notes, each thing once", async () => {
   expect(openTask).toHaveBeenCalledWith("t1");
   expect(panel.queryByText("Old job")).toBeNull();
   fireEvent.click(panel.getByRole("button", { name: "Show 1 done" }));
-  expect(panel.getByText("Old job")).toBeInstanceOf(Element);
+  // Who it was given to may not be who did it.
+  expect(panel.getByText("Old job").closest("li")?.textContent).toBe("Old jobDone Jan 15, 2020");
   // A note that became a task is that task.
   expect(panel.queryByText(/Swap the heater when/)).toBeNull();
   fireEvent.click(panel.getByRole("button", { name: /^Notes/ }));

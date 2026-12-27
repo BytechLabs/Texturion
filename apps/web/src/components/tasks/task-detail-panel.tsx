@@ -2,7 +2,7 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { roleHasCapability, taskNumberLabel } from "@loonext/shared";
-import { Bell, BellOff, BellPlus, ChevronRight, History, MoreHorizontal, Repeat } from "lucide-react";
+import { Bell, BellOff, BellPlus, CalendarDays, ChevronRight, History, MoreHorizontal, Repeat } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -33,7 +33,7 @@ import {
   useUpdateTask,
 } from "@/lib/api/tasks";
 import type { UpdateTaskInput } from "@/lib/api/tasks";
-import { useMembers } from "@/lib/api/team";
+import { useHasTeammates, useMembers } from "@/lib/api/team";
 import type { Contact, Task, TaskDetail, TaskRelation } from "@/lib/api/types";
 import { useActiveCompany, useCompanyId } from "@/lib/company/provider";
 import { useDocumentTitle } from "@/lib/push/document-title";
@@ -51,10 +51,11 @@ import { ReferenceChips } from "./reference-text";
 import { ShareJobPhotos } from "./share-job-photos";
 import { buildTaskActions } from "./task-actions";
 import { ADDRESS_SOURCES, readAddress, taskAddressLine } from "./task-address";
-import { alertSign, taskAssigneeIds } from "./task-assignees";
+import { alertSign, sameCrew, taskAssigneeIds } from "./task-assignees";
 import { TaskCalendarHold, TaskConfirmation, TaskDoneCheckbox, TaskSign } from "./task-atoms";
 import { TaskChecklist } from "./task-checklist";
 import { useTaskClock } from "./task-clock";
+import type { TaskClock } from "./task-clock";
 import { TaskCommentComposer, TaskNoteComposer } from "./task-composer";
 import { showBookingCorrection } from "./task-correction-toast";
 import { dueRequest, dueText, taskDue } from "./task-due";
@@ -69,7 +70,7 @@ import type { TaskScope } from "./task-planning";
 import { ScopeDialog } from "./task-planning-ui";
 import { TaskSource } from "./task-source";
 import { TaskVisits } from "./task-visits";
-import { formatWhen, taskGroup, taskWhen } from "./task-when";
+import { doneWhen, formatWhen, taskGroup, taskWhen } from "./task-when";
 import { useRemoveTask } from "./use-remove-task";
 import { useSetTaskReminders, useTaskFollow } from "./use-task-mutations";
 import { useVisitCrews } from "./use-visit-crews";
@@ -178,7 +179,7 @@ function TaskDetailLoaded({
   const me = useMe();
   const members = useMembers();
   const companyId = useCompanyId();
-  const { role } = useActiveCompany();
+  const { role, userId } = useActiveCompany();
   const conversationId = taskThreadId(task);
 
   // #107: the task came from a number this viewer can't see. The server leaves
@@ -257,6 +258,9 @@ function TaskDetailLoaded({
       ),
     [members.data],
   );
+  const hasTeammates = useHasTeammates();
+  const doneBy = hasTeammates && task.done ? task.done_by_user_id : null;
+  const finisher = doneBy && (doneBy === userId ? t("thread.you") : names.get(doneBy));
 
   const canDelete = useCanDeleteRecords();
   const { remove, isRemoving, question } = useRemoveTask(task, onClose);
@@ -352,10 +356,7 @@ function TaskDetailLoaded({
               }}
               maxLength={TITLE_MAX_LENGTH}
               aria-label={t("tasks.titleAria")}
-              className={cn(
-                "min-h-8 py-0.5 text-lg font-semibold leading-snug md:text-lg",
-                task.done && "text-app-muted line-through",
-              )}
+              className="min-h-8 py-0.5 text-lg font-semibold leading-snug md:text-lg"
             />
             {alerts !== null && (
               <p className="ml-2">
@@ -398,6 +399,7 @@ function TaskDetailLoaded({
           {noAccess && <p className="text-sm text-app-muted">{t("tasks.noAccessNotice")}</p>}
           <TaskFields
             key={undone}
+            finished={task.done && <DoneLine task={task} by={finisher} clock={clock} />}
             blockers={!noAccess && <TaskBlockers taskId={task.id} />}
             onBook={canBook && !task.done && (!booked || lastVisit) ? () => setBooking({ after: lastVisit && visitStart(lastVisit, clock) }) : undefined}
             booking={!noAccess && booked && (
@@ -409,7 +411,7 @@ function TaskDetailLoaded({
             overdue={isOverdue(task, clock)}
             onDue={(day) => save(dueRequest(day, clock), "tasks.dueChangeFailed")}
             assigneeIds={taskAssigneeIds(task)}
-            peopleAreOnVisits={crews.coverAll}
+            peopleAreNamed={crews.coverAll || Boolean(finisher && doneBy && sameCrew(taskAssigneeIds(task), [doneBy]))}
             onAssignees={(ids) => save({ assignee_ids: ids }, "tasks.reassignFailed")}
             customer={taskCustomer(task, t)}
             onCustomer={noAccess || fromSource || task.contact ? undefined : (contact) => { if (contact) void saveCustomer(contact); }}
@@ -449,7 +451,6 @@ function TaskDetailLoaded({
               );
             }}
             textingCustomer={task.conversation_id ? { name: task.contact?.name } : undefined}
-            done={task.done}
             onAgain={canBook ? doAgain : undefined}
             nextOne={next && <OtherOne icon={Repeat} task={task.next_task}>{t("tasks.nextOne", { when: formatWhen(next, clock, t) })}</OtherOne>}
             lastOne={last && <OtherOne icon={History} task={task.last_task}>{t("tasks.lastDone", { when: formatWhen(last, clock, t) })}</OtherOne>}
@@ -512,13 +513,26 @@ function TaskDetailLoaded({
   );
 }
 
+/** "Done Dec 24, 1:10 PM by Sam Rivera". Working alone, there is no need to say who. */
+function DoneLine({ task, by: name, clock }: { task: Task; by?: string | null; clock: TaskClock }) {
+  const t = useT();
+  const done = doneWhen(task, clock);
+  if (!done) return null;
+  const when = formatWhen(done, clock, t);
+  return (
+    <FieldRow icon={CalendarDays}>
+      <p className="px-2 py-2 text-base md:text-sm">{name ? t("tasks.doneWhenBy", { when, name }) : t("tasks.doneWhen", { when })}</p>
+    </FieldRow>
+  );
+}
+
 /** The same work at another time, which is a task of its own. */
 function OtherOne({ icon, task, children }: { icon: LucideIcon; task: { id: string } | null | undefined; children: string }) {
   if (!task) return null;
   return (
     <FieldRow icon={icon}>
       <FieldLink href={`/tasks?task=${task.id}`}>
-        <span className="min-w-0 flex-1 truncate">{children}</span>
+        <span className="min-w-0 flex-1">{children}</span>
         <ChevronRight className="size-4 shrink-0 text-app-muted-2" strokeWidth={1.75} aria-hidden />
       </FieldLink>
     </FieldRow>

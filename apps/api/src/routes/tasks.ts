@@ -1576,7 +1576,8 @@ tasksRoutes.get("/tasks", requireCapability("conversations.read"), async (c) => 
     assignee,
   } = parseTaskListQuery(c, userId);
   // Due-sorted views (overdue / due filters / explicit due sort) key on
-  // (due_at NULLS LAST, id); otherwise newest-first (created_at, id) DESC. Each
+  // (due_at NULLS LAST, id); otherwise newest-first (created_at, id) DESC, or by
+  // when they were finished where only finished ones are asked for. Each
   // ordering has its OWN cursor shape, so decode the token against the shape
   // this request will use (a token minted for the other view → 422).
   const prioritySorted = sort === "priority";
@@ -1622,6 +1623,9 @@ tasksRoutes.get("/tasks", requireCapability("conversations.read"), async (c) => 
   // column on this path, so status/overdue filters reference it directly.
   const doneAtCol = hasLocation ? "done_at" : TASK_DONE_AT;
   const searchCol = hasLocation ? "title" : TASK_SEARCH_TEXT;
+  // What was finished last leads the finished ones, however old the task is.
+  const byDone = sort === undefined && effectiveStatus === "done";
+  const newestCol = updatedSorted ? "updated_at" : (byDone ? doneAtCol : "created_at");
   let query = hasLocation
     ? db
         .from("task_map_rows")
@@ -1636,7 +1640,7 @@ tasksRoutes.get("/tasks", requireCapability("conversations.read"), async (c) => 
     : db
         .from("tasks")
         .select(
-          `${TASK_COLUMNS},scheduled_at:task_scheduled_start,${TASK_DONE_SELECT},${SOURCE_CALL_EMBED},${LINKED_CONTACT_EMBED},${THREAD_CONTACT_EMBED},${CALENDAR_HOLD_EMBED}${tagEmbed}${assigneeEmbed}${referenceEmbed}${lineAccessEmbed}`,
+          `${TASK_COLUMNS},scheduled_at:task_scheduled_start,${TASK_DONE_SELECT},done_by:task_done_by,${SOURCE_CALL_EMBED},${LINKED_CONTACT_EMBED},${THREAD_CONTACT_EMBED},${CALENDAR_HOLD_EMBED}${tagEmbed}${assigneeEmbed}${referenceEmbed}${lineAccessEmbed}`,
           count,
         )
         .eq("company_id", companyId)
@@ -1681,11 +1685,6 @@ tasksRoutes.get("/tasks", requireCapability("conversations.read"), async (c) => 
     // id) — NOT a bare `id > cursor.id`, which drops/misorders rows whose id is
     // unrelated to the due_at primary key (T6.1).
     if (dueCursor) query = query.or(dueKeysetFilter(dueCursor));
-  } else if (updatedSorted) {
-    query = query
-      .order("updated_at", { ascending: false })
-      .order("id", { ascending: false });
-    if (createdCursor) query = query.or(keysetFilter("updated_at", createdCursor));
   } else if (prioritySorted) {
     query = query
       .order("priority_rank", { ascending: false })
@@ -1694,9 +1693,9 @@ tasksRoutes.get("/tasks", requireCapability("conversations.read"), async (c) => 
     if (priorityCursor) query = query.or(priorityKeysetFilter(priorityCursor));
   } else {
     query = query
-      .order("created_at", { ascending: false })
+      .order(newestCol, { ascending: false })
       .order("id", { ascending: false });
-    if (createdCursor) query = query.or(keysetFilter("created_at", createdCursor));
+    if (createdCursor) query = query.or(keysetFilter(newestCol, createdCursor));
   }
 
   interface TaskListRow {
@@ -1708,11 +1707,12 @@ tasksRoutes.get("/tasks", requireCapability("conversations.read"), async (c) => 
     calendar_hold?: { link_state: string }[];
     // Non-map path: `done` derives from the task_done_at computed column.
     done_state?: string | null;
+    done_by?: string | null;
     source_call?: SourceCallRow | null;
     linked_contact?: { id: string; name: string | null } | null;
     thread?: { contact: { id: string; name: string | null; deleted_at?: string | null } | null } | null;
-    // has_location (task_map_rows view) path: flat columns — `done` derives from
-    // done_at and the source contact's geocode rides on contact_* .
+    // has_location (task_map_rows view) path: flat columns, and the source
+    // contact's geocode rides on contact_* .
     done_at?: string | null;
     contact_id?: string | null;
     contact_name?: string | null;
@@ -1720,6 +1720,7 @@ tasksRoutes.get("/tasks", requireCapability("conversations.read"), async (c) => 
     contact_lng?: number | null;
     [key: string]: unknown;
   }
+  const doneAt = (row: TaskListRow) => (hasLocation ? row.done_at : row.done_state) ?? null;
   const result = await query.limit(limit + 1);
   const rows = unwrap<unknown>(result, "tasks list") as TaskListRow[];
 
@@ -1752,7 +1753,7 @@ tasksRoutes.get("/tasks", requireCapability("conversations.read"), async (c) => 
       // arrive as FLAT columns. Derive done, fold the geocode into `contact`
       // (the TaskContactLocation shape the client's taskCoords reads — without
       // it no pin could render), and strip the view-only columns from the row.
-      const done = (row.done_at ?? null) !== null;
+      const done = doneAt(row) !== null;
       const contact =
         row.contact_id == null
           ? null
@@ -1762,7 +1763,6 @@ tasksRoutes.get("/tasks", requireCapability("conversations.read"), async (c) => 
               lat: row.contact_lat ?? null,
               lng: row.contact_lng ?? null,
             };
-      delete rest.done_at;
       delete rest.contact_id;
       delete rest.contact_name;
       delete rest.contact_lat;
@@ -1770,6 +1770,7 @@ tasksRoutes.get("/tasks", requireCapability("conversations.read"), async (c) => 
       return withSource({
         ...rest,
         done,
+        done_at: doneAt(row),
         status: done ? "done" : "open",
         allowed_actions: taskAllowedActions(done, c.get("role")),
         contact,
@@ -1778,14 +1779,17 @@ tasksRoutes.get("/tasks", requireCapability("conversations.read"), async (c) => 
     // Non-map path: `done_state`/`source_call` are read artifacts folded into
     // `done`/`call`, and there is no `contact`.
     delete rest.done_state;
+    delete rest.done_by;
     delete rest.source_call;
     delete rest.linked_contact;
     delete rest.thread;
     delete rest.hidden_line;
-    const done = (row.done_state ?? null) !== null;
+    const done = doneAt(row) !== null;
     return withSource({
       ...rest,
       done,
+      done_at: doneAt(row),
+      done_by_user_id: done ? row.done_by ?? null : null,
       status: done ? "done" : "open",
       allowed_actions: taskAllowedActions(done, c.get("role")),
       call: publicSourceCall(row.source_call),
@@ -1808,7 +1812,7 @@ tasksRoutes.get("/tasks", requireCapability("conversations.read"), async (c) => 
             ts: last.created_at,
             id: last.id,
           })
-        : encodeCursor({ ts: updatedSorted ? last.updated_at : last.created_at, id: last.id }));
+        : encodeCursor({ ts: updatedSorted ? last.updated_at : ((byDone && doneAt(last)) || last.created_at), id: last.id }));
   }
   const [directed, decorated] = await Promise.all([
     withSourceDirections(db, companyId, shaped),
@@ -2291,6 +2295,7 @@ tasksRoutes.get(
         return withSource({
           ...rest,
           done,
+          done_at: done_state ?? null,
           status: done ? "done" : "open",
           blocked_by: blockers.get(row.id) ?? null,
           call: publicSourceCall(source_call),

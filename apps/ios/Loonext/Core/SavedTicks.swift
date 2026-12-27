@@ -8,6 +8,8 @@ struct SavedTick: Equatable, Sendable {
     let done: Bool
     let at: String
     var checklist: ChecklistChange? = nil
+    /// Who ticked it.
+    var by: String? = nil
 }
 
 /// `data` with `ticks` in it. Everything the app reads goes through here, so a task stays
@@ -66,10 +68,13 @@ private struct TickedJson {
             if row["done"] != nil {
                 fields["done"] = tick.done
                 if row["status"] != nil { fields["status"] = tick.done ? "done" : "open" }
-            } else {
-                let at: Any = tick.done ? tick.at : NSNull()
-                fields["done_at"] = at
             }
+            func say(_ key: String, _ value: String?) {
+                guard row[key] != nil else { return }
+                fields[key] = tick.done ? (value ?? NSNull() as Any) : NSNull()
+            }
+            say("done_at", tick.at)
+            say("done_by_user_id", tick.by)
         }
         changeChecklist(&fields)
         leaveOutOfMyDay(&fields)

@@ -442,6 +442,9 @@ export const tasksEn = {
   againFailed: "Couldn't set that. Try again.",
   nextOne: "Next one {when}",
   lastDone: "Last done {when}",
+  doneWhen: "Done {when}",
+  doneWhenBy: "Done {when} by {name}",
+  doneBy: "Done by {name}",
   repeatDays: "Days",
   repeatAfterDone: "Repeats {count} {unit} after it's done",
   repeatApply: "Apply",
@@ -521,9 +524,6 @@ export const tasksEn = {
   relBlocks: "Blocks",
   relParent: "Part of",
   relSubTask: "Sub-tasks",
-  linkedTasks: "Linked tasks",
-  linkedHowMentioned: "Mentioned in a note",
-  linkedHowPointsAt: "Refers to this",
 } as const;
 
 /**
@@ -959,6 +959,9 @@ export const tasksFr: Translated<typeof tasksEn> = {
   againFailed: "Impossible de régler cela. Réessayez.",
   nextOne: "La prochaine : {when}",
   lastDone: "Dernière fois : {when}",
+  doneWhen: "Terminée : {when}",
+  doneWhenBy: "Terminée : {when}, par {name}",
+  doneBy: "Terminée par {name}",
   repeatDays: "Jours",
   repeatAfterDone: "Se répète {count} {unit} après avoir été terminée",
   repeatApply: "Appliquer",
@@ -1038,7 +1041,4 @@ export const tasksFr: Translated<typeof tasksEn> = {
   relBlocks: "Bloque",
   relParent: "Fait partie de",
   relSubTask: "Sous-tâches",
-  linkedTasks: "Tâches liées",
-  linkedHowMentioned: "Mentionnée dans une note",
-  linkedHowPointsAt: "Y fait référence",
 };

@@ -240,11 +240,9 @@ internal fun TaskListRow(
     } else {
         Modifier.toggleable(selected, role = Role.Checkbox) { actions.onToggleSelected(task) }
     }
-    val names = if (actions.showPeople) {
-        taskAssigneeNames(task.assigneeIdList, task.assignees, actions.memberName)
-    } else {
-        emptyList()
-    }
+    // Beside the day it was finished stands who did, and no longer who it was given to.
+    val people = if (task.done) listOfNotNull(task.done_by_user_id) else task.assigneeIdList
+    val names = if (actions.showPeople) taskAssigneeNames(people, task.assignees, actions.memberName) else emptyList()
     Box(modifier) {
         Row(
             Modifier
@@ -290,7 +288,12 @@ internal fun TaskListRow(
             }
             if (names.isNotEmpty()) {
                 Box(Modifier.align(Alignment.CenterVertically).padding(end = TASK_SIDE)) {
-                    AssigneeStack(names, memberIds = task.assigneeIdList, ring = MaterialTheme.colorScheme.background)
+                    AssigneeStack(
+                        names,
+                        memberIds = people,
+                        ring = MaterialTheme.colorScheme.background,
+                        label = if (task.done) t("contactsTasks.doneBy", "name" to (names.first() ?: t("contactsTasks.teammate"))) else null,
+                    )
                 }
             }
         }
@@ -301,7 +304,11 @@ internal fun TaskListRow(
 @Composable
 private fun RowDetails(task: Task, time: TaskWhen?, now: ZonedDateTime, underHeading: Boolean) {
     val locale = LocalAppLocale.current
-    val timing = time?.takeUnless { task.done }?.let { taskTiming(it, now, locale, isOverdue(task, now), underHeading) }
+    val timing = if (task.done) {
+        doneTiming(task.done_at, now, locale, underHeading = true)
+    } else {
+        time?.let { taskTiming(it, now, locale, isOverdue(task, now), underHeading) }
+    }
     val customer = task.contact?.name?.ifBlank { null } ?: task.call?.let { taskCallerName(it, locale) }
     val place = listOfNotNull(customer, task.addr_street?.ifBlank { null }).joinToString(", ")
     FlowRow(
@@ -349,6 +356,15 @@ internal fun taskTiming(
     val shown = formatWhen(time, now, locale, underHeading && !isLate, phone).ifEmpty { return null }
     val visible = if (isLate && underHeading) shown.replaceFirstChar { it.uppercase() } else due(shown)
     return TimedText(visible, due(exactWhen(time, locale)))
+}
+
+/** "Done Dec 24", read aloud with its full date and time. Under "Done" the day is enough. */
+internal fun doneTiming(doneAt: String?, now: ZonedDateTime, locale: String, underHeading: Boolean = false): TimedText? {
+    val time = doneWhen(doneAt, now) ?: return null
+    fun done(day: String) = AppStrings.translate(locale, "contactsTasks.doneWhen", mapOf("when" to day))
+
+    val day = formatWhen(time.copy(at = null), now, locale)
+    return TimedText(if (underHeading) day.replaceFirstChar { it.uppercase() } else done(day), done(exactWhen(time, locale)))
 }
 
 @Composable

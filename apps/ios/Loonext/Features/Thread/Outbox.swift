@@ -229,7 +229,7 @@ final class Outbox {
             .map {
                 SavedTick(
                     taskId: $0.taskId, messageId: $0.messageId, done: $0.done == true,
-                    at: $0.createdAt, checklist: $0.checklist
+                    at: $0.createdAt, checklist: $0.checklist, by: $0.ownerUserId
                 )
             }
     }

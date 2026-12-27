@@ -173,6 +173,30 @@ describe("finished tasks", () => {
     renderList({ state: { done: true } });
     await expect(screen.findByText("Send the quote")).resolves.toBeDefined();
   });
+
+  it("say the day they were done, on the business's clock", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-23T18:00:00Z"), toFake: ["Date"] });
+    team.timezone = "America/New_York";
+    server.done = [
+      task("a", { title: "Send the quote", done: true, done_at: "2026-12-23T15:10:00Z" }),
+      // The evening before in New York.
+      task("b", { title: "Order a tank", done: true, done_at: "2026-12-21T03:00:00Z", due_on: "2026-12-30" }),
+    ];
+    renderList({ state: { done: true } });
+    const rows = await within(await section("Done")).findAllByRole("listitem");
+    expect(rows.map((row) => row.textContent)).toEqual(["Send the quoteToday", "Order a tankDec 20"]);
+  });
+
+  it("show who finished them, and no longer who they were given to", async () => {
+    server.done = [
+      task("a", { done: true, done_at: "2020-01-15T18:10:00Z", done_by_user_id: DANA.user_id, assignee_ids: [SAM.user_id] }),
+      task("b", { done: true, done_at: "2020-01-14T18:10:00Z", done_by_user_id: null, assignee_ids: [SAM.user_id] }),
+    ];
+    renderList({ state: { done: true } });
+    const rows = await within(await section("Done")).findAllByRole("listitem");
+    expect(rows.map((row) => within(row).queryByRole("img")?.getAttribute("aria-label"))).toEqual(["Done by Dana", undefined]);
+    expect(within(rows[0]).queryByRole("button", { name: /Sam/ })).toBeNull();
+  });
 });
 
 describe("an empty list", () => {

@@ -6,8 +6,7 @@ import type { Lead } from "@loonext/shared";
 
 import { assigneeNames, isAssignedTo, taskAssigneeIds } from "@/components/tasks/task-assignees";
 import { useTaskClock } from "@/components/tasks/task-clock";
-import type { TaskClock } from "@/components/tasks/task-clock";
-import { formatTaskClock, formatWhen, groupTasks, taskGroup, taskWhen, upperFirst } from "@/components/tasks/task-when";
+import { byDone, formatTaskClock, formatWhen, groupTasks, taskGroup, taskLine, taskWhen, upperFirst } from "@/components/tasks/task-when";
 import { useMemberNames } from "@/components/inbox/member-avatar";
 import type { LeadTone } from "@/components/thread/lead-tone";
 import { onMyWayChoices, useOnMyWay } from "@/components/thread/on-my-way";
@@ -288,7 +287,7 @@ export function useWork({
 
   return {
     lead: lead && say(lead),
-    tasks: [...open, ...tasks.filter((task) => task.done)],
+    tasks: [...open, ...tasks.filter((task) => task.done).toSorted(byDone)],
     sold: new Set(open.filter((task) => !taskWhen(task, clock) && held.lines.some((line) => line.toBook === task.id)).map((task) => task.id)),
     tasksFailed: checklist.isLoadingError,
     retryTasks: () => void checklist.refetch(),
@@ -309,14 +308,4 @@ export function crewLine(task: ChecklistTask, names: ReadonlyMap<string, string>
   const crew = assigneeNames(task, names, t("tasks.aTeammate")).map((name, at) => (ids[at] === userId ? t("thread.you") : name));
   return new Intl.ListFormat(t.locale, { style: "long", type: "conjunction" }).format(crew);
 }
-
-/** "Booked Thu 9 AM, Sam", "Was due yesterday", or only who has it. */
-export function taskLine(task: ChecklistTask, crew: string, clock: TaskClock, t: Translate): string {
-  const when = taskWhen(task, clock);
-  const isOver = !task.done && taskGroup(task, when, clock) === "overdue";
-  const [booked, due] = isOver ? ["thread.leadWasBooked", "thread.leadWasDue"] as const : ["tasks.bookedWhen", "tasks.dueWhen"] as const;
-  const day = when && t(when.booked ? booked : due, { when: formatWhen(when, clock, t) });
-  return upperFirst([day, crew].filter(Boolean).join(", "));
-}
-
 const noteRank = (note: Message) => (note.done_at ? 2 : (note.pinned_at ? 0 : 1));

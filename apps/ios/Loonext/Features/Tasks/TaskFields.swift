@@ -48,6 +48,9 @@ struct TaskFieldValues {
     var isRepeatSaved = false
     var labels: [TaskLabel] = []
     var isDone = false
+    /// When it was finished, and by whom. There is nothing left to plan about it then, so its due date goes.
+    var finished: TaskWhen?
+    var finishedBy: AssigneeFace?
     /// The one to do next, once this one is finished.
     var nextOne: OtherTask?
     /// The last time it was done, on the one that came after.
@@ -123,10 +126,11 @@ struct TaskFields: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            finished
             priority
             blockers
             when
-            if showsPeople, !peopleAreOnVisits { people }
+            if showsPeople, !peopleAreOnVisits, !isByThemAlone { people }
             customer
             if !values.address.isEmpty || typing == .address { address }
             if !values.notes.isEmpty || typing == .notes { notes }
@@ -165,6 +169,29 @@ struct TaskFields: View {
 
     // MARK: - When
 
+    /// Who finished it, when that says something.
+    private var finisher: String? {
+        guard hasCrew, values.finished != nil, let by = values.finishedBy else { return nil }
+        return by.id == choices.meUserId ? text("thread.you") : by.name
+    }
+
+    /// The first line has their name already.
+    private var isByThemAlone: Bool { finisher != nil && values.people.map(\.id) == [values.finishedBy?.id] }
+
+    /// "Done Dec 24, 1:10 PM by Sam Rivera". Working alone, there is no need to say who.
+    @ViewBuilder
+    private var finished: some View {
+        if let done = values.finished {
+            let name = finisher
+            TaskRow(icon: "calendar") {
+                Text(text(
+                    name == nil ? "contactsTasks.doneWhen" : "contactsTasks.doneWhenBy",
+                    ["when": words(done), "name": name ?? ""]
+                ))
+            }
+        }
+    }
+
     private var isBooked: Bool { values.booked != nil }
 
     /// The visits say who goes, because it isn't everybody on the task every time.
@@ -184,7 +211,7 @@ struct TaskFields: View {
     private func bookedRow(_ booked: TaskWhen) -> some View {
         let isOver = values.isVisitOver
         let ink = isOver || needsPeople ? LeadTone.late.ink : BrandColor.ink
-        let day = text(isOver ? "thread.leadWasBooked" : "contactsTasks.bookedWhen", ["when": words(booked)])
+        let day = text(isOver || values.isDone ? "thread.leadWasBooked" : "contactsTasks.bookedWhen", ["when": words(booked)])
         let title = [day, nextCrew].compactMap { $0 }.joined(separator: ", ")
         if let next = values.visits.first, let book = actions.book {
             pressable("calendar.badge.clock", title, color: ink) { book(next) }

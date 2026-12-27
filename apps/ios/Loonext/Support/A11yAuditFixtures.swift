@@ -298,7 +298,10 @@ enum A11yFixtureData {
     }
 
     private static func doneTasks() -> [[String: Any]] {
-        [task("d1", "Flush tank", done: true), task("d2", "Pay invoice", done: true)]
+        [
+            task("d1", "Flush tank", done: true, ["done_at": time(0, 9), "done_by_user_id": "u1"]),
+            task("d2", "Pay invoice", done: true, ["done_at": time(-3, 16), "done_by_user_id": "u3"]),
+        ]
     }
 
     // MARK: One task
