@@ -10,6 +10,7 @@ import {
   LOU_PATH_TABLES,
   LOU_PROPOSAL_REFUSALS,
   LOU_PROPOSALS_AT_ONCE,
+  louPathRows,
   louResolveChange,
 } from "./lou-proposals";
 import type { LouFollow } from "./lou-proposals";
@@ -223,6 +224,27 @@ describe("what is refused", () => {
     expect(made).toEqual({ ok: false, why: "not_a_row" });
   });
 
+  it("a row is a record only where a query read rows of one table", async () => {
+    const odd = new LouLedger({ timezone: "America/Toronto", locale: "en", now: new Date("2026-03-10T15:00:00Z") });
+    // Neither of these names a record, even if an id came back beside it.
+    odd.record("search", { query: "filters", table: "tasks" }, { found: [{ kind: "task", words: "Change the filters" }], ids: [TASK_1] });
+    odd.record("query", { table: "tasks", count_by: "priority" }, { rows: [{ value: "high", count: 2 }], more: false, ids: [TASK_2] });
+    for (const row of ["L1.1", "L2.1", "L1.*", "L2.*"]) {
+      const made = louResolveChange({ op: "PATCH /v1/tasks/:id", ids: { id: row }, body: { title: "Check" } }, odd, WHO, following());
+      await expect(made, row).resolves.toEqual({ ok: false, why: "not_a_row" });
+    }
+  });
+
+  it("keeps the request as the route read it, not as it was written", async () => {
+    // The route trims a title and gives a snooze its kind. What is pressed later is what the route would act on.
+    const titled = await resolve({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { title: "  Check the pump  " } });
+    expect(titled.ok ? titled.proposals[0]?.body : null).toEqual({ title: "Check the pump" });
+    const snoozed = await resolve({ op: "POST /v1/conversations/:id/snooze", ids: { id: "L7.1" }, body: { until: "2026-03-12T10:00:00-04:00" } });
+    expect(snoozed.ok ? snoozed.proposals[0]?.body : null).toEqual({ until: "2026-03-12T10:00:00-04:00", kind: "snooze" });
+    // And what the route would not take at all is refused, not dropped.
+    await expect(resolve({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { title: "Check the pump", not_a_field: 1 } })).resolves.toMatchObject({ ok: false, why: "not_valid" });
+  });
+
   it("says why in fixed words that hold nothing of the request", () => {
     for (const words of Object.values(LOU_PROPOSAL_REFUSALS)) {
       expect(words).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}/u);
@@ -297,6 +319,96 @@ describe("every id a request can hold is one the server fills in", () => {
       "PATCH /v1/tasks/:id/checklist/:lineId",
       "DELETE /v1/tasks/:id/checklist/:lineId",
     ]);
+  });
+
+  it("an id is never copied where words go, whatever the row holds", async () => {
+    const held = new LouLedger({ timezone: "America/Toronto", locale: "en", now: new Date("2026-03-10T15:00:00Z") });
+    held.record("query", { table: "tasks", columns: ["title", "contact_id", "contact_id.name"] }, {
+      rows: [{ title: TASK_2, contact_id: CONTACT_1, "contact_id.name": "Sam Example" }],
+      more: false,
+      ids: [TASK_1],
+    });
+    const copy = (from: string) => louResolveChange({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { title: from } }, held, WHO, following());
+    await expect(copy("L1.1.contact_id")).resolves.toEqual({ ok: false, why: "not_a_row" });
+    await expect(copy("L1.1.title")).resolves.toEqual({ ok: false, why: "not_a_row" });
+    await expect(copy("L1.1.contact_id.name")).resolves.toMatchObject({ ok: true, proposals: [{ body: { title: "Sam Example" } }] });
+  });
+
+  it("each id of each route's path is of exactly this table", () => {
+    const told = Object.fromEntries(
+      LOU_OPERATIONS.filter((operation) => operation.op.includes(":")).map((operation) => [
+        operation.op,
+        Object.entries(louPathRows(operation.op)).map(([name, row]) => `${name}=${"row_of" in row ? row.row_of : "?"}`).join(" "),
+      ]),
+    );
+    expect(told).toEqual({
+      "DELETE /v1/attachments/:id": "id=attachments",
+      "DELETE /v1/blocked-senders/:id": "id=?",
+      "DELETE /v1/calls/:id": "id=calls",
+      "DELETE /v1/contacts/:id": "id=contacts",
+      "DELETE /v1/contacts/:id/addresses/:addressId": "id=contacts addressId=contact_addresses",
+      "DELETE /v1/contacts/:id/phones/:phoneId": "id=contacts phoneId=contact_phones",
+      "DELETE /v1/contacts/:id/tags/:tag_id": "id=contacts tag_id=tags",
+      "DELETE /v1/conversations/:id": "id=conversations",
+      "DELETE /v1/conversations/:id/snooze": "id=conversations",
+      "DELETE /v1/conversations/:id/tags/:tag_id": "id=conversations tag_id=tags",
+      "DELETE /v1/messages/:id": "id=messages",
+      "DELETE /v1/planner/time-off/:id": "id=member_time_off",
+      "DELETE /v1/quotes/:id": "id=quotes",
+      "DELETE /v1/scheduled-messages/:id": "id=scheduled_messages",
+      "DELETE /v1/tags/:id": "id=tags",
+      "DELETE /v1/tasks/:id": "id=tasks",
+      "DELETE /v1/tasks/:id/checklist/:lineId": "id=tasks lineId=?",
+      "DELETE /v1/tasks/:id/comments/:commentId": "id=tasks commentId=task_comments",
+      "DELETE /v1/tasks/:id/links/:otherId": "id=tasks otherId=tasks",
+      "DELETE /v1/tasks/:id/photos/share": "id=tasks",
+      "DELETE /v1/tasks/:id/tags/:tag_id": "id=tasks tag_id=tags",
+      "DELETE /v1/templates/:id": "id=templates",
+      "PATCH /v1/contacts/:id": "id=contacts",
+      "PATCH /v1/contacts/:id/addresses/:addressId": "id=contacts addressId=contact_addresses",
+      "PATCH /v1/conversations/:id": "id=conversations",
+      "PATCH /v1/lead-sources/:id": "id=lead_sources",
+      "PATCH /v1/messages/:id": "id=messages",
+      "PATCH /v1/quotes/:id": "id=quotes",
+      "PATCH /v1/scheduled-messages/:id": "id=scheduled_messages",
+      "PATCH /v1/tags/:id": "id=tags",
+      "PATCH /v1/tasks/:id": "id=tasks",
+      "PATCH /v1/tasks/:id/checklist/:lineId": "id=tasks lineId=?",
+      "PATCH /v1/tasks/:id/comments/:commentId": "id=tasks commentId=task_comments",
+      "PATCH /v1/tasks/:id/photos/:noteId": "id=tasks noteId=?",
+      "PATCH /v1/templates/:id": "id=templates",
+      "POST /v1/contacts/:id/addresses": "id=contacts",
+      "POST /v1/contacts/:id/merge": "id=contacts",
+      "POST /v1/contacts/:id/phones": "id=contacts",
+      "POST /v1/contacts/:id/phones/:phoneId/make-primary": "id=contacts phoneId=contact_phones",
+      "POST /v1/contacts/:id/tags": "id=contacts",
+      "POST /v1/contacts/:id/unmerge": "id=contacts",
+      "POST /v1/conversations/:id/notes": "id=conversations",
+      "POST /v1/conversations/:id/payment-requests": "id=conversations",
+      "POST /v1/conversations/:id/payments": "id=conversations",
+      "POST /v1/conversations/:id/snooze": "id=conversations",
+      "POST /v1/conversations/:id/tags": "id=conversations",
+      "POST /v1/messages/:id/retry": "id=messages",
+      "POST /v1/payment-requests/:id/cancel": "id=payment_requests",
+      "POST /v1/payment-requests/:id/paid": "id=payment_requests",
+      "POST /v1/payment-requests/:id/remind": "id=payment_requests",
+      "POST /v1/payment-requests/:id/unpaid": "id=payment_requests",
+      "POST /v1/quotes/:id/decline": "id=quotes",
+      "POST /v1/quotes/:id/remind": "id=quotes",
+      "POST /v1/quotes/:id/send": "id=quotes",
+      "POST /v1/quotes/:id/undo-acceptance": "id=quotes",
+      "POST /v1/quotes/:id/withdraw": "id=quotes",
+      "POST /v1/scheduled-messages/:id/restore": "id=scheduled_messages",
+      "POST /v1/tags/:id/merge": "id=tags",
+      "POST /v1/tasks/:id/checklist": "id=tasks",
+      "POST /v1/tasks/:id/comments": "id=tasks",
+      "POST /v1/tasks/:id/links": "id=tasks",
+      "POST /v1/tasks/:id/photos/send": "id=tasks",
+      "POST /v1/tasks/:id/photos/share": "id=tasks",
+      "POST /v1/tasks/:id/tags": "id=tasks",
+      "PUT /v1/tasks/:id/confirmation": "id=tasks",
+      "PUT /v1/tasks/:id/reminders": "id=tasks",
+    });
   });
 
   it("to empty a field a model writes null itself, and that is sent", async () => {

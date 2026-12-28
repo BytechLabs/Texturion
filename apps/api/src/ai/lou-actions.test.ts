@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { MEMBER_ROLES, roleHasCapability } from "@loonext/shared";
 
-import { LOU_ACTIONS_AT_ONCE, louActionList, louActionsTool } from "./lou-actions";
+import { LOU_ACTIONS_AT_ONCE, louActionAreas, louActionList, louActionsTool } from "./lou-actions";
 import { LOU_TOOL_RESULT_CHARS, LouToolRefusalError } from "./lou-loop";
 import { LOU_NEVER, LOU_OPERATIONS, louOperationsFor } from "./lou-operations";
 
@@ -43,6 +43,28 @@ describe("the list in Lou's instructions", () => {
     const list = louActionList("owner");
     expect(list.split("Each of these ")).toHaveLength(4);
     expect(list.length).toBeLessThan(7000);
+  });
+});
+
+describe("asking what there is in one area", () => {
+  it("lists that area's operations and no other's", async () => {
+    const told = (await louActionsTool.run({ about: "tags" }, { role: "owner" })) as { about: string; operations: string };
+    expect(told.about).toBe("tags");
+    expect(told.operations).toContain("PATCH /v1/tags/:id: ");
+    expect(told.operations).not.toContain("/v1/tasks");
+    expect(told.operations.length).toBeLessThan(louActionList("owner").length / 4);
+  });
+
+  it("says which areas there are when the area is not one, and only those of the role", async () => {
+    await expect(louActionsTool.run({ about: "billing" }, { role: "member" })).rejects.toThrow(/^Give about, one of: .*tasks.*\. Or give one to three operation names\.$/u);
+    await expect(louActionsTool.run({}, { role: "member" })).rejects.toThrow(LouToolRefusalError);
+    expect(louActionAreas("owner")).toContain("templates");
+    expect(louActionAreas("member")).not.toContain("templates");
+    expect(louActionAreas("bookkeeper")).toEqual([]);
+    // Every operation is in exactly one area, so nothing can be proposed that no list shows.
+    expect(louActionAreas("owner").map((area) => louActionList("owner", area).split("\n").filter((line) => /^[A-Z]+ \/v1\//u.test(line)).length).reduce((sum, count) => sum + count, 0)).toBe(
+      louOperationsFor("owner").length,
+    );
   });
 });
 

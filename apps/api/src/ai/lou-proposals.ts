@@ -104,6 +104,7 @@ const NOTHING = Symbol("nothing held");
 
 const ROW = /^L(\d+)\.(\d+|\*)$/u;
 const VALUE = /^L(\d+)\.(\d+|\*)\.([a-z][a-z0-9_.]*)$/u;
+const ID_NAME = /^(?:id|row)$|_ids?$/u;
 const AN_ID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/iu;
 
 /** Why a change cannot be proposed, in fixed words a model can act on. Nothing of the request is in them. */
@@ -245,7 +246,7 @@ export async function louResolveChange(
     if (stars.size > 1) throw new RefusedError("rows_of_two_lookups");
     const [each] = [...stars];
     const over = each === undefined ? null : (lookupOf(ledger, each) ?? null);
-    if (each !== undefined && (over === null || tableOf(over) === null)) throw new RefusedError("not_a_row");
+    if (each !== undefined && over === null) throw new RefusedError("not_a_row");
     const times = over === null ? 1 : over.rows.length;
     if (times < 1) throw new RefusedError("not_a_row");
     if (times > LOU_PROPOSALS_AT_ONCE) throw new RefusedError("too_many");
@@ -255,7 +256,8 @@ export async function louResolveChange(
       const table = lookup === undefined ? null : tableOf(lookup);
       const at = found[2] === "*" ? row : Number(found[2]) - 1;
       const id = lookup?.ids?.[at];
-      if (lookup === undefined || table === null || at < 0 || at >= lookup.rows.length || typeof id !== "string") {
+      // Only a row a query read from one table, with the id the server kept beside it.
+      if (lookup === undefined || table === null || at >= lookup.rows.length || typeof id !== "string") {
         throw new RefusedError("not_a_row");
       }
       return { lookup, table, at, id };
@@ -306,6 +308,8 @@ export async function louResolveChange(
         const column = copied[3] ?? "";
         const held = Object.hasOwn(cells, column) ? cells[column] : undefined;
         if (held === undefined || (typeof held === "object" && held !== null)) throw new RefusedError("not_a_row");
+        // An id is never copied as words: it would stand in a title or a note, where no record goes.
+        if (ID_NAME.test(column.split(".").at(-1) ?? "") || (typeof held === "string" && AN_ID.test(held))) throw new RefusedError("not_a_row");
         return held ?? NOTHING;
       }
       if (Array.isArray(value)) {
