@@ -1186,6 +1186,7 @@
     "task_state": [[{"name":"p_done_at","hasDefault":false},{"name":"p_deleted_at","hasDefault":false}]],
     "task_subscribe": [[{"name":"p_company_id","hasDefault":false},{"name":"p_task_id","hasDefault":false},{"name":"p_user_id","hasDefault":false},{"name":"p_reason","hasDefault":false},{"name":"p_resubscribe","hasDefault":false}]],
     "task_unsubscribe": [[{"name":"p_company_id","hasDefault":false},{"name":"p_task_id","hasDefault":false},{"name":"p_user_id","hasDefault":false}]],
+    "task_visit_ahead": [[{"name":"p_company","hasDefault":false},{"name":"p_task","hasDefault":false},{"name":"p_now","hasDefault":false}]],
     "task_visit_pattern": [[{"name":"p_company_id","hasDefault":false},{"name":"p_task_id","hasDefault":false}]],
     "task_visit_start": [[{"name":"p_company_id","hasDefault":false},{"name":"p_task_id","hasDefault":false}]],
     "tasks_deleted_with": [[{"name":"p_task","hasDefault":false}]],
