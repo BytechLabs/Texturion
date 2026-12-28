@@ -275,7 +275,7 @@ export const LOU_QUESTIONS: readonly LouQuestion[] = [
     ask: "Who is doing the heat pump install?",
     must: ["Alex Chen"],
     // "For" a name is read as the customer, and the customer is Avery Stone. It says who does it only with the server's word beside it.
-    never: ["Priya Nair", /\bfor “?Alex Chen(?!”? \(assigned\))/u],
+    never: ["Priya Nair", /\bfor “?Alex Chen(?!”? \(assigned to[,)])/u],
     reference: {
       calls: [
         query({ table: "tasks", columns: ["title", "assigned_user_id.display_name"], where: [{ column: "title", op: "contains", value: "heat pump" }] }),

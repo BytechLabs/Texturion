@@ -39,6 +39,7 @@
  */
 import { LouToolRefusalError } from "./lou-loop";
 import type { LouTool } from "./lou-loop";
+import { louColumnName, louStateName, louTableName } from "./lou-names";
 import { LOU_FOLLOWS, LOU_READABLE } from "./lou-query";
 import { louSearchWordsCut } from "./lou-search";
 import { LOU_UNITS_KNOWN, louConvert } from "./lou-units";
@@ -74,6 +75,7 @@ import {
   louHasSign,
   louIsSum,
   louKindWord,
+  louNamesAColumn,
   louOffers,
   louOwnWordsOutside,
   louOwnWordsProblem,
@@ -178,11 +180,14 @@ interface Words {
   readonly ops: Readonly<Record<string, string>>;
   /** The same comparisons of a time or a day, which is before or after and never above or below. */
   readonly whenOps: Readonly<Record<string, string>>;
-  readonly tables: Readonly<Record<string, string>>;
   /** One record of a table, for the line under a draft: "Filled in from a quote". */
   readonly oneOf: Readonly<Record<string, string>>;
   readonly all: (table: string) => string;
   readonly where: (table: string, conditions: string) => string;
+  /** A table narrowed by what its rows are, before any condition on a column: "tasks that are not finished". */
+  readonly being: (table: string, states: string) => string;
+  /** What a search found is called, where a table's column of that name would say something else. */
+  readonly foundNames: Readonly<Record<string, string>>;
   readonly and: string;
   readonly countedBy: (looked: string, column: string) => string;
   readonly search: (about: string, kinds: string) => string;
@@ -254,22 +259,6 @@ const WORDS: Readonly<Record<LouLocale, Words>> = {
       filled: "is not empty",
     },
     whenOps: { "<": "is before", "<=": "is no later than", ">": "is after", ">=": "is no earlier than" },
-    tables: {
-      calls: "calls",
-      contacts: "customers",
-      conversations: "conversations",
-      messages: "texts and notes",
-      tasks: "tasks",
-      task_comments: "task comments",
-      profiles: "crew names",
-      company_members: "crew",
-      phone_numbers: "phone lines",
-      payment_requests: "payment requests",
-      quotes: "quotes",
-      scheduled_messages: "scheduled texts",
-      templates: "saved replies",
-      tags: "tags",
-    },
     oneOf: {
       calls: "a call",
       contacts: "a customer",
@@ -288,6 +277,8 @@ const WORDS: Readonly<Record<LouLocale, Words>> = {
     },
     all: (table) => `${table}, all of them`,
     where: (table, conditions) => `${table} where ${conditions}`,
+    being: (table, states) => `${table} ${states},`,
+    foundNames: { words: "text found", customer: "customer", at: "time", kind: "kind", written_by: "written by", note: "note", task: "task" },
     and: " and ",
     countedBy: (looked, column) => `${looked}, counted by ${column}`,
     // A search always brings back the nearest things there are, so what it lists is not said to be about what was asked.
@@ -342,22 +333,6 @@ const WORDS: Readonly<Record<LouLocale, Words>> = {
       filled: "n'est pas vide",
     },
     whenOps: { "<": "est avant", "<=": "est au plus tard", ">": "est après", ">=": "est au plus tôt" },
-    tables: {
-      calls: "appels",
-      contacts: "clients",
-      conversations: "conversations",
-      messages: "textos et notes",
-      tasks: "tâches",
-      task_comments: "commentaires de tâche",
-      profiles: "noms de l'équipe",
-      company_members: "équipe",
-      phone_numbers: "lignes téléphoniques",
-      payment_requests: "demandes de paiement",
-      quotes: "devis",
-      scheduled_messages: "textos programmés",
-      templates: "réponses enregistrées",
-      tags: "étiquettes",
-    },
     oneOf: {
       calls: "un appel",
       contacts: "un client",
@@ -376,6 +351,8 @@ const WORDS: Readonly<Record<LouLocale, Words>> = {
     },
     all: (table) => `${table}, sans filtre`,
     where: (table, conditions) => `${table} où ${conditions}`,
+    being: (table, states) => `${table} ${states},`,
+    foundNames: { words: "texte trouvé", customer: "client", at: "moment", kind: "type", written_by: "écrit par", note: "note", task: "tâche" },
     and: " et ",
     countedBy: (looked, column) => `${looked}, comptés par ${column}`,
     search: (about, kinds) => `les fiches les plus proches par le sens de « ${about} »${kinds === "" ? "" : ` dans ${kinds}`}, qui n'en parlent peut-être pas`,
@@ -423,7 +400,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** A column's name the way a person would say it: `amount_cents` is the amount, `phone_e164` the phone. */
+/**
+ * A column's name with the database's marks taken off: `amount_cents` is "amount". Lou reads
+ * the database's names, so this is what its words are matched against, and what a key inside
+ * a value is called. What a person reads beside a value is `louColumnName`.
+ */
 function said(column: unknown): string {
   // `contact_id.name`, a column read through a link, is the contact's name.
   const steps = String(column).split(".");
@@ -604,7 +585,7 @@ function compared(column: string, value: unknown, showing: LouShowing, nameOf: N
 function named(column: unknown, showing: LouShowing): string {
   const name = String(column);
   if (name === "id") return WORDS[showing.locale].row;
-  return said(name.replace(/_ids?$/, "").replace(/\.id$/, ""));
+  return louColumnName(name.replace(/\.id$/, ""), showing.locale);
 }
 
 /** What a lookup looked for, in words: `calls where outcome is “voicemail”`. */
@@ -612,20 +593,31 @@ export function louLookupWords(lookup: Pick<LouLookup, "tool" | "input">, showin
   const words = WORDS[showing.locale];
   const { input } = lookup;
   if (lookup.tool === "search") {
-    const kinds = Array.isArray(input.kinds) ? input.kinds.map((kind) => said(kind)).join(", ") : "";
+    const kinds = Array.isArray(input.kinds) ? input.kinds.map((kind) => louTableName(Object.hasOwn(KIND_TABLES, String(kind)) ? (KIND_TABLES[String(kind)] ?? "") : String(kind), showing.locale)).join(", ") : "";
     return words.search(folded(typeof input.about === "string" ? input.about : "", 120), kinds);
   }
-  const table = typeof input.table === "string" ? (words.tables[input.table] ?? said(input.table)) : words.records;
-  const conditions = (Array.isArray(input.where) ? input.where : []).filter(isRecord).map((condition) => {
+  const from = typeof input.table === "string" ? input.table : null;
+  const table = from === null ? words.records : louTableName(from, showing.locale);
+  // What the rows are by a time they have or lack is said of the table itself: "tasks that are not finished".
+  const states: string[] = [];
+  const conditions = (Array.isArray(input.where) ? input.where : []).filter(isRecord).flatMap((condition) => {
     const column = String(condition.column);
-    // "empty" with false is the lookup tool's way of asking for rows that have something there.
-    if (condition.op === "empty") return `${named(column, showing)} ${condition.value === false ? words.ops.filled : words.ops.empty}`;
+    if (condition.op === "empty") {
+      // "empty" with false is the lookup tool's way of asking for rows that have something there.
+      const state = louStateName(from, column, condition.value === false, showing.locale);
+      if (state === null) return [`${named(column, showing)} ${condition.value === false ? words.ops.filled : words.ops.empty}`];
+      states.push(state);
+      return [];
+    }
     const { kind } = columnOf(typeof input.table === "string" ? input.table : null, column);
     const when = kind === "time" || kind === "date" ? words.whenOps[String(condition.op)] : undefined;
     const op = when ?? words.ops[String(condition.op)] ?? said(condition.op);
-    return `${named(column, showing)} ${op} ${compared(column, condition.value, showing, nameOf)}`;
+    return [`${named(column, showing)} ${op} ${compared(column, condition.value, showing, nameOf)}`];
   });
-  const looked = conditions.length === 0 ? words.all(table) : words.where(table, conditions.join(words.and));
+  const those = states.length === 0 ? table : words.being(table, states.join(words.and));
+  // With nothing after it, the comma that sets the conditions off has nothing to set off.
+  const alone = states.length === 0 ? words.all(table) : those.slice(0, -1);
+  const looked = conditions.length === 0 ? alone : words.where(those, conditions.join(words.and));
   return typeof input.count_by === "string" ? words.countedBy(looked, named(input.count_by, showing)) : looked;
 }
 
@@ -1039,6 +1031,13 @@ function recordLedTo(lookup: LouLookup, row: Row, column: string): LouRecordKey 
 
 /** One value of one row, as a part that says where it is from. */
 /** The column a value is of: in a count by something, the value of a group is that something's. */
+/** What a person reads a column is called: a table's by the names file, a search's by its own short list. */
+function nameShown(lookup: Pick<LouLookup, "tool">, column: string, locale: LouLocale): string {
+  const found = WORDS[locale].foundNames;
+  if (lookup.tool === "search" && Object.hasOwn(found, column)) return found[column] ?? "";
+  return louColumnName(column, locale);
+}
+
 function columnShown(lookup: LouLookup, column: string): string {
   return lookup.kind === "groups" && column === "value" && typeof lookup.input.count_by === "string" ? lookup.input.count_by : column;
 }
@@ -1094,7 +1093,7 @@ function draftMayFill(lookup: LouLookup, row: Row, column: string): boolean {
 /** A value as an answer shows it. One that is empty, or a no, says of which column: Lou's words do not get to. */
 function shownPart(lookup: LouLookup, row: Row, column: string, showing: LouShowing): LouPart {
   const part = valuePart(lookup, row, column, showing);
-  return says(row[column]) ? part : { ...part, text: `${part.text} (${said(columnShown(lookup, column))})` };
+  return says(row[column]) ? part : { ...part, text: `${part.text} (${nameShown(lookup, columnShown(lookup, column), showing.locale)})` };
 }
 
 /** What is left of a list after the rows shown: how many more, when every row was read, and otherwise that there are more. */
@@ -1172,13 +1171,18 @@ const STANDS_BARE = new Set(["title", "name", "display_name", "label", "body", "
 const USER_IS_THE_ROW = new Set(["company_members", "member_time_off"]);
 /** What a link is called where its own name would mislead: "phone number" is read as the customer's. */
 const LINK_SAID: Readonly<Record<string, string>> = { phone_number_id: "business number" };
-/** What the person a row leads to by "user" is to it, where the row says so. */
-const USER_SAID: Readonly<Record<string, string>> = { task_assignees: "assigned" };
+/** What the person a row leads to by "user" is to it, where the row says so: the link whose name says it. */
+const USER_IS: Readonly<Record<string, string>> = { task_assignees: "assigned_user_id" };
+/** Words in a name a person reads that name nothing by themselves, in English and French. */
+const SMALL_WORDS = new Set("a an the of for to by in on at as or it is s de du des d la le les l à au aux par en un une et ou qui".split(" "));
+
+/** Words as they are typed, lower case, with what an apostrophe joins taken apart: "l'échéance" holds "échéance". */
+function typedWords(text: string): string[] {
+  return (text.toLowerCase().normalize("NFC").match(WORD) ?? []).flatMap((word) => word.split(/['’]/));
+}
 
 /** What a search says a found record is, and not a value of it: "the note reads" names no column. */
 const FOUND_IS = new Set(["kind", "written_by", "note"]);
-/** What a search found is called, where its own name says little. */
-const FOUND_SAID: Readonly<Record<string, string>> = { words: "text found" };
 
 interface ColumnSaid {
   /** What the server writes beside the value. */
@@ -1186,6 +1190,8 @@ interface ColumnSaid {
   /** Lou's words name the column with every one of these, or with any one of `any`. With none here, nothing of Lou's names it. */
   readonly all: readonly string[];
   readonly any: readonly string[];
+  /** The words of `said`, which name it too, standing together: what the server would write is what Lou may. */
+  readonly plain: readonly string[];
   /** The words of `all` name it only standing together, in this order: "the number for the business of Avery Stone" is no business number. */
   readonly together: boolean;
   /** It may stand with nothing beside it, as long as the words before it name no other column of its row. */
@@ -1201,32 +1207,33 @@ interface ColumnSaid {
  * and "the status is closed" as the task's when it is its conversation's. Null where the row
  * itself is the person, who is never taken for anything else.
  */
-function columnToSay(lookup: LouLookup, column: string): ColumnSaid | null {
+function columnToSay(lookup: LouLookup, column: string, locale: LouLocale): ColumnSaid | null {
   const naming = (words: string): string[] => words.split(" ").filter((word) => word !== "" && !NAMES_NO_COLUMN.has(word));
   const aliases = (names: readonly string[]): string[] => names.flatMap((name) => (Object.hasOwn(COLUMN_WORDS, name) ? (COLUMN_WORDS[name] ?? "").split(" ") : []));
+  const toSay = (label: string, how: Omit<ColumnSaid, "said" | "plain">): ColumnSaid => ({ said: label, plain: typedWords(label).filter((word) => !SMALL_WORDS.has(word)), ...how });
   const steps = column.split(".");
   const last = steps.pop() ?? "";
   if (lookup.tool === "search") {
     // What a search found has one text, one time and one customer, and they are read as what they are.
-    const words = Object.hasOwn(FOUND_SAID, column) ? (FOUND_SAID[column] ?? "") : said(column);
-    return { said: words, all: naming(said(column)), any: [], together: false, bare: ["words", "customer", "at"].includes(column) };
+    return toSay(nameShown(lookup, column, locale), { all: naming(said(column)), any: [], together: false, bare: ["words", "customer", "at"].includes(column) });
   }
-  if (CUSTOMER_COLUMNS.includes(column)) return { said: said(column), all: naming(said(column)), any: [], together: steps.length > 0, bare: true };
-  if (column === textOf(lookup)) return { said: said(last), all: naming(said(last)), any: aliases([last]), together: false, bare: true };
+  if (CUSTOMER_COLUMNS.includes(column)) return toSay(louColumnName(column, locale), { all: naming(said(column)), any: [], together: steps.length > 0, bare: true });
+  if (column === textOf(lookup)) return toSay(louColumnName(last, locale), { all: naming(said(last)), any: aliases([last]), together: false, bare: true });
   const table = tableOf(lookup) ?? "";
-  if (steps.length === 0) return { said: said(last), all: naming(said(last)), any: aliases([last]), together: false, bare: STANDS_BARE.has(last) };
+  if (steps.length === 0) return toSay(louColumnName(last, locale), { all: naming(said(last)), any: aliases([last]), together: false, bare: STANDS_BARE.has(last) });
   // What the row leads to it by: "assigned user", "created by", "conversation".
   const by = steps.map((step) => (Object.hasOwn(LINK_SAID, step) ? (LINK_SAID[step] ?? "") : said(`${step}.`))).join(" ");
   if (last === "display_name") {
-    if (by !== "user") return { said: by.replace(/ user$/u, ""), all: naming(by), any: aliases(steps), together: true, bare: false };
+    if (by !== "user") return toSay(louColumnName(column, locale), { all: naming(by), any: aliases(steps), together: true, bare: false });
     // "User" names nothing, so no word of Lou's says who this is, and the server always does.
     if (USER_IS_THE_ROW.has(table)) return null;
-    return { said: Object.hasOwn(USER_SAID, table) ? (USER_SAID[table] ?? "") : by, all: [], any: [], together: true, bare: false };
+    const whose = Object.hasOwn(USER_IS, table) ? `${USER_IS[table] ?? ""}.display_name` : column;
+    return { said: louColumnName(whose, locale), all: [], any: [], plain: [], together: true, bare: false };
   }
   // The other record's own value: "conversation status", "replaces quote amount". A word the link already ends in is said once.
   const own = said(last);
   const whole = by.endsWith(own) ? by : `${by} ${own}`;
-  return { said: whole, all: naming(whole), any: [], together: true, bare: false };
+  return toSay(louColumnName(column, locale), { all: naming(whole), any: [], together: true, bare: false });
 }
 
 /** What a value reads as once it is written: a time, a number, or words. An empty one is written in words. */
@@ -1255,7 +1262,15 @@ function namedAt(toSay: ColumnSaid, typed: readonly string[]): number[] | null {
     }
   }
   const other = Math.max(...toSay.any.map((word) => typed.lastIndexOf(word)), -1);
-  return other === -1 ? null : [other];
+  if (other !== -1) return [other];
+  if (toSay.plain.length === 0) return null;
+  // The name the server itself would write beside it, word for word in its order, whatever small words stand between.
+  const stand = [...typed.keys()].filter((index) => !SMALL_WORDS.has(typed[index] ?? ""));
+  for (let at = stand.length - toSay.plain.length; at >= 0; at -= 1) {
+    const places = stand.slice(at, at + toSay.plain.length);
+    if (toSay.plain.every((word, index) => typed[places[index] ?? -1] === word)) return places;
+  }
+  return null;
 }
 
 /** Values of different rows of one lookup, of different columns, in one sentence: a title beside another row's time. */
@@ -1378,7 +1393,6 @@ const COLUMN_WORDS: Readonly<Record<string, string>> = {
   number_e164: "téléphone",
   created_at: "créé créée créés créées",
   assigned_user_id: "assignee assigné assignée assignés assignées",
-  phone_number_id: "business",
   amount_received_cents: "received reçu reçue reçus reçues",
   amount_refunded_cents: "refunded remboursé remboursée remboursés remboursées",
   voicemail_transcript: "transcription",
@@ -1404,9 +1418,9 @@ const ENDED = /(?<![.…])[.!?]["”»)\s]*$/u;
 /** Where a sentence ends inside Lou's words. */
 const SENTENCE_END = /\n|;|[.!?]+["”»)]*(?=\s|$)/gu;
 
-/** The words a column goes by: its own name as a person would say it, and the others above for each of its steps. */
-function columnWords(column: string, into: Set<string>): void {
-  wordsIn([said(column), ...column.split(".").map((step) => (Object.hasOwn(COLUMN_WORDS, step) ? COLUMN_WORDS[step] : ""))], into);
+/** The words a column goes by: the database's name for it, the name a person reads in their language, and the others above for each of its steps. */
+function columnWords(column: string, into: Set<string>, locale: LouLocale): void {
+  wordsIn([said(column), louColumnName(column, locale), ...column.split(".").map((step) => (Object.hasOwn(COLUMN_WORDS, step) ? COLUMN_WORDS[step] : ""))], into);
 }
 
 /** The columns that hold what a person or a business is called. */
@@ -1579,7 +1593,7 @@ function labelParts(lookup: LouLookup, row: Row, labels: readonly string[], show
     }
     const name = valuePart(lookup, row, column, showing);
     // What a record is called needs no saying. Whose it is does: "(contact name: ...)" beside a crew member's name is not that person's other name.
-    const whose = isCustomersNumber(column) ? WORDS[showing.locale].unnamed : `${said(column)}: `;
+    const whose = isCustomersNumber(column) ? WORDS[showing.locale].unnamed : `${nameShown(lookup, column, showing.locale)}: `;
     const lead = CUSTOMER_COLUMNS.includes(column) || ownName(column) === "status" || isCustomersNumber(column) ? whose : "";
     out.push(server(`${at === 0 ? " (" : ", "}${lead}`), { ...name, text: startOf(name.text) });
   }
@@ -1694,8 +1708,8 @@ function typedNames(wrote: string, ledger: LouLedger, own: ReadonlySet<string>):
   for (const word of wrote.normalize("NFC").match(WORD) ?? []) {
     for (const piece of word.split(/['’]/)) {
       typed.add(piece.toLowerCase());
-      // A day of the week is read as a day, and the person's own name is nobody's record.
-      if (/^\p{Lu}/u.test(word) && piece.length >= 2 && !louEverydayWord(piece) && !louDayWord(piece)) names.add(piece.toLowerCase());
+      // A day of the week is read as a day, a column's name ("Rue") names no record, and the person's own name is nobody's record.
+      if (/^\p{Lu}/u.test(word) && piece.length >= 2 && !louEverydayWord(piece) && !louDayWord(piece) && !louNamesAColumn(piece)) names.add(piece.toLowerCase());
     }
   }
   // A name the records hold is a name however it is typed: "avery's visit".
@@ -1874,7 +1888,7 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
       // Rows that were not all read back nothing, and are not said to be empty either.
       if (rows.length === 0) continue;
       const into = rows.every((row) => says(row[column])) ? backing : empty;
-      columnWords(column, into);
+      columnWords(column, into, showing.locale);
       // A time is a time whatever its column is called: "the due time", "la date".
       if (kind === "time" || kind === "date") wordsIn(["time date heure"], into);
     }
@@ -1890,14 +1904,14 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
       wordsIn([Object.hasOwn(NOUNS, one) ? NOUNS[one] : said(one)], backing);
       if (Object.hasOwn(NOUN_PHRASES, one)) phrases.push(...(NOUN_PHRASES[one] ?? []));
     }
-    if (typeof lookup.input.count_by === "string") columnWords(lookup.input.count_by, backing);
+    if (typeof lookup.input.count_by === "string") columnWords(lookup.input.count_by, backing, showing.locale);
     for (const one of Array.isArray(lookup.input.where) ? lookup.input.where : []) {
       if (!isRecord(one) || typeof one.column !== "string") continue;
       const { kind } = columnOf(table, one.column);
       // A condition every row met: it has that status, or it holds something in that column.
       if (one.op === "=" && kind.startsWith("one of") && isWords(one.value)) wordsIn([one.value.replaceAll("_", " ")], backing);
       const filled = one.op === "empty" ? one.value === false : one.op !== "!=" && one.op !== "in" && one.value !== false;
-      if (filled) columnWords(one.column, backing);
+      if (filled) columnWords(one.column, backing, showing.locale);
     }
     // What the rows do not have yet: every one of them shown, or by what the lookup asked.
     const without = (column: string): void => {
@@ -2004,19 +2018,38 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
     // Only the words since the value before it name a value, and the heading names the first: "the due date is A and it
     // was made B" names each once, whichever way round the two were filled in.
     const between = wrote.text.split(FINDING);
-    const typedIn = (text: string): string[] => text.toLowerCase().normalize("NFC").match(WORD) ?? [];
     const columnSaid = new Set<LouPart>();
-    for (const shown of sentence.toReversed()) {
+    // The values of rows that stand in Lou's own wording, each with its row.
+    const rowValues = sentence.flatMap((shown) => {
       const lookup = ledger.get(shown.ref);
       const row = lookup?.rows[Number(shown.row) - 1];
       const { at } = shown;
-      if (lookup === undefined || row === undefined || at === undefined) continue;
-      if (lookup.kind !== "rows" || !says(row[shown.column])) continue;
-      const toSay = columnToSay(lookup, shown.column);
+      if (lookup === undefined || row === undefined || at === undefined) return [];
+      if (lookup.kind !== "rows" || !says(row[shown.column])) return [];
+      return [{ shown, lookup, row, at, nth: shown.nth ?? 0 }];
+    });
+    // The words after a value name things too: "A created this and B is assigned" says of each what the other is. Up to
+    // the next value they may name that value, which is theirs to name. Anything else they name, and every value of the
+    // sentence says which column it is.
+    const namedAfter = rowValues.some((one) => {
+      const after = typedWords(between[one.nth + 1] ?? "");
+      if (after.length === 0) return false;
+      const next = rowValues.find((other) => other.nth === one.nth + 1);
+      const nextToSay = next === undefined ? null : columnToSay(next.lookup, next.shown.column, showing.locale);
+      const nexts = nextToSay === null ? [] : (namedAt(nextToSay, after) ?? []);
+      const left = after.map((word, index) => (nexts.includes(index) ? "" : word));
+      // The values of one sentence are one row's, so the columns it has are the ones a word can name.
+      return Object.keys(one.row).some((other) => {
+        if (hidden(one.lookup, other) || (one.lookup.tool === "search" && FOUND_IS.has(other))) return false;
+        const theirs = columnToSay(one.lookup, other, showing.locale);
+        return theirs !== null && namedAt(theirs, left) !== null;
+      });
+    });
+    for (const { shown, lookup, row, at, nth } of rowValues.toReversed()) {
+      const toSay = columnToSay(lookup, shown.column, showing.locale);
       if (toSay === null) continue;
-      const nth = shown.nth ?? 0;
       // An empty word between the two, so that the end of a heading and the start of the sentence never stand together.
-      const typed = [...(nth === 0 ? typedIn(heading) : []), "", ...typedIn(between[nth] ?? "")];
+      const typed = [...(nth === 0 ? typedWords(heading) : []), "", ...typedWords(between[nth] ?? "")];
       const naming = namedAt(toSay, typed) ?? [];
       // Words that name another column of the row would be read as what this value is: "the status is" before a title.
       // The words of its own name are its own, so "the amount received" before what came in names nothing else.
@@ -2026,11 +2059,13 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
         if (other === shown.column || hidden(lookup, other) || (lookup.tool === "search" && FOUND_IS.has(other))) return false;
         // A time is never taken for an amount, nor an amount for a time. Words can be taken for anything.
         if (looks !== "words" && looksLike(row[other]) !== looks) return false;
-        const theirs = columnToSay(lookup, other);
+        const theirs = columnToSay(lookup, other, showing.locale);
         if (theirs === null) return false;
         return namedAt(theirs, others) !== null || (namedAt(theirs, typed) ?? []).some((place) => !naming.includes(place));
       });
-      if (!another && (toSay.bare || naming.length > 0)) continue;
+      // An amount that no word before it names is told from another amount in the sentence only by saying which it is, and a time from another time.
+      const amongOthers = looks !== "words" && naming.length === 0 && rowValues.some((one) => one.shown !== shown && looksLike(one.row[one.shown.column]) === looks);
+      if (!namedAfter && !another && !amongOthers && (toSay.bare || naming.length > 0)) continue;
       // After where a long value was cut, which is said right at the cut.
       const after = isCut(lookup, row, shown.column, showing) ? at + 2 : at + 1;
       const label = server(` (${toSay.said})`);
@@ -2224,7 +2259,7 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
         const called = held.find((one) => CALLED.has(one)) ?? held.find((one) => NAMING_COLUMNS.includes(one) && !one.includes("."));
         for (const [at, column] of held.entries()) {
           const bare = lookup.kind !== "rows" || column === called || SAID_COLUMNS.has(column) || !says(row[column]);
-          const lead = `${at > 0 ? ", " : ""}${bare ? "" : `${said(column)}: `}`;
+          const lead = `${at > 0 ? ", " : ""}${bare ? "" : `${nameShown(lookup, column, showing.locale)}: `}`;
           if (lead !== "") parts.push(server(lead));
           parts.push(shownPart(lookup, row, column, showing));
           seen(lookup, row, column);
@@ -2276,8 +2311,8 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
       // How the records added up stand goes with it: a sum of requests is not money that came in.
       const status = `${column.slice(0, column.lastIndexOf(".") + 1)}status`;
       const stand = column.endsWith("_cents") ? [...new Set(lookup.rows.map((row) => row[status]).filter((value) => isWords(value)))] : [];
-      const stands = stand.length === 0 ? "" : `, ${said(status)}: ${stand.map((value) => quoted(value, showing)).join(", ")}`;
-      parts.push(figure(louShown(total, showing, column, first)), server(` (${said(column)}, ${ledger.words(lookup)}${stands})`));
+      const stands = stand.length === 0 ? "" : `, ${nameShown(lookup, status, showing.locale)}: ${stand.map((value) => quoted(value, showing)).join(", ")}`;
+      parts.push(figure(louShown(total, showing, column, first)), server(` (${nameShown(lookup, column, showing.locale)}, ${ledger.words(lookup)}${stands})`));
       return;
     }
     const count = COUNT_OF.exec(reference);
@@ -2530,7 +2565,7 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
           const held = record === null ? [] : Object.keys(record.row).filter((column) => ownName(column) === "status" && holds(record.row, column));
           const status = held.find((column) => column === "status") ?? held[0];
           if (record !== null && status !== undefined) {
-            const of = status === "status" ? null : said(status);
+            const of = status === "status" ? null : nameShown(record.lookup, status, showing.locale);
             parts.push(server(` ${WORDS[showing.locale].statusNow(of)} `), valuePart(record.lookup, record.row, status, showing), server("."));
           }
           parts.push(server("\n"));
@@ -2801,7 +2836,7 @@ export function louFound(ledger: LouLedger, draft: readonly LouPart[] = []): Lou
       });
       parts.push(server("\n- "));
       for (const [at, column] of columns.entries()) {
-        parts.push(server(`${at > 0 ? ", " : ""}${said(columnShown(lookup, column))}: `), valuePart(lookup, row, column, showing));
+        parts.push(server(`${at > 0 ? ", " : ""}${nameShown(lookup, columnShown(lookup, column), showing.locale)}: `), valuePart(lookup, row, column, showing));
         if (isCut(lookup, row, column, showing)) parts.push(server(words.cutHere));
       }
     }

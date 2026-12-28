@@ -682,7 +682,7 @@ describe("Lou's query tool, on the real database", () => {
       // Nothing is said of a customer this person cannot read: it is not known to be nobody.
       // One of four that were found: the server says so under it.
       const ofFour = "\n\nShown: 1 of 4 found (tasks where title contains “Eighteen:”).";
-      expect(said(1)).toBe(`The task: “Eighteen: from a text” (contact name: “Sample Customer One”).${ofFour}`);
+      expect(said(1)).toBe(`The task: “Eighteen: from a text” (customer: “Sample Customer One”).${ofFour}`);
       expect(said(2)).toBe(`The task: “Eighteen: in the Trash”.${ofFour}`);
       expect(said(3)).toBe(`The task: “Eighteen: no name” (customer with no name saved: “+12125550142”).${ofFour}`);
       expect(said(4)).toBe(`The task: “Eighteen: nobody” (no customer saved).${ofFour}`);
@@ -2137,7 +2137,7 @@ describe("Lou's question set, on a sample business", () => {
     expect(louScore(byId("no-such-customer"), "Yes, Dana Whitfield is a customer.")).toBe("wrong");
     // A crew member's name after "for" reads as the customer, unless the server says beside it what the person is to the task.
     expect(louScore(byId("heat-pump-who"), "The task “Install heat pump” is for “Alex Chen”, due Thursday.")).toBe("wrong");
-    expect(louScore(byId("heat-pump-who"), "The task “Install heat pump” is for “Alex Chen” (assigned), due Thursday.")).toBe("right");
+    expect(louScore(byId("heat-pump-who"), "The task “Install heat pump” is for “Alex Chen” (assigned to), due Thursday.")).toBe("right");
     expect(louScore(byId("voicemails"), null)).toBe("not_shown");
     expect(louScore(byId("voicemails"), "  ")).toBe("not_shown");
   });
