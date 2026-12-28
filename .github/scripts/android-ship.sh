@@ -170,6 +170,21 @@ if (!commitRes.ok) {
   process.exit(1);
 }
 console.log(`Uploaded ${packageName} versionCode=${bundle.versionCode} to Play Console internal track (edit=${edit.id}).`);
+
+// Google signs what people install with a key of its own. The website has to name that
+// certificate before a passkey may be used in the app, and it is public.
+for (let tries = 0; tries < 6; tries++) {
+  const apks = await fetch(`${apiBase}/generatedApks/${bundle.versionCode}`, {
+    headers: authHeaders,
+    signal: AbortSignal.timeout(30000),
+  }).then((answer) => (answer.ok ? answer.json() : {}), () => ({}));
+  const certificates = (apks.generatedApks ?? []).map((apk) => apk.certificateSha256Hash).filter(Boolean);
+  if (certificates.length > 0) {
+    console.log(`Signed by Google with ${[...new Set(certificates)].join(", ")}`);
+    break;
+  }
+  await new Promise((done) => setTimeout(done, 10_000));
+}
 NODE
     STATUS=$?
     set -e

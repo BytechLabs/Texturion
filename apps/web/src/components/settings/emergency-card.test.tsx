@@ -1,8 +1,7 @@
 /**
  * @vitest-environment happy-dom
  */
-import { cleanup, fireEvent, render as mount, screen } from "@testing-library/react";
-import { renderToStaticMarkup } from "react-dom/server";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -11,6 +10,7 @@ import {
   emergencyReplyBody,
 } from "@loonext/shared";
 import type { CompanyView } from "@/lib/api/types";
+import { renderOpen } from "@/test/open-cards";
 import { EmergencyCard } from "./emergency-card";
 
 /**
@@ -54,7 +54,9 @@ function companyWith(overrides: Partial<CompanyView>): CompanyView {
 }
 
 const render = (company: CompanyView, canEdit = true) =>
-  renderToStaticMarkup(<EmergencyCard company={company} canEdit={canEdit} />);
+  renderOpen(<EmergencyCard company={company} canEdit={canEdit} />).container.innerHTML;
+
+afterEach(cleanup);
 
 describe("EmergencyCard — #460", () => {
   it("shows the words really being matched, not an empty box", () => {
@@ -136,13 +138,10 @@ describe("EmergencyCard — #460", () => {
 describe("changing what counts as an emergency", () => {
   const ALERT = { name: "Alert everyone about an emergency" };
 
-  afterEach(() => {
-    cleanup();
-    mutate.mockReset();
-  });
+  afterEach(() => mutate.mockReset());
 
   it("saves a word as soon as it is added or removed", () => {
-    mount(<EmergencyCard company={companyWith({ emergency_effective_keywords: ["URGENT", "SOS"] })} canEdit />);
+    renderOpen(<EmergencyCard company={companyWith({ emergency_effective_keywords: ["URGENT", "SOS"] })} canEdit />);
 
     fireEvent.change(screen.getByLabelText("Add an emergency word"), { target: { value: "flood" } });
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
@@ -155,21 +154,21 @@ describe("changing what counts as an emergency", () => {
   });
 
   it("keeps the last word and says how to turn the alert off", () => {
-    mount(<EmergencyCard company={companyWith({ emergency_effective_keywords: ["URGENT"] })} canEdit />);
+    renderOpen(<EmergencyCard company={companyWith({ emergency_effective_keywords: ["URGENT"] })} canEdit />);
     fireEvent.click(screen.getByRole("button", { name: "Remove URGENT" }));
     expect(mutate).not.toHaveBeenCalled();
     expect(screen.getByRole("alert").textContent).toContain("turn off the switch above");
   });
 
   it("saves the alert switch at once", () => {
-    mount(<EmergencyCard company={companyWith({})} canEdit />);
+    renderOpen(<EmergencyCard company={companyWith({})} canEdit />);
     fireEvent.click(screen.getByRole("switch", ALERT));
     expect(mutate.mock.calls[0][0]).toEqual({ emergency_keyword_enabled: false });
   });
 
   it("with the alert off, hides the words and warns if the away reply still offers one", () => {
     const off = { emergency_keyword_enabled: false, away_message: "Reply URGENT and we'll call you." };
-    const view = mount(<EmergencyCard company={companyWith({ ...off, away_enabled: true })} canEdit />);
+    const view = renderOpen(<EmergencyCard company={companyWith({ ...off, away_enabled: true })} canEdit />);
     expect(screen.queryByText("SOS")).toBeNull();
     expect(screen.queryByRole("alert")).not.toBeNull();
 

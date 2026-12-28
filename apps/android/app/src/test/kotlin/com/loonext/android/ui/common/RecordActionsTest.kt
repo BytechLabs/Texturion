@@ -45,7 +45,7 @@ class RecordActionsTest {
             unread = unread, closed = closed, waiting = waiting, urgent = urgent, pinned = false,
             hasReminder = hasReminder,
             muted = muted, followed = followed, hears = hears, spam = spam, blocked = blocked, optOut = optOut,
-            viewer = viewer(role), hasMembers = true, surface = surface,
+            viewer = viewer(role), surface = surface,
         ),
     )
 
@@ -242,6 +242,15 @@ class RecordActionsTest {
         assertEquals(listOf("call-back", "text", "contact", "delete-call"), list(MemberRole.OWNER, voicemail = false))
         assertEquals(listOf("call-back", "text", "contact"), list(MemberRole.MEMBER, voicemail = true))
         assertEquals(listOf("call-back", "text", "contact"), list(MemberRole.READ_ONLY, voicemail = true))
+    }
+
+    @Test
+    fun `a call we made is called again and not back`() {
+        fun label(isOutbound: Boolean) = callActions(
+            CallActionsInput(true, true, "+14165550100", hasVoicemail = false, canDelete = false, isOutbound = isOutbound),
+        ).first().labelKey
+        assertEquals("recordMenu.call", label(isOutbound = true))
+        assertEquals("recordMenu.callBack", label(isOutbound = false))
     }
 
     @Test

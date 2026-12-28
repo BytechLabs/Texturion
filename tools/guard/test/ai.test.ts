@@ -65,4 +65,14 @@ describe("AI", () => {
     expect(estimateNeurons(whisper, { audio: "A".repeat(1_200_000) })).toBe(Math.ceil(7.5 * 46));
     expect(estimateNeurons(whisper, { audio: Array.from({length: 120_000}).fill(0) })).toBe(46);
   });
+
+  it("counts a model that turns text into numbers by what it reads", async () => {
+    const model = "@cf/google/embeddinggemma-2";
+    const rate = AI_MODELS[model];
+    expect(estimateNeurons(rate, { input: ["a".repeat(3_000_000 - 4)], dimensions: 256 })).toBe(155);
+    expect(estimateNeurons(rate, { input: ["hi"] })).toBe(1);
+    const h = harness({ aiResult: { data: [[0.1, 0.2]] } });
+    expect((await run(h, { input: ["hi"], dimensions: 256 }, model)).status).toBe(200);
+    await expect(h.store.get("count:ai-neurons:2026-11-02")).resolves.toBe(1);
+  });
 });

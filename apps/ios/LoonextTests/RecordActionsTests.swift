@@ -42,7 +42,6 @@ final class RecordActionsTests: XCTestCase {
                 blocked: blocked,
                 optOut: optOut,
                 viewer: viewer(role),
-                hasMembers: true,
                 surface: surface
             )
         )
@@ -170,6 +169,19 @@ final class RecordActionsTests: XCTestCase {
                 )
             ).visible.isEmpty
         )
+    }
+
+    func testACallWeMadeIsCalledAgainAndNotBack() {
+        func label(isOutbound: Bool) -> String? {
+            callActions(
+                CallActionsInput(
+                    hasConversation: true, hasContact: true, callerE164: "+14165550100",
+                    hasVoicemail: false, canDelete: false, isOutbound: isOutbound
+                )
+            ).first?.labelKey
+        }
+        XCTAssertEqual(label(isOutbound: true), "recordMenu.call")
+        XCTAssertEqual(label(isOutbound: false), "recordMenu.callBack")
     }
 
     private func message(

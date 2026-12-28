@@ -63,6 +63,10 @@ const SURFACES = {
     why:
       "Open Add to message and choose Note for the crew, and the X over the note goes back.",
   },
+  "apps/android/app/src/main/kotlin/com/loonext/android/features/foryou/LayoutEditor.kt": {
+    alternative: "ActionMenu(menuOf == id",
+    why: "Press the handle of a row: Move up and Move down.",
+  },
   "apps/android/app/src/main/kotlin/com/loonext/android/ui/common/SwipeActions.kt": {
     // The component itself cannot carry the alternative — the actions belong
     // to its callers. What it CAN do is state the obligation where somebody

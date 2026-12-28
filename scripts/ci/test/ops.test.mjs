@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
 import { newestBackupProblem } from "../../ops/verify-backup-posture.mjs";
+import { lockedFilesProblem } from "../../ops/verify-locked-files.mjs";
+import { isRefused } from "../../ops/verify-release-token.mjs";
 
 const NOW = new Date("2026-12-25T13:00:00Z");
 const row = (hoursAgo, status = "COMPLETED") => ({
@@ -41,6 +43,7 @@ test("ops.yml checks the backups on a schedule, and holds no key of a database",
   assert.match(ops, /schedule:[\s\S]*?- cron:/);
   assert.match(ops, /run: bash scripts\/amazon\/check-backups\.sh/);
   assert.match(ops, /build\.sh "\$GITHUB_SHA" set-flag/);
+  assert.match(ops, /build\.sh "\$GITHUB_SHA" app-switch/);
   assert.doesNotMatch(ops, /secrets\./);
 });
 
@@ -102,4 +105,42 @@ test("the database's own backups are still looked at", () => {
   });
   assert.ok(!run.ok);
   assert.match(run.says, /only 14 days are kept, the newest moment it can go back to is \d+ minutes ago/);
+});
+
+test("the copies of deleted files are locked, deleted after 90 days, and private", () => {
+  const good = {
+    lock: { rules: [{ enabled: true, condition: { type: "Age", maxAgeSeconds: 7_776_000 } }] },
+    lifecycle: {
+      rules: [{ enabled: true, conditions: { prefix: "" }, deleteObjectsTransition: { condition: { type: "Age", maxAge: 7_776_000 } } }],
+    },
+    publicAddress: { enabled: false },
+    domains: { domains: [] },
+  };
+  assert.equal(lockedFilesProblem(good), null);
+  const [lock] = good.lock.rules;
+  const [end] = good.lifecycle.rules;
+  for (const rule of [{ ...lock, enabled: false }, { ...lock, prefix: "attachments/" }, { ...lock, condition: { type: "Age", maxAgeSeconds: 86_400 } }]) {
+    assert.match(lockedFilesProblem({ ...good, lock: { rules: [rule] } }), /not locked/);
+  }
+  assert.match(lockedFilesProblem({ ...good, lock: {} }), /not locked/);
+  assert.match(lockedFilesProblem({ ...good, lock: { rules: [lock, { enabled: true, condition: { type: "Indefinite" } }] } }), /not locked/);
+  assert.match(lockedFilesProblem({ ...good, lifecycle: { rules: [{ ...end, conditions: { prefix: "x/" } }] } }), /does not delete/);
+  assert.match(lockedFilesProblem({ ...good, publicAddress: { enabled: true } }), /public address/);
+  assert.match(lockedFilesProblem({ ...good, domains: { domains: [{}] } }), /public address/);
+});
+
+test("no other Worker is connected to the copies of deleted files", () => {
+  const configs = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "*wrangler*.jsonc"], {
+    cwd: join(import.meta.dirname, "..", "..", ".."),
+    encoding: "utf8",
+  }).trim().split("\n");
+  const connected = configs.filter((file) =>
+    readFileSync(new URL(`../../../${file}`, import.meta.url), "utf8").includes('"loonext-deleted-files"'));
+  assert.deepEqual(connected, ["apps/api/wrangler.keeper.jsonc"]);
+});
+
+test("a missing right is told apart from a missing name", () => {
+  assert.equal(isRefused({ status: 403, errors: [] }), true);
+  assert.equal(isRefused({ status: 400, errors: [{ code: 10_000 }] }), true);
+  assert.equal(isRefused({ status: 400, errors: [{ code: 11_003 }] }), false);
 });

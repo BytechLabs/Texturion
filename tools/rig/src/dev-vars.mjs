@@ -17,7 +17,7 @@ export function seams(edge) {
     telnyxApiBase: `${guard}${GUARD_ROUTES.telnyx}`,
     telnyxWebhookUrl: `${edge}${EDGE_PATHS.telnyxMessaging}`,
     telnyxMediaPublicBase: `${edge}${stripTrailingSlashes(EDGE_PATHS.mediaPrefix)}`,
-    resendApiBase: `${guard}${GUARD_ROUTES.resend}`,
+    sesApiBase: `${guard}${GUARD_ROUTES.email}`,
     fcmApiBase: `${guard}${GUARD_ROUTES.fcm}`,
     fcmOauthTokenUrl: `${guard}${GUARD_ROUTES.fcmToken}`,
     guardAiUrl: `${guard}${GUARD_ROUTES.ai}`,

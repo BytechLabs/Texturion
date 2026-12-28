@@ -57,6 +57,7 @@ import { sweepLiveUpdates } from "./live/outbox";
 import { settleStoredFilesTotal } from "./storage/ceiling";
 import { matchStoredFiles } from "./storage/match";
 import { app, CRON_JOBS } from "./index";
+import { publicApiRoutes } from "./routes/public-api";
 import {
   failStuckOutboundSends,
   pruneWebhookEvents,
@@ -66,6 +67,7 @@ import {
   sweepStaleCalls,
   sweepWebhookEvents,
 } from "./messaging/crons";
+import { sendWaitingEmails } from "./email/send";
 import { runWebhookDisableEmails } from "./webhooks/disable-notice";
 import { deliverStateTransitions } from "./analytics/state-transition-outbox";
 import { deliverOutboundWebhooks, pruneWebhookDeliveries } from "./webhooks/outbound-deliver";
@@ -280,6 +282,21 @@ describe("CORS (SPEC §7: exact origin, enumerated methods/headers, none on /web
   });
 });
 
+describe("the public API's own path", () => {
+  it("holds only the routes of its one router, so a bot is refused on every route nobody opened to it", () => {
+    // routes/public-api-bot.test.ts asks every route of that router as a bot.
+    // A second router under the same path would be a way round that walk.
+    const own = new Set(publicApiRoutes.routes.map((route) => `${route.method} ${route.path}`));
+    // Every route whose first part is "public", or could stand for it.
+    const under = app.routes
+      .filter((route) => /^\/?(?:public\b|[:*])/.test(route.path))
+      .map((route) => `${route.method} ${route.path}`);
+    expect(under.filter((route) => own.has(route)).length).toBeGreaterThanOrEqual(10);
+    // The rest is what runs in front of every request, and nothing that answers one.
+    expect([...new Set(under.filter((route) => !own.has(route)))]).toEqual(["ALL /*"]);
+  });
+});
+
 describe("route inventory (SPEC §7: every built sub-app mounted under /v1)", () => {
   /** Registered (method, path) pairs, trailing slash normalized. */
   const registered = new Set(
@@ -301,6 +318,8 @@ describe("route inventory (SPEC §7: every built sub-app mounted under /v1)", ()
     ["POST", "/v1/billing/portal"],
     ["POST", "/v1/billing/change-plan"],
     ["GET", "/v1/usage"],
+    // Lou (D267)
+    ["POST", "/v1/lou/answers"],
     // calendar: member-owned management + public OAuth/provider callbacks
     ["GET", "/v1/calendar/connections"],
     ["POST", "/v1/calendar/connections/:provider/authorize"],
@@ -525,6 +544,7 @@ describe("scheduled jobs (SPEC §11: cron map ↔ wrangler.jsonc lockstep)", () 
       runCalendarSyncJob,
       processCustomerErasures,
       runWebhookDisableEmails,
+      sendWaitingEmails,
       sendSecondFactorNotices,
       closeEndedSessions,
       deliverStateTransitions,

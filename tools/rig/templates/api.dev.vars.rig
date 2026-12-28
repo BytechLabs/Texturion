@@ -34,9 +34,12 @@ TELNYX_VOICE_CONNECTION_ID={{partition.connection_ids.voice}}
 TELNYX_WEBRTC_CONNECTION_ID={{partition.connection_ids.webrtc}}
 
 # Email and push, through the guard, authenticated by the same caller token.
-RESEND_API_BASE={{seam.resendApiBase}}
-RESEND_API_KEY={{secret:guard-token-rig-api}}
-RESEND_FROM={{secret:resend-from}}
+# The guard signs the email requests, so the key here opens nothing.
+SES_API_BASE={{seam.sesApiBase}}
+SES_REGION=us-east-2
+SES_ACCESS_KEY_ID=rig-dummy
+SES_SECRET_ACCESS_KEY=rig-dummy
+EMAIL_FROM=Loonext Rig <noreply@loonext.com>
 FCM_API_BASE={{seam.fcmApiBase}}
 FCM_OAUTH_TOKEN_URL={{seam.fcmOauthTokenUrl}}
 FCM_SERVICE_ACCOUNT_JSON={{derived.fcmServiceAccount}}

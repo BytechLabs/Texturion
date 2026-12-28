@@ -1,4 +1,4 @@
-# 05 — Deploy the two Workers
+# 05 — Deploy the Workers
 
 **Status: CURRENT DIRECTION (#323).** Step 5 of the production deploy runbook. `wrangler.jsonc` and the deploy workflow are the authority on what actually ships.
 
@@ -21,7 +21,7 @@ You should already have (from [02](./02-supabase.md)–[04](./04-telnyx.md)):
   exists in §4), restricted `STRIPE_SECRET_KEY`.
 - `TELNYX_API_KEY`, `TELNYX_PUBLIC_KEY`, `TELNYX_VOICE_CONNECTION_ID` (the
   Call-Control application id from [04](./04-telnyx.md) §1).
-- Resend key + verified `RESEND_FROM`; the PostHog project key.
+- The four Amazon email secrets ([12](./12-amazon-email.md)); the PostHog project key.
 - The two chosen origins: `APP_ORIGIN=https://app.loonext.com`,
   `API_ORIGIN=https://api.loonext.com` (PLACEHOLDERS).
 - Optionally a PostHog project API key (`POSTHOG_API_KEY`) — analytics are a
@@ -87,8 +87,10 @@ pnpm exec wrangler secret put TELNYX_PUBLIC_KEY
 pnpm exec wrangler secret put TELNYX_VOICE_CONNECTION_ID
 pnpm exec wrangler secret put STRIPE_SECRET_KEY
 pnpm exec wrangler secret put STRIPE_WEBHOOK_SECRET
-pnpm exec wrangler secret put RESEND_API_KEY
-pnpm exec wrangler secret put RESEND_FROM
+pnpm exec wrangler secret put SES_REGION
+pnpm exec wrangler secret put SES_ACCESS_KEY_ID
+pnpm exec wrangler secret put SES_SECRET_ACCESS_KEY
+pnpm exec wrangler secret put SES_EVENTS_KEY
 pnpm exec wrangler secret put POSTHOG_API_KEY
 pnpm exec wrangler secret put APP_ORIGIN
 pnpm exec wrangler secret put API_ORIGIN
@@ -159,6 +161,29 @@ PostHog files its events under `local`, which no alert reads. Without `GIT_SHA`
 PostHog loses the release. `wrangler rollback` restores a previous version with its vars, so a
 rollback needs neither flag.
 
+### Keeper Worker (`loonext-keeper`)
+
+It copies each deleted file into locked storage and then deletes it (D312). Deploy it before
+the API Worker, which hands it the files:
+
+```bash
+pnpm --filter @loonext/api exec wrangler deploy --config wrangler.keeper.jsonc
+```
+
+Its bucket and queue exist once per account:
+
+```bash
+cd apps/api
+npx wrangler r2 bucket create loonext-deleted-files --location enam
+npx wrangler r2 bucket lock add loonext-deleted-files kept-90-days --retention-days 90
+npx wrangler r2 bucket lifecycle add loonext-deleted-files gone-after-90-days --expire-days 90
+npx wrangler queues create loonext-removed-files --message-retention-period-secs 1209600
+```
+
+Give the bucket no public address, and no other Worker or key access to it. The release only
+needs to read R2. Before it changes anything, it checks the rules and the address with `scripts/ops/verify-locked-files.mjs`, and the keeper checks the lock on every
+copy before it deletes the file.
+
 ### Web Worker (`loonext-web`) — MUST build on Linux/WSL
 
 ```bash
@@ -210,7 +235,7 @@ The origins must match the secrets exactly: CORS is `APP_ORIGIN` with **no wildc
 
 | Secret | Used by |
 |--------|---------|
-| `CLOUDFLARE_API_TOKEN` | `.github/workflows/ship.yml` → the `backend` job's `env:` block — needs **Workers Scripts + DNS + Cache Purge** |
+| `CLOUDFLARE_API_TOKEN` | `.github/workflows/ship.yml` → the `backend` job's `env:` block — needs **Workers Scripts + Queues + Workers R2 Storage (read only) + Hyperdrive (read only) + DNS + Cache Purge** |
 | `CLOUDFLARE_ACCOUNT_ID` | `.github/workflows/ship.yml` → the `backend` job's `env:` block |
 | `CLOUDFLARE_ZONE_ID` | the `backend` job's “Purge Cloudflare cache” step in `ship.yml` (loonext.com zone → Overview → Zone ID) |
 | `NEXT_PUBLIC_SUPABASE_URL` | web build — the `backend` job's `env:` block in `ship.yml` (CI uses a fixed placeholder — the `build` job's `env:` block in `checks.yml`) |
@@ -274,7 +299,7 @@ Steps in the deploy itself (`.github/workflows/ship.yml` → the `backend` job):
 2. `pnpm install --frozen-lockfile`.
 3. Nothing here touches the database: the `amazon` job before this one has already
    applied the migrations (**migrations first**).
-4. The API Worker: `wrangler deploy --dry-run --outdir=dist` builds it,
+4. The keeper Worker, then the API Worker: `wrangler deploy --dry-run --outdir=dist` builds it,
    `scripts/ci/chunk-ids.mjs` stamps it with a chunk id and sets its source map
    aside, and
    `wrangler deploy dist/index.js --no-bundle` deploys it as built with the Git

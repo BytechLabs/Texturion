@@ -146,3 +146,13 @@ extension ItemRow where Leading == EmptyView, Sign == EmptyView {
         )
     }
 }
+
+/// The arrow at the end of a row that opens something.
+struct RowChevron: View {
+    var body: some View {
+        Image(systemName: "chevron.right")
+            .font(.scaled(IconSize.small, weight: .semibold))
+            .foregroundStyle(BrandColor.muted500)
+            .accessibilityHidden(true)
+    }
+}

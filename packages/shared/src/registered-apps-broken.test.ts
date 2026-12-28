@@ -8,6 +8,7 @@ import {
   isReservedAppName,
   REGISTERED_APPS,
   registeredApp,
+  registeredAppOfId,
   registeredAppProblems,
   registeredAppRedirects,
   registeredAppWebhookHost,
@@ -43,6 +44,12 @@ describe("a broken list of registered apps", () => {
       expect(registeredApp(id), id).toBeNull();
       expect(registeredAppRedirects(id, SAMPLE_PERSON_APP.redirect_uris[0]), id).toBe(false);
       expect(registeredAppWebhookHost(id, SAMPLE_BOT.webhook_hosts[0]), id).toBe(false);
+    }
+  });
+
+  it("finds nobody again by our id either", () => {
+    for (const id of [SAMPLE_PERSON_APP.id, SAMPLE_BOT.id, "greedy_assistant"]) {
+      expect(registeredAppOfId(id), id).toBeNull();
     }
   });
 

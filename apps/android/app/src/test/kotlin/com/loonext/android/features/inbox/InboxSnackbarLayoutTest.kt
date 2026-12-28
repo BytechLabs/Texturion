@@ -106,7 +106,7 @@ class InboxSnackbarLayoutTest {
                                     onDestinationConsumed = {},
                                     onOpenThread = { _, _, _ -> },
                                     onOpenTask = {},
-                                    onComposeNew = {},
+                                    onComposeNew = {}, onOpenContact = {},
                                     onOpenTeam = {},
                                     modifier = modifier,
                                     phoneLineId = "line-a",

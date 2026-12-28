@@ -15,7 +15,7 @@ import { TELNYX_DAILY_SPEND_LIMIT } from "./spend-limits";
 import { telnyxWebhookUrl } from "./wizard";
 import { billingRecipients } from "../billing/recipients";
 import { getDb } from "../db";
-import { sendEmail } from "../email/resend";
+import { sendEmail } from "../email/send";
 import type { Env } from "../env";
 import { captureException, errorLogText, workerEnv } from "../observability/capture";
 

@@ -80,7 +80,7 @@ export function completeTenantIds(ids, tenants = TENANTS) {
 
 /**
  * Refuses a tenants.json missing a tenant or member, or with a member address
- * off Resend's test domain, the only one the guard sends mail to.
+ * off Amazon's test domain, the only one the guard sends mail to.
  */
 export function checkTenantIds(ids, tenants = TENANTS) {
   for (const tenant of tenants) {
@@ -88,8 +88,8 @@ export function checkTenantIds(ids, tenants = TENANTS) {
     for (const member of tenant.members) {
       const credentials = ids[tenant.key].members?.[member.key];
       if (!credentials) throw new Error(`rig seed: tenants.json has no ${tenant.key} ${member.key}`);
-      if (!/^[^@\s]+@resend\.dev$/.test(credentials.email ?? "")) {
-        throw new Error(`rig seed: ${tenant.key} ${member.key}'s email in tenants.json is not a Resend test address`);
+      if (!/^[^@\s]+@simulator\.amazonses\.com$/.test(credentials.email ?? "")) {
+        throw new Error(`rig seed: ${tenant.key} ${member.key}'s email in tenants.json is not an Amazon test address. If the store is older than the move to Amazon, delete tenants.json, reset the local database and seed again.`);
       }
     }
   }

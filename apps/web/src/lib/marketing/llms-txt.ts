@@ -89,7 +89,7 @@ const PAGE_NOTES: Record<keyof typeof LIVE_ROUTES, string | null> = {
   featuresBusinessNumber:
     "a local number that belongs to the business, new or ported in free",
   featuresCompliance: "registration, opt-outs, and consent, handled by the product",
-  featuresTemplatesAndTags: "saved replies and tags that match how you sell",
+  featuresTemplatesAndTags: "the texts you send all the time, ready to pick, and tags for your customers",
   canada: "Canadian businesses text Canadian customers the same day they sign up",
   security: "tenant isolation, encryption, and what stays out of logs",
   // #238/#285: listed rather than grouped with the legal line. "Is it
@@ -140,7 +140,7 @@ const PAGE_LABELS: Partial<Record<keyof typeof LIVE_ROUTES, string>> = {
   featuresContacts: "Contacts",
   featuresBusinessNumber: "Your business number",
   featuresCompliance: "Compliance built in",
-  featuresTemplatesAndTags: "Templates and tags",
+  featuresTemplatesAndTags: "Saved replies and tags",
   canada: "Canada",
   security: "Security",
   status: "Status",

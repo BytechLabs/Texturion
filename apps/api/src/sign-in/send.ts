@@ -1,7 +1,7 @@
 import type { Context } from "hono";
 
 import type { AppEnv } from "../context";
-import { sendEmail } from "../email/resend";
+import { sendEmail } from "../email/send";
 import { getEnv } from "../env";
 import { reportHandledFailure } from "../observability/capture";
 import { askSignIn } from "./database";
@@ -65,8 +65,13 @@ export async function countOwnEmail(signIn: SignIn, user: string): Promise<void>
   await countTry(signIn, "email-own", user);
 }
 
-export async function send(c: Context<AppEnv>, to: string, email: SignInEmail): Promise<void> {
-  await sendEmail(getEnv(c.env), { to, ...email, critical: true });
+export async function send(
+  c: Context<AppEnv>,
+  to: string,
+  email: SignInEmail,
+  { orThrow = false } = {},
+): Promise<void> {
+  await sendEmail(getEnv(c.env), { to, ...email, critical: true, orThrow });
 }
 
 /** Sends one with a code or link in it. If it can't leave, the next one needn't wait. */
@@ -78,7 +83,7 @@ export async function sendFresh(
   fresh: Fresh,
 ): Promise<void> {
   try {
-    await send(c, to, email);
+    await send(c, to, email, { orThrow: true });
   } catch (error) {
     await askSignIn(signIn, "not_sent", { token: fresh.tokenHash });
     throw error;

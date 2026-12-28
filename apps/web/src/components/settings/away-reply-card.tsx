@@ -5,6 +5,7 @@ import {
   copyForContact,
   effectiveEmergencyKeywords,
   hasBusinessHours,
+  messageInBox,
 } from "@loonext/shared";
 import Link from "next/link";
 
@@ -26,6 +27,22 @@ export function AwayReplyCard({
 }) {
   const t = useT();
   const words = useMessageWords(["first_name", "business_name"], company.name);
+  const defaultText = copyForContact(null, company.locale).awayReply;
+  const sent = company.away_message ?? defaultText;
+  const needsHours = !hasBusinessHours(company.business_hours);
+
+  /** With the emergency alert off, the Emergency card says so. */
+  function adviceOn(message: string) {
+    return company.emergency_keyword_enabled
+      ? awayEmergencyNotice({
+          say: t,
+          emergencyEnabled: true,
+          awayMessage: message,
+          keywords: effectiveEmergencyKeywords(company.emergency_effective_keywords),
+        })
+      : null;
+  }
+  const savedAdvice = adviceOn(sent);
 
   return (
     <CompanySwitchCard
@@ -35,44 +52,38 @@ export function AwayReplyCard({
       onByDefault={false}
       canEdit={canEdit}
       label={t("appShell.awayEnabledLabel")}
+      renderNotice={(on) => on && (needsHours || savedAdvice?.tone === "warn") && (
+        <div className="space-y-2">
+          {/* #721: with no hours set, only a closed date sends the reply. */}
+          {needsHours && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-warning/10 px-3 py-2">
+              <p className="min-w-0 flex-1 basis-60 text-sm">{t("appShell.awayNoHours")}</p>
+              <Button asChild variant="outline" size="sm">
+                <Link href="/settings/business-hours">{t("settings.afterHoursSetHours")}</Link>
+              </Button>
+            </div>
+          )}
+          {savedAdvice?.tone === "warn" && <EmergencyNotice notice={savedAdvice} />}
+        </div>
+      )}
+      summary={messageInBox(sent, words)}
     >
       {(on) =>
         on && (
-          <div className="space-y-5">
-            {/* #721: with no hours set, only a closed date sends the reply. */}
-            {!hasBusinessHours(company.business_hours) && (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-warning/10 px-3 py-2">
-                <p className="min-w-0 flex-1 basis-60 text-sm">{t("appShell.awayNoHours")}</p>
-                <Button asChild variant="outline" size="sm">
-                  <Link href="/settings/business-hours">{t("settings.afterHoursSetHours")}</Link>
-                </Button>
-              </div>
-            )}
-            <AutoMessageForm
-              settingKey="away_message"
-              label={t("appShell.awayMessageLabel")}
-              words={words}
-              saved={company.away_message}
-              defaultText={copyForContact(null, company.locale).awayReply}
-              canEdit={canEdit}
-            >
-              {/* With the emergency alert off, the Emergency card says so. */}
-              {(message) =>
-                company.emergency_keyword_enabled && (
-                  <EmergencyNotice
-                    notice={awayEmergencyNotice({
-                      say: t,
-                      emergencyEnabled: true,
-                      awayMessage: message,
-                      keywords: effectiveEmergencyKeywords(
-                        company.emergency_effective_keywords,
-                      ),
-                    })}
-                  />
-                )
-              }
-            </AutoMessageForm>
-          </div>
+          <AutoMessageForm
+            settingKey="away_message"
+            label={t("appShell.awayMessageLabel")}
+            words={words}
+            saved={company.away_message}
+            defaultText={defaultText}
+            canEdit={canEdit}
+          >
+            {/* What needs changing stands above, whether the card is open or not. */}
+            {(message) => {
+              const advice = adviceOn(message);
+              return advice?.tone === "hint" && <EmergencyNotice notice={advice} />;
+            }}
+          </AutoMessageForm>
         )
       }
     </CompanySwitchCard>

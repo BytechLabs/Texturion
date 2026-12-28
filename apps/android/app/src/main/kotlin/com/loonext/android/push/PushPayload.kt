@@ -105,6 +105,10 @@ data class PushContent(
     val threadActions: ThreadPushActions? = null,
     /** Why the original ring ended, when a revocation provides it. */
     val callEndReason: String? = null,
+    /** Who is calling: the contact's name, else the phone company's. Null when nobody knows. */
+    val callerName: String? = null,
+    /** The caller's number. Null when they hide it, or when an older server sent the push. */
+    val callerNumber: String? = null,
 ) {
     val isCall: Boolean get() = kind == PushKind.CALL
 
@@ -163,6 +167,8 @@ fun parsePush(
             tag = tag,
             channelId = ChannelIds.INCOMING_CALLS,
             callEndReason = if (kind == PushKind.CALL_END) data["reason"] else null,
+            callerName = data["caller_name"]?.trim()?.takeIf { it.isNotEmpty() },
+            callerNumber = data["caller_number"]?.trim()?.takeIf { it.isNotEmpty() },
         )
     }
     return PushContent(

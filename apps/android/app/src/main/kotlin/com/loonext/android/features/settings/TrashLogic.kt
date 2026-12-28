@@ -4,6 +4,7 @@ import com.loonext.android.core.model.TrashItem
 import com.loonext.android.core.model.TrashKind
 import com.loonext.android.core.model.TrashLinkedTask
 import com.loonext.android.core.time.parseServerTime
+import com.loonext.android.features.calls.formatCallDuration
 import com.loonext.android.ui.common.formatPhone
 import java.time.Duration
 import java.time.Instant
@@ -141,7 +142,7 @@ internal fun trashDetailLabel(item: TrashItem, say: Say): String = when (item.ki
     }
     TrashKind.VOICEMAIL -> {
         val seconds = item.voicemail?.voicemail_seconds
-        if (seconds != null && seconds > 0) say("trash.voicemailLength", mapOf("seconds" to "$seconds"))
+        if (seconds != null && seconds > 0) say("trash.voicemailLength", mapOf("duration" to formatCallDuration(seconds, say)))
         else say("trash.kindVoicemail", emptyMap())
     }
     TrashKind.CONTACT -> item.contact

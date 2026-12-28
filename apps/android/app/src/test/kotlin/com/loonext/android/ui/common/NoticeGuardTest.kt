@@ -65,7 +65,7 @@ class NoticeGuardTest {
             "TaskDetailScreen asks before a task with notes or files goes, and a checklist line or a customer taken off carries Undo",
         ),
         GuardException(
-            "features/foryou/ForYouTab.kt", deleteRule, 1,
+            "features/foryou/LayoutEditor.kt", deleteRule, 1,
             "taking a panel off the page is put back from the same page, and nothing is lost",
         ),
         GuardException(

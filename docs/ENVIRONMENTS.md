@@ -19,15 +19,15 @@ a shared URL.
 **The gate — a real database, not a mock.**
 `checks.yml` stands up Supabase, applies all migrations **from zero**
 (`db reset`), runs the SQL suite, the unit suites, and the launch-pass e2e
-golden paths, builds both Workers, and compiles both phone apps. Every pull
-request runs it, and `main.yml` calls the same file on every push to `main` —
+golden paths, builds both Workers, and compiles both phone apps, the iPhone one
+through `iphone.yml`. Every pull request runs it, and `main.yml` calls the same file on every push to `main` —
 one gate, not two that can drift.
 
 **Production — merge-to-ship (D50).**
 A green gate on `main` deploys nothing. Production changes when the release PR
 merges, and `main.yml` orders it: gate → release → ship. `ship.yml` pushes the
-migrations, deploys both Workers, purges the cache, and builds the two phone
-release artifacts. One version exists at a time; the deployed commit is stamped
+migrations, deploys both Workers, purges the cache, and builds the Android app.
+The iPhone app goes out beside it, once its own tests have passed (D318). One version exists at a time; the deployed commit is stamped
 into the Worker and reported to PostHog as the release. `docs/RELEASING.md` is
 the whole procedure.
 

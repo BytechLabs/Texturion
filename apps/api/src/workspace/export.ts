@@ -19,11 +19,10 @@ import { EXPORT_TABLES } from "./export-tables";
 import type { ExportTable } from "./export-tables";
 import { buildUsageExport } from './usage-export';
 import { emailLayout } from "../email/html";
-import { sendEmail } from "../email/resend";
+import { sendEmail } from "../email/send";
 import type { Env } from "../env";
 import { captureException } from "../observability/capture";
-
-export const EXPORTS_BUCKET = "exports";
+import { EXPORTS_BUCKET } from "../storage/buckets";
 
 /** #378: how many expired exports one daily run reclaims. */
 const REAP_BATCH = 200;

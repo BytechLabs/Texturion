@@ -211,6 +211,7 @@ data class ConversationListItem(
     val allowed_actions: List<String>? = null,
     /** The latest send failure, cleared when another outbound is accepted. */
     val last_outbound_failed_at: String? = null,
+    val opted_out: Boolean = false,
 )
 
 @Serializable

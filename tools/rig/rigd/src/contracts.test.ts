@@ -186,7 +186,7 @@ describe("the app probe and the seed's tenants", () => {
       "POST http://127.0.0.1:8787/v1/conversations": () => json({ conversation: {}, message: { id: "m-1" } }, 201),
     });
     const probe = new AppProbe({
-      tenants: { "qa-w": { company_id: companyId, members: { owner: { email: "delivered+rig-qa-w-owner@resend.dev", password: "pw" } } } },
+      tenants: { "qa-w": { company_id: companyId, members: { owner: { email: "success+rig-qa-w-owner@simulator.amazonses.com", password: "pw" } } } },
       numbers: numberBook({ "ROBOT-1": "+14165550101" }),
       apiBase: "http://127.0.0.1:8787",
       supabaseUrl: "http://127.0.0.1:54321",

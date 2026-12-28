@@ -61,6 +61,7 @@ const api = vi.hoisted(() => ({
 
 vi.mock("@/lib/api/calls", () => ({
   declineIncomingCall: api.decline,
+  readCallState: () => Promise.reject(new Error("no answer")),
   useAuthorizeBrowserCall: () => api.authorize,
   useWebrtcToken: () => api.token,
   useResolveLiveSession: () => api.resolve,
@@ -92,6 +93,7 @@ interface FakeCall {
   telnyxIDs: { telnyxCallControlId: string };
   options: {
     remoteCallerNumber: string;
+    remoteCallerName?: string;
     customHeaders: { name: string; value: string }[];
   };
 }
@@ -168,6 +170,21 @@ describe("the softphone's ring beacons", () => {
     expect(phone!.calls).toContainEqual(expect.objectContaining({
       id: "named-ring",
       peer: { name: "Élodie Tremblay", number: "+16135550199" },
+    }));
+  });
+
+  it("shows the caller's number, never the business's name, when nobody knows the caller", () => {
+    const call = invite("number-ring", "v3:number-ring");
+    call.id = "number-only";
+    call.options.remoteCallerName = "Northside Plumbing";
+    call.options.customHeaders = [
+      { name: "X-Loonext-Session", value: "v3:number-only" },
+      { name: "X-Loonext-Caller", value: "+16135550199" },
+    ];
+    notify(call);
+    expect(phone!.calls).toContainEqual(expect.objectContaining({
+      id: "number-only",
+      peer: { name: "+16135550199", number: "+16135550199" },
     }));
   });
 

@@ -281,7 +281,7 @@ export const tasksEn = {
   linkNote: "Mentioned in a note",
   /** The source section of a task that was promoted from a call (D64). */
   sourceCallAria: "Source call",
-  /** Talk time of the call the task came from, e.g. "Talked for 3m 12s". */
+  /** Talk time of the call the task came from, e.g. "Talked for 3 min". */
   callTalkTime: "Talked for {duration}",
   remindCustomer: "Remind this customer",
   remindersNoneQueued: "No reminders are scheduled.",
@@ -932,7 +932,7 @@ export const tasksFr: Translated<typeof tasksEn> = {
   scheduledTitle: "Programmés",
   scheduledOneWaiting: "1 texto en attente",
   scheduledManyWaiting: "{count} textos en attente",
-  scheduledLoadFailed: "Impossible de charger ce qui est planifié.",
+  scheduledLoadFailed: "Impossible de charger ce qui est programmé.",
   scheduledEmptyHint: "Tout ce que vous programmez apparaît ici.",
   scheduledNeedsYou: "Nécessite votre attention",
   scheduledGoingOut: "À envoyer",

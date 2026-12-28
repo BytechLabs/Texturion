@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { supabaseStub } from "../test/routes-harness";
 import { completeEnv, stubFetch } from "../test/support";
 import { sendWorkspaceMfaNotices } from "./workspace-mfa-notices";
+import { EMAIL_URL, sendKey, sentEmail } from "../test/email-support";
 
 const CLAIM = "/rest/v1/rpc/claim_workspace_mfa_notices";
 const RELEASE = "/rest/v1/rpc/release_workspace_mfa_notice";
@@ -27,11 +28,13 @@ function setup(providerStatus: number) {
     timezone: "America/Toronto",
   }]);
   sb.on("POST", RELEASE, () => null);
+  sb.on("POST", "/rest/v1/rpc/api_claim_email_send", () => null);
+  sb.on("POST", "/rest/v1/rpc/api_finish_email_send", () => null);
   const email: Request[] = [];
   stubFetch((url, request) => {
-    if (url.href !== "https://api.resend.com/emails") return undefined;
+    if (url.href !== EMAIL_URL) return undefined;
     email.push(request.clone());
-    return Response.json({ id: "notice" }, { status: providerStatus });
+    return Response.json({ MessageId: "notice" }, { status: providerStatus });
   }, sb.route);
   return { env, sb, email };
 }
@@ -46,9 +49,10 @@ describe("workspace two-factor notices", () => {
       p_company_id: COMPANY_ID,
     });
     expect(email).toHaveLength(1);
-    expect(email[0].headers.get("Idempotency-Key"))
-      .toBe(`workspace-mfa:${MEMBER_ID}:${REQUIRED_AT}:reminder`);
-    const body = await email[0].json();
+    expect(sb.find("POST", "/rest/v1/rpc/api_claim_email_send").map((call) => call.body)).toEqual([
+      { p_key: sendKey(`workspace-mfa:${MEMBER_ID}:${REQUIRED_AT}:reminder`, "tech@example.test") },
+    ]);
+    const body = await sentEmail(email[0]);
     expect(body).toMatchObject({
       to: ["tech@example.test"],
       subject: "Rappel de sécurité pour Plomberie Exemple",

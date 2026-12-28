@@ -2,7 +2,7 @@
  * Test-only helpers for the billing suites (D13): everything here serves the
  * ONE permitted stub point — the global fetch network edge. Product code runs
  * for real (stripe-node with its fetch HTTP client, supabase-js PostgREST,
- * Resend REST); these helpers just play the far side of the wire and record
+ * Amazon SES); these helpers just play the far side of the wire and record
  * what the product code sent so tests can assert on it.
  */
 import type { FetchRoute } from "./support";
@@ -15,7 +15,7 @@ export interface StubCall {
   headers: Headers;
   /** Stripe requests are application/x-www-form-urlencoded. */
   form(): URLSearchParams;
-  /** PostgREST/Resend requests are JSON. */
+  /** PostgREST/email requests are JSON. */
   json(): unknown;
 }
 

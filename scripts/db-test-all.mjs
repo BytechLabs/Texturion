@@ -271,8 +271,19 @@ const SUITES = [
   "repeating_visits",
   "task_checklist",
   "persons_numbers",
+  // D275: what another app may do in a workspace.
+  "connected_apps",
+  "connected_app_grants",
+  "connected_own_apps",
+  "connected_app_counts",
+  "connected_app_switches",
+  "lou_reader",
+  "lou_search",
+  "lou_spend",
+  "lou_asking",
   "email_sends",
   "alert_email_days",
+  "waiting_emails",
 ];
 
 const args = process.argv.slice(2);

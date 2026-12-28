@@ -13,7 +13,10 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -55,7 +58,7 @@ sealed interface CoreEvent {
  * - Max 2 concurrent PRESENTED calls; answering the second holds the first;
  *   inbound INVITEs beyond the ceiling are held SILENT (never declined — see
  *   the next rule) and promote when a slot frees.
- * - The client NEVER hangs up a leg except on explicit user action
+ * - The client NEVER hangs up a RINGING leg except on explicit user action
  *   (decline/hangup). No staleness probe, no ceiling decline, no
  *   reconciliation kill: the server cancels every stale leg on every exit
  *   from `ringing`, and a decline on a forked INVITE is not provably scoped
@@ -63,7 +66,10 @@ sealed interface CoreEvent {
  *   devices). Dismissal is SILENCE-only ([CallStateMachine.presentationSilenced]).
  * - ring-me only when holding no live leg, always with `no_local_leg:true`
  *   (§10.1.3 — the call is the attestation).
- * - Recovery never rebuilds the client while any call is live (#138).
+ * - An ANSWERED call is this device's alone, and it ends here when the server
+ *   says its session ended, even when the leg's own BYE was lost.
+ * - One owner of the connection: [ensureConnected] is the only place that builds
+ *   the client, and it never does so while any call is live (#138).
  */
 class SoftphoneCore(
     private val api: CallsApi,
@@ -109,6 +115,12 @@ class SoftphoneCore(
         private const val PLACEMENT_UNREACHABLE_KEY = "telephony.placementUnreachable"
         private const val RECENT_SESSION_LIMIT = 64
         private const val CONSULT_INVITE_TIMEOUT_MS = 28_000L
+
+        /** How often a call is checked with the server while the phone line is down. */
+        const val CALL_CHECK_MS = 10_000L
+
+        /** The longest a new call waits for the check of the calls already here. */
+        private const val CALL_CHECK_BUDGET_MS = 3_000L
 
         /** A server that returned no session S can't be correlated to an op
          *  INVITE — fail honestly rather than leave a silent dead chip. */
@@ -227,6 +239,13 @@ class SoftphoneCore(
 
     private val connectMutex = Mutex()
     private var recoverJob: Job? = null
+    private var callCheckJob: Job? = null
+
+    /** The workspace to register for once the call on the current one has ended. */
+    private var nextLine: Pair<String, String>? = null
+
+    /** The app has moved to another workspace and its line waits for this call to end. */
+    val switchWaiting: Boolean get() = nextLine != null
 
     /** Consecutive [SdkEvent.Error]s since the last READY (see the Error branch). */
     private var consecutiveSdkErrors = 0
@@ -275,6 +294,19 @@ class SoftphoneCore(
                 }
             }
         }
+        // Whatever ended the last call, this is where a connection it held back is made.
+        scope.launch {
+            state.map { CallWakePolicy.anyEngaged(it.calls) }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect { busy -> if (!busy) onLineClear() }
+        }
+    }
+
+    private fun onLineClear() {
+        val next = nextLine
+        nextLine = null
+        if (next != null) start(next.first, next.second) else scheduleRecover()
     }
 
     /**
@@ -284,6 +316,12 @@ class SoftphoneCore(
      */
     fun start(companyId: String, callerIdName: String = "") {
         val switching = this.companyId != null && this.companyId != companyId
+        if (switching && CallWakePolicy.anyEngaged(_state.value.calls)) {
+            // The other workspace is a different credential, so taking its line drops the call.
+            nextLine = companyId to callerIdName
+            return
+        }
+        nextLine = null
         this.companyId = companyId
         if (callerIdName.isNotBlank()) this.callerIdName = callerIdName
         if (switching) {
@@ -305,7 +343,9 @@ class SoftphoneCore(
         registration++
         companyId = null
         callerIdName = ""
+        nextLine = null
         recoverJob?.cancel()
+        callCheckJob?.cancel()
         _state.value.calls
             .filterNot { it.direction == CallDirection.INBOUND && it.phase == CallPhase.RINGING }
             .forEach { hangup(it.id) }
@@ -330,12 +370,21 @@ class SoftphoneCore(
         _state.value = SoftphoneSnapshot()
     }
 
-    /** Mint a fresh token and register — single-flight, no-op unless down. */
+    /**
+     * Mint a fresh token and register. Single-flight, and a no-op unless the line is
+     * down. A new client drops the calls of the old one, so while a call is live this
+     * leaves the line to the SDK, which reconnects and picks the call up again.
+     */
     private suspend fun ensureConnected() {
         connectMutex.withLock {
             val company = companyId ?: return
             val started = registration
             if (_state.value.status != SoftphoneStatus.DISCONNECTED) return
+            // A call still being placed has no leg yet, and needs this connection to get one.
+            if (_state.value.calls.any { CallWakePolicy.engagedLeg(it) && placementSession(it.id) == null }) {
+                CallFlowLog.log("socket", "connect skipped - a call is live")
+                return
+            }
             _state.update { CallStateMachine.connecting(it) }
             try {
                 val token = api.mintToken(company)
@@ -432,6 +481,7 @@ class SoftphoneCore(
                 CallFlowLog.log("socket", "Ready")
                 consecutiveSdkErrors = 0
                 _state.update { CallStateMachine.ready(it) }
+                checkLiveCalls()
             }
 
             is SdkEvent.Disconnected -> {
@@ -444,6 +494,7 @@ class SoftphoneCore(
                 // (never a BYE — the server owns the real legs).
                 reapOnClientDeath()
                 scheduleRecover()
+                checkCallsWhileDown()
             }
 
             is SdkEvent.Error -> {
@@ -477,6 +528,7 @@ class SoftphoneCore(
                     }
                 }
                 scheduleRecover()
+                checkCallsWhileDown()
             }
 
             is SdkEvent.Incoming -> onIncoming(event)
@@ -907,10 +959,77 @@ class SoftphoneCore(
                     CallStateMachine.placementFailed(it, pending.placementId, uiText("contactsTasks.phaseEnded"))
                 }
             }
+            endAnsweredCalls(sessionId)
         }
         if (!CallWakePolicy.isRingingExit(state)) return
         if (keepTransferRing(sessionId, state)) return
         applyRingingExit(sessionId)
+    }
+
+    /**
+     * The server ended [sessionId], so the answered call here is over too. The leg's own
+     * BYE normally says so first; when it was lost, nothing else would ever end the call.
+     */
+    private fun endAnsweredCalls(sessionId: String) {
+        _state.value.calls
+            .filter { it.sessionId == sessionId && isAnswered(it) }
+            .forEach { call ->
+                CallFlowLog.log("reap", "session over - ending leg=${CallFlowLog.tail(call.id)}")
+                val handle = handles[call.id]
+                if (handle == null) {
+                    _state.update { CallStateMachine.sdkPhase(it, call.id, CallPhase.ENDED, now()) }
+                } else {
+                    // Frees the microphone and the media. The leg is dead on the server.
+                    runCatching { handle.end() }
+                    onPhase(handle, CallPhase.ENDED)
+                }
+            }
+    }
+
+    private fun isAnswered(call: CallSnapshot): Boolean = placementSession(call.id) == null &&
+        (call.phase == CallPhase.ACTIVE || call.phase == CallPhase.HELD || call.phase == CallPhase.CONNECTING)
+
+    /**
+     * Ask the server about every call on this device and end the ones that are over.
+     * For the moments an ending may have been missed: the line came back, the app was
+     * opened again, or a new call arrives while an old one still seems to be here.
+     */
+    fun checkLiveCalls() {
+        if (_state.value.calls.none { CallWakePolicy.engagedLeg(it) && it.sessionId != null }) return
+        scope.launch { endFinishedCalls() }
+    }
+
+    private suspend fun endFinishedCalls() {
+        val company = companyId ?: return
+        _state.value.calls
+            .filter { CallWakePolicy.engagedLeg(it) && placementSession(it.id) == null }
+            .mapNotNull { it.sessionId }
+            .distinct()
+            .forEach { session ->
+                val live = try {
+                    api.sessionState(company, session)
+                } catch (cause: CancellationException) {
+                    throw cause
+                } catch (_: Exception) {
+                    return@forEach
+                }
+                if (live.state?.startsWith("ended_") != true) return@forEach
+                onCallSessionUpdate(session, live.state)
+                _state.value.calls
+                    .filter { it.sessionId == session && it.phase == CallPhase.RINGING }
+                    .forEach { dropRingingPresentation(it.id) }
+            }
+    }
+
+    /** With the line down no BYE can arrive, so ask until it is back or no call is left. */
+    private fun checkCallsWhileDown() {
+        if (callCheckJob?.isActive == true) return
+        callCheckJob = scope.launch {
+            while (_state.value.status != SoftphoneStatus.READY && _state.value.calls.any(::isAnswered)) {
+                delay(CALL_CHECK_MS)
+                endFinishedCalls()
+            }
+        }
     }
 
     fun keepTransferRing(sessionId: String, state: String?): Boolean {
@@ -1123,13 +1242,6 @@ class SoftphoneCore(
             sdkPhases.remove(id)
             resolvingLegs.remove(id)
             ringFirstSeenMs.remove(id) // F2: the TTL clock dies with the leg
-            // A recovery may have been deferred while this call held the
-            // client (#138) — re-arm once the line is idle.
-            if (_state.value.status != SoftphoneStatus.READY &&
-                _state.value.liveCalls.isEmpty()
-            ) {
-                scheduleRecover()
-            }
             watchJobs.remove(id)?.cancel()
             // §10.1.4 promotion: a presented ring that died un-answered may
             // hand presentation to a held duplicate fork (if the session
@@ -1202,7 +1314,11 @@ class SoftphoneCore(
         phoneNumberId: String? = null,
         contactPhoneE164: String? = null,
     ) {
-        val company = companyId ?: throw ApiException(
+        // The server dials the customer as soon as it is asked. During a call the line can't be
+        // rebuilt, so one that is down, or still another workspace's, would ring them for nobody.
+        val cannotConnect = switchWaiting ||
+            (CallWakePolicy.anyEngaged(_state.value.calls) && _state.value.status != SoftphoneStatus.READY)
+        val company = companyId.takeUnless { cannotConnect } ?: throw ApiException(
             code = ApiErrorCode.NETWORK,
             message = diagnosticText("common.errCallingNotReady"),
             httpStatus = 0,
@@ -1620,6 +1736,10 @@ class SoftphoneCore(
         // INVITE path owns presentation. A silenced/stale RINGING zombie or a
         // leftover held fork must never eat a wake push — that wedge is how
         // every later call went straight to voicemail until app restart.
+        // The same goes for a call that ended without telling us, so ask first.
+        if (_state.value.calls.none { it.sessionId == sessionId }) {
+            withTimeoutOrNull(CALL_CHECK_BUDGET_MS) { endFinishedCalls() }
+        }
         if (CallWakePolicy.anyEngaged(_state.value.calls)) {
             if (transferId != null) finishWake(sessionId)
             return

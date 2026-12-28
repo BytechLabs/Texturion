@@ -42,6 +42,36 @@ class TelecomTransferRingTest {
     }
 
     @Test
+    fun `the call names the caller on a ring that began with only a number`() = runTest {
+        val bridge = IncomingRings(acceptsLeg = true)
+        val registry = TelecomCallRegistry(ApplicationProvider.getApplicationContext(), backgroundScope, bridge)
+
+        registry.ensureIncomingCall("session", "", "+14155550134")
+        registry.ensureIncomingCall("session", "Dana Fix-It", "+14155550134")
+        registry.ensureIncomingCall("session", "Dana Fix-It", "+14155550134")
+
+        assertEquals("it rang once", 1, bridge.posted.size)
+        assertEquals(listOf("Dana Fix-It" to "+14155550134"), bridge.updated)
+
+        registry.onLegBound("session", "leg")
+        registry.answerFromNotification("session")
+        registry.ensureIncomingCall("session", "Somebody Else", "+14155550134")
+        assertEquals("an answered call is not a ring any more", 1, bridge.updated.size)
+    }
+
+    @Test
+    fun `a call that knows less than the push leaves the name alone`() = runTest {
+        val bridge = IncomingRings()
+        val registry = TelecomCallRegistry(ApplicationProvider.getApplicationContext(), backgroundScope, bridge)
+
+        registry.ensureIncomingCall("named", "Dana Fix-It", "+14155550134")
+        registry.ensureIncomingCall("named", "+14155550134", "+14155550134")
+        registry.ensureIncomingCall("named", "Unknown caller", "")
+
+        assertEquals(emptyList<Pair<String, String>>(), bridge.updated)
+    }
+
+    @Test
     fun `an answered update keeps the accepted local call through media and terminal cleanup`() = runTest {
         val bridge = IncomingRings(acceptsLeg = true)
         val registry = TelecomCallRegistry(ApplicationProvider.getApplicationContext(), backgroundScope, bridge)
@@ -92,7 +122,12 @@ class TelecomTransferRingTest {
 
     private class IncomingRings(private val acceptsLeg: Boolean = false) : TelecomCallRegistry.Bridge {
         val posted = mutableListOf<String>()
+        val updated = mutableListOf<Pair<String, String>>()
         val cancelled = mutableListOf<String>()
+
+        override fun updateIncomingCall(session: String, callerName: String, callerNumber: String) {
+            updated += callerName to callerNumber
+        }
 
         override fun showIncomingCall(session: String, callerName: String, callerNumber: String) {
             posted += callerName

@@ -153,8 +153,8 @@ function probeWith(routes: Record<string, Route>, stateDir?: string) {
     [`GET ${SUPABASE}/auth/v1/admin/users`]: () =>
       json({
         users: [
-          { id: OWNER, email: "delivered+rig-qa-w-owner@resend.dev" },
-          { id: TECH, email: "delivered+rig-qa-w-technician@resend.dev" },
+          { id: OWNER, email: "success+rig-qa-w-owner@simulator.amazonses.com" },
+          { id: TECH, email: "success+rig-qa-w-technician@simulator.amazonses.com" },
         ],
       }),
     ...routes,
@@ -164,8 +164,8 @@ function probeWith(routes: Record<string, Route>, stateDir?: string) {
       "qa-w": {
         company_id: COMPANY,
         members: {
-          owner: { email: "delivered+rig-qa-w-owner@resend.dev", password: "pw" },
-          technician: { email: "delivered+rig-qa-w-technician@resend.dev", password: "pw" },
+          owner: { email: "success+rig-qa-w-owner@simulator.amazonses.com", password: "pw" },
+          technician: { email: "success+rig-qa-w-technician@simulator.amazonses.com", password: "pw" },
         },
       },
     },
@@ -609,7 +609,7 @@ describe("mail", () => {
   it("reads the robot's mail by tag and Mailpit's by address, and follows a link without following its redirect", async () => {
     const { fetch, requests } = fakeFetch({
       "GET http://127.0.0.1:54324/api/v1/search": () =>
-        json({ messages: [{ ID: "m1", Created: "2026-10-31T15:01:00Z", Subject: "Confirm", To: [{ Address: "a@resend.dev" }] }] }),
+        json({ messages: [{ ID: "m1", Created: "2026-10-31T15:01:00Z", Subject: "Confirm", To: [{ Address: "a@simulator.amazonses.com" }] }] }),
       "GET http://127.0.0.1:54324/api/v1/message/m1": () => json({ Text: "Confirm: https://app.rig.internal/auth/confirm?t=ABcd" }),
       "GET https://app.rig.internal/auth/confirm": () => new Response(null, { status: 303, headers: { location: "/inbox" } }),
     });
@@ -624,10 +624,10 @@ describe("mail", () => {
     });
     expect(mail.robotAddress("s34")).toBe("rig-robot+s34@example.invalid");
     expect((await mail.robotMail({ since: 0, tag: "s34" })).map((m) => m.links)).toEqual([["https://app.rig.internal/join?token_hash=ABcd"]]);
-    const [confirm] = await mail.mailpit({ to: "a@resend.dev", since: Date.UTC(2026, 9, 31, 15) });
+    const [confirm] = await mail.mailpit({ to: "a@simulator.amazonses.com", since: Date.UTC(2026, 9, 31, 15) });
     expect(confirm!.links).toEqual(["https://app.rig.internal/auth/confirm?t=ABcd"]);
     await expect(mail.openLink(confirm!.links[0]!)).resolves.toEqual({ status: 303, location: "/inbox" });
-    expect(decodeURIComponent(requests[0]!.url)).toContain('to:"a@resend.dev"');
+    expect(decodeURIComponent(requests[0]!.url)).toContain('to:"a@simulator.amazonses.com"');
   });
 });
 
@@ -659,12 +659,12 @@ describe("the Stripe sandbox", () => {
   it("tags what it creates: metadata on a customer or subscription, a name prefix on a named clock", async () => {
     const { fetch, requests } = fakeFetch({ "POST https://api.stripe.com/v1/": () => json({ id: "x_1", livemode: false }) });
     const sandbox = new StripeSandbox({ key: () => "sk_test_x", subscriptionIdOf: async () => null, checkoutSubscriptionOf: async () => null, checkoutCustomerOf: async () => null, fetch });
-    await sandbox.request("POST", "/v1/customers", { email: "a@resend.dev", metadata: { rig: "s29" } });
+    await sandbox.request("POST", "/v1/customers", { email: "a@simulator.amazonses.com", metadata: { rig: "s29" } });
     await sandbox.request("POST", "/v1/subscriptions", { customer: "cus_1" });
     await sandbox.request("POST", "/v1/test_helpers/test_clocks", { frozen_time: 1, name: "S29 run" });
     await sandbox.request("POST", "/v1/test_helpers/test_clocks", { frozen_time: 1, name: "loonext_rig S29 run" });
     expect(requests.map((r) => decodeURIComponent(r.body ?? ""))).toEqual([
-      "email=a@resend.dev&metadata[rig]=s29&metadata[loonext_rig]=1",
+      "email=a@simulator.amazonses.com&metadata[rig]=s29&metadata[loonext_rig]=1",
       "customer=cus_1&metadata[loonext_rig]=1",
       "frozen_time=1&name=loonext_rig S29 run",
       "frozen_time=1&name=loonext_rig S29 run",
@@ -705,7 +705,7 @@ describe("the Stripe sandbox", () => {
       "GET https://api.stripe.com/v1/subscriptions/sub_s32": () => json({ id: "sub_s32", metadata: {} }),
       [tag]: () => json({ id: "sub_s32", metadata: { loonext_rig: "1" } }),
     });
-    const owner = "delivered+rig-s32-run-1@resend.dev";
+    const owner = "success+rig-s32-run-1@simulator.amazonses.com";
     const sandbox = new StripeSandbox({
       key: () => "sk_test_x",
       subscriptionIdOf: async () => null,
@@ -727,7 +727,7 @@ describe("the Stripe sandbox", () => {
       "GET https://api.stripe.com/v1/customers/cus_s32": () => json({ id: "cus_s32", metadata: {} }),
       [tag]: () => json({ id: "cus_s32", metadata: { loonext_rig: "1" } }),
     });
-    const owner = "delivered+rig-s32-run-1@resend.dev";
+    const owner = "success+rig-s32-run-1@simulator.amazonses.com";
     const sandbox = new StripeSandbox({
       key: () => "sk_test_x",
       subscriptionIdOf: async () => null,

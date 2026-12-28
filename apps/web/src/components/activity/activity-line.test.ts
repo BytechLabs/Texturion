@@ -64,10 +64,10 @@ describe("#725 call steps", () => {
 
   it("says how long the call lasted and why it ended", () => {
     expect(say(step("call_ended", { reason: "caller_hung_up", seconds: 12 }))).toBe(
-      `Call ended, after 12s. ${t("misc.callEndedCallerHungUp")}`,
+      `Call ended, after 12 sec. ${t("misc.callEndedCallerHungUp")}`,
     );
     expect(say(step("call_ended", { reason: "answered", seconds: 0 }))).toBe("Call ended");
-    expect(say(step("call_ended", { reason: "answered", seconds: 66 }), tFr)).toContain("après 1 min 6 s");
+    expect(say(step("call_ended", { reason: "answered", seconds: 66 }), tFr)).toContain("après 1 min");
   });
 });
 

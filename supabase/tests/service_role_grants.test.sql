@@ -38,6 +38,24 @@ begin
     -- stored_files_total is one row for good: the Worker reads and changes it, and never
     -- adds or removes one (20261231234000_room_that_nobody_can_use_up.sql).
     and c.relname <> 'stored_files_total'
+    -- What another app may do (D275) is kept as rows that stay: an app that was removed, a
+    -- connection that ended and a limit row that was replaced are never deleted, and a
+    -- connection's number is added or taken away, never changed
+    -- (20261231235700_what_another_app_may_do_is_a_row.sql; connected_apps.test.sql holds
+    -- exactly which of the four the Worker lacks on each).
+    and c.relname not in ('company_apps', 'app_connections', 'app_connection_numbers', 'app_limit_rows')
+    -- What an app carries (D275): the Worker holds nothing on these two and asks through
+    -- functions, so a token's hash never leaves the database
+    -- (20261231235800_what_an_app_carries_is_a_row.sql; connected_app_grants.test.sql CG-1).
+    and c.relname not in ('app_allow_requests', 'app_tokens')
+    -- What an app used (D275): counted by a function, so whose count it is and what the
+    -- limit is are never the Worker's to say
+    -- (20261231235960_what_an_app_used_is_counted.sql; connected_app_counts.test.sql CN-1).
+    and c.relname <> 'app_counts'
+    -- What we switch off (D275): the Worker presses off through a function and never
+    -- puts a switch back on, so it holds nothing on the table
+    -- (20261231235970_what_we_switch_off_is_a_row.sql; connected_app_switches.test.sql SW-1).
+    and c.relname <> 'app_switches'
     and not (
       has_table_privilege('service_role', c.oid, 'SELECT')
       and has_table_privilege('service_role', c.oid, 'INSERT')

@@ -1,6 +1,7 @@
 import type { RunStatement } from "../db/rest";
 import type { Env } from "../env";
 import { signLink } from "../public-links/signature";
+import { removeFiles } from "./removal";
 
 /**
  * Answers the storage requests supabase-js writes, with the files themselves in
@@ -8,14 +9,13 @@ import { signLink } from "../public-links/signature";
  *
  * The list stays in Postgres because the storage limits, the sweeps and the
  * erasures all read it there. A file is listed before it is written and taken
- * off the list after it is deleted, so a step that fails half way leaves an
- * entry the sweeps can see, and never a file nobody knows about.
+ * off the list once its removal is asked for (./removal.ts), so a step that fails
+ * half way leaves an entry the sweeps can see, and never a file nobody knows about.
  */
 
 const PREFIX = "/storage/v1/object/";
-const LONGEST_KEY = 1024;
-/** What one call to R2 deletes at most. */
-const DELETE_BATCH = 1000;
+/** R2 takes 1024. The copy of a deleted file has 33 more behind its name (src/keeper). */
+const LONGEST_KEY = 980;
 
 export const FILE_LINK_PURPOSE = "loonext:file:v1";
 /** Where a signed link is opened (routes/files.ts). */
@@ -273,7 +273,7 @@ class Files {
   private async undo(place: Place, version: string | null): Promise<void> {
     const [listed] = await this.seen(place.bucket, [place.path]);
     if (listed?.version !== version) return;
-    await this.bucket.delete(keyOf(place));
+    await removeFiles(this.env, this.bucket, [keyOf(place)]);
     await this.forget(place.bucket, [listed]);
   }
 
@@ -291,13 +291,11 @@ class Files {
 
   async remove(bucket: string, paths: string[]): Promise<Response> {
     const seen = await this.seen(bucket, paths);
-    for (let start = 0; start < paths.length; start += DELETE_BATCH) {
-      const keys = paths
-        .slice(start, start + DELETE_BATCH)
-        .map((path) => keyOf({ bucket, path }));
-      // oxlint-disable-next-line no-await-in-loop -- one batch at a time
-      await this.bucket.delete(keys);
-    }
+    await removeFiles(
+      this.env,
+      this.bucket,
+      paths.map((path) => keyOf({ bucket, path })),
+    );
     return answer(await this.forget(bucket, seen));
   }
 

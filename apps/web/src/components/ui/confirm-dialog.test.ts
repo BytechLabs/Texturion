@@ -34,45 +34,36 @@ const EXCEPTIONS: Record<string, string> = {
  */
 const DEFAULT_EXCEPTIONS: Record<string, string> = {
   "app/(app)/settings/templates/template-dialog.tsx": "form: name and body",
-  "components/attachments/photo-markup-dialog.tsx": "editor: a drawing canvas",
-  "components/contacts/duplicate-contacts.tsx": "choice: which of two contacts to keep",
   "components/contacts/import-confirm.tsx": "import step: the consent question",
   "components/contacts/import-contacts-dialog.tsx": "import step: a file or this phone",
   "components/contacts/import-csv-steps.tsx": "import step: what each column is",
-  "components/contacts/new-contact-dialog.tsx": "form: a new contact",
   "components/contacts/quote-customer.tsx": "form: a price for this customer",
   "components/tasks/time-off-form.tsx": "picker: the days somebody is away",
   "components/onboarding/member-orientation.tsx":
     "welcome: a new teammate reads it, and nothing is being confirmed",
   "components/ownership/handover-confirm-dialog.tsx":
     "code entry: the footer belongs to a verification-code form",
-  "components/saved-views/list-shown-picker.tsx": "form: a view's name and sharing",
   "components/settings/change-plan-dialog.tsx":
     "plan change: proration notices and a prepaid-year acknowledgement",
-  "components/settings/choose-number-dialog.tsx": "picker: a business number",
   "components/settings/contact-fields-card.tsx": "form: a contact field",
-  "components/settings/email-row.tsx": "form: a new email address",
-  "components/settings/greeting-recorder.tsx": "form: a phone number to call",
   "components/settings/invite-row.tsx": "an invite: its role, its numbers and sending it again",
   "components/settings/invite-teammate.tsx": "form: who to invite, and what they can do",
-  "components/settings/number-access-dialog.tsx": "form: who may use a number",
-  "components/settings/number-hours-dialog.tsx": "form: a number's hours",
-  "components/settings/number-identity-dialog.tsx": "form: a number's name",
-  "components/settings/on-call-card.tsx": "form: who is on call, and until when",
   "components/settings/password-row.tsx": "form: a new password",
-  "components/settings/port-fix-form.tsx": "form: what the old carrier turned down",
-  "components/settings/provision-number-dialog.tsx": "form: area code and number search",
   "components/settings/tag-management-card.tsx":
     "form: what a tag means, and a picker for the tag to fold it into",
-  "components/settings/two-factor-row.tsx": "enrolment wizard steps",
-  "components/settings/webhook-form.tsx": "form: where a connection sends, and what",
   "components/tasks/booking-form.tsx": "form: who, which days and what time",
   "components/tasks/task-planning-ui.tsx": "form: a repeat rule",
   "components/tasks/working-hours-form.tsx": "form: a person's hours",
-  "components/thread/send-later-menu.tsx": "picker: a date and time (the quiet-hours confirm moved)",
-  "components/thread/snooze-menu.tsx": "form: a date and a note",
 };
 
+/** Neither a cross nor a Cancel, and why. */
+const OWN_WAY_OUT: Record<string, string> = {
+  "components/contacts/edit-contact-dialog.tsx": "its fields save by themselves, so it ends with Done",
+  "components/settings/two-factor-row.tsx": "the recovery codes close only once they are written down",
+};
+
+const DIALOG = /<DialogContent\b[\s\S]*?<\/DialogContent>/g;
+const WAY_OUT = /t\("(?:common\.cancel|common\.close|settings\.neverMind|onboarding\.notNow|settingsMore\.tfaKeepItOn)"\)/;
 const FOOTER = /<DialogFooter\b[\s\S]*?<\/DialogFooter>/g;
 
 function sourceFiles(dir: string, out: string[] = []): string[] {
@@ -186,6 +177,15 @@ describe("#733 one ConfirmDialog", () => {
       );
     });
     expect(stale).toEqual([]);
+  });
+
+  it("a dialog has one way out: a question its Cancel, everything else the cross", () => {
+    const offenders = files.flatMap(({ path, text }) =>
+      (text.match(DIALOG) ?? [])
+        .filter((dialog) => WAY_OUT.test(dialog) !== dialog.includes("showCloseButton={false}"))
+        .map(() => path),
+    );
+    expect(offenders).toEqual(Object.keys(OWN_WAY_OUT));
   });
 
   it("is actually used, and the scan actually looked", () => {

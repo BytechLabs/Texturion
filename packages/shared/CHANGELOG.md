@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.30.0](https://github.com/BytechLabs/Texturion/compare/shared-v0.29.1...shared-v0.30.0) (2026-12-28)
+
+
+### Features
+
+* **clients:** invite a teammate with a link you text them ([#1492](https://github.com/BytechLabs/Texturion/issues/1492)) ([ab3cb1e](https://github.com/BytechLabs/Texturion/commit/ab3cb1e755b7ef30e8e52808ae9759b94adb86f6))
+* **clients:** what needs you now is one short list ([#1493](https://github.com/BytechLabs/Texturion/issues/1493)) ([efaa1cb](https://github.com/BytechLabs/Texturion/commit/efaa1cbbbee616844ed422644f2997661611c684))
+
+
+### Bug Fixes
+
+* **api:** overnight hours and your own emergency words count ([#1539](https://github.com/BytechLabs/Texturion/issues/1539)) ([6a711aa](https://github.com/BytechLabs/Texturion/commit/6a711aa944bc2c50e4dd60cef82c0288cd6fdb58))
+* **legal:** privacy pages say how long backups keep deleted data ([#1570](https://github.com/BytechLabs/Texturion/issues/1570)) ([a085f0a](https://github.com/BytechLabs/Texturion/commit/a085f0a697e65ba56b58490172bf952b70544066))
+
 ## [0.29.1](https://github.com/BytechLabs/Texturion/compare/shared-v0.29.0...shared-v0.29.1) (2026-12-27)
 
 

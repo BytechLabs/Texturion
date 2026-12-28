@@ -29,7 +29,6 @@ import { useTags } from "@/lib/api/tags";
 import { useMembers } from "@/lib/api/team";
 import type { ConversationStatus } from "@/lib/api/types";
 import { useActiveCompany } from "@/lib/company/provider";
-import { cn } from "@/lib/utils";
 
 import { activeChips, applySegment, clearAllFilters, clearSecondary, INBOX_SEGMENTS, isSearchingInbox, segmentOf, STATUS_CHIP_KEYS } from './filter-url';
 import type { ActiveChip, InboxUrlFilters, SecondaryFilterKey } from './filter-url';
@@ -75,8 +74,8 @@ export function FilterBar({
     number_e164 ? [{ id, label: formatNanpNumber(number_e164) }] : [],
   ) ?? [];
   const selectedLine = lines.find((line) => line.id === filters.line);
-  // #548: a search reads every conversation, so while one is running these
-  // controls cannot narrow anything.
+  // #548: a search reads every conversation, so while one runs the bar shows neither the
+  // list's name nor its filters. They stay in the address and are back once the search is cleared.
   const searching = isSearchingInbox(filters);
   const chips = activeChips(filters);
   // A saved view's name already says what is filtered.
@@ -87,38 +86,40 @@ export function FilterBar({
     <div className="space-y-2 border-b border-app-line px-3.5 py-2.5">
       <PageHeader
         className="flex-nowrap"
-        title={t("inbox.title")}
+        title={searching ? t("inbox.searchTitle") : t("inbox.title")}
         picking={picking}
         shown={
-          <ListShownPicker
-            surface="conversations"
-            name={t("inbox.statusTablistAria")}
-            disabled={searching}
-            queues={INBOX_SEGMENTS.map(({ id, labelKey }) => ({ id, label: t(labelKey) }))}
-            queue={segmentOf(filters)}
-            onQueue={(id, leavesView) => onChange(applySegment(leavesView ? clearAllFilters() : filters, id))}
-            isCurrent={(view) => viewMatchesUrl(view, filters)}
-            onApply={(view) => onChange(viewFiltersToUrl(view, filters))}
-            currentFilters={() => urlFiltersToView(filters)}
-            suggestName={() => suggestViewName(filters, {
-              unassigned: t("inbox.shortcutUnassigned"),
-              line: selectedLine?.label ?? t("inbox.filterGroupLine"),
-            })}
-            hasFilters={chips.length > 0}
-            saveDescription={t("inbox.viewSaveDescription")}
-            shareNote={t("inbox.viewShareNote")}
-          />
+          !searching && (
+            <ListShownPicker
+              surface="conversations"
+              name={t("inbox.statusTablistAria")}
+              queues={INBOX_SEGMENTS.map(({ id, labelKey }) => ({ id, label: t(labelKey) }))}
+              queue={segmentOf(filters)}
+              onQueue={(id, leavesView) => onChange(applySegment(leavesView ? clearAllFilters() : filters, id))}
+              isCurrent={(view) => viewMatchesUrl(view, filters)}
+              onApply={(view) => onChange(viewFiltersToUrl(view, filters))}
+              currentFilters={() => urlFiltersToView(filters)}
+              suggestName={() => suggestViewName(filters, {
+                unassigned: t("inbox.shortcutUnassigned"),
+                line: selectedLine?.label ?? t("inbox.filterGroupLine"),
+              })}
+              hasFilters={chips.length > 0}
+              saveDescription={t("inbox.viewSaveDescription")}
+              shareNote={t("inbox.viewShareNote")}
+            />
+          )
         }
         secondary={
           <>
             {search}
-            <FilterPopover
-              filters={filters}
-              lines={lines}
-              activeCount={isSavedView ? 0 : chips.length}
-              onChange={onChange}
-              disabled={searching}
-            />
+            {!searching && (
+              <FilterPopover
+                filters={filters}
+                lines={lines}
+                activeCount={isSavedView ? 0 : chips.length}
+                onChange={onChange}
+              />
+            )}
             {menu}
           </>
         }
@@ -132,19 +133,13 @@ export function FilterBar({
           onClose={onCloseSearch}
         />
       )}
-      {chips.length > 0 && !isSavedView && (
+      {chips.length > 0 && !isSavedView && !searching && (
         <ChipRow
           filters={filters}
           chips={chips}
           lines={lines}
           onChange={onChange}
-          disabled={searching}
         />
-      )}
-      {searching && (
-        <p className="px-0.5 text-[11px] text-app-muted">
-          {t("inbox.searchPausesFilters")}
-        </p>
       )}
     </div>
   );
@@ -236,13 +231,11 @@ function ChipRow({
   chips,
   lines,
   onChange,
-  disabled,
 }: {
   filters: InboxUrlFilters;
   chips: readonly ActiveChip[];
   lines: readonly InboxLine[];
   onChange: (next: InboxUrlFilters) => void;
-  disabled: boolean;
 }) {
   const t = useT();
   const tags = useTags();
@@ -293,30 +286,18 @@ function ChipRow({
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      {/* Only the NARROWING controls go quiet during a search — they are the
-          ones a search overrules. Clear all stays live below, because it also
-          clears the query, which makes it the way out rather than another
-          control that does nothing. */}
-      <div
-        className={cn(
-          "flex flex-wrap items-center gap-1.5 transition-opacity duration-150 ease-out",
-          disabled && "opacity-45",
-        )}
-      >
-        {chips.map((chip) => (
-          <Chip
-            key={chip.key}
-            label={labelFor(chip.key, chip.value)}
-            memberId={
-              chip.key === "assignee" && chip.value !== "none"
-                ? resolveAssigneeId(chip.value)
-                : undefined
-            }
-            disabled={disabled}
-            onRemove={() => onChange(clearSecondary(filters, chip.key))}
-          />
-        ))}
-      </div>
+      {chips.map((chip) => (
+        <Chip
+          key={chip.key}
+          label={labelFor(chip.key, chip.value)}
+          memberId={
+            chip.key === "assignee" && chip.value !== "none"
+              ? resolveAssigneeId(chip.value)
+              : undefined
+          }
+          onRemove={() => onChange(clearSecondary(filters, chip.key))}
+        />
+      ))}
       <button
         type="button"
         onClick={() => onChange(clearAllFilters())}
@@ -333,12 +314,10 @@ function Chip({
   label,
   memberId,
   onRemove,
-  disabled,
 }: {
   label: string;
   memberId?: string;
   onRemove: () => void;
-  disabled: boolean;
 }) {
   const t = useT();
   return (
@@ -348,7 +327,6 @@ function Chip({
       <button
         type="button"
         onClick={onRemove}
-        disabled={disabled}
         aria-label={t("inbox.removeFilterAria", { label })}
         className="tap-target rounded-full p-0.5 text-muted-foreground transition-colors duration-150 ease-out hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
@@ -371,13 +349,11 @@ function FilterPopover({
   lines,
   activeCount,
   onChange,
-  disabled,
 }: {
   filters: InboxUrlFilters;
   lines: readonly InboxLine[];
   activeCount: number;
   onChange: (next: InboxUrlFilters) => void;
-  disabled: boolean;
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -404,7 +380,7 @@ function FilterPopover({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <FilterButton compact count={activeCount} disabled={disabled} />
+        <FilterButton compact count={activeCount} />
       </PopoverTrigger>
       <PopoverContent
         align="end"

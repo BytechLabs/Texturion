@@ -3,7 +3,7 @@ import XCTest
 
 @testable import Loonext
 
-/// What a task in the queue says about itself. The website's `for-you-view.test.tsx` covers the same cases.
+/// What a task in the queue says about itself. The website's `task-rows.test.tsx` covers the same cases.
 final class QueuedTaskTextTests: XCTestCase {
     /// Wednesday 23 December 2026, 10 in the morning on this phone.
     private let now = QueuedTaskTextTests.at(23, 10)
@@ -36,6 +36,7 @@ final class QueuedTaskTextTests: XCTestCase {
         XCTAssertEqual(timing(booked)?.text.visible, "Booked tomorrow 9 AM")
         XCTAssertEqual(timing(booked, "fr-CA")?.text.visible, "Planifiée : demain 9 h")
         XCTAssertEqual(timing(booked)?.late, false)
+        XCTAssertEqual(timing(booked)?.booked, true)
     }
 
     func testATeammatesVisitNamesWhoIsGoing() throws {
@@ -51,6 +52,7 @@ final class QueuedTaskTextTests: XCTestCase {
         let late = try task("t1", #""due_on":"2026-12-20","overdue":true"#)
         XCTAssertEqual(timing(late)?.text.visible, "Overdue since Dec 20")
         XCTAssertEqual(timing(late)?.late, true)
+        XCTAssertEqual(timing(late)?.booked, false)
     }
 
     func testVoiceOverHearsTheWholeDate() throws {
@@ -76,13 +78,23 @@ final class QueuedTaskTextTests: XCTestCase {
         let queue: ForYou = try decode(
             #"""
             {"my_tasks":[{"task_id":"t1","title":"One"},{"task_id":"t2","title":"Two"}],
-             "totals":{"my_tasks":2,"distinct_work":5}}
+             "totals":{"my_tasks":2}}
             """#
         )
         let left = queue.withoutMyTask("t1")
         XCTAssertEqual(left.my_tasks.map(\.task_id), ["t2"])
         XCTAssertEqual(left.totals?.my_tasks, 1)
-        XCTAssertEqual(left.totals?.distinct_work, 4)
         XCTAssertEqual(queue.withoutMyTask("gone").my_tasks.count, 2)
+    }
+
+    func testClearingAReminderTakesItOffTheList() throws {
+        let queue: ForYou = try decode(
+            #"""
+            {"follow_ups":[{"conversation_id":"c1","status":"open","last_message_at":"2026-12-01T09:00:00Z",
+                            "due_at":"2026-12-20T09:00:00Z"}]}
+            """#
+        )
+        XCTAssertTrue(queue.withoutReminder("c1").follow_ups.isEmpty)
+        XCTAssertEqual(queue.withoutReminder("gone").follow_ups.count, 1)
     }
 }

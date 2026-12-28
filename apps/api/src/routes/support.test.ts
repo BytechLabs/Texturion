@@ -4,6 +4,7 @@ import { apiRequest, buildTestApp, membershipResponder, supabaseStub } from "../
 import { completeEnv, createTestAuth, jwksRoute, stubFetch } from "../test/support";
 import type { FetchRoute, TestAuth } from "../test/support";
 import { SUPPORT_DAILY_CAP, supportRoutes } from "./support";
+import { EMAIL_URL, sentEmail } from "../test/email-support";
 
 const COMPANY_ID = "8a1b3c5d-7e9f-4a2b-8c4d-6e8f0a2b4c6d";
 
@@ -30,14 +31,14 @@ function world(options: { limited?: boolean; emailFails?: boolean; sentToday?: n
   sb.on("POST", "/rest/v1/audit_log", () => new Response(null, { status: 201 }));
 
   const mail: { to: string[]; reply_to: string; subject: string; text: string }[] = [];
-  const resend: FetchRoute = async (url, request) => {
-    if (url.href !== "https://api.resend.com/emails") return undefined;
-    mail.push(await request.clone().json());
+  const emailRoute: FetchRoute = async (url, request) => {
+    if (url.href !== EMAIL_URL) return undefined;
+    mail.push(await sentEmail(request));
     return options.emailFails
-      ? Response.json({ message: "boom" }, { status: 500 })
-      : Response.json({ id: "email_1" });
+      ? Response.json({ message: "boom" }, { status: 400 })
+      : Response.json({ MessageId: "email_1" });
   };
-  stubFetch(jwksRoute(auth), sb.route, resend);
+  stubFetch(jwksRoute(auth), sb.route, emailRoute);
 
   const post = async (body: unknown) =>
     apiRequest(app, env, await auth.token(), "/v1/support", { method: "POST", companyId: COMPANY_ID, body });

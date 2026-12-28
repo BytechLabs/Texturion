@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import { AutoMessageForm } from "@/components/settings/auto-message-form";
 import { CompanySwitchCard, CompanySwitchRow } from "@/components/settings/company-switch-row";
 import { EmergencyNotice } from "@/components/settings/emergency-notice";
+import { useKeepsCardOpen } from "@/components/settings/section";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n/provider";
@@ -46,6 +47,7 @@ export function EmergencyCard({
       canEdit={canEdit}
       label={t("settings.emergencyAlertLabel")}
       hint={t("settings.emergencyAlertHelp")}
+      summary={effectiveEmergencyKeywords(company.emergency_effective_keywords).join(", ")}
     >
       {(alerting) =>
         alerting ? (
@@ -100,6 +102,7 @@ function EmergencyWords({ company, canEdit }: { company: CompanyView; canEdit: b
   const t = useT();
   const update = useUpdateCompany();
   const [draft, setDraft] = useState("");
+  useKeepsCardOpen(draft.trim() !== "");
   const [error, setError] = useState<string | null>(null);
   // An API older than #460 sends no list; the shared rule reads that as the product's.
   const words =

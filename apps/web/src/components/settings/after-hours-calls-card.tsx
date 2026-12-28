@@ -125,7 +125,11 @@ export function AfterHoursCallsCard({
   }
 
   return (
-    <SettingsCard id="after-hours-calls" title={t("settings.afterHoursTitle")}>
+    <SettingsCard
+      id="after-hours-calls"
+      title={t("settings.afterHoursTitle")}
+      summary={AFTER_HOURS_CHOICES.find((choice) => choice.value === active)?.label}
+    >
       <ChoiceCards
         ariaLabel={t("settings.afterHoursGroupAria")}
         value={active}

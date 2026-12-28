@@ -54,7 +54,7 @@ export function EditContactDialog({
       <DialogContent
         aria-describedby={undefined}
         showCloseButton={false}
-        className="flex max-h-[calc(100dvh-2rem)] flex-col"
+        bodyClassName="flex flex-col"
         // A stray key would replace the name if it opened selected.
         onOpenAutoFocus={(event) => {
           if (atTimezone) return;

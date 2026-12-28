@@ -108,7 +108,7 @@ function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <DialogContent className="sm:max-w-md">
+    <DialogContent showCloseButton={false} className="sm:max-w-md">
       <DialogHeader>
         <DialogTitle>{t("account.deleteTitle")}</DialogTitle>
         <DialogDescription asChild>

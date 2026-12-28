@@ -17,7 +17,7 @@ class AllowedActionsGatingTest {
             unread = false, closed = closed, waiting = false, urgent = false, pinned = false, hasReminder = false, muted = false,
             followed = false, hears = true, spam = false, blocked = false,
             optOut = OptOutState(optedOut = false, carrierEnforced = false),
-            viewer = RecordViewer.of(MemberRole.OWNER), hasMembers = true,
+            viewer = RecordViewer.of(MemberRole.OWNER),
             surface = ConversationSurface(canOpen = false, hasCatchUp = true),
             allowedActions = allowed,
         ),

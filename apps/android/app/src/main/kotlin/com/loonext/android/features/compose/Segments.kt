@@ -160,7 +160,7 @@ data class SegmentMeterState(
     val visible: Boolean,
     val segments: Int,
     val encoding: String,
-    /** "Sent in 2 parts" — plain language, never the word "segment". */
+    /** "Counts as 2 messages": plain language, the same word as on the Usage page. */
     val label: String,
     val warn: Boolean,
 )
@@ -185,7 +185,7 @@ fun segmentMeter(
             encoding = SmsEncoding.GSM7,
             label = AppStrings.translate(
                 locale,
-                "thread.mmsSegments",
+                "thread.countsAsMany",
                 mapOf("count" to MMS_SEGMENTS.toString()),
             ),
             warn = false,
@@ -197,11 +197,11 @@ fun segmentMeter(
         segments = estimate.segments,
         encoding = estimate.encoding,
         label = if (estimate.segments == 1) {
-            AppStrings.translate(locale, "thread.sentInOnePart")
+            AppStrings.translate(locale, "thread.countsAsOne")
         } else {
             AppStrings.translate(
                 locale,
-                "thread.sentInParts",
+                "thread.countsAsMany",
                 mapOf("count" to estimate.segments.toString()),
             )
         },

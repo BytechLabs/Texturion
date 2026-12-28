@@ -46,6 +46,22 @@ bash scripts/amazon/build.sh main set-flag --key kill:ai --company <uuid> --off 
 bash scripts/amazon/build.sh main set-flag --key kill:ai --company <uuid> --clear --apply   # undo
 ```
 
+**Connected apps** (D275) have switches of their own, read on an app's every
+request. One app off for every workspace, or every app at once while people go
+on working in Loonext. Nothing is disconnected, so an app carries on once it is
+back on:
+
+```bash
+bash scripts/amazon/build.sh main app-switch --app <id> --off --note "why" --apply
+bash scripts/amazon/build.sh main app-switch --everything --off --note "why" --apply
+bash scripts/amazon/build.sh main app-switch --app <id> --on --note "why" --apply   # back on
+```
+
+Off is the server's to press too; back on is the database owner's alone, which
+is why it runs beside the database. If a press says lock timeout, a press or a
+back on of the same switch was left unfinished: if it was not ours, end the
+server's database sessions, then press again.
+
 A per-workspace override beats the global switch in **both** directions, which
 is also how a fix ships to the founder's workspace first.
 
@@ -139,6 +155,11 @@ different 10% rollouts do not land on the same tenth of the customer base.
 - If a rollout flag is now permanent, delete it and its branches. `removeBy` in
   `registry.ts` fails CI once the date passes, on purpose: permanent flags are
   how a codebase becomes untestable.
+
+## Deleted files (D312)
+
+An API Worker from before D312 deletes files at once, without the copy kept for 90 days. After
+a rollback to one, go forward again soon. The keeper Worker can stay as it is.
 
 ## The database at Amazon (D274)
 

@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
@@ -32,10 +33,19 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
+import com.loonext.android.core.model.DestinationClock
+import com.loonext.android.core.model.Template
+import com.loonext.android.features.compose.ComposerDrafts
+import com.loonext.android.features.compose.ComposerState
+import com.loonext.android.features.compose.NewConversationScreen
+import com.loonext.android.features.compose.ScheduleOutcome
+import com.loonext.android.features.compose.TemplatePickerSheet
+import com.loonext.android.features.compose.ThreadComposer
 import com.loonext.android.features.thread.EditNoteSheet
 import com.loonext.android.features.thread.MessageActionsSheet
 import com.loonext.android.features.thread.PendingBubble
 import com.loonext.android.features.thread.PendingSend
+import com.loonext.android.features.thread.PickedMention
 import com.loonext.android.features.thread.QueuedKind
 import com.loonext.android.features.thread.QueuedMedia
 import com.loonext.android.features.thread.QueuedSend
@@ -78,6 +88,8 @@ import com.loonext.android.features.settings.UsageSection
 import com.loonext.android.features.settings.TeamSection
 import com.loonext.android.features.settings.TeamNotificationsCard
 import com.loonext.android.features.settings.TemplatesSection
+import com.loonext.android.features.settings.openCard
+import com.loonext.android.features.settings.shutCard
 import com.loonext.android.features.settings.WHATS_NEW_ENTRIES
 import com.loonext.android.features.settings.WhatsNewSection
 import com.loonext.android.features.settings.WorkspaceSection
@@ -112,6 +124,8 @@ import com.loonext.android.core.model.Call
 import com.loonext.android.core.model.CallOutcome
 import com.loonext.android.core.model.Contact
 import com.loonext.android.core.model.ContactSummary
+import com.loonext.android.core.model.SearchContactHit
+import com.loonext.android.core.model.SearchConversationHit
 import com.loonext.android.core.model.ConversationListItem
 import com.loonext.android.core.model.ConversationSnippet
 import com.loonext.android.core.model.Page
@@ -136,6 +150,8 @@ import com.loonext.android.features.contacts.ContactsSnapshot
 import com.loonext.android.features.contacts.ContactsTab
 import com.loonext.android.features.inbox.GettingStartedCard
 import com.loonext.android.features.inbox.InboxAuditBody
+import com.loonext.android.features.inbox.SearchContactRow
+import com.loonext.android.features.inbox.SearchConversationRow
 import com.loonext.android.features.inbox.StartedAudience
 import com.loonext.android.features.inbox.ownerSteps
 import com.loonext.android.features.settings.SettingsIndex
@@ -167,6 +183,7 @@ import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
 import okio.Buffer
+import org.junit.Assert.assertEquals
 import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -393,6 +410,7 @@ class IssueEvidenceScreenshotTest {
                         onOpenCalls = {}, onOpenUnanswered = {}, inboxDestination = null, onInboxDestinationConsumed = {},
                         onViewedConversationChanged = {}, selectedLine = numbers.first(),
                         onSelectConversationsTab = { tab = it },
+                        onSwitchWorkspace = {}, tasksFor = null, onOpenTasks = {}, onTasksShown = {},
                     )
                     MainActionButton(
                         Icons.Outlined.Edit, "New text", onClick = {},
@@ -417,7 +435,7 @@ class IssueEvidenceScreenshotTest {
             row("3", "Priya Raman", "Sounds good, see you then.", 3, by = "usr_2"),
             row("4", null, "Do you do gutters?", 5, unread = true),
             row("5", "Birch Lane Property Group", "The quote looks fine. When could you start on the third floor?", 26, by = "usr_1"),
-            row("6", "Marcus Bell", "Thanks, the tap works now.", 50),
+            row("6", "Marcus Bell", "Please stop texting me.", 50).copy(opted_out = true),
             row("7", "Lena Fischer", "Photo", 74),
             row("8", "Tom Alvarado", "Is Friday still on?", 98, by = "usr_3"),
         )
@@ -492,7 +510,7 @@ class IssueEvidenceScreenshotTest {
         val repo = CallsRepository(graph.api)
         Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
             Spacer(Modifier.height(12.dp))
-            SectionHeader("Jul 15", count = 4)
+            SectionHeader("Jul 15")
             PaperCard(Modifier.fillMaxWidth()) {
                 callFixtures().forEachIndexed { index, call ->
                     if (index > 0) RowDivider()
@@ -716,6 +734,73 @@ class IssueEvidenceScreenshotTest {
         unsentCount = { 0 },
         onOpen = {},
     )
+
+    // --- 4b. search-signs: who doesn't want texts is said on a found text too ---------------
+
+    @Test fun `search says who is blocked or opted out`() = shoot("search-signs", dark = false, heightDp = 420, afterShow = {
+        assertEquals(2, compose.onAllNodes(hasText("Opted out")).fetchSemanticsNodes().size)
+        assertEquals(1, compose.onAllNodes(hasText("Blocked")).fetchSemanticsNodes().size)
+    }) {
+        fun text(name: String, phone: String, words: String, optedOut: Boolean = false) = SearchConversationHit(
+            id = name, status = "open", opted_out = optedOut, last_message_at = "2026-07-15T18:00:00Z",
+            contact = ContactSummary(id = name, name = name, phone_e164 = phone), matched_message_id = name,
+            matched_at = "2026-07-15T18:00:00Z", direction = "inbound", snippet = words,
+        )
+        Column(Modifier.background(MaterialTheme.colorScheme.surfaceContainerLowest)) {
+            SearchConversationRow(text("Dana Whitcomb", "+14155550134", "Can you quote the <b>fence</b> too?"), blocked = false)
+            SearchConversationRow(text("Hugo Marchand", "+14155550109", "The <b>fence</b> is done, thanks", optedOut = true), blocked = false)
+            SearchConversationRow(text("Bartholomew Featherstonehaugh", "+14155550102", "Cheap <b>fence</b> paint, call now"), blocked = true)
+            SearchContactRow(
+                SearchContactHit(id = "p", name = "Hugo Marchand", phone_e164 = "+14155550109", matched_line = "9 Fence Road", opted_out = true),
+                blocked = false, onClick = {},
+            )
+        }
+    }
+
+    @Test fun `a text written at night can wait for the morning`() = shoot("night-text", dark = false) {
+        val drafts = object : ComposerDrafts {
+            override suspend fun load(conversationId: String) = ""
+            override suspend fun save(conversationId: String, text: String) = Unit
+            override suspend fun clear(conversationId: String) = Unit
+            override suspend fun loadMentions(conversationId: String) = emptyList<PickedMention>()
+            override suspend fun saveMentions(conversationId: String, mentions: List<PickedMention>) = Unit
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(40.dp)) {
+            for (source in listOf("contact", "area_code")) {
+                ThreadComposer(
+                    state = ComposerState(source, drafts).apply { onTextChange("I can come by Thursday morning.") },
+                    noteOnly = false,
+                    banner = null,
+                    contactName = "Dana Whitcomb",
+                    businessName = "Loonext Fencing",
+                    loadTemplates = { emptyList() },
+                    onSendText = { _, _, _, _ -> true },
+                    onSaveNote = { _, _, _, _ -> },
+                    onNotice = {},
+                    destinationClock = DestinationClock(timezone = "America/Vancouver", source = source, local_hour = 22, quiet = true),
+                    onSetTheirTimezone = {},
+                    onScheduleSend = { _, _, _, _ -> ScheduleOutcome.Scheduled },
+                )
+            }
+        }
+    }
+
+    @Test fun `saved replies are rows to press`() = shoot("saved-replies", dark = false, afterShow = {
+        waitForText("Running late")
+        for (name in listOf("On my way", "Quote follow-up", "Running late")) compose.onNode(hasText(name) and hasClickAction()).assertExists()
+    }) {
+        TemplatePickerSheet(
+            loadTemplates = {
+                val day = "2026-07-15T18:00:00Z"
+                listOf(
+                    Template(id = "1", name = "On my way", body = "On my way now, should be there in about 20 minutes.", created_at = day, updated_at = day),
+                    Template(id = "2", name = "Quote follow-up", body = "Just checking in on the quote we sent over. Any questions I can answer?", created_at = day, updated_at = day),
+                    Template(id = "3", name = "Running late", body = "Running about 30 minutes behind today, sorry. Still want me to come by?", created_at = day, updated_at = day),
+                )
+            },
+            onPick = { _, _ -> }, onDismiss = {},
+        )
+    }
 
     // --- 5. settings-search -----------------------------------------------------------
 
@@ -1320,6 +1405,11 @@ class IssueEvidenceScreenshotTest {
         }
         extraJson["/v1/voicemail-greetings"] = """{"data":$rows}"""
         shoot(name, dark, heightDp = 1600, settle = true, afterShow = {
+            compose.waitUntil(timeoutMillis = 10_000) {
+                compose.waitForIdle()
+                compose.onAllNodes(shutCard).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.openCard()
             val button = hasText("Record another") and hasClickAction()
             compose.waitUntil(timeoutMillis = 10_000) {
                 compose.waitForIdle()
@@ -1772,6 +1862,20 @@ class IssueEvidenceScreenshotTest {
             ContactsTab(graph = graph, companyId = "co_1", me = previewMe())
         }
     }
+    @Test
+    fun `new-text matches`() {
+        extraJson["/v1/contacts"] = page(contactRows().filter { it.id in listOf("p5", "p6", "p10") })
+        extraJson["/v1/blocked-senders"] = """{"data":[{"id":"b1","phone_e164":"+14155550170"}],"next_cursor":null}"""
+        extraJson["/v1/me"] = Json.encodeToString(previewMe().copy(company = previewCompany()))
+        shoot("new-text-matches", dark = false, settle = true, afterShow = {
+            compose.waitUntil(5_000) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
+            compose.onAllNodes(hasSetTextAction())[0].performTextInput("in")
+            waitForText("Marcus Bell")
+        }) {
+            NewConversationScreen(graph, "co_1", previewMe(), prefillContactId = null, onCreated = {}, onBack = {})
+        }
+    }
+
     @Test fun `contacts consent`() = shoot("contacts-consent", dark = false, afterShow = {
         compose.onNodeWithContentDescription("More").performClick()
         press("Import contacts", "Everyone in this file agreed to be texted by this business.")
@@ -1865,7 +1969,7 @@ class IssueEvidenceScreenshotTest {
             person("p3", "Aaron Whitfield", "0118", 26, "Property manager", "Net 30", "Gate code"),
             person("p4", "Sam Okafor", "0188", 30, optedOut = true),
             person("p5", null, "0199", 51),
-            person("p6", "Marcus Bell", "0142", 75),
+            person("p6", "Marcus Bell", "0142", 75, optedOut = true),
             person("p7", "Dana Reyes", "0105", 120),
             person("p8", "Lena Fischer", "0121", 160, "Commercial"),
             person("p9", "Tom Alvarado", "0163", 220),
@@ -1881,6 +1985,7 @@ class IssueEvidenceScreenshotTest {
 
     @Composable
     private fun contacts() {
+        extraJson["/v1/blocked-senders"] = """{"data":[{"id":"b1","phone_e164":"+14155550170"}],"next_cursor":null}"""
         extraJson["/v1/contacts/duplicates"] = """{"data":[{"contact_a":"p1","name_a":"Dana Reyes",
             "phone_a":"+14155550104","contact_b":"p7","name_b":"Dana Reyes","phone_b":"+14155550105","reason":"same_name"}]}"""
         graph.storeCache.flowOf<ContactsSnapshot>(CacheKeys.contacts("co_1")).value =
@@ -2609,6 +2714,11 @@ class IssueEvidenceScreenshotTest {
         pressText("More options")
     }
 
+    @Test @Config(qualifiers = "w390dp-h2400dp-xhdpi")
+    fun `automatic-texts one open`() = shootAutomaticTexts("automatic-texts-one-open", dark = false) {
+        compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.Expand)).onFirst().performScrollTo().performClick()
+    }
+
     private fun shootAutomaticTexts(
         name: String,
         dark: Boolean,
@@ -2652,6 +2762,16 @@ class IssueEvidenceScreenshotTest {
     fun `calling-choice-note dark`() =
         shootCallingChoiceNote(dark = true)
 
+    @Test @Config(qualifiers = "w390dp-h1100dp-xhdpi")
+    fun `calling-settings light`() =
+        shoot("calling-settings", dark = false, heightDp = 1100, settle = true) { callingChoiceNote() }
+
+    @Test @Config(qualifiers = "fr-rCA-w360dp-h1100dp-xhdpi")
+    fun `calling-settings in French`() =
+        shoot("calling-settings-fr", dark = true, heightDp = 1100, widthDp = 360, settle = true) {
+            CompositionLocalProvider(LocalAppLocale provides MessageLocale.FR_CA) { callingChoiceNote() }
+        }
+
     private fun shootCallingChoiceNote(dark: Boolean) {
         graph.storeCache.put(CacheKeys.settingChoices("co_1"), CALLING_CHOICE_SETTINGS)
         shoot(
@@ -2664,6 +2784,7 @@ class IssueEvidenceScreenshotTest {
     }
 
     private fun scrollToChoiceNote() {
+        pressText("Send to voicemail")
         val note = hasText("Sam Rivera chose this on", substring = true)
         compose.waitUntil(timeoutMillis = 10_000) {
             compose.onAllNodes(note).fetchSemanticsNodes().isNotEmpty()

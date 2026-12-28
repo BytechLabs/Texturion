@@ -138,6 +138,42 @@ export function codesTriedEmail(locale: Locale, email: string, origin: string): 
   return build(locale, copy, resetButton(locale, origin));
 }
 
+/** After the fact, so the owner hears of it if somebody else did it. */
+export function secondStepRemovedEmail(locale: Locale, email: string, origin: string): SignInEmail {
+  const copy: Copy = locale === "fr-CA"
+    ? {
+        subject: "Une deuxième étape a été retirée de votre connexion",
+        title: "Une deuxième étape a été retirée",
+        body: "Une application d’authentification vient d’être retirée de votre compte Loonext. Si c’était vous, vous n’avez rien à faire. Sinon, choisissez un nouveau mot de passe maintenant. Cela déconnecte tous vos autres appareils.",
+        note: `Ce courriel a été envoyé à ${email}.`,
+      }
+    : {
+        subject: "A second step was removed from your sign-in",
+        title: "A second step was removed",
+        body: "An authenticator app was just removed from your Loonext account. If this was you, there is nothing to do. If it was not, choose a new password now. That signs your other devices out.",
+        note: `This email was sent to ${email}.`,
+      };
+  return build(locale, copy, resetButton(locale, origin));
+}
+
+/** After the fact. The address was proved, so the account opens at once and its owner hears how. */
+export function newWayInEmail(locale: Locale, email: string, provider: "Google" | "Apple"): SignInEmail {
+  const copy: Copy = locale === "fr-CA"
+    ? {
+        subject: `${provider} permet maintenant d’accéder à votre compte Loonext`,
+        title: `${provider} permet maintenant d’accéder à votre compte`,
+        body: `Quelqu’un vient de se connecter à votre compte Loonext avec ${provider} pour la première fois. Si c’était vous, vous n’avez rien à faire. Votre autre façon de vous connecter fonctionne toujours. Sinon, répondez à ce courriel et nous retirerons cet accès.`,
+        note: `Ce courriel a été envoyé à ${email}.`,
+      }
+    : {
+        subject: `${provider} can now open your Loonext account`,
+        title: `${provider} can now open your account`,
+        body: `Somebody just signed in to your Loonext account with ${provider} for the first time. If this was you, there is nothing to do. Your other way of signing in still works. If it was not, reply to this email and we will take that access away.`,
+        note: `This email was sent to ${email}.`,
+      };
+  return build(locale, copy, {});
+}
+
 const resetButton = (locale: Locale, origin: string): Parts => ({
   link: `${origin}/reset-password`,
   button: locale === "fr-CA" ? "Choisir un nouveau mot de passe" : "Choose a new password",

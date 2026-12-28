@@ -116,6 +116,7 @@ function ScreeningCard({
     <SettingsCard id="call-screening"
       title={t("appShell.screeningTitle")}
       description={t("appShell.screeningDescription")}
+      summary={choices.find((choice) => choice.value === activeScreening)?.label}
     >
       <ChoiceCards
         ariaLabel={t("appShell.screeningTitle")}

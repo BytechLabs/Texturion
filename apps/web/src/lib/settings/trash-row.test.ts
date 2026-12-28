@@ -106,7 +106,7 @@ describe("row labels", () => {
         },
         t,
       ),
-    ).toBe("42s voicemail");
+    ).toBe("Voicemail, 42 sec");
   });
 
   describe("a file", () => {

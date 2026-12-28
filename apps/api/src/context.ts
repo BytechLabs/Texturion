@@ -1,3 +1,4 @@
+import type { AppAtTheDoor } from "./connected-apps/door";
 import type { Bindings } from "./env";
 
 /**
@@ -63,6 +64,13 @@ export interface AppVariables {
    */
   apiKeyId?: string;
   apiKeyScopes?: string[];
+  /**
+   * D275: set only by `appTokenAuth`, for a request a connected app made. A bot
+   * has no person behind it, so `userId`, `role` and `memberId` are NOT set for
+   * one: a route reads who it is from here, and a route that was not written
+   * for apps must never be mounted behind that middleware.
+   */
+  connectedApp?: AppAtTheDoor;
 }
 
 /** SPEC §10 / GoTrue: `aal1` = password or OAuth alone, `aal2` = with MFA. */

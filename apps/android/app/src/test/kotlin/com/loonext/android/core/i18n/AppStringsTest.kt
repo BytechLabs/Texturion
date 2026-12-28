@@ -101,6 +101,11 @@ class AppStringsTest {
     }
 
     @Test
+    fun `a French quote mark stays on the line of its word`() {
+        assertEquals("Utiliser «\u00A0Lou\u00A0»", AppStrings.translate("fr-CA", "common.pickerUseTyped", mapOf("value" to "Lou")))
+    }
+
+    @Test
     fun `a missing key falls back to English and then to itself`() {
         // The key rather than a blank, deliberately: an English sentence is a
         // lost translation, a blank is a lost product.
@@ -174,13 +179,13 @@ class AppStringsTest {
             )
             assertTrue(
                 "$locale: the credit is promised unconditionally: $body",
-                body.contains(if (locale == MessageLocale.FR_CA) "Si ce module" else "If this add-on"),
+                body.contains(if (locale == MessageLocale.FR_CA) "Si ce module" else "If it's on your bill"),
             )
             // And the other half a person needs before they press it: the
             // thing stops working now, not at the end of the period.
             assertTrue(
                 "$locale: does not say the turn-off is immediate: $body",
-                body.contains(if (locale == MessageLocale.FR_CA) "immédiatement" else "immediately"),
+                body.contains(if (locale == MessageLocale.FR_CA) "immédiatement" else "right away"),
             )
         }
     }

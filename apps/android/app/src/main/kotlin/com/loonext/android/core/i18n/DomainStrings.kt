@@ -490,10 +490,10 @@ object DomainStrings : AppStrings.Section {
         "domain.clockTheirTimeContact" to "their time, set on their contact",
         "domain.clockTheirTimeAreaCode" to "their time, from their area code",
         "domain.clockWorkspaceTime" to "your workspace's time, because we don't know theirs",
-        "domain.scheduledPresetTomorrow" to "Tomorrow, 8:00 AM",
+        "domain.scheduledPresetTomorrow" to "Tomorrow, 8 AM",
         "domain.contactConversationOne" to "1 conversation",
         "domain.contactConversationMany" to "{count} conversations",
-        "domain.scheduledPresetMonday" to "Monday, 8:00 AM",
+        "domain.scheduledPresetMonday" to "Monday, 8 AM",
         "domain.scheduledPresetCustom" to "Pick a time",
 
         // ── Referring another business (#288/#399) ───────────────────────────
@@ -523,19 +523,10 @@ object DomainStrings : AppStrings.Section {
         // The label has to be the heading shown on the screen, or the switch is
         // a guess.
         "domain.panelResponseTime" to "Response time",
-        "domain.panelPipeline" to "Quotes",
+        "domain.panelPipeline" to "Quotes won",
         "domain.panelSatisfaction" to "Satisfaction",
         "domain.panelLeadSources" to "Where your customers come from",
         "domain.panelRecentCalls" to "Recent calls",
-        "domain.panelResponseTimeNote" to
-            "How fast new customers got an answer this week.",
-        "domain.panelPipelineNote" to
-            "What you quoted this month, and how much of it landed.",
-        "domain.panelSatisfactionNote" to
-            "Whether the people you answered were happy.",
-        "domain.panelLeadSourcesNote" to
-            "Which channels are actually bringing work in.",
-        "domain.panelRecentCallsNote" to "The last few calls, in and out.",
         // ── Confirming a handover of the business (#537) ─────────────────────
         "domain.handoverTitle" to "Confirm it's you",
         // Two sentences rather than one that covers both: "enter your code" is
@@ -975,7 +966,7 @@ object DomainStrings : AppStrings.Section {
         "domain.categoryTasks" to "Changements aux tâches que je suis",
         "domain.categoryMissedCalls" to "Appels manqués",
         "domain.categoryVoicemails" to "Messages vocaux",
-        "domain.categoryScheduledTexts" to "Textos planifiés retenus ou non envoyés",
+        "domain.categoryScheduledTexts" to "Textos programmés retenus ou non envoyés",
         "domain.categorySendFailures" to "Textos qui n’ont pas pu être livrés",
         // ── Réglages des textos automatiques (#689) ──────────────────────────
         "domain.autoTextsTitle" to "Textos automatiques",
@@ -988,7 +979,7 @@ object DomainStrings : AppStrings.Section {
         "domain.autoTextsHoldTitle" to "Si le client répond avant",
         "domain.autoTextsHoldIntro" to
             "Un texto rédigé avant sa réponse attend que vous l'envoyiez, pour ne jamais lui couper la parole.",
-        "domain.autoTextsHoldScheduled" to "Retenir les textos que j'ai planifiés",
+        "domain.autoTextsHoldScheduled" to "Retenir les textos que j'ai programmés",
         "domain.autoTextsHoldReminders" to "Retenir les rappels de rendez-vous",
         "domain.autoTextsHoldRating" to "Retenir la question « Comment ça s'est passé ? »",
         "domain.autoTextsHoldUnverified" to
@@ -1001,7 +992,7 @@ object DomainStrings : AppStrings.Section {
         "domain.autoTextsRatingExpiry" to "Cesser de demander comment ça s'est passé après",
         "domain.autoTextsRatingCooldown" to "Redemander au même client après",
         "domain.autoTextsWaitTitle" to "Combien de temps les textos attendent",
-        "domain.autoTextsScheduledExpiry" to "Garder les textos planifiés retenus pendant",
+        "domain.autoTextsScheduledExpiry" to "Garder les textos programmés retenus pendant",
         "domain.autoTextsReminderExpiry" to "Après le rendez-vous, garder les rappels retenus pendant",
         "domain.autoTextsReplyCooldown" to "Répondre de nouveau par texto au même client après",
         "domain.autoTextsFixedRules" to
@@ -1113,20 +1104,10 @@ object DomainStrings : AppStrings.Section {
 
         // ── Which measures a member may put away (#540) ──────────────────────
         "domain.panelResponseTime" to "Temps de réponse",
-        "domain.panelPipeline" to "Devis",
+        "domain.panelPipeline" to "Devis acceptés",
         "domain.panelSatisfaction" to "Satisfaction",
         "domain.panelLeadSources" to "D'où viennent vos clients",
         "domain.panelRecentCalls" to "Appels récents",
-        "domain.panelResponseTimeNote" to
-            "À quelle vitesse les nouveaux clients ont eu une réponse cette semaine.",
-        "domain.panelPipelineNote" to
-            "Ce que vous avez proposé en devis ce mois-ci, et quelle part vous avez " +
-            "décrochée.",
-        "domain.panelSatisfactionNote" to
-            "Si les personnes à qui vous avez répondu étaient satisfaites.",
-        "domain.panelLeadSourcesNote" to
-            "Quels canaux amènent réellement du travail.",
-        "domain.panelRecentCallsNote" to "Les derniers appels, entrants et sortants.",
         // ── Confirming a handover of the business (#537) ─────────────────────
         "domain.handoverTitle" to "Confirmez votre identité",
         "domain.handoverWhereAuthenticator" to

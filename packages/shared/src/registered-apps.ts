@@ -124,6 +124,8 @@ function entryProblems(app: RegisteredApp): string[] {
   const say = (what: string) => problems.push(`${app.id} ${what}`);
 
   if (!app.reviewed) say("is not reviewed, and only a reviewed app is on this list");
+  // scripts/ops/app-switch.mjs and ops.yml read this word as every app at once.
+  if (app.id === "everything") say("has the id that our off switch reads as every app");
   if (app.name !== app.name.trim() || /[\p{Cc}\p{Cf}]/u.test(app.name)) say("has a name with stray spaces or control characters");
   if (isOurName(app.name)) say("carries our own name");
 
@@ -224,8 +226,21 @@ export const REGISTERED_APPS: readonly Readonly<RegisteredApp>[] = Object.freeze
  * list registers nobody.
  */
 export function registeredApp(clientId: unknown): RegisteredApp | null {
-  if (typeof clientId !== "string" || clientId === "") return null;
-  const found = REGISTERED_APPS.filter((app) => (app as RegisteredApp | null)?.client_id === clientId);
+  return theOneWith("client_id", clientId);
+}
+
+/**
+ * The registered app with exactly this id of ours, or null. A connection's row
+ * keeps the id, so this is how a request finds its app again, and as strict as
+ * `registeredApp`. An app we took off the list is nobody's app from then on.
+ */
+export function registeredAppOfId(id: unknown): RegisteredApp | null {
+  return theOneWith("id", id);
+}
+
+function theOneWith(field: "client_id" | "id", value: unknown): RegisteredApp | null {
+  if (typeof value !== "string" || value === "") return null;
+  const found = REGISTERED_APPS.filter((app) => (app as RegisteredApp | null)?.[field] === value);
   if (found.length !== 1) return null;
   const parsed = appSchema().safeParse(found[0]);
   if (!parsed.success || entryProblems(parsed.data).length > 0) return null;

@@ -20,6 +20,7 @@ import { completeEnv, stubFetch } from '../test/support';
 import type { FetchRoute } from '../test/support';
 import { eventsCaptured, exceptionsCaptured, resetCaptures } from "../test/capture-mock";
 import { telnyxWebhookRoute } from "./telnyx";
+import { EMAIL_URL, emailIn } from "../test/email-support";
 
 vi.mock(import("../observability/capture"), async () =>
   (await import("../test/capture-mock")).captureModuleMock(),
@@ -661,10 +662,10 @@ describe("inbound pipeline — notification pipeline (§8)", () => {
         url.pathname === `/auth/v1/admin/users/${MEMBER_USER}`,
       () => ({ id: MEMBER_USER, email: "owner@team.example" }),
     );
-    const resend = stubRoute(
+    const emails = stubRoute(
       (url, request) =>
-        request.method === "POST" && url.href === "https://api.resend.com/emails",
-      () => ({ id: "email_1" }),
+        request.method === "POST" && url.href === EMAIL_URL,
+      () => ({ MessageId: "email_1" }),
     );
     return {
       ledger,
@@ -679,9 +680,9 @@ describe("inbound pipeline — notification pipeline (§8)", () => {
         prefsLookup,
         stubRoute(restMatch(env, "GET", "conversation_member_prefs"), () => []),
         adminUser,
-        resend,
+        emails,
       ],
-      resend,
+      emails,
     };
   }
 
@@ -695,12 +696,8 @@ describe("inbound pipeline — notification pipeline (§8)", () => {
     expect(response.status).toBe(200);
     await flush();
 
-    expect(world.resend.calls).toHaveLength(1);
-    const email = world.resend.calls[0].body as {
-      to: string[];
-      subject: string;
-      text: string;
-    };
+    expect(world.emails.calls).toHaveLength(1);
+    const email = emailIn(world.emails.calls[0].body);
     expect(email.to).toEqual(["owner@team.example"]);
     expect(email.subject).toBe("New text from Dana Smith");
     expect(email.text).toContain("Hi, do you do gutters?");
@@ -719,7 +716,7 @@ describe("inbound pipeline — notification pipeline (§8)", () => {
     );
     await flush();
 
-    expect(world.resend.calls).toHaveLength(0);
+    expect(world.emails.calls).toHaveLength(0);
     expect(world.ledger.stamp.calls).toHaveLength(1); // still processed
   });
 });

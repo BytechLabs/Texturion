@@ -29,6 +29,12 @@ final class AppStringsTests: XCTestCase {
         }
     }
 
+    func testAFrenchQuoteMarkStaysOnTheLineOfItsWord() {
+        XCTAssertEqual(
+            AppStrings.translate("fr-CA", "shell.louReplyHow", ["button": "Lou"]), "Appuyez sur «\u{00A0}Lou\u{00A0}»."
+        )
+    }
+
     func testNoTwoSectionsClaimTheSameKey() {
         // The merge is a fold of dictionaries, so a duplicate key would be
         // silently won by whichever section is registered last — and the
@@ -135,13 +141,13 @@ final class AppStringsTests: XCTestCase {
                 "\(locale): the key did not resolve"
             )
             XCTAssertTrue(
-                body.contains(locale == MessageLocale.frCA ? "Si ce module" : "If this add-on"),
+                body.contains(locale == MessageLocale.frCA ? "Si ce module" : "If it's on your bill"),
                 "\(locale): the credit is promised unconditionally: \(body)"
             )
             // And the other half a person needs before pressing it: the thing
             // stops working now, not at the end of the period.
             XCTAssertTrue(
-                body.contains(locale == MessageLocale.frCA ? "immédiatement" : "immediately"),
+                body.contains(locale == MessageLocale.frCA ? "immédiatement" : "right away"),
                 "\(locale): does not say the turn-off is immediate: \(body)"
             )
         }

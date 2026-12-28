@@ -255,9 +255,6 @@ function FieldDialog({
               {t("settings.contactFieldsRemove")}
             </Button>
           )}
-          <Button type="button" variant="outline" onClick={onClose}>
-            {t("common.cancel")}
-          </Button>
           <Button type="submit" disabled={isSaving}>
             {isSaving ? t("common.saving") : t("common.save")}
           </Button>

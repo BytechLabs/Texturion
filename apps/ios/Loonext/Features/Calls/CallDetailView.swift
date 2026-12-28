@@ -152,10 +152,7 @@ struct CallDetailView: View {
                     HStack(spacing: 6) {
                         ScreenTitle(text: callerDisplayName(call, locale: appLocale))
                             .multilineTextAlignment(.leading)
-                        Image(systemName: "chevron.right")
-                            .font(.scaled(IconSize.small, weight: .semibold))
-                            .foregroundStyle(BrandColor.muted500)
-                            .accessibilityHidden(true)
+                        RowChevron()
                     }
                 }
                 .buttonStyle(.plain)
@@ -165,6 +162,7 @@ struct CallDetailView: View {
                     .phoneNumberCopyOnHold(isUnnamed(call) ? call.caller_e164 : nil)
             }
             if isBlocked(call) { BlockedBadge() }
+            if call.opted_out == true { OptedOutBadge() }
         }
     }
 
@@ -212,10 +210,7 @@ struct CallDetailView: View {
                         .font(.golos(12))
                         .foregroundStyle(BrandColor.muted500)
                 }
-                Image(systemName: "chevron.right")
-                    .font(.scaled(IconSize.small, weight: .semibold))
-                    .foregroundStyle(BrandColor.muted500)
-                    .accessibilityHidden(true)
+                RowChevron()
             }
             .padding(.horizontal, 16)
             .frame(minHeight: 48)

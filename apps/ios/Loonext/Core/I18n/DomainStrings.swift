@@ -428,11 +428,11 @@ enum DomainStrings {
             "domain.clockTheirTimeContact": "their time, set on their contact",
             "domain.clockTheirTimeAreaCode": "their time, from their area code",
             "domain.clockWorkspaceTime": "your workspace's time, because we don't know theirs",
-            "domain.scheduledPresetTomorrow": "Tomorrow, 8:00 AM",
+            "domain.scheduledPresetTomorrow": "Tomorrow, 8 AM",
             // #228 — the relationship line and its months.
             "domain.contactConversationOne": "1 conversation",
             "domain.contactConversationMany": "{count} conversations",
-            "domain.scheduledPresetMonday": "Monday, 8:00 AM",
+            "domain.scheduledPresetMonday": "Monday, 8 AM",
             "domain.scheduledPresetCustom": "Pick a time",
             // ── Recommending us to another business (#288) — ReferralShare.swift ────
             "domain.referralNote":
@@ -455,16 +455,10 @@ enum DomainStrings {
             "domain.referralAskHeadlineMany": "You replied to {count} customers this month.",
             // ── The measures on the For You tab (#268) — DashboardPanels.swift ──────
             "domain.panelResponseTime": "Response time",
-            "domain.panelPipeline": "Quotes",
+            "domain.panelPipeline": "Quotes won",
             "domain.panelSatisfaction": "Satisfaction",
             "domain.panelLeadSources": "Where your customers come from",
             "domain.panelRecentCalls": "Recent calls",
-            "domain.panelResponseTimeNote": "How fast new customers got an answer this week.",
-            "domain.panelPipelineNote":
-                "What you quoted this month, and how much of it landed.",
-            "domain.panelSatisfactionNote": "Whether the people you answered were happy.",
-            "domain.panelLeadSourcesNote": "Which channels are actually bringing work in.",
-            "domain.panelRecentCallsNote": "The last few calls, in and out.",
             // ── Proving it is you before handing the workspace over — HandoverConfirmation.swift ───
             "domain.handoverTitle": "Confirm it's you",
             "domain.handoverWhereAuthenticator":
@@ -821,7 +815,7 @@ enum DomainStrings {
             "domain.categoryTasks": "Changements aux tâches que je suis",
             "domain.categoryMissedCalls": "Appels manqués",
             "domain.categoryVoicemails": "Messages vocaux",
-            "domain.categoryScheduledTexts": "Textos planifiés retenus ou non envoyés",
+            "domain.categoryScheduledTexts": "Textos programmés retenus ou non envoyés",
             "domain.categorySendFailures": "Textos qui n’ont pas pu être livrés",
             // ── Automatic texts settings (#689) — Settings/AutomaticTextsSection.swift ─────
             "domain.autoTextsTitle": "Textos automatiques",
@@ -834,7 +828,7 @@ enum DomainStrings {
             "domain.autoTextsHoldTitle": "Si le client répond avant",
             "domain.autoTextsHoldIntro":
                 "Un texto rédigé avant sa réponse attend que vous l'envoyiez, pour ne jamais lui couper la parole.",
-            "domain.autoTextsHoldScheduled": "Retenir les textos que j'ai planifiés",
+            "domain.autoTextsHoldScheduled": "Retenir les textos que j'ai programmés",
             "domain.autoTextsHoldReminders": "Retenir les rappels de rendez-vous",
             "domain.autoTextsHoldRating": "Retenir la question « Comment ça s'est passé ? »",
             "domain.autoTextsHoldUnverified":
@@ -847,7 +841,7 @@ enum DomainStrings {
             "domain.autoTextsRatingExpiry": "Cesser de demander comment ça s'est passé après",
             "domain.autoTextsRatingCooldown": "Redemander au même client après",
             "domain.autoTextsWaitTitle": "Combien de temps les textos attendent",
-            "domain.autoTextsScheduledExpiry": "Garder les textos planifiés retenus pendant",
+            "domain.autoTextsScheduledExpiry": "Garder les textos programmés retenus pendant",
             "domain.autoTextsReminderExpiry": "Après le rendez-vous, garder les rappels retenus pendant",
             "domain.autoTextsReplyCooldown": "Répondre de nouveau par texto au même client après",
             "domain.autoTextsFixedRules":
@@ -953,20 +947,10 @@ enum DomainStrings {
             "domain.referralAskHeadlineMany": "Vous avez répondu à {count} clients ce mois-ci.",
             // ── The measures on the For You tab (#268) — DashboardPanels.swift ──────
             "domain.panelResponseTime": "Temps de réponse",
-            "domain.panelPipeline": "Devis",
+            "domain.panelPipeline": "Devis acceptés",
             "domain.panelSatisfaction": "Satisfaction",
             "domain.panelLeadSources": "D'où viennent vos clients",
             "domain.panelRecentCalls": "Appels récents",
-            "domain.panelResponseTimeNote":
-                "À quelle vitesse les nouveaux clients ont eu une réponse cette "
-                + "semaine.",
-            "domain.panelPipelineNote":
-                "Ce que vous avez proposé en devis ce mois-ci, et quelle part vous "
-                + "avez décrochée.",
-            "domain.panelSatisfactionNote":
-                "Si les personnes à qui vous avez répondu étaient satisfaites.",
-            "domain.panelLeadSourcesNote": "Quels canaux amènent réellement du travail.",
-            "domain.panelRecentCallsNote": "Les derniers appels, entrants et sortants.",
             // ── Proving it is you before handing the workspace over — HandoverConfirmation.swift ───
             "domain.handoverTitle": "Confirmez votre identité",
             "domain.handoverWhereAuthenticator":

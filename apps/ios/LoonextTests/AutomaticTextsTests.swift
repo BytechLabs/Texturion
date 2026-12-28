@@ -205,7 +205,7 @@ final class AutomaticTextsTests: XCTestCase {
         XCTAssertEqual(keys[tasks + 1], "scheduled_texts")
         XCTAssertEqual(
             OnCall.localisedCategoryLabels(fr).first { $0.key == "scheduled_texts" }?.label,
-            "Textos planifiés retenus ou non envoyés"
+            "Textos programmés retenus ou non envoyés"
         )
     }
 }

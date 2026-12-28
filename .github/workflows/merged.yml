@@ -1,0 +1,23 @@
+name: Merged
+
+# When a pull request is merged, its checks have nothing left to answer, and main's own run
+# checks the result. They kept their place in the line for a machine, ahead of pull requests
+# still waiting. This run joins their concurrency group (checks.yml), which ends them.
+on:
+  pull_request:
+    types: [closed]
+
+concurrency:
+  group: ${{ github.event.pull_request.merged && format('checks-Checks-refs/pull/{0}/merge', github.event.pull_request.number) || github.run_id }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  # Joining the group is all of it, so this never asks for a machine.
+  nothing:
+    name: End its checks
+    if: false
+    runs-on: ubuntu-latest
+    steps:
+      - run: "true"

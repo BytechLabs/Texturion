@@ -167,6 +167,11 @@ private fun VoicemailCard(
         anchor = "voicemail",
         title = t("settings.voicemailTitle"),
         description = t("settings.voicemailIntro"),
+        summary = when {
+            dirty && !saving -> null
+            readsAloud -> saved
+            else -> playing?.name ?: t("settings.voicemailPreviewLabel")
+        },
     ) {
         if (recordings.isNotEmpty()) {
             Text(t("settings.voicemailPreviewLabel"), style = MaterialTheme.typography.labelLarge)
@@ -293,6 +298,7 @@ private fun ScreeningCard(
         anchor = "call-screening",
         title = t("settings.screeningTitle"),
         description = t("settings.screeningIntro"),
+        summary = SCREENING_CHOICES.firstOrNull { it.value == company.call_screening }?.let { t(it.labelKey) },
     ) {
         ChoiceCards(
             choices = SCREENING_CHOICES.map { choice ->
@@ -384,6 +390,8 @@ private fun RingCard(
     SettingsCard(
         anchor = "phone-ringing",
         title = t("settings.ringTitle"),
+        summary = t(if (company.ring_strategy == "in_turn") "settings.ringInTurn" else "settings.ringAll") +
+            ", " + ringSecondsLabel(company.ring_seconds),
     ) {
         ChoiceCards(
             choices = RING_CHOICES.map { choice ->
@@ -522,8 +530,13 @@ private fun AfterHoursCard(
     onCompanyUpdated: (CompanyView) -> Unit,
     onOpenHours: () -> Unit,
 ) {
-    SettingsCard(anchor = "after-hours-calls", title = t("settings.afterHoursTitle")) {
-        if (hasBusinessHours(company.business_hours)) {
+    val hasHours = hasBusinessHours(company.business_hours)
+    SettingsCard(
+        anchor = "after-hours-calls",
+        title = t("settings.afterHoursTitle"),
+        summary = AFTER_HOURS_CHOICES.firstOrNull { hasHours && it.value == company.after_hours_calls }?.let { t(it.labelKey) },
+    ) {
+        if (hasHours) {
             AfterHoursRouting(scope, company, recordings, reloadGreetings, onCompanyUpdated)
         } else {
             Text(

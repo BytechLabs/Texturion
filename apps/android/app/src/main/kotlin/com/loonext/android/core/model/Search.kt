@@ -16,6 +16,7 @@ data class SearchContactHit(
     val phone_e164: String,
     val conversation: SearchContactConversation? = null,
     val matched_line: String? = null,
+    val opted_out: Boolean = false,
 )
 
 @Serializable
@@ -23,6 +24,7 @@ data class SearchConversationHit(
     val id: String,
     val status: String,
     val is_spam: Boolean = false,
+    val opted_out: Boolean = false,
     val last_message_at: String,
     val contact: ContactSummary,
     val matched_message_id: String,

@@ -6,6 +6,7 @@ import com.loonext.android.features.tasks.BulkLabelSheet
 import com.loonext.android.ui.common.ActionGroup
 import com.loonext.android.ui.common.AppSnackbarHost
 import com.loonext.android.ui.common.BlockedBadge
+import com.loonext.android.ui.common.OptedOutBadge
 import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.PaperIconButton
 import com.loonext.android.ui.common.SecondaryButton
@@ -58,7 +59,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
-import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.Check
@@ -146,6 +146,7 @@ import com.loonext.android.core.model.isConversationFlaggedUrgent
 import com.loonext.android.core.model.Me
 import com.loonext.android.core.model.Member
 import com.loonext.android.core.model.SearchContactHit
+import com.loonext.android.core.model.SearchConversationHit
 import com.loonext.android.core.model.SearchResult
 import com.loonext.android.core.model.ScheduledMessage
 import com.loonext.android.core.model.Tag
@@ -300,6 +301,7 @@ fun InboxTab(
     onOpenThread: (conversationId: String, highlightMessageId: String?, findQuery: String?) -> Unit,
     onOpenTask: (taskId: String) -> Unit,
     onComposeNew: (prefillContactId: String?) -> Unit,
+    onOpenContact: (contactId: String) -> Unit,
     onOpenTeam: () -> Unit,
     modifier: Modifier = Modifier,
     phoneLineId: String? = null,
@@ -322,6 +324,7 @@ fun InboxTab(
         onOpenTask = onOpenTask,
         onCompose = { onComposeNew(null) },
         onTextContact = { contactId -> onComposeNew(contactId) },
+        onOpenContact = onOpenContact,
         onOpenTeam = onOpenTeam,
         modifier = modifier,
         phoneLineId = phoneLineId,
@@ -1402,7 +1405,6 @@ private class InboxController(
                 optOut = null,
                 viewer = viewer,
                 allowedActions = row.allowed_actions,
-                hasMembers = people.isNotEmpty(),
                 surface = ConversationSurface(
                     // Pressing the row already opens it.
                     canOpen = false,
@@ -1540,6 +1542,7 @@ private fun InboxList(
     onOpenTask: (taskId: String) -> Unit,
     onCompose: () -> Unit,
     onTextContact: (String) -> Unit,
+    onOpenContact: (String) -> Unit,
     onOpenTeam: () -> Unit,
     modifier: Modifier = Modifier,
     phoneLineId: String?,
@@ -1658,6 +1661,7 @@ private fun InboxList(
                 },
                 onOpenTask = onOpenTask,
                 onTextContact = onTextContact,
+                onOpenContact = onOpenContact,
             )
         } else {
             Column(
@@ -2092,7 +2096,7 @@ private fun ConversationListPane(
     ) {
         if (pinned.isNotEmpty()) {
             item(key = "pinned-header") {
-                SectionHeader(t("inbox.sectionPinned"), count = pinned.size)
+                SectionHeader(t("inbox.sectionPinned"))
             }
             itemsIndexed(
                 pinned,
@@ -2441,7 +2445,7 @@ private fun ConversationRow(
                         ?.let { "$back, $it" } ?: back
                 }
             if ((!compact && (row.tags.isNotEmpty() || assigneeName != null)) || row.is_spam ||
-                snoozeLabel != null || row.muted || blocked
+                snoozeLabel != null || row.muted || blocked || row.opted_out
             ) {
                 FlowRow(
                     Modifier.padding(top = 6.dp),
@@ -2450,6 +2454,7 @@ private fun ConversationRow(
                     itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (blocked) BlockedBadge()
+                    if (row.opted_out) OptedOutBadge()
                     // #694: muted by me. It still counts as unread; it only
                     // stops making noise.
                     if (row.muted) {
@@ -2856,6 +2861,7 @@ private fun SearchSurface(
     onOpenMessage: (conversationId: String, messageId: String) -> Unit,
     onOpenTask: (taskId: String) -> Unit,
     onTextContact: (String) -> Unit,
+    onOpenContact: (String) -> Unit,
 ) {
     var scope by rememberSaveable { mutableStateOf(SearchScope.All) }
     val focusRequester = remember { FocusRequester() }
@@ -2917,6 +2923,7 @@ private fun SearchSurface(
                 onOpenMessage = onOpenMessage,
                 onOpenTask = onOpenTask,
                 onTextContact = onTextContact,
+                onOpenContact = onOpenContact,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -2932,6 +2939,7 @@ private fun SearchResultsPane(
     onOpenMessage: (conversationId: String, messageId: String) -> Unit,
     onOpenTask: (taskId: String) -> Unit,
     onTextContact: (String) -> Unit,
+    onOpenContact: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val showTexts = scope == SearchScope.All || scope == SearchScope.Texts
@@ -2956,10 +2964,7 @@ private fun SearchResultsPane(
     LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(bottom = 24.dp)) {
         if (showTexts && result.conversations.isNotEmpty()) {
             item(key = "sh-conv") {
-                SectionHeader(
-                    t("inbox.searchHeadingConversations"),
-                    count = result.conversations.size,
-                )
+                SectionHeader(t("inbox.searchHeadingConversations"))
             }
             val hasMore = result.next_cursor != null
             itemsIndexed(
@@ -2973,51 +2978,7 @@ private fun SearchResultsPane(
                     // route carries the id so the thread scrolls + flashes it.
                     onClick = { onOpenMessage(hit.id, hit.matched_message_id) },
                 ) {
-                    val name = hit.contact.name ?: formatPhone(hit.contact.phone_e164)
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 15.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.Top,
-                    ) {
-                        SearchAvatar(name, size = 40.dp)
-                        Spacer(Modifier.width(11.dp))
-                        Column(Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    name,
-                                    style = MaterialTheme.typography.titleSmall.copy(
-                                        fontSize = 13.5.sp,
-                                    ),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Timestamp(
-                                    hit.matched_at,
-                                    textStyle = MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = 11.sp,
-                                    ),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        .copy(alpha = 0.7f),
-                                )
-                            }
-                            val snippet = highlightSnippet(hit.snippet)
-                            val notePrefix = t("inbox.searchNotePrefix")
-                            Text(
-                                buildAnnotatedString {
-                                    if (hit.direction == "note") append(notePrefix)
-                                    append(snippet)
-                                },
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(top = 2.dp),
-                            )
-                        }
-                    }
+                    SearchConversationRow(hit, blocked = hit.contact.phone_e164 in controller.blockedPhones)
                 }
             }
             if (hasMore) {
@@ -3047,7 +3008,7 @@ private fun SearchResultsPane(
 
         if (showTasks && result.tasks.isNotEmpty()) {
             item(key = "sh-tasks") {
-                SectionHeader(t("inbox.searchHeadingTasks"), count = result.tasks.size)
+                SectionHeader(t("inbox.searchHeadingTasks"))
                 PaperCard {
                     result.tasks.forEachIndexed { index, task ->
                         Row(
@@ -3087,16 +3048,20 @@ private fun SearchResultsPane(
 
         if (showContacts && result.contacts.isNotEmpty()) {
             item(key = "sh-contacts") {
-                SectionHeader(t("inbox.searchHeadingContacts"), count = result.contacts.size)
+                SectionHeader(t("inbox.searchHeadingContacts"))
                 PaperCard {
                     result.contacts.forEachIndexed { index, contact ->
                         val threadId = contact.conversation?.id
                         SearchContactRow(
                             contact,
+                            blocked = contact.phone_e164 in controller.blockedPhones,
                             onClick = {
-                                if (threadId == null) onTextContact(contact.id) else onOpen(threadId)
+                                when {
+                                    threadId != null -> onOpen(threadId)
+                                    contact.opted_out -> onOpenContact(contact.id)
+                                    else -> onTextContact(contact.id)
+                                }
                             },
-                            onText = threadId?.let { { onTextContact(contact.id) } },
                         )
                         if (index != result.contacts.lastIndex) RowDivider()
                     }
@@ -3107,10 +3072,7 @@ private fun SearchResultsPane(
 
         if (showExtras && result.attachments.isNotEmpty()) {
             item(key = "sh-att") {
-                SectionHeader(
-                    t("inbox.searchHeadingAttachments"),
-                    count = result.attachments.size,
-                )
+                SectionHeader(t("inbox.searchHeadingAttachments"))
                 PaperCard {
                     result.attachments.forEachIndexed { index, hit ->
                         Column(
@@ -3157,7 +3119,7 @@ private fun SearchResultsPane(
         // does not.
         if (showExtras && result.voicemails.isNotEmpty()) {
             item(key = "sh-voicemails") {
-                SectionHeader(t("inbox.searchHeadingVoicemails"), count = result.voicemails.size)
+                SectionHeader(t("inbox.searchHeadingVoicemails"))
                 PaperCard {
                     result.voicemails.forEachIndexed { index, hit ->
                         Column(
@@ -3189,7 +3151,7 @@ private fun SearchResultsPane(
 
         if (showExtras && result.templates.isNotEmpty()) {
             item(key = "sh-templates") {
-                SectionHeader(t("inbox.searchHeadingTemplates"), count = result.templates.size)
+                SectionHeader(t("inbox.searchHeadingTemplates"))
                 PaperCard {
                     result.templates.forEachIndexed { index, hit ->
                         Column(
@@ -3255,48 +3217,93 @@ private fun TaskRing(done: Boolean) {
 }
 
 @Composable
-private fun SearchContactRow(
+internal fun SearchConversationRow(hit: SearchConversationHit, blocked: Boolean) {
+    val name = hit.contact.name ?: formatPhone(hit.contact.phone_e164)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 15.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        SearchAvatar(name, size = 40.dp)
+        Spacer(Modifier.width(11.dp))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        name,
+                        style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.5.sp),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (blocked) BlockedBadge()
+                    if (hit.opted_out) OptedOutBadge()
+                }
+                Spacer(Modifier.width(8.dp))
+                Timestamp(
+                    hit.matched_at,
+                    textStyle = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 11.sp,
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                        .copy(alpha = 0.7f),
+                )
+            }
+            val snippet = highlightSnippet(hit.snippet)
+            val notePrefix = t("inbox.searchNotePrefix")
+            Text(
+                buildAnnotatedString {
+                    if (hit.direction == "note") append(notePrefix)
+                    append(snippet)
+                },
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
+    }
+}
+
+@Composable
+internal fun SearchContactRow(
     contact: SearchContactHit,
+    blocked: Boolean,
     onClick: () -> Unit,
-    onText: (() -> Unit)?,
 ) {
     val name = contact.name ?: formatPhone(contact.phone_e164)
     Row(
-        Modifier.fillMaxWidth(),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 15.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            Modifier.weight(1f).clickable(onClick = onClick).padding(horizontal = 15.dp, vertical = 11.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SearchAvatar(name, size = 38.dp)
-            Spacer(Modifier.width(11.dp))
-            Column {
+        SearchAvatar(name, size = 40.dp)
+        Spacer(Modifier.width(11.dp))
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     name,
                     style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.5.sp),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
                 )
-                Text(
-                    contact.matched_line ?: formatPhone(contact.phone_e164),
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 1.dp),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                if (blocked) BlockedBadge()
+                if (contact.opted_out) OptedOutBadge()
             }
-        }
-        if (onText != null) {
-            IconButton(onClick = onText) {
-                Icon(
-                    Icons.AutoMirrored.Outlined.Chat,
-                    contentDescription = t("inbox.contactTextAria", "name" to name),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(IconSize.Small),
-                )
-            }
+            Text(
+                contact.matched_line ?: formatPhone(contact.phone_e164),
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 1.dp),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
@@ -3340,7 +3347,7 @@ private fun BoxScope.BulkSelectionBar(
             RecordAction(ConversationActionId.MARK_READ, "inbox.bulkMarkRead", ActionGroup.STATE),
             RecordAction(
                 ConversationActionId.ASSIGN, "recordMenu.assign", ActionGroup.STATE,
-                allowed = viewer.canWrite && controller.members.isNotEmpty(),
+                allowed = viewer.canWrite,
                 submenu = controller.assignChoices(),
             ),
             tagsAction,

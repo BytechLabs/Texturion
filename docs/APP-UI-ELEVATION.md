@@ -227,7 +227,7 @@ else defers.
 - **Composer stays calm until engaged:** auto-grow 1→6 rows, toolbar icons in `stone-500`. **Send is
   the single petrol element in this region.** Cmd/Ctrl+Enter sends; Enter = newline (SMS is
   deliberate, not chat-instant). Segment meter appears at >120 chars, `12px stone-400`, amber only at
-  ≥4 segments, with a **plain tooltip** ("Longer texts are sent in parts — this one's 4 parts"),
+  ≥4 segments, with the sentence from the Usage page as its **plain tooltip**,
   never the word "segment" alarmingly and never "concatenation".
 - **Banner-replaces-composer states = the "absorb complexity in one sentence" pattern.** One tinted
   card, one plain sentence, at most one action:

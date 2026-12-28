@@ -13,7 +13,7 @@ export function parseCaller(value: string | null): GuardCaller | null {
 export const ROUTE_CALLERS: Readonly<Record<string, readonly GuardCaller[]>> = {
   // The edge only for GET /v2/balance and /v2/notification_events, checked in the route.
   [GUARD_ROUTES.telnyx]: ["rig-api", "robot", "admin", EDGE_CALLER],
-  [GUARD_ROUTES.resend]: ["rig-api"],
+  [GUARD_ROUTES.email]: ["rig-api"],
   [GUARD_ROUTES.fcm]: ["rig-api"],
   [GUARD_ROUTES.fcmToken]: ["rig-api"],
   [GUARD_ROUTES.ai]: ["rig-api"],

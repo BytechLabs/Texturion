@@ -31,7 +31,7 @@ import type { AuditAction } from '../audit/log';
 import { billingRecipients } from "../billing/recipients";
 import { getDb } from "../db";
 import { renderEmailHtml } from "../email/html";
-import { sendEmail } from "../email/resend";
+import { sendEmail } from "../email/send";
 import { pushNumberNotice } from "../notifications/number-notice";
 import { opsNotice } from '../observability/capture';
 import type { OpsNotice } from '../observability/capture';

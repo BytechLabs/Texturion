@@ -359,7 +359,6 @@ enum ContactsTasksStrings {
             // The filtered-empty list (#291). NOT `contactsEmpty`: under a
             // filter those customers are excluded, not missing.
             "contactsTasks.filterEmptyTitle": "Nobody matches that yet",
-            "contactsTasks.optedOut": "Opted out",
             "contactsTasks.contactGone": "This contact doesn't exist or was removed.",
 
             // Who put this record here, and who last touched it (#191)
@@ -381,7 +380,7 @@ enum ContactsTasksStrings {
             "contactsTasks.linkFromCall": "From a call with {name}",
             "contactsTasks.linkNote": "Mentioned in a note",
             "contactsTasks.openTheConversation": "Open the conversation",
-            "contactsTasks.messageAria": "Message",
+            "contactsTasks.messageAria": "Text",
             "contactsTasks.textAction": "Text",
             "contactsTasks.call": "Call",
             "contactsTasks.callWithPhone": "Call with your phone",
@@ -644,8 +643,6 @@ enum ContactsTasksStrings {
             "contactsTasks.timelineClosed": "Closed",
             "contactsTasks.timelineYesterday": "Yesterday",
             "contactsTasks.timelineSoon": "soon",
-            "contactsTasks.timelineDurationMinutes": "{minutes}m {seconds}s",
-            "contactsTasks.timelineDurationSeconds": "{seconds}s",
             "contactsTasks.showMore": "Show more",
             "contactsTasks.tabDetails": "Details",
             "contactsTasks.tabConversations": "Conversations",
@@ -683,8 +680,6 @@ enum ContactsTasksStrings {
             "contactsTasks.offlineRetry": "Offline. Tap to retry.",
             "contactsTasks.connecting": "Connecting…",
             "contactsTasks.ongoing": "Ongoing",
-            "contactsTasks.decline": "Decline",
-            "contactsTasks.answer": "Answer",
             "contactsTasks.hangUp": "Hang up",
             "contactsTasks.dismiss": "Dismiss",
             "contactsTasks.phaseIncoming": "Incoming call",
@@ -1133,7 +1128,7 @@ enum ContactsTasksStrings {
             "contactsTasks.addContact": "Ajouter le client",
             "contactsTasks.adding": "Ajout…",
             "contactsTasks.add": "Ajouter",
-            "contactsTasks.new": "Nouveau",
+            "contactsTasks.new": "Créer",
             "contactsTasks.working": "Traitement…",
             "contactsTasks.saveFailed":
                 "Enregistrement impossible. Vérifiez votre connexion.",
@@ -1164,7 +1159,6 @@ enum ContactsTasksStrings {
             "contactsTasks.sortBy": "Trier par",
             // La liste vidée par un filtre (#291)
             "contactsTasks.filterEmptyTitle": "Personne ne correspond pour l'instant",
-            "contactsTasks.optedOut": "Désabonné",
             "contactsTasks.contactGone": "Ce client n'existe pas ou a été supprimé.",
 
             // Qui a créé cette fiche, et qui l'a modifiée en dernier (#191)
@@ -1446,8 +1440,6 @@ enum ContactsTasksStrings {
             "contactsTasks.timelineClosed": "Fermée",
             "contactsTasks.timelineYesterday": "Hier",
             "contactsTasks.timelineSoon": "bientôt",
-            "contactsTasks.timelineDurationMinutes": "{minutes} min {seconds} s",
-            "contactsTasks.timelineDurationSeconds": "{seconds} s",
             "contactsTasks.showMore": "Voir plus",
             "contactsTasks.tabDetails": "Détails",
             "contactsTasks.tabConversations": "Conversations",
@@ -1476,7 +1468,7 @@ enum ContactsTasksStrings {
                 "Les appels sonnent ici quand l'application est ouverte.",
             "contactsTasks.filterAll": "Tous",
             "contactsTasks.filterMissed": "Manqués",
-            "contactsTasks.filterVoicemail": "Messages vocaux",
+            "contactsTasks.filterVoicemail": "Boîte vocale",
             "contactsTasks.noMissedCalls": "Aucun appel manqué.",
             "contactsTasks.noVoicemailsYet": "Aucun message vocal pour l'instant.",
             "contactsTasks.noCallsYetLog":
@@ -1487,8 +1479,6 @@ enum ContactsTasksStrings {
             "contactsTasks.offlineRetry": "Hors ligne. Touchez pour réessayer.",
             "contactsTasks.connecting": "Connexion…",
             "contactsTasks.ongoing": "En cours",
-            "contactsTasks.decline": "Refuser",
-            "contactsTasks.answer": "Répondre",
             "contactsTasks.hangUp": "Raccrocher",
             "contactsTasks.dismiss": "Ignorer",
             "contactsTasks.phaseIncoming": "Appel entrant",

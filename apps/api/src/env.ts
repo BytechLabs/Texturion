@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { deployPostureRefusals } from "./environments/policy";
 import { inUse } from "./moving";
+import type { RemovedFiles } from "./storage/removal";
 
 /**
  * The Workers rate-limiting binding surface (wrangler's "ratelimit" unsafe
@@ -63,6 +64,10 @@ const filesSchema = z.custom<R2Bucket>(
   (value) => typeof (value as R2Bucket | null | undefined)?.put === "function",
 );
 
+const removedFilesSchema = z.custom<Queue<RemovedFiles>>(
+  (value) => typeof (value as Queue | null | undefined)?.send === "function",
+);
+
 const workersAiSchema = z.custom<WorkersAi>(
   (value) => typeof (value as WorkersAi | null | undefined)?.run === "function",
 );
@@ -87,6 +92,19 @@ const envSchema = z.object({
   SUPABASE_SECRET_KEY: z.string().min(1),
   SUPABASE_JWKS_URL: z.url(),
   /**
+   * Lou's read-only way into the database (ai/lou-reader.ts). BOTH OPTIONAL,
+   * and that is the switch: with either unset Lou cannot read the database at
+   * all. There is no fallback to the server's own connection.
+   *
+   * LOU_DB is a Hyperdrive binding that signs in to Postgres as `lou_reader`,
+   * with query caching OFF: a cached answer would be handed to the next
+   * workspace that asked the same question. LOU_PASS_SIGNING_KEY signs the
+   * pass that names the one workspace, and the database holds the same key to
+   * check it (lou_private.pass_keys).
+   */
+  LOU_DB: hyperdriveSchema.optional(),
+  LOU_PASS_SIGNING_KEY: z.string().min(1).optional(),
+  /**
    * The server's own way into Postgres, as `api_server`, with query caching OFF:
    * a screen has to show what was saved a moment ago. Unset, database calls go
    * over HTTP to SUPABASE_URL instead (db.ts).
@@ -98,6 +116,11 @@ const envSchema = z.object({
    * files go over HTTP to SUPABASE_URL instead.
    */
   FILES: filesSchema.optional(),
+  /**
+   * With FILES: where files are handed in to be deleted. The keeper Worker reads it and
+   * keeps a locked copy for 90 days (src/keeper). Production deletes no file without it.
+   */
+  REMOVED_FILES: removedFilesSchema.optional(),
   /**
    * Sign-in's own way into Postgres, as `auth_server`, with query caching OFF. It can
    * run the functions in the `sign_in` schema and read no table. Unset, people sign in
@@ -148,7 +171,6 @@ const envSchema = z.object({
    * state where it would accept them unverified.
    */
   STRIPE_CONNECT_WEBHOOK_SECRET: z.string().min(1).optional(),
-  RESEND_API_KEY: z.string().min(1),
   /**
    * The git SHA this Worker was built from — stamped by the Deploy workflow
    * (`wrangler deploy --var GIT_SHA:<head_sha>`) and sent with every PostHog
@@ -211,21 +233,21 @@ const envSchema = z.object({
    * where marketing is same-origin with APP_ORIGIN) falls back to APP_ORIGIN.
    */
   SITE_ORIGIN: originUrl().optional(),
-  /** Resend sender, e.g. `Loonext <notifications@loonext.com>` (SPEC §3). */
-  RESEND_FROM: z.string().min(1),
+  /** The sender, e.g. `Loonext <noreply@loonext.com>`. Amazon's key may use no other. */
+  EMAIL_FROM: z.string().min(1),
   /**
    * #252: the separate sender for mail a customer cannot afford to miss.
-   * Optional — unset falls back to RESEND_FROM and nothing changes. Setting it
+   * Optional — unset falls back to EMAIL_FROM and nothing changes. Setting it
    * requires a second authenticated subdomain, which is a DNS action.
    */
-  RESEND_FROM_CRITICAL: z.string().min(1).optional(),
+  EMAIL_FROM_CRITICAL: z.string().min(1).optional(),
   /**
-   * Reply-To stamped on EVERY Resend send (email-hardening: alert copy says
+   * Reply-To stamped on EVERY send (email-hardening: alert copy says
    * "just reply to this email", so replies must land in a monitored inbox
    * rather than the unmonitored sender). Production sets it to
    * `support@loonext.com` (docs/deploy/10-email-inbox.md routes that address).
    *
-   * OPTIONAL, but unset no longer means NO Reply-To (#252): `resend.ts` falls
+   * OPTIONAL, but unset no longer means NO Reply-To (#252): `email/send.ts` falls
    * back to the shared SUPPORT_EMAIL. It used to send none, which quietly made
    * five customer-facing emails false — including the workspace-deletion pair,
    * whose only stated way to undo an irreversible close is to reply. Whether
@@ -236,21 +258,11 @@ const envSchema = z.object({
    * feature. Set it when support is routed somewhere other than support@.
    * Per-send `replyTo` (contact form → submitter) still overrides both.
    */
-  RESEND_REPLY_TO: z.string().min(1).optional(),
-  /**
-   * #386: the Svix signing secret for the Resend webhook. OPTIONAL, but the
-   * endpoint refuses every request without it rather than trusting an unsigned
-   * body — an unauthenticated bounce feed would let anybody suppress any
-   * address in the product.
-   */
-  RESEND_WEBHOOK_SECRET: z.string().min(1).optional(),
-  /**
-   * D266: Amazon SES, for email. All three or none; without them every
-   * email goes through Resend. The key may only send email.
-   */
-  SES_REGION: z.string().regex(/^[a-z]{2}(-[a-z]+)+-\d$/).optional(),
-  SES_ACCESS_KEY_ID: z.string().min(1).optional(),
-  SES_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+  EMAIL_REPLY_TO: z.string().min(1).optional(),
+  /** Amazon SES, which sends every email (D266). The key may only send email. */
+  SES_REGION: z.string().regex(/^[a-z]{2}(-[a-z]+)+-\d$/),
+  SES_ACCESS_KEY_ID: z.string().min(1),
+  SES_SECRET_ACCESS_KEY: z.string().min(1),
   /** The password Amazon sends with each bounce and complaint. Unset refuses them all. */
   SES_EVENTS_KEY: z.string().min(32).optional(),
   /**
@@ -304,6 +316,17 @@ const envSchema = z.object({
   MICROSOFT_CALENDAR_TENANT: z.string().min(1).optional(),
   CALENDAR_TOKEN_ENCRYPTION_KEYS: z.string().min(2).optional(),
   CALENDAR_TOKEN_ENCRYPTION_ACTIVE_KEY: z.string().min(1).optional(),
+  /**
+   * D275: the keys of the check every connected app's token carries
+   * (connected-apps/token.ts), so a token we never issued is refused before
+   * anything is looked up. KEYS is a JSON object of
+   * `{ "1": "base64url-32-byte-key" }`, numbered from 1, and ACTIVE names the
+   * number new tokens are made with. A number stays in the list for as long as
+   * tokens made with it should keep working. Unset means connected apps are
+   * switched off.
+   */
+  APP_TOKEN_CHECK_KEYS: z.string().min(2).optional(),
+  APP_TOKEN_CHECK_ACTIVE_KEY: z.string().min(1).optional(),
   // Stripe catalog ids printed by `pnpm stripe:setup` (SPEC §9: the catalog is
   // created by a checked-in setup script, ids stored as env config).
   STRIPE_STARTER_PRICE_ID: z.string().min(1),
@@ -441,6 +464,17 @@ const envSchema = z.object({
    */
   PUBLIC_API_RATE_LIMITER: rateLimiterSchema.optional(),
   /**
+   * D275: the counters for connected apps, one for each step a limit counted
+   * where the request arrives can take. Which limit uses which is worked out
+   * from packages/shared/data/app-limits.json in connected-apps/edge-count.ts.
+   * Optional like their neighbours; production does not answer a connected app
+   * without the one a limit needs.
+   */
+  APP_COUNT_10_PER_MINUTE: rateLimiterSchema.optional(),
+  APP_COUNT_60_PER_MINUTE: rateLimiterSchema.optional(),
+  APP_COUNT_300_PER_MINUTE: rateLimiterSchema.optional(),
+  APP_COUNT_600_PER_MINUTE: rateLimiterSchema.optional(),
+  /**
    * Per-number limiter for the keep-your-number ownership-verification
    * endpoints (SPEC §10 DoS posture), declared in wrangler.jsonc like
    * SEND_RATE_LIMITER. POST /v1/text-enablements/:id/verification-codes makes
@@ -498,7 +532,7 @@ const envSchema = z.object({
    * TELNYX_WEBHOOK_URL replaces `${API_ORIGIN}/webhooks/telnyx` wherever we
    * hand Telnyx a webhook URL. TELNYX_MEDIA_PUBLIC_BASE replaces the Supabase
    * storage prefix of a signed URL Telnyx must fetch (MMS media, greetings).
-   * RESEND_API_BASE replaces `https://api.resend.com`. The two FCM bases
+   * SES_API_BASE replaces Amazon's email address. The two FCM bases
    * replace Google's send host and OAuth token endpoint.
    */
   TELNYX_WEBHOOK_URL: z.url().optional(),
@@ -506,7 +540,7 @@ const envSchema = z.object({
     .url()
     .transform((value) => trimTrailingCharacters(value, "/"))
     .optional(),
-  RESEND_API_BASE: originUrl().optional(),
+  SES_API_BASE: originUrl().optional(),
   FCM_API_BASE: originUrl().optional(),
   FCM_OAUTH_TOKEN_URL: z.url().optional(),
   /**
@@ -517,7 +551,7 @@ const envSchema = z.object({
    */
   TELNYX_BILLING_GROUP_ID: z.string().min(1).optional(),
   /**
-   * D264: a Telnyx key for Lou's model and nothing else, so the key that buys
+   * D267: a Telnyx key for Lou's model and nothing else, so the key that buys
    * numbers and sends texts is never the one that goes out with a prompt. UNSET,
    * Lou's Telnyx model is not asked and the one at Cloudflare answers.
    */

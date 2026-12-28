@@ -41,6 +41,9 @@ export type Translate = ((
   vars?: Record<string, string | number>,
 ) => string) & { readonly locale: Locale };
 
+/** A French quote mark never stands alone at the end or the start of a line. */
+const keepQuotes = (text: string) => text.replaceAll("« ", "«\u00A0").replaceAll(" »", "\u00A0»");
+
 /**
  * Build the lookup for one locale.
  *
@@ -75,10 +78,11 @@ export function makeTranslate(locale: Locale): Translate {
      * has lost a translation, and a reader meeting `payments.askAction` has
      * lost the product.
      */
-    const raw =
+    const raw = keepQuotes(
       table?.[name] ??
       (fallback[section] as Record<string, string> | undefined)?.[name] ??
-      key;
+      key,
+    );
     if (!vars) return raw;
     return raw.replaceAll(/\{(\w+)\}/g, (match, token: string) =>
       token in vars ? String(vars[token]) : match,

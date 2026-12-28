@@ -52,7 +52,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { MAILING_ADDRESS } from "@loonext/shared";
 
-import { sendEmail } from "../email/resend";
+import { sendEmail } from "../email/send";
 import { escapeHtml } from "../email/html";
 import type { Env } from "../env";
 
@@ -89,7 +89,7 @@ export function marketingConsentText(locale: MarketingConsentLocale): string {
  * Global daily ceiling on requests.
  *
  * 50/day is far above the traffic a page like this produces and caps the
- * worst-case Resend spend of a distributed bot run — the same cost-protection
+ * worst-case email spend of a distributed bot run — the same cost-protection
  * reasoning as the contact form's cap of 20, with a higher number because this
  * one does not also page a human.
  */
