@@ -90,7 +90,7 @@ struct ThreadPaymentsHost: ViewModifier {
         return AskForPaymentSheet(
             canCharge: model.canCharge,
             businessName: businessName,
-            currency: account.connected ? account.payoutCurrency : (country?.uppercased() == "CA" ? .cad : .usd),
+            currency: moneyCurrency(account: account, country: country),
             messageLocale: messageLocale,
             prefill: money.prefill,
             onSend: send,

@@ -4,10 +4,10 @@ import { SUMMARY_TITLE, summaryLine } from "./notification-delivery";
 
 describe(summaryLine, () => {
   it("DS-1: leads with what is OWED, not with what happened", () => {
-    // "12 texts came in" is a statistic; "3 people are still waiting on you"
+    // "12 texts came in" is a statistic; "3 people are waiting for an answer"
     // is a to-do list, and only the second is worth opening the app for.
     expect(summaryLine({ waiting: 3, tasks: 2 }, "en")).toBe(
-      "3 people are waiting on you, 2 tasks are due.",
+      "3 people are waiting for an answer, 2 tasks are due.",
     );
   });
 
@@ -16,13 +16,13 @@ describe(summaryLine, () => {
     // waiting" in the one somebody reads every morning is the kind of thing
     // that makes the rest of it look careless.
     expect(summaryLine({ waiting: 1, tasks: 1 }, "en")).toBe(
-      "1 person is waiting on you, 1 task is due.",
+      "1 person is waiting for an answer, 1 task is due.",
     );
   });
 
   it("DS-3: drops a half that would say zero", () => {
     expect(summaryLine({ waiting: 2, tasks: 0 }, "en")).toBe(
-      "2 people are waiting on you.",
+      "2 people are waiting for an answer.",
     );
     expect(summaryLine({ waiting: 0, tasks: 4 }, "en")).toBe("4 tasks are due.");
   });
@@ -40,10 +40,10 @@ describe(summaryLine, () => {
     // table that has a French row nothing ever reads — and the daily summary
     // is the notification somebody is most likely to read and nothing else.
     expect(summaryLine({ waiting: 3, tasks: 2 }, "fr-CA")).toBe(
-      "3 personnes attendent après vous, 2 tâches arrivent à échéance.",
+      "3 personnes attendent une réponse, 2 tâches arrivent à échéance.",
     );
     expect(summaryLine({ waiting: 1, tasks: 1 }, "fr-CA")).toBe(
-      "1 personne attend après vous, 1 tâche arrive à échéance.",
+      "1 personne attend une réponse, 1 tâche arrive à échéance.",
     );
   });
 

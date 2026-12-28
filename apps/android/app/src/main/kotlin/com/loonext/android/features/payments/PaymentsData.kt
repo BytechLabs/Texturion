@@ -108,6 +108,10 @@ data class PayoutAccount(
         get() = billingCurrencyOrNull(currency) ?: currencyForCountry(country)
 }
 
+/** What a new quote or payment is written in: their Stripe account's currency, or their country's. */
+fun moneyCurrency(account: PayoutAccount?, country: String?): BillingCurrency =
+    if (account?.connected == true) account.billingCurrency else currencyForCountry(country)
+
 /**
  * One ask, as it stands right now.
  *

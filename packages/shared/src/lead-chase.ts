@@ -60,11 +60,14 @@ export type LeadChaseRung = (typeof LEAD_CHASE_RUNGS)[number];
  */
 interface LeadChaseCopy {
   title(minutes: number): string;
+  /** The chase waited for opening time, so the customer has waited far longer. */
+  lateTitle: string;
   body(contactName: string): string;
 }
 
 const EN: LeadChaseCopy = {
   title: (minutes) => `${minutes} min, still no reply`,
+  lateTitle: "Still no reply",
   body: (contactName) => `${contactName} hasn't heard back. Anyone can take this one.`,
 };
 
@@ -72,6 +75,7 @@ const FR_CA: LeadChaseCopy = {
   // "min" is the abbreviation in both languages, so the French title costs
   // nothing extra against the ~40-character title budget on a lock screen.
   title: (minutes) => `${minutes} min, toujours sans réponse`,
+  lateTitle: "Toujours sans réponse",
   // Plain working register for the instruction, not corporate French: the
   // thread has widened and any of them may pick it up.
   body: (contactName) =>
@@ -96,11 +100,14 @@ export function leadChaseNotification(
   rung: 2,
   contactName: string,
   locale: Locale,
+  waitedMinutes: number = LEAD_CHASE_WIDEN_MINUTES,
 ): { title: string; body: string } {
   void rung;
   const copy = LEAD_CHASE_COPY[locale];
   return {
-    title: copy.title(LEAD_CHASE_WIDEN_MINUTES),
+    title: waitedMinutes < 2 * LEAD_CHASE_WIDEN_MINUTES
+      ? copy.title(LEAD_CHASE_WIDEN_MINUTES)
+      : copy.lateTitle,
     body: copy.body(contactName),
   };
 }

@@ -777,6 +777,38 @@ describe("#224 the customer's page", () => {
     expect(body.error.message).toContain("may have expired");
   });
 
+  it.each([
+    [{ status: "paid" }, { state: "paid", refunded: null, refunded_in_full: false }],
+    [{ refunded_at: "2026-08-02T00:00:00Z", amount_refunded_cents: 10_000 }, { state: "refunded", refunded: "$100", refunded_in_full: false }],
+    [{ refunded_at: "2026-08-02T00:00:00Z", amount_refunded_cents: 25_000 }, { state: "refunded", refunded: "$250", refunded_in_full: true }],
+  ])("tells the customer what went back to them (%o)", async (fields, expected) => {
+    const harness = buildHarness({
+      requests: [{
+        id: "55555555-0000-4000-8000-000000000055",
+        company_id: COMPANY_ID,
+        conversation_id: CONVERSATION_ID,
+        contact_id: CONTACT_ID,
+        amount_cents: 25_000,
+        currency: "usd",
+        description: "Deposit",
+        stripe_account_id: ACCOUNT_ID,
+        stripe_payment_link_id: "plink_0001",
+        paid_at: "2026-08-01T00:00:00Z",
+        expires_at: "2026-09-01T00:00:00Z",
+        ...fields,
+      }],
+    });
+    harness.rest.rpc("api_resolve_public_link", () => ({
+      ok: true,
+      company_id: COMPANY_ID,
+      subject_id: "55555555-0000-4000-8000-000000000055",
+    }));
+
+    const response = await harness.request("/pay/".concat("a".repeat(43)));
+
+    await expect(response.json()).resolves.toMatchObject(expected);
+  });
+
   it("withholds the card form once the money is in", async () => {
     const harness = buildHarness({
       requests: [

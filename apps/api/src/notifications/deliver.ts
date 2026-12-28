@@ -583,6 +583,30 @@ async function sendPushTargets(
   }
 }
 
+/**
+ * "Never" means never: "Off on all your devices, emergencies too." It is asked
+ * here, once for every alert, because some of the places that send one forgot to.
+ * What concerns the account itself (`operational`) has rules of its own.
+ */
+async function withoutNever(db: SupabaseClient, delivery: PushDelivery): Promise<string[]> {
+  if (delivery.category === "operational" || delivery.userIds.length === 0) return delivery.userIds;
+  const { data, error } = await db
+    .from("notification_prefs")
+    .select("user_id,push_enabled")
+    .eq("company_id", delivery.companyId)
+    .in("user_id", delivery.userIds);
+  if (error) {
+    console.error(`push setting lookup failed, notifying anyway: ${error.message}`);
+    return delivery.userIds;
+  }
+  const never = new Set(
+    ((data ?? []) as { user_id: string; push_enabled: boolean | null }[])
+      .filter((row) => row.push_enabled === false)
+      .map((row) => row.user_id),
+  );
+  return delivery.userIds.filter((userId) => !never.has(userId));
+}
+
 export async function deliverPush(
   env: Env,
   db: SupabaseClient,
@@ -590,7 +614,8 @@ export async function deliverPush(
 ): Promise<void> {
   const attempts: PushAttempt[] = [];
   try {
-    await fanOutPush(env, db, delivery, attempts);
+    const userIds = await withoutNever(db, delivery);
+    await fanOutPush(env, db, { ...delivery, userIds }, attempts);
   } finally {
     recordPushAttempts(env, attempts);
   }

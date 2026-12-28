@@ -108,7 +108,7 @@ object AppStrings {
         key: String,
         vars: Map<String, String> = emptyMap(),
     ): String {
-        val raw = keepQuotes(table(locale)[key] ?: en[key] ?: key)
+        val raw = keepQuotesWhole(table(locale)[key] ?: en[key] ?: key)
         if (vars.isEmpty()) return raw
         return INTERPOLATION.replace(raw) { match ->
             vars[match.groupValues[1]] ?: match.value
@@ -117,6 +117,13 @@ object AppStrings {
 
     /** A French quote mark never stands alone at the end or the start of a line. */
     private fun keepQuotes(text: String): String = text.replace("« ", "«\u00A0").replace(" »", "\u00A0»")
+
+    /**
+     * French puts a space inside its quotation marks, and a line must not break
+     * there. Done on the table's sentence, before a customer's words go in.
+     */
+    private fun keepQuotesWhole(sentence: String): String =
+        sentence.replace("« ", "«\u00A0").replace(" »", "\u00A0»")
 
     /**
      * `{name}`.

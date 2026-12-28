@@ -873,7 +873,7 @@ struct ShellView: View {
             navSlot(
                 .conversations,
                 icon: "tray",
-                label: AppStrings.translate(appLocale, "shell.navInbox")
+                label: AppStrings.translate(appLocale, "shell.navInboxTab")
             )
             navSlot(
                 .tasks,

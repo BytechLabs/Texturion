@@ -71,9 +71,10 @@ import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.isCarrierEnforcedOptOut
 import com.loonext.android.core.model.BlockedSender
+import com.loonext.android.features.payments.PaymentsRepository
+import com.loonext.android.features.payments.moneyCurrency
 import com.loonext.android.features.quotes.QuoteCustomerSheet
 import com.loonext.android.features.settings.BillingCurrency
-import com.loonext.android.features.settings.billingCurrencyOrNull
 import com.loonext.android.features.tasks.TaskNotice
 import com.loonext.android.features.thread.AttachmentsGalleryScreen
 import com.loonext.android.features.thread.GalleryScope
@@ -180,7 +181,10 @@ internal fun ContactDetailScreen(
     LaunchedEffect(companyId) {
         runCatching { graph.meRepo.me(companyId) }.onSuccess { me ->
             me.company?.locale?.let { liveCompanyLocale = it }
-            billingCurrencyOrNull(me.company?.billing_currency)?.let { currency = it }
+            currency = moneyCurrency(null, me.company?.country)
+            // Without `conversations.send` this is refused, and so is quoting.
+            runCatching { PaymentsRepository(graph.api).account(companyId) }
+                .onSuccess { currency = moneyCurrency(it, me.company?.country) }
         }
     }
 

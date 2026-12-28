@@ -96,6 +96,12 @@ describe("conversationMatchesFilters + #293", () => {
   });
 });
 
+it("keeps a customer who just wrote among the open ones", () => {
+  expect(conversationMatchesFilters(item({ status: "new" }), { status: "open" })).toBe(true);
+  expect(conversationMatchesFilters(item({ status: "new" }), { status: "waiting" })).toBe(false);
+  expect(conversationMatchesFilters(item({ status: "open" }), { status: "new" })).toBe(false);
+});
+
 describe("conversationMatchesFilters + #508", () => {
   const waiting = item({ awaiting_reply_since: "2026-08-05T09:00:00.000Z" });
   const answered = item({ awaiting_reply_since: null });

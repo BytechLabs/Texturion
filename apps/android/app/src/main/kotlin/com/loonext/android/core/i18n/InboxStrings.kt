@@ -88,6 +88,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.rowPreviewYou" to "You: {body}",
         "inbox.rowScheduledFor" to "Scheduled: {when}",
         "inbox.rowNotDelivered" to "Not delivered",
+        "inbox.rowTextNotDelivered" to "A text wasn't delivered",
         // Not a sentence, but it is on screen and a language that counts
         // differently would want it: "+3" beside three visible tags.
         "inbox.tagOverflow" to "+{count}",
@@ -464,6 +465,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.rowPreviewYou" to "Vous : {body}",
         "inbox.rowScheduledFor" to "Programmé : {when}",
         "inbox.rowNotDelivered" to "Non livré",
+        "inbox.rowTextNotDelivered" to "Un texto n'a pas été livré",
         "inbox.tagOverflow" to "+{count}",
         "inbox.spamLabel" to "Pourriel",
 

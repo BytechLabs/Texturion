@@ -198,7 +198,11 @@ function ConversationRowView({
       : "";
 
   const tagNames = conversation.tags.map((tag) => tag.name).join(", ");
-  const notDelivered = conversation.last_outbound_failed_at ? t("inbox.rowNotDelivered") : null;
+  const hasFailedText = Boolean(conversation.last_outbound_failed_at);
+  // In front of the words only when they are the ones that failed. Beside the
+  // customer's own words it would read as theirs.
+  const notDelivered = hasFailedText && snippet?.direction === "outbound" ? t("inbox.rowNotDelivered") : null;
+  const earlierNotDelivered = hasFailedText && !notDelivered && unsent === null ? t("inbox.rowTextNotDelivered") : null;
   const isSending = sendingKeys.length > 0;
   const unsentState = unsentIsNote
     ? t(isSending ? "common.saving" : "thread.noteNotSaved")
@@ -218,7 +222,7 @@ function ConversationRowView({
     snoozedUntil
       ? `, ${deferralReturnLabel(snoozedUntil, "back", t)}${conversation.snooze_note ? `, ${conversation.snooze_note}` : ""}`
       : ""
-  }${tagNames ? t("inbox.rowAriaTags", { tags: tagNames }) : ""}${attachmentNote}${deliveryFailure ? `. ${deliveryFailure}` : ""}${previewText ? `. ${previewText}` : ""}`;
+  }${tagNames ? t("inbox.rowAriaTags", { tags: tagNames }) : ""}${attachmentNote}${deliveryFailure ? `. ${deliveryFailure}` : ""}${previewText ? `. ${previewText}` : ""}${earlierNotDelivered ? `. ${earlierNotDelivered}` : ""}`;
 
   return (
     // The link is the contact's name, stretched over the card by its ::after,
@@ -368,6 +372,12 @@ function ConversationRowView({
             {previewText}
           </span>
         </span>}
+        {earlierNotDelivered && (
+          <span aria-hidden className="mt-0.5 flex items-center gap-1 text-[13px] font-medium leading-snug text-app-clay">
+            <TriangleAlert className="size-3 shrink-0" />
+            {earlierNotDelivered}
+          </span>
+        )}
 
         {(blocked || conversation.opted_out || spamView || snoozedUntil || tags.length > 0 || visibleAssignee) && (
           <span aria-hidden className="mt-1.5 flex flex-wrap items-center gap-1">

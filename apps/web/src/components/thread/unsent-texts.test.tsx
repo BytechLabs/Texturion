@@ -197,7 +197,7 @@ it("brings a deleted one back with Undo", async () => {
   await failWhileTypingTheNext();
   await remove("On my way.");
   expect(undoable).toHaveBeenCalledOnce();
-  act(() => undoable.mock.lastCall?.[0].onUndo());
+  act(() => { undoable.mock.lastCall?.[0].onUndo(); });
   expect(conversation().getByText("On my way.")).toBeInstanceOf(Element);
 });
 
@@ -265,6 +265,35 @@ it("shows a text whose answer never came when the page opens on another draft", 
   openThread();
   expect(box().value).toBe("Do you have a dog?");
   expect(conversation().getByText("On my way.")).toBeInstanceOf(Element);
+  expect(conversation().queryByText("Not sent")).toBeNull();
+  await conversation().findByText("Not sent");
+});
+
+it("asks the server before it says that a text wasn't sent", async () => {
+  const arrived = new Set<string>();
+  const answerSends = apiFetch.getMockImplementation()!;
+  apiFetch.mockImplementation((path: string) => {
+    const [, asked] = path.split("/arrived?keys=");
+    if (asked === undefined) return answerSends(path);
+    return Promise.resolve({ data: decodeURIComponent(asked).split(",").filter((key) => arrived.has(key)) });
+  });
+  const first = openThread();
+  type("On my way.");
+  await pressSend(1);
+  type("Do you have a dog?");
+  arrived.add(sent()[0].key);
+  first.unmount();
+
+  openThread();
+  await waitFor(() => expect(conversation().queryByText("On my way.")).toBeNull());
+
+  await pressSend(2);
+  await fail(1, new Error("Network lost"));
+  expect(conversation().getByText("Not sent")).toBeInstanceOf(Element);
+  arrived.add(sent()[1].key);
+  act(() => { window.dispatchEvent(new Event("online")); });
+  await waitFor(() => expect(conversation().queryByText("Do you have a dog?")).toBeNull());
+  expect(sent()).toHaveLength(2);
 });
 
 it("can only be deleted while this customer can't be texted", async () => {
@@ -325,11 +354,11 @@ it("goes back into the box to be changed, unless something is written there", as
     fireEvent.click(await screen.findByRole("menuitem", { name: "Edit" }));
   };
   await edit();
-  expect(toast.info).toHaveBeenCalledOnce();
+  await waitFor(() => expect(toast.info).toHaveBeenCalledOnce());
   expect(box().value).toBe("Do you have a dog?");
   type("");
   await edit();
-  expect(box().value).toBe("On my way.");
+  await waitFor(() => expect(box().value).toBe("On my way."));
   expect(conversation().queryByText("On my way.")).toBeNull();
   await pressSend(2);
   expect(sent()[1].key).not.toBe(sent()[0].key);
@@ -355,7 +384,7 @@ it("sends a photo again as it was", async () => {
 
   openThread();
   expect(box().value).toBe("");
-  fireEvent.click(conversation().getByRole("button", { name: "Send again" }));
+  fireEvent.click(await conversation().findByRole("button", { name: "Send again" }));
   await waitFor(() => expect(sent()).toHaveLength(2));
   const requests = apiFetch.mock.calls.filter(([path]) => path === "/v1/messages/send").map(([, request]) => request);
   expect(requests[1].body).toEqual(requests[0].body);
@@ -437,7 +466,7 @@ describe("a note for the crew", () => {
     await waitFor(() => expect(saved()).toEqual([{ body: "Gate is open", key: "key-2" }]));
     fireEvent.click(conversation().getByRole("button", { name: "Edit" }));
     expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Internal note" }).value).toBe("Dog in the yard");
-    expect(screen.getByText("dog.jpg")).toBeInstanceOf(Element);
+    expect(screen.getByRole("button", { name: "Draw on dog.jpg" })).toBeInstanceOf(Element);
     expect(screen.getByRole("button", { name: "Before" })).toBeInstanceOf(Element);
     expect(toast.info).not.toHaveBeenCalled();
   });

@@ -94,6 +94,14 @@ enum AppStrings {
         locale == MessageLocale.frCA ? frCA : en
     }
 
+    /// French puts a space inside its quotation marks, and a line must not
+    /// break there. Done on the table's sentence, before a customer's words go in.
+    private static func keepQuotesWhole(_ sentence: String) -> String {
+        sentence
+            .replacingOccurrences(of: "« ", with: "«\u{00A0}")
+            .replacingOccurrences(of: " »", with: "\u{00A0}»")
+    }
+
     /// Look one up, and substitute `{name}`.
     ///
     /// A MISSING key falls back to English and then to the key itself. The key
@@ -105,7 +113,7 @@ enum AppStrings {
         _ key: String,
         _ vars: [String: String] = [:]
     ) -> String {
-        let raw = keepQuotes(table(locale)[key] ?? en[key] ?? key)
+        let raw = keepQuotesWhole(table(locale)[key] ?? en[key] ?? key)
         if vars.isEmpty { return raw }
         var out = ""
         var start = raw.startIndex

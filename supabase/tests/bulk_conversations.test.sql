@@ -369,6 +369,15 @@ begin
       res ->> 'matched', listed;
   end if;
 
+  -- Somebody who has just written for the first time is open work too.
+  update public.conversations set status = 'new'
+   where id = 'bc000000-0000-4000-8000-000000000030';
+  if (select count(*) from public.api_list_conversations(co, us, 1000, 'open')) is distinct from listed then
+    raise exception 'BC-6 FAILED: a new customer left the open list';
+  end if;
+  update public.conversations set status = 'open'
+   where id = 'bc000000-0000-4000-8000-000000000030';
+
   raise notice 'BC-6 PASSED: the bulk filter selects the same set the list shows (% rows)', listed;
 end $$;
 
