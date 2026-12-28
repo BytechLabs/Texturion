@@ -21,9 +21,10 @@ const repoFile = (file: string) => readFileSync(join(REPO, file), "utf8");
 const only = (file: string) => guard.WORKERS.filter((worker) => worker.file === file);
 
 describe("the Workers it checks", () => {
-  it("covers production's two Workers and the rig's edge and guard", () => {
+  it("covers production's three Workers and the rig's edge and guard", () => {
     expect(guard.WORKERS.map((worker) => worker.file)).toEqual([
       "apps/api/wrangler.jsonc",
+      "apps/api/wrangler.keeper.jsonc",
       "apps/web/wrangler.jsonc",
       "tools/edge/wrangler.jsonc",
       "tools/guard/wrangler.jsonc",

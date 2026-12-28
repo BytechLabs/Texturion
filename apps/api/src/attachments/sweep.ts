@@ -52,7 +52,7 @@ import type { Env } from "../env";
 import { MMS_BUCKET } from "../messaging/media";
 import { VOICEMAILS_BUCKET } from "../messaging/inbound-ring";
 import { ATTACHMENTS_BUCKET } from "../routes/core/attachments";
-import { EXPORTS_BUCKET } from "../workspace/export";
+import { EXPORTS_BUCKET } from "../storage/buckets";
 import { captureException, workerEnv } from "../observability/capture";
 
 /**

@@ -12017,3 +12017,11 @@ The website's settings offered a passkey as the second step, and the sign-in pag
 - **The iPhone app goes to Apple only after its own tests passed on that very commit**, on the newest iOS and on iOS 17. When there was no Mac, starting those jobs again is enough, and the app goes out then.
 - **Started again, they ask for GitHub's Intel Macs**, which are free here, have the same Xcode and a line of their own. The build that goes to Apple asks for one at once.
 - **Nothing on main waits for a release.** A commit on top of one that isn't live yet is checked in full, and may be the one that ships it.
+
+## D312 - a deleted file is kept for 90 days, locked (amends D305)
+
+- **Every deleted photo, voicemail and file is copied first**, into a second R2 bucket. Cloudflare's own rules on it refuse to change or delete a copy for 90 days, and then delete it.
+- **Only `loonext-keeper` can reach the copies.** The API hands it the files to delete through a queue. It has no address, and the API has no binding to the bucket. So nobody can delete a copy from an account.
+- **A file isn't deleted before its copy is checked**, and before Cloudflare has refused to delete that copy. If either fails, the file stays and is tried again.
+- **Erasing for good ends there too**: after 90 days, like the backups. The legal pages say so.
+- **Data exports get no copy.** They are copies themselves.
