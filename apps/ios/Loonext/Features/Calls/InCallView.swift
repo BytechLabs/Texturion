@@ -18,6 +18,9 @@ struct InCallView: View {
     let companyId: String
     let openConversation: (String) -> Void
     let onClose: @MainActor () -> Void
+    /// A call to draw without one going on, for pictures and the accessibility
+    /// audit.
+    var pictured: SoftphoneSnapshot?
 
     @State private var dtmfOpen = false
     @State private var transferOpen = false
@@ -26,6 +29,8 @@ struct InCallView: View {
     /// same bar, a headset being plugged in, or CarPlay can all change it — so
     /// the old standalone bool went stale and lit the wrong button.
     @State private var routeIsSpeaker = false
+    /// Whether there is more to choose from than the earpiece and the speaker.
+    @State private var hasOtherRoute = false
     /// A tap holds an OPTIMISTIC choice only until the OS confirms or reverts,
     /// the same shape as Android's pendingRoute.
     @State private var speakerPending: Bool?
@@ -54,7 +59,7 @@ struct InCallView: View {
     private var avatarRingOuter: CGFloat { compactHeight ? 110 : 150 }
     private var avatarBlockHeight: CGFloat { compactHeight ? 112 : 152 }
 
-    private var snapshot: SoftphoneSnapshot { manager.state }
+    private var snapshot: SoftphoneSnapshot { pictured ?? manager.state }
 
     private var featured: CallSnapshot? {
         snapshot.activeCall
@@ -79,7 +84,10 @@ struct InCallView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(BrandColor.insetDeep.ignoresSafeArea())
-        .onAppear { routeIsSpeaker = currentRouteIsSpeaker() }
+        .onAppear {
+            routeIsSpeaker = currentRouteIsSpeaker()
+            hasOtherRoute = otherRouteIsConnected()
+        }
         // The OS spoke: confirm, or revert a request it never honoured. This
         // also catches route changes nobody asked for here, such as plugging in
         // a headset or the picker in this same bar.
@@ -89,6 +97,7 @@ struct InCallView: View {
             )
         ) { _ in
             routeIsSpeaker = currentRouteIsSpeaker()
+            hasOtherRoute = otherRouteIsConnected()
             speakerPending = nil
         }
         // A request the OS never answered: drop the optimism rather than keep a
@@ -230,11 +239,13 @@ struct InCallView: View {
                     .buttonStyle(.secondary)
                     .controlSize(.small)
                     .accessibilityLabel(t("contactsTasks.hideCallScreen"))
-                Spacer()
-                // Bluetooth/AirPods routing is system-owned on iOS.
-                AudioRoutePicker()
-                    .frame(width: 44, height: 44)
-                    .background(BrandColor.paper, in: Circle())
+                if hasOtherRoute {
+                    Spacer()
+                    // The iPhone's own list of what sound can go to.
+                    AudioRoutePicker()
+                        .frame(width: 44, height: 44)
+                        .background(BrandColor.paper, in: Circle())
+                }
             }
             .padding(.horizontal, 22)
             Spacer().frame(height: 16)
@@ -332,8 +343,8 @@ struct InCallView: View {
                 ControlToggle(
                     on: speakerPending ?? routeIsSpeaker,
                     systemImage: "speaker.wave.2",
-                    label: "Speaker",
-                    title: "Speaker"
+                    label: t("contactsTasks.speaker"),
+                    title: t("contactsTasks.speaker")
                 ) {
                     let next = !(speakerPending ?? routeIsSpeaker)
                     speakerPending = next
@@ -462,6 +473,7 @@ private struct OtherCallRow: View {
 private struct DtmfSheet: View {
     let onDigit: (String) -> Void
 
+    @Environment(\.appLocale) private var appLocale
     @State private var sent = ""
 
     private let rows: [[String]] = [
@@ -473,7 +485,7 @@ private struct DtmfSheet: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            Text(sent.isEmpty ? "Keypad" : sent)
+            Text(sent.isEmpty ? AppStrings.translate(appLocale, "contactsTasks.keypad") : sent)
                 .font(.golos(22, weight: .semibold))
                 .foregroundStyle(sent.isEmpty ? BrandColor.muted400 : BrandColor.ink)
                 .padding(.vertical, 12)
@@ -743,6 +755,16 @@ private func currentRouteIsSpeaker() -> Bool {
         .contains { $0.portType == .builtInSpeaker }
 }
 
+/// Whether a headset or a car is connected. With only the phone itself, the
+/// Speaker button already says all there is to choose.
+@MainActor
+private func otherRouteIsConnected() -> Bool {
+    let others: Set<AVAudioSession.Port> = [.bluetoothHFP, .bluetoothLE, .bluetoothA2DP, .carAudio]
+    let session = AVAudioSession.sharedInstance()
+    return session.currentRoute.outputs.contains { others.contains($0.portType) }
+        || (session.availableInputs ?? []).contains { others.contains($0.portType) }
+}
+
 /// System audio-route picker (AirPods / Bluetooth / CarPlay) — routing is
 /// OS-owned on iOS; this is the honest native control for it.
 private struct AudioRoutePicker: UIViewRepresentable {
@@ -755,110 +777,44 @@ private struct AudioRoutePicker: UIViewRepresentable {
     func updateUIView(_ uiView: AVRoutePickerView, context: Context) {}
 }
 
-// MARK: - Previews (inline mock CallSnapshots — the live surface renders from
-// CallsManager state, which has no injection seam by design, so the previews
-// exercise the visual components with mock data)
+#if DEBUG
+// MARK: - Fixtures
 
-private func previewSnapshot(
-    id: String,
-    name: String,
-    number: String,
-    phase: CallPhase,
-    direction: CallDirection = .inbound,
-    muted: Bool = false,
-    activeSince: Date? = nil
-) -> CallSnapshot {
-    CallSnapshot(
-        id: id,
-        direction: direction,
-        peerName: name,
-        peerNumber: number,
-        phase: phase,
-        muted: muted,
-        sessionId: nil,
-        activeSince: activeSince
-    )
-}
-
-#Preview("In-call states") {
-    inCallControlsFixture()
-}
-
-/// The live-call pieces on one screen: phase lines, the held row and the
-/// control toggles. Shared by the preview and the #238 accessibility
-/// audit.
-@MainActor
-@ViewBuilder
-func inCallControlsFixture() -> some View {
-    let manager = CallsManager.get(graph: AppGraph())
-    let caller = "Dana Whitcomb"
-    VStack(spacing: 24) {
-        VStack(spacing: 8) {
-            InitialsAvatar(name: caller, size: 112)
-            Text(caller)
-                .font(.display(26))
-                .foregroundStyle(BrandColor.ink)
-            Text("(415) 555-0134")
-                .font(.golos(12.5))
-                .foregroundStyle(BrandColor.muted600)
-            CallPhaseLine(call: previewSnapshot(
-                id: "a",
-                name: caller,
-                number: "+14155550134",
-                phase: .active,
-                activeSince: Date().addingTimeInterval(-272)
-            ))
-        }
-        CallPhaseLine(call: previewSnapshot(
-            id: "c", name: "Ari", number: "+15559998888", phase: .held
-        ))
-        OtherCallRow(
-            call: previewSnapshot(
-                id: "e", name: "Marta Reyes", number: "+15551230000", phase: .held
-            ),
-            manager: manager
+/// A call that has been going on for a while, and a second one on hold.
+func callsFixture(onHold: Bool) -> SoftphoneSnapshot {
+    func call(_ id: String, _ name: String, _ number: String, _ phase: CallPhase) -> CallSnapshot {
+        CallSnapshot(
+            id: id,
+            direction: .inbound,
+            peerName: name,
+            peerNumber: number,
+            phase: phase,
+            activeSince: phase == .active ? Date().addingTimeInterval(-272) : nil
         )
-        HStack(alignment: .top, spacing: 12) {
-            ControlToggle(on: true, systemImage: "mic.slash", label: "Unmute", title: "Unmute") {}
-            ControlToggle(on: false, systemImage: "circle.grid.3x3", label: "Keypad", title: "Keypad") {}
-            ControlToggle(on: false, systemImage: "pause", label: "Hold", title: "Hold") {}
-            ControlToggle(
-                on: false,
-                systemImage: "arrow.left.arrow.right",
-                label: "Transfer",
-                title: "Transfer",
-                enabled: false
-            ) {}
-        }
     }
-    .padding()
-    .background(BrandColor.insetDeep)
+    var calls = [call("a", "Dana Whitcomb", "+14155550134", .active)]
+    if onHold { calls.append(call("b", "Marta Reyes", "+14155550187", .held)) }
+    return SoftphoneSnapshot(status: .ready, calls: calls, activeId: "a")
 }
 
-// #180 responsive matrix — the live surface renders from CallsManager state
-// (no injection seam by design), so these prove the callColumn + scroll
-// backstop compile and lay out at a landscape and a square ratio.
-
-#Preview("In-call · landscape frame") {
+/// The screen people see during a call, for the preview, the pictures and the
+/// #238 accessibility audit.
+@MainActor
+func inCallFixture(onHold: Bool) -> some View {
     let graph = AppGraph()
-    InCallView(
+    return InCallView(
         manager: CallsManager.get(graph: graph),
         service: CallsService(api: graph.api),
         companyId: "co-preview",
         openConversation: { _ in },
-        onClose: {}
+        onClose: {},
+        pictured: callsFixture(onHold: onHold)
     )
-    .frame(width: 740, height: 360)
 }
 
-#Preview("In-call · 1:1 square frame") {
-    let graph = AppGraph()
-    InCallView(
-        manager: CallsManager.get(graph: graph),
-        service: CallsService(api: graph.api),
-        companyId: "co-preview",
-        openConversation: { _ in },
-        onClose: {}
-    )
-    .frame(width: 400, height: 400)
-}
+#Preview("In a call") { inCallFixture(onHold: true) }
+
+#Preview("In a call, on its side") { inCallFixture(onHold: true).frame(width: 740, height: 360) }
+
+#Preview("In a call, square") { inCallFixture(onHold: true).frame(width: 400, height: 400) }
+#endif

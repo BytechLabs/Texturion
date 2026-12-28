@@ -119,12 +119,14 @@ private struct SoftphoneNotice: View {
 @MainActor
 struct CallChip: View {
     let manager: CallsManager
+    /// A call to draw without one going on, for pictures.
+    var pictured: SoftphoneSnapshot?
     let onExpand: @MainActor () -> Void
 
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
-        let snapshot = manager.state
+        let snapshot = pictured ?? manager.state
         let ended = snapshot.calls.filter { $0.phase == .ended }
         let featured = snapshot.activeCall
             ?? snapshot.liveCalls.first { $0.phase != .ringing }
