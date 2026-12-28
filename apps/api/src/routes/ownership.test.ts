@@ -306,10 +306,11 @@ describe("POST /v1/company/ownership/offer", () => {
     // A handover nobody was told about is indistinguishable from a takeover,
     // and the people best placed to notice a wrong one are the colleagues.
     expect(mail.sent).toHaveLength(1);
-    expect(mail.sent[0].to).toEqual([
+    // Each gets their own email, in either order.
+    expect(mail.sent[0].to.toSorted()).toEqual([
       `${auth.subject}@crew.example`,
       `${PARTNER_USER_ID}@crew.example`,
-    ]);
+    ].toSorted());
     expect(sb.find("POST", "/rest/v1/audit_log")[0].body).toMatchObject({
       action: "ownership.offered",
     });

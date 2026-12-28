@@ -252,7 +252,8 @@ describe("an email that nobody else tries again", () => {
     refuseSam = false;
     await sendWaitingEmails(env);
     expect(w.waiting).toEqual([]);
-    expect(w.amazon().map(recipient)).toEqual(["dana@example.com", "sam@example.com", "sam@example.com", "sam@example.com"]);
+    // The first two leave together, in either order.
+    expect(w.amazon().map(recipient).toSorted()).toEqual(["dana@example.com", "sam@example.com", "sam@example.com", "sam@example.com"]);
     expect(w.amazon().at(-1)?.json()).toEqual(w.amazon().at(-2)?.json());
   });
 
