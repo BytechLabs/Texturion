@@ -11966,3 +11966,9 @@ The website's settings offered a passkey as the second step, and the sign-in pag
 - **No app offers one until the sign-in page, the confirmation before a risky action and our own sign-in all accept it**, on the website and both phones, in one release.
 - The phones already hide it, because the website doesn't name the apps yet. The website now does the same.
 - D125 stands: when passkeys come, they are a second step and never the password.
+
+## D309 - an iPhone build for testers can go out between releases (amends D50)
+
+- **When somebody waits to try a mend on their own iPhone**, `.github/workflows/testflight.yml` sends a branch to TestFlight. It is built from the last release plus the mend, so it asks nothing of the server that isn't live yet.
+- **It skips the checks a release runs**, and it is only for testers. Customers get what a person submits in App Store Connect, and that comes from a release.
+- **The mend goes to main as well**, or the next release would take it away.
