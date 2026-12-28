@@ -11958,3 +11958,11 @@ Claude and ChatGPT, Zapier, a company's own bot, today's API keys and webhooks a
 - **The legal pages say it**: deleted data can be in a backup copy for about three months, and the copies are only used to recover the database or a customer's account.
 - **The daily check notices a missing copy**, not only a missing setting.
 - Stored files have no older versions. A deleted file is gone.
+
+## D306 - a passkey is offered once sign-in can ask for it (amends D125)
+
+The website's settings offered a passkey as the second step, and the sign-in page only ever asks for a code from an authenticator app. Somebody with a passkey alone would have been left with their recovery codes.
+
+- **No app offers one until the sign-in page, the confirmation before a risky action and our own sign-in all accept it**, on the website and both phones, in one release.
+- The phones already hide it, because the website doesn't name the apps yet. The website now does the same.
+- D125 stands: when passkeys come, they are a second step and never the password.

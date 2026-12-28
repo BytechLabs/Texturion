@@ -174,7 +174,6 @@ data class ConversationActionsInput(
     /** Null where the surface does not know the contact's opt-out state. */
     val optOut: OptOutState?,
     val viewer: RecordViewer,
-    val hasMembers: Boolean,
     val surface: ConversationSurface,
     val assignChoices: List<RecordSubAction> = emptyList(),
     val laterChoices: List<RecordSubAction> = emptyList(),
@@ -225,7 +224,7 @@ fun conversationActions(input: ConversationActionsInput): List<RecordAction> {
         ),
         RecordAction(
             ConversationActionId.ASSIGN, "recordMenu.assign", ActionGroup.STATE,
-            allowed = viewer.canWrite && input.hasMembers,
+            allowed = viewer.canWrite,
             submenu = input.assignChoices,
         ),
         if (input.closed) {

@@ -137,6 +137,7 @@ class ConversationScreenTest {
         val blocked: Boolean = false,
         val status: String = "open",
         val photos: Int = 0,
+        val crew: List<Pair<String, String>> = listOf(ME to "Jordan Lee", SAM to "Sam Rivera"),
     )
 
     private fun full(detail: String = "", texts: List<String> = firstTexts) = Given(
@@ -178,7 +179,7 @@ class ConversationScreenTest {
         server.answer(
             "GET /v1/members",
             page(
-                listOf(ME to "Jordan Lee", SAM to "Sam Rivera").map { (id, name) ->
+                given.crew.map { (id, name) ->
                     """{"id":"mem_$id","user_id":"$id","role":"member","display_name":"$name","created_at":"${at(9, "09:00")}"}"""
                 },
             ),
@@ -688,6 +689,14 @@ class ConversationScreenTest {
         assertFalse(shows("This evening"))
         press("When they write back")
         waitUntil { server.sent.any { it.startsWith("PATCH /v1/conversations/c1") && "waiting" in it } }
+    }
+
+    /** A row that comes later moves the ones under it, and a press lands on another. */
+    @Test fun `the menu can assign before the crew has loaded`() {
+        show(Given(firstTexts, crew = emptyList()))
+        press("More")
+        waitFor("Remind me later")
+        assertTrue(shows("Assign to"))
     }
 
     @Test fun `later brings theirs back within days`() {

@@ -45,7 +45,7 @@ class RecordActionsTest {
             unread = unread, closed = closed, waiting = waiting, urgent = urgent, pinned = false,
             hasReminder = hasReminder,
             muted = muted, followed = followed, hears = hears, spam = spam, blocked = blocked, optOut = optOut,
-            viewer = viewer(role), hasMembers = true, surface = surface,
+            viewer = viewer(role), surface = surface,
         ),
     )
 

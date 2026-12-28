@@ -109,7 +109,7 @@ class PinsAndCatchUpTest {
             ConversationActionsInput(
                 unread = false, closed = false, waiting = false, urgent = false, pinned = false, hasReminder = false, muted = false,
                 followed = false, hears = true, spam = false, blocked = false, optOut = null,
-                viewer = RecordViewer(canWrite = true, canDelete = true), hasMembers = true,
+                viewer = RecordViewer(canWrite = true, canDelete = true),
                 surface = ConversationSurface(canOpen = false, hasCatchUp = catchUp),
             ),
         ).visibleIds()

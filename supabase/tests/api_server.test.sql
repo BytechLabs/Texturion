@@ -46,4 +46,21 @@ begin
   raise notice 'AS-3 PASSED: api_server signs in as service_role with its own settings';
 end $$;
 
+-- AS-4. Neither of the server's sign-ins can hold a transaction open.
+do $$
+declare
+  v_role text;
+begin
+  foreach v_role in array array['api_server', 'auth_server'] loop
+    if not exists (
+      select 1 from pg_db_role_setting s
+       where s.setrole = v_role::regrole and s.setdatabase = 0
+         and s.setconfig @> array['idle_in_transaction_session_timeout=10s', 'transaction_timeout=15s']
+    ) then
+      raise exception 'AS-4 FAILED: % can hold a transaction open', v_role;
+    end if;
+  end loop;
+  raise notice 'AS-4 PASSED: a forgotten transaction ends by itself';
+end $$;
+
 rollback;
