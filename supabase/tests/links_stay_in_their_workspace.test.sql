@@ -1,4 +1,4 @@
--- A record points only at records of its own workspace (D320).
+-- A record stays in its workspace, and points only at records there (D320).
 --
 -- psql-runnable: every test is a DO block that raises on failure, and the whole
 -- suite rolls back.
@@ -14,7 +14,8 @@ begin;
 --       that only joins two others has a rule of its own.
 --
 --       The one that fails here is a new table or column. Its migration needs
---       one more line:  select public.keep_links_in_company('public.<table>');
+--       one more line:  select public.keep_in_company('public.<table>');
+--       The same goes for LW-2 and a new table with a company_id.
 -- ===========================================================================
 do $$
 declare
@@ -59,7 +60,7 @@ begin
    where not ('company_id' = any (links.cols));
   if v_bare is not null then
     raise exception 'LW-1 FAILED: nothing keeps these links in their workspace: %. '
-      'Call public.keep_links_in_company for the table, in the migration that adds the link.', v_bare;
+      'Call public.keep_in_company for the table, in the migration that adds the link.', v_bare;
   end if;
   if v_links < 85 then
     raise exception 'LW-1 FAILED: only % links found, so this looked at too little', v_links;
@@ -83,28 +84,34 @@ begin
 end $$;
 
 -- ===========================================================================
--- LW-2. Whatever a rule compares with never moves to another workspace, and the
---       rule can see it whoever writes.
+-- LW-2. No row of any table with a company_id moves to another workspace, and
+--       the rule can see what it compares with, whoever writes.
 -- ===========================================================================
 do $$
 declare
   v_loose text;
 begin
-  with targets as (
-    select distinct format('public.%I', (string_to_array(encode(t.tgargs, 'escape'), '\000'))[2])::regclass as rel
-      from pg_trigger t
-     where t.tgfoid = 'public.same_company()'::regprocedure
-    union select 'public.conversations'::regclass
-    union select 'public.tags'::regclass
-  )
-  select string_agg(rel::text, ', ') into v_loose
-    from targets
-   where not exists (select 1 from pg_trigger t
-                      where t.tgrelid = targets.rel and t.tgenabled = 'O'
-                        and t.tgfoid = 'public.company_never_changes()'::regprocedure)
-      or (select c.relforcerowsecurity from pg_class c where c.oid = targets.rel);
+  select string_agg(c.relname, ', ' order by c.relname) into v_loose
+    from pg_class c
+   where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p')
+     and c.relname <> 'provider_costs' -- A second notice about a call may correct whose it was.
+     and exists (select 1 from pg_attribute a
+                  where a.attrelid = c.oid and a.attname = 'company_id' and not a.attisdropped)
+     and not exists (select 1 from pg_trigger t
+                      where t.tgrelid = c.oid and t.tgenabled = 'O'
+                        and pg_get_triggerdef(t.oid) like 'CREATE TRIGGER company_never_changes BEFORE UPDATE ON % '
+                          'FOR EACH ROW WHEN ((new.company_id <> old.company_id)) EXECUTE FUNCTION company_never_changes()');
   if v_loose is not null then
-    raise exception 'LW-2 FAILED: these can move to another workspace, or hide from the rule: %', v_loose;
+    raise exception 'LW-2 FAILED: rows of these can move to another workspace: %. '
+      'Call public.keep_in_company for the table, in the migration that makes it.', v_loose;
+  end if;
+  select string_agg(distinct p.relname, ', ') into v_loose
+    from pg_trigger t
+    join pg_class p on p.oid = format('public.%I', (string_to_array(encode(t.tgargs, 'escape'), '\000'))[2])::regclass
+    join pg_attribute a on a.attrelid = p.oid and a.attname = 'company_id'
+   where t.tgfoid = 'public.same_company()'::regprocedure and (p.relforcerowsecurity or not a.attnotnull);
+  if v_loose is not null then
+    raise exception 'LW-2 FAILED: the rule can''t see whose these are: %', v_loose;
   end if;
   if exists (select 1 from pg_proc p
               where p.proname in ('same_company', 'conversation_tag_same_company')
@@ -114,11 +121,11 @@ begin
   if exists (select 1 from pg_proc p, unnest(array['anon', 'authenticated', 'service_role']) who
               where p.pronamespace = 'public'::regnamespace
                 and p.proname in ('same_company', 'company_never_changes', 'conversation_tag_same_company',
-                                  'keep_link_in_company', 'keep_links_in_company')
+                                  'keep_link_in_company', 'keep_in_company')
                 and has_function_privilege(who, p.oid, 'execute')) then
     raise exception 'LW-2 FAILED: nobody but the owner runs these';
   end if;
-  raise notice 'LW-2 PASSED: what the rule compares with stays where it is';
+  raise notice 'LW-2 PASSED: a row stays in its workspace, in every table';
 end $$;
 
 -- ===========================================================================
@@ -249,6 +256,14 @@ begin
   -- A label points at nothing itself, so only the rule for what is pointed at can refuse this.
   perform pg_temp.refused('a label that changes workspace', format(
     'update public.tags set company_id = %L, name = ''Moved'' where id = %L', pg_temp.id('b', 'company'), pg_temp.id('a', 'tag')));
+  perform pg_temp.refused('a row nothing points at that changes workspace', format(
+    'update public.task_counters set company_id = %L where company_id = %L', pg_temp.id('b', 'company'), pg_temp.id('a', 'company')));
+  -- Where it may be empty it can be filled in, and emptied with the workspace.
+  insert into public.number_port_outs (portout_id, status, phone_e164) values ('links-port-out', 'pending', '+14165550188');
+  update public.number_port_outs set company_id = pg_temp.id('a', 'company') where portout_id = 'links-port-out';
+  perform pg_temp.refused('a number leaving that changes workspace', format(
+    'update public.number_port_outs set company_id = %L where portout_id = ''links-port-out''', pg_temp.id('b', 'company')));
+  update public.number_port_outs set company_id = null where portout_id = 'links-port-out';
   perform pg_temp.refused('a comment that changes workspace', format(
     'update public.task_comments set company_id = %L where id = %L', pg_temp.id('b', 'company'), pg_temp.id('a', 'comment')));
   perform pg_temp.refused('a label on a customer that changes workspace', format(
@@ -318,6 +333,8 @@ end $$;
 --       rule on a table stops at such a row, and only the detail says where.
 -- ===========================================================================
 set constraints all immediate;
+insert into public.tasks (company_id, title, created_by_user_id, contact_id)
+select pg_temp.id('a', 'company'), 'One that passes', pg_temp.id('a', 'person'), pg_temp.id('a', 'contact') from generate_series(1, 2);
 alter table public.tasks disable trigger same_company_changed_contact_id;
 update public.tasks set contact_id = pg_temp.id('b', 'contact') where id = pg_temp.id('a', 'task');
 alter table public.tasks enable trigger same_company_changed_contact_id;
@@ -328,8 +345,8 @@ declare
   v_detail text;
 begin
   begin
-    perform public.keep_links_in_company('public.tasks');
-  exception when raise_exception then
+    perform public.keep_in_company('public.tasks');
+  exception when check_violation then
     get stacked diagnostics v_said = message_text, v_detail = pg_exception_detail;
   end;
   if v_said is distinct from 'What is there already does not pass (D320)' or v_detail is distinct from 'public.tasks.contact_id (1)' then
