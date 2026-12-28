@@ -861,7 +861,7 @@ describe("facts come from the lookups, not from the model", () => {
       turn("[[L1.1.title]], pour [[L1.1.due_at]]. [[none L2]]"),
     );
     const answer = await run(script, { ...WHO, locale: "fr" }, transaction, [{ role: "user", content: "Quoi de neuf ?" }]);
-    expect(answer.answer).toBe("« Réparer le robinet », pour lundi 28 décembre 2026 à 14 h 30 (due at). Rien trouvé pour : devis où status est « sent ».");
+    expect(answer.answer).toBe("« Réparer le robinet », pour lundi 28 décembre 2026 à 14 h 30 (échéance). Rien trouvé pour : devis où statut est « sent ».");
   });
 
   it("lets the model say back what the person wrote, and the names the server gave", async () => {
