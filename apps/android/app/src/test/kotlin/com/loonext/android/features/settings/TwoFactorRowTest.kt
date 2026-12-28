@@ -11,6 +11,7 @@ import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.features.tasks.TaskTestServer
 import com.loonext.android.ui.common.previewMe
 import com.loonext.android.ui.theme.LoonextTheme
+import mockwebserver3.MockResponse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -118,5 +119,39 @@ class TwoFactorRowTest {
             state = "On",
         )
         compose.onNodeWithText("No recovery codes left").assertExists()
+    }
+
+    @Test
+    fun `turning it off is one request, and a refusal stays on the question`() {
+        server.answers[TURN_OFF] = MockResponse(403, body = """{"error":{"code":"forbidden","message":"Not yet."}}""")
+        open(
+            """{"enrolled":true,"recovery_codes_remaining":4,"factors":[{"id":"f1","type":"totp"},{"id":"f2","type":"totp"}]}""",
+            state = "On",
+        )
+        compose.onNodeWithText("Turn off").performClick()
+        compose.onNodeWithText("Turn it off").performClick()
+        waitForText("Not yet.")
+
+        server.answers[TURN_OFF] = MockResponse(204)
+        compose.onNodeWithText("Turn it off").performClick()
+        compose.waitUntil(20_000) { compose.waitForIdle(); count("Turn it off") == 0 }
+        assertEquals(listOf(TURN_OFF, TURN_OFF), server.sent.map { it.trim() })
+    }
+
+    @Test
+    fun `setting one up takes proof first`() {
+        server.answers[PROOF] = MockResponse(403, body = """{"error":{"code":"forbidden","message":"Not yet."}}""")
+        open("""{"enrolled":false,"factors":[]}""", state = "Off")
+        compose.onNodeWithText("Use an authenticator app").performClick()
+        waitForText("Not yet.")
+        assertEquals(listOf("$PROOF {}"), server.sent.toList())
+    }
+
+    private fun waitForText(text: String) =
+        compose.waitUntil(20_000) { compose.waitForIdle(); count(text) == 1 }
+
+    private companion object {
+        const val PROOF = "POST /v1/mfa/proof"
+        const val TURN_OFF = "DELETE /v1/mfa"
     }
 }

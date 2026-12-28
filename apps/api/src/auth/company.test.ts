@@ -44,6 +44,7 @@ app.get("/v1/probe", (c) =>
   }),
 );
 app.get("/v1/me", (c) => c.json({ companyId: c.get("companyId") ?? null }));
+app.post("/v1/company/ownership/:step", (c) => c.json({ step: c.req.param("step") }));
 
 /** The same probe, but presenting a token that carries a verified factor. */
 const aal2App = new Hono<AppEnv>();
@@ -184,6 +185,19 @@ describe("companyContext (SPEC §10: X-Company-Id validated against company_memb
     await expect(res.json()).resolves.toEqual({
       error: { code: "mfa_required", message: expect.any(String) },
     });
+  });
+
+  it("lets somebody who has to set up a second step ask for the code it takes, and nothing more", async () => {
+    const post = async (step: string) =>
+      app.request(`/v1/company/ownership/${step}`, { method: "POST", headers: { "X-Company-Id": COMPANY_ID } }, env);
+    const waiting = { required: true, grace_until: "2020-01-01T00:00:00Z", enforcing: true };
+    stubFetch(authorizeRoute(env, { id: MEMBER_ID, role: "member" }, { mfa: waiting }));
+    for (const step of ["confirm-code", "confirm"]) expect((await post(step)).status).toBe(200);
+    for (const step of ["offer", "claim", "accept"]) expect((await post(step)).status).toBe(403);
+
+    // Whoever has one already gives its code, and gets none by email.
+    stubFetch(authorizeRoute(env, { id: MEMBER_ID, role: "member" }, { mfa: { ...waiting, enrolled: true } }));
+    for (const step of ["confirm-code", "confirm"]) expect((await post(step)).status).toBe(403);
   });
 
   it("lets a token that HAS a second factor straight through", async () => {
@@ -616,6 +630,8 @@ describe("#347 — nothing bypasses the company context", () => {
         // told "enrol in MFA" has to be able to reach, so exempting them is
         // what makes the enforcement gate safe rather than an outage.
         "GET /v1/mfa",
+        "POST /v1/mfa/proof",
+        "DELETE /v1/mfa",
         "POST /v1/mfa/recovery-codes",
         "POST /v1/mfa/recover",
         "POST /v1/company/reopen",

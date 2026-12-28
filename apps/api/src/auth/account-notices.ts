@@ -192,6 +192,18 @@ const PROOF_WORDS: Record<ProvedAction, Record<Locale, { subject: string; purpos
       not: "vous n’êtes pas en train de nommer un administrateur",
     },
   },
+  change_second_step: {
+    en: {
+      subject: "to change two-factor",
+      purpose: "to change two-factor authentication for your account in",
+      not: "you are not changing two-factor authentication",
+    },
+    "fr-CA": {
+      subject: "pour modifier la double authentification",
+      purpose: "pour modifier la double authentification de votre compte dans",
+      not: "vous n’êtes pas en train de modifier la double authentification",
+    },
+  },
 };
 
 /** The code asked for before deleting for good or making somebody an admin, to the person who asked. */

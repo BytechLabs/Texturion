@@ -626,6 +626,7 @@
     "api_mfa_set_recovery_codes": [{"args":[["p_user_id","uuid",false],["p_hashes","text[]",false]],"set":false,"saves":true,"returns":"value","table":null}],
     "api_mint_calendar_feed_token": [{"args":[["p_company_id","uuid",false],["p_user_id","uuid",false],["p_token_hash","text",false]],"set":false,"saves":true,"returns":"value","table":null}],
     "api_mint_public_link": [{"args":[["p_token_hash","text",false],["p_company_id","uuid",false],["p_purpose","text",false],["p_subject_type","text",false],["p_subject_id","uuid",false],["p_expires_at","timestamp with time zone",false],["p_max_uses","integer",true],["p_actor","uuid",true]],"set":false,"saves":true,"returns":"value","table":null}],
+    "api_missing_proof": [{"args":[["p_user_id","uuid",false],["p_session_id","uuid",false],["p_after_adding","boolean",true]],"set":false,"saves":false,"returns":"value","table":null}],
     "api_module_movements": [{"args":[["p_days","integer",true]],"set":true,"saves":false,"returns":"row","table":null}],
     "api_note_calendar_visit_changes": [{"args":[["p_connection_id","uuid",false],["p_notices","jsonb",false]],"set":false,"saves":true,"returns":"value","table":null}],
     "api_notification_pause": [{"args":[["p_company_id","uuid",false]],"set":false,"saves":false,"returns":"value","table":null}],

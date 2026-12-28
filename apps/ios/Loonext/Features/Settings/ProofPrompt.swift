@@ -49,7 +49,7 @@ final class ProofPromptWindow {
     }
 }
 
-/// Watches for a question, for as long as somebody is signed in.
+/// Watches for a question, for as long as the app isn't locked.
 struct ProofPromptHost: ViewModifier {
     let graph: AppGraph
     @Environment(\.colorScheme) private var scheme

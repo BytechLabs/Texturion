@@ -10,8 +10,11 @@ final class ProofDeskTests: XCTestCase {
         /// The codes it still wants, first to last.
         private var wanted: [String]
         private var requests = 0
+        private var paths: [String] = []
 
         init(wanted: [String]) { self.wanted = wanted }
+
+        var asked: [String] { lock.withLock { paths } }
 
         var count: Int { lock.withLock { requests } }
 
@@ -20,6 +23,7 @@ final class ProofDeskTests: XCTestCase {
         func data(for request: URLRequest) async throws -> (Data, URLResponse) {
             let code = lock.withLock {
                 requests += 1
+                paths.append("\(request.httpMethod ?? "") \(request.url?.path ?? "")")
                 return wanted.first
             }
             let body = code.map {
@@ -60,6 +64,30 @@ final class ProofDeskTests: XCTestCase {
         }
         try await delete(api)
         XCTAssertEqual(server.count, 2)
+    }
+
+    func testASecondStepChangesOnlyAfterProof() async throws {
+        let server = Server(wanted: ["confirmation_code_required"])
+        let api = await client(server)
+        let repo = SettingsRepository(api: api, sessionStore: SessionStore(storage: InMemorySessionStorage()))
+        await api.setProofHandler { demand in
+            XCTAssertEqual(demand.companyId, "co_1")
+            server.prove()
+            return true
+        }
+        try await repo.proveBeforeTwoFactorChange("co_1")
+        XCTAssertEqual(server.asked, ["POST /v1/mfa/proof", "POST /v1/mfa/proof"])
+
+        let refusing = Server(wanted: ["mfa_reprove_required"])
+        let closed = await client(refusing)
+        await closed.setProofHandler { _ in false }
+        do {
+            try await SettingsRepository(api: closed, sessionStore: SessionStore(storage: InMemorySessionStorage()))
+                .proveBeforeTwoFactorChange("co_1")
+            XCTFail("nothing was proved")
+        } catch {
+            XCTAssertEqual((error as? ApiError)?.messageKey, "common.errCodeNotEntered")
+        }
     }
 
     func testANewAuthenticatorIsFollowedByTheEmailedCode() async throws {
@@ -145,6 +173,20 @@ final class ProofDeskTests: XCTestCase {
                         onDismiss: {}
                     )
                 }
+            }
+        }
+    }
+
+    /// What somebody without two-factor meets in a workspace that wants it.
+    func testKeepsPicturesOfTheWall() async throws {
+        for locale in ["en", "fr-CA"] {
+            try await keepPictures("two-factor-wall-\(locale)", height: 844, locale: locale) { server in
+                MfaGateView(
+                    graph: AppGraph(sessionStore: signedInStore(), transport: server),
+                    enrolmentRequired: true,
+                    onSatisfied: {},
+                    onSignOut: {}
+                )
             }
         }
     }

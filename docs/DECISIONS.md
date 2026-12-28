@@ -12131,3 +12131,13 @@ Most of what somebody deletes can be put back from the Trash for 30 days. What i
 - **No screen handles it.** The server's refusal names what it wants proved, the app's one request path asks for it, and the same request goes out again. Another step is covered once its route asks.
 - **The typed word is gone from "Delete forever".** A code proves more than a word anybody can type, and two questions for one act are one too many. "ERASE" stays for erasing a customer, because one press there takes everything about a customer at once.
 - An app from before this shows the server's sentence, which says to update.
+
+## D326 - "Confirm it's you" before a second sign-in step changes (extends D308)
+
+- **It asks before a second step is added, before it is turned off, and before new recovery codes are made.** Whoever controls the second step controls the account, so changing it takes the same proof as deleting for good.
+- **The first authenticator takes the code from the email, or a sign-in with such a code a moment ago.** Somebody who has an authenticator gives its code, and the email is not a way around it.
+- **One proof is for one new authenticator and the recovery codes that come with it.** The sign-in that started setting one up finishes it within the hour, or it starts again.
+- **Turning two-factor off is one request to our server,** which takes every authenticator away or none of them if the proof is missing.
+- **Sign-in refuses the change on its own.** The apps ask our server first, because their request path knows how to ask for the code, and then talk to sign-in to add one. The rule itself is one function in the database that both use.
+- **In a workspace that requires two-factor, the phones say why and wait for a press** before the email goes out. The website already did.
+- An app from before this shows the server's sentence, which says to update.

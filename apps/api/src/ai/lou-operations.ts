@@ -316,6 +316,8 @@ export const LOU_NEVER: readonly string[] = [
   "PUT /v1/me/dashboard-layout",
   "PATCH /v1/me",
   "POST /v1/me/email/retry",
+  "POST /v1/mfa/proof",
+  "DELETE /v1/mfa",
   "POST /v1/mfa/recovery-codes",
   "POST /v1/mfa/recover",
   "PUT /v1/company/mfa",

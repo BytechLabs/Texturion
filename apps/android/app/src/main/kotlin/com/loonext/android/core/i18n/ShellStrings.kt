@@ -409,7 +409,7 @@ object ShellStrings : AppStrings.Section {
         "shell.notifications" to "Notifications",
         "shell.settings" to "Paramètres",
         "shell.mfaSetupDeadline" to "Configurez l’authentification à deux facteurs avant le {when} pour garder accès à cet espace.",
-        "shell.mfaSetupAction" to "Configurer l’authentification",
+        "shell.mfaSetupAction" to "Configurer la double authentification",
         "shell.signOut" to "Se déconnecter",
         "shell.unreadNew" to "{count} nouvelles",
         "shell.workspaces" to "Espaces de travail",

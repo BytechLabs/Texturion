@@ -23,7 +23,12 @@ import { LoadError } from "@/components/ui/load-error";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useT } from "@/i18n/provider";
 import { ApiError } from "@/lib/api/error";
-import { useIssueRecoveryCodes, useMfa } from "@/lib/api/mfa";
+import {
+  useIssueRecoveryCodes,
+  useMfa,
+  useProveBeforeChange,
+  useTurnOffTwoFactor,
+} from "@/lib/api/mfa";
 import { getSupabaseBrowser } from "@/lib/supabase/browser";
 
 /**
@@ -75,6 +80,8 @@ export function TwoFactorRow({
   const t = useT();
   const mfa = useMfa();
   const issueCodes = useIssueRecoveryCodes();
+  const prove = useProveBeforeChange();
+  const turnOffTwoFactor = useTurnOffTwoFactor();
   const [step, setStep] = useState<Step>({ kind: "idle" });
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
@@ -93,6 +100,7 @@ export function TwoFactorRow({
     setBusy(true);
     setError(null);
     try {
+      await prove();
       await removeUnfinishedFactors();
       const { data, error: enrolError } = await getSupabaseBrowser().auth.mfa.enroll({
         factorType: "totp",
@@ -156,15 +164,8 @@ export function TwoFactorRow({
   async function turnOff() {
     setBusy(true);
     try {
-      const supabase = getSupabaseBrowser();
-      for (const factor of mfa.data?.factors ?? []) {
-        const { error: unenrolError } = await supabase.auth.mfa.unenroll({
-          factorId: factor.id,
-        });
-        if (unenrolError) throw unenrolError;
-      }
+      await turnOffTwoFactor.mutateAsync();
       setConfirmOff(false);
-      await mfa.refetch();
       toast.success(t("settingsMore.tfaTurnedOff"));
     } catch (error_) {
       toast.error(
@@ -193,7 +194,7 @@ export function TwoFactorRow({
   const label = t("settingsMore.tfaTitle");
 
   if (mfa.isPending) {
-    return (
+    return isOnlyTask ? <Skeleton className="h-9 w-full" /> : (
       <div id="two-factor">
         <ItemRow title={label} value={<Skeleton className="h-4 w-8" />} />
       </div>
@@ -219,15 +220,12 @@ export function TwoFactorRow({
   return (
     <>
       {isOnlyTask && !enrolled ? (
-        <SettingRow
-          label={label}
-          hint={t("account.twoFactorHint")}
-        >
-          <Button disabled={busy} onClick={() => { void beginEnrolment(); }}>
+        <div className="space-y-2 text-center">
+          <Button className="w-full" disabled={busy} onClick={() => { void beginEnrolment(); }}>
             {t("settingsMore.tfaUseAuthenticator")}
           </Button>
           {problem}
-        </SettingRow>
+        </div>
       ) : (
         <div id="two-factor">
           <ItemRow

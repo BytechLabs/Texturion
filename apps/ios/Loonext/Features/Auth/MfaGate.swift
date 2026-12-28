@@ -39,23 +39,25 @@ struct MfaGateView: View {
     }
 
     private enum Step: Equatable {
-        case loading
         /// Has a factor: ask for the six digits.
         case challenge
-        /// Has none and the workspace insists: get one first.
+        /// Has none and the workspace insists. Setting one up may ask for an emailed code first.
+        case start
         case enrol(factorId: String, uri: String, secret: String)
-        case enrolFailed
         /// The authenticator is gone. Burning a code turns the factor OFF.
         case recovery
     }
 
-    @State private var step: Step = .loading
+    /// Where they went from the first step.
+    @State private var laterStep: Step?
     @State private var code = ""
     @State private var busy = false
     @State private var error: String?
     @State private var issuedCodes: IssuedCodes?
     @Environment(\.openURL) private var openURL
     @Environment(\.appLocale) private var appLocale
+
+    private var step: Step { laterStep ?? (enrolmentRequired ? .start : .challenge) }
 
     private var repo: SettingsRepository {
         SettingsRepository(api: graph.api, sessionStore: graph.sessionStore)
@@ -64,39 +66,18 @@ struct MfaGateView: View {
     var body: some View {
         VStack(spacing: 0) {
             Spacer(minLength: 0)
-            content
+            form
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(.horizontal, 26)
         .background(BrandColor.canvas.ignoresSafeArea())
-        .task(id: enrolmentRequired) { await prepare() }
+        .onChange(of: enrolmentRequired) { laterStep = nil }
         .sheet(item: $issuedCodes) { issued in
             RecoveryCodesSheet(codes: issued.codes) {
                 issuedCodes = nil
                 onSatisfied()
             }
-        }
-    }
-
-    @ViewBuilder
-    private var content: some View {
-        switch step {
-        case .loading:
-            ProgressView().tint(BrandColor.olive)
-        case .enrolFailed:
-            VStack(spacing: 16) {
-                LoadError(
-                    message: AppStrings.translate(appLocale, "shell.mfaSetupFailed"),
-                    variant: .card
-                ) {
-                    step = .loading
-                    Task { await prepare() }
-                }
-                signOutButton
-            }
-        default:
-            form
         }
     }
 
@@ -137,8 +118,10 @@ struct MfaGateView: View {
                     .padding(.top, 4)
             }
 
-            codeField
-                .padding(.top, 20)
+            if step != .start {
+                codeField
+                    .padding(.top, 20)
+            }
 
             if let error {
                 Text(error)
@@ -149,17 +132,17 @@ struct MfaGateView: View {
 
             PrimaryButton(
                 title: AppStrings.translate(appLocale, primaryActionKey),
-                enabled: !busy && !code.trimmingCharacters(in: .whitespaces).isEmpty
+                enabled: !busy && (step == .start || !code.trimmingCharacters(in: .whitespaces).isEmpty)
             ) {
-                Task { await submit() }
+                Task { step == .start ? await start() : await submit() }
             }
             .padding(.top, 18)
 
             // Only offered to somebody who HAS a factor: recovery codes are
             // issued at enrolment, so a person who has not enrolled has none.
-            if !isEnrolStep {
+            if step == .challenge || step == .recovery {
                 Button {
-                    step = step == .recovery ? .challenge : .recovery
+                    laterStep = step == .recovery ? .challenge : .recovery
                     code = ""
                     error = nil
                 } label: {
@@ -231,7 +214,7 @@ struct MfaGateView: View {
     }
 
     private var title: String {
-        if isEnrolStep {
+        if step == .start || isEnrolStep {
             return AppStrings.translate(appLocale, "shell.mfaEnrolTitle")
         }
         return AppStrings.translate(
@@ -241,6 +224,7 @@ struct MfaGateView: View {
     }
 
     private var blurb: String {
+        if step == .start { return AppStrings.translate(appLocale, "shell.mfaEnrolWhy") }
         if isEnrolStep {
             return AppStrings.translate(appLocale, "shell.mfaEnrolBody")
         }
@@ -250,20 +234,22 @@ struct MfaGateView: View {
         )
     }
 
-    /// The one filled button, which says three different things.
+    /// The one filled button, which says what comes next.
     private var primaryActionKey: String {
+        if step == .start { return "shell.mfaSetupAction" }
         if busy { return "shell.mfaChecking" }
         return step == .recovery ? "shell.mfaUseThisCode" : "shell.mfaContinue"
     }
 
     // MARK: - Work
 
-    private func prepare() async {
-        guard enrolmentRequired else {
-            step = .challenge
-            return
-        }
+    private func start() async {
+        guard !busy else { return }
+        busy = true
+        error = nil
+        defer { busy = false }
         do {
+            try await repo.proveBeforeTwoFactorChange(graph.prefs.activeCompanyId)
             let token = try await repo.freshAccessToken(locale: appLocale)
             let enrolment = try await SettingsAuthClient().enrollTotp(
                 accessToken: token,
@@ -272,13 +258,14 @@ struct MfaGateView: View {
                 friendlyName: "Loonext",
                 locale: appLocale
             )
-            step = .enrol(
+            laterStep = .enrol(
                 factorId: enrolment.factorId,
                 uri: enrolment.uri,
                 secret: enrolment.secret
             )
         } catch {
-            step = .enrolFailed
+            self.error = (error as? ApiError)?.userMessage(appLocale)
+                ?? AppStrings.translate(appLocale, "shell.mfaSetupFailed")
         }
     }
 
@@ -303,39 +290,16 @@ struct MfaGateView: View {
         }
 
         do {
-            let token = try await repo.freshAccessToken(locale: appLocale)
-            var enrolling = false
-            let factorId: String
-            if case .enrol(let id, _, _) = step {
-                factorId = id
-                enrolling = true
-            } else if let id = try await repo.mfa().allFactors.first?.id {
-                factorId = id
-            } else {
-                self.error = AppStrings.translate(appLocale, "shell.mfaNoFactorFound")
-                return
-            }
-
-            let client = SettingsAuthClient()
-            let challengeId = try await client.challengeFactor(
-                accessToken: token,
-                factorId: factorId
-            )
-            // The verify response is a FRESH session at aal2. Storing it is the
-            // whole point — without that the app keeps presenting the old aal1
-            // token and the gate never opens.
-            let session = try await client.verifyFactor(
-                accessToken: token,
-                factorId: factorId,
-                challengeId: challengeId,
-                code: code.filter(\.isNumber)
-            )
-            graph.sessionStore.save(session.session)
+            var enrolling: String?
+            if case .enrol(let id, _, _) = step { enrolling = id }
+            // Without the newer session the app keeps presenting the old aal1 token and the
+            // gate never opens.
+            try await handoverReproveFactor(graph: graph, repo: repo, code: code, only: enrolling)
             // Codes are issued only after the factor is verified: a set handed
             // out before the app is proven working would be recovery for a lock
             // that was never fitted.
             var issued: RecoveryCodes?
-            if enrolling { issued = try? await repo.issueRecoveryCodes() }
+            if enrolling != nil { issued = try? await repo.issueRecoveryCodes(graph.prefs.activeCompanyId) }
             code = ""
             if let issued {
                 issuedCodes = IssuedCodes(codes: issued.all)

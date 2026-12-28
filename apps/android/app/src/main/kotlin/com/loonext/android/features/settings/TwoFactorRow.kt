@@ -148,6 +148,7 @@ private fun TwoFactorBody(
         actionError = null
         coroutines.launch {
             try {
+                scope.repo.proveBeforeTwoFactorChange(scope.companyId)
                 val token = scope.graph.api.freshSession()?.accessToken
                     ?: error(AppStrings.translate(locale, "settingsMore.signedOut"))
                 val enrolled = scope.graph.supabaseAuth.enrollTotp(
@@ -174,6 +175,7 @@ private fun TwoFactorBody(
         actionError = null
         coroutines.launch {
             try {
+                scope.repo.proveBeforeTwoFactorChange(scope.companyId)
                 val token = scope.graph.api.freshSession()?.accessToken
                     ?: error(AppStrings.translate(locale, "settingsMore.signedOut"))
                 val factor = scope.graph.supabaseAuth.enrollWebauthn(
@@ -207,7 +209,7 @@ private fun TwoFactorBody(
                             created.registrationResponseJson,
                         )
                         scope.graph.sessionStore.save(next.toSession())
-                        val issued = scope.repo.issueRecoveryCodes()
+                        val issued = scope.repo.issueRecoveryCodes(scope.companyId)
                         choosing = false
                         step = EnrolStep.Codes(issued.codes)
                         haptics.confirm()
@@ -226,7 +228,7 @@ private fun TwoFactorBody(
         actionError = null
         coroutines.launch {
             try {
-                val issued = scope.repo.issueRecoveryCodes()
+                val issued = scope.repo.issueRecoveryCodes(scope.companyId)
                 choosing = false
                 step = EnrolStep.Codes(issued.codes)
             } catch (cause: Exception) {
@@ -341,7 +343,7 @@ private fun TwoFactorBody(
                             token, current.factorId, challenge, code.filter { it.isDigit() },
                         )
                         scope.graph.sessionStore.save(next.toSession())
-                        val issued = scope.repo.issueRecoveryCodes()
+                        val issued = scope.repo.issueRecoveryCodes(scope.companyId)
                         code = ""
                         step = EnrolStep.Codes(issued.codes)
                         haptics.confirm()
@@ -423,13 +425,7 @@ private fun TwoFactorBody(
                 actionError = null
                 coroutines.launch {
                     try {
-                        val token = scope.graph.api.freshSession()?.accessToken
-                            ?: error(
-                                AppStrings.translate(locale, "settingsMore.signedOut"),
-                            )
-                        mfa.factors.forEach { factor ->
-                            scope.graph.supabaseAuth.unenrollFactor(token, factor.id)
-                        }
+                        scope.repo.turnOffTwoFactor(scope.companyId)
                         confirmingOff = false
                         onChanged()
                         scope.showMessage(

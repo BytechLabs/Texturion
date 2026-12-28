@@ -321,4 +321,123 @@ begin
   raise notice 'SI-14 PASSED: a used link is forgotten in time';
 end $$;
 
+-- SI-15. A second step is added and removed only with proof of who is asking. One proof
+--        is for one new authenticator and its recovery codes.
+do $$
+declare
+  v_user uuid := sign_in.add_person('hal@sign-in.test', '{}', true, false);
+  s uuid := (sign_in.open_session(v_user, 'password', '', '') ->> 'session_id')::uuid;
+  v_by_code uuid := (sign_in.open_session(v_user, 'otp', '', '') ->> 'session_id')::uuid;
+  v_first uuid := gen_random_uuid();
+  v_answer jsonb;
+begin
+  v_answer := sign_in.add_factor(v_user, s, v_first, 'first', 'x', 4);
+  if v_answer is distinct from '{"outcome": "needs_proof", "missing": "email"}' then
+    raise exception 'SI-15 FAILED: a password alone said %', v_answer;
+  end if;
+  if public.api_missing_proof(v_user, v_by_code) is not null then
+    raise exception 'SI-15 FAILED: the code they just signed in with did not count';
+  end if;
+  update sign_in.sessions set proofs = proofs || jsonb_build_object('otp', extract(epoch from now())::bigint - 660)
+  where session_id = v_by_code;
+  if public.api_missing_proof(v_user, v_by_code) is distinct from 'email' then
+    raise exception 'SI-15 FAILED: a code from eleven minutes ago counted';
+  end if;
+  if public.api_missing_proof(v_user, null) is distinct from 'email'
+     or public.api_missing_proof(v_user, gen_random_uuid()) is distinct from 'email' then
+    raise exception 'SI-15 FAILED: no sign-in, or an unknown one, counted as proof';
+  end if;
+
+  perform public.api_prove_sign_in(v_user, s, public.api_issue_proof_code(v_user, s));
+  if sign_in.add_factor(v_user, s, v_first, 'first', 'x', 4) ->> 'outcome' is distinct from 'ok' then
+    raise exception 'SI-15 FAILED: the code from the email was not enough';
+  end if;
+  update auth.mfa_factors set created_at = now() - interval '61 minutes' where id = v_first;
+  if sign_in.prove_factor(v_user, s, v_first, (sign_in.challenge(v_user, s, v_first) ->> 'id')::uuid, 1, '')
+       ->> 'outcome' is distinct from 'none' then
+    raise exception 'SI-15 FAILED: one that was left unfinished an hour ago was finished';
+  end if;
+  update auth.mfa_factors set created_at = now() where id = v_first;
+  if sign_in.prove_factor(v_user, v_by_code, v_first, (sign_in.challenge(v_user, v_by_code, v_first) ->> 'id')::uuid, 1, '')
+       ->> 'outcome' is distinct from 'none' then
+    raise exception 'SI-15 FAILED: another sign-in finished it';
+  end if;
+  if sign_in.prove_factor(v_user, s, v_first, (sign_in.challenge(v_user, s, v_first) ->> 'id')::uuid, 1, '')
+       ->> 'outcome' is distinct from 'ok' then
+    raise exception 'SI-15 FAILED: a new one could not be finished';
+  end if;
+
+  if public.api_missing_proof(v_user, s, true) is not null then
+    raise exception 'SI-15 FAILED: its recovery codes took a proof of their own';
+  end if;
+  v_answer := sign_in.add_factor(v_user, s, gen_random_uuid(), 'second', 'x', 4);
+  if v_answer is distinct from '{"outcome": "needs_proof", "missing": "email"}' then
+    raise exception 'SI-15 FAILED: one proof was good for a second authenticator: %', v_answer;
+  end if;
+  v_answer := sign_in.remove_factor(v_user, s, v_first);
+  if v_answer is distinct from '{"outcome": "needs_proof", "missing": "email"}'
+     or not exists (select 1 from auth.mfa_factors where id = v_first) then
+    raise exception 'SI-15 FAILED: a new one was removed by whoever added it: %', v_answer;
+  end if;
+  update sign_in.sessions set proofs = proofs || jsonb_build_object('otp', extract(epoch from now())::bigint)
+  where session_id = s;
+  if public.api_missing_proof(v_user, s) is distinct from 'email' then
+    raise exception 'SI-15 FAILED: the code they signed in with was good for more than the first';
+  end if;
+  update auth.mfa_factors set created_at = now() - interval '11 minutes' where id = v_first;
+  if public.api_missing_proof(v_user, s, true) is distinct from 'email' then
+    raise exception 'SI-15 FAILED: recovery codes took no proof long after';
+  end if;
+  -- The sign-in it was set up in may stay open for months.
+  update sign_in.sessions set proofs = proofs || jsonb_build_object('totp', extract(epoch from now())::bigint - 660)
+  where session_id = s;
+  perform public.api_prove_sign_in(v_user, s, public.api_issue_proof_code(v_user, s));
+  if public.api_missing_proof(v_user, s) is distinct from 'authenticator' then
+    raise exception 'SI-15 FAILED: the email alone was enough where it was set up';
+  end if;
+  raise notice 'SI-15 PASSED: a second step takes proof';
+end $$;
+
+-- SI-16. Whoever has an authenticator from before gives its code, and the one from the
+--        email is not enough.
+do $$
+declare
+  v_user uuid := sign_in.add_person('ida@sign-in.test', '{}', true, false);
+  s uuid := (sign_in.open_session(v_user, 'password', '', '') ->> 'session_id')::uuid;
+  v_old uuid := gen_random_uuid();
+  v_half uuid := gen_random_uuid();
+  v_answer jsonb;
+begin
+  insert into auth.mfa_factors (id, user_id, factor_type, status, created_at, updated_at, secret)
+  values (v_old, v_user, 'totp', 'verified', now() - interval '30 days', now(), 'x');
+  insert into public.second_factor_notices (factor_id, seen_at)
+  values (v_old, now() - interval '30 days');
+  perform public.api_prove_sign_in(v_user, s, public.api_issue_proof_code(v_user, s));
+  if public.api_missing_proof(v_user, s) is distinct from 'authenticator' then
+    raise exception 'SI-16 FAILED: the email stood in for the authenticator';
+  end if;
+  perform sign_in.prove_factor(v_user, s, v_old, (sign_in.challenge(v_user, s, v_old) ->> 'id')::uuid, 1, '');
+  update sign_in.sessions set proofs = proofs || jsonb_build_object('totp', extract(epoch from now())::bigint - 660)
+  where session_id = s;
+  v_answer := sign_in.remove_factor(v_user, s, v_old);
+  if v_answer is distinct from '{"outcome": "needs_proof", "missing": "authenticator"}'
+     or not exists (select 1 from auth.mfa_factors where id = v_old) then
+    raise exception 'SI-16 FAILED: a code from eleven minutes ago said %', v_answer;
+  end if;
+  perform sign_in.prove_factor(v_user, s, v_old, (sign_in.challenge(v_user, s, v_old) ->> 'id')::uuid, 2, '');
+  if sign_in.add_factor(v_user, s, v_half, 'half', 'x', 4) ->> 'outcome' is distinct from 'ok' then
+    raise exception 'SI-16 FAILED: a second one could not be started';
+  end if;
+  if sign_in.remove_factor(v_user, s, v_old) ->> 'outcome' is distinct from 'ok' then
+    raise exception 'SI-16 FAILED: its own code did not remove it';
+  end if;
+  if exists (select 1 from auth.mfa_factors where id = v_half) then
+    raise exception 'SI-16 FAILED: a setup outlived turning two-factor off';
+  end if;
+  if public.api_missing_proof(v_user, s) is distinct from 'email' then
+    raise exception 'SI-16 FAILED: a proof outlived the last authenticator';
+  end if;
+  raise notice 'SI-16 PASSED: an authenticator is changed with an authenticator';
+end $$;
+
 rollback;
