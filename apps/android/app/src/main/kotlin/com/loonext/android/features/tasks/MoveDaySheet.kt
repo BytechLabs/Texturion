@@ -166,7 +166,7 @@ internal fun MoveDaySheet(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             else -> Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                val byDay = move.visits.groupBy { it.date }
+                val byDay = move.visits.map { it.copy(warning = it.warning ?: opened.pastDue(it.task_id, it.date)) }.groupBy { it.date }
                 for ((day, visits) in byDay) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         // The day marked above isn't said again. A visit it has no room for goes to another, maybe past the days shown.

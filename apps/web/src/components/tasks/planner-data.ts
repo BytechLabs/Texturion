@@ -22,9 +22,11 @@ const USUAL_MINUTES = 120;
 const DAY_MINUTES = 24 * 60;
 
 export interface PlannerWarning {
-  reason: "overlap" | "off" | "hours" | "travel" | "window";
+  /** `due` is said here, the others by the server. */
+  reason: "overlap" | "off" | "hours" | "travel" | "window" | "due";
   minutes?: number;
   title?: string;
+  due?: string;
 }
 
 /** Dates and times are the workspace's own: "2026-12-24", "13:00". */
@@ -238,6 +240,16 @@ function spanOf({ start, end }: { start: string; end: string }): { from: number;
 }
 
 /**
+ * A visit after the day its task is due, while that day can still be met. Moving one of a task that
+ * repeats breaks no promise: the repeat made its due date.
+ */
+export function pastDue(week: PlannerWeek, { task_id, date }: Pick<PlannerBooking, "task_id" | "date">): PlannerWarning | null {
+  const task = week.tasks.find(({ id }) => id === task_id);
+  if (!task?.due || task.done || task.repeats || task.due < week.today || date <= task.due) return null;
+  return { reason: "due", due: task.due };
+}
+
+/**
  * What is wrong with a booking while it is being made. The drive there and the
  * customer's own hours are only known to the server, so for a visit nobody has
  * changed yet its own warning counts.
@@ -252,7 +264,8 @@ export function clashOf(
   const isAsBooked = editing.length > 0 && editing.length === Math.max(assigneeIds.length, 1) && dates.length === 1 &&
     editing.every((visit) => visit.date === dates[0] && visit.start === start && visit.end === end &&
       (visit.assignee_id === null ? assigneeIds.length === 0 : assigneeIds.includes(visit.assignee_id)));
-  if (isAsBooked) return editing.find(({ warning }) => warning)?.warning ?? null;
+  const late = pastDue(week, { task_id: taskId, date: dates.toSorted().at(-1) ?? "" });
+  if (isAsBooked) return editing.find(({ warning }) => warning)?.warning ?? late;
   const { from, until } = spanOf({ start, end });
   const going = week.people.filter(({ id }) => assigneeIds.includes(id));
   const taskOf = (booking: PlannerBooking) => week.tasks.find(({ id }) => id === booking.task_id);
@@ -270,7 +283,7 @@ export function clashOf(
       if (open && (from < open.from || until > open.until)) return { reason: "hours" };
     }
   }
-  return null;
+  return late;
 }
 
 /** One booking per person per day. A booking already there is changed rather than doubled, and one with nobody on it is filled first. */
@@ -321,6 +334,9 @@ export function warningText(warning: PlannerWarning, t: Translate): string {
     }
     case "window": {
       return t("tasks.planWarnWindow");
+    }
+    case "due": {
+      return t("tasks.planWarnDue", { day: formatScheduleDay(warning.due ?? "", t.locale) });
     }
   }
 }

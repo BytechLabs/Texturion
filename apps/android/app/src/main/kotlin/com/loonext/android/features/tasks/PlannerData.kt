@@ -33,7 +33,13 @@ private const val USUAL_MINUTES = 120
 private const val DAY_MINUTES = 24 * 60L
 
 @Serializable
-internal data class PlannerWarning(val reason: String, val minutes: Int? = null, val title: String? = null)
+internal data class PlannerWarning(
+    val reason: String,
+    val minutes: Int? = null,
+    val title: String? = null,
+    /** For "due", which is said here and not by the server: the day the task is due. */
+    val due: String? = null,
+)
 
 /** Dates and times are the workspace's own: "2026-12-24", "13:00". */
 @Serializable
@@ -408,6 +414,15 @@ internal fun PlannerWeek.hasWork(people: Collection<String>, date: String, taskI
 
 internal fun PlannerTask.isOverdue(today: String): Boolean = due != null && due < today
 
+/**
+ * A visit after the day its task is due, while that day can still be met. Moving one of a task that
+ * repeats breaks no promise: the repeat made its due date.
+ */
+internal fun PlannerWeek.pastDue(taskId: String, date: String): PlannerWarning? {
+    val task = task(taskId)?.takeIf { !it.done && !it.repeats && !it.isOverdue(today) }
+    return task?.due?.takeIf { date > it }?.let { PlannerWarning("due", due = it) }
+}
+
 /** Open tasks waiting for a day, the ones due first at the top. */
 internal fun PlannerWeek.toBook(): List<PlannerTask> =
     tasks.filter { !it.done && (!it.booked || it.goes_on) }.sortedWith(compareBy(nullsLast()) { it.due })
@@ -499,7 +514,8 @@ internal fun PlannerWeek.clashOf(choice: BookingChoice, editing: List<PlannerBoo
     val isAsBooked = editing.isNotEmpty() && choice.dates.size == 1 &&
         editing.mapNotNull { it.assignee_id }.toSet() == choice.assigneeIds.toSet() &&
         editing.all { it.date == choice.dates[0] && it.start == choice.start && it.end == choice.end }
-    if (isAsBooked) return editing.firstNotNullOfOrNull { it.warning }
+    val late = choice.dates.maxOrNull()?.let { pastDue(choice.taskId, it) }
+    if (isAsBooked) return editing.firstNotNullOfOrNull { it.warning } ?: late
     val (from, until) = spanOf(choice.start, choice.end)
     for (date in choice.dates.filter { it >= today }.sorted()) {
         for (person in people.filter { it.id in choice.assigneeIds }) {
@@ -515,7 +531,7 @@ internal fun PlannerWeek.clashOf(choice: BookingChoice, editing: List<PlannerBoo
             if (isOutside && hasBusinessHours(person.hours)) return PlannerWarning("hours")
         }
     }
-    return null
+    return late
 }
 
 /** Everybody booked on the same task at the same time: one visit, which is moved and changed together. */

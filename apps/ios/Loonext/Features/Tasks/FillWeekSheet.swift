@@ -102,14 +102,19 @@ struct FillWeekSheet: View {
                 ForEach(Set(soon.map(\.date)).sorted(), id: \.self) { day in
                     VStack(alignment: .leading, spacing: 8) {
                         PlannerSheetHeading(title: dayName(day))
-                        ForEach(soon.filter { $0.date == day }, id: \.task_id) { row($0.task_id, $0.title, lines: [said($0)]) }
+                        ForEach(soon.filter { $0.date == day }, id: \.task_id) { visit in
+                            row(visit.task_id, visit.title, lines: [said(visit)], warning: week.pastDue(visit.task_id, on: day))
+                        }
                     }
                 }
                 if !later.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
                         PlannerSheetHeading(title: text("contactsTasks.planWeekAfter", ["days": days(later)]))
                         ForEach(later, id: \.task_id) { visit in
-                            row(visit.task_id, visit.title, lines: ["\(weekdays([visit])), \(said(visit))"])
+                            row(
+                                visit.task_id, visit.title, lines: ["\(weekdays([visit])), \(said(visit))"],
+                                warning: week.pastDue(visit.task_id, on: visit.date)
+                            )
                         }
                     }
                 }
@@ -174,7 +179,7 @@ struct FillWeekSheet: View {
         }
     }
 
-    private func row(_ task: String, _ title: String, lines: [String]) -> some View {
+    private func row(_ task: String, _ title: String, lines: [String], warning: PlannerWarning? = nil) -> some View {
         let isBooked = !skipped.contains(task)
         return Button { toggle(task) } label: {
             HStack(spacing: 12) {
@@ -186,6 +191,7 @@ struct FillWeekSheet: View {
                             .font(.golos(13))
                             .monospacedDigit()
                     }
+                    if let warning = warning?.text(locale: appLocale) { PlannerWarningRow(text: warning) }
                 }
                 .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)

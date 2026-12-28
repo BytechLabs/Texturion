@@ -152,7 +152,9 @@ internal fun FillWeekSheet(
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         SheetHeading(TimestampFormat.weekdayDate(LocalDate.parse(date), false, locale).replaceFirstChar(Char::titlecase))
                         for (visit in visits) {
-                            VisitToBook(visit.title, listOf(said(visit)), isBooked = visit.task_id !in skipped) { choose(visit.task_id, it) }
+                            VisitToBook(visit.title, listOf(said(visit)), isBooked = visit.task_id !in skipped, warning = week.pastDue(visit.task_id, visit.date)) {
+                                choose(visit.task_id, it)
+                            }
                         }
                     }
                 }
@@ -161,7 +163,9 @@ internal fun FillWeekSheet(
                         SheetHeading(t("contactsTasks.planWeekAfter", "days" to daysOf(later, locale)))
                         for (visit in later) {
                             val line = "${weekdays(listOf(visit), locale)}, ${said(visit)}"
-                            VisitToBook(visit.title, listOf(line), isBooked = visit.task_id !in skipped) { choose(visit.task_id, it) }
+                            VisitToBook(visit.title, listOf(line), isBooked = visit.task_id !in skipped, warning = week.pastDue(visit.task_id, visit.date)) {
+                                choose(visit.task_id, it)
+                            }
                         }
                     }
                 }
@@ -193,7 +197,13 @@ private fun daysOf(visits: List<FilledVisit>, locale: String): String {
 }
 
 @Composable
-private fun VisitToBook(title: String, lines: List<String>, isBooked: Boolean, onChange: (Boolean) -> Unit) {
+private fun VisitToBook(
+    title: String,
+    lines: List<String>,
+    isBooked: Boolean,
+    warning: PlannerWarning? = null,
+    onChange: (Boolean) -> Unit,
+) {
     Surface(
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.primaryContainer,
@@ -210,6 +220,7 @@ private fun VisitToBook(title: String, lines: List<String>, isBooked: Boolean, o
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                 for (line in lines) Text(line, style = MaterialTheme.typography.bodySmall)
+                warning?.let { WarningRow(it) }
             }
             Checkbox(checked = isBooked, onCheckedChange = null)
         }

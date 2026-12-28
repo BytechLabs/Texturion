@@ -14,7 +14,7 @@ import type { RecordAction, RecordSubAction } from "@/lib/record-actions/types";
 import { cn } from "@/lib/utils";
 
 import { mondayOf, shiftDay, WEEK_DAYS } from "./day-keys";
-import { areAllOff, awayOn, bookedOn, namesOf, needsLook, rowsOf, tasksToBook, visitOf, warningText } from "./planner-data";
+import { areAllOff, awayOn, bookedOn, namesOf, needsLook, pastDue, rowsOf, tasksToBook, visitOf, warningText } from "./planner-data";
 import type { PlannerBooking, PlannerPerson, PlannerTask, PlannerWarning, PlannerWeek, TimeOff } from "./planner-data";
 
 const TASK_MIME = "application/x-loonext-task";
@@ -180,8 +180,10 @@ export function WarningLine({ warning, className }: { warning: PlannerWarning; c
   );
 }
 
-function BookingCard({ booking, moves, task, isUnderOff, draggable, roomy, onOpen }: {
+function BookingCard({ booking, late, moves, task, isUnderOff, draggable, roomy, onOpen }: {
   booking: PlannerBooking;
+  /** It comes after the task is due. */
+  late: PlannerWarning | null;
   /** Who else in the row has the same visit. Dragging it takes them all along. */
   moves?: PlannerBooking[];
   task: PlannerTask;
@@ -192,12 +194,12 @@ function BookingCard({ booking, moves, task, isUnderOff, draggable, roomy, onOpe
   onOpen: (booking: PlannerBooking) => void;
 }) {
   const t = useT();
-  const warning = booking.warning && warningText(booking.warning, t);
-  const isSaidAbove = isUnderOff && booking.warning?.reason === "off";
+  const warning = booking.warning ?? late;
+  const isSaidAbove = isUnderOff && warning?.reason === "off";
   const time = formatWallTimes(booking.start, booking.end, t.locale);
   const place = task.place?.join(", ");
   return (
-    <button type="button" draggable={draggable} title={roomy ? undefined : [task.title, place, time, warning].filter(Boolean).join("\n")}
+    <button type="button" draggable={draggable} title={roomy ? undefined : [task.title, place, time, warning && warningText(warning, t)].filter(Boolean).join("\n")}
       onDragStart={(event) => {
         event.dataTransfer.effectAllowed = "move";
         event.dataTransfer.setData(BOOKING_MIME, (moves ?? [booking]).map(({ id }) => id).join(","));
@@ -215,7 +217,7 @@ function BookingCard({ booking, moves, task, isUnderOff, draggable, roomy, onOpe
       <span className={cn("block break-words font-medium", roomy ? "text-sm" : "line-clamp-3 text-xs", task.done && "line-through")}>{task.title}</span>
       {/* A day of the week on a computer has room for one of the two. */}
       {place && <span className={cn("block text-app-muted", roomy ? "mt-0.5 text-[13px] break-words" : "truncate text-[11px] leading-4")}>{roomy ? place : task.place?.[0]}</span>}
-      {booking.warning && !isSaidAbove && <WarningLine warning={booking.warning} className={roomy ? undefined : "text-[11px] leading-4"} />}
+      {warning && !isSaidAbove && <WarningLine warning={warning} className={roomy ? undefined : "text-[11px] leading-4"} />}
     </button>
   );
 }
@@ -329,7 +331,7 @@ export function WeekGrid({ week, onDropTask, onMove, ...actions }: PlannerAction
                         className="text-xs" />}
                       {bookingsOn(week, personId, date).map((booking) => {
                         const task = tasks.get(booking.task_id);
-                        return task && <BookingCard key={booking.id} booking={booking} task={task} isUnderOff={isOffStart ?? false} draggable={canBook} onOpen={onOpen}
+                        return task && <BookingCard key={booking.id} booking={booking} late={pastDue(week, booking)} task={task} isUnderOff={isOffStart ?? false} draggable={canBook} onOpen={onOpen}
                           moves={visitOf(week, booking).filter(({ assignee_id }) => assignee_id === personId || ids.includes(assignee_id ?? ""))} />;
                       })}
                     </div>
@@ -387,7 +389,7 @@ export function DayList({ week, date, onDate, ...actions }: PlannerActions & {
   const canPlan = canBook || idle.some(canSetOff);
   const cards = (bookings: PlannerBooking[], isUnderOff = false) => bookings.map((booking) => {
     const task = tasks.get(booking.task_id);
-    return task && <BookingCard key={booking.id} booking={booking} task={task} isUnderOff={isUnderOff} draggable={false} roomy onOpen={onOpen} />;
+    return task && <BookingCard key={booking.id} booking={booking} late={pastDue(week, booking)} task={task} isUnderOff={isUnderOff} draggable={false} roomy onOpen={onOpen} />;
   });
   return (
     <div className="space-y-3">

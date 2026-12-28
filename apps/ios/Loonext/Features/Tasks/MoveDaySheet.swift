@@ -216,7 +216,11 @@ struct MoveDaySheet: View {
     private func days(of move: DayMove) -> [String] { Set(move.visits.map(\.date)).sorted() }
 
     private func dayVisits(_ day: String, in move: DayMove) -> some View {
-        let visits = lookFirst(move.visits.filter { $0.date == day })
+        let visits = lookFirst(move.visits.filter { $0.date == day }.map { visit in
+            var visit = visit
+            visit.warning = visit.warning ?? opened.pastDue(visit.task_id, on: day)
+            return visit
+        })
         return VStack(alignment: .leading, spacing: 8) {
             // The day marked above isn't said again. A visit it has no room for goes to another, maybe past the days shown.
             if days(of: move) != [move.to] || !opened.days.contains(day) {
