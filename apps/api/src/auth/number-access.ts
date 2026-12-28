@@ -137,6 +137,14 @@ export async function resolveConversationLevel(
 }
 
 /**
+ * What a caller is told about a conversation it may not see: the same as about
+ * one that does not exist, so nobody can probe for the first kind.
+ */
+export function noSuchConversation(): ApiError {
+  return new ApiError("not_found", "No such conversation.");
+}
+
+/**
  * The conversation-id flavor of {@link assertNumberLevel}, for routes that
  * haven't loaded the row (the pinned + thread lists). Unknown conversations
  * pass through so the route's own lookup produces its usual 404.
@@ -152,9 +160,7 @@ export async function requireConversationAccess(
   },
 ): Promise<void> {
   const level = await resolveConversationLevel(db, args);
-  if (level === "none") {
-    throw new ApiError("not_found", "No such conversation.");
-  }
+  if (level === "none") throw noSuchConversation();
   if (args.need === "text" && level !== "text") {
     throw new ApiError("forbidden", NOTE_ONLY_MESSAGE);
   }

@@ -8,6 +8,7 @@ import {
   isReservedAppName,
   REGISTERED_APPS,
   registeredApp,
+  registeredAppOfId,
   registeredAppProblems,
   registeredAppRedirects,
   registeredAppWebhookHost,
@@ -63,6 +64,33 @@ describe("a registered app", () => {
     for (const id of [undefined, null, 5, {}, [CLIENT], { toString: () => CLIENT }]) {
       expect(registeredApp(id)).toBeNull();
     }
+  });
+
+  it("is found again by exactly our own id for it", () => {
+    expect(registeredAppOfId("sample_assistant")?.client_id).toBe(CLIENT);
+    expect(registeredAppOfId("sample_connector")?.client_id).toBe(SAMPLE_BOT.client_id);
+  });
+
+  it.each([
+    "Sample_Assistant",
+    "sample_assistant ",
+    " sample_assistant",
+    "sample_assistan",
+    "sample_assistant2",
+    "sample",
+    "Sample Assistant",
+    CLIENT,
+    SAMPLE_BOT.client_id,
+    "everything",
+    "*",
+    "",
+    undefined,
+    null,
+    5,
+    ["sample_assistant"],
+    { toString: () => "sample_assistant" },
+  ])("is not found again by %j", (id) => {
+    expect(registeredAppOfId(id)).toBeNull();
   });
 
   it("is sent back only to exactly its own redirect address", () => {

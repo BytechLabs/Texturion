@@ -22,6 +22,9 @@ insert into public.company_members (company_id, user_id, role) values
   ('c0af0000-0000-4000-8000-0000000000c1', 'c0af0000-0000-4000-8000-000000000002', 'member'),
   ('c0af0000-0000-4000-8000-0000000000c2', 'c0af0000-0000-4000-8000-000000000004', 'owner');
 
+insert into public.phone_numbers (id, company_id, provisioning_key, country, number_e164, status) values
+  ('c0af0000-0000-4000-8000-0000000000b1', 'c0af0000-0000-4000-8000-0000000000c1', 'pk-c0af-1', 'US', '+14155550341', 'active');
+
 create function pg_temp.refused(p_sql text) returns boolean
 language plpgsql as $$
 begin
@@ -144,12 +147,15 @@ begin
 end $$;
 
 -- What a token answers with: 'none' for no token, or how many permissions it
--- holds, with 'off' before it when its app is switched off.
+-- holds and on how many numbers, with 'off' before it when its app is switched off.
 create function pg_temp.answers(p_word text) returns text
 language sql as $$
   select coalesce(
     (select case when h.switched_off then 'off ' else '' end || cardinality(h.scopes)::text
-            || case when h.all_numbers then ' all numbers' else '' end
+            || case when h.all_numbers is not distinct from (h.number_ids is not null) then ' BROKEN'
+                    when h.all_numbers then ' all numbers'
+                    when cardinality(h.number_ids) > 0 then ' on ' || cardinality(h.number_ids)::text
+                    else '' end
        from public.app_token_holder(pg_temp.hash_of(p_word), 'public_api') h),
     'none')
 $$;
@@ -398,11 +404,11 @@ begin
          pg_temp.hash_of('four-live a3'), pg_temp.hash_of('four-live r3'))$q$));
   -- People go on working: a workspace still makes an app of its own, and it
   -- answers once everything is back on.
-  perform public.company_app_create(v_c1, v_owner, 'Night dispatch', array['contacts:read'], true, null, null,
-    pg_temp.hash_of('four-bot'), 'lnx_app_1_Sample');
+  perform public.company_app_create(v_c1, v_owner, 'Night dispatch', array['contacts:read'], false,
+    array['c0af0000-0000-4000-8000-0000000000b1']::uuid[], null, pg_temp.hash_of('four-bot'), 'lnx_app_1_Sample');
   perform pg_temp.must('SW-4 a workspace''s own app made meanwhile is off too', pg_temp.answers('four-bot') = 'off 0');
   perform pg_temp.back_on('everything', null);
-  perform pg_temp.must('SW-4 and answers when everything is back on', pg_temp.answers('four-bot') = '1 all numbers');
+  perform pg_temp.must('SW-4 and answers when everything is back on', pg_temp.answers('four-bot') = '1 on 1');
   raise notice 'SW-4 PASSED: nothing is connected or exchanged while off, and nothing is spent';
 end $$;
 

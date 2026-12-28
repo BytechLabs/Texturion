@@ -796,7 +796,7 @@ begin
   perform pg_temp.must('CG-6 a token answers with its own connection and workspace',
     v_holder.connection_id = v_bot and v_holder.company_id = v_c1 and v_holder.registered_app = 'sample_six'
     and v_holder.person_id is null and v_holder.scopes = array['contacts:read', 'messages:send']
-    and v_holder.all_numbers and not v_holder.paused);
+    and v_holder.all_numbers and not v_holder.paused and v_holder.kind = 'access' and v_holder.number_ids is null);
   select * into v_holder from public.app_token_holder(pg_temp.hash_of('six-far access'), 'public_api');
   perform pg_temp.must('CG-6 the same app in another workspace answers with that workspace',
     v_holder.connection_id = v_far and v_holder.company_id = v_c2);
@@ -811,7 +811,8 @@ begin
   update public.app_connections set paused_at = now(), paused_by = v_owner where id = v_bot;
   select * into v_holder from public.app_token_holder(pg_temp.hash_of('six-bot access'), 'public_api');
   perform pg_temp.must('CG-6 a paused connection may do nothing',
-    v_holder.paused and v_holder.scopes = '{}'::text[] and not v_holder.all_numbers);
+    v_holder.paused and v_holder.scopes = '{}'::text[] and not v_holder.all_numbers
+    and v_holder.number_ids = '{}'::uuid[]);
   update public.app_connections set paused_at = null, paused_by = null where id = v_bot;
 
   -- Disconnected: off at the press, back on when the press is taken back.
