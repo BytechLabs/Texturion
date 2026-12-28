@@ -11960,6 +11960,6 @@ The website's settings offered a passkey as the second step, and the sign-in pag
 
 ## D311 - an Android build for testers can go out between releases (amends D50)
 
-- **When somebody waits to try a mend on their own Android phone**, `.github/workflows/android-testers.yml` sends a branch to Google Play's internal testing track. It is built from the last release plus the mend, so it asks nothing of the server that isn't live yet.
+- **When somebody waits to try a mend on their own Android phone**, `.github/workflows/android-testers.yml` sends main to Google Play's internal testing track. The mend is merged first, because the signing keys are given to no other branch.
 - **It skips the checks a release runs**, and only the people on that track's list get it. Customers get what a person promotes in Play Console, and that comes from a release.
-- **The mend goes to main as well**, or the next release would take it away. It is one commit on top of a release, so the next release still has a higher version code.
+- **Whoever starts it looks first whether main's app needs something from the server that isn't live yet.** If it does, the build waits for the release.

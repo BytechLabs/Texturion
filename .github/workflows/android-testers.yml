@@ -1,17 +1,16 @@
 name: Android testers
 
 # An Android build for testers between two releases, when somebody waits to try a mend on
-# their own phone. It sends the branch it is started on, without the checks a release
-# runs, to Google Play's internal testing track, so it reaches only the people on that
-# track's list: customers get a build when a person promotes it in Play Console.
+# their own phone. It sends main, without the checks a release runs, to Google Play's
+# internal testing track, so it reaches only the people on that track's list: customers get
+# a build when a person promotes it in Play Console.
 #
 #   gh api repos/<owner>/<repo>/actions/workflows/android-testers.yml/dispatches \
-#     -f ref=<branch> -f 'inputs[reason]=<why>'
+#     -f ref=main -f 'inputs[reason]=<why>'
 #
-# Start a branch from the last release, so the app asks nothing of the server that isn't
-# live yet, and put everything in one commit on top. The version code is the number of
-# commits, as in ship.yml. Google Play takes each number once, and the next release needs
-# a higher one.
+# Only main can be sent, because the signing keys are given to no other branch. Look first
+# whether main's app asks the server for something that isn't live yet. The version code is
+# the number of commits, as in ship.yml. Google Play takes each number once.
 on:
   workflow_dispatch:
     inputs:
