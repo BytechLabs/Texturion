@@ -56,6 +56,7 @@ struct AutomaticTextsSectionView: View {
         )
         // #460: under the away reply, whose words tell a customer what to text.
         EmergencyCard(scope: scope, company: company, onCompanyUpdated: onCompanyUpdated)
+        FrontDeskCard(scope: scope, company: company, onCompanyUpdated: onCompanyUpdated)
         ReminderRulesCard(scope: scope, businessName: company.name)
         RatingQuestionCard(scope: scope, company: company, onCompanyUpdated: onCompanyUpdated)
         moreOptions
@@ -146,7 +147,6 @@ private struct RatingQuestionCard: View {
                 if company.rating_ask_enabled {
                     VStack(alignment: .leading, spacing: 10) {
                         PreviewBubble(
-                            label: t("domain.autoTextsRatingPreview"),
                             text: words
                         )
                         AutoTextPickerRows(

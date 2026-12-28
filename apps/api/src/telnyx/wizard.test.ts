@@ -32,6 +32,7 @@ const AUTOMATION_SAMPLES = {
   job_rating: "sample3",
   reminder: "sample4",
   quote_reminder: "sample4",
+  front_desk: "sample5",
 } satisfies Record<MessageAutomation, "sample3" | "sample4" | "sample5">;
 
 describe("a brand draft", () => {

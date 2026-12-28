@@ -75,6 +75,7 @@ describe("the registry is the roster", () => {
     expect(killSwitchKeys().toSorted()).toEqual([
       "kill:ai",
       "kill:calls",
+      "kill:front-desk",
       "kill:outbound-send",
       "kill:realtime",
       "kill:visit-answers",

@@ -3,6 +3,8 @@ enum WhatsNewStrings {
     static let section = AppStrings.Section(
         name: "WhatsNewStrings",
         en: [
+            "whatsNew.newCustomerQuestionsTitle": "New customers tell you what you need to know",
+            "whatsNew.newCustomerQuestionsBody": "Somebody new texts and nobody can answer? They can be asked for the address, a photo and their name, one text at a time. Turn it on under Settings, Automatic texts. You choose the questions.",
             "whatsNew.customerPicksTitle": "Let your customer pick the time",
             "whatsNew.customerPicksBody": "Press “Let them pick” where you book a visit. Your customer gets one text with two or three free times and answers with a number. The visit is booked and they get a text that says so.",
             "whatsNew.startWithNoSignalTitle": "No signal? Keep working",
@@ -25,10 +27,10 @@ enum WhatsNewStrings {
             "whatsNew.numberAnswersAtAGlanceBody": "Open a number and press How this number answers. Seven short rows show what it does, and whether that’s its own choice or the same as your workspace. The greeting row says which one callers hear.",
             "whatsNew.thisWasNotMeTitle": "“This wasn’t me” stops big changes",
             "whatsNew.thisWasNotMeBody": "When a workspace is closed, a number released, a lot deleted or a new owner offered, whoever runs it gets an email. One button signs everybody out and stops changes like that for 72 hours.",
-            "whatsNew.codeBeforePasswordTitle": "A code before a new password",
-            "whatsNew.codeBeforePasswordBody": "Changing your password or email address now asks for a code from your email or authenticator app first, so nobody can do it on a phone or computer you left open.",
         ],
         frCA: [
+            "whatsNew.newCustomerQuestionsTitle": "Vos nouveaux clients vous disent l’essentiel",
+            "whatsNew.newCustomerQuestionsBody": "Un nouveau client texte et personne ne peut répondre? On peut lui demander l’adresse, une photo et son nom, un texto à la fois. Activez-le dans Réglages, Textos automatiques. Vous choisissez les questions.",
             "whatsNew.customerPicksTitle": "Laissez votre client choisir l’heure",
             "whatsNew.customerPicksBody": "Touchez « Laisser choisir » en planifiant une visite. Votre client reçoit deux ou trois heures libres et répond par un numéro. La visite est planifiée et un texto le lui confirme.",
             "whatsNew.startWithNoSignalTitle": "Pas de réseau ? Continuez",
@@ -51,8 +53,6 @@ enum WhatsNewStrings {
             "whatsNew.numberAnswersAtAGlanceBody": "Ouvrez un numéro et touchez Comment ce numéro répond. Sept courtes lignes montrent ce qu’il fait, et si c’est son propre choix ou celui de l’espace de travail. L’accueil dit lequel est entendu.",
             "whatsNew.thisWasNotMeTitle": "« Ce n’était pas moi » bloque les gros changements",
             "whatsNew.thisWasNotMeBody": "Fermeture, numéro libéré, suppressions en masse, nouveau propriétaire : ceux qui gèrent l’espace reçoivent un courriel. Un bouton déconnecte tout le monde et bloque ces changements pendant 72 heures.",
-            "whatsNew.codeBeforePasswordTitle": "Un code avant un nouveau mot de passe",
-            "whatsNew.codeBeforePasswordBody": "Changer votre mot de passe ou votre adresse courriel demande maintenant un code reçu par courriel ou de votre application, pour que personne ne le fasse sur un appareil resté ouvert.",
         ]
     )
 }

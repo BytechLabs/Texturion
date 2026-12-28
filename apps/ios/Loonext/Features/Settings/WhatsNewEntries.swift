@@ -3,6 +3,11 @@
 let whatsNewGeneratedEntries: [WhatsNewEntry] = [
     WhatsNewEntry(
         date: "2027-01-02",
+        title: "whatsNew.newCustomerQuestionsTitle",
+        body: "whatsNew.newCustomerQuestionsBody"
+    ),
+    WhatsNewEntry(
+        date: "2027-01-02",
         title: "whatsNew.customerPicksTitle",
         body: "whatsNew.customerPicksBody"
     ),
@@ -55,10 +60,5 @@ let whatsNewGeneratedEntries: [WhatsNewEntry] = [
         date: "2027-01-01",
         title: "whatsNew.thisWasNotMeTitle",
         body: "whatsNew.thisWasNotMeBody"
-    ),
-    WhatsNewEntry(
-        date: "2027-01-01",
-        title: "whatsNew.codeBeforePasswordTitle",
-        body: "whatsNew.codeBeforePasswordBody"
     ),
 ]

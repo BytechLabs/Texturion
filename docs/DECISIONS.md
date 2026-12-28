@@ -10574,6 +10574,7 @@ probe `messages`.
 | `companies.emergency_reply_enabled` | `false` | yes | A text that goes out by itself is the owner's choice. The crew is alerted either way. |
 | `companies.overage_cap_multiplier` | `3` | yes | Sending pauses at three times the plan's allowance, with a warning first, so a bill cannot run away; the owner can raise or clear it. |
 | `companies.mctb_enabled` | `false` |  | A missed-call text goes out in the business's name, so the owner writes and turns it on. |
+| `companies.front_desk_enabled` | `false` |  | It asks customers questions in the business's name, so the owner turns it on. |
 | `companies.caller_id_lookup` | `true` |  | An unknown caller's name is looked up so the crew knows who is ringing. |
 | `companies.push_include_content` | `true` |  | A notification shows what the customer wrote, so a reply does not wait for the app to open. |
 | `companies.first_message_identification` | `false` |  | The first text is the person's own words; adding the business name is opt-in. |
@@ -10599,6 +10600,7 @@ probe `messages`.
 | `companies.auto_reply_cooldown_minutes` | `180` |  | One automatic reply per conversation every three hours, so a customer is not answered by a machine twice. |
 | `companies.away_message` | `null` |  | Empty until the owner writes one; the away reply needs it. |
 | `companies.mctb_message` | `null` |  | Empty until the owner writes one; the missed-call text needs it. |
+| `companies.front_desk_questions` | `null` |  | Empty means our own three: the address, a photo and the name. |
 | `companies.emergency_keywords` | `null` |  | The built-in list of emergency words applies until the owner edits it. |
 | `companies.emergency_message` | `null` |  | The built-in emergency reply applies until the owner writes one. |
 | `companies.offramp_message` | `null` |  | A closing workspace sends nothing from its old number unless the departing owner writes it. |
@@ -12789,3 +12791,20 @@ Lou's list worked the wrong way round. A new button was not Lou's until somebody
 - **What is only a person's own is theirs to ask for:** what they have read, mute and follow, a task they follow, their saved views, their For you page and their notifications.
 - **A change that sets the whole of something waits until nothing can be lost.** Where a request may leave a field out and the app would clear it, Lou does not propose it until the server fills in what is stored.
 - **A change is proposed only once its card can show it whole.** The others are the person's to do in the app until then, and that list only gets shorter. Three settings routes wait for a written list of the fields Lou may send.
+
+## D301 - the front desk asks what the crew needs to know
+
+Somebody new texts at eight in the evening that their shower leaks. The away reply says when the crew is back, and in the morning somebody still has to ask where it is, what it looks like and who they are. The next business has often answered by then.
+
+- **When somebody new texts and nobody answers, they get the owner's questions, one at a time.** It starts with the address and the name, and there is room for a third: a photo, or one the owner writes. After the last answer they are thanked, and it stops.
+- **It asks only what isn't known.** A photo or a street in what they wrote already, or a name on their contact, is not asked for.
+- **A person always comes first.** A text or a call from the crew stops it at once. In opening hours it waits 10 minutes for that, and otherwise one minute after their last text, because people write in pieces. When they wrote back to a missed-call text it is one minute as well, since nobody picked up.
+- **It never answers anything.** A question back, an emergency word, "who is this" or a stop ends it, and so do gas, fire and smoke, and the crew hears of the text as always. No price, no time and no promise ever comes from it, and there is no AI in it.
+- **One text, not two.** After hours the first question is in the same text as the away reply. When it can't ask, the away reply goes out as it always did.
+- **An answer fills in an empty name or address, never one that is there.** Only a plain answer does. Anything else stays in the conversation for a person to read. The contact's history says that the customer said it.
+- **Nobody is made to look as if they answered.** The inbox says "Automatic:" where it says "You:" for a person, for every text the app sends by itself. When that text answered a customer, the inbox shows what they wrote, because the answer is the same for everybody. The history puts automatic texts down to the automation. The conversation names it at the first question. The ones after an answer say "Sent automatically", so nobody takes them for a colleague's. A contact's history keeps one line a day for their texts and one for ours, because what was said is in the conversation.
+- **New means that nobody on the crew texted or spoke with them in the last 30 days**, that they have no open task and that they weren't asked in that time either. A short code, a toll-free number and a number abroad are never asked.
+- **It can't use up the texts a crew needs.** It takes on 10 new customers in 24 hours on Starter and 25 on Pro, and stops earlier when the hour or the month is running short. The owner gets one email a day about that.
+- **It is off until an owner turns it on.** A question can't have a link or a field in it, and has to fit in one text. The page says not to ask for card or ID numbers, because answers stay in the inbox.
+- A switch of ours, `kill:front-desk`, stops it everywhere.
+- By phone it would need a price and legal wording, so this is about texts only.
