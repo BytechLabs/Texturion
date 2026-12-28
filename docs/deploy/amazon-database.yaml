@@ -131,12 +131,58 @@ Resources:
       PubliclyAccessible: true
       VPCSecurityGroups: [!Ref Door]
       DBParameterGroupName: !Ref Settings
-      # Any minute of the last 14 days can be restored.
-      BackupRetentionPeriod: 14
+      # Any minute of the last 35 days can be restored, which is as many as Amazon allows.
+      BackupRetentionPeriod: 35
       PreferredBackupWindow: 08:00-08:30
       PreferredMaintenanceWindow: sun:09:00-sun:09:30
       CopyTagsToSnapshot: true
       DeletionProtection: true
+
+  # Older days than the 35 above: one a week, kept for 90 days (D305). Each is a snapshot that deletes itself, and only what changed
+  # since the one before is stored. The hours keep clear of the daily backup and Sunday's
+  # maintenance, because two at once make a copy that shares nothing with the others.
+  Copies:
+    Type: AWS::Backup::BackupVault
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BackupVaultName: loonext
+
+  CopyPlan:
+    Type: AWS::Backup::BackupPlan
+    Properties:
+      BackupPlan:
+        BackupPlanName: loonext
+        BackupPlanRule:
+          - RuleName: weekly
+            TargetBackupVault: !Ref Copies
+            ScheduleExpression: cron(0 4 ? * SUN *)
+            StartWindowMinutes: 60
+            CompletionWindowMinutes: 180
+            Lifecycle: { DeleteAfterDays: 90 }
+
+  CopyRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: backup.amazonaws.com }
+            Action: sts:AssumeRole
+            Condition: { StringEquals: { aws:SourceAccount: !Ref "AWS::AccountId" } }
+      ManagedPolicyArns:
+        - !Sub "arn:${AWS::Partition}:iam::aws:policy/service-role/AWSBackupServiceRolePolicyForBackup"
+
+  CopyOfTheDatabase:
+    Type: AWS::Backup::BackupSelection
+    Properties:
+      BackupPlanId: !Ref CopyPlan
+      BackupSelection:
+        SelectionName: loonext
+        IamRoleArn: !GetAtt CopyRole.Arn
+        Resources:
+          - !Sub "arn:${AWS::Partition}:rds:${AWS::Region}:${AWS::AccountId}:db:${Database}"
 
   # Whole copies, taken before a move or a risky change.
   Backups:
@@ -162,6 +208,12 @@ Resources:
             ExpirationInDays: 90
             NoncurrentVersionExpiration: { NoncurrentDays: 7 }
             AbortIncompleteMultipartUpload: { DaysAfterInitiation: 2 }
+          # The last copy of the database before it moved here. A week is enough to miss something.
+          - Id: old-copy-gone-after-7-days
+            Status: Enabled
+            Prefix: supabase/
+            ExpirationInDays: 7
+            NoncurrentVersionExpiration: { NoncurrentDays: 1 }
 
   BackupsPolicy:
     Type: AWS::S3::BucketPolicy
@@ -282,6 +334,9 @@ Resources:
               - Effect: Allow
                 Action: rds:DescribeDBInstances
                 Resource: !Sub "arn:${AWS::Partition}:rds:${AWS::Region}:${AWS::AccountId}:db:${Database}"
+              - Effect: Allow
+                Action: [backup:DescribeBackupVault, backup:ListRecoveryPointsByBackupVault]
+                Resource: !GetAtt Copies.BackupVaultArn
 
 Outputs:
   Host:

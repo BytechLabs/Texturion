@@ -167,12 +167,25 @@ declare
     -- #243: the credentials themselves. No contact data, and said so in §5
     -- rather than left implied.
     'api_keys',
+    -- D275: a workspace's own apps, its connections to apps and the limits set
+    -- for it. User ids and names of permissions; no contact data and no token.
+    'company_apps', 'app_connections', 'app_connection_numbers', 'app_limit_rows',
+    -- D275: a request to connect an app and the tokens a connection carries. User
+    -- ids, an app's addresses and hashes; no contact data and no token.
+    'app_allow_requests', 'app_tokens',
+    -- D275: how much of a daily or hourly limit was used. A connection's id or a
+    -- user id beside a number; no contact data.
+    'app_counts',
     -- Counts and times of a member's large contact exports and deletions.
     'bulk_contact_notices',
     'data_exports', 'usage_events', 'usage_alerts', 'egress_events',
     'company_ai_usage', 'call_records', 'provider_costs', 'billing_disputes',
     -- §6 no personal data
-    'alert_email_days', 'app_release_policy', 'company_modules', 'conversation_reads',
+    'alert_email_days', 'app_release_policy',
+    -- D275: our own off switches for connected apps. An app's id, a time, the
+    -- database sign-in that pressed it and our own reason; nobody's data.
+    'app_switches',
+    'company_modules', 'conversation_reads',
     'conversation_tags', 'feature_flags', 'feature_flag_overrides',
     'grace_notices', 'high_priority_push_budget', 'high_priority_push_days',
     'inbound_notification_days', 'live_updates_taken', 'message_mentions',

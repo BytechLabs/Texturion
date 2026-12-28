@@ -161,9 +161,12 @@ the regulator.
 - A customer can delete their workspace. Deletion is reversible for **30 days**
   and irreversible after that.
 - **Deletion is not complete in every store, and the exceptions are enumerated
-  rather than implied.** Today that is one: a message sent through the website
-  contact form is held outside any workspace, is deleted on its own schedule
-  after a year, and can be removed sooner on request.
+  rather than implied.** Today there are two. A message sent through the
+  website contact form is held outside any workspace, is deleted on its own
+  schedule after a year, and can be removed sooner on request. Backup copies of
+  our database can still hold deleted data for about three months. We
+  only use them to recover the database or a customer's account after something
+  goes wrong, and each copy deletes itself.
 - A user with the `records.delete` permission can delete a message, conversation,
   call, voicemail or contact. Deleted records move to the Trash for **30 days**,
   where the customer can restore them. Purging a message, conversation, call or

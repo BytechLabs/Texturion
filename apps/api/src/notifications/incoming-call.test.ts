@@ -305,6 +305,49 @@ describe("notifyIncomingCall — native device push (#151)", () => {
     expect(byToken["token-b"]).toMatchObject({ title: "Incoming call", url: "/calls?call=sess-1" });
   });
 
+  it("names the caller in two parts, and leaves out what is unknown or hidden", async () => {
+    const account = await makeServiceAccount();
+    const service = fcmService();
+    const { sb } = nativeWorld([
+      { id: DEVICE_ROW_ID, user_id: USER_A, platform: "android", token: DEVICE_TOKEN, locale: "en" },
+    ]);
+    stubFetch(sb.route, ...service.routes);
+    const env2 = fcmEnv(account);
+    const ring = (caller: string | null, callerName: string | null) =>
+      notifyIncomingCall(env2, getDb(env2), { ...INPUT, caller, callerName, userIds: [USER_A] });
+
+    await ring("+16045550109", "Dana Smith");
+    await ring("+16045550109", null);
+    await ring(null, "Dana Smith");
+
+    const [named, unnamed, hidden] = service.sends.map(({ message }) => message.data);
+    expect(named).toMatchObject({ caller_name: "Dana Smith", caller_number: "+16045550109" });
+    expect(unnamed).toMatchObject({ caller_number: "+16045550109" });
+    expect(unnamed).not.toHaveProperty("caller_name");
+    expect(hidden).not.toHaveProperty("caller_name");
+    expect(hidden).not.toHaveProperty("caller_number");
+  });
+
+  it("leaves the ring to the iPhone's own calling system, but still announces a transfer", async () => {
+    const account = await makeServiceAccount();
+    const service = fcmService();
+    const { sb } = nativeWorld([
+      { id: DEVICE_ROW_ID, user_id: USER_A, platform: "ios", token: DEVICE_TOKEN, locale: "en" },
+    ]);
+    stubFetch(sb.route, ...service.routes);
+    const env2 = fcmEnv(account);
+
+    await notifyIncomingCall(env2, getDb(env2), { ...INPUT, userIds: [USER_A] });
+    await notifyIncomingCall(env2, getDb(env2), {
+      ...INPUT, userIds: [USER_A], transfer: { id: "transfer-one", senderUserId: USER_B },
+    });
+
+    const [ring, transfer] = service.sends.map(({ message }) => message);
+    expect(ring).not.toHaveProperty("notification");
+    expect(ring).toMatchObject({ apns: { payload: { aps: { "content-available": 1 } } } });
+    expect(transfer).toHaveProperty("notification");
+  });
+
   it("names the sender in the target's language and carries the transfer marker", async () => {
     const account = await makeServiceAccount();
     const service = fcmService();

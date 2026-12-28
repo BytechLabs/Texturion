@@ -29,12 +29,31 @@ func callerDisplayName(_ call: Call, locale: String?) -> String {
     knownCaller(call) ?? AppStrings.translate(locale, "contactsTasks.callUnknownCaller")
 }
 
+/// Whether a call can ring this phone: a line to be called on, and a role that
+/// takes calls.
+func canBeRung(role: String?, me: Me, companyId: String) -> Bool {
+    guard MemberRole.has(role, Capability.conversationsSend),
+          let company = me.company, company.id == companyId else { return false }
+    return company.numbers.contains { $0.number_e164?.isBlank == false }
+}
+
+/// Who a VoIP push says is calling. The push's own number is the workspace's
+/// line, so our server puts the caller in the name: "Dana Smith +16045550109",
+/// or the number alone. A name without a number is the phone network's name for
+/// the line, never a caller.
 func pushedCallerIdentity(
     number: String,
     name: String,
     workspaceNumbers: Set<String>?,
     locale: String
 ) -> (name: String, number: String) {
+    if let mark = name.range(of: #"\+[1-9][0-9]{6,14}$"#, options: .regularExpression) {
+        let caller = String(name[mark])
+        if caller != Nanp.normalize(number) ?? number {
+            let known = name[..<mark.lowerBound].trimmingCharacters(in: .whitespaces)
+            return (known.isEmpty ? formatPhone(caller) : known, caller)
+        }
+    }
     let normalized = Nanp.normalize(number) ?? number
     guard let workspaceNumbers, !workspaceNumbers.isEmpty, !number.isBlank,
           !workspaceNumbers.contains(normalized) else {

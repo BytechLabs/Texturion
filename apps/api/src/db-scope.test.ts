@@ -132,6 +132,16 @@ const TENANT_TABLES = new Set([
   // #243: the workspace API credentials. An unscoped read would hand one
   // tenant the hash of another tenant own live key.
   "api_keys",
+  // D275: a workspace's own apps, its connections to other apps with what each
+  // was allowed, and the limits set for it. An unscoped write could let one
+  // workspace's app into another's.
+  "company_apps", "app_connections", "app_connection_numbers", "app_limit_rows",
+  // D275: the request behind a press on Allow and the tokens a connection
+  // carries. The server holds no grant on either and asks through functions.
+  "app_allow_requests", "app_tokens",
+  // D275: how much of a daily or hourly limit was used. Counted by a function;
+  // the server holds no grant on the table.
+  "app_counts",
 ]);
 
 /**
@@ -182,6 +192,10 @@ const RULES: { name: string; why: string; test: RegExp }[] = [
  * Derived from the live schema and asserted by the SQL suite.
  */
 const NULLABLE_SCOPE = new Set([
+  // The workspace is picked at the press on Allow, not before.
+  "app_allow_requests",
+  // A limit set for everyone or for a plan belongs to no workspace.
+  "app_limit_rows",
   "billing_disputes",
   "number_port_outs",
   "task_map_rows",
