@@ -37,8 +37,16 @@ packages/shared/vectors
 # The trigger, the enum, and every wire name they publish.
 supabase/migrations
 
-# Server-side unions and price books the ports are checked against.
-apps/api/src
+# Server-side unions and price books the ports are checked against. File by file, since
+# scripts/ci/android-needed.mjs also reads this list: with all of apps/api/src here, a
+# change to any route asked for the whole Android job.
+apps/api/src/ai/run.ts
+apps/api/src/billing/cancellation-notice.ts
+apps/api/src/billing/grace.ts
+apps/api/src/routes/billing.ts
+apps/api/src/routes/contacts.ts
+apps/api/src/routes/core/events.ts
+apps/api/src/webhooks/stripe.ts
 
 # #607 A3: web's timeline, for the payment-line agreement guard.
 apps/web/src/components/thread

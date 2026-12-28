@@ -294,6 +294,10 @@ class SoftphoneManager private constructor(
             }
         }
 
+        override fun updateIncomingCall(session: String, callerName: String, callerNumber: String) {
+            notifier.updateIncoming(session, callerName, callerNumber)
+        }
+
         override fun onIncomingCallAdded(session: String) {
             beacon(RingBeaconStage.OS_REPORTED, serverSessionFor(session))
         }
@@ -328,14 +332,15 @@ class SoftphoneManager private constructor(
         // prefetches against the token mint / ring-me.
         PushHooks.lastCallWakeAtMs = System.currentTimeMillis()
         val session = content.callSessionId
-        if (session == null) {
+        // Until the other workspace's line is ours, Answer could not connect its call.
+        if (session == null || core.switchWaiting) {
             postPushNotification(appContext, content)
             return
         }
-        val callerHint = CallWakePolicy.callerHintFromPushBody(content.body)
+        val callerHint = content.callerNumber ?: CallWakePolicy.callerHintFromPushBody(content.body)
         // §5: OS shows the incoming UI from the push, pre-INVITE (idempotent
         // with the INVITE trigger — one Telecom call per session).
-        runCatching { registerIncomingWake(session, content.title, callerHint.orEmpty(), content.transferId) }
+        runCatching { registerIncomingWake(session, content.callerName.orEmpty(), callerHint.orEmpty(), content.transferId) }
         scope.launch {
             try {
                 core.onIncomingCallPush(session, callerHint, content.transferId)
@@ -414,7 +419,7 @@ class SoftphoneManager private constructor(
         core.onIncomingCallPush(sessionId, callerHint, transferId) {
             if (transferId != null) {
                 runCatching {
-                    registerIncomingWake(sessionId, CallNotifier.unknownCaller(), callerHint.orEmpty(), transferId)
+                    registerIncomingWake(sessionId, "", callerHint.orEmpty(), transferId)
                 }
             }
         }
@@ -516,7 +521,7 @@ class SoftphoneManager private constructor(
         // restarting re-evaluates the type and upgrades it to include microphone
         // (idempotent — same notification id, no user-visible change).
         runCatching {
-            CallForegroundService.start(appContext, copy("telephony.ongoingCall"))
+            CallForegroundService.start(appContext, copy("telephony.ongoingCall"), ongoing = true)
         }
         leg?.let {
             runCatching { core.answer(it.id) }
@@ -561,7 +566,7 @@ class SoftphoneManager private constructor(
         // Every accept path must re-assert the FGS: one started at ring time (before
         // RECORD_AUDIO existed) is phoneCall-only and carries no background mic right.
         runCatching {
-            CallForegroundService.start(appContext, copy("telephony.ongoingCall"))
+            CallForegroundService.start(appContext, copy("telephony.ongoingCall"), ongoing = true)
         }
         core.answer(id)
     }
@@ -576,6 +581,15 @@ class SoftphoneManager private constructor(
             ?.let { beacon(RingBeaconStage.DECLINED, it.sessionId) }
         core.hangup(id)
     }
+
+    /** Hang up from the ongoing-call notice: the call it shows, or one still connecting. */
+    fun hangUpFromNotice() {
+        val call = noticeCall(core.state.value)
+        if (call != null) hangup(call.id) else registry.endAnswered()
+    }
+
+    private fun noticeCall(snapshot: SoftphoneSnapshot): CallSnapshot? =
+        snapshot.activeCall ?: snapshot.liveCalls.firstOrNull { it.phase != CallPhase.RINGING }
 
     // ------------------------------------------------------------ ring beacons
 
@@ -759,18 +773,18 @@ class SoftphoneManager private constructor(
         // sharing the service's id could not be cancelled while the service ran,
         // which is what left an "ongoing call" stuck after hanging up).
         runCatching {
-            val live = snapshot.liveCalls.filter { it.phase != CallPhase.RINGING }
-            val featured = snapshot.activeCall ?: live.firstOrNull()
+            val featured = noticeCall(snapshot)
             if (featured != null) {
                 CallForegroundService.start(
                     appContext,
-                    title = featured.peerName.ifBlank { featured.peerNumber },
+                    title = CallNotifier.ringTitle(featured.peerName, featured.peerNumber),
                     text = if (featured.phase == CallPhase.HELD) {
                         copy("telephony.callOnHold")
                     } else {
                         copy("telephony.callInProgress")
                     },
                     sinceMs = featured.activeSinceMs,
+                    ongoing = true,
                 )
                 // The "Connecting…" row hands off to the ongoing one. Cancel by the
                 // LEG ID, which is what it was posted under — an outbound call has no
@@ -838,6 +852,7 @@ class SoftphoneManager private constructor(
             connectivity.registerDefaultNetworkCallback(
                 object : android.net.ConnectivityManager.NetworkCallback() {
                     override fun onAvailable(network: android.net.Network) {
+                        core.checkLiveCalls()
                         core.scheduleRecover()
                     }
                 },
@@ -849,7 +864,10 @@ class SoftphoneManager private constructor(
         scope.launch {
             ProcessLifecycleOwner.get().lifecycle.addObserver(
                 LifecycleEventObserver { _, event ->
-                    if (event == Lifecycle.Event.ON_START) core.scheduleRecover()
+                    if (event == Lifecycle.Event.ON_START) {
+                        core.checkLiveCalls()
+                        core.scheduleRecover()
+                    }
                 },
             )
         }

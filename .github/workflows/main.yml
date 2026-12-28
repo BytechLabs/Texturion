@@ -1,15 +1,14 @@
 name: Main
 
-# THE ONLY PIPELINE FOR `main`. Five jobs, in order, and each one's name says
-# what it is for:
+# THE ONLY PIPELINE FOR `main`. In order, and each one's name says what it is for:
 #
 #   Is this one checked — the newest commit, or one that carries a release? An
 #                       older one stops here, green, having shipped nothing.
 #   Gate              — does this commit pass everything? (calls checks.yml, the
 #                       same gate a pull request runs, so a PR and a merge
 #                       cannot be checked differently)
-#   iOS package       beside Gate, and Version & changelog waits for both: does
-#   lockfile          the committed Package.resolved match what Xcode resolves?
+#   iPhone            — the iPhone app's own tests, beside Gate. They need a Mac, and
+#                       only the iPhone app waits for them (D318).
 #   Version &         — release-please. On almost every push this only REWRITES
 #   changelog           the open release pull request and ships nothing. On the
 #                       push that IS that PR merging, it cuts the versions,
@@ -17,6 +16,8 @@ name: Main
 #   Ship to           — production. Runs ONLY when the release PR was the thing
 #   production          that merged, so merging to main and shipping to
 #                       customers are different events (D50).
+#   Ship the iPhone   — the app goes to App Store Connect, once a release is cut and
+#   app                 the iPhone's own tests have passed.
 #
 # #493: the middle job used to be called just "Release", and the owner could
 # not tell from the checks list whether a green tick meant "this went to
@@ -125,6 +126,19 @@ jobs:
     uses: ./.github/workflows/checks.yml
 
   # ---------------------------------------------------------------------------
+  # Beside Gate rather than in it. GitHub gives a job up when it finds no Mac for about
+  # fifteen minutes, and on 2026-12-28 that stopped a release whose website and server
+  # had passed everything. Start this one again when it happens: the app goes out then.
+  # ---------------------------------------------------------------------------
+  iphone:
+    name: iPhone
+    needs: asked
+    if: needs.asked.outputs.gate == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/iphone.yml
+
+  # ---------------------------------------------------------------------------
   # Keeps the release PR current, and on the merge of that PR, cuts the
   # versions, changelogs, tags and GitHub Releases.
   #
@@ -200,8 +214,8 @@ jobs:
           fi
 
   # ---------------------------------------------------------------------------
-  # Production. api and web deploy themselves; the phone apps are built as
-  # release artifacts and attached to the GitHub Release.
+  # Production. api and web deploy themselves, and the Android app is built and sent.
+  # The iPhone app has its own job below.
   #
   # `always()` so a manual dispatch (which skips Version & changelog) still
   # reaches this job. It also lets the job start after a failed or skipped one, so the gate's
@@ -237,7 +251,73 @@ jobs:
     # ship.yml signs in to AWS with a token GitHub makes for the job.
     permissions:
       contents: read
-      issues: write
       id-token: write
     uses: ./.github/workflows/ship.yml
     secrets: inherit
+
+  # ---------------------------------------------------------------------------
+  # The iPhone app, never before its own tests passed on this very commit. It doesn't
+  # wait for `ship`, as it never has: the phone apps reach customers days later, when a
+  # person submits them.
+  # ---------------------------------------------------------------------------
+  ship-iphone:
+    name: Ship the iPhone app
+    needs: [gate, iphone, release]
+    if: >-
+      always() &&
+      github.ref == 'refs/heads/main' &&
+      needs.gate.result == 'success' &&
+      needs.iphone.result == 'success' &&
+      (github.event_name == 'workflow_dispatch' ||
+       needs.release.outputs.released == 'true')
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ship-iphone.yml
+    secrets: inherit
+
+  # ---------------------------------------------------------------------------
+  # The store handoff, as a tracked to-do rather than a log line (#443).
+  #
+  # THE GAP THIS CLOSES. The `What is left to do by hand` notices of both apps are the
+  # only thing standing between a built artifact and a shipped app, and a notice
+  # lives in a run summary somebody has to deliberately open. Meanwhile the same
+  # push tags a version, writes a changelog, and generates the store's "What's new"
+  # text. So the system could reach a state where a version is tagged, notes are
+  # published, and the app was never submitted — with nothing anywhere saying so.
+  #
+  # An open issue is the signal that was missing: it survives the run, it is visible
+  # without opening anything, and it closes when the work is actually done. Same
+  # shape as #387 (an expected thing not happening needs a signal) applied to the
+  # release path.
+  #
+  # IT DOES NOT DUPLICATE. One issue per release, found by title; a re-run comments
+  # instead of filing a second one.
+  #
+  # IT RUNS EVEN WHEN A MOBILE BUILD FAILED, or the iPhone app got no Mac, on purpose. "The iOS archive did not
+  # build, so there is nothing to sign" is exactly the kind of thing that should be
+  # written down rather than inferred from an absence.
+  # ---------------------------------------------------------------------------
+  handoff:
+    name: Store handoff to-do
+    needs: [ship, ship-iphone]
+    if: ${{ !cancelled() && needs.ship.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # The whole point of this job: it files the to-do.
+      issues: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0 # tags: release-please has already tagged this commit
+          persist-credentials: false
+
+      - name: File or update the release-day to-do
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ANDROID_RESULT: ${{ needs.ship.outputs.android || 'failure' }}
+          ANDROID_UPLOADED: ${{ needs.ship.outputs.android_uploaded || 'false' }}
+          IOS_RESULT: ${{ needs.ship-iphone.result }}
+          IOS_UPLOADED: ${{ needs.ship-iphone.outputs.uploaded || 'false' }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: bash .github/scripts/store-handoff.sh
