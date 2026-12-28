@@ -29,7 +29,9 @@ permissions:
 jobs:
   ios:
     name: Send to TestFlight
-    runs-on: macos-latest
+    # An Intel Mac, apart from every other iPhone job here. Those ask for Apple's own
+    # chips, which GitHub runs short of for hours. The app it builds is the same.
+    runs-on: macos-26-intel
     environment: production
     timeout-minutes: 60
     defaults:
