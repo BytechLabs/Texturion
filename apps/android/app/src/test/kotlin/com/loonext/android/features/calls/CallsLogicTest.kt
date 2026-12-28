@@ -96,6 +96,8 @@ class CallsLogicTest {
         assertEquals("(415) 555-0134", callerHeroLine("", "+14155550134"))
         assertEquals("(415) 555-0134", callerHeroLine("   ", "+14155550134"))
         // Nothing at all is null, so the screen names it in the reader's language.
+        // The call carries the number where a name would be when nobody knows one.
+        assertEquals("(415) 555-0134", callerHeroLine("+14155550134", "+14155550134"))
         assertNull(callerHeroLine("", ""))
         assertNull(callerHeroLine("  ", "  "))
         // A non-NANP number is shown as-is rather than dropped.
@@ -108,6 +110,8 @@ class CallsLogicTest {
         assertEquals("(415) 555-0134", callerSubLine("Dana Fix-It", "+14155550134"))
         // Number IS the hero: no echo below.
         assertNull(callerSubLine("", "+14155550134"))
+        assertNull(callerSubLine("+14155550134", "+14155550134"))
+        assertNull(callerSubLine("(415) 555-0134", "+14155550134"))
         assertNull(callerSubLine("   ", "+14155550134"))
         // No number to show.
         assertNull(callerSubLine("Dana Fix-It", ""))

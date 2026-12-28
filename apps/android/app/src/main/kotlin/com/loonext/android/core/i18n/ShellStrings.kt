@@ -41,6 +41,10 @@ object ShellStrings : AppStrings.Section {
             "Missed calls",
         "push.channelMissedCallsDesc" to
             "Calls to your business number that nobody picked up.",
+        "push.channelOngoingCallsName" to
+            "Call in progress",
+        "push.channelOngoingCallsDesc" to
+            "The call you are in, with a way back to it.",
         "push.channelTaskRemindersName" to
             "Task reminders",
         "push.channelTaskRemindersDesc" to
@@ -336,6 +340,10 @@ object ShellStrings : AppStrings.Section {
             "Appels manqués",
         "push.channelMissedCallsDesc" to
             "Appels à votre numéro d'affaires que personne n'a pris.",
+        "push.channelOngoingCallsName" to
+            "Appel en cours",
+        "push.channelOngoingCallsDesc" to
+            "L'appel auquel vous participez, pour y revenir.",
         "push.channelTaskRemindersName" to
             "Rappels de tâches",
         "push.channelTaskRemindersDesc" to

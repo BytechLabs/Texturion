@@ -140,7 +140,7 @@ class InCallTalkBackSemanticsTest {
         assertEquals("Incoming call", unknown)
         assertEquals(null, CallNotifier.incomingRingText(unknown))
         assertEquals("Incoming call", CallNotifier.incomingRingText(CallNotifier.ringTitle("Maria Alvarez", "")))
-        assertEquals("+14155550123", CallNotifier.ringTitle("", "+14155550123"))
+        assertEquals("(415) 555-0123", CallNotifier.ringTitle("", "+14155550123"))
     }
 
     @Test fun `the words a call notice shows come from the catalogue`() {

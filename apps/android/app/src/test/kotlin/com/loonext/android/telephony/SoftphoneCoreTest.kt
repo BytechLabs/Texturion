@@ -93,6 +93,7 @@ class SoftphoneCoreTest {
     private var ringMeBehavior: () -> RingAck =
         { RingAck(ok = true, rang = true, state = CallWakePolicy.STATE_RINGING) }
     private val ringMeNoLocalLeg = mutableListOf<Boolean>()
+    private val authorizedFor = mutableListOf<String>()
     private val ringMeTransferIds = mutableListOf<String?>()
 
     /** Every session the per-session fast-path decline POSTed (#171 R1). */
@@ -137,12 +138,15 @@ class SoftphoneCoreTest {
             to: String?,
             phoneNumberId: String?,
             contactPhoneE164: String?,
-        ): BrowserCallAuth = BrowserCallAuth(
-            from = "+15550001111",
-            to = "+15552223333",
-            client_state = serverClientState,
-            call_session_id = authCallSessionId,
-        )
+        ): BrowserCallAuth {
+            authorizedFor += companyId
+            return BrowserCallAuth(
+                from = "+15550001111",
+                to = "+15552223333",
+                client_state = serverClientState,
+                call_session_id = authCallSessionId,
+            )
+        }
 
         override suspend fun resolveByLeg(companyId: String, legCcid: String): LegResolution {
             byLegHits.incrementAndGet()
@@ -293,6 +297,11 @@ class SoftphoneCoreTest {
                 headerLegKind?.let { add(TelecomCallReducer.LEG_HEADER_NAME to it) }
             }
             _events.tryEmit(SdkEvent.Incoming(handle, name, number, customHeaders = headers))
+        }
+
+        /** A connection error, such as no network. The SDK keeps the call and reconnects. */
+        fun fail() {
+            _events.tryEmit(SdkEvent.Error("No Network Connection"))
         }
 
         /** #195 F1: the socket died (client rebuild ahead) — the zombie source. */
@@ -1682,6 +1691,159 @@ class SoftphoneCoreTest {
         runCurrent()
         assertEquals("an engaged call refuses the reset", 2, h.sdk.connects)
         assertFalse(leg.ended)
+        h.scope.cancel()
+    }
+
+    // ------------------------------------------- a call ends when it is over
+
+    /** An inbound call of [session], answered and connected. */
+    private fun TestScope.answered(h: Harness, session: String, id: String = "in-1"): FakeHandle {
+        val leg = FakeHandle(id, callControlId = "ccid-$id")
+        h.sdk.ring(leg, headerSession = session)
+        runCurrent()
+        h.core.answer(id)
+        leg.phaseFlow.value = CallPhase.ACTIVE
+        runCurrent()
+        return leg
+    }
+
+    private fun Harness.phases() = core.state.value.liveCalls.map { it.phase }
+
+    @Test
+    fun `a call the server ended ends here even when its own goodbye was lost`() = runTest {
+        for (state in listOf(CallPhase.ACTIVE, CallPhase.HELD)) {
+            val h = harness()
+            h.core.start("company-1")
+            h.core.awaitReady()
+            val leg = answered(h, "S1")
+            leg.phaseFlow.value = state
+            runCurrent()
+
+            h.core.onCallSessionUpdate("S1", "ended_answered")
+            runCurrent()
+
+            assertEquals(emptyList<CallPhase>(), h.phases())
+            assertTrue("the microphone is let go", leg.ended)
+            h.scope.cancel()
+        }
+    }
+
+    @Test
+    fun `another call ending leaves this one alone`() = runTest {
+        val h = harness()
+        h.core.start("company-1")
+        h.core.awaitReady()
+        val leg = answered(h, "S1")
+
+        h.core.onCallSessionUpdate("S2", "ended_answered")
+        h.core.onCallSessionUpdate("S1", "answered")
+        runCurrent()
+
+        assertEquals(listOf(CallPhase.ACTIVE), h.phases())
+        assertFalse(leg.ended)
+        h.scope.cancel()
+    }
+
+    @Test
+    fun `a new call rings after one whose ending never arrived`() = runTest {
+        val h = harness()
+        h.core.start("company-1")
+        h.core.awaitReady()
+        answered(h, "S1")
+        sessionStateBehavior = { session ->
+            LiveSessionState(session, state = if (session == "S1") "ended_answered" else "ringing")
+        }
+
+        h.core.onIncomingCallPush("S2", callerHint = "+15550001111")
+
+        assertEquals("the new call asked to ring", listOf(true), ringMeNoLocalLeg)
+        assertEquals(emptyList<CallPhase>(), h.phases())
+        h.scope.cancel()
+    }
+
+    @Test
+    fun `a call that is really going on keeps the phone line`() = runTest {
+        val h = harness()
+        h.core.start("company-1")
+        h.core.awaitReady()
+        val leg = answered(h, "S1")
+        sessionStateBehavior = { LiveSessionState(it, state = "answered") }
+
+        // The connection breaks. The SDK mends its own; a new client would drop the call.
+        h.sdk.fail()
+        runCurrent()
+        assertEquals(SoftphoneStatus.DISCONNECTED, h.core.state.value.status)
+        h.core.start("company-1")
+        advanceTimeBy(30_000)
+        runCurrent()
+
+        assertEquals("nothing replaced the client", 1, h.sdk.connects)
+        assertEquals(listOf(CallPhase.ACTIVE), h.phases())
+
+        leg.phaseFlow.value = CallPhase.ENDED
+        advanceTimeBy(5_000)
+        runCurrent()
+        assertEquals("connected again once the call is over", 2, h.sdk.connects)
+        h.scope.cancel()
+    }
+
+    @Test
+    fun `with the line down the server is asked, so a finished call still ends`() = runTest {
+        val h = harness()
+        h.core.start("company-1")
+        h.core.awaitReady()
+        answered(h, "S1")
+        var over = false
+        sessionStateBehavior = { LiveSessionState(it, state = if (over) "ended_answered" else "answered") }
+        h.sdk.fail()
+        advanceTimeBy(SoftphoneCore.CALL_CHECK_MS + 1)
+        runCurrent()
+        assertEquals(listOf(CallPhase.ACTIVE), h.phases())
+
+        over = true
+        advanceTimeBy(SoftphoneCore.CALL_CHECK_MS)
+        runCurrent()
+
+        assertEquals(emptyList<CallPhase>(), h.phases())
+        h.scope.cancel()
+    }
+
+    @Test
+    fun `changing workspace during a call waits for the call to end`() = runTest {
+        val h = harness()
+        h.core.start("company-1")
+        h.core.awaitReady()
+        val leg = answered(h, "S1")
+
+        h.core.start("company-2")
+        runCurrent()
+        assertEquals(listOf(CallPhase.ACTIVE), h.phases())
+        assertEquals("company-1", h.core.companyId)
+        assertTrue(h.core.switchWaiting)
+        assertTrue(runCatching { h.core.placeCall(displayName = "Ari", to = "+15552223333") }.isFailure)
+        assertEquals("nobody is rung from the workspace that was left", emptyList<String>(), authorizedFor)
+
+        leg.phaseFlow.value = CallPhase.ENDED
+        runCurrent()
+        assertFalse(h.core.switchWaiting)
+        assertEquals("company-2", h.core.companyId)
+        assertEquals(2, h.sdk.connects)
+        h.scope.cancel()
+    }
+
+    @Test
+    fun `a second call is not placed while the line is down under the first`() = runTest {
+        val h = harness()
+        h.core.start("company-1")
+        h.core.awaitReady()
+        answered(h, "S1")
+        h.sdk.fail()
+        runCurrent()
+
+        assertTrue(runCatching { h.core.placeCall(displayName = "Ari", to = "+15552223333") }.isFailure)
+
+        assertEquals("the customer's phone never rings for nobody", emptyList<String>(), authorizedFor)
+        assertEquals(listOf(CallPhase.ACTIVE), h.phases())
         h.scope.cancel()
     }
 }
