@@ -131,3 +131,13 @@ test("the store to-do only reads issues this workflow filed", () => {
   assert.equal(lists.length, 2);
   for (const list of lists) assert.match(list, /--app github-actions --label P1/);
 });
+
+test("the store to-do gets the tags this run cut, since they can sit below the commit that ships", () => {
+  const main = readFileSync(new URL("../../../.github/workflows/main.yml", import.meta.url), "utf8");
+  const handoff = readFileSync(new URL("../../../.github/scripts/store-handoff.sh", import.meta.url), "utf8");
+  for (const app of ["android", "ios"]) {
+    assert.ok(main.includes(`${app}_tag: \${{ steps.please.outputs['apps/${app}--tag_name'] }}`), app);
+    assert.ok(main.includes(`${app.toUpperCase()}_TAG: \${{ needs.release.outputs.${app}_tag }}`), app);
+  }
+  assert.doesNotMatch(handoff, /points-at/);
+});

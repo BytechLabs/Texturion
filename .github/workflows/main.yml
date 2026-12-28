@@ -154,6 +154,8 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       released: ${{ steps.please.outputs.releases_created }}
+      android_tag: ${{ steps.please.outputs['apps/android--tag_name'] }}
+      ios_tag: ${{ steps.please.outputs['apps/ios--tag_name'] }}
     steps:
       # release-please cuts from main as it is now, whichever run asks. Only a run whose own
       # commit carries the release may cut it, since only that one checked it.
@@ -299,7 +301,7 @@ jobs:
   # ---------------------------------------------------------------------------
   handoff:
     name: Store handoff to-do
-    needs: [ship, ship-iphone]
+    needs: [release, ship, ship-iphone]
     if: ${{ !cancelled() && needs.ship.result != 'skipped' }}
     runs-on: ubuntu-latest
     permissions:
@@ -309,12 +311,13 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          fetch-depth: 0 # tags: release-please has already tagged this commit
           persist-credentials: false
 
       - name: File or update the release-day to-do
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ANDROID_TAG: ${{ needs.release.outputs.android_tag }}
+          IOS_TAG: ${{ needs.release.outputs.ios_tag }}
           ANDROID_RESULT: ${{ needs.ship.outputs.android || 'failure' }}
           ANDROID_UPLOADED: ${{ needs.ship.outputs.android_uploaded || 'false' }}
           IOS_RESULT: ${{ needs.ship-iphone.result }}
