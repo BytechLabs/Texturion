@@ -6,7 +6,7 @@ struct LatePeople: Identifiable, Equatable {
     var id: String { ids.joined(separator: ",") }
 }
 
-/// Pushes what somebody still has today back, shows the new times first, and then offers to text the customers (D309).
+/// Pushes what somebody still has today back, shows the new times first, and then offers to text the customers (D313).
 struct RunningLateSheet: View {
     let people: [String]
     let meUserId: String

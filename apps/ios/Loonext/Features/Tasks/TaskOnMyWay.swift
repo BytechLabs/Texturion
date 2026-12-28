@@ -27,7 +27,7 @@ extension ToldCustomer {
 }
 
 /// The button that tells the customer somebody is driving there, on the day of the visit (D296),
-/// or that it will be later (D309).
+/// or that it will be later (D313).
 @MainActor
 func onMyWayStep(
     _ choices: [OnMyWayChoice], locale: String?, onLate: (@MainActor () -> Void)? = nil,

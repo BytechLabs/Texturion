@@ -20,7 +20,7 @@ import com.loonext.android.features.thread.onTheWayWords
 import com.loonext.android.ui.common.LineAction
 import java.time.ZonedDateTime
 
-/** Tells the customer somebody is driving there, on the day of the visit (D296), or that it will be later (D309). */
+/** Tells the customer somebody is driving there, on the day of the visit (D296), or that it will be later (D313). */
 @Composable
 internal fun OnMyWayButton(offer: TaskOnMyWay, onLate: () -> Unit, onSay: (OnMyWayChoice) -> Unit) = NextStepButton(
     NextStep(

@@ -18,7 +18,7 @@ import { RunningLateDialog } from "./running-late-dialog";
 import type { TaskClock } from "./task-clock";
 import { formatTaskClock } from "./task-when";
 
-/** Tells the customer somebody is driving there, on the day of the visit (D296), or that it will be later (D309). */
+/** Tells the customer somebody is driving there, on the day of the visit (D296), or that it will be later (D313). */
 export function OnMyWayButton({ taskId, offer }: { taskId: string; offer: TaskOnMyWay }) {
   const t = useT();
   const companyId = useCompanyId();

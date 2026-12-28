@@ -1,4 +1,4 @@
--- Somebody who runs late pushes today's visits back (D309). The customer waits by the door, so the text says that
+-- Somebody who runs late pushes today's visits back (D313). The customer waits by the door, so the text says that
 -- they are late and when to expect them, and it doesn't wait the ten minutes a text about another day does.
 create function public.late_visit_words(p_business text, p_at timestamptz, p_time_zone text, p_french boolean)
 returns text language sql stable set search_path to '' as $$

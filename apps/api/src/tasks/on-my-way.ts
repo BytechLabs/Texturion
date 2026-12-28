@@ -31,7 +31,7 @@ export interface OnMyWay {
   failed: boolean;
   /** What this member can tell them now, in the customer's language. Sent as a text in `conversation_id`. */
   choices: { minutes: number; text: string }[];
-  /** They go there themselves, so running late they can push it and what comes after it back (D309). */
+  /** They go there themselves, so running late they can push it and what comes after it back (D313). */
   late: boolean;
   conversation_id: string;
 }

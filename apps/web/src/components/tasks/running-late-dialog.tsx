@@ -26,7 +26,7 @@ function delayLabel(delay: (typeof DELAYS)[number], t: Translate): string {
   return delay === "60" ? t("tasks.planLateHour") : t("tasks.planLateHours", { count: Number(delay) / 60 });
 }
 
-/** Pushes what somebody still has today back, shows the new times first, and then offers to text the customers (D309). */
+/** Pushes what somebody still has today back, shows the new times first, and then offers to text the customers (D313). */
 export function RunningLateDialog({ people, onClose }: {
   /** Who is late. Of several, all have the same visits. */
   people: string[];

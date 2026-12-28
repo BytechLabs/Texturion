@@ -30,7 +30,7 @@ import kotlinx.coroutines.CancellationException
 private val DELAYS = listOf(30, 60, 120)
 
 /**
- * Pushes what somebody still has today back, shows the new times first, and then offers to text the customers (D309).
+ * Pushes what somebody still has today back, shows the new times first, and then offers to text the customers (D313).
  *
  * Mirrors apps/web/src/components/tasks/running-late-dialog.tsx.
  */
