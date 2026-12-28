@@ -63,7 +63,7 @@ on:
   workflow_call:
     outputs:
       android:
-        value: ${{ jobs.android.result }}
+        value: ${{ jobs.android.outputs.built }}
       android_uploaded:
         value: ${{ jobs.android.outputs.uploaded }}
 
@@ -447,6 +447,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
     outputs:
+      built: ${{ steps.build.outcome }}
       uploaded: ${{ steps.play.outputs.uploaded }}
     defaults:
       run:
