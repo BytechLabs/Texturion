@@ -79,14 +79,13 @@ describe("the Planner week", () => {
     expect(tasks.map(({ last_day }) => last_day)).toEqual(["2026-12-19", "2026-12-19", "2026-12-19", null, "2026-12-19"]);
   });
 
-  it("says when a visit has to start for its customer to get a text first", () => {
+  it("says from when a visit is still news to its customer", () => {
     const customer_text = { customer: "Ana", on: true };
     const { tasks } = plannerWeek(plan([
       task("faucet", { customer_text }), task("order parts"), task("tiles", { customer_text, next_visit_starts: "2026-12-22T17:30:00Z" }),
     ]), MORNING);
-    // At 6:00 AM a text waits until 8:00.
     expect(tasks.map((shown) => shown.customer_text)).toEqual([
-      { ...customer_text, from: "2026-12-21T09:00", next: null }, null, { ...customer_text, from: "2026-12-21T09:00", next: "2026-12-22T09:30" },
+      { ...customer_text, from: "2026-12-21T06:00", next: null }, null, { ...customer_text, from: "2026-12-21T06:00", next: "2026-12-22T09:30" },
     ]);
   });
 

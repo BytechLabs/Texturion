@@ -17,6 +17,8 @@ import { tellTimeOff } from "../tasks/time-off-alerts";
 import { visitTexts } from "../tasks/visit-texts";
 import { executionCtxOf, parseJsonBody, parseWith, unwrap } from "./core/http";
 import type { StoredPlan } from "../tasks/dispatch";
+import { textOffers } from "../messaging/offers";
+import type { StoredOffer } from "../messaging/offers";
 import { date, localTime, PUBLISH_ISSUES, range, readPlan, refusal } from "./dispatch";
 
 /** Long enough for Undo in the app (5 seconds) to land before anybody is told. */
@@ -41,9 +43,9 @@ export const saveRequest = range.extend({
   assignees: z.array(z.object({ task_id: id, assignee_ids: z.array(id).max(10) })).max(200).default([]),
   /** Whether the customer of each task gets texts about its visits. */
   reminders: z.array(z.object({ task_id: id, on: z.boolean() })).max(200).default([]),
-  /** Tasks whose customer is told about the visit booked here. */
+  /** Tasks to offer their customer a text for, about the visit booked here. Nothing goes until somebody sends it. */
   texts: z.array(id).max(200).default([]),
-  /** They are told that somebody runs late, and at once. */
+  /** The text says that somebody runs late. */
   late: z.boolean().default(false),
   /** Do the same to the visits after this one, for a task that repeats. */
   later: z.boolean().default(false),
@@ -65,21 +67,13 @@ export const saveRequest = range.extend({
   }).optional(),
 });
 
-/** The text telling a customer their visit changed. It waits 10 minutes, so it can be edited or stopped. */
-interface BookingCorrection {
-  id: string;
-  body: string;
-  recipient: string | null;
-}
-
 interface SavedBookings {
   outcome: string;
   /** What each repeat said before this changed it. */
   series?: z.infer<typeof saveRequest>["series"];
-  correction?: BookingCorrection | null;
-  /** The customer who will be told they are booked. */
-  text?: { recipient: string | null; send_at: string } | null;
-  /** Tasks whose customer would have been told, before this change. */
+  /** Texts to customers that somebody may now send. */
+  offers?: StoredOffer[];
+  /** Tasks with such a text nobody had answered, before this change dropped it. */
   stopped_texts?: string[];
   /** Every time the task repeats is now booked like this. */
   repeated?: boolean;
@@ -257,6 +251,9 @@ plannerRoutes.put("/planner/bookings", requireCapability("conversations.note"), 
   const changes = asked.map((change) => ({ ...change, id: twins.get(change.id) ?? change.id }));
 
   const taskIds = [...new Set(changes.map((change) => change.task_id))];
+  // Undo asks nothing that wasn't being asked before.
+  const isUndo = body.saved_at !== undefined;
+  const quiet = isUndo ? taskIds.filter((task) => !body.texts.includes(task)).map((task_id) => ({ task_id, off: true })) : [];
   const [before, texts, crews] = await Promise.all([
     upcomingBookings(db, companyId, taskIds),
     visitTexts(db, companyId, plan.tasks.filter((task) => taskIds.includes(task.id) && body.texts.includes(task.id)), body.late),
@@ -267,10 +264,10 @@ plannerRoutes.put("/planner/bookings", requireCapability("conversations.note"), 
   if (body.repeat && !known.has(body.repeat.task_id)) throw refusal("not_found");
   const saving = {
     p_company_id: companyId, p_actor_id: c.get("userId"), p_blocks: changes, p_crews: body.assignees,
-    p_reminders: body.reminders, p_texts: texts,
+    p_reminders: body.reminders, p_texts: [...texts, ...quiet],
   };
   const {
-    outcome, correction, text, stopped_texts, repeated = false, repeat_undo, series = [], later: after = { tasks: [], removed: [], added: [] },
+    outcome, offers, stopped_texts, repeated = false, repeat_undo, series = [], later: after = { tasks: [], removed: [], added: [] },
   } = unwrap<SavedBookings>(await (body.repeat
     ? db.rpc("api_planner_save_with_repeat", { ...saving, p_later: body.later, p_repeat: body.repeat })
     : db.rpc("api_planner_save_repeating", { ...saving, p_later: body.later, p_series: body.series })), "save bookings");
@@ -296,9 +293,6 @@ plannerRoutes.put("/planner/bookings", requireCapability("conversations.note"), 
     });
   }
 
-  // Several customers at once were offered as one choice, so there is no single text to edit.
-  // The text that somebody runs late was chosen before, and leaves at once.
-  const isOneTask = taskIds.length === 1 && !body.late;
   const shown = new Set(plan.days.map((day) => day.date));
   const [farDay] = body.save.map((entry) => entry.date).filter((day) => !shown.has(day)).toSorted();
   const [week, laterWeek] = await Promise.all([body, farDay && { ...body, day: farDay }]
@@ -307,8 +301,7 @@ plannerRoutes.put("/planner/bookings", requireCapability("conversations.note"), 
   return c.json({
     week: week[0],
     warning: savedWarning(saved, [...week, ...laterWeek]),
-    correction: (isOneTask && correction) || null,
-    text: (isOneTask && text) || null,
+    offers: await textOffers(db, companyId, offers),
     repeated,
     undo: {
       // A visit booked twice goes too: it was booked here, only the answer to it got lost.

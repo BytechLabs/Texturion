@@ -56,6 +56,7 @@ import {
   MAX_OUTBOUND_MEDIA_BODY_BYTES,
   MAX_OUTBOUND_MEDIA_ITEMS,
 } from "../messaging/media";
+import { sendOffers } from "../messaging/offers";
 import {
   scheduledHorizonError,
   scheduledMediaSummary,
@@ -64,6 +65,7 @@ import {
 } from "../messaging/schedule-text";
 import {
   assertBodyWithinLimit,
+  expectOk,
   optionalIdempotencyKey,
   parseJsonBody,
   pathUuid,
@@ -226,7 +228,7 @@ scheduledMessageRoutes.get(
       .from("scheduled_messages")
       .select(
         "id,conversation_id,body,send_at,clock_timezone,clock_source,status," +
-          "held_reason,held_reason_key,held_at,expires_at,sent_message_id,created_by,created_at,media," +
+          "held_reason,held_reason_key,held_at,expires_at,sent_message_id,created_by,created_at,media,needs_yes,task_id," +
           // WHO this is going to. The thread strip does not need it — the
           // customer's name is already in the header above it — but the
           // workspace view is a list of texts to DIFFERENT people, and a list
@@ -319,6 +321,8 @@ scheduledMessageRoutes.patch(
       media: unknown[];
       conversation_id: string;
       created_by: string;
+      needs_yes: boolean;
+      expires_at: string;
       conversations: {
         phone_number_id: string | null;
         contact_phone_e164: string | null;
@@ -328,7 +332,7 @@ scheduledMessageRoutes.patch(
       await db
         .from("scheduled_messages")
         .select(
-          "status,media,conversation_id,created_by," +
+          "status,media,conversation_id,created_by,needs_yes,expires_at," +
             "conversations(phone_number_id,contact_phone_e164,contacts(timezone))",
         )
         .eq("id", id)
@@ -360,6 +364,7 @@ scheduledMessageRoutes.patch(
       );
     }
 
+    const userId = c.get("userId");
     const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
     if (patchBody.body === "" && existing.media.length === 0) {
       throw new ApiError("validation_failed", "Provide a body, media, or both.");
@@ -412,6 +417,13 @@ scheduledMessageRoutes.patch(
       patch.expires_at = new Date(
         sendAt.getTime() + settings.scheduled_text_expiry_hours * 3_600_000,
       ).toISOString();
+      if (existing.needs_yes) {
+        // Choosing when it goes is the yes it waited for. It keeps the time after which it says nothing.
+        patch.approved_at = new Date(now).toISOString();
+        patch.approved_by = userId;
+        patch.created_by = userId;
+        if (Date.parse(existing.expires_at) > sendAt.getTime()) patch.expires_at = existing.expires_at;
+      }
       // Rescheduling a held message puts it back in the queue: the person has
       // looked at it and decided it should still go.
       patch.status = "pending";
@@ -423,8 +435,7 @@ scheduledMessageRoutes.patch(
       patch.next_attempt_at = null;
       // A text needs an author who may text from this line. When the first one can
       // no longer do that, the person who picks the new time takes it over.
-      const userId = c.get("userId");
-      if (existing.created_by !== userId) {
+      if (!existing.needs_yes && existing.created_by !== userId) {
         const authorMayText = unwrap<boolean>(
           await db.rpc("member_may_text_from", {
             p_company_id: companyId,
@@ -456,6 +467,39 @@ scheduledMessageRoutes.patch(
     }
     const [row] = updated;
     return c.json({ scheduled_message: { ...row, media: scheduledMediaSummary(row.media) } });
+  },
+);
+
+export const sendOffersSchema = z.object({
+  /** With `body` when somebody changed the words first. */
+  texts: z.array(z.object({
+    id: z.uuid(), body: z.string().trim().min(1).max(SCHEDULED_BODY_MAX).optional(),
+  })).min(1).max(500),
+});
+export const dropOffersSchema = z.object({ ids: z.array(z.uuid()).min(1).max(500) });
+
+/** Send: the yes that a text which follows from something else waits for (D312). */
+scheduledMessageRoutes.post(
+  "/scheduled-messages/send",
+  requireCapability("conversations.send"),
+  async (c) => {
+    const { texts } = await parseJsonBody(c, sendOffersSchema);
+    return c.json(await sendOffers(getDb(getEnv(c.env)), {
+      companyId: c.get("companyId"), userId: c.get("userId"), texts,
+    }));
+  },
+);
+
+/** Don't send. */
+scheduledMessageRoutes.post(
+  "/scheduled-messages/drop",
+  requireCapability("conversations.send"),
+  async (c) => {
+    const { ids } = await parseJsonBody(c, dropOffersSchema);
+    expectOk(await getDb(getEnv(c.env)).rpc("api_drop_offered_texts", {
+      p_company_id: c.get("companyId"), p_user_id: c.get("userId"), p_ids: ids,
+    }), "drop offered texts");
+    return c.body(null, 204);
   },
 );
 

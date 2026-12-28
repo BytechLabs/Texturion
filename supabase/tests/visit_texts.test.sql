@@ -2,14 +2,14 @@
 begin;
 
 create function pg_temp.save(p_company uuid, p_owner uuid, p_task uuid, p_booking uuid, p_at timestamptz,
-  p_text boolean default false, p_remove boolean default false, p_send_at timestamptz default now() + interval '10 minutes')
+  p_text boolean default false, p_remove boolean default false)
 returns jsonb language plpgsql as $$
 declare
   v_saved jsonb := public.api_planner_save(p_company, p_owner, jsonb_build_array(jsonb_build_object(
     'id', p_booking, 'task_id', p_task, 'updated_at', null, 'assignee_id', p_owner, 'starts_at', p_at,
     'ends_at', p_at + interval '2 hours', 'remove', p_remove, 'locked', false, 'visit', false,
     'confirm_address', false, 'reschedule', true)), '[]', '[]',
-    case when p_text then jsonb_build_array(jsonb_build_object('task_id', p_task, 'send_at', p_send_at,
+    case when p_text then jsonb_build_array(jsonb_build_object('task_id', p_task,
       'clock_timezone', 'America/Toronto', 'clock_source', 'company')) else '[]' end);
 begin
   if v_saved ->> 'outcome' is distinct from 'ok' then raise exception 'Could not save the booking: %', v_saved; end if;
@@ -19,7 +19,7 @@ $$;
 
 create function pg_temp.waiting(p_task uuid) returns text language sql as $$
   select string_agg(body, ' | ') from public.scheduled_messages
-   where task_id = p_task and origin = 'correction' and status = 'pending'
+   where task_id = p_task and origin = 'correction' and status = 'held' and needs_yes
 $$;
 
 create function pg_temp.expect(p_what text, p_found text, p_wanted text) returns void language plpgsql as $$
@@ -78,17 +78,15 @@ begin
   -- Nobody hears about a booking unless the form asked for it.
   saved := pg_temp.save(company, owner_id, hall, hall_visit, monday);
   perform pg_temp.expect('a booking without a text', pg_temp.waiting(hall), null);
-  perform pg_temp.expect('nothing to announce', saved ->> 'text', null);
 
   saved := pg_temp.save(company, owner_id, hall, hall_visit, monday + interval '1 day', p_text => true);
   told := 'You''re booked with Harbour Painting for ' || public.appointment_words(monday + interval '1 day', null,
     'America/Toronto', false) || '. Reply here if you need a different time.';
   perform pg_temp.expect('a booked visit', pg_temp.waiting(hall), told);
-  perform pg_temp.expect('who is told', saved -> 'text' ->> 'recipient', 'Ana');
-  perform pg_temp.expect('it is not a change', saved ->> 'correction', null);
+  perform pg_temp.expect('who is told', public.texts_just_offered(company, owner_id) -> 0 ->> 'recipient', 'Ana');
 
   -- Saving again without moving the visit doesn't bring back a text somebody stopped.
-  update public.scheduled_messages set status = 'canceled', canceled_at = now() where task_id = hall and status = 'pending';
+  update public.scheduled_messages set status = 'canceled', canceled_at = now() where task_id = hall and status = 'held';
   perform pg_temp.save(company, owner_id, hall, gen_random_uuid(), monday + interval '2 days', p_text => true);
   perform pg_temp.expect('a stopped text', pg_temp.waiting(hall), null);
 
@@ -108,14 +106,21 @@ begin
   perform pg_temp.expect('a removed visit', pg_temp.waiting(stairs), null);
   perform pg_temp.expect('the text Undo brings back', saved -> 'stopped_texts' ->> 0, stairs::text);
 
+  -- Undoing a move asks nothing, when nothing was being asked before it.
+  perform pg_temp.save(company, owner_id, hall, hall_visit, monday + interval '3 days', p_text => true);
+  perform public.api_planner_save(company, owner_id, jsonb_build_array(jsonb_build_object(
+    'id', hall_visit, 'task_id', hall, 'updated_at', null, 'assignee_id', owner_id, 'starts_at', monday,
+    'ends_at', monday + interval '2 hours', 'remove', false, 'locked', false, 'visit', false,
+    'confirm_address', false, 'reschedule', true)), '[]', '[]', jsonb_build_array(jsonb_build_object('task_id', hall, 'off', true)));
+  perform pg_temp.expect('a move that was undone', pg_temp.waiting(hall), null);
+
   -- Once told, a customer hears about a change instead, and only once.
   perform pg_temp.save(company, owner_id, stairs, stairs_visit, monday, p_text => true);
-  update public.scheduled_messages set status = 'sent' where task_id = stairs and status = 'pending';
+  update public.scheduled_messages set status = 'sent', approved_at = now() where task_id = stairs and status = 'held';
   saved := pg_temp.save(company, owner_id, stairs, stairs_visit, monday + interval '1 day', p_text => true);
-  perform pg_temp.expect('a visit moved after its text went', saved -> 'correction' ->> 'body',
+  perform pg_temp.expect('a visit moved after its text went', pg_temp.waiting(stairs),
     'Votre rendez-vous est maintenant le '
     || public.appointment_words(monday + interval '1 day', null, 'America/Toronto', true) || '.');
-  perform pg_temp.expect('a change is not a first text', saved ->> 'text', null);
   saved := public.api_planner_save(company, owner_id, jsonb_build_array(jsonb_build_object(
     'id', stairs_visit, 'task_id', stairs, 'updated_at', null, 'assignee_id', owner_id, 'starts_at', monday + interval '2 days',
     'ends_at', monday + interval '50 hours', 'remove', false, 'locked', false, 'visit', false,
@@ -124,20 +129,18 @@ begin
   perform pg_temp.save(company, owner_id, stairs, stairs_visit, monday, p_text => true);
   perform pg_temp.expect('a visit put back where they were told', pg_temp.waiting(stairs), null);
 
-  -- A text that would arrive after the visit started is no use.
-  perform pg_temp.save(company, owner_id, porch, porch_visit, monday, p_text => true, p_send_at => monday);
+  -- A text about a visit that has started is no use.
+  perform pg_temp.save(company, owner_id, porch, porch_visit, now() - interval '5 minutes', p_text => true);
   perform pg_temp.expect('a text too late', pg_temp.waiting(porch), null);
 
-  -- Running late is said in those words, and soon, whether they were told a time before or never.
+  -- Running late is offered in those words, whether they were told a time before or never.
   foreach late_task in array array[porch, stairs] loop
     perform public.api_planner_save(company, owner_id, jsonb_build_array(jsonb_build_object(
       'id', case when late_task = stairs then stairs_visit else porch_visit end, 'task_id', late_task, 'updated_at', null,
       'assignee_id', owner_id, 'starts_at', monday + interval '90 minutes', 'ends_at', monday + interval '3 hours', 'remove', false,
       'locked', false, 'visit', false, 'confirm_address', false, 'reschedule', true)), '[]', '[]',
-      jsonb_build_array(jsonb_build_object('task_id', late_task, 'send_at', now() + interval '2 minutes',
+      jsonb_build_array(jsonb_build_object('task_id', late_task,
         'clock_timezone', 'America/Toronto', 'clock_source', 'company', 'late', true)));
-    if (select send_at from public.scheduled_messages where task_id = late_task and status = 'pending')
-      is distinct from now() + interval '2 minutes' then raise exception 'A text about running late waits as long as any other'; end if;
   end loop;
   perform pg_temp.expect('running late, never told a time', pg_temp.waiting(porch),
     'Harbour Painting is running late, sorry. Your appointment is now at about 10:30 AM. Reply here if you need a different time.');

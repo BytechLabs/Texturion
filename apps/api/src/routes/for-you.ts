@@ -17,6 +17,8 @@
  *          triage          unassigned conversations that need an answer, by
  *                          the same rule, + unassigned open tasks.
  *          unread          always []. Installed phone apps still read the key.
+ *          not_told        customers whose visit changed after they were told
+ *                          about it, with the text nobody has sent (D312).
  *
  *        Company-scoped (§10) and user-scoped: the RPC takes an explicit
  *        p_company_id + p_user_id + the caller's lead flag (owner/admin). No
@@ -38,6 +40,8 @@ import { resolveNumberAccess } from "../auth/number-access";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { getEnv } from "../env";
+import { textOffers } from "../messaging/offers";
+import type { StoredOffer } from "../messaging/offers";
 import { parseWith, unwrap } from "./core/http";
 
 export const forYouRoutes = new Hono<AppEnv>();
@@ -192,7 +196,7 @@ forYouRoutes.get("/for-you", requireCapability("conversations.read"), async (c) 
     role,
   });
 
-  const [read, crew] = await Promise.all([
+  const [read, untold, crew] = await Promise.all([
     db.rpc(lineId ? "api_for_you_by_line" : "api_for_you", {
       p_company_id: c.get("companyId"),
       p_user_id: c.get("userId"),
@@ -200,6 +204,11 @@ forYouRoutes.get("/for-you", requireCapability("conversations.read"), async (c) 
       p_limit: SECTION_LIMIT,
       p_hidden_number_ids: access.hiddenNumberIds,
       ...(lineId ? { p_phone_number_id: lineId } : {}),
+    }),
+    db.rpc("customers_not_told", {
+      p_company_id: c.get("companyId"),
+      p_user_id: c.get("userId"),
+      p_limit: SECTION_LIMIT,
     }),
     db
       .from("company_members")
@@ -212,5 +221,11 @@ forYouRoutes.get("/for-you", requireCapability("conversations.read"), async (c) 
   // Whether nobody having a customer yet is worth saying: somebody alone has them all.
   const hasTeammates = unwrap<unknown[]>(crew, "for-you crew").length > 1;
 
-  return c.json({ ...(await withPreviews(db, c.get("companyId"), queue)), has_teammates: hasTeammates });
+  const notTold = unwrap<StoredOffer[]>(untold, "customers who weren't told")
+    .filter((text) => !lineId || text.phone_number_id === lineId);
+
+  const [previewed, not_told] = await Promise.all([
+    withPreviews(db, c.get("companyId"), queue), textOffers(db, c.get("companyId"), notTold),
+  ]);
+  return c.json({ ...previewed, not_told, has_teammates: hasTeammates });
 });

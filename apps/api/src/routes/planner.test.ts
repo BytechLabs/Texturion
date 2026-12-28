@@ -3,6 +3,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { apiRequest, buildTestApp, membershipResponder, supabaseStub } from "../test/routes-harness";
 import { completeEnv, createTestAuth, jwksRoute, stubFetch } from "../test/support";
 import type { TestAuth } from "../test/support";
+import { textOffer } from "../test/text-offer";
 import { tellBooked } from "../tasks/booking-alerts";
 import { tellTimeOff } from "../tasks/time-off-alerts";
 import { plannerRoutes } from "./planner";
@@ -38,7 +39,7 @@ async function book(texts: string[], saved: object, asked?: object, there: objec
   sb.on("GET", "/rest/v1/task_assignees", () => []);
   sb.on("GET", "/rest/v1/task_schedule_blocks", () => there);
   sb.on("GET", "/rest/v1/conversations", () => [{ contact_phone_e164: "+14165550182", contacts: null }]);
-  sb.on("POST", "/rest/v1/rpc/api_planner_save_repeating", () => ({ outcome: "ok", correction: null, ...saved }));
+  sb.on("POST", "/rest/v1/rpc/api_planner_save_repeating", () => ({ outcome: "ok", ...saved }));
   stubFetch(jwksRoute(auth), sb.route);
   const response = await apiRequest(app, env, await auth.token(), "/v1/planner/bookings", {
     method: "PUT", companyId: COMPANY_ID,
@@ -60,26 +61,32 @@ describe("booking a visit", () => {
     vi.unstubAllGlobals();
   });
 
-  it("tells the customer when the form asks for it, and says when", async () => {
-    const text = { recipient: "Ana", send_at: "2027-01-05T17:10:00+00:00" };
-    const { sent, answer } = await book([TASK_ID], { text, stopped_texts: [] });
-    expect(sent).toMatchObject({ p_texts: [{ task_id: TASK_ID, send_at: "2027-01-05T17:10:00.000Z" }] });
-    expect(answer).toMatchObject({ text, undo: { texts: [], reminders: [{ task_id: TASK_ID, on: false }] } });
+  it("offers the customer's text when the form asks for it", async () => {
+    const offer = textOffer({ task_id: TASK_ID });
+    const { sent, answer } = await book([TASK_ID], { offers: [offer], stopped_texts: [] });
+    expect(sent).toMatchObject({ p_texts: [{ task_id: TASK_ID, clock_timezone: "America/Toronto" }] });
+    expect(answer).toMatchObject({
+      offers: [{ id: offer.id, task_id: TASK_ID, recipient: "Ana", body: offer.body, sends_at: null }],
+      undo: { texts: [], reminders: [{ task_id: TASK_ID, on: false }] },
+    });
   });
 
-  it("tells them at once when somebody runs late, and doesn't ask about the text again", async () => {
-    const correction = { id: "text", recipient: "Ana", body: "Late" };
-    const { sent, answer } = await book([TASK_ID], { correction }, { late: true });
-    expect(sent).toMatchObject({ p_texts: [{ task_id: TASK_ID, send_at: "2027-01-05T17:02:00.000Z", late: true }] });
-    expect(answer).toMatchObject({ correction: null });
-    const moved = await book([TASK_ID], { correction });
-    expect(moved.answer).toMatchObject({ correction });
+  it("offers a text that says so when somebody runs late", async () => {
+    const offer = textOffer({ task_id: TASK_ID });
+    const { sent, answer } = await book([TASK_ID], { offers: [offer] }, { late: true });
+    expect(sent).toMatchObject({ p_texts: [{ task_id: TASK_ID, late: true }] });
+    expect(answer).toMatchObject({ offers: [{ id: offer.id }] });
   });
 
-  it("tells nobody otherwise, and Undo asks again for a text this stopped", async () => {
-    const { sent, answer } = await book([], { text: null, stopped_texts: [TASK_ID] });
+  it("offers nothing otherwise, and Undo offers again what this dropped", async () => {
+    const { sent, answer } = await book([], { offers: [], stopped_texts: [TASK_ID] });
     expect(sent).toMatchObject({ p_texts: [] });
-    expect(answer).toMatchObject({ text: null, undo: { texts: [TASK_ID] } });
+    expect(answer).toMatchObject({ offers: [], undo: { texts: [TASK_ID] } });
+  });
+
+  it("asks nothing new when a booking is undone", async () => {
+    const { sent } = await book([], { offers: [], stopped_texts: [] }, { saved_at: "2027-01-05T17:00:00Z" });
+    expect(sent).toMatchObject({ p_texts: [{ task_id: TASK_ID, off: true }] });
   });
 
   it("moves a booking to a day outside the week, keeps what it holds and can put it back", async () => {

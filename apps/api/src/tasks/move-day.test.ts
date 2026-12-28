@@ -104,11 +104,11 @@ describe("moving a day", () => {
     expect(landing(stored, { from: DATES[0] })).toEqual([`sink ${TUESDAY} 09:00 11:00 sam`]);
   });
 
-  it("tells the customers who get texts about the task", () => {
+  it("asks about every customer, also one whose reminders are off", () => {
     const customer_text = { customer: "Ana", on: true };
     const stored = plan([visit("1", "paint", "sam", TUESDAY, 9, 11), visit("2", "sink", "sam", TUESDAY, 13, 14)],
       { paint: { customer_text }, sink: { customer_text: { ...customer_text, on: false } } });
-    expect(dayMove(stored, { from: TUESDAY }, NOW).texts).toEqual(["paint"]);
+    expect(dayMove(stored, { from: TUESDAY }, NOW).texts).toEqual(["paint", "sink"]);
     expect(dayMove(stored, { from: TUESDAY, person: "sam", giveTo: "mia" }, NOW).texts).toEqual([]);
     // Another day of a visit they expect before it.
     const longer = plan([visit("1", "paint", "sam", TUESDAY, 9, 11)], { paint: { customer_text, next_visit_starts: at(DATES[0], 17) } });

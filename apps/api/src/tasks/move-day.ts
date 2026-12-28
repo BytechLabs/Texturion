@@ -1,5 +1,5 @@
 import type { StoredPlan } from "./dispatch";
-import { canBeLateFor, firstToldAbout, hearsAbout, hoursOn, instantAt, plannerWeek, USUAL_END, USUAL_START, wallClock, wallTime } from "./planner";
+import { canBeLateFor, hearsAbout, hoursOn, instantAt, plannerWeek, USUAL_END, USUAL_START, wallClock, wallTime } from "./planner";
 import type { BookingToSave, PlannerWarning } from "./planner";
 
 type Block = StoredPlan["blocks"][number];
@@ -171,7 +171,7 @@ export function dayMove(plan: StoredPlan, ask: {
     place(crew, start ?? sameTime(to, crew));
   }
 
-  const landed = landing(plan, placed, now, { given: giveTo ? { from: person, to: giveTo } : undefined });
+  const landed = landing(plan, placed, now, giveTo ? { from: person, to: giveTo } : undefined);
   // With no day asked for, it is the first one there was room on.
   const day = ask.to ?? landed.visits.at(0)?.date ?? to;
   return { ...landed, to: day, full: full.filter((date) => date !== day) };
@@ -196,7 +196,7 @@ export function dayLater(plan: StoredPlan, ask: { date: string; person: string; 
     placed.set(crew, timesFrom(start + delay, crew));
     free = Math.max(free ?? 0, start + lengthOf(crew));
   }
-  const { visits: landed, ...change } = landing(plan, placed, now, { isLate: true });
+  const { visits: landed, ...change } = landing(plan, placed, now);
   // One that keeps its time would only be read as one that moves.
   const moved = landed.filter((visit) => visit.was);
   const untold = moved.flatMap(({ task_id }) => {
@@ -209,7 +209,7 @@ export function dayLater(plan: StoredPlan, ask: { date: string; person: string; 
 /** What the visits look like where they were placed, and what to send to save it. */
 function landing(
   plan: StoredPlan, placed: ReadonlyMap<Block[], Times>, now: number,
-  { given, isLate }: { given?: { from?: string; to: string }; isLate?: boolean },
+  given?: { from?: string; to: string },
 ): Pick<DayMove, "visits" | "save" | "remove" | "texts"> {
   const remove: string[] = [];
   const moved = new Map<string, Block>();
@@ -227,10 +227,7 @@ function landing(
       .toSorted((a, b) => ms(a.starts_at) - ms(b.starts_at)),
   }, now);
   const booked = new Map(week.bookings.map((booking) => [booking.id, booking]));
-  const from = firstToldAbout(now, plan.timezone, isLate);
-  // Whoever is late picks who hears it, also a customer who gets no reminders.
-  const textable = new Map(week.tasks.map(({ id, customer_text }) =>
-    [id, customer_text && (customer_text.on || isLate) ? { ...customer_text, from } : null]));
+  const textable = new Map(week.tasks.map(({ id, customer_text }) => [id, customer_text]));
   const texts = new Set<string>();
   const save = plan.blocks.flatMap((block) => {
     const booking = booked.get(block.id);

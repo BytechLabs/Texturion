@@ -277,6 +277,7 @@ const SUITES = [
   "waiting_emails",
   "quote_reminders",
   "deleted_tasks_come_back",
+  "nobody_is_texted_without_a_yes",
 ];
 
 const args = process.argv.slice(2);
