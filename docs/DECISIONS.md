@@ -11973,6 +11973,12 @@ The website's settings offered a passkey as the second step, and the sign-in pag
 - **It skips the checks a release runs**, and it is only for testers. Customers get what a person submits in App Store Connect, and that comes from a release.
 - **The mend goes to main as well**, or the next release would take it away.
 
+## D311 - an Android build for testers can go out between releases (amends D50)
+
+- **When somebody waits to try a mend on their own Android phone**, `.github/workflows/android-testers.yml` sends main to Google Play's internal testing track. The mend is merged first, because the signing keys are given to no other branch.
+- **It skips the checks a release runs**, and only the people on that track's list get it. Customers get what a person promotes in Play Console, and that comes from a release.
+- **Whoever starts it looks first whether main's app needs something from the server that isn't live yet.** If it does, the build waits for the release.
+
 ## D315 - the iPhone's own calling system owns every call
 
 - **The system rings, takes the answer and shows the call that is going on**, on the lock screen, in the banner, in the Dynamic Island and in the status bar. Our app has no ringing screen and no second "Incoming call" banner. Two places to answer one call were two places to get it wrong.
