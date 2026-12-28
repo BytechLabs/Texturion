@@ -29,6 +29,7 @@ import {
   leadChaseNotification,
   NOTIFICATION_SETTING_DEFAULTS,
 } from "@loonext/shared";
+import type { HoursException } from "@loonext/shared";
 
 import { listConversationViewers } from "../auth/conversation-audience";
 import { getDb } from "../db";
@@ -51,6 +52,7 @@ interface DueRow {
   to_level: number;
   timezone: string;
   business_hours: unknown;
+  business_hours_exceptions: HoursException[] | null;
 }
 
 function unwrap<T>(result: PostgrestSingleResponse<T>, what: string): T {
@@ -68,7 +70,7 @@ function unwrap<T>(result: PostgrestSingleResponse<T>, what: string): T {
 export function inBusinessHours(row: DueRow, now: Date): boolean {
   const hours = row.business_hours;
   if (!isValidBusinessHours(hours)) return true;
-  return !isAfterHours(row.timezone, hours, now);
+  return !isAfterHours(row.timezone, hours, now, row.business_hours_exceptions);
 }
 
 export async function runLeadChaseJob(

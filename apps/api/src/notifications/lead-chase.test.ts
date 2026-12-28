@@ -158,6 +158,16 @@ describe("business hours are a hard gate", () => {
     expect(inBusinessHours(dueRow({ business_hours: null }) as never, CLOSED)).toBe(true);
   });
 
+  it("holds everything on a date the shop said it is closed", async () => {
+    const holiday = (from: string, to = from) => ({ from, to, hours: null });
+    const day = (...dates: unknown[]) => dueRow({ business_hours_exceptions: dates }) as never;
+    expect(inBusinessHours(day(holiday("2026-07-27")), OPEN)).toBe(false);
+    expect(inBusinessHours(day(holiday("2026-07-28")), OPEN)).toBe(true);
+    // Shut all week, but open that Monday.
+    const monday = { from: "2026-07-27", to: "2026-07-27", hours: { open: "09:00", close: "17:00" } };
+    expect(inBusinessHours(day(holiday("2026-07-27", "2026-07-31"), monday), OPEN)).toBe(true);
+  });
+
   it("reads the hours in the COMPANY's timezone, not the server's", async () => {
     // 14:00 UTC is 07:00 in Vancouver — before a 9-to-5 opens, while the same
     // instant is mid-morning in Toronto. A server-local reading would chase
