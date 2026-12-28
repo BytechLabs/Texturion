@@ -1359,7 +1359,7 @@ describe("§9 event → state table", () => {
     expect(emailsIn(emails)).toHaveLength(1);
     expect(emailsIn(emails)[0]).toMatchObject({
       from: env.EMAIL_FROM,
-      to: ["owner@example.com", "admin@example.com"],
+      to: ["admin@example.com", "owner@example.com"],
     });
   });
 
