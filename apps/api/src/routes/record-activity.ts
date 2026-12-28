@@ -39,7 +39,8 @@ import { getDb } from "../db";
 import { getEnv } from "../env";
 import { errorResponse } from "../http/errors";
 import { buildPage, decodeCursor } from "../http/pagination";
-import { parseLimit, pathUuid, unwrap } from "./core/http";
+import { nameOfWho, resolveWhoNames } from "./core/attribution";
+import { parseLimit, pathUuid } from "./core/http";
 
 type RecordType = "contact" | "task" | "conversation" | "call";
 
@@ -54,8 +55,10 @@ const rpcShape = z.object({
         kind: z.string(),
         category: z.enum(CATEGORIES),
         occurred_at: z.string(),
-        actor_type: z.enum(["member", "customer", "automation", "system"]),
+        actor_type: z.enum(["member", "customer", "automation", "system", "app"]),
         actor_id: z.string().nullable(),
+        // Absent from a database that has not had the migration yet.
+        actor_app_connection_id: z.string().nullish(),
         payload: z.record(z.string(), z.unknown()),
         source_type: z.string().nullable(),
         source_id: z.string().nullable(),
@@ -121,19 +124,13 @@ async function readActivity(
   const rows = parsed.data.items ?? [];
   const page = buildPage(rows, limit, "occurred_at");
 
-  const userIds = [
-    ...new Set(
-      page.data.flatMap((row) => (row.actor_id ? [row.actor_id] : [])),
-    ),
-  ];
-  const names = new Map<string, string | null>();
-  if (userIds.length > 0) {
-    const profiles = unwrap<{ user_id: string; display_name: string | null }[]>(
-      await db.from("profiles").select("user_id,display_name").in("user_id", userIds),
-      "activity profiles",
-    );
-    for (const p of profiles) names.set(p.user_id, p.display_name);
-  }
+  // D275: a connected app stands where a member would, under its own name.
+  const names = await resolveWhoNames(
+    db,
+    companyId,
+    page.data.map((row) => row.actor_id),
+    page.data.map((row) => row.actor_app_connection_id),
+  );
 
   return c.json({
     data: page.data.map((row) => ({
@@ -144,7 +141,7 @@ async function readActivity(
       actor: {
         type: row.actor_type,
         user_id: row.actor_id,
-        display_name: row.actor_id ? (names.get(row.actor_id) ?? null) : null,
+        display_name: nameOfWho(names, row.actor_id, row.actor_app_connection_id),
       },
       payload: row.payload,
       source:

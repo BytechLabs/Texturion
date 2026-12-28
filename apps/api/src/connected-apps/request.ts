@@ -97,6 +97,34 @@ function refuse(c: Context, code: ErrorCode, message: string) {
   return errorResponse(c, code, message);
 }
 
+/**
+ * An app used up a limit that is counted by the day or the hour. Nothing was
+ * done. `Retry-After` is the seconds until the count starts again.
+ */
+export function appReachedLimit(c: Context, limit: string, retryAfterSeconds: number) {
+  c.header("Retry-After", String(retryAfterSeconds));
+  return refuse(c, "rate_limited", `This app reached a limit (${limit}). Retry-After says when it starts again.`);
+}
+
+/** How long an app waits when its count could not be taken. */
+export const APP_COUNT_BUSY_RETRY_AFTER_SECONDS = 5;
+
+/** The count could not be taken, so nothing was done: never let through uncounted. */
+export function appCountBusy(c: Context) {
+  c.header("Retry-After", String(APP_COUNT_BUSY_RETRY_AFTER_SECONDS));
+  return refuse(c, "service_unavailable", "Loonext is busy. Try again shortly.");
+}
+
+/** Something a member may do here and an app may not, said in words the app's maker can act on. */
+export function appMayNot(c: Context, message: string) {
+  return refuse(c, "forbidden", message);
+}
+
+/** What an app asked for met a change somebody else made in the same moment. Asking again settles it. */
+export function appMetAChange(c: Context, message: string) {
+  return refuse(c, "conflict", message);
+}
+
 /** Tells an app that what it sent cannot be read, in the same plain English. */
 export function appSentWrong(c: Context, message: string) {
   return refuse(c, "validation_failed", message);
