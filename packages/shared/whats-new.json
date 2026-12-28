@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "automaticTextsStartOff",
+      "date": "2026-12-28",
+      "href": "/settings/automatic-texts",
+      "en": {
+        "title": "Automatic texts are off until you turn them on",
+        "body": "“Text the customer back” in an emergency and “Ask how it went after a task” are now off, unless you had set them yourself. Your team still gets the emergency alert. Turn on what you want in Settings."
+      },
+      "fr": {
+        "title": "Les textos automatiques sont désactivés au départ",
+        "body": "La réponse au client en cas d’urgence et « Demander comment ça s’est passé » sont désactivées, sauf si vous les aviez réglées. Votre équipe reçoit toujours l’alerte. Activez ce que vous voulez dans les paramètres."
+      }
+    },
+    {
       "id": "codeBeforeDeleting",
       "date": "2026-12-27",
       "href": "/trash",

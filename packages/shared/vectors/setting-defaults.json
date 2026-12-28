@@ -44,7 +44,7 @@
   {
     "table": "companies",
     "key": "emergency_reply_enabled",
-    "value": true,
+    "value": false,
     "revenue": true
   },
   {
@@ -158,7 +158,7 @@
   {
     "table": "companies",
     "key": "rating_ask_enabled",
-    "value": true,
+    "value": false,
     "revenue": false
   },
   {

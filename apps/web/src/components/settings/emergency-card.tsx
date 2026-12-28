@@ -47,7 +47,10 @@ export function EmergencyCard({
       canEdit={canEdit}
       label={t("settings.emergencyAlertLabel")}
       hint={t("settings.emergencyAlertHelp")}
-      summary={effectiveEmergencyKeywords(company.emergency_effective_keywords).join(", ")}
+      // What the customer gets, as on the other cards. The words, while they get nothing.
+      summary={company.emergency_reply_enabled
+        ? company.emergency_effective_message
+        : effectiveEmergencyKeywords(company.emergency_effective_keywords).join(", ")}
     >
       {(alerting) =>
         alerting ? (
@@ -57,7 +60,7 @@ export function EmergencyCard({
               <CompanySwitchRow
                 settingKey="emergency_reply_enabled"
                 saved={company.emergency_reply_enabled}
-                onByDefault
+                onByDefault={false}
                 canEdit={canEdit}
                 label={t("settings.emergencyReplySwitch")}
                 hint={t("settings.emergencyReplySwitchHelp")}

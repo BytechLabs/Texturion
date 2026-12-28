@@ -31,7 +31,10 @@ struct EmergencyCard: View {
             onByDefault: true,
             label: t("settings.emergencyAlertLabel"),
             supporting: t("settings.emergencyAlertHelp"),
-            summary: company.effectiveEmergencyWords.joined(separator: ", "),
+            // What the customer gets, as on the other cards. The words, while they get nothing.
+            summary: company.emergency_reply_enabled
+                ? company.emergency_effective_message
+                : company.effectiveEmergencyWords.joined(separator: ", "),
             onCompanyUpdated: onCompanyUpdated
         ) { alerting in
             if alerting {
@@ -58,7 +61,7 @@ struct EmergencyCard: View {
             scope: scope,
             settingKey: "emergency_reply_enabled",
             saved: company.emergency_reply_enabled,
-            onByDefault: true,
+            onByDefault: false,
             label: t("settings.emergencyTextBack"),
             supporting: t("settings.emergencyTextBackHelp"),
             onCompanyUpdated: onCompanyUpdated

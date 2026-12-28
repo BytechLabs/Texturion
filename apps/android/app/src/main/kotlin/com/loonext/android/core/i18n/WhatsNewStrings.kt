@@ -3,6 +3,8 @@ package com.loonext.android.core.i18n
 
 object WhatsNewStrings : AppStrings.Section {
     override val en = mapOf(
+        "whatsNew.automaticTextsStartOffTitle" to "Automatic texts are off until you turn them on",
+        "whatsNew.automaticTextsStartOffBody" to "“Text the customer back” in an emergency and “Ask how it went after a task” are now off, unless you had set them yourself. Your team still gets the emergency alert. Turn on what you want in Settings.",
         "whatsNew.codeBeforeDeletingTitle" to "A code before anything is gone for good",
         "whatsNew.codeBeforeDeletingBody" to "Deleting forever, erasing a customer, deleting more than 50 things in an hour and making somebody an admin now ask for a code from your email or authenticator app. One code lasts ten minutes.",
         "whatsNew.forYouInOneListTitle" to "For you is one short list",
@@ -25,11 +27,11 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.planTheWeekBody" to "Press Book all, and everything waiting gets a day, a time and somebody to go. A repeating task books itself every time. Anyone can put in their days off, and the Planner shows who is off and who is free.",
         "whatsNew.tasksOneListTitle" to "One simple Tasks list",
         "whatsNew.tasksOneListBody" to "Your tasks are in one list, soonest first. Search by customer or address, and add one by typing “Fix Maria’s sink tomorrow 9am”. It replaces the board, calendar, map and saved views.",
-        "whatsNew.plannerOneWeekTitle" to "A simpler Planner",
-        "whatsNew.plannerOneWeekBody" to "See who’s doing what this week. Pick a task, the people and the days, and it’s booked and on their list. Don’t know who yet? Book the day and choose later. When plans change, move one visit or the whole day.",
     )
 
     override val frCA = mapOf(
+        "whatsNew.automaticTextsStartOffTitle" to "Les textos automatiques sont désactivés au départ",
+        "whatsNew.automaticTextsStartOffBody" to "La réponse au client en cas d’urgence et « Demander comment ça s’est passé » sont désactivées, sauf si vous les aviez réglées. Votre équipe reçoit toujours l’alerte. Activez ce que vous voulez dans les paramètres.",
         "whatsNew.codeBeforeDeletingTitle" to "Un code avant de supprimer pour de bon",
         "whatsNew.codeBeforeDeletingBody" to "Un code, reçu par courriel ou donné par votre application d’authentification, est demandé pour supprimer définitivement, effacer un client, supprimer plus de 50 choses en une heure ou nommer un administrateur.",
         "whatsNew.forYouInOneListTitle" to "Pour vous tient en une courte liste",
@@ -52,7 +54,5 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.planTheWeekBody" to "Appuyez sur Tout planifier : chaque tâche en attente reçoit un jour, une heure et une personne. Une tâche répétitive se planifie seule. Chacun inscrit ses congés, et on voit qui est libre.",
         "whatsNew.tasksOneListTitle" to "Une seule liste de tâches",
         "whatsNew.tasksOneListBody" to "Vos tâches sont dans une seule liste, la plus proche en premier. Cherchez par client ou par adresse, et appuyez sur une ligne pour la modifier. Elle remplace le tableau, le calendrier, la carte et les vues enregistrées.",
-        "whatsNew.plannerOneWeekTitle" to "Un planificateur plus simple",
-        "whatsNew.plannerOneWeekBody" to "Choisissez une tâche, les personnes et les jours : c’est planifié et dans leur liste. Pas encore sûr? Réservez le jour et choisissez plus tard. Si les plans changent, déplacez une visite ou toute la journée.",
     )
 }

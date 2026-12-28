@@ -13,12 +13,12 @@ final class AutomaticTextsSectionTests: XCTestCase {
     "suggested":[],"cap":2}
     """
 
-    private func company(_ extra: String = "") throws -> CompanyView {
+    private func company(_ extra: String = "", isOn: Bool = true) throws -> CompanyView {
         let json = """
         {"id":"c1","name":"Harbour Painting","country":"CA","us_texting_enabled":false,
         "requested_area_code":"416","timezone":"America/Toronto","subscription_status":"active",
         "business_hours":{"mon":{"open":"08:00","close":"17:00"}},
-        "mctb_enabled":true,"away_enabled":true,"away_message":"Back at eight.",
+        "mctb_enabled":\(isOn),"away_enabled":\(isOn),"away_message":"Back at eight.",
         "emergency_effective_keywords":["URGENT","SOS"],
         "created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"\(extra)}
         """
@@ -40,6 +40,11 @@ final class AutomaticTextsSectionTests: XCTestCase {
 
     func testThePagesInBothThemes() async throws {
         try await keepPage("automatic texts", height: 900, company())
+        // A new workspace: the crew is alerted, and nothing goes to a customer by itself.
+        try await keepPage(
+            "automatic texts at the start", height: 1100, company(isOn: false), open: "emergency-words",
+            rules: #"{"rules":[],"suggested":[],"cap":2}"#
+        )
         try await keepPage("automatic texts one open", height: 1300, company(), open: "missed-call-text-back")
         try await keepPage(
             "automatic texts more", height: 1700, company(#","hold_rating_ask_on_reply":false"#)
@@ -67,12 +72,13 @@ final class AutomaticTextsSectionTests: XCTestCase {
     }
 
     private func keepPage(
-        _ name: String, height: CGFloat, _ company: CompanyView, open anchor: String? = nil
+        _ name: String, height: CGFloat, _ company: CompanyView, open anchor: String? = nil,
+        rules: String = reminderRules
     ) async throws {
         try await keepPictures(
             name,
             height: height,
-            answers: ["GET /v1/appointment-reminders": Self.reminderRules],
+            answers: ["GET /v1/appointment-reminders": rules],
             until: "GET /v1/appointment-reminders"
         ) { server in
             page {

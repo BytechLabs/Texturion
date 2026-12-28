@@ -615,7 +615,7 @@ begin
 end $$;
 
 -- ===========================================================================
--- SM-13. The automatic-text settings default to today's behaviour and refuse
+-- SM-13. The automatic-text settings start as D158 and D316 say and refuse
 -- values that would make a text unsendable or unending.
 -- ===========================================================================
 do $$
@@ -626,14 +626,14 @@ begin
    where id = '5d000000-0000-4000-8000-0000000000c1'::uuid;
   if not (v.hold_scheduled_on_reply and v.hold_reminders_on_reply
           and v.hold_rating_ask_on_reply and v.hold_reminders_unverified_calendar
-          and v.rating_ask_enabled)
+          and not v.rating_ask_enabled)
      or v.rating_ask_delay_hours is distinct from 4
      or v.rating_ask_expiry_hours is distinct from 24
      or v.rating_ask_cooldown_days is distinct from 30
      or v.scheduled_text_expiry_hours is distinct from 24
      or v.reminder_expiry_hours is distinct from 2
      or v.auto_reply_cooldown_minutes is distinct from 180 then
-    raise exception 'SM-13 FAILED: a defaulted setting is not today''s behaviour: %', to_jsonb(v);
+    raise exception 'SM-13 FAILED: a setting starts with another value: %', to_jsonb(v);
   end if;
 
   begin
