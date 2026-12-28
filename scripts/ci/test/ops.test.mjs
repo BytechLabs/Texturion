@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 
 import { newestBackupProblem } from "../../ops/verify-backup-posture.mjs";
@@ -40,4 +43,64 @@ test("ops.yml checks the backups on a schedule, and holds no key of a database",
   assert.match(ops, /build\.sh "\$GITHUB_SHA" set-flag/);
   assert.match(ops, /build\.sh "\$GITHUB_SHA" app-switch/);
   assert.doesNotMatch(ops, /secrets\./);
+});
+
+/** Runs check-backups.sh with an `aws` that gives these answers. */
+function checkBackups({ database = {}, vaultDaysOld = 100, copies = [] }) {
+  const daysAgo = (days) => new Date(Date.now() - days * 86_400_000).toISOString().replace("Z", "+00:00");
+  const answers = {
+    "describe-db-instances": {
+      BackupRetentionPeriod: 35,
+      DeletionProtection: true,
+      StorageEncrypted: true,
+      LatestRestorableTime: daysAgo(0.003),
+      ...database,
+    },
+    "describe-backup-vault": { CreationDate: daysAgo(vaultDaysOld) },
+    "list-recovery-points-by-backup-vault": {
+      RecoveryPoints: copies.map(([days, keptFor, status = "COMPLETED"]) => ({
+        CreationDate: daysAgo(days),
+        Status: status,
+        Lifecycle: { DeleteAfterDays: keptFor },
+      })),
+    },
+  };
+  const folder = mkdtempSync(join(tmpdir(), "check-backups-"));
+  for (const [call, answer] of Object.entries(answers)) {
+    writeFileSync(join(folder, `${call}.json`), JSON.stringify(answer));
+  }
+  writeFileSync(join(folder, "aws"), `#!/bin/sh\ncat "${folder}/$2.json"\n`, { mode: 0o755 });
+  const script = new URL("../../amazon/check-backups.sh", import.meta.url).pathname;
+  const run = spawnSync("bash", [script], {
+    encoding: "utf8",
+    env: { PATH: `${folder}:${process.env.PATH}` },
+  });
+  return { ok: run.status === 0, says: run.stdout + run.stderr };
+}
+
+test("the backups are fine with a copy from this week", () => {
+  const run = checkBackups({ copies: [[1, 90], [8, 90]] });
+  assert.equal(run.says, "The database can go back to any minute of the last 35 days, and to its weekly copies.\n");
+  assert.ok(run.ok);
+});
+
+test("a new vault has until its first copy is due", () => {
+  assert.ok(checkBackups({ vaultDaysOld: 5 }).ok);
+});
+
+test("a missing, old, failed or short-lived copy is noticed", () => {
+  for (const copies of [[], [[9, 90]], [[1, 90, "PARTIAL"]], [[1, 7]]]) {
+    const run = checkBackups({ copies });
+    assert.ok(!run.ok);
+    assert.match(run.says, /look: there is no weekly copy of the last 8 days\.\n/);
+  }
+});
+
+test("the database's own backups are still looked at", () => {
+  const run = checkBackups({
+    database: { BackupRetentionPeriod: 14, LatestRestorableTime: undefined },
+    copies: [[1, 90]],
+  });
+  assert.ok(!run.ok);
+  assert.match(run.says, /only 14 days are kept, the newest moment it can go back to is \d+ minutes ago/);
 });

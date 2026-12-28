@@ -11950,6 +11950,15 @@ Claude and ChatGPT, Zapier, a company's own bot, today's API keys and webhooks a
 - **The test system sends no email.** Its guard checks each one and answers for Amazon. A second key of the live sender there could have used up the limit that sign-in codes need.
 - Resend keeps the last emails it sent until its account is closed. Until then the vendor list says so.
 
+## D305 - backups: any minute of 35 days, then one a week for 90 days (amends D274)
+
+- **Any minute of the last 35 days**, which is the most Amazon keeps. It was 14.
+- **One copy a week, kept for 90 days.** Damage found late can still be undone, and at most a week of work before it is lost. Month-end copies would lose up to a month. Each copy deletes itself.
+- **The copy from before the move deletes itself after 7 days.** It holds nothing the new database doesn't.
+- **The legal pages say it**: deleted data can be in a backup copy for about three months, and the copies are only used to recover the database or a customer's account.
+- **The daily check notices a missing copy**, not only a missing setting.
+- Stored files have no older versions. A deleted file is gone.
+
 ## D306 - a passkey is offered once sign-in can ask for it (amends D125)
 
 The website's settings offered a passkey as the second step, and the sign-in page only ever asks for a code from an authenticator app. Somebody with a passkey alone would have been left with their recovery codes.

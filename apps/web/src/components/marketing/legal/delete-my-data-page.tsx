@@ -32,6 +32,7 @@ export function DeleteMyDataPageBody({
   ];
   const boundaryCopy: Record<DeletionGap, string> = {
     contact_form_message: copy.boundaryItem,
+    backup_copies: copy.boundaryBackups,
   };
   const boundaryItems = DELETION_GAPS.map((gap) => boundaryCopy[gap]);
 
@@ -40,7 +41,7 @@ export function DeleteMyDataPageBody({
       title={copy.title}
       summary={copy.summary}
       lastUpdated={copy.lastUpdated}
-      lastUpdatedIso="2026-11-17"
+      lastUpdatedIso="2026-12-27"
       breadcrumbLabel={copy.breadcrumbLabel}
       path={french ? FR_PATH : EN_PATH}
       sections={sections}
@@ -74,9 +75,7 @@ export function DeleteMyDataPageBody({
 
       <LegalSectionBlock id="boundary" number="6" heading={copy.sectionBoundary}>
         <p><LegalRichText text={copy.boundaryIntro} /></p>
-        <ul>
-          {boundaryItems.map((gap) => <li key={gap}>{gap}</li>)}
-        </ul>
+        {boundaryItems.map((gap) => <p key={gap}>{gap}</p>)}
       </LegalSectionBlock>
 
       <LegalSectionBlock id="records" number="7" heading={copy.sectionRecords}>
