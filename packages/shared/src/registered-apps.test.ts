@@ -103,6 +103,7 @@ describe("what the floor refuses in the list of registered apps", () => {
     ["webhooks to a name written in another alphabet", [bot({ webhook_hosts: ["hooks.xn--80ak6aa92e.com"] })], /webhook host/],
     ["hosts without subscribing", [person({ webhook_hosts: ["hooks.sample-assistant.com"] })], /does not subscribe/],
     ["the same app twice", [person(), person()], /listed twice/],
+    ["the id our off switch reads as every app", [person({ id: "everything" })], /every app/],
     ["two apps with one client id", [person(), person({ id: "second_assistant", name: "Second" })], /shares its client id/],
     ["two apps whose names read alike", [person(), person({ id: "second_assistant", client_id: "https://second-assistant.com/oauth/client.json", name: "SampIe Assistant" })], /reads like another/],
     ["a name with a line break", [person({ name: "Sample\nAssistant" })], /stray spaces or control/],

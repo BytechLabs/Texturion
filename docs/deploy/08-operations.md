@@ -231,8 +231,10 @@ affected leg (e.g. a Stripe test event after rotating the webhook secret).
 > **The runbook is `docs/DISASTER-RECOVERY.md`.** Postgres is **not** all our state: files,
 > live calls, Stripe and Telnyx don't go back with it. Read it before restoring anything.
 
-- Amazon keeps every change of the last 14 days. A check asks every day whether that is
+- Amazon keeps every change of the last 35 days. A check asks every day whether that is
   still so (`bash scripts/amazon/check-backups.sh`).
+- Beside that it makes one copy a week and keeps it for 90 days, in the backup vault
+  `loonext`. The same check notices a missing one.
 - A restore makes a second database beside the first. It was tried on production on
   2026-12-27.
 - Before a move or a risky change, a whole copy goes to the `loonext-backups` bucket.

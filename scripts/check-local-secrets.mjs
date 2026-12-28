@@ -44,6 +44,8 @@ export const SHAPES = [
   { name: "telnyx-v2-key", pattern: new RegExp(`${START}KEY[0-9A-F]{24,}(?:_[A-Za-z0-9]+)?`, "g") },
   { name: "supabase-secret-key", pattern: new RegExp(`${START}sb_secret_[A-Za-z0-9_-]{20,}`, "g") },
   { name: "loonext-api-key", pattern: new RegExp(`${START}lnx_[A-Za-z0-9_-]{40,}`, "g") },
+  // Long enough to need no START: one glued to other text is still one.
+  { name: "loonext-app-token", pattern: /(lnx_app|loonext_(at|rt|ac|cs))_[0-9]{1,4}_[A-Za-z0-9]{65}/g },
   {
     name: "pooler-url-with-password",
     pattern:

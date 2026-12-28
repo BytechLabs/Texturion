@@ -11950,6 +11950,23 @@ Claude and ChatGPT, Zapier, a company's own bot, today's API keys and webhooks a
 - **The test system sends no email.** Its guard checks each one and answers for Amazon. A second key of the live sender there could have used up the limit that sign-in codes need.
 - Resend keeps the last emails it sent until its account is closed. Until then the vendor list says so.
 
+## D305 - backups: any minute of 35 days, then one a week for 90 days (amends D274)
+
+- **Any minute of the last 35 days**, which is the most Amazon keeps. It was 14.
+- **One copy a week, kept for 90 days.** Damage found late can still be undone, and at most a week of work before it is lost. Month-end copies would lose up to a month. Each copy deletes itself.
+- **The copy from before the move deletes itself after 7 days.** It holds nothing the new database doesn't.
+- **The legal pages say it**: deleted data can be in a backup copy for about three months, and the copies are only used to recover the database or a customer's account.
+- **The daily check notices a missing copy**, not only a missing setting.
+- Stored files have no older versions. A deleted file is gone.
+
+## D306 - a passkey is offered once sign-in can ask for it (amends D125)
+
+The website's settings offered a passkey as the second step, and the sign-in page only ever asks for a code from an authenticator app. Somebody with a passkey alone would have been left with their recovery codes.
+
+- **No app offers one until the sign-in page, the confirmation before a risky action and our own sign-in all accept it**, on the website and both phones, in one release.
+- The phones already hide it, because the website doesn't name the apps yet. The website now does the same.
+- D125 stands: when passkeys come, they are a second step and never the password.
+
 ## D309 - an iPhone build for testers can go out between releases (amends D50)
 
 - **When somebody waits to try a mend on their own iPhone**, `.github/workflows/testflight.yml` sends a branch to TestFlight. It is built from the last release plus the mend, so it asks nothing of the server that isn't live yet.
