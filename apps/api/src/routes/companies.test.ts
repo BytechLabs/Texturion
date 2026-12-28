@@ -1322,7 +1322,8 @@ describe("PATCH /v1/company — send-features settings (FEATURE-GAPS Steps 1 & 2
     });
   });
 
-  it("turns the emergency reply off without touching emergency texts", async () => {
+  // D316: either answer also ends the line that says the reply went off.
+  it.each([true, false])("sets the emergency reply to %s without touching emergency texts", async (on) => {
     const sb = stubWithRole("admin");
     sb.on("PATCH", "/rest/v1/companies", () => [{ id: COMPANY_ID }]);
     stubFetch(jwksRoute(auth), sb.route);
@@ -1330,12 +1331,30 @@ describe("PATCH /v1/company — send-features settings (FEATURE-GAPS Steps 1 & 2
     const res = await apiRequest(app, env, await auth.token(), "/v1/company", {
       method: "PATCH",
       companyId: COMPANY_ID,
-      body: { emergency_reply_enabled: false },
+      body: { emergency_reply_enabled: on },
     });
     expect(res.status).toBe(200);
     expect(sb.find("PATCH", "/rest/v1/companies")[0].body).toEqual({
-      emergency_reply_enabled: false,
+      emergency_reply_enabled: on,
+      emergency_reply_went_off: false,
     });
+  });
+
+  it("says that the emergency reply went off only while an emergency word is watched for", async () => {
+    for (const [watching, says] of [[true, true], [false, false]] as const) {
+      const sb = stubWithRole("admin");
+      sb.on("PATCH", "/rest/v1/companies", () => [
+        { id: COMPANY_ID, emergency_reply_went_off: true, emergency_keyword_enabled: watching },
+      ]);
+      stubFetch(jwksRoute(auth), sb.route);
+      const res = await apiRequest(app, env, await auth.token(), "/v1/company", {
+        method: "PATCH",
+        companyId: COMPANY_ID,
+        body: { emergency_keyword_enabled: watching },
+      });
+      await expect(res.json()).resolves.toMatchObject({ emergency_reply_went_off: says });
+      vi.unstubAllGlobals();
+    }
   });
 
   it("422s malformed business_hours (bad weekday / bad HH:MM)", async () => {

@@ -1072,6 +1072,8 @@ companiesRoutes.patch("/company", requireCapability("settings.manage"), async (c
   }
   if (body.emergency_reply_enabled !== undefined) {
     patch.emergency_reply_enabled = body.emergency_reply_enabled;
+    // D316: on or off, that is their answer, so the apps stop asking.
+    patch.emergency_reply_went_off = false;
   }
   if ("emergency_keywords" in body) {
     // De-duplicated before it is stored, matching the CHECK. Two of the same

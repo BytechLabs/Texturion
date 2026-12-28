@@ -34,9 +34,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.loonext.android.AppGraph
 import com.loonext.android.core.model.ForYou
 import com.loonext.android.core.model.Capability
+import com.loonext.android.core.model.CompanyView
 import com.loonext.android.core.model.Me
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.model.ReferralMoment
@@ -45,7 +47,9 @@ import com.loonext.android.core.model.ForYouTask
 import com.loonext.android.ui.common.AppSnackbarHost
 import com.loonext.android.ui.common.showUndo
 import com.loonext.android.features.calls.CallsRepository
+import com.loonext.android.features.settings.SettingsRepository
 import com.loonext.android.features.settings.SettingsSection
+import com.loonext.android.features.settings.withPartsOf
 import com.loonext.android.features.shell.availableLines
 import com.loonext.android.features.thread.MessagingRepository
 import com.loonext.android.ui.common.LoadError
@@ -56,12 +60,15 @@ import com.loonext.android.ui.common.userMessage
 import com.loonext.android.ui.common.valueOrNull
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.put
 
 /**
  * The first tab, which everybody lands on (D262). This half reads and writes;
@@ -347,6 +354,35 @@ fun ForYouTab(
         }
     }
 
+    // D316: Settings answers the same question, so both read the workspace from one place.
+    val savedCompany by remember(companyId) {
+        graph.storeCache.flowOf<CompanyView>(CacheKeys.settingsHome(companyId))
+    }.collectAsStateWithLifecycle()
+    val company = savedCompany ?: me.company
+    var savingEmergencyReply by remember(companyId) { mutableStateOf(false) }
+    fun answerEmergencyReply(on: Boolean) {
+        savingEmergencyReply = true
+        // Outlives the screen, so leaving it right after the press keeps the answer.
+        graph.appScope.launch(Dispatchers.Main.immediate) {
+            val said = try {
+                val saved = SettingsRepository(graph.api)
+                    .updateCompany(companyId, buildJsonObject { put("emergency_reply_enabled", on) })
+                val key = CacheKeys.settingsHome(companyId)
+                val last = graph.storeCache.flowOf<CompanyView>(key).value ?: company
+                graph.storeCache.put(key, last?.let(saved::withPartsOf) ?: saved)
+                haptics.confirm()
+                AppStrings.translate(locale, if (on) "inbox.emergencyReplyIsOn" else "inbox.emergencyReplyStaysOff")
+            } catch (cause: CancellationException) {
+                throw cause
+            } catch (cause: Exception) {
+                cause.userMessage(locale)
+            } finally {
+                savingEmergencyReply = false
+            }
+            coroutines.launch { snackbar.showSnackbar(said) }
+        }
+    }
+
     val payments = remember(graph, companyId, locale) {
         PaymentChanger(
             repo = PaymentsRepository(graph.api),
@@ -514,6 +550,13 @@ fun ForYouTab(
                         onOpenContacts = onOpenContacts,
                         onOpenTeam = { onOpenSettings(SettingsSection.Team) },
                         onOpenHours = { onOpenSettings(SettingsSection.Hours) },
+                        modifier = Modifier.padding(top = 14.dp),
+                    )
+                    EmergencyReplyOffCard(
+                        company = company,
+                        role = membership?.role,
+                        saving = savingEmergencyReply,
+                        onAnswer = ::answerEmergencyReply,
                         modifier = Modifier.padding(top = 14.dp),
                     )
                 },

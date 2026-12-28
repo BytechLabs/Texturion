@@ -48,6 +48,9 @@ struct ForYouTab: View {
     @State private var referralMoment: ReferralMoment?
     @State private var referrals: ReferralsView?
     @State private var referralAnswered = false
+    /// D316: the workspace while nobody has said whether its emergency reply comes back.
+    @State private var emergencyReplyOff: CompanyView?
+    @State private var isSavingEmergencyReply = false
     /// #508: how many times the unanswered row was pressed. A repeat press has to put
     /// the inbox's filter back after they wandered off it, and an unchanged command
     /// says nothing new.
@@ -163,6 +166,7 @@ struct ForYouTab: View {
         .task(id: "\(companyId)#\(refreshKey)") { await reloadDecisions() }
         .task(id: "\(companyId)#\(refreshKey)") { await reloadMoney() }
         .task(id: "\(companyId)#\(refreshKey)") { await reloadReferralMoment() }
+        .task(id: "\(companyId)#\(refreshKey)") { await reloadEmergencyReplyOff() }
         .task(id: "\(companyId)#\(refreshKey)#\(responseDays)") {
             await reloadResponseTime()
         }
@@ -234,6 +238,12 @@ struct ForYouTab: View {
                     company: me.company,
                     onOpenContacts: { AppRouter.shared.openContacts = true },
                     onOpenSettings: { AppRouter.shared.openSettingsSection = $0 }
+                )
+                EmergencyReplyOffCard(
+                    company: emergencyReplyOff,
+                    role: membership?.role,
+                    isSaving: isSavingEmergencyReply,
+                    onAnswer: { on in Task { await answerEmergencyReply(on) } }
                 )
             },
             referral: {
@@ -467,6 +477,34 @@ struct ForYouTab: View {
     private func answerReferralAsk() async {
         referralAnswered = true
         try? await graph.forYouApi.dismissReferralAsk(companyId: companyId)
+    }
+
+    /// Settings answers the same question, and `me` is as old as the last start of the app. So
+    /// only a workspace that was told asks again.
+    private func reloadEmergencyReplyOff() async {
+        guard me.company?.emergency_reply_went_off == true else {
+            emergencyReplyOff = nil
+            return
+        }
+        let repo = SettingsRepository(api: graph.api, sessionStore: graph.sessionStore)
+        if let fresh = try? await repo.company(companyId) { emergencyReplyOff = fresh }
+    }
+
+    private func answerEmergencyReply(_ on: Bool) async {
+        isSavingEmergencyReply = true
+        defer { isSavingEmergencyReply = false }
+        do {
+            let repo = SettingsRepository(api: graph.api, sessionStore: graph.sessionStore)
+            emergencyReplyOff = try await repo.updateCompany(
+                companyId, patch: .object(["emergency_reply_enabled": .bool(on)])
+            )
+            Haptics.confirm()
+            AppRouter.shared.say(AppStrings.translate(
+                appLocale, on ? "inbox.emergencyReplyIsOn" : "inbox.emergencyReplyStaysOff"
+            ))
+        } catch {
+            AppRouter.shared.say(error.userMessage)
+        }
     }
 
     private func reloadSatisfaction() async {

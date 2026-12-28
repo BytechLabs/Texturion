@@ -410,6 +410,12 @@ object InboxStrings : AppStrings.Section {
         "inbox.whileWaitContacts" to "Bring your customers in",
         "inbox.whileWaitInvite" to "Invite your crew",
         "inbox.whileWaitHours" to "Set your business hours",
+        // D316: the reply that went off, until an owner answers.
+        "inbox.emergencyReplyOffTitle" to "Emergency texts no longer get a reply",
+        "inbox.emergencyReplyOffBody" to "Your team is still alerted. Customers used to get this:",
+        "inbox.emergencyReplyLeaveOff" to "Leave it off",
+        "inbox.emergencyReplyStaysOff" to "The reply stays off. You can turn it on in Settings, under Automatic texts.",
+        "inbox.emergencyReplyIsOn" to "Customers get the emergency reply again.",
     )
 
     override val frCA = mapOf(
@@ -784,5 +790,11 @@ object InboxStrings : AppStrings.Section {
         "inbox.whileWaitContacts" to "Importer vos clients",
         "inbox.whileWaitInvite" to "Inviter votre équipe",
         "inbox.whileWaitHours" to "Définir vos heures d'ouverture",
+        // D316: the reply that went off, until an owner answers.
+        "inbox.emergencyReplyOffTitle" to "Les textos d’urgence ne reçoivent plus de réponse",
+        "inbox.emergencyReplyOffBody" to "Votre équipe est toujours alertée. Les clients recevaient ceci :",
+        "inbox.emergencyReplyLeaveOff" to "Laisser désactivée",
+        "inbox.emergencyReplyStaysOff" to "La réponse reste désactivée. Vous pouvez l’activer dans les paramètres, sous Textos automatiques.",
+        "inbox.emergencyReplyIsOn" to "Les clients reçoivent de nouveau la réponse d’urgence.",
     )
 }
