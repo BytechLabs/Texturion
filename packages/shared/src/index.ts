@@ -386,6 +386,14 @@ export {
 } from "./lead-chase";
 
 export {
+  contactFileDelimiter,
+  contactFileText,
+  vcardLines,
+  vcardValue,
+  type VCardLine,
+} from "./contact-files";
+
+export {
   CONTACT_IMPORT_COLUMN_SAMPLE_LIMIT,
   CONTACT_IMPORT_COLUMN_VALUE_CEILING,
   contactImportAllColumnValues,
@@ -687,7 +695,6 @@ export {
 export type { DeviceContactListRow } from "./device-contacts";
 
 export {
-  MONEY_BACK_DAYS,
   REFERRAL_CODE_ALPHABET,
   REFERRAL_CODE_LENGTH,
   REFERRAL_REWARDS_PER_YEAR,
@@ -1049,6 +1056,8 @@ export {
 export {
   paymentAmountProblemCopy,
   paymentReminderSms,
+  paidOn,
+  paymentReceiptSms,
   paymentRequestSms,
   type PaymentAmountKey,
   type SayPaymentAmount,
@@ -1206,6 +1215,8 @@ export {
   HANDOVER_CONFIRM_FIELD,
   HANDOVER_CONFIRM_REJECTED,
   HANDOVER_CONFIRM_RESEND,
+  HANDOVER_CONFIRM_RESENT,
+  HANDOVER_RESENT_SECONDS,
   HANDOVER_CONFIRM_SUBMIT,
   HANDOVER_CONFIRM_SUBMITTING,
   HANDOVER_CONFIRM_TITLE,

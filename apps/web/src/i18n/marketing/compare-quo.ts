@@ -42,13 +42,11 @@ export const compareQuoEn = {
     "Keep your number with free self-service transfers and live status.",
   switchLive:
     "Your number keeps working on your current provider until the scheduled switch, so you can run both while you move.",
-  switchUsGuarantee:
-    "Month to month, with a 30-day full money-back guarantee, registration fee included.",
-  switchCaGuarantee:
-    "Month to month, with a 30-day full money-back guarantee.",
+  switchCancel:
+    "Month to month. Cancel any time in billing settings.",
   ctaTitle: "Flat for the crew, texts included.",
   ctaBody:
-    "$29 a month covers up to three people with texting included; $79 covers up to fifteen, with a second number in the price. No seat math, no carrier maintenance line, and a full refund in your first 30 days if it's not for you.",
+    "$29 a month covers up to three people with texting included; $79 covers up to fifteen, with a second number in the price. No seat math and no carrier maintenance line. Cancel any time.",
   colLoonext: "Loonext Starter",
   colRival: "Quo Starter",
   seatsLabel: "Seats (3 people)",
@@ -157,13 +155,11 @@ export const compareQuoFr: Translated<typeof compareQuoEn> = {
     "Gardez votre numéro. Le transfert est gratuit et vous pouvez le suivre en temps réel.",
   switchLive:
     "Votre numéro continue de fonctionner chez son fournisseur actuel jusqu'au transfert prévu, pour exploiter les deux pendant le déplacement.",
-  switchUsGuarantee:
-    "De mois en mois, avec remboursement complet sous 30 jours, frais d'inscription compris.",
-  switchCaGuarantee:
-    "De mois en mois, avec remboursement complet sous 30 jours.",
+  switchCancel:
+    "De mois en mois. Annulez quand vous voulez dans les paramètres de facturation.",
   ctaTitle: "Prix fixe pour l'équipe, textos inclus.",
   ctaBody:
-    "29 $ US par mois couvrent jusqu'à trois personnes, textos compris; 79 $ US couvrent jusqu'à quinze personnes avec un deuxième numéro. Aucun calcul de places, aucuns frais mensuels de fournisseur et remboursement complet pendant les 30 premiers jours si le produit ne vous convient pas.",
+    "29 $ US par mois couvrent jusqu'à trois personnes, textos compris; 79 $ US couvrent jusqu'à quinze personnes avec un deuxième numéro. Aucun calcul de places et aucuns frais mensuels de fournisseur. Annulez quand vous voulez.",
   colLoonext: "Loonext Starter",
   colRival: "Quo Starter",
   seatsLabel: "Places (3 personnes)",

@@ -795,7 +795,7 @@ describe("filling an answer in from the lookups", () => {
       // It speaks of the first lookup's record and shows the second's: the server says whose number it is.
       expect(shown("[[L1.1.title]] is the task. Their number is [[L2.1.phone_e164]].", ledger)).toContain("Their number is “+12125550101” (“Riley Marsh”).");
       // Each lookup in a sentence of its own, saying whose it is, is two plain statements.
-      expect(shown("[[L1.1.title]] is the task. The number of [[L2.1.name]] is [[L2.1.phone_e164]].", ledger)).toContain("The number of “Riley Marsh” is");
+      expect(shown("[[L1.1.title]] is the task. [[L2.1.name]], number [[L2.1.phone_e164]].", ledger)).toContain("“Riley Marsh”, number “+12125550101”.");
       // Saying of two lookups that each found nothing pairs nothing.
       const none = new LouLedger(TORONTO);
       none.record("query", TASKS, { rows: [] }, 2);
@@ -1223,16 +1223,18 @@ describe("Lou's words beside a finding", () => {
       expect(refused(one, unpaid).join(" "), one).toMatch(joining);
     }
     // What it is called is a payment request, and the server writes how it stands beside the money, whatever joins it.
-    expect(shown("The payment request for [[L1.1.contact_id.name]]: [[L1.1.amount_cents]].", unpaid)).toBe("The payment request for “Avery Stone”: $120.00 (status: “requested”).");
+    expect(shown("The request for [[L1.1.contact_id.name]]: [[L1.1.amount_cents]].", unpaid)).toBe("The request for “Avery Stone”: $120.00 (status: “requested”).");
     expect(shown("You have [[L1.1.amount_cents]] from [[L1.1.contact_id.name]].", unpaid)).toBe("You have $120.00 from “Avery Stone” (status: “requested”).");
     // Shown by Lou already, the status is written once.
     expect(shown("[[L1.1.contact_id.name]]: [[L1.1.amount_cents]], [[L1.1.status]].", unpaid)).toBe("“Avery Stone”: $120.00, “requested”.");
     // A payment is one where the time it was paid is shown and holds a value.
     const paid = new LouLedger(TORONTO);
     paid.record("query", { table: "payment_requests", columns: COLUMNS_READ }, { rows: [settled], more: false });
-    expect(shown("There is a payment of [[L1.1.amount_cents]] from [[L1.1.contact_id.name]], [[L1.1.paid_at]].", paid)).toBe(
-      "There is a payment of $80.00 from “Riley Marsh”, Sunday, December 20, 2026 at 10:00 a.m. (status: “paid”).",
+    expect(shown("There is a payment of [[L1.1.amount_cents]] from [[L1.1.contact_id.name]], paid [[L1.1.paid_at]].", paid)).toBe(
+      "There is a payment of $80.00 from “Riley Marsh”, paid Sunday, December 20, 2026 at 10:00 a.m. (status: “paid”).",
     );
+    // The time says which it is where no word right before it does.
+    expect(shown("There is a payment of [[L1.1.amount_cents]] from [[L1.1.contact_id.name]], [[L1.1.paid_at]].", paid)).toContain("10:00 a.m. (paid at, status: “paid”).");
     expect(refused("There is a payment of [[L1.1.amount_cents]] from [[L1.1.contact_id.name]].", paid).join(" ")).toMatch(joining);
     expect(refused("There is a payment of [[L1.1.amount_cents]], [[L1.1.paid_at]].", unpaid).join(" ")).toMatch(/"payment" beside a value that is empty/);
     // A sum says which statuses it adds up, and a list says each row's.
@@ -1517,10 +1519,12 @@ describe("an answer in parts, each saying whose words it is", () => {
     expect(shown("Conversations:\n[[rows L1: contact_id.name, last_message_at]]", ledger)).toBe(
       "Conversations:\n\nconversations where awaiting reply since is not empty:\n- contact name: “Jordan Pike”, last message at: Sunday, December 27, 2026 at 11:15 a.m.",
     );
-    // In a sentence it is the same, unless Lou's words beside the time say which time it is.
+    // In a sentence it is the same, unless Lou's words right before the time say which time it is.
     expect(shown("[[L1.1.contact_id.name]]: [[L1.1.last_message_at]]", ledger)).toBe("“Jordan Pike”: Sunday, December 27, 2026 at 11:15 a.m. (last message at)");
+    expect(shown("[[L1.1.contact_id.name]], last message [[L1.1.last_message_at]].", ledger)).toBe("“Jordan Pike”, last message Sunday, December 27, 2026 at 11:15 a.m.");
+    // Words that stand before another value name that one, so here each says what it is.
     expect(shown("The last message from [[L1.1.contact_id.name]] is from [[L1.1.last_message_at]].", ledger)).toBe(
-      "The last message from “Jordan Pike” is from Sunday, December 27, 2026 at 11:15 a.m.",
+      "The last message from “Jordan Pike” (contact name) is from Sunday, December 27, 2026 at 11:15 a.m. (last message at).",
     );
     const due = withTasks();
     expect(shown("[[L1.1.title]] is due [[L1.1.due_at]].", due)).not.toContain("(due at)");
@@ -3314,6 +3318,8 @@ describe("a value that says which column it is", () => {
     const crew = new LouLedger(TORONTO);
     crew.record("query", { table: "company_members", columns: ["role", "user_id.display_name"] }, { rows: [{ role: "owner", "user_id.display_name": "Sam Rivera" }], more: false });
     expect(shown("With the role [[L1.1.role]]: [[L1.1.user_id.display_name]].", crew, ["Who is the owner?"])).toBe("With the role “owner”: “Sam Rivera” (crew, all of them).");
+    // The member needs no word, and what stands before them still says what it is.
+    expect(shown("[[L1.1.role]]: [[L1.1.user_id.display_name]].", crew, ["Who is the owner?"])).toContain("“owner” (role)");
     const off = new LouLedger(TORONTO);
     off.record("query", { table: "member_time_off", columns: ["user_id.display_name"] }, { rows: [{ "user_id.display_name": "Sam Rivera" }], more: false });
     expect(shown("Off: [[L1.1.user_id.display_name]].", off, ["Who is off?"])).not.toContain("(user");
@@ -3331,7 +3337,9 @@ describe("a value that says which column it is", () => {
   it("says of another record's value whose it is: its status, its number, its amount", () => {
     // The task is open. Closed is its conversation.
     expect(shown("The status of [[L1.1.title]] is [[L1.1.conversation_id.status]].", task(), asked)).toContain("is “closed” (conversation status, contact name: “Avery Stone”)");
-    expect(shown("The conversation status of [[L1.1.title]] is [[L1.1.conversation_id.status]].", task(), asked)).not.toContain("(conversation status)");
+    expect(shown("[[L1.1.title]], conversation status [[L1.1.conversation_id.status]].", task(), asked)).not.toMatch(/\(conversation status[,)]/u);
+    // The link and the value's own name stand together, or they name something else: the status of what the conversation is about.
+    expect(shown("[[L1.1.title]], the status of the conversation is [[L1.1.conversation_id.status]].", task(), asked)).toMatch(/\(conversation status[,)]/u);
     // The number a conversation runs on is the business's own.
     const talk = new LouLedger(TORONTO);
     talk.record(
@@ -3343,7 +3351,13 @@ describe("a value that says which column it is", () => {
     for (const typed of ["The number of", "The phone number of"]) {
       expect(shown(`${typed} [[L1.1.contact_id.name]] is [[L1.1.phone_number_id.number_e164]].`, talk, number), typed).toContain("“+12125550111” (business number)");
     }
-    expect(shown("The business number for [[L1.1.contact_id.name]] is [[L1.1.phone_number_id.number_e164]].", talk, number)).not.toContain("(business number)");
+    expect(shown("[[L1.1.contact_id.name]], business number [[L1.1.phone_number_id.number_e164]].", talk, number)).not.toContain("(business number)");
+    expect(shown("The business number is [[L1.1.phone_number_id.number_e164]].", talk, number)).not.toContain("(business number)");
+    // "The number for the business of" somebody would be read as that person's.
+    expect(shown("The number for the business is [[L1.1.phone_number_id.number_e164]].", talk, number)).toMatch(/\(business number[,)]/u);
+    expect(shown("The business number for [[L1.1.contact_id.name]] is [[L1.1.phone_number_id.number_e164]].", talk, number)).toBe(
+      "The business number for “Avery Stone” (contact name) is “+12125550111” (business number).",
+    );
     // A time of a record the row leads to says by which link, whatever Lou calls the time.
     const quote = new LouLedger(TORONTO);
     quote.record(
@@ -3360,7 +3374,7 @@ describe("a value that says which column it is", () => {
 
   it("says of every other value of the record itself which it is, unless Lou's words do", () => {
     expect(shown("[[L1.1.title]] is [[L1.1.priority]].", task(), asked)).toContain("is “urgent” (priority, contact name: “Avery Stone”)");
-    expect(shown("[[L1.1.title]] has the priority [[L1.1.priority]].", task(), asked)).not.toContain("(priority)");
+    expect(shown("[[L1.1.title]] has the priority [[L1.1.priority]].", task(), asked)).not.toMatch(/\(priority[,)]/u);
     const request = new LouLedger(TORONTO);
     request.record(
       "query",
@@ -3386,7 +3400,98 @@ describe("a value that says which column it is", () => {
     const when = ["When did Avery last text?"];
     // "Last" alone fits the last message as well as the last one that failed.
     expect(shown("The last for [[L1.1.contact_id.name]] is [[L1.1.last_outbound_failed_at]].", talk, when)).toContain("(last outbound failed at)");
-    expect(shown("The last message for [[L1.1.contact_id.name]] is [[L1.1.last_message_at]].", talk, when)).not.toContain("(last message at)");
+    expect(shown("[[L1.1.contact_id.name]], last [[L1.1.last_outbound_failed_at]].", talk, when)).toContain("(last outbound failed at)");
+    expect(shown("[[L1.1.contact_id.name]], last message [[L1.1.last_message_at]].", talk, when)).not.toContain("(last message at)");
+  });
+
+  it("names a value only by the words since the value before it, so two values cannot trade places", () => {
+    const tap = (): LouLedger => {
+      const ledger = new LouLedger(TORONTO);
+      ledger.record(
+        "query",
+        { table: "tasks", columns: ["title", "due_at", "created_at", "status"] },
+        { rows: [{ title: "Fix the tap", due_at: "2026-12-30T15:00:00.000Z", created_at: "2026-12-20T15:00:00.000Z", status: "open" }], more: false },
+      );
+      return ledger;
+    };
+    const about = ["What about the tap?"];
+    const due = "Wednesday, December 30, 2026 at 10:00 a.m.";
+    const made = "Sunday, December 20, 2026 at 10:00 a.m.";
+    expect(shown("[[L1.1.title]]: due [[L1.1.due_at]], created [[L1.1.created_at]].", tap(), about)).toBe(`“Fix the tap”: due ${due}, created ${made}`);
+    // The same words with the two times the other way round: each says which it is.
+    expect(shown("[[L1.1.title]]: due [[L1.1.created_at]], created [[L1.1.due_at]].", tap(), about)).toBe(`“Fix the tap”: due ${made} (created at), created ${due} (due at).`);
+    expect(shown("The due date is [[L1.1.created_at]] and it was created [[L1.1.due_at]].", tap(), about)).toContain(`is ${made} (created at) and it was created ${due} (due at`);
+    // Both names before the first value name neither.
+    expect(shown("Due and created: [[L1.1.due_at]] and [[L1.1.created_at]].", tap(), about)).toContain(`${due} (due at) and ${made} (created at`);
+    // A heading names the first value under it and no other.
+    expect(shown("Due:\n[[L1.1.due_at]] for [[L1.1.title]]", tap(), about)).toBe(`Due:\n${due} for “Fix the tap”`);
+    expect(shown("Due:\n[[L1.1.title]] [[L1.1.due_at]]", tap(), about)).toBe(`Due:\n“Fix the tap” (title) ${due} (due at)`);
+    // What may stand bare says what it is where the words before it name another column of its row.
+    expect(shown("The status of [[L1.1.title]] is [[L1.1.status]].", tap(), about)).toBe("The status of “Fix the tap” (title) is “open”.");
+    expect(shown("[[L1.1.title]] has the status [[L1.1.status]].", tap(), about)).toBe("“Fix the tap” has the status “open”.");
+    // A longer name uses its words up: "the amount received" is not the amount asked for as well.
+    const request = new LouLedger(TORONTO);
+    request.record(
+      "query",
+      { table: "payment_requests", columns: ["description", "amount_cents", "amount_received_cents"] },
+      { rows: [{ description: "Furnace repair", amount_cents: 18_000, amount_received_cents: 5000, currency: "cad", status: "requested" }], more: false },
+    );
+    const money = ["What about the furnace request?"];
+    expect(shown("[[L1.1.description]], the amount received is [[L1.1.amount_received_cents]] of [[L1.1.amount_cents]].", request, money)).toContain("is $50.00 of $180.00 (status");
+    expect(shown("[[L1.1.description]], the amount received is [[L1.1.amount_cents]] of [[L1.1.amount_received_cents]].", request, money)).toContain("is $180.00 (amount) of $50.00 (amount received, status");
+    // A time is never taken for an amount, so the word for when it was paid leaves the amount as it is.
+    const paid = new LouLedger(TORONTO);
+    paid.record(
+      "query",
+      { table: "payment_requests", columns: ["description", "amount_cents", "paid_at"] },
+      { rows: [{ description: "Furnace repair", amount_cents: 18_000, paid_at: "2026-12-20T15:00:00.000Z", currency: "cad", status: "paid" }], more: false },
+    );
+    expect(shown("[[L1.1.description]]: a payment of [[L1.1.amount_cents]], paid [[L1.1.paid_at]].", paid, money)).toBe(`“Furnace repair”: a payment of $180.00, paid ${made} (status: “paid”).`);
+    // Nor a time or a day for a status.
+    const day = (): LouLedger => {
+      const ledger = new LouLedger(TORONTO);
+      ledger.record(
+        "query",
+        { table: "tasks", columns: ["title", "status", "due_at", "due_on"] },
+        { rows: [{ title: "Fix the tap", status: "open", due_at: "2026-12-30T15:00:00.000Z", due_on: "2026-12-30" }], more: false },
+      );
+      return ledger;
+    };
+    expect(shown("[[L1.1.title]]: status and due at [[L1.1.due_at]], [[L1.1.status]].", day(), about)).toBe(`“Fix the tap”: status and due at ${due}, “open”.`);
+    expect(shown("[[L1.1.title]]: status and due on [[L1.1.due_on]], [[L1.1.status]].", day(), about)).toBe("“Fix the tap”: status and due on Wednesday, December 30, 2026, “open”.");
+    // Each word names once: the same word again, before the value's own name, names the other column.
+    expect(shown("[[L1.1.description]]: amount and amount received [[L1.1.amount_received_cents]].", request, money)).toContain("$50.00 (amount received, status");
+  });
+
+  it("takes the words of a link and of its value only where they stand together", () => {
+    const linked = (): LouLedger => {
+      const ledger = new LouLedger(TORONTO);
+      ledger.record(
+        "query",
+        { table: "tasks", columns: ["title", "status", "conversation_id.status", "assigned_user_id.phone_e164"] },
+        { rows: [{ title: "Fix the tap", status: "open", "conversation_id.status": "closed", "assigned_user_id.phone_e164": "+12125550199" }], more: false },
+      );
+      return ledger;
+    };
+    const about = ["What about the tap?"];
+    // "User" names nothing, so it may stand between them or be left out.
+    expect(shown("[[L1.1.title]], assigned user phone [[L1.1.assigned_user_id.phone_e164]].", linked(), about)).toBe("“Fix the tap”, assigned user phone “+12125550199”.");
+    expect(shown("[[L1.1.title]], assigned phone [[L1.1.assigned_user_id.phone_e164]].", linked(), about)).toBe("“Fix the tap”, assigned phone “+12125550199”.");
+    expect(shown("[[L1.1.title]], the phone of the assigned user is [[L1.1.assigned_user_id.phone_e164]].", linked(), about)).toContain("“+12125550199” (assigned user phone)");
+    // The last word of a heading and the first of the sentence under it do not stand together.
+    expect(shown("The assigned user\nphone [[L1.1.assigned_user_id.phone_e164]]", linked(), about)).toContain("“+12125550199” (assigned user phone");
+    // The task's own status after the words for its conversation's says which it is.
+    expect(shown("[[L1.1.title]], conversation status [[L1.1.status]], then [[L1.1.conversation_id.status]].", linked(), about)).toBe(
+      "“Fix the tap”, conversation status “open” (status), then “closed” (conversation status).",
+    );
+    expect(shown("[[L1.1.title]], conversation status [[L1.1.conversation_id.status]], status [[L1.1.status]].", linked(), about)).toBe(
+      "“Fix the tap”, conversation status “closed”, status “open”.",
+    );
+    // "Contact" and "name" apart are not the customer's name.
+    expect(shown("[[L1.1.contact_id.name]] is the contact, the name of the task is [[L1.1.title]].", task(), ["Who is the heat pump for?"])).not.toContain("(title");
+    expect(shown("[[L1.1.priority]], contact name [[L1.1.title]], [[L1.1.contact_id.name]].", task(), ["Who is the heat pump for?"])).toContain("“Install heat pump” (title)");
+    // An id names nothing a person sees: "contact" is what the record is called.
+    expect(shown("The contact for [[L1.1.title]] is [[L1.1.contact_id.name]].", task(), ["Who is the heat pump for?"])).toBe("The contact for “Install heat pump” is “Avery Stone”.");
   });
 
   it("writes it after where a long value was cut", () => {
@@ -3408,5 +3513,19 @@ describe("a value that says which column it is", () => {
     const theirs = new LouLedger(TORONTO);
     theirs.record("search", { about: "ladder" }, { found: [{ kind: "message", id: avery, at: "2026-12-27T15:00:00.000Z", words: "Do you have a long ladder?", written_by: "customer", customer: "Riley Marsh" }] });
     expect(shown("[[L1.1.customer]]: [[L1.1.words]]", theirs, ["Who needs a ladder?"])).not.toContain("(customer");
+    // After words for another thing it found, each of the three says what it is.
+    const noted = (): LouLedger => {
+      const ledger = new LouLedger(TORONTO);
+      ledger.record(
+        "search",
+        { about: "ladder" },
+        { found: [{ kind: "message", id: avery, at: "2026-12-27T15:00:00.000Z", words: "Bring the long ladder", written_by: "crew", note: true, customer: "Riley Marsh", task: "Clean the gutters" }] },
+      );
+      return ledger;
+    };
+    expect(shown("[[L1.1.task]], the task says [[L1.1.words]]", noted(), ["Who needs a ladder?"])).toContain("“Bring the long ladder” (text found");
+    expect(shown("[[L1.1.task]], the task of [[L1.1.customer]].", noted(), ["Who needs a ladder?"])).toContain("“Riley Marsh” (customer)");
+    // What it says the record is, a note, is no value of it.
+    expect(shown("The note reads: [[L1.1.words]]", noted(), ["Who needs a ladder?"])).not.toContain("(text found");
   });
 });

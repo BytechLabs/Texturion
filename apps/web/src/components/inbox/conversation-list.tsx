@@ -11,6 +11,7 @@ import {
 import type { ConversationFilters } from "@/lib/api/filters";
 import type { ConversationListItem } from "@/lib/api/types";
 import { flattenPages } from "@/lib/api/pagination";
+import { sendEach } from "@/lib/api/send-each";
 import { useInboxFocus } from "@/lib/inbox/navigation-focus";
 import { prefersReducedMotion } from "@/lib/motion";
 import { cn } from "@/lib/utils";
@@ -162,7 +163,8 @@ export function ConversationList({
    * (docs/UNDO-AUDIT.md §4).
    */
   const runBulkRequest = (request: BulkConversationsBody) => {
-    bulk.mutate(request, {
+    const onError = () => toast.error(t("inbox.bulkActionFailed"));
+    sendEach(bulk, request, {
       onSuccess: (result) => {
         onSelectionChange(null);
         const message = bulkResultMessage(bulkConversationsDone(request), result, t);
@@ -175,11 +177,11 @@ export function ConversationList({
           undoLabel: t("thread.undo"),
           message,
           onUndo: () => {
-            for (const call of undoCalls) bulk.mutate(call);
+            for (const call of undoCalls) sendEach(bulk, call, { onError });
           },
         });
       },
-      onError: () => toast.error(t("inbox.bulkActionFailed")),
+      onError,
     });
   };
   const runBulk = (body: Omit<BulkConversationsBody, "ids" | "filter">) => {

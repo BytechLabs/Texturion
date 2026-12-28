@@ -39,7 +39,7 @@ export const pricingEn = {
   builderRegLine: "One-time US registration, first month only",
   builderFirstMonth: "First month, US shops",
   builderTax: "In US dollars, before sales tax.",
-  builderGuarantee: "30-day money-back guarantee.",
+  builderCancel: "Cancel any time.",
   builderCtaAria: "{cta}: start with {plan} at {price} a month",
 
   toggleTitle: "Where are your customers?",
@@ -97,21 +97,11 @@ export const pricingEn = {
   segmentAria:
     "A message to Karen from Reyes Plumbing being counted: one text, 122 characters, plain",
 
-  guaranteeTitle: "Try it for a month, on us if it's not for you.",
-  featureGuaranteeUs: "30-day money-back guarantee. Full refund, including the registration fee. No fine print.",
-  featureGuaranteeCa: "30-day money-back guarantee. Full refund, no fine print.",
-  guaranteeBefore:
-    "If Loonext isn't right for your crew, email us within 30 days of signing up and we'll refund your first invoice in full,",
-  guaranteeUs: "subscription and registration fee included",
-  guaranteeCa: "the whole subscription included",
-  guaranteeAfter: ". Credits you used aren't taken off.",
-  refundLink: "Read the whole policy. It's three paragraphs.",
-
-  leaveTitle: "And if you leave later",
+  leaveTitle: "Cancel any time",
   leaveCancel:
-    "Cancel yourself, from billing settings. No phone call, no retention chat, no email to a support queue.",
-  leaveNoCharge:
-    "Nothing is charged after that. You keep working through the period you already paid for.",
+    "Cancel in your billing settings. Nothing is charged after that.",
+  leavePaid:
+    "You keep working through the period you already paid for. Monthly payments aren't refunded.",
   leaveNumber:
     "Your number is held for 30 days in case you come back. After that it goes back to the phone company and can be given to another business, so people who saved it will eventually reach someone else. Port it out first if you want to keep it.",
   leavePerson:
@@ -180,7 +170,7 @@ export const pricingEn = {
 
   faqTrialQ: "Is there a free trial?",
   faqTrialA:
-    'No, and here\'s why. A texting number can\'t really be "free": the moment we give you one, the phone companies charge for it, and free numbers attract spammers, which wrecks message delivery for everyone. So Loonext is paid from day one, with a 30-day full money-back guarantee instead.',
+    'No, and here\'s why. A texting number can\'t really be "free": the moment we give you one, the phone companies charge for it, and free numbers attract spammers, which wrecks message delivery for everyone. So Loonext is paid from day one, a month at a time, and you can cancel any time.',
   faqInboundQ: "Do texts customers send me count against my plan?",
   faqInboundA:
     "No. Receiving texts and photos is free and unlimited on every plan. Only what you send counts.",
@@ -197,7 +187,7 @@ export const pricingFr: Translated<typeof pricingEn> = {
   builderPlanAria: "Forfait",
   builderAddonsTitle: "Ajoutez seulement ce dont vous avez besoin",
   builderAddonsNote:
-    "Chaque supplément est désactivé par défaut et aucun n'est requis pour envoyer des textos. Activez-les ici ou plus tard dans les réglages, et désactivez-les de la même façon.",
+    "Chaque supplément est désactivé par défaut et aucun n'est requis pour envoyer des textos. Activez-les ici ou plus tard dans les paramètres, et désactivez-les de la même façon.",
   builderChangePlans:
     "Au mois. Les mises à niveau s'appliquent tout de suite, les rétrogradations à la fin de votre période de facturation.",
   builderFlatMonthly: "/mois, prix fixe",
@@ -206,7 +196,7 @@ export const pricingFr: Translated<typeof pricingEn> = {
     "Enregistrement américain unique, premier mois seulement",
   builderFirstMonth: "Premier mois, commerces américains",
   builderTax: "En dollars américains, avant les taxes de vente.",
-  builderGuarantee: "Garantie de remboursement de 30 jours.",
+  builderCancel: "Annulez quand vous voulez.",
   builderCtaAria: "{cta} : commencer avec {plan} à {price} par mois",
 
   toggleTitle: "Où sont vos clients ?",
@@ -264,25 +254,15 @@ export const pricingFr: Translated<typeof pricingEn> = {
   segmentAria:
     "Un message à Karen de Reyes Plumbing en train d'être compté : un texto, 122 caractères, simple",
 
-  guaranteeTitle: "Essayez-le un mois, à nos frais si ça ne vous convient pas.",
-  featureGuaranteeUs: "Garantie de remboursement de 30 jours. Remboursement intégral, frais d’enregistrement compris.",
-  featureGuaranteeCa: "Garantie de remboursement intégral de 30 jours.",
-  guaranteeBefore:
-    "Si Loonext ne convient pas à votre équipe, écrivez-nous dans les 30 jours suivant votre inscription et on rembourse votre première facture au complet,",
-  guaranteeUs: "abonnement et frais d'enregistrement compris",
-  guaranteeCa: "tout l'abonnement compris",
-  guaranteeAfter: ". Les crédits utilisés ne sont pas déduits.",
-  refundLink: "Lisez toute la politique. Elle fait trois paragraphes.",
-
-  leaveTitle: "Et si vous partez plus tard",
+  leaveTitle: "Annulez quand vous voulez",
   leaveCancel:
-    "Annulez vous-même, depuis les réglages de facturation. Aucun appel téléphonique, aucun clavardage de rétention, aucun courriel à une file de soutien.",
-  leaveNoCharge:
-    "Rien n'est facturé après ça. Vous continuez de travailler pendant la période que vous avez déjà payée.",
+    "Annulez dans vos paramètres de facturation. Rien n'est facturé après ça.",
+  leavePaid:
+    "Vous continuez de travailler pendant la période que vous avez déjà payée. Les paiements mensuels ne sont pas remboursés.",
   leaveNumber:
     "Votre numéro est gardé 30 jours au cas où vous reviendriez. Après ça, il retourne à la compagnie de téléphone et peut être donné à une autre entreprise, alors les gens qui l'avaient enregistré finiront par joindre quelqu'un d'autre. Transférez-le d'abord si vous voulez le garder.",
   leavePerson:
-    "Une vraie personne est joignable depuis l'intérieur de l'application, y compris sur le chemin de la sortie.",
+    "Une vraie personne est joignable depuis l'intérieur de l'application, même quand vous partez.",
   termsLink: "Les conditions d'annulation, au complet.",
 
   faqTitle: "Questions sur les tarifs, réponses directes.",
@@ -348,7 +328,7 @@ export const pricingFr: Translated<typeof pricingEn> = {
 
   faqTrialQ: "Y a-t-il un essai gratuit ?",
   faqTrialA:
-    "Non, et voici pourquoi. Un numéro pour texter ne peut pas vraiment être « gratuit » : dès qu'on vous en donne un, les compagnies de téléphone le facturent, et les numéros gratuits attirent les pollueurs, ce qui ruine la livraison des messages pour tout le monde. Alors Loonext est payant dès le premier jour, avec une garantie de remboursement complet de 30 jours à la place.",
+    "Non, et voici pourquoi. Un numéro pour texter ne peut pas vraiment être « gratuit » : dès qu'on vous en donne un, les compagnies de téléphone le facturent, et les numéros gratuits attirent les polluposteurs, ce qui ruine la livraison des messages pour tout le monde. Alors Loonext est payant dès le premier jour, un mois à la fois, et vous pouvez annuler quand vous voulez.",
   faqInboundQ:
     "Est-ce que les textos que les clients m'envoient comptent dans mon forfait ?",
   faqInboundA:

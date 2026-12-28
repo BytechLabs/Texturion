@@ -53,6 +53,7 @@ import { z } from "zod";
 
 import { recordActivity } from "../activity/record";
 import { requireCapability } from "../auth/company";
+import { requireProofForMany } from "../auth/confirm-action";
 import {
   requireConversationAccess,
   resolveNumberAccess,
@@ -621,6 +622,8 @@ taskActivityRoutes.delete(
         "Only the author, or an owner or admin, can delete a comment.",
       );
     }
+    const refused = await requireProofForMany(c, 1);
+    if (refused) return refused;
 
     const now = new Date().toISOString();
     const gone = unwrap<{ id: string }[]>(

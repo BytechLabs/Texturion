@@ -429,7 +429,7 @@ richness fights clarity, **clarity wins**):
 2. **One primary CTA, everywhere, same words: "Start for $29"** (CONVERSION §2). It is the one
    magnetic petrol button. The hero's "file it" affordance must never visually compete with the
    real CTA — the desk *teaches value*, the petrol button *converts*. Pair every CTA with the
-   risk-reducer ("Month to month. 30-day money-back.").
+   risk-reducer ("Month to month. Cancel any time.").
 3. **The ledger is felt, never named.** No "dispatch," "ledger," "console," "unfiled queue," or
    any insider vocabulary in visible copy. Sentence-case, plain-warm, second person (DESIGN.md
    G10). Kill any beat that reads as a flex.

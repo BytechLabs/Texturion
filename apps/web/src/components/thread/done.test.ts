@@ -91,21 +91,21 @@ describe(doneBadgeLabel, () => {
 describe("doneEventExcerpt (§4.3)", () => {
   it("quotes a short body verbatim", () => {
     expect(doneEventExcerpt("Can you come Thursday?")).toBe(
-      '"Can you come Thursday?"',
+      "“Can you come Thursday?”",
     );
   });
 
   it("truncates a long body with an ellipsis inside the quotes", () => {
     const long = "a".repeat(80);
     const out = doneEventExcerpt(long);
-    expect(out.startsWith('"')).toBe(true);
-    expect(out.endsWith('…"')).toBe(true);
+    expect(out.startsWith("“")).toBe(true);
+    expect(out.endsWith("…”")).toBe(true);
     // The excerpt keeps at most the cap (48) chars before the ellipsis.
     expect(out.length).toBeLessThan(long.length);
   });
 
   it("collapses whitespace and reads an empty body as an attachment", () => {
-    expect(doneEventExcerpt("  hi   there ")).toBe('"hi there"');
+    expect(doneEventExcerpt("  hi   there ")).toBe("“hi there”");
     expect(doneEventExcerpt("   ")).toBe("an attachment");
   });
 });
@@ -123,13 +123,13 @@ describe("doneEventSentence (§4.2/§4.3)", () => {
   it("renders 'X marked \"…\" done' from the live body", () => {
     expect(
       doneEventSentence(doneEvent, "Sam", "Can you come Thursday?"),
-    ).toBe('Sam marked "Can you come Thursday?" done');
+    ).toBe("Sam marked “Can you come Thursday?” done");
   });
 
   it("renders 'not done' for an undone event", () => {
     expect(
       doneEventSentence(undoneEvent, "Sam", "Can you come Thursday?"),
-    ).toBe('Sam marked "Can you come Thursday?" not done');
+    ).toBe("Sam marked “Can you come Thursday?” not done");
   });
 
   it("degrades to 'a message' on a body cache-miss (never invents text)", () => {

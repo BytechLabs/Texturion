@@ -13,9 +13,7 @@ import { LoadError } from "@/components/ui/load-error";
 import { Button } from "@/components/ui/button";
 import { CopyablePhoneNumber } from "@/components/ui/copyable-phone-number";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { ItemRow } from "@/components/ui/item-row";
-import { Label } from "@/components/ui/label";
 import { useT } from "@/i18n/provider";
 import { ApiError } from "@/lib/api/error";
 import { useMembers } from "@/lib/api/team";
@@ -59,8 +57,8 @@ function iconKind(row: TrashRow): keyof typeof KIND_ICON {
  * #691 — the Trash: everything deleted in the last 30 days, a line each.
  *
  * Pressing a line opens what it was, with Restore as the one main action.
- * Delete forever takes that dialog's place, says what can't be brought back,
- * and waits until the person types the word.
+ * Delete forever takes that dialog's place and says what can't be brought back. The
+ * code the server asks for (lib/api/proof.ts) is the proof that somebody means it.
  * *Applying: Ethical Friction, Loss Aversion.*
  */
 export function TrashList() {
@@ -318,8 +316,7 @@ function TrashDetails({
 }
 
 /**
- * Delete forever. Typed confirmation, named target, plain statement that it
- * cannot be undone. The server can still refuse (a legal hold), and says why.
+ * Delete forever. Named target, plain statement that it cannot be undone. The server can still refuse (a legal hold), and says why.
  */
 function PurgeDialog({
   row,
@@ -330,13 +327,9 @@ function PurgeDialog({
 }) {
   const t = useT();
   const purge = usePurgeTrashItem();
-  const [typed, setTyped] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const word = t("trash.confirmWord");
-  const matches = typed.trim().toLocaleUpperCase(t.locale) === word;
 
   const close = () => {
-    setTyped("");
     setError(null);
     onClose();
   };
@@ -351,7 +344,7 @@ function PurgeDialog({
       confirmLabel={t("trash.deleteForeverConfirm")}
       pendingLabel={t("trash.deleteForeverWorking")}
       pending={purge.isPending}
-      confirmDisabled={!matches || row === null}
+      confirmDisabled={row === null}
       onConfirm={() => {
         if (!row) return;
         setError(null);
@@ -372,19 +365,6 @@ function PurgeDialog({
         );
       }}
     >
-      <div className="space-y-1.5">
-        <Label htmlFor="purge-confirm">
-          {t("trash.deleteForeverType", { word })}
-        </Label>
-        <Input
-          id="purge-confirm"
-          value={typed}
-          onChange={(event) => setTyped(event.target.value)}
-          autoComplete="off"
-          autoCapitalize="characters"
-          spellCheck={false}
-        />
-      </div>
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}

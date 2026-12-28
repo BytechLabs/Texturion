@@ -262,7 +262,7 @@ describe("accepting a workspace when the server asks who is asking", () => {
     refuseOnce("confirmation_code_required");
     acceptTheOffer();
 
-    // A dialog whose only working control is "Send it again" has wasted a trip.
+    // A dialog whose only working control is "Send a new code" has wasted a trip.
     expect(requestCode).toHaveBeenCalledWith("accept");
     await answer("123456");
 

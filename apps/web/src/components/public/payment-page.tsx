@@ -50,6 +50,9 @@ export function PaymentPage({
   description,
   state,
   payUrl,
+  refunded,
+  refundedInFull = false,
+  paidOn,
   locale,
   notAvailable = false,
 }: {
@@ -59,6 +62,11 @@ export function PaymentPage({
   description?: string;
   state?: PaymentRequestState;
   payUrl?: string | null;
+  /** What went back to their card, pre-formatted like `amount`. */
+  refunded?: string | null;
+  refundedInFull?: boolean;
+  /** The day it was paid, in the page's language. */
+  paidOn?: string | null;
   locale?: string;
   notAvailable?: boolean;
 }) {
@@ -79,14 +87,21 @@ export function PaymentPage({
   }
 
   if (state !== "requested" || !payUrl) {
+    const business = businessName ?? t("payments.theBusiness");
     return (
       <main lang={language} className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-16">
         <DocumentLanguage locale={language} />
         <h1 className="text-xl font-semibold tracking-tight">
-          {settledHeading(state, t)}
+          {refunded
+            ? t(refundedInFull ? "payments.settledRefundedTitle" : "payments.settledPartRefundedTitle")
+            : settledHeading(state, t)}
         </h1>
         <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">
-          {settledDetail(state, businessName ?? t("payments.theBusiness"), amount, t)}
+          {refunded
+            ? t(refundedInFull ? "payments.settledRefundedDetail" : "payments.settledPartRefundedDetail", { business, amount, refunded })
+            : (state === "paid" && paidOn && description
+              ? t("payments.settledReceipt", { business, amount, description, date: paidOn })
+              : settledDetail(state, business, amount, t))}
         </p>
       </main>
     );

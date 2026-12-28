@@ -41,6 +41,7 @@ struct NewTaskSheet: View {
     @State private var findingCall: Bool
     @State private var findingConversation = false
     @State private var creating = false
+    @State private var key = NewTaskKey()
     /// Create was pressed while the call or conversation was still being looked up.
     @State private var createsWhenFound = false
     @State private var failure: String?
@@ -353,7 +354,7 @@ struct NewTaskSheet: View {
         let outcome = draft.aiOutcome(due: task.due)
         Task {
             do {
-                let made = try await mutations.create(companyId: companyId, body: body)
+                let made = try await mutations.create(companyId: companyId, body: body, key: key)
                 if let outcome {
                     await MessagingRepository(api: graph.api).reportAiOutcome(
                         companyId: companyId, feature: AiOutcome.featureEnrich, outcome: outcome

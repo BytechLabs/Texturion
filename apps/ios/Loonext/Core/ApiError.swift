@@ -19,6 +19,8 @@ struct ErrorEnvelope: Decodable {
         /// (#549, #551) as one symptom, and neither report could carry the one
         /// identifier that finds the failure in the logs.
         let request_id: String?
+        /// The action that needs a code first. The same request goes through once it is given.
+        let prove: String?
     }
 
     let error: Body
@@ -80,6 +82,8 @@ struct ApiError: Error, LocalizedError {
     var messageKey: String? = nil
     /// Values for a `{name}` inside [messageKey]'s sentence.
     var messageVars: [String: String] = [:]
+    /// The action the server wants proved first. See `ProofDesk`.
+    var prove: String? = nil
 
     var errorDescription: String? { message }
 

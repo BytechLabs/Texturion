@@ -127,7 +127,7 @@ function Quote({ note, from }: { note: string; from: string | null }) {
       </figcaption>
       {/* The dialog itself doesn't scroll, so a long note scrolls inside it. */}
       <blockquote className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words">
-        “{note}”
+        {t("trash.quoted", { text: note })}
       </blockquote>
     </figure>
   );

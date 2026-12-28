@@ -553,6 +553,15 @@ struct SettingsRepository: Sendable {
         )
     }
 
+    /// Proves `action` for this sign-in, for a request that carries no code of its own.
+    func confirmAction(_ companyId: String, action: String, code: String) async throws {
+        let _: JSONValue = try await api.post(
+            "/v1/company/ownership/confirm",
+            body: JSONValue.object(["action": .string(action), "code": .string(code)]),
+            companyId: companyId
+        )
+    }
+
     /// The owner's veto and the recipient's decline are the same call.
     func cancelOwnershipTransfer(_ companyId: String) async throws -> Ownership {
         try await api.post(
@@ -1175,11 +1184,6 @@ struct SettingsRepository: Sendable {
     /// belongs to this one cancellation and nothing has to clear it later.
     func dismissWinback(_ companyId: String) async throws {
         _ = try await api.raw("POST", "/v1/billing/dismiss-winback", companyId: companyId)
-    }
-
-    /// The first payment back, under the 30-day guarantee. Asking twice sends one request.
-    func askMoneyBack(_ companyId: String) async throws -> MoneyBackAnswer {
-        try await api.post("/v1/billing/money-back", companyId: companyId)
     }
 
     /// #227's CSV of the whole customer list, for the cancel screen.

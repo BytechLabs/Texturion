@@ -26,7 +26,8 @@ import { cn } from "@/lib/utils";
  *
  * - number       → an active phone number on GET /v1/company
  * - first inbound→ any conversation exists (GET /v1/conversations page 1)
- * - first reply  → outbound segments metered on GET /v1/usage
+ * - first reply  → outbound segments metered on GET /v1/usage, which start again each
+ *                   month, or a conversation whose last text is theirs
  * - teammate     → more than one active member on GET /v1/members
  *
  * Holds its room while loading, so the rows under it stay put. Renders null on
@@ -201,13 +202,15 @@ function OwnerChecklist({
   const usage = useUsage({ enabled: !replied });
   const members = useMembers();
 
-  const replyDone = replied || (usage.data?.used_segments ?? 0) > 0;
+  const listed = conversations.data?.pages.flatMap((page) => page.data) ?? [];
+  const replyDone = replied || (usage.data?.used_segments ?? 0) > 0 ||
+    listed.some(({ last_message: last }) => last?.direction === "outbound");
   useEffect(() => {
     if (replyDone && !replied) onReplied();
   }, [replyDone, replied, onReplied]);
 
   const numberDone = company.data?.numbers.some((n) => n.status === "active") === true;
-  const inboundDone = conversations.data?.pages.some((page) => page.data.length > 0) === true;
+  const inboundDone = listed.length > 0;
   const teammateDone =
     (members.data?.data.filter((m) => m.deactivated_at === null).length ?? 0) > 1;
   const isComplete = numberDone && inboundDone && replyDone && teammateDone;
@@ -326,9 +329,9 @@ function ChecklistCard({
           type="button"
           aria-expanded={isOpen}
           onClick={() => setIsOpen(!isOpen)}
-          className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-lg px-3 text-left text-sm font-medium focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+          className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
         >
-          <span className="min-w-0 flex-1 truncate">
+          <span className="min-w-0 flex-1">
             {isOpen ? title : t("inbox.startedNext", { step: next?.label ?? "" })}
           </span>
           <ChevronDown

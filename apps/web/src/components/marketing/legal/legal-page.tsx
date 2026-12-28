@@ -163,7 +163,7 @@ export function LegalSectionBlock({
         )}
         <span className="fr-h3 text-[color:var(--fr-ink)]">{heading}</span>
       </h2>
-      <div className="fr-body mt-3 space-y-4 text-[color:var(--fr-ink-70)]">
+      <div className="fr-body mt-3 space-y-4 [&_ol]:list-decimal [&_ol]:space-y-2 [&_ol]:pl-6 [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-6 text-[color:var(--fr-ink-70)]">
         {children}
       </div>
     </section>

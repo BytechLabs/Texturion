@@ -50,6 +50,7 @@ import { alarmOnBulkContactAccess } from "../audit/bulk-contact-alarm";
 import { resolveDestinationClock } from "../messaging/destination-clock";
 import { assertMintRateWithinLimit } from "../attachments/egress";
 import { requireCapability } from "../auth/company";
+import { requireDeletingProof, requireProofForMany } from "../auth/confirm-action";
 import { NOTE_ONLY_MESSAGE, resolveNumberAccess } from "../auth/number-access";
 import type { AppEnv } from "../context";
 import { answerersByCall } from "../calls/answerers";
@@ -79,7 +80,7 @@ import {
 } from "./core/http";
 import { changeManualOptOut } from "./core/manual-opt-out";
 import { resolveActorNames } from "./core/attribution";
-import { CONTACT_FIELD_KINDS, CONTACT_FIELD_OPTIONS_CAP, CONTACT_FIELD_VALUE_MAX, CONTACT_FIELDS_CAP, CONTACT_IMPORT_COLUMN_FIELD, CONTACT_IMPORT_CONSENT_FIELD, CONTACT_IMPORT_CONSENT_REFUSED_NOTE, CONTACT_IMPORT_CONSENT_REQUIRED, CONTACT_IMPORT_CONSENT_VALUE, CONTACT_IMPORT_IGNORE, CONTACT_IMPORT_MAX_BYTES, CONTACT_IMPORT_MAX_ROWS, CONTACT_IMPORT_UNREADABLE_ENCODING, CONTACT_IMPORT_VCARD_PROPERTY_FIELD, contactFieldValueError, contactImportColumnCount, contactImportColumnMismatchMessage, contactImportConsentRefusedReason, contactImportUndeclaredColumnsMessage, contactImportUndeclaredColumnsReference, contactImportUndeclaredPropertiesMessage, contactImportUndeclaredPropertiesReference, contactImportUnreadableFlagMessage, contactImportUnreadableFlagReference, contactImportUnterminatedQuoteMessage, contactImportVCardMergedCardMessage, contactImportVCardNamelessPropertyMessage, formatContactImportColumn, formatVCardProperty, joinContactName, LOCALES, mappingFromDeclarations, parseContactImportColumn, parseVCardProperty, readContactFlag, roleHasCapability, TAGS_PER_WORKSPACE, unreadableFlagValues, VCARD_IMPORT_MAX_BYTES, VCARD_IMPORT_MAX_CARDS, VCARD_MAPPED_PROPERTIES } from '@loonext/shared';
+import { CONTACT_FIELD_KINDS, CONTACT_FIELD_OPTIONS_CAP, CONTACT_FIELD_VALUE_MAX, CONTACT_FIELDS_CAP, CONTACT_IMPORT_COLUMN_FIELD, CONTACT_IMPORT_CONSENT_FIELD, CONTACT_IMPORT_CONSENT_REFUSED_NOTE, CONTACT_IMPORT_CONSENT_REQUIRED, CONTACT_IMPORT_CONSENT_VALUE, CONTACT_IMPORT_IGNORE, CONTACT_IMPORT_MAX_BYTES, CONTACT_IMPORT_MAX_ROWS, CONTACT_IMPORT_UNREADABLE_ENCODING, CONTACT_IMPORT_VCARD_PROPERTY_FIELD, contactFieldValueError, contactFileText, contactImportColumnCount, contactImportColumnMismatchMessage, contactImportConsentRefusedReason, contactImportUndeclaredColumnsMessage, contactImportUndeclaredColumnsReference, contactImportUndeclaredPropertiesMessage, contactImportUndeclaredPropertiesReference, contactImportUnreadableFlagMessage, contactImportUnreadableFlagReference, contactImportUnterminatedQuoteMessage, contactImportVCardMergedCardMessage, contactImportVCardNamelessPropertyMessage, formatContactImportColumn, formatVCardProperty, joinContactName, LOCALES, mappingFromDeclarations, parseContactImportColumn, parseVCardProperty, readContactFlag, roleHasCapability, TAGS_PER_WORKSPACE, unreadableFlagValues, VCARD_IMPORT_MAX_BYTES, VCARD_IMPORT_MAX_CARDS, VCARD_MAPPED_PROPERTIES } from '@loonext/shared';
 import type { ContactFieldKind, ContactImportColumnDeclaration, ContactImportMapping, VCardPropertyDeclaration } from '@loonext/shared';
 
 import { recordActivity } from "../activity/record";
@@ -282,11 +283,19 @@ function assertConsentAttested(form: FormData): void {
   }
 }
 
+/** The uploaded file as text, read the way every app reads it before asking about it. */
+async function importedText(
+  file: string | { arrayBuffer(): Promise<ArrayBuffer> },
+): Promise<string> {
+  if (typeof file === "string") return file;
+  return contactFileText(new Uint8Array(await file.arrayBuffer()));
+}
+
 /**
- * #248: refuse a file that is not UTF-8 text, rather than mangling it.
+ * #248: refuse a file that is not text, rather than mangling it.
  *
- * Excel's "Unicode Text" save is UTF-16, and `File.text()` decodes it as UTF-8,
- * which leaves the zero byte between every ASCII character intact. Those NULs
+ * Excel's "Unicode Text" save is UTF-16, which decodes with the zero byte
+ * between every ASCII character intact. Those NULs
  * travelled the entire route — through the parser, the declaration gate and the
  * consent decision — and died at Postgres with `unsupported Unicode escape
  * sequence`, which reached the customer as a 500. Refusing the file is a fine
@@ -1496,39 +1505,36 @@ async function listLegacyContacts(
 
 }
 
+/** The custom field the list is narrowed to. A misspelled one is an error, not an empty list. */
+async function fieldFilterOf(c: Context<AppEnv>, db: Db, companyId: string) {
+  const filterField = c.req.query("field")?.trim();
+  const filterValue = c.req.query("value");
+  if (!filterField) return {};
+  if (filterValue === undefined) {
+    throw new ApiError("validation_failed", "field: needs a value to filter on.");
+  }
+  const defs = unwrap<{ key: string }[]>(
+    await db
+      .from("contact_field_defs")
+      .select("key")
+      .eq("company_id", companyId)
+      .eq("key", filterField)
+      .limit(1),
+    "contact field definition",
+  );
+  if (defs.length === 0) {
+    throw new ApiError("validation_failed", `There is no "${filterField}" field on your contacts.`);
+  }
+  return { filterField, filterValue };
+}
+
 contactsRoutes.get("/contacts", requireCapability("conversations.read"), async (c) => {
   const limit = parseLimit(c, 25, 100);
   const rawQ = c.req.query("q")?.trim();
   const companyId = c.get("companyId");
   const db = getDb(getEnv(c.env));
 
-  // Check the field definition so a misspelled filter returns an error instead of an empty list.
-  const filterField = c.req.query("field")?.trim();
-  const filterValue = c.req.query("value");
-  if (filterField !== undefined && filterField !== "") {
-    if (filterValue === undefined) {
-      throw new ApiError(
-        "validation_failed",
-        "field: needs a value to filter on.",
-      );
-    }
-    const defs = unwrap<{ key: string }[]>(
-      await db
-        .from("contact_field_defs")
-        .select("key")
-        .eq("company_id", companyId)
-        .eq("key", filterField)
-        .limit(1),
-      "contact field definition",
-    );
-    if (defs.length === 0) {
-      throw new ApiError(
-        "validation_failed",
-        `There is no "${filterField}" field on your contacts.`,
-      );
-    }
-  }
-
+  const { filterField, filterValue } = await fieldFilterOf(c, db, companyId);
   const tagFilter = c.req.query("tag_id")?.trim();
   if (tagFilter !== undefined && tagFilter !== "" && !z.uuid().safeParse(tagFilter).success) {
     throw new ApiError("validation_failed", "tag_id: not a valid id.");
@@ -1668,9 +1674,9 @@ export const EXPORT_HEADER = [
 
 /**
  * GET /v1/contacts/export (D20 §3.1) — stream a UTF-8 CSV (BOM for Excel) of
- * the company's contacts respecting the current `q` filter ("export what I'm
- * looking at"), excluding soft-deleted. Needs `contacts.bulk`, like the import. The
- * `tags` column carries the contact's conversation tags, ';'-joined, so the
+ * the company's contacts respecting the search, tag and custom field the list
+ * is narrowed to ("export what I'm looking at"), excluding soft-deleted. Needs
+ * `contacts.bulk`, like the import. The `tags` column carries the contact's conversation tags, ';'-joined, so the
  * export round-trips with the importer's columns.
  *
  * Registered before `/contacts/:id` so the literal path is never captured by
@@ -1683,6 +1689,7 @@ contactsRoutes.get("/contacts/export", requireCapability("contacts.bulk"), async
   await assertExportWithinRateLimit(env, companyId, c.get("userId"));
   const db = getDb(env);
 
+  const { filterField, filterValue } = await fieldFilterOf(c, db, companyId);
   // #695: the export honours the list's tag filter, and an explicit selection
   // ("export these 12") as comma-separated ids.
   const tagFilter = c.req.query("tag_id")?.trim();
@@ -1738,6 +1745,7 @@ contactsRoutes.get("/contacts/export", requireCapability("contacts.bulk"), async
       .is("deleted_at", null)
       .is("merged_into", null);
     if (byTag) query = query.eq("contact_tags.tag_id", tagFilter);
+    if (filterField) query = query.eq(`custom_fields->>${filterField}`, filterValue);
     if (selectedIds) query = query.in("id", selectedIds);
 
     const last = rows.at(-1);
@@ -1854,7 +1862,7 @@ contactsRoutes.get("/contacts/export", requireCapability("contacts.bulk"), async
     targetType: "contact",
     after: {
       count: exportedCount,
-      filtered: Boolean(rawQ) || byTag || selectedIds !== null,
+      filtered: Boolean(rawQ) || byTag || filterField !== undefined || selectedIds !== null,
     },
   });
   alarmOnBulkContactAccess(c, env, db, {
@@ -2342,15 +2350,24 @@ contactsRoutes.get("/contacts/:id", requireCapability("conversations.read"), asy
  * Unknown keys are REJECTED rather than dropped. Dropping them silently is the
  * failure mode where somebody types the gate code into a stale form, sees it
  * save, and comes back tomorrow to an empty field.
+ *
+ * Every client sends all of a contact's values with each edit. A value that is
+ * already stored is not an edit, so one left behind by a field or a choice the
+ * company has since removed stays, and doesn't refuse the change beside it.
  */
 async function validateCustomFields(
-  db: ReturnType<typeof getDb>,
+  db: Db,
   companyId: string,
   values: Record<string, string>,
+  stored: Record<string, string>,
 ): Promise<Record<string, string>> {
-  if (Object.keys(values).length === 0) return {};
-
-  return checkCustomFields(await contactFieldDefinitions(db, companyId), values);
+  const changed = Object.fromEntries(
+    Object.entries(values).filter(([key, value]) => stored[key] !== value),
+  );
+  if (Object.keys(changed).length > 0) {
+    checkCustomFields(await contactFieldDefinitions(db, companyId), changed);
+  }
+  return values;
 }
 
 async function contactFieldDefinitions(db: Db, companyId: string) {
@@ -2436,6 +2453,7 @@ contactsRoutes.patch("/contacts/:id", requireCapability("conversations.note"), a
       db,
       companyId,
       body.custom_fields ?? {},
+      (contact.custom_fields ?? {}) as Record<string, string>,
     );
   }
   // #292/D49: null is meaningful here — it clears the correction and goes back
@@ -2527,7 +2545,11 @@ async function customerErasure(c: Context<AppEnv>, start: boolean) {
   const db = getDb(getEnv(c.env));
   const companyId = c.get("companyId");
   const userId = c.get("userId");
-  if (start) await parseJsonBody(c, customerErasureConfirmation);
+  if (start) {
+    await parseJsonBody(c, customerErasureConfirmation);
+    const refused = await requireDeletingProof(c);
+    if (refused) return refused;
+  }
   const { hiddenNumberIds } = await resolveNumberAccess(db, { companyId, userId, role: c.get("role") });
   const result = unwrap<{ state: string }>(
     await db.rpc("api_contact_erasure", {
@@ -2557,6 +2579,8 @@ contactsRoutes.post("/contacts/:id/erase", requireCapability("records.delete"), 
  */
 contactsRoutes.delete("/contacts/:id", requireCapability("records.delete"), async (c) => {
   const id = pathUuid(c, "id");
+  const refused = await requireProofForMany(c, 1);
+  if (refused) return refused;
   const db = getDb(getEnv(c.env));
   const rows = unwrap<{ id: string }[]>(
     await db
@@ -2607,7 +2631,7 @@ contactsRoutes.post(
     }
     const file = form.get("file") as unknown as
       | string
-      | { text(): Promise<string> }
+      | { arrayBuffer(): Promise<ArrayBuffer> }
       | null;
     if (file === null) {
       throw new ApiError("validation_failed", "file: missing CSV file field.");
@@ -2622,7 +2646,7 @@ contactsRoutes.post(
     // thousand numbers arriving with no recorded basis is exactly the file a
     // plaintiff's lawyer or a carrier audit asks about.
     assertConsentAttested(form);
-    const text = typeof file === "string" ? file : await file.text();
+    const text = await importedText(file);
     if (text.length > CONTACT_IMPORT_MAX_BYTES) {
       throw new ApiError(
         "validation_failed",
@@ -3100,7 +3124,7 @@ contactsRoutes.post(
     }
     const file = form.get("file") as unknown as
       | string
-      | { text(): Promise<string> }
+      | { arrayBuffer(): Promise<ArrayBuffer> }
       | null;
     if (file === null) {
       throw new ApiError("validation_failed", "file: missing .vcf file field.");
@@ -3110,7 +3134,7 @@ contactsRoutes.post(
     // ever dialled, plumbers and school runs and their mother included — so if
     // either bulk door asks the question, this is the one that must.
     assertConsentAttested(form);
-    const text = typeof file === "string" ? file : await file.text();
+    const text = await importedText(file);
     if (text.length > VCARD_IMPORT_MAX_BYTES) {
       throw new ApiError(
         "validation_failed",
@@ -3465,6 +3489,8 @@ contactsRoutes.post(
   async (c) => {
     const from = pathUuid(c, "id");
     const body = await parseJsonBody(c, mergeSchema);
+    const refused = await requireProofForMany(c, 1);
+    if (refused) return refused;
     const companyId = c.get("companyId");
     const db = getDb(getEnv(c.env));
 
@@ -3795,6 +3821,8 @@ contactsRoutes.post(
     const applied: { id: string; previous: Record<string, unknown> }[] = [];
 
     if (body.action === "delete") {
+      const refused = await requireProofForMany(c, liveIds.length);
+      if (refused) return refused;
       for (let i = 0; i < liveIds.length; i += IMPORT_CHUNK) {
         const rows = unwrap<{ id: string }[]>(
           await db

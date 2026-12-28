@@ -87,13 +87,13 @@ const SPEC_RULES: readonly {
       "this, a row of active filters reads as a row of identical buttons.",
   },
   {
-    rule: "§7 — the composer's send state is announced, not just styled",
-    file: "components/thread/composer.tsx",
-    code: 'aria-live="polite"',
+    rule: "§7 — what became of a text is announced, not just styled",
+    file: "components/thread/unsent-texts.tsx",
+    code: 'role="status"',
     why:
-      "§7 requires the send button's disabled state to be ANNOUNCED. A " +
-      "greyed button with no announcement leaves somebody pressing a control " +
-      "that silently does nothing.",
+      "The send button goes grey while a text is on its way, and the text " +
+      "itself is only paler. Without the announcement somebody who can't see " +
+      "that is left with a control that silently does nothing.",
   },
 ];
 

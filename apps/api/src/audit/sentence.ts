@@ -92,6 +92,8 @@ const CODE_PURPOSES: Record<string, [string, string]> = {
   accept: ["accept ownership", "accepter la propriété"],
   close_workspace: ["close the workspace", "fermer l'espace de travail"],
   release_number: ["release a number", "libérer un numéro"],
+  delete_records: ["delete records", "supprimer des éléments"],
+  make_admin: ["make somebody an admin", "nommer un administrateur"],
   relax_mfa: ["stop requiring two-factor", "ne plus exiger la double authentification"],
 };
 const OTHER_PURPOSE: [string, string] = ["confirm a change", "confirmer un changement"];
@@ -982,11 +984,6 @@ const AUDIT_LINES: Record<AuditAction, AuditLine> = {
       const on = day(after.current_period_end, reader);
       return on === null ? "le forfait va prendre fin" : `le forfait prendra fin le ${on}`;
     },
-  },
-  "billing.money_back_asked": {
-    kind: "billing",
-    en: ({ who }) => `${who} asked for the first payment back`,
-    fr: ({ who }) => `${who} a demandé le remboursement du premier paiement`,
   },
   "billing.number_reinstated": {
     kind: "billing",

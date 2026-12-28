@@ -50,7 +50,7 @@ Rule being enforced (Law 1): a customer never sees the site talk about itself as
 | Route | Template (v4 §6) | Dateline | Treatment / redo scope |
 |---|---|---|---|
 | / | HOME (12 bands) | `9:04 PM · TUESDAY` | Full rebuild: new palette/type, Arrival Field p5 (only live canvas on site), real inbox + thread + meter + template picker embeds with app tokens, full COPY-DECK v2 home copy, purges 1, 2, 3, 4, 6, 7, 10, 11 |
-| /pricing | PRICING | `$58 FIRST MONTH (US) · $29 AFTER` | Restage §PR in v4 kit: plan cards, Honesty Ledger, first-week timeline with Flare tab, real segment counter + usage meter, slider, guarantee, FAQ; dash conversion throughout |
+| /pricing | PRICING | `$58 FIRST MONTH (US) · $29 AFTER` | Restage §PR in v4 kit: plan cards, Honesty Ledger, first-week timeline with Flare tab, real segment counter + usage meter, slider, leaving, FAQ; dash conversion throughout |
 | /canada | CANADA | `DAY ONE · NO WAIT` | Flipped timeline leads (green Day 0, no wait segment), province ledger, CASL notes, USD Truth Strip |
 | /compare | COMPARE index | `3 PEOPLE · 500 TEXTS · JULY 2026` | Honesty Ledger centerpiece (sourced July 2026 figures), honest-fit section, switching Truth Strip |
 | /compare/heymarket | COMPARE | `$49/USER/MO · THEIR PUBLISHED STARTER SEAT` | Ledger math $172 vs $29; "when Heymarket fits" kept |
@@ -72,11 +72,11 @@ Rule being enforced (Law 1): a customer never sees the site talk about itself as
 | /legal/aup | LEGAL | summary chip | Same |
 | /legal/messaging | LEGAL | summary chip | Same (STOP/consent policy language intact) |
 | /legal/subprocessors | LEGAL | summary chip | Same; table as Honesty Ledger |
-| /legal/refunds | LEGAL | summary chip | Same; three-paragraph promise, refund-includes-registration-fee kept |
+| /legal/refunds | LEGAL | summary chip | When a payment is refunded (D310) |
 | /security | SECURITY | `ENCRYPTED IN TRANSIT AND AT REST` | Verifiable checked claims only; links sub-processors |
 | /status | STATUS | none (page is the instrument) | Mono gauges; green/Flare as literal state; zero marketing copy |
 
 **Nav (all pages):** Signal White, wordmark Bricolage 800 ink, links Product / Pricing / Who it's for / Compare / Log in, cobalt `Get your number` pill; condenses to frosted pill on scroll. Product menu links the 4 feature pages; Who it's for links the 6 trades; Compare links the 3 rivals.
-**Footer (all pages):** Dispatch Ink band, four columns per COPY-DECK §F covering every route above (Product 7 links incl. Pricing/Security/Canada; Who it's for 6; Compare 3; Company and legal 9 incl. Status/Contact/Guarantee). Identity line only when ops supplies it (purge 7). Credits line deleted (purge 6). Sign-off: "Month to month. No sales calls, ever."
+**Footer (all pages):** Dispatch Ink band, four columns per COPY-DECK §F covering every route above (Product 7 links incl. Pricing/Security/Canada; Who it's for 6; Compare 3; Company and legal 9 incl. Status/Contact/Refunds). Identity line only when ops supplies it (purge 7). Credits line deleted (purge 6). Sign-off: "Month to month. No sales calls, ever."
 **Shared decorative motif:** subpages carry only the static converged-arrival SVG mark in headers and the final-CTA backdrop; no canvas off the home page. Nothing uncovered.
 

@@ -25,12 +25,20 @@ export class ApiError extends Error {
 
   readonly messageVars?: Readonly<Record<string, string>>;
 
+  /** The server's own English, for code that reads it. `message` is for the reader. */
+  readonly serverMessage?: string;
+
+  /** What has to be proved before the server does this. See lib/api/proof.ts. */
+  readonly prove?: string;
+
   constructor(
     code: ApiErrorCode,
     message: string,
     status: number,
     requestId?: string,
     messageVars?: Readonly<Record<string, string>>,
+    serverMessage?: string,
+    prove?: string,
   ) {
     super(message);
     this.name = "ApiError";
@@ -38,6 +46,8 @@ export class ApiError extends Error {
     this.status = status;
     this.requestId = requestId;
     this.messageVars = messageVars;
+    this.serverMessage = serverMessage;
+    this.prove = prove;
   }
 
   /**
@@ -156,6 +166,7 @@ export function parseErrorBody(
             ),
           )
         : undefined;
+      const rawProve = (inner as { prove?: unknown }).prove;
       const errorCode = KNOWN_CODES.has(code) ? (code as ApiErrorCode) : INTERNAL_ERROR_CODE;
       return new ApiError(
         errorCode,
@@ -170,6 +181,8 @@ export function parseErrorBody(
         status,
         requestId,
         messageVars,
+        message,
+        typeof rawProve === "string" ? rawProve : undefined,
       );
     }
   }

@@ -52,6 +52,8 @@ export interface RecordAction {
   checked?: boolean;
   /** Toggles in the ⋯ menu stay open so several can be flipped in one pass. */
   keepOpen?: boolean;
+  /** Puts the cursor somewhere itself, so it waits until the menu is gone. */
+  afterClose?: boolean;
   disabled?: boolean;
   /** Plain explanatory text, not something to press (e.g. a carrier STOP note). */
   note?: boolean;

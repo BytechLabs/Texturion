@@ -318,6 +318,8 @@ final class AppGraph {
                 SharedAttachments.discardAll()
                 discardStagedNoteFiles()
                 PushCoordinator.endSession()
+                ProofPromptWindow.shared.close()
+                ProofDesk.shared.answer(false)
                 await realtime.endSession()
             }
             if let offlineReads {
@@ -328,6 +330,7 @@ final class AppGraph {
 
         // Realtime channels authorize with the Supabase JWT — keep it fresh.
         Task {
+            await api.setProofHandler { await ProofDesk.shared.ask($0) }
             await api.setTokenRefreshedHandler { token in
                 Task { await realtime.setAuth(token) }
             }

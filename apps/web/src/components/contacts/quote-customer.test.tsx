@@ -18,7 +18,7 @@ const { apiFetch, navigate, toastError, active } = vi.hoisted(() => ({
 vi.mock(import("@/lib/api/client"), async (importOriginal) => ({ ...await importOriginal(), apiFetch }));
 vi.mock("@/lib/company/provider", () => ({ useCompanyId: () => "company-1", useActiveCompany: () => active }));
 vi.mock("@/lib/use-navigate", () => ({ useNavigate: () => navigate }));
-vi.mock("@/lib/api/companies", () => ({ useCompany: () => ({ data: { billing_currency: "cad" } }) }));
+vi.mock("@/lib/api/payments", () => ({ useMoneyCurrency: () => "cad" }));
 vi.mock("sonner", () => ({ toast: { error: toastError } }));
 
 beforeEach(() => {

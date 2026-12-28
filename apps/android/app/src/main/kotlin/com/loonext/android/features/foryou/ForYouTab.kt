@@ -461,8 +461,9 @@ fun ForYouTab(
         remindAboutQuote = ::remindAbout,
         answerSpamReview = { conversationId, notSpam ->
             coroutines.launch {
-                runCatching { graph.forYouRepo.answerSpamReview(companyId, conversationId, notSpam) }
+                val failure = runCatching { graph.forYouRepo.answerSpamReview(companyId, conversationId, notSpam) }.exceptionOrNull()
                 refreshKey++
+                if (failure != null) snackbar.showSnackbar(failure.userMessage(locale))
             }
         },
         pickReportDays = { pickedDays = it },

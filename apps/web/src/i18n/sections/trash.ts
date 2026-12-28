@@ -116,8 +116,6 @@ export const trashEn = {
   purgeFile: "The file “{name}” can't be brought back.",
   /** Nobody and nothing to name. */
   purgeUnnamed: "This can't be brought back.",
-  deleteForeverType: "Type {word} to confirm",
-  confirmWord: "DELETE",
   deleteForeverConfirm: "Delete forever",
   deleteForeverWorking: "Deleting…",
   deletedForever: "Deleted forever",
@@ -229,8 +227,6 @@ export const trashFr: Translated<typeof trashEn> = {
   purgePhoto: "Cette photo ne pourra pas être récupérée.",
   purgeFile: "Le fichier « {name} » ne pourra pas être récupéré.",
   purgeUnnamed: "Cet élément ne pourra pas être récupéré.",
-  deleteForeverType: "Tapez {word} pour confirmer",
-  confirmWord: "SUPPRIMER",
   deleteForeverConfirm: "Supprimer définitivement",
   deleteForeverWorking: "Suppression…",
   deletedForever: "Supprimé définitivement",

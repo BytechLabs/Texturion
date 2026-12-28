@@ -4,7 +4,7 @@ import com.loonext.android.core.net.apiUrl
 import com.loonext.android.core.net.pathSegment
 import com.loonext.android.core.roles.SelfDowngrade
 import com.loonext.android.BuildConfig
-import com.loonext.android.core.auth.await
+import com.loonext.android.core.auth.awaitText
 import com.loonext.android.core.diag.RecentErrors
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.model.AcceptedInvite
@@ -47,7 +47,6 @@ import com.loonext.android.core.model.CreateApiKeyBody
 import com.loonext.android.core.model.MintedApiKey
 import com.loonext.android.core.model.CreateWebhookEndpointBody
 import com.loonext.android.core.model.MintedWebhookSecret
-import com.loonext.android.core.model.MoneyBackAnswer
 import com.loonext.android.core.model.SupportReceipt
 import com.loonext.android.core.model.UpdateWebhookEndpointBody
 import com.loonext.android.core.model.WebhookDeliveryList
@@ -560,6 +559,18 @@ class SettingsRepository(
         api.post<JsonObject, JsonObject>(
             "/v1/company/ownership/confirm-code",
             buildJsonObject { put("action", action) },
+            companyId = companyId,
+        )
+    }
+
+    /** Proves [action] for this sign-in, for a request that carries no code of its own. */
+    suspend fun confirmAction(companyId: String, action: String, code: String) {
+        api.post<JsonObject, JsonObject>(
+            "/v1/company/ownership/confirm",
+            buildJsonObject {
+                put("action", action)
+                put("code", code)
+            },
             companyId = companyId,
         )
     }
@@ -1098,10 +1109,6 @@ class SettingsRepository(
         api.raw("POST", "/v1/billing/dismiss-winback", body = "{}", companyId = companyId)
     }
 
-    /** The first payment back, under the 30-day guarantee. Asking twice sends one request. */
-    suspend fun askMoneyBack(companyId: String): MoneyBackAnswer =
-        api.post("/v1/billing/money-back", companyId = companyId)
-
     /** Hosted Stripe Billing Portal URL — open in an EXTERNAL browser. */
     suspend fun billingPortal(companyId: String): HostedUrl =
         api.post("/v1/billing/portal", companyId = companyId, query = mapOf("return_to" to "android"))
@@ -1274,8 +1281,8 @@ class SettingsRepository(
             .header("X-Company-Id", companyId)
             .put(body)
             .build()
-        val response = try {
-            api.http.newCall(request).await()
+        val answer = try {
+            api.http.newCall(request).awaitText()
         } catch (_: IOException) {
             throw ApiException(
                 ApiErrorCode.NETWORK,
@@ -1283,8 +1290,6 @@ class SettingsRepository(
                 0,
             )
         }
-        return response.use {
-            ApiClient.RawResponse(it.code, it.body.string()).expectSuccess(api.json)
-        }
+        return ApiClient.RawResponse(answer.status, answer.text).expectSuccess(api.json)
     }
 }

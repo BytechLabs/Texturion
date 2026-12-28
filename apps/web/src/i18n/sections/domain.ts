@@ -27,6 +27,24 @@ import { CLOCK_CHOICE_LABELS } from "@loonext/shared";
 import type { Translated } from "../translated";
 
 export const domainEn = {
+  /* What an attachment is called in a one-line preview. The number is always more than one in the second of each pair. */
+  attachmentImageOne: "Photo",
+  attachmentImageMany: "{count} photos",
+  attachmentAudioOne: "Audio message",
+  attachmentAudioMany: "{count} audio messages",
+  attachmentVideoOne: "Video",
+  attachmentVideoMany: "{count} videos",
+  attachmentContactOne: "Contact card",
+  attachmentContactMany: "{count} contact cards",
+  attachmentCalendarOne: "Calendar invite",
+  attachmentCalendarMany: "{count} calendar invites",
+  attachmentDocumentOne: "PDF",
+  attachmentDocumentMany: "{count} PDFs",
+  attachmentTextOne: "Text file",
+  attachmentTextMany: "{count} text files",
+  attachmentFileOne: "Attachment",
+  attachmentFileMany: "{count} attachments",
+
   voicemailIntakeSource: "From the voicemail",
   /* #228 — whose clock the rules follow (#225), and the numbers a member
      cannot see (#286). Both phones have had all three. */
@@ -99,6 +117,7 @@ export const domainEn = {
    * #244 — who is on call, and the banner that turns 'somebody should call these people' into 'I have this'. Both phones have said these since #228 reached them. The two assembled lines are TEMPLATE keys rather than concatenations: putting the subject first and the clause after is English word order stated as code.
    */
   onCallBannerClaim: "I have this",
+  onCallSomebodyElse: "Somebody else",
   onCallBannerTaken: "has this",
   onCallBannerWaiting: "Nobody has picked this up yet",
   onCallBannerYours: "You have this. The rest of the crew has been told.",
@@ -132,12 +151,13 @@ export const domainEn = {
    */
   handoverField: "Six-digit code",
   handoverRejected: "That code didn't work. Ask for a new one and try again.",
-  handoverResend: "Send it again",
+  handoverResend: "Send a new code",
+  handoverResent: "New code sent",
   handoverSubmit: "Confirm",
   handoverSubmitting: "Confirming…",
   handoverTitle: "Confirm it's you",
   handoverWhereAuthenticator: "Open your authenticator app and enter the six-digit code it shows.",
-  handoverWhereEmail: "We've emailed a six-digit code to the address on your account. It works once, and expires in ten minutes.",
+  handoverWhereEmail: "We emailed a code to the address on your account.",
 
 
   /*
@@ -373,6 +393,23 @@ export const domainEn = {
 } as const;
 
 export const domainFr: Translated<typeof domainEn> = {
+  attachmentImageOne: "Photo",
+  attachmentImageMany: "{count} photos",
+  attachmentAudioOne: "Message audio",
+  attachmentAudioMany: "{count} messages audio",
+  attachmentVideoOne: "Vidéo",
+  attachmentVideoMany: "{count} vidéos",
+  attachmentContactOne: "Fiche de contact",
+  attachmentContactMany: "{count} fiches de contact",
+  attachmentCalendarOne: "Invitation au calendrier",
+  attachmentCalendarMany: "{count} invitations au calendrier",
+  attachmentDocumentOne: "PDF",
+  attachmentDocumentMany: "{count} PDF",
+  attachmentTextOne: "Fichier texte",
+  attachmentTextMany: "{count} fichiers texte",
+  attachmentFileOne: "Pièce jointe",
+  attachmentFileMany: "{count} pièces jointes",
+
   voicemailIntakeSource: "Tiré du message vocal",
   twoClocksChoiceYours: "Votre heure locale",
   twoClocksChoiceTheirs: "Son heure locale",
@@ -422,6 +459,7 @@ export const domainFr: Translated<typeof domainEn> = {
 
 
   onCallBannerClaim: "Je m'en occupe",
+  onCallSomebodyElse: "Quelqu'un d'autre",
   onCallBannerTaken: "s'en occupe",
   onCallBannerWaiting: "Personne ne s'en est encore occupé",
   onCallBannerYours: "Vous vous en occupez. Le reste de l'équipe a été prévenu.",
@@ -452,12 +490,13 @@ export const domainFr: Translated<typeof domainEn> = {
 
   handoverField: "Code à six chiffres",
   handoverRejected: "Ce code n'a pas fonctionné. Demandez-en un nouveau et réessayez.",
-  handoverResend: "Envoyer de nouveau",
+  handoverResend: "Envoyer un nouveau code",
+  handoverResent: "Nouveau code envoyé",
   handoverSubmit: "Confirmer",
   handoverSubmitting: "Confirmation…",
   handoverTitle: "Confirmez votre identité",
   handoverWhereAuthenticator: "Ouvrez votre application d'authentification et entrez le code à six chiffres qu'elle affiche.",
-  handoverWhereEmail: "Nous avons envoyé un code à six chiffres par courriel à l'adresse de votre compte. Il fonctionne une seule fois et expire dans dix minutes.",
+  handoverWhereEmail: "Nous avons envoyé un code par courriel à l'adresse de votre compte.",
 
 
   categoryAssignments: "Conversations et tâches qui me sont assignées",

@@ -11,6 +11,7 @@ import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { HeaderMoreMenu } from "@/components/ui/header-more-menu";
 import { focusSelectionBar } from "@/components/ui/selection-bar";
 import { useT } from "@/i18n/provider";
+import type { ContactFieldFilter } from "@/lib/api/contacts";
 import { useExportContacts } from "@/lib/api/contacts-export-hook";
 import { ApiError } from "@/lib/api/error";
 import { updateSearch } from "@/lib/url/search-state";
@@ -28,6 +29,7 @@ export function ContactsActions({
   canExport,
   query,
   tagId,
+  field,
 }: {
   /** Starts picking. Absent for somebody who can't change what they'd pick. */
   onSelect?: () => void;
@@ -37,9 +39,10 @@ export function ContactsActions({
   onImport?: () => void;
   /** `contacts.bulk`: an export is every customer at once. */
   canExport: boolean;
-  /** The search and the tag on screen, so an export is what the reader is looking at. */
+  /** What the list is narrowed to, so an export is what the reader is looking at. */
   query: string;
   tagId?: string;
+  field?: ContactFieldFilter;
 }) {
   const t = useT();
   const exportContacts = useExportContacts();
@@ -48,7 +51,7 @@ export function ContactsActions({
   function runExport() {
     setExportError(null);
     exportContacts.mutate(
-      { q: query, tagId },
+      { q: query, tagId, field },
       {
         onError: (cause) =>
           setExportError(cause instanceof ApiError ? cause.message : t("contacts.exportFailed")),

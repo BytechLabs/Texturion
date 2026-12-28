@@ -842,6 +842,21 @@ begin
     raise exception 'N7 FAILED: deny-list left % missed_call rows visible', cnt;
   end if;
 
+  -- A blocked caller's calls leave the list and the badge together.
+  update public.conversations set is_spam = true
+   where id = 'f0000000-0000-4000-8000-00000000000c';
+  select count(*) into cnt from public.api_notifications(
+    'c0000000-0000-4000-8000-000000000001',
+    'a0000000-0000-4000-8000-000000000001', 100, null, null) x
+   where x->>'type' = 'missed_call';
+  lead_after := public.api_notifications_unread_count(
+    'c0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000001');
+  update public.conversations set is_spam = false
+   where id = 'f0000000-0000-4000-8000-00000000000c';
+  if cnt is distinct from 0 or lead_after > lead_before then
+    raise exception 'N7 FAILED: a blocked caller still shows (% rows, badge %)', cnt, lead_after;
+  end if;
+
   raise notice 'N7 PASSED: missed_call bell arm (inbound-only, assignee-else-everyone, #106-filtered, badge in lockstep)';
 end $$;
 

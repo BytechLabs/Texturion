@@ -37,7 +37,6 @@ class TimestampGuardTest {
     private val roster = listOf(
         Entry("core/diag/RecentErrors.kt", "DateTimeFormatter", "A UTC HH:mm:ss stamp on a diagnostics line a developer reads, not a date a person is shown."),
         Entry("core/oncall/OnCall.kt", "SimpleDateFormat", "The wire format of an instant sent to the API."),
-        Entry("features/calls/CallsScreen.kt", "DateTimeFormatter", "The day heading that groups the call list: a calendar day, never a time."),
         Entry("features/activity/ActivityLine.kt", "DateTimeFormatter", "The day heading that groups the activity timeline: a calendar day, never a time."),
         Entry("features/settings/OnCallCard.kt", "SimpleDateFormat", "Parses the server's wall-clock text as UTC; a machine format."),
         Entry("features/settings/UsageExportCard.kt", "DateTimeFormatter", "ISO_INSTANT builds the range sent to the export endpoint; a machine format."),

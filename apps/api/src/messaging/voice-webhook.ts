@@ -34,7 +34,7 @@ import type { PlanId } from '../billing/plans';
 import { getDb } from "../db";
 import { enqueueWebhookEvent } from "../webhooks/outbound";
 import type { Env } from "../env";
-import { notifyMissedCall, notifyVoicemail } from "../notifications/missed-call";
+import { notifyMissedCall, notifyPrivateVoicemail, notifyVoicemail } from "../notifications/missed-call";
 import { captureException, errorLogText, reportHandledFailure } from "../observability/capture";
 import { isEndedCall, telnyxRequest } from "../telnyx/client";
 import { endUnauthorizedLeg } from "../calls/unauthorized-leg";
@@ -650,6 +650,23 @@ export async function handleVoicemailSaved(
             });
           }),
       ]);
+    }
+  } else {
+    // A replay sends it again under the same key, which replaces the first on a
+    // phone. A voicemail nobody hears about costs more.
+    try {
+      await notifyPrivateVoicemail(env, db, {
+        companyId: resolved.companyId,
+        phoneNumberId: resolved.phoneNumberId,
+        callSessionId: sessionId,
+        seconds: stored.seconds,
+        transcript: stored.transcript,
+        intake: stored.intake,
+      });
+    } catch (error) {
+      void reportHandledFailure(env, "private-voicemail-alert", error, {
+        ids: { companyId: resolved.companyId },
+      });
     }
   }
 

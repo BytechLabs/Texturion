@@ -8,6 +8,11 @@ let whatsNewGeneratedEntries: [WhatsNewEntry] = [
     ),
     WhatsNewEntry(
         date: "2026-12-27",
+        title: "whatsNew.codeBeforeDeletingTitle",
+        body: "whatsNew.codeBeforeDeletingBody"
+    ),
+    WhatsNewEntry(
+        date: "2026-12-27",
         title: "whatsNew.forYouInOneListTitle",
         body: "whatsNew.forYouInOneListBody"
     ),
@@ -15,6 +20,11 @@ let whatsNewGeneratedEntries: [WhatsNewEntry] = [
         date: "2026-12-27",
         title: "whatsNew.inviteWithALinkTitle",
         body: "whatsNew.inviteWithALinkBody"
+    ),
+    WhatsNewEntry(
+        date: "2026-12-27",
+        title: "whatsNew.textsThatDidNotSendTitle",
+        body: "whatsNew.textsThatDidNotSendBody"
     ),
     WhatsNewEntry(
         date: "2026-12-27",
@@ -50,15 +60,5 @@ let whatsNewGeneratedEntries: [WhatsNewEntry] = [
         date: "2026-12-24",
         title: "whatsNew.tasksOneListTitle",
         body: "whatsNew.tasksOneListBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-12-24",
-        title: "whatsNew.plannerOneWeekTitle",
-        body: "whatsNew.plannerOneWeekBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-12-24",
-        title: "whatsNew.bookedVisitsReachCustomersTitle",
-        body: "whatsNew.bookedVisitsReachCustomersBody"
     ),
 ]

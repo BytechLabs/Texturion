@@ -1005,9 +1005,9 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.notifTaskAssignedFrom" to "Tâche assignée pour {who}",
         "contactsTasks.notifMissedCall" to "Appel manqué",
         "contactsTasks.notifMissedCallFrom" to "Appel manqué de {who}",
-        "contactsTasks.notifMention" to "Vous avez été mentionné",
+        "contactsTasks.notifMention" to "On vous a mentionné",
         "contactsTasks.notifWebhookDisabled" to "Loonext a mis un webhook en pause",
-        "contactsTasks.notifMentionFrom" to "Vous avez été mentionné au sujet de {who}",
+        "contactsTasks.notifMentionFrom" to "On vous a mentionné au sujet de {who}",
         "contactsTasks.notifUpdate" to "Mise à jour",
         "contactsTasks.notifUpdateFrom" to "Nouveauté au sujet de {who}",
         "contactsTasks.notifPaused" to

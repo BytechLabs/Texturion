@@ -41,8 +41,6 @@ const DEFAULT_EXCEPTIONS: Record<string, string> = {
   "components/tasks/time-off-form.tsx": "picker: the days somebody is away",
   "components/onboarding/member-orientation.tsx":
     "welcome: a new teammate reads it, and nothing is being confirmed",
-  "components/ownership/handover-confirm-dialog.tsx":
-    "code entry: the footer belongs to a verification-code form",
   "components/settings/change-plan-dialog.tsx":
     "plan change: proration notices and a prepaid-year acknowledgement",
   "components/settings/contact-fields-card.tsx": "form: a contact field",

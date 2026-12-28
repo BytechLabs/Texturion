@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n/provider";
 import { useUpdateConversation } from "@/lib/api/conversations";
 import type { Conversation } from "@/lib/api/types";
+import { sendEach } from "@/lib/api/send-each";
 
 /**
  * #250 — "this looks like a robotext", said out loud rather than acted on.
@@ -86,7 +87,7 @@ export function SpamSuspectedBanner({
             // No undo toast: the server accepts only `false`, so nothing could
             // put the suspicion back. An undo that cannot undo is worse than
             // none.
-            update.mutate(
+            sendEach(update,
               { spam_suspected: false },
               {
                 onSuccess: () => toast.success(t("thread.spamCleared")),

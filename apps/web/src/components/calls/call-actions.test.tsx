@@ -20,8 +20,8 @@ vi.mock("@/lib/hooks/use-records-delete", () => ({
   useDeletedToast: () => vi.fn(),
 }));
 vi.mock("@/lib/api/trash", () => ({
-  useDeleteCall: () => ({ mutate: deleteCall, isPending: false }),
-  useDeleteVoicemail: () => ({ mutate: deleteVoicemail, isPending: false }),
+  useDeleteCall: () => ({ mutateAsync: deleteCall, isPending: false }),
+  useDeleteVoicemail: () => ({ mutateAsync: deleteVoicemail, isPending: false }),
   useTrashSourceTasks: () => ({ data: [{ id: "job", number: 123, trashed: false }] }),
 }));
 vi.mock("@/lib/api/blocked-senders", () => ({
@@ -53,8 +53,8 @@ beforeEach(() => {
   state.canDelete = true;
   state.blocked = [];
   place.mockReset();
-  deleteCall.mockReset();
-  deleteVoicemail.mockReset();
+  deleteCall.mockReset().mockResolvedValue({});
+  deleteVoicemail.mockReset().mockResolvedValue({});
 });
 
 function open() {

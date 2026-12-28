@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { escapeLike, orIlikeValue } from "./http";
+import { escapeLike, orIlikeValue, withoutAccents } from "./http";
 
 describe(escapeLike, () => {
   it("backslash-escapes SQL LIKE wildcards", () => {
@@ -39,5 +39,16 @@ describe(orIlikeValue, () => {
   it("leaves ordinary search text untouched", () => {
     expect(orIlikeValue("+16135551000")).toBe("+16135551000");
     expect(orIlikeValue("Dana Smith")).toBe("Dana Smith");
+  });
+});
+
+describe(withoutAccents, () => {
+  it.each([
+    ["Fenêtre", "Fenetre"],
+    ["L’évier de Côté", "L'evier de Cote"],
+    ["cœur", "coeur"],
+    ["14 Birch Lane", "14 Birch Lane"],
+  ])("reads %s as %s", (typed, read) => {
+    expect(withoutAccents(typed)).toBe(read);
   });
 });

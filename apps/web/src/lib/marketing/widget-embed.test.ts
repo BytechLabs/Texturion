@@ -16,7 +16,7 @@
  * exactly the part that decays silently when somebody edits the script later.
  */
 import { readFileSync } from "node:fs";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const SOURCE = readFileSync("public/widget.js", "utf8");
 
@@ -89,6 +89,8 @@ describe("the embed", () => {
 
     expect(panel.hidden).toBe(false);
     expect(launcher.getAttribute("aria-expanded")).toBe("true");
+    // Its words are the panel's heading now.
+    expect(launcher.hidden).toBe(true);
     expect(panel.getAttribute("role")).toBe("dialog");
     expect(panel.getAttribute("aria-modal")).toBe("true");
     // NAMED. `role="dialog"` with no accessible name announces itself as
@@ -124,15 +126,126 @@ describe("the embed", () => {
     const panel = root.querySelector<HTMLElement>(".panel")!;
     launcher.click();
 
-    const focusable = panel.querySelectorAll<HTMLElement>(
-      "button, input:not([tabindex='-1']), textarea",
-    );
-    focusable[focusable.length - 1].focus();
+    const last = root.querySelector<HTMLElement>(".by a")!;
+    last.focus();
     panel.dispatchEvent(
       new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }),
     );
 
-    expect(root.activeElement).toBe(focusable[0]);
+    expect(root.activeElement).toBe(root.querySelector(".close"));
+  });
+
+  describe("asking for the code", () => {
+    const answers: { status: number; body: unknown }[] = [];
+    const sent: { url: string; body: Record<string, unknown> }[] = [];
+
+    beforeEach(() => {
+      answers.length = 0;
+      sent.length = 0;
+      vi.stubGlobal("fetch", (url: string, init: { body: string }) => {
+        sent.push({ url, body: JSON.parse(init.body) as Record<string, unknown> });
+        const answer = answers.shift()!;
+        return Promise.resolve(Response.json(answer.body, { status: answer.status }));
+      });
+    });
+    afterEach(() => { vi.unstubAllGlobals(); });
+
+    async function submit(root: ShadowRoot) {
+      root.querySelector("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+      const frame = root.querySelector("iframe");
+      if (frame) {
+        window.dispatchEvent(new MessageEvent("message", {
+          origin: "https://app.loonext.com",
+          source: frame.contentWindow,
+          data: { type: "loonext-widget-captcha", token: "token" },
+        }));
+      }
+      await new Promise((resolve) => { setTimeout(resolve, 0); });
+    }
+    const field = (root: ShadowRoot, id: string) => root.querySelector<HTMLInputElement>(id)!;
+    const problem = (root: ShadowRoot) => root.querySelector(".err")!.textContent;
+
+    it("asks for the message before it texts anybody", async () => {
+      const root = mount();
+      root.querySelector<HTMLButtonElement>(".launch")!.click();
+      field(root, "#lx-phone").value = "604 555 0149";
+
+      await submit(root);
+
+      expect(sent).toHaveLength(0);
+      expect(problem(root)).toBe("Tell us how we can help.");
+      expect((root.activeElement as HTMLElement).id).toBe("lx-msg");
+      expect(field(root, "#lx-msg").getAttribute("maxlength")).toBe("1000");
+    });
+
+    it("lets a mistyped number be put right, with the message still there", async () => {
+      const root = mount();
+      root.querySelector<HTMLButtonElement>(".launch")!.click();
+      field(root, "#lx-phone").value = "604 555 0148";
+      field(root, "#lx-msg").value = "Burst pipe";
+      answers.push(
+        { status: 202, body: { verificationId: "first" } },
+        { status: 403, body: { error: { code: "forbidden", message: "x" } } },
+        { status: 202, body: { verificationId: "second" } },
+        { status: 200, body: { ok: true } },
+      );
+      await submit(root);
+      expect(root.querySelector(".sub")!.textContent).toContain("604\u00A0555\u00A00148");
+
+      field(root, "#lx-code").value = "111111";
+      await submit(root);
+      expect(problem(root)).toBe("That code did not work. Check it, or get a new one.");
+
+      root.querySelector<HTMLButtonElement>(".again")!.click();
+      expect(problem(root)).toBe("");
+      expect((root.activeElement as HTMLElement).id).toBe("lx-phone");
+      expect(field(root, "#lx-msg").value).toBe("Burst pipe");
+      field(root, "#lx-phone").value = "604 555 0149";
+      await submit(root);
+      field(root, "#lx-code").value = "222222";
+      await submit(root);
+
+      expect(sent.at(-1)!.body).toMatchObject({ verificationId: "second", code: "222222", message: "Burst pipe" });
+      expect(root.querySelector("form")!.hidden).toBe(true);
+      expect(root.querySelector("h2")!.textContent).toBe("Sent");
+      expect(root.querySelector(".sub")!.textContent).toBe("We will text you back on 604\u00A0555\u00A00149.");
+      expect(root.activeElement).toBe(root.querySelector(".close"));
+
+      // Opened again, it is ready for another message.
+      root.querySelector<HTMLButtonElement>(".close")!.click();
+      root.querySelector<HTMLButtonElement>(".launch")!.click();
+      expect(root.querySelector("form")!.hidden).toBe(false);
+      expect(field(root, "#lx-msg").value).toBe("");
+      expect(field(root, "#lx-phone").value).toBe("604 555 0149");
+    });
+
+    it("goes back to the code on its way instead of asking for another within a minute", async () => {
+      const root = mount();
+      root.querySelector<HTMLButtonElement>(".launch")!.click();
+      field(root, "#lx-phone").value = "604 555 0149";
+      field(root, "#lx-msg").value = "Burst pipe";
+      answers.push({ status: 202, body: { verificationId: "first" } });
+      await submit(root);
+
+      root.querySelector<HTMLButtonElement>(".again")!.click();
+      field(root, "#lx-phone").value = "(604) 555-0149";
+      await submit(root);
+
+      expect(sent).toHaveLength(1);
+      expect(problem(root)).toBe("");
+      expect(root.querySelector(".sub")!.textContent).toBe("We just texted 604\u00A0555\u00A00149. It can take a minute.");
+      expect((root.activeElement as HTMLElement).id).toBe("lx-code");
+    });
+
+    it("never shows the visitor what a failed spam check is called", async () => {
+      const root = mount({ "data-lang": "fr-CA" });
+      root.querySelector<HTMLButtonElement>(".launch")!.click();
+      field(root, "#lx-phone").value = "604 555 0149";
+      field(root, "#lx-msg").value = "Fuite";
+      answers.push({ status: 422, body: { error: { code: "validation_failed", message: "Captcha token is required." } } });
+      await submit(root);
+      expect(problem(root)).toBe("Ça n'a pas fonctionné. Réessayez dans un moment.");
+    });
   });
 
   it("keeps the honeypot reachable by a bot and invisible to a person", () => {
@@ -169,6 +282,11 @@ describe("the embed", () => {
     // `noopener` because it opens a new tab. NOT `noreferrer`, which would
     // throw away the one thing this link exists to tell us.
     expect(mark.getAttribute("rel")).toBe("noopener");
+  });
+
+  it("is plain ASCII, so a page that isn't UTF-8 still reads its accents right", () => {
+    expect(/^[\0-\u007F]*$/.test(SOURCE)).toBe(true);
+    expect(mount({ "data-lang": "fr-CA" }).querySelector(".launch")!.textContent).toBe("Écrivez-nous");
   });
 
   it("stays inside its size budget", () => {

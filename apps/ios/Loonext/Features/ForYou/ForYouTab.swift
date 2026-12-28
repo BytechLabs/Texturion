@@ -294,9 +294,13 @@ struct ForYouTab: View {
 
     private func answerSpamReview(_ conversationId: String, _ notSpam: Bool) {
         Task {
-            try? await graph.forYouApi.answerSpamReview(
-                companyId: companyId, conversationId: conversationId, notSpam: notSpam
-            )
+            do {
+                try await graph.forYouApi.answerSpamReview(
+                    companyId: companyId, conversationId: conversationId, notSpam: notSpam
+                )
+            } catch {
+                AppRouter.shared.say(error.userMessage)
+            }
             refreshKey += 1
         }
     }

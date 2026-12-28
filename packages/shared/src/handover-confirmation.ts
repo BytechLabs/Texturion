@@ -150,6 +150,10 @@ export const HANDOVER_CONFIRM_SUBMITTING = "domain.handoverSubmitting";
  */
 export const HANDOVER_CONFIRM_RESEND = "domain.handoverResend";
 
+/** What the same button says for the half minute after it worked. */
+export const HANDOVER_CONFIRM_RESENT = "domain.handoverResent";
+export const HANDOVER_RESENT_SECONDS = 30;
+
 /**
  * What to say when the code did not work.
  *

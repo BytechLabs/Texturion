@@ -13,7 +13,7 @@ import type { SupabaseStub } from '../test/routes-harness';
 import { completeEnv, stubFetch } from '../test/support';
 import type { FetchRoute } from '../test/support';
 import { getDb } from "../db";
-import { notifyMissedCall, notifyVoicemail } from "./missed-call";
+import { notifyMissedCall, notifyPrivateVoicemail, notifyVoicemail } from "./missed-call";
 import { EMAIL_URL, sentEmail } from "../test/email-support";
 
 const env = completeEnv();
@@ -121,6 +121,25 @@ const VOICEMAIL = {
   intake: null,
 };
 
+it("tells everybody who can see the line about a voicemail from a hidden number", async () => {
+  const account = await makeServiceAccount();
+  const service = fcmService();
+  const { sb, routes } = buildWorld();
+  sb.on("GET", "/rest/v1/device_push_tokens", () => [
+    { id: "40000000-aaaa-4000-8000-000000000001", user_id: OWNER, platform: "android", token: "tok-a" },
+  ]);
+  stubFetch(...routes, ...service.routes);
+
+  const { conversationId: _, ...voicemail } = VOICEMAIL;
+  const withKey = fcmEnv(account);
+  await notifyPrivateVoicemail(withKey, getDb(withKey), { ...voicemail, phoneNumberId: "90000000-aaaa-4000-8000-000000000001" });
+
+  const data = service.sends[0].message.data as Record<string, string>;
+  expect(data.title).toBe("Voicemail from a private number");
+  expect(data.body).toBe("35 s");
+  expect(data.url).toMatch(/\/calls\/call-sess-1$/);
+});
+
 it("uses the saved voicemail preference without sending a missed-call page", async () => {
   const { sb, routes } = buildWorld({
     notificationPrefs: [{
@@ -205,7 +224,7 @@ describe(notifyVoicemail, () => {
   });
 
   it.each([
-    [null, "Voicemail, 35 s"],
+    [null, "35 s"],
     ["🧰".repeat(141), "🧰".repeat(140)],
   ])("falls back to the transcript or duration", async (transcript, body) => {
     const { sb, routes } = buildWorld();
@@ -563,11 +582,11 @@ describe("notifyMissedCall — after-hours routing (#244)", () => {
     world.sb.on("POST", "/rest/v1/rpc/api_on_call_now", () => onCall);
     world.sb.on("POST", "/rest/v1/alert_escalations", () => [{ id: "alert-1" }]);
     world.sb.on("GET", "/rest/v1/device_push_tokens", (call) => {
-      if (!follower || !onCall) return [];
+      if (!onCall) return [];
       const audience = call.url.searchParams.get("user_id") ?? "";
       return [
         { id: "on-call-device", user_id: onCall, platform: "android", token: "on-call-token" },
-        { id: "follower-device", user_id: follower, platform: "android", token: "follower-token" },
+        ...(follower ? [{ id: "follower-device", user_id: follower, platform: "android", token: "follower-token" }] : []),
       ].filter((device) => audience.includes(device.user_id));
     });
     return world;
@@ -582,10 +601,11 @@ describe("notifyMissedCall — after-hours routing (#244)", () => {
 
     await notifyMissedCall(env, INPUT);
 
-    const lookup = world.sb.calls.find(
-      (call) => call.path === "/rest/v1/push_subscriptions",
-    );
-    expect(lookup?.url.searchParams.get("user_id")).toBe(`in.(${TECH})`);
+    const lookups = world.sb.calls
+      .filter((call) => call.path === "/rest/v1/push_subscriptions")
+      .map((call) => call.url.searchParams.get("user_id"));
+    // Once to see that a phone can ring at all, once to ring it. Nobody else's.
+    expect(lookups).toEqual([`eq.${TECH}`, `in.(${TECH})`]);
 
     // And the responsibility is recorded, because narrowing is only safe when
     // something can widen it back.

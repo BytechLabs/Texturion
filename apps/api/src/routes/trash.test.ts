@@ -74,9 +74,10 @@ async function call(
   method: "GET" | "POST" | "DELETE",
   path: string,
   body?: unknown,
+  session: Parameters<TestAuth["token"]>[0] = {},
 ) {
   stubFetch(jwksRoute(auth), sb.route);
-  return apiRequest(app, env, await auth.token(), `/v1${path}`, {
+  return apiRequest(app, env, await auth.token(session), `/v1${path}`, {
     method,
     companyId: COMPANY_ID,
     ...(body === undefined ? {} : { body }),
@@ -123,6 +124,103 @@ describe("#691 records.delete gates every route", () => {
     });
     const res = await call(sb, "DELETE", `/messages/${MESSAGE_ID}`);
     expect(res.status).toBe(200);
+  });
+});
+
+describe("a code before deleting for good, or a lot at once", () => {
+  const forever = `/trash/message/${MESSAGE_ID}`;
+  const demand = async (res: Response) =>
+    (await res.json<{ error: { code: string; prove?: string } }>()).error;
+
+  it("erases nothing until this sign-in has given its code", async () => {
+    const asked: Rpc[] = [];
+    const sb = world("owner", {
+      api_sign_in_proved: (args) => {
+        asked.push(args);
+        return false;
+      },
+    });
+    const res = await call(sb, "DELETE", forever);
+    expect(res.status).toBe(403);
+    await expect(demand(res)).resolves.toMatchObject({
+      code: "confirmation_code_required",
+      prove: "delete_records",
+    });
+    expect(asked).toEqual([expect.objectContaining({ p_session_id: auth.sessionId })]);
+    expect(sb.find("POST", /purge|trash/)).toHaveLength(0);
+  });
+
+  it("asks somebody with an authenticator for that, and never settles for the email", async () => {
+    const erased = vi.fn(() => []);
+    const rpc = {
+      user_has_verified_mfa: () => true,
+      api_sign_in_proved: () => true,
+      api_purge_trash_item: erased,
+    };
+    const old = await call(world("owner", rpc), "DELETE", forever, undefined, {
+      aal: "aal2", factorProvedSecondsAgo: 11 * 60,
+    });
+    await expect(demand(old)).resolves.toMatchObject({
+      code: "mfa_reprove_required",
+      prove: "delete_records",
+    });
+    expect(erased).not.toHaveBeenCalled();
+  });
+
+  it("also wants the email from an authenticator added during this sign-in", async () => {
+    const sb = world("owner", {
+      user_has_verified_mfa: () => true,
+      second_factor_timing: () => "during",
+      api_sign_in_proved: () => false,
+    });
+    const res = await call(sb, "DELETE", forever, undefined, {
+      aal: "aal2", factorProvedSecondsAgo: 5,
+    });
+    await expect(demand(res)).resolves.toMatchObject({ code: "confirmation_code_required" });
+  });
+
+  it("counts what goes to the Trash, and asks once it is a lot", async () => {
+    const counted: Rpc[] = [];
+    const moved = vi.fn(() => ({ trashed: [CONV_ID], calls: 0 }));
+    let proved = false;
+    const rpc = {
+      api_count_deletes: (args: Rpc) => {
+        counted.push(args);
+        return args.p_proved;
+      },
+      api_sign_in_proved: () => proved,
+      api_trash_conversations: moved,
+    };
+    const ids = [CONV_ID, MESSAGE_ID, CONV_ID];
+
+    const refused = await call(world("admin", rpc), "POST", "/conversations/delete", { ids });
+    await expect(demand(refused)).resolves.toMatchObject({ prove: "delete_records" });
+    expect(moved).not.toHaveBeenCalled();
+    // The same one twice is one.
+    expect(counted).toEqual([
+      expect.objectContaining({ p_count: 2, p_hour_limit: 50, p_day_limit: 150, p_proved: false }),
+    ]);
+
+    proved = true;
+    await call(world("admin", rpc), "POST", "/conversations/delete", { ids });
+    expect(moved).toHaveBeenCalledOnce();
+    expect(counted.at(-1)).toMatchObject({ p_count: 2, p_proved: true });
+  });
+
+  it("counts the tasks that go along with a call or a message", async () => {
+    const counted: unknown[] = [];
+    const linked_tasks = [{ id: CONV_ID, title: "Quote" }, { id: MESSAGE_ID, title: "Visit" }];
+    const sb = world("admin", {
+      api_count_deletes: (args: Rpc) => {
+        counted.push(args.p_count);
+        return true;
+      },
+      api_trash_message: () => ({ outcome: "trashed", linked_tasks }),
+    });
+    await call(sb, "DELETE", `/messages/${MESSAGE_ID}`);
+    expect(counted).toEqual([1]);
+    await call(sb, "DELETE", `/messages/${MESSAGE_ID}?include_tasks=true`);
+    expect(counted).toEqual([1, 1, 2]);
   });
 });
 

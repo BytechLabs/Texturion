@@ -874,7 +874,9 @@ conversationsRoutes.get(
       "conversation lookup",
     ) as ConversationDetailRow[];
     if (!row) {
-      return errorResponse(c, "not_found", "No such conversation.");
+      return errorResponse(c, "not_found", "No such conversation.", {
+        key: "apiRefusals.conversationNotFound",
+      });
     }
 
     // #106: hidden numbers 404; the level rides the payload as `viewer_level`
@@ -1048,7 +1050,9 @@ conversationsRoutes.patch(
 
     const current = await findConversation(db, companyId, id);
     if (!current) {
-      return errorResponse(c, "not_found", "No such conversation.");
+      return errorResponse(c, "not_found", "No such conversation.", {
+        key: "apiRefusals.conversationNotFound",
+      });
     }
 
     await assertNumberLevel(db, {
@@ -1204,7 +1208,9 @@ conversationsRoutes.patch(
     );
     const [updated] = updatedRows;
     if (!updated) {
-      return errorResponse(c, "not_found", "No such conversation.");
+      return errorResponse(c, "not_found", "No such conversation.", {
+        key: "apiRefusals.conversationNotFound",
+      });
     }
 
     await insertConversationEvents(db, events);
@@ -1248,7 +1254,9 @@ conversationsRoutes.get(
 
     const conversation = await findConversation(db, companyId, id);
     if (!conversation) {
-      return errorResponse(c, "not_found", "No such conversation.");
+      return errorResponse(c, "not_found", "No such conversation.", {
+        key: "apiRefusals.conversationNotFound",
+      });
     }
     // A number the CALLER cannot see is a 404, never a 403: a 403 would confirm
     // the conversation exists.
@@ -1298,6 +1306,51 @@ conversationsRoutes.get(
   },
 );
 
+const sentKeysSchema = z.array(z.uuid()).min(1).max(50);
+
+/**
+ * GET /v1/conversations/:id/arrived?keys=a,b answers which of the caller's own
+ * sends got here (D299). A page that was closed, or lost both answers, holds a
+ * text it can't call sent. The keys themselves are never on a message.
+ */
+conversationsRoutes.get(
+  "/conversations/:id/arrived",
+  requireCapability("conversations.read"),
+  async (c) => {
+    const id = pathUuid(c, "id");
+    const parsed = sentKeysSchema.safeParse(c.req.query("keys")?.split(","));
+    if (!parsed.success) {
+      return errorResponse(c, "validation_failed", "keys: name 1 to 50 Idempotency-Keys, with commas between them.");
+    }
+    const companyId = c.get("companyId");
+    const db = getDb(getEnv(c.env));
+    const conversation = await findConversation(db, companyId, id);
+    if (!conversation) {
+      return errorResponse(c, "not_found", "No such conversation.", {
+        key: "apiRefusals.conversationNotFound",
+      });
+    }
+    await assertNumberLevel(db, {
+      companyId,
+      userId: c.get("userId"),
+      role: c.get("role"),
+      phoneNumberId: conversation.phone_number_id as string | null,
+      need: "read",
+    });
+    const rows = unwrap<{ idempotency_key: string }[]>(
+      await db
+        .from("messages")
+        .select("idempotency_key")
+        .eq("company_id", companyId)
+        .eq("conversation_id", id)
+        .eq("sent_by_user_id", c.get("userId"))
+        .in("idempotency_key", parsed.data),
+      "arrived keys",
+    );
+    return c.json({ data: rows.map((row) => row.idempotency_key) });
+  },
+);
+
 type NoteRow = Record<string, unknown> & { id: string; created_at: string };
 
 const NOTE_COLUMNS =
@@ -1338,7 +1391,9 @@ conversationsRoutes.post(
 
     const conversation = await findConversation(db, companyId, id);
     if (!conversation) {
-      return errorResponse(c, "not_found", "No such conversation.");
+      return errorResponse(c, "not_found", "No such conversation.", {
+        key: "apiRefusals.conversationNotFound",
+      });
     }
 
     await assertNumberLevel(db, {
@@ -1604,7 +1659,9 @@ conversationsRoutes.post(
 
     const conversation = await findConversation(db, companyId, id);
     if (!conversation) {
-      return errorResponse(c, "not_found", "No such conversation.");
+      return errorResponse(c, "not_found", "No such conversation.", {
+        key: "apiRefusals.conversationNotFound",
+      });
     }
     await assertNumberLevel(db, {
       companyId,
@@ -1884,7 +1941,9 @@ conversationsRoutes.post(
 
     const conversation = await findConversation(db, companyId, id);
     if (!conversation) {
-      return errorResponse(c, "not_found", "No such conversation.");
+      return errorResponse(c, "not_found", "No such conversation.", {
+        key: "apiRefusals.conversationNotFound",
+      });
     }
     await assertNumberLevel(db, {
       companyId,
@@ -2290,7 +2349,9 @@ conversationsRoutes.post(
 
     const conversation = await findConversation(db, companyId, id);
     if (!conversation) {
-      return errorResponse(c, "not_found", "No such conversation.");
+      return errorResponse(c, "not_found", "No such conversation.", {
+        key: "apiRefusals.conversationNotFound",
+      });
     }
     await assertNumberLevel(db, {
       companyId,
@@ -2415,7 +2476,9 @@ conversationsRoutes.post(
 
     const conversation = await findConversation(db, companyId, id);
     if (!conversation) {
-      return errorResponse(c, "not_found", "No such conversation.");
+      return errorResponse(c, "not_found", "No such conversation.", {
+        key: "apiRefusals.conversationNotFound",
+      });
     }
 
     await assertNumberLevel(db, {
@@ -2451,7 +2514,9 @@ conversationsRoutes.delete(
 
     const conversation = await findConversation(db, companyId, id);
     if (!conversation) {
-      return errorResponse(c, "not_found", "No such conversation.");
+      return errorResponse(c, "not_found", "No such conversation.", {
+        key: "apiRefusals.conversationNotFound",
+      });
     }
 
     await assertNumberLevel(db, {
@@ -2538,7 +2603,9 @@ conversationsRoutes.post(
     const db = getDb(getEnv(c.env));
     const conversation = await findConversation(db, companyId, id);
     if (!conversation) {
-      return errorResponse(c, "not_found", "No such conversation.");
+      return errorResponse(c, "not_found", "No such conversation.", {
+        key: "apiRefusals.conversationNotFound",
+      });
     }
     await assertNumberLevel(db, {
       companyId,
@@ -2578,7 +2645,9 @@ conversationsRoutes.delete(
 
     const conversation = await findConversation(db, companyId, id);
     if (!conversation) {
-      return errorResponse(c, "not_found", "No such conversation.");
+      return errorResponse(c, "not_found", "No such conversation.", {
+        key: "apiRefusals.conversationNotFound",
+      });
     }
     await assertNumberLevel(db, {
       companyId,
@@ -2673,7 +2742,9 @@ async function loadOwnConversation(
   const db = getDb(getEnv(c.env));
   const conversation = await findConversation(db, companyId, id);
   if (!conversation) {
-    return errorResponse(c, "not_found", "No such conversation.");
+    return errorResponse(c, "not_found", "No such conversation.", {
+      key: "apiRefusals.conversationNotFound",
+    });
   }
   await assertNumberLevel(db, {
     companyId,
@@ -2815,7 +2886,9 @@ conversationsRoutes.get(
 
     const conversation = await findConversation(db, companyId, id);
     if (!conversation) {
-      return errorResponse(c, "not_found", "No such conversation.");
+      return errorResponse(c, "not_found", "No such conversation.", {
+        key: "apiRefusals.conversationNotFound",
+      });
     }
 
     await assertNumberLevel(db, {
@@ -3049,7 +3122,9 @@ conversationsRoutes.post(
 
     const conversation = await findConversation(db, companyId, id);
     if (!conversation) {
-      return errorResponse(c, "not_found", "No such conversation.");
+      return errorResponse(c, "not_found", "No such conversation.", {
+        key: "apiRefusals.conversationNotFound",
+      });
     }
 
     await assertNumberLevel(db, {
@@ -3175,7 +3250,9 @@ conversationsRoutes.delete(
 
     const conversation = await findConversation(db, companyId, id);
     if (!conversation) {
-      return errorResponse(c, "not_found", "No such conversation.");
+      return errorResponse(c, "not_found", "No such conversation.", {
+        key: "apiRefusals.conversationNotFound",
+      });
     }
 
     await assertNumberLevel(db, {
@@ -3236,7 +3313,9 @@ conversationsRoutes.get(
 
     const conversation = await findConversation(db, companyId, id);
     if (!conversation) {
-      return errorResponse(c, "not_found", "No such conversation.");
+      return errorResponse(c, "not_found", "No such conversation.", {
+        key: "apiRefusals.conversationNotFound",
+      });
     }
 
     await assertNumberLevel(db, {

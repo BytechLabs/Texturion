@@ -26,9 +26,9 @@ vi.mock("@/lib/api/conversations", () => ({
   useMarkConversationRead: () => ({ mutate: vi.fn(), isPending: false }),
   useSnoozeConversation: () => ({ mutate: vi.fn(), isPending: false }),
   useUnsnoozeConversation: () => ({ mutate: vi.fn(), isPending: false }),
-  useMuteConversation: () => ({ mutate: muteMutate, isPending: false }),
-  useUnmuteConversation: () => ({ mutate: unmuteMutate, isPending: false }),
-  useFollowConversation: () => ({ mutate: followMutate, isPending: false }),
+  useMuteConversation: () => ({ mutateAsync: muteMutate, isPending: false }),
+  useUnmuteConversation: () => ({ mutateAsync: unmuteMutate, isPending: false }),
+  useFollowConversation: () => ({ mutateAsync: followMutate, isPending: false }),
   useChangeConversationOptOut: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 vi.mock("@/lib/api/team", () => ({
@@ -93,9 +93,9 @@ function openOverflow() {
 }
 
 beforeEach(() => {
-  muteMutate.mockReset();
-  unmuteMutate.mockReset();
-  followMutate.mockReset();
+  muteMutate.mockReset().mockResolvedValue({});
+  unmuteMutate.mockReset().mockResolvedValue({});
+  followMutate.mockReset().mockResolvedValue({});
 });
 
 describe("ThreadHeader mute and follow", () => {

@@ -23,7 +23,7 @@ import { localizedPath } from "@/lib/marketing/translated-pages";
 
 export const TERMS_EN_PATH = "/legal/terms";
 export const TERMS_FR_PATH = "/fr/conditions-utilisation";
-export const TERMS_LAST_UPDATED_ISO = "2026-11-17";
+export const TERMS_LAST_UPDATED_ISO = "2026-12-28";
 
 export function TermsPageBody({ locale = "en" }: { locale?: MarketingLocale }) {
   const copy = legalTermsCopy(locale);
@@ -35,7 +35,7 @@ export function TermsPageBody({ locale = "en" }: { locale?: MarketingLocale }) {
     { id: "numbers", number: "4", heading: copy.sectionNumbers },
     { id: "acceptable-use", number: "5", heading: copy.sectionAcceptableUse },
     { id: "cancellation", number: "6", heading: copy.sectionCancellation },
-    { id: "guarantee", number: "7", heading: copy.sectionGuarantee },
+    { id: "refunds", number: "7", heading: copy.sectionRefunds },
     { id: "availability", number: "8", heading: copy.sectionAvailability },
     { id: "liability", number: "9", heading: copy.sectionLiability },
     { id: "language", number: "10", heading: copy.sectionLanguage },
@@ -99,10 +99,10 @@ export function TermsPageBody({ locale = "en" }: { locale?: MarketingLocale }) {
         <p>{copy.cancellationTwo}</p>
       </LegalSectionBlock>
 
-      <LegalSectionBlock id="guarantee" number="7" heading={copy.sectionGuarantee}>
+      <LegalSectionBlock id="refunds" number="7" heading={copy.sectionRefunds}>
         <p>
           <LegalRichText
-            text={copy.guarantee}
+            text={copy.refundsOne}
             slots={{
               refunds: (
                 <LegalLink href={localizedPath("/legal/refunds", locale)}>
@@ -112,6 +112,7 @@ export function TermsPageBody({ locale = "en" }: { locale?: MarketingLocale }) {
             }}
           />
         </p>
+        <p>{copy.refundsTwo}</p>
       </LegalSectionBlock>
 
       <LegalSectionBlock id="availability" number="8" heading={copy.sectionAvailability}>

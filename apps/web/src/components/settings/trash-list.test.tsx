@@ -197,7 +197,7 @@ describe(TrashList, () => {
     ]);
   });
 
-  it("makes Delete forever wait for the typed word, and purges only then", () => {
+  it("asks once more before Delete forever, naming what goes", () => {
     render(<TrashList />);
     fireEvent.click(openRow(/Dana Rivera/).getByRole("button", { name: "Delete forever" }));
 
@@ -209,15 +209,7 @@ describe(TrashList, () => {
     );
     expect(dialog.queryByRole("button", { name: "Restore" })).toBeNull();
     const confirm = dialog.getByRole<HTMLButtonElement>("button", { name: "Delete forever" });
-    expect(confirm.disabled).toBe(true);
-
-    const field = screen.getByLabelText("Type DELETE to confirm");
-    fireEvent.change(field, { target: { value: "delet" } });
-    expect(confirm.disabled).toBe(true);
     expect(purgeMutate).not.toHaveBeenCalled();
-
-    fireEvent.change(field, { target: { value: "delete" } });
-    expect(confirm.disabled).toBe(false);
     fireEvent.click(confirm);
     expect(purgeMutate.mock.calls[0][0]).toEqual({
       kind: "conversation",

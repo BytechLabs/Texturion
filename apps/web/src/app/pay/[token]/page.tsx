@@ -16,6 +16,9 @@ const loadPayment = publicPageLoader<{
   description: string;
   state: PaymentRequestState;
   pay_url: string | null;
+  refunded?: string | null;
+  refunded_in_full?: boolean;
+  paid_on?: string | null;
 }>("pay");
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -34,6 +37,9 @@ export default async function Page({ params }: Props) {
       description={payment.description}
       state={payment.state}
       payUrl={payment.pay_url}
+      refunded={payment.refunded}
+      refundedInFull={payment.refunded_in_full}
+      paidOn={payment.paid_on}
     />
   );
 }

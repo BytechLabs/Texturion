@@ -163,8 +163,12 @@ export type LouPart =
       /** Filled in inside a draft: part of what the person would send, so it is written as it is, with nothing beside it. */
       readonly draft?: true;
     }
-  /** Counted or said by the server from a lookup: a count, a sum, "nothing found for", the time now. */
-  | { readonly kind: "server"; readonly text: string }
+  /**
+   * Counted or said by the server from a lookup: a count, a sum, "nothing found for", the time now.
+   * `value` marks a figure the server worked out, which a screen shows as it shows a record's value.
+   * Without it the words are about the answer: what was looked for, which column a value is.
+   */
+  | { readonly kind: "server"; readonly text: string; readonly shape?: "value" }
   /** What Lou knows or worked out itself. Not read from a record, and marked so. */
   | { readonly kind: "own"; readonly text: string }
   /** A draft Lou wrote for the person to send. */
@@ -1054,6 +1058,8 @@ function valuePart(lookup: LouLookup, row: Row, column: string, showing: LouShow
 }
 
 const server = (text: string): LouPart => ({ kind: "server", text });
+/** A figure the server worked out from what was read, or knows itself: a count, a sum, a conversion, the time now. */
+const figure = (text: string): LouPart => ({ kind: "server", text, shape: "value" });
 
 /**
  * The words a draft may fill in, by the table they are read from. A customer reads a draft, so
@@ -1149,6 +1155,8 @@ interface Pointed {
   readonly column: string;
   /** Where in the answer's parts the value stands, when it stands in Lou's own wording and not in a draft. */
   readonly at?: number;
+  /** How many references stood before it in its sentence. The words that may name it are those since the last one. */
+  readonly nth?: number;
 }
 
 /** Words in a column's name that name no column: "at" stands before any time. */
@@ -1167,38 +1175,87 @@ const LINK_SAID: Readonly<Record<string, string>> = { phone_number_id: "business
 /** What the person a row leads to by "user" is to it, where the row says so. */
 const USER_SAID: Readonly<Record<string, string>> = { task_assignees: "assigned" };
 
+/** What a search says a found record is, and not a value of it: "the note reads" names no column. */
+const FOUND_IS = new Set(["kind", "written_by", "note"]);
+/** What a search found is called, where its own name says little. */
+const FOUND_SAID: Readonly<Record<string, string>> = { words: "text found" };
+
+interface ColumnSaid {
+  /** What the server writes beside the value. */
+  readonly said: string;
+  /** Lou's words name the column with every one of these, or with any one of `any`. With none here, nothing of Lou's names it. */
+  readonly all: readonly string[];
+  readonly any: readonly string[];
+  /** The words of `all` name it only standing together, in this order: "the number for the business of Avery Stone" is no business number. */
+  readonly together: boolean;
+  /** It may stand with nothing beside it, as long as the words before it name no other column of its row. */
+  readonly bare: boolean;
+}
+
 /**
  * The column a value in a sentence says it is of, in the server's words, unless Lou's words
- * beside it name it. Everything says it but the short list above and the customer's name: a
+ * before it name it. Everything says it but the short list above and the customer's name: a
  * record holds several times, amounts and people, and leads to other records that have a
  * status and a number of their own. "Is for Alex Chen" reads as the customer when Alex is who
  * the task is assigned to, "the amount is $50.00" as what was asked when it is what came in,
- * and "the status is closed" as the task's when it is its conversation's. `said` is what the
- * server writes. Lou's words name the column with every one of `all`, or with any one of
- * `any`, and with no word in `all` nothing of Lou's names it.
+ * and "the status is closed" as the task's when it is its conversation's. Null where the row
+ * itself is the person, who is never taken for anything else.
  */
-function columnToSay(lookup: LouLookup, column: string): { said: string; all: string[]; any: string[] } | null {
+function columnToSay(lookup: LouLookup, column: string): ColumnSaid | null {
   const naming = (words: string): string[] => words.split(" ").filter((word) => word !== "" && !NAMES_NO_COLUMN.has(word));
-  // What a search found has one text, one time and one customer, and they are read as what they are.
-  if (lookup.tool === "search") return ["words", "customer", "at"].includes(column) ? null : { said: said(column), all: naming(said(column)), any: [] };
-  if (CUSTOMER_COLUMNS.includes(column) || column === textOf(lookup)) return null;
-  const table = tableOf(lookup) ?? "";
+  const aliases = (names: readonly string[]): string[] => names.flatMap((name) => (Object.hasOwn(COLUMN_WORDS, name) ? (COLUMN_WORDS[name] ?? "").split(" ") : []));
   const steps = column.split(".");
   const last = steps.pop() ?? "";
-  const aliases = (names: readonly string[]): string[] => names.flatMap((name) => (Object.hasOwn(COLUMN_WORDS, name) ? (COLUMN_WORDS[name] ?? "").split(" ") : []));
-  if (steps.length === 0) return STANDS_BARE.has(last) ? null : { said: said(last), all: naming(said(last)), any: aliases([last]) };
+  if (lookup.tool === "search") {
+    // What a search found has one text, one time and one customer, and they are read as what they are.
+    const words = Object.hasOwn(FOUND_SAID, column) ? (FOUND_SAID[column] ?? "") : said(column);
+    return { said: words, all: naming(said(column)), any: [], together: false, bare: ["words", "customer", "at"].includes(column) };
+  }
+  if (CUSTOMER_COLUMNS.includes(column)) return { said: said(column), all: naming(said(column)), any: [], together: steps.length > 0, bare: true };
+  if (column === textOf(lookup)) return { said: said(last), all: naming(said(last)), any: aliases([last]), together: false, bare: true };
+  const table = tableOf(lookup) ?? "";
+  if (steps.length === 0) return { said: said(last), all: naming(said(last)), any: aliases([last]), together: false, bare: STANDS_BARE.has(last) };
   // What the row leads to it by: "assigned user", "created by", "conversation".
   const by = steps.map((step) => (Object.hasOwn(LINK_SAID, step) ? (LINK_SAID[step] ?? "") : said(`${step}.`))).join(" ");
   if (last === "display_name") {
-    if (by !== "user") return { said: by.replace(/ user$/u, ""), all: naming(by), any: aliases(steps) };
+    if (by !== "user") return { said: by.replace(/ user$/u, ""), all: naming(by), any: aliases(steps), together: true, bare: false };
     // "User" names nothing, so no word of Lou's says who this is, and the server always does.
     if (USER_IS_THE_ROW.has(table)) return null;
-    return { said: Object.hasOwn(USER_SAID, table) ? (USER_SAID[table] ?? "") : by, all: [], any: [] };
+    return { said: Object.hasOwn(USER_SAID, table) ? (USER_SAID[table] ?? "") : by, all: [], any: [], together: true, bare: false };
   }
   // The other record's own value: "conversation status", "replaces quote amount". A word the link already ends in is said once.
   const own = said(last);
   const whole = by.endsWith(own) ? by : `${by} ${own}`;
-  return { said: whole, all: naming(whole), any: [] };
+  return { said: whole, all: naming(whole), any: [], together: true, bare: false };
+}
+
+/** What a value reads as once it is written: a time, a number, or words. An empty one is written in words. */
+function looksLike(value: unknown): "time" | "number" | "words" {
+  if (value instanceof Date || (typeof value === "string" && (TIME.test(value) || DAY.test(value)))) return "time";
+  return typeof value === "number" ? "number" : "words";
+}
+
+/**
+ * Where words name a column, or null when they don't. `typed` is the words in the order they
+ * stand, and the answer is the places of the ones that name it, nearest the value: those words
+ * are its name, and say nothing of a column with a shorter name. "The amount received is" names
+ * what came in, and not the amount asked for as well.
+ */
+function namedAt(toSay: ColumnSaid, typed: readonly string[]): number[] | null {
+  if (toSay.all.length > 0) {
+    if (toSay.together) {
+      const stand = [...typed.keys()].filter((index) => !NAMES_NO_COLUMN.has(typed[index] ?? ""));
+      for (let at = stand.length - toSay.all.length; at >= 0; at -= 1) {
+        const places = stand.slice(at, at + toSay.all.length);
+        if (toSay.all.every((word, index) => typed[places[index] ?? -1] === word)) return places;
+      }
+    } else {
+      const places = toSay.all.map((word) => typed.lastIndexOf(word));
+      if (!places.includes(-1)) return places;
+    }
+  }
+  const other = Math.max(...toSay.any.map((word) => typed.lastIndexOf(word)), -1);
+  return other === -1 ? null : [other];
 }
 
 /** Values of different rows of one lookup, of different columns, in one sentence: a title beside another row's time. */
@@ -1690,6 +1747,17 @@ function misnamed(
   return null;
 }
 
+/**
+ * The server's own words a screen needs to draw an answer's pieces, in the answer's language: the
+ * line that stands over every draft, the mark beside what Lou worked out itself, and the quotation
+ * marks round a record's words. A screen takes them from here and writes none of them itself, so
+ * what stands over a draft is the same sentence wherever the answer is read.
+ */
+export function louScreenWords(locale: LouShowing["locale"]): { draft: string; own: string; quote: readonly [string, string] } {
+  const { draft, own, quote } = WORDS[locale];
+  return { draft, own, quote };
+}
+
 export function louPartsText(parts: readonly LouPart[], showing: LouShowing): string {
   const words = WORDS[showing.locale];
   let text = "";
@@ -1931,9 +1999,12 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
         problem(sides.size === 1 && by !== "unknown" ? LOU_WRITER_PROBLEM[by] : LOU_WRITERS_PROBLEM);
       }
     }
-    // A time or a number says which one it is, unless Lou's words beside it do, as in "due [[L1.1.due_at]]". A record
+    // A time or a number says which one it is, unless Lou's words before it do, as in "due [[L1.1.due_at]]". A record
     // holds several times, and the time of the last message shown bare under "waiting for a reply" would be read as the wait.
-    const typedBeside = new Set(`${heading} ${wrote.text}`.toLowerCase().normalize("NFC").match(WORD));
+    // Only the words since the value before it name a value, and the heading names the first: "the due date is A and it
+    // was made B" names each once, whichever way round the two were filled in.
+    const between = wrote.text.split(FINDING);
+    const typedIn = (text: string): string[] => text.toLowerCase().normalize("NFC").match(WORD) ?? [];
     const columnSaid = new Set<LouPart>();
     for (const shown of sentence.toReversed()) {
       const lookup = ledger.get(shown.ref);
@@ -1943,7 +2014,23 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
       if (lookup.kind !== "rows" || !says(row[shown.column])) continue;
       const toSay = columnToSay(lookup, shown.column);
       if (toSay === null) continue;
-      if ((toSay.all.length > 0 && toSay.all.every((word) => typedBeside.has(word))) || toSay.any.some((word) => typedBeside.has(word))) continue;
+      const nth = shown.nth ?? 0;
+      // An empty word between the two, so that the end of a heading and the start of the sentence never stand together.
+      const typed = [...(nth === 0 ? typedIn(heading) : []), "", ...typedIn(between[nth] ?? "")];
+      const naming = namedAt(toSay, typed) ?? [];
+      // Words that name another column of the row would be read as what this value is: "the status is" before a title.
+      // The words of its own name are its own, so "the amount received" before what came in names nothing else.
+      const others = typed.map((word, index) => (naming.includes(index) ? "" : word));
+      const looks = looksLike(row[shown.column]);
+      const another = Object.keys(row).some((other) => {
+        if (other === shown.column || hidden(lookup, other) || (lookup.tool === "search" && FOUND_IS.has(other))) return false;
+        // A time is never taken for an amount, nor an amount for a time. Words can be taken for anything.
+        if (looks !== "words" && looksLike(row[other]) !== looks) return false;
+        const theirs = columnToSay(lookup, other);
+        if (theirs === null) return false;
+        return namedAt(theirs, others) !== null || (namedAt(theirs, typed) ?? []).some((place) => !naming.includes(place));
+      });
+      if (!another && (toSay.bare || naming.length > 0)) continue;
       // After where a long value was cut, which is said right at the cut.
       const after = isCut(lookup, row, shown.column, showing) ? at + 2 : at + 1;
       const label = server(` (${toSay.said})`);
@@ -2095,7 +2182,7 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
       // A value filled into a draft shows the person nothing of its row: only what stands outside one counts.
       rowsShown.set(ref, (rowsShown.get(ref) ?? new Set<number>()).add(Number(index)));
       seen(lookup, row, column);
-      sentence.push({ ref, row: index, column, at: parts.length - 1 });
+      sentence.push({ ref, row: index, column, at: parts.length - 1, nth: wrote.text.split(FINDING).length - 1 });
       if (isCut(lookup, row, column, showing)) parts.push(server(WORDS[showing.locale].cutHere));
       else shownWhole.add(`${ref}.${index}.${column}`);
       // What the server writes beside the row goes after where the value was cut.
@@ -2190,7 +2277,7 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
       const status = `${column.slice(0, column.lastIndexOf(".") + 1)}status`;
       const stand = column.endsWith("_cents") ? [...new Set(lookup.rows.map((row) => row[status]).filter((value) => isWords(value)))] : [];
       const stands = stand.length === 0 ? "" : `, ${said(status)}: ${stand.map((value) => quoted(value, showing)).join(", ")}`;
-      parts.push(server(louShown(total, showing, column, first)), server(` (${said(column)}, ${ledger.words(lookup)}${stands})`));
+      parts.push(figure(louShown(total, showing, column, first)), server(` (${said(column)}, ${ledger.words(lookup)}${stands})`));
       return;
     }
     const count = COUNT_OF.exec(reference);
@@ -2215,9 +2302,9 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
       everWhole.add(lookup.ref);
       backs(lookup, [], []);
       tallied = true;
-      if (lookup.kind === "count") parts.push(server(String(lookup.count ?? 0)));
+      if (lookup.kind === "count") parts.push(figure(String(lookup.count ?? 0)));
       // Rows that were read can be counted only when all of them were read.
-      else parts.push(server(lookup.more ? WORDS[showing.locale].moreThan(lookup.rows.length) : String(lookup.rows.length)));
+      else parts.push(figure(lookup.more ? WORDS[showing.locale].moreThan(lookup.rows.length) : String(lookup.rows.length)));
       // What was counted stands beside the count, in the server's words: "overdue tasks: 2 (tasks where done at is empty)" is read for what it is.
       parts.push(server(` (${ledger.words(lookup)})`));
       return;
@@ -2278,7 +2365,7 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
         return;
       }
       nothing = true;
-      parts.push(server(worked.text));
+      parts.push(figure(worked.text));
       return;
     }
     // The date and time now are the server's to say as well: typed, they would lend their digits to any count.
@@ -2286,7 +2373,7 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
       nothing = true;
       nowed = true;
       wordsIn(["time date heure"], backing);
-      parts.push(server(louShown(showing.now, showing)));
+      parts.push(figure(louShown(showing.now, showing)));
       return;
     }
     if (/^L\d{1,2}(?:\.\d{1,3})?$/.test(reference)) {
@@ -2700,7 +2787,7 @@ export function louFound(ledger: LouLedger, draft: readonly LouPart[] = []): Lou
       continue;
     }
     if (lookup.kind === "count") {
-      parts.push(server(`\n\n${looked}: ${lookup.count ?? 0}`));
+      parts.push(server(`\n\n${looked}: `), figure(String(lookup.count ?? 0)));
       continue;
     }
     parts.push(server(`\n\n${looked}:`));

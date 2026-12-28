@@ -10,7 +10,7 @@
  * the $29 US registration fee always a separate first-month line, CTA carries
  * the configuration into signup) → crew-size slider with the link to /compare
  * → Honesty Ledger (the costs besides the plan) and the first-week timeline → the
- * segment counter running the real billing code in a Panel Frame → guarantee
+ * segment counter running the real billing code in a Panel Frame → leaving
  * → pricing FAQ (4) → final CTA (Frost; the cobalt band is home-only).
  *
  * SoftwareApplication + BreadcrumbList JSON-LD only, NO FAQPage (dead rich
@@ -63,26 +63,6 @@ import { pricingCopy } from "@/i18n/marketing/pricing";
 import { localizedPath } from "@/lib/marketing/translated-pages";
 
 const PATH = LIVE_ROUTES.pricing;
-
-function GuaranteeTick() {
-  return (
-    <span
-      className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[color:var(--fr-green)]"
-      aria-hidden
-    >
-      <svg viewBox="0 0 16 16" className="size-5" focusable="false">
-        <path
-          d="M3.5 8.5 6.5 11.5 12.5 4.5"
-          fill="none"
-          stroke="var(--fr-on-green)"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-    </span>
-  );
-}
 
 export function PricingPageBody({
   locale = "en",
@@ -266,80 +246,26 @@ export function PricingPageBody({
         </div>
       </FrSection>
 
-      {/* Guarantee (green: something got handled). */}
+      {/* #425: what happens when somebody leaves, told honestly (#413). Every line is
+          something the product does: cancelling in billing settings (#421), a person
+          reachable inside the app (#382). */}
       <FrSection ground="frost">
         <FrCard className="mx-auto max-w-3xl p-6 sm:p-10">
-          <div className="flex gap-4">
-            <GuaranteeTick />
-            <div>
-              <h2 className="fr-h3 text-[color:var(--fr-ink)]">
-                {copy.guaranteeTitle}
-              </h2>
-              <p className="mt-4 text-[0.9375rem] leading-relaxed text-[color:var(--fr-ink-70)]">
-                {copy.guaranteeBefore}{" "}
-                <CountryText
-                  us={copy.guaranteeUs}
-                  ca={copy.guaranteeCa}
-                />
-                {copy.guaranteeAfter}
-              </p>
-              <p className="mt-4">
-                <Link
-                  href={localizedPath(LIVE_ROUTES.refunds, locale)}
-                  className="text-[0.9375rem] font-semibold text-[color:var(--fr-olive)] underline-offset-2 hover:underline"
-                >
-                  {copy.refundLink}
-                </Link>
-              </p>
-
-              {/* #425. The block above answers "what if I hate it in week
-                  one?". This answers "what if I leave in month eight?", which
-                  is the objection actually live for a tradesperson who has
-                  been burned by a contract before. It is not hypothetical
-                  positioning: the dominant player in this category holds a D-
-                  from the BBB, and the complaints are about billing after an
-                  attempted cancellation and not being able to reach anybody.
-
-                  Deliberately SECONDARY in weight, not a section of its own.
-                  This reassures; it should not foreground leaving on the page
-                  where somebody is deciding to start.
-
-                  Every line is checkable against a shipped behaviour, which is
-                  the whole point (#425 ask 4): cancel from billing settings
-                  (#421), a human reachable inside the app (#382), and the
-                  number told honestly (#413). The number sentence in
-                  particular says the uncomfortable thing rather than the
-                  comfortable one, because "the differentiator is honesty about
-                  the exit, not a painless exit." */}
-              <div className="mt-8 border-t border-[color:var(--fr-frost)] pt-6">
-                <h3 className="fr-h4 text-[color:var(--fr-ink)]">
-                  {copy.leaveTitle}
-                </h3>
-                <ul className="mt-3 space-y-2 text-[0.9375rem] leading-relaxed text-[color:var(--fr-ink-70)]">
-                  <li>
-                    {copy.leaveCancel}
-                  </li>
-                  <li>
-                    {copy.leaveNoCharge}
-                  </li>
-                  <li>
-                    {copy.leaveNumber}
-                  </li>
-                  <li>
-                    {copy.leavePerson}
-                  </li>
-                </ul>
-                <p className="mt-4">
-                  <Link
-                    href={localizedPath(LIVE_ROUTES.terms, locale)}
-                    className="text-[0.9375rem] font-semibold text-[color:var(--fr-olive)] underline-offset-2 hover:underline"
-                  >
-                    {copy.termsLink}
-                  </Link>
-                </p>
-              </div>
-            </div>
-          </div>
+          <h2 className="fr-h3 text-[color:var(--fr-ink)]">{copy.leaveTitle}</h2>
+          <ul className="mt-4 space-y-2 text-[0.9375rem] leading-relaxed text-[color:var(--fr-ink-70)]">
+            <li>{copy.leaveCancel}</li>
+            <li>{copy.leavePaid}</li>
+            <li>{copy.leaveNumber}</li>
+            <li>{copy.leavePerson}</li>
+          </ul>
+          <p className="mt-4">
+            <Link
+              href={localizedPath(LIVE_ROUTES.terms, locale)}
+              className="text-[0.9375rem] font-semibold text-[color:var(--fr-olive)] underline-offset-2 hover:underline"
+            >
+              {copy.termsLink}
+            </Link>
+          </p>
         </FrCard>
       </FrSection>
 

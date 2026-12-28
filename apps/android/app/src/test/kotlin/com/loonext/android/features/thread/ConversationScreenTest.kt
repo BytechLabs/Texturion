@@ -524,6 +524,22 @@ class ConversationScreenTest {
         waitFor("Send again")
     }
 
+    @Test fun `a receipt for what they paid goes in the box to read first`() {
+        val receipt = "Receipt from Harbour Plumbing: ${'$'}450 paid in cash on December 27, 2026 (Water heater, second half). Thank you!"
+        val paid = owed().replace("\"requested\"", "\"paid\",\"paid_by\":\"cash\",\"receipt_text\":\"$receipt\",\"paid_at\":\"${at(0, "08:30")}\"")
+            .replace(""""mark_paid","remind","cancel"""", """"mark_unpaid"""")
+        show(Given(firstTexts, payments = listOf(paid)))
+        waitFor("Sounds good")
+        pressName()
+        press("$450 paid")
+        waitFor("Text a receipt")
+        shoot("thread-work-paid-pressed")
+        press("Text a receipt")
+        waitFor("Receipt from Harbour Plumbing")
+        shoot("thread-receipt")
+        assertFalse("nothing goes out by itself", server.sent.any { it.startsWith("POST /v1/messages/send") })
+    }
+
     @Test fun `somebody who paid eight times shows three amounts, and the rest behind one press`() {
         val paid = (1..8).map { n ->
             owed("p$n", cents = 10_000 + n * 2_500, about = "Visit $n").replace("\"requested\"", "\"paid\",\"paid_at\":\"${at(1, "0$n:30")}\"")

@@ -110,6 +110,7 @@ import com.loonext.android.features.onboarding.MemberOrientation
 import com.loonext.android.features.onboarding.MicrophoneAsk
 import com.loonext.android.features.onboarding.NotificationPrimer
 import com.loonext.android.features.onboarding.shouldShowOrientation
+import com.loonext.android.features.settings.ProofPrompt
 import com.loonext.android.features.settings.RegistrationScreen
 import com.loonext.android.features.settings.LEAD_SOURCES_ANCHOR
 import com.loonext.android.features.settings.NEEDS_YOU_ANCHOR
@@ -572,11 +573,13 @@ private fun Root(graph: AppGraph, deepLinks: MutableStateFlow<DeepLink?>) {
         }
 
         is RootState.Ready -> key(current.companyId) {
-            ReadyShell(
-                graph, current.me, current.companyId, root, deepLinks,
-                staleWorkspace = current.stale,
-                justPaid = paidCompanyId == current.companyId,
-            )
+            ProofPrompt(graph, current.me.user_id) {
+                ReadyShell(
+                    graph, current.me, current.companyId, root, deepLinks,
+                    staleWorkspace = current.stale,
+                    justPaid = paidCompanyId == current.companyId,
+                )
+            }
         }
     }
 }
@@ -1322,11 +1325,6 @@ private fun ReadyShell(
                         }
                         BackHandler(enabled = section != null, onBack = ::closeSection)
                         OverlayScaffold(
-                            // #228: `section.title` resolves with a null locale —
-                            // it exists so the guards comparing this app against
-                            // packages/shared read the English — so a French
-                            // phone showed an English HEADER over a French
-                            // section. The key is public for exactly this.
                             title = section?.let { t(it.titleKey) } ?: t("shell.settings"),
                             onBack = when {
                                 section != null -> ::closeSection

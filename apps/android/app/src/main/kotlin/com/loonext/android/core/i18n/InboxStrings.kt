@@ -88,6 +88,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.rowPreviewYou" to "You: {body}",
         "inbox.rowScheduledFor" to "Scheduled: {when}",
         "inbox.rowNotDelivered" to "Not delivered",
+        "inbox.rowTextNotDelivered" to "A text wasn't delivered",
         // Not a sentence, but it is on screen and a language that counts
         // differently would want it: "+3" beside three visible tags.
         "inbox.tagOverflow" to "+{count}",
@@ -205,7 +206,6 @@ object InboxStrings : AppStrings.Section {
             "Everyone gets the same view, and each person sees only the numbers " +
             "they already have access to.",
         "inbox.viewSaving" to "Saving",
-        "inbox.viewSaveFailed" to "Could not save that view.",
         "inbox.viewDeleteTitle" to "Delete this crew view?",
         "inbox.viewDeleteBody" to
             "The whole crew uses {name}. Anyone who opens the app there will " +
@@ -465,6 +465,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.rowPreviewYou" to "Vous : {body}",
         "inbox.rowScheduledFor" to "Programmé : {when}",
         "inbox.rowNotDelivered" to "Non livré",
+        "inbox.rowTextNotDelivered" to "Un texto n'a pas été livré",
         "inbox.tagOverflow" to "+{count}",
         "inbox.spamLabel" to "Pourriel",
 
@@ -582,7 +583,6 @@ object InboxStrings : AppStrings.Section {
             "Tout le monde obtient la même vue, et chaque personne ne voit que " +
             "les numéros auxquels elle a déjà accès.",
         "inbox.viewSaving" to "Enregistrement",
-        "inbox.viewSaveFailed" to "Impossible d'enregistrer cette vue.",
         "inbox.viewDeleteTitle" to "Supprimer cette vue d'équipe ?",
         "inbox.viewDeleteBody" to
             "Toute l'équipe utilise {name}. Quiconque ouvre l'application ici " +

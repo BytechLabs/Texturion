@@ -39,9 +39,11 @@ import type { Context } from 'hono';
 import { z } from "zod";
 
 import { recordAuditFromRequest } from "../audit/log";
+import { sendProofCode } from "../auth/account-notices";
 import { requireCapability } from "../auth/company";
 import {
   CONFIRMABLE_ACTIONS,
+  PROVED_ACTIONS,
   requireActionConfirmation,
 } from "../auth/confirm-action";
 import type { AppEnv } from "../context";
@@ -67,6 +69,12 @@ const offerSchema = z.object({
   confirmation_code: z.string().trim().regex(/^\d{6}$/).optional(),
 });
 
+const proofSchema = z.object({
+  /** What a proof lasts for. Every other code goes with its own request. */
+  action: z.enum(PROVED_ACTIONS),
+  code: z.string().trim().min(1).max(16),
+});
+
 /** #537: claim and accept carry no other input, only the code. */
 const confirmOnlySchema = z.object({
   confirmation_code: z.string().trim().regex(/^\d{6}$/).optional(),
@@ -79,7 +87,7 @@ const confirmOnlySchema = z.object({
  * instead: those are opposite decisions made by different people.
  */
 const codeRequestSchema = z.object({
-  action: z.enum(CONFIRMABLE_ACTIONS),
+  action: z.enum([...CONFIRMABLE_ACTIONS, ...PROVED_ACTIONS]),
 });
 
 interface OwnershipState {
@@ -277,9 +285,12 @@ ownershipRoutes.post(
     // so the account is the thing to bound, and an attacker with a stolen session
     // can change IP freely. Absent binding (local dev, tests) skips the gate, the
     // same as every other limiter here.
+    // A code that belongs to one sign-in is counted for it, so that no other device can
+    // use up its requests.
+    const proved = PROVED_ACTIONS.find((action) => action === body.action);
     if (env.VERIFY_RATE_LIMITER) {
       const { success } = await env.VERIFY_RATE_LIMITER.limit({
-        key: `ownership-code:${companyId}:${userId}:${body.action}`,
+        key: `ownership-code:${companyId}:${userId}:${proved ? c.get("sessionId") : body.action}`,
       });
       if (!success) {
         return errorResponse(
@@ -290,13 +301,21 @@ ownershipRoutes.post(
       }
     }
 
-    const { data, error } = await db.rpc("api_issue_ownership_code", {
-      p_company_id: companyId,
-      p_user_id: userId,
-      p_action: body.action,
-    });
-    if (error) {
-      throw new Error(`api_issue_ownership_code failed: ${error.message}`);
+    const { data, error } = proved
+      ? await db.rpc("api_issue_proof_code", {
+          p_user_id: userId,
+          p_session_id: c.get("sessionId") ?? null,
+        })
+      : await db.rpc("api_issue_ownership_code", {
+          p_company_id: companyId,
+          p_user_id: userId,
+          p_action: body.action,
+        });
+    if (error) throw new Error(`issuing a confirmation code failed: ${error.message}`);
+    if (proved && data === null) {
+      return errorResponse(c, "rate_limited", "Too many codes for one day. Try again tomorrow.", {
+        key: "apiRefusals.tooManyCodesToday",
+      });
     }
     const code = String(data ?? "");
 
@@ -304,6 +323,10 @@ ownershipRoutes.post(
     // crew, which is right for "a handover is happening" and catastrophic for a
     // code — it would hand every teammate the confirmation.
     await notify(c, async (innerEnv, innerDb) => {
+      if (proved) {
+        await sendProofCode(innerEnv, innerDb, { userId, companyId, code, action: proved });
+        return;
+      }
       const [email] = await memberEmails(innerDb, [userId]);
       if (!email) return;
       const name = await companyName(innerDb, companyId);
@@ -334,6 +357,33 @@ ownershipRoutes.post(
 
     // Deliberately no detail. See the docblock.
     return c.json({ sent: true });
+  },
+);
+
+/**
+ * POST /v1/company/ownership/confirm: the emailed code, for the requests a proof lasts
+ * for. The app then repeats what was refused. Nothing is unlocked here: that request
+ * still has to be allowed on its own.
+ */
+ownershipRoutes.post(
+  "/company/ownership/confirm",
+  requireCapability("workspace.access"),
+  async (c) => {
+    const body = await parseJsonBody(c, proofSchema);
+    const { data, error } = await getDb(getEnv(c.env)).rpc("api_prove_sign_in", {
+      p_user_id: c.get("userId"),
+      p_session_id: c.get("sessionId") ?? null,
+      p_code: body.code,
+    });
+    if (error) throw new Error(`api_prove_sign_in failed: ${error.message}`);
+    if (data !== true) {
+      return errorResponse(
+        c,
+        "confirmation_code_required",
+        "That code did not work. Ask for a new one and try again.",
+      );
+    }
+    return c.json({ confirmed: true });
   },
 );
 

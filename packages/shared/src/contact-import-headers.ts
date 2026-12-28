@@ -118,7 +118,18 @@ const FIELD_PATTERNS: readonly [ContactImportField, RegExp[]][] = [
       /^contact$|^customer$|^client$/,
     ],
   ],
-  ["address", [/^address$/, /address/, /^addr/, /street/]],
+  [
+    "address",
+    [
+      /^address$/,
+      // Google writes "Address 1 - Label" ("Home") before "Address 1 - Formatted", which
+      // is the address itself, and Outlook has an "E-mail 2 Address".
+      /^address[0-9]*formatted$/,
+      /^(?!email)(?!.*(label|type)$).*address/,
+      /^addr(?!ess)/,
+      /street/,
+    ],
+  ],
   ["notes", [/^notes?$/, /comment/, /memo/, /description/]],
 ];
 

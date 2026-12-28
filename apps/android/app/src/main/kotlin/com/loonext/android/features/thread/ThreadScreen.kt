@@ -494,6 +494,15 @@ private fun ThreadLoaded(
     }
     val allowFailureActions = canContactPhone && controller.threadOptedOut != true
     val finishDraftCopy = t("thread.finishCurrentDraft")
+    /** Words for the customer, in the box to read before they go. */
+    fun writeToThem(text: String) {
+        if (composer.text.isNotBlank() || composer.photos.isNotEmpty() || composer.files.isNotEmpty()) {
+            onNotice(finishDraftCopy)
+            return
+        }
+        composer.mode = ComposerMode.Text
+        composer.onTextChange(text)
+    }
 
     // #507: the wrap-up a crew member speaks into their own phone after a call
     // has ended. Multipart, so it goes through its own small client for the
@@ -834,6 +843,10 @@ private fun ThreadLoaded(
         onBook = { bookingTask = it },
         onNotice = onNotice,
         onOpenForm = { open(ThreadPanel.WORK) },
+        onWrite = if (canContactPhone && banner == null) ({
+            onPanels(emptyList())
+            writeToThem(it)
+        }) else null,
     )
     val work = rememberThreadWork(
         controller = controller,
@@ -1034,15 +1047,7 @@ private fun ThreadLoaded(
                                                 // The hold performs its own haptic; a second would double it.
                                                 onPress = { actionsFor = message },
                                                 onRetry = { controller.retrySend(message.id) },
-                                                onSendAgain = if (allowFailureActions) ({
-                                                    if (composer.text.isNotBlank() || composer.photos.isNotEmpty() ||
-                                                        composer.files.isNotEmpty()) {
-                                                        onNotice(finishDraftCopy)
-                                                    } else {
-                                                        composer.mode = ComposerMode.Text
-                                                        composer.onTextChange(message.body)
-                                                    }
-                                                }) else null,
+                                                onSendAgain = if (allowFailureActions) ({ writeToThem(message.body) }) else null,
                                                 onCall = if (allowFailureActions) callOrAskForMic else null,
                                                 mintAttachmentUrl = { id ->
                                                     repo.attachmentUrl(companyId, id).url
@@ -1665,7 +1670,7 @@ private fun ThreadLoaded(
     confirmDiscardQueued?.let { pending ->
         ConfirmDialog(
             title = t("thread.deleteQueuedTitle"),
-            body = t("thread.deleteQueuedBody") + "\n\n“${pending.body}”",
+            body = t("thread.deleteQueuedBody") + "\n\n" + t("trash.quoted", "text" to pending.body),
             confirmLabel = t("common.delete"),
             onConfirm = {
                 haptics.reject()

@@ -32,6 +32,7 @@ vi.mock("@/lib/api/companies", () => ({
 
 vi.mock("@/lib/api/payments", () => ({
   usePayoutAccount: () => ({ data: { readiness: fixture.readiness, currency: "cad" } }),
+  useMoneyCurrency: () => "cad",
   useCreatePaymentRequest: () => ({ mutateAsync: fixture.create, isPending: false }),
   useRecordPayment: () => ({ mutate: fixture.record, isPending: false }),
 }));
@@ -109,6 +110,11 @@ function pick(button: string, item: string) {
   fireEvent.keyDown(screen.getByRole("button", { name: button }), { key: "Enter" });
   fireEvent.click(screen.getByRole("menuitem", { name: item }));
 }
+
+it("shortens a long quote to what a payment can say, instead of having it refused", () => {
+  render(<AskForPayment prefill={{ amountCents: 9000, description: "x".repeat(400) }} />);
+  expect(screen.getByLabelText("What for")).toHaveProperty("value", "x".repeat(200));
+});
 
 it("writes down cash instead of texting the customer", () => {
   render(<AskForPayment />);

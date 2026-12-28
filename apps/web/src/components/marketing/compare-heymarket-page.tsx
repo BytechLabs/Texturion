@@ -128,7 +128,7 @@ export function CompareHeymarketPageBody({
           items={[
             { text: copy.switchNumber, good: true },
             { text: copy.switchLive, good: true },
-            { text: copy.switchUsGuarantee, good: true },
+            { text: copy.switchCancel, good: true },
             { text: copy.switchUsActivation },
           ]}
         />
@@ -140,7 +140,7 @@ export function CompareHeymarketPageBody({
           items={[
             { text: copy.switchNumber, good: true },
             { text: copy.switchLive, good: true },
-            { text: copy.switchCaGuarantee, good: true },
+            { text: copy.switchCancel, good: true },
             { text: copy.switchCaActivation, good: true },
           ]}
         />

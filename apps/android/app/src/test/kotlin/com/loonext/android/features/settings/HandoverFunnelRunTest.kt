@@ -123,7 +123,7 @@ class HandoverFunnelRunTest {
                     }
                 // GET /v1/mfa lists VERIFIED factors only, so the first is a real one.
                 path == "/v1/mfa" -> MockResponse(
-                    body = """{"enrolled":true,"factors":[{"id":"factor-1",""" +
+                    body = """{"enrolled":true,"factors":[{"id":"factor-0"},{"id":"factor-1",""" +
                         """"friendly_name":"Phone","status":"verified"}]}""",
                 )
                 else -> MockResponse(code = 404, body = """{"error":"not in this test"}""")
@@ -138,6 +138,8 @@ class HandoverFunnelRunTest {
             gotrueSaw += path to body(request)
             return when {
                 path.endsWith("/challenge") -> MockResponse(body = """{"id":"chal-1"}""")
+                // The code comes from the other authenticator.
+                path.endsWith("/factor-0/verify") -> MockResponse(422, body = "{}")
                 path.endsWith("/verify") -> MockResponse(
                     body = """{"access_token":"token-2","refresh_token":"refresh-2",""" +
                         """"expires_in":3600,"user":{"id":"user-1",""" +
@@ -288,8 +290,8 @@ class HandoverFunnelRunTest {
                 "GoTrue was never asked to challenge the factor: $gotrueSaw",
                 gotrueSaw.any { it.first.endsWith("/challenge") },
             )
-            val verify = gotrueSaw.singleOrNull { it.first.endsWith("/verify") }
-            assertTrue("GoTrue was not asked to verify exactly once: $gotrueSaw", verify != null)
+            val verify = gotrueSaw.singleOrNull { it.first.endsWith("/factor-1/verify") }
+            assertTrue("GoTrue was not asked to verify the right one exactly once: $gotrueSaw", verify != null)
             assertTrue(
                 "the verify call did not carry the digits: ${verify!!.second}",
                 verify.second.contains(code),
