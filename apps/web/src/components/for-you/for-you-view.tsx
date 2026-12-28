@@ -24,6 +24,7 @@ import { isHideablePanel, OnlyThisLine, PageOptions } from "@/components/for-you
 import { PANEL_LABEL_KEYS, PANEL_SIZE_KEYS } from "@/components/for-you/panel-catalogue";
 import { PipelineCard } from "@/components/for-you/pipeline-card";
 import { RecentCallsSection } from "@/components/for-you/recent-calls-section";
+import { EmergencyReplyOff } from "@/components/for-you/emergency-reply-off";
 import { ReferralAsk } from "@/components/for-you/referral-ask";
 import { ResponseTimeCard } from "@/components/for-you/response-time-card";
 import { SatisfactionCard } from "@/components/for-you/satisfaction-card";
@@ -121,6 +122,9 @@ export function ForYouView() {
       {/* #310: only while the carriers have the number, when nothing else can happen. */}
       <div className="mb-6 empty:hidden">
         <WhileYouWait />
+      </div>
+      <div className="mb-6 empty:hidden">
+        <EmergencyReplyOff />
       </div>
 
       {forYou.isPending && <LoadingList />}

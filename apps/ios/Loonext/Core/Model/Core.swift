@@ -584,6 +584,9 @@ struct CompanyView: Codable, Sendable {
     @Default<DefaultTrue> var emergency_keyword_enabled: Bool
     /// #553: whether we TEXT BACK, separately from whether we notice at all.
     @Default<DefaultFalse> var emergency_reply_enabled: Bool
+    /// D316: it was on without anybody choosing it, and nobody has answered whether it comes
+    /// back. Saving `emergency_reply_enabled` either way answers it.
+    @Default<DefaultFalse> var emergency_reply_went_off: Bool
     /// #460: the workspace's own emergency words, or nil for the product list.
     /// Nil means "use the default", never "watch for nothing".
     var emergency_keywords: [String]?

@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 
 import { AUDITED_COMPANY_SETTINGS } from "../routes/companies";
 import { SCHEMA_SNAPSHOT } from "../test/schema-columns";
-import { SETTING_DATES, SETTING_NAMES } from "./setting-names";
+import { NOTICE_MARKS, SETTING_DATES, SETTING_NAMES } from "./setting-names";
 
 function columnsWritten(route: string): string[] {
   const source = readFileSync(new URL(`../routes/${route}`, import.meta.url), "utf8");
@@ -29,7 +29,8 @@ describe("the settings the audit log compares", () => {
   it("include everything a company save writes", () => {
     const written = columnsWritten("companies.ts");
     expect(written.length).toBeGreaterThan(30);
-    expect(written.filter((name) => !AUDITED_COMPANY_SETTINGS.includes(name))).toEqual([]);
+    const missing = written.filter((name) => !AUDITED_COMPANY_SETTINGS.includes(name));
+    expect(missing).toEqual([...NOTICE_MARKS]);
   });
 
   it("all have a name to show", () => {

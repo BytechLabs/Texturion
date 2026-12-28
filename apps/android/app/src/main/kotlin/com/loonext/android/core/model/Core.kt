@@ -606,6 +606,11 @@ data class CompanyView(
     /** #553: whether we TEXT BACK, separately from whether we notice at all. */
     val emergency_reply_enabled: Boolean = false,
     /**
+     * D316: it was on without anybody choosing it, and nobody has answered whether it comes
+     * back. Saving [emergency_reply_enabled] either way answers it.
+     */
+    val emergency_reply_went_off: Boolean = false,
+    /**
      * #460: the workspace's own emergency words, or null for the product list.
      * Null means "use the default", never "watch for nothing".
      */

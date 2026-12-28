@@ -132,6 +132,7 @@ export const COMPANY_COLUMNS_NOT_SETTINGS = {
   money_back_asked_at: "a record of when something happened",
   winback_dismissed_at: "a record of when something happened",
   referral_prompt_dismissed_at: "a record of when something happened",
+  emergency_reply_went_off: "whether an owner has yet to hear that the reply went off",
   backup_owner_prompted_at: "a record of when something happened",
   retention_changed_at: "a record of when something happened",
   retention_changed_by: "a record of when something happened",
