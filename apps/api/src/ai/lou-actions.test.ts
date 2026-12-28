@@ -7,7 +7,7 @@ import { LOU_TOOL_RESULT_CHARS, LouToolRefusalError } from "./lou-loop";
 import { LOU_NEVER, LOU_OPERATIONS, louOperationsFor } from "./lou-operations";
 
 interface Told {
-  actions: { name: string; does: string; press: string; path_ids: string[]; body: unknown; query: unknown }[];
+  actions: { name: string; does: string; press: string; path_ids: Record<string, unknown>; body: unknown; query: unknown }[];
   refused: { name: string; why: string }[];
 }
 
@@ -53,10 +53,16 @@ describe("asking what an operation takes", () => {
     expect(actions).toHaveLength(1);
     expect(actions[0]).toMatchObject({
       name: "PATCH /v1/tasks/:id",
-      path_ids: ["id"],
+      path_ids: { id: { row_of: "tasks" } },
       query: null,
       body: { type: "object" },
     });
+    // Nothing Lou is told calls for an id: a record is a row it looked up.
+    const told = JSON.stringify(actions[0]);
+    expect(told).not.toContain("uuid");
+    expect(told).toContain('"assigned_user_id":{"row_of":"person"}');
+    expect(told).toContain('"assignee_ids":{"rows_of":"person"}');
+    expect(told).toContain('"contact_id":{"row_of":"contacts"}');
     expect(actions[0]?.press).toContain("can be undone");
     expect(JSON.stringify(actions[0]?.body)).toContain("assignee_ids");
   });
@@ -84,8 +90,8 @@ describe("asking what an operation takes", () => {
       "DELETE /v1/contacts/:id/addresses/:addressId",
       "DELETE /v1/planner/time-off/:id",
     ]);
-    expect(actions[0]).toMatchObject({ path_ids: ["id", "addressId"], body: null, query: null });
-    expect(actions[1]).toMatchObject({ path_ids: ["id"], body: null, query: { type: "object" } });
+    expect(actions[0]).toMatchObject({ path_ids: { id: { row_of: "contacts" }, addressId: { row_of: "contact_addresses" } }, body: null, query: null });
+    expect(actions[1]).toMatchObject({ path_ids: { id: { row_of: "member_time_off" } }, body: null, query: { type: "object" } });
   });
 
   it("says a text to a customer needs a press for each one", async () => {

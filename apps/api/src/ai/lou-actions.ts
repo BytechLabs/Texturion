@@ -15,6 +15,7 @@ import type { LouTool } from "./lou-loop";
 import { LouToolRefusalError } from "./lou-loop";
 import type { LouOperation, LouPress } from "./lou-operations";
 import { LOU_NEVER, louOperation, louOperationsFor, louRequestShape } from "./lou-operations";
+import { louPathRows, louRowsShape } from "./lou-proposals";
 
 /** The most operations Lou may ask about in one call. */
 export const LOU_ACTIONS_AT_ONCE = 3;
@@ -24,11 +25,6 @@ const PRESS_WORDS: Record<LouPress, string> = {
   crew_change: "stays inside the crew: one press covers a set, and it can be undone",
   careful: "a setting, a deletion or a merge: the person presses for each one",
 };
-
-/** The ids a route's path asks for: `PATCH /v1/tasks/:id` asks for `id`. */
-function pathIds(op: string): string[] {
-  return [...op.matchAll(/:([A-Za-z_]+)/g)].map((match) => match[1] ?? "");
-}
 
 /**
  * The operations somebody with this role may be offered, one line each, for Lou's
@@ -58,9 +54,9 @@ function described(operation: LouOperation) {
     name: operation.op,
     does: operation.says,
     press: pressWords(operation),
-    path_ids: pathIds(operation.op),
-    body: shape.body,
-    query: shape.query,
+    path_ids: louPathRows(operation.op),
+    body: louRowsShape(shape.body, operation.op),
+    query: louRowsShape(shape.query, operation.op),
   };
 }
 
