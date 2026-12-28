@@ -19,6 +19,7 @@ import { fileURLToPath } from "node:url";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Env } from "../env";
+import { clientFlags } from "./client";
 import { isFlagOn, isKilled, resetFlagCache } from "./evaluate";
 import { FEATURE_FLAGS, FLAG_KEYS, flagDefault, killSwitchKeys } from "./registry";
 
@@ -231,5 +232,26 @@ describe("evaluation", () => {
     // Webhooks and crons have no company. They still need a kill switch.
     const { client } = db({ "kill:outbound-send": false });
     await expect(isKilled(env, "kill:outbound-send", null, client)).resolves.toBe(true);
+  });
+});
+
+describe("what a client is told", () => {
+  it("tells of a rollout only where it is on, so a workspace without it is answered as before", async () => {
+    await expect(clientFlags(env, "company-a", db({}).client)).resolves.toEqual({ "kill:realtime": true });
+    await expect(clientFlags(env, "company-b", db({ "rollout:lou": false }).client)).resolves.toEqual({ "kill:realtime": true });
+    await expect(clientFlags(env, "company-c", db({ "rollout:lou": true, "kill:realtime": false }).client)).resolves.toEqual({
+      "kill:realtime": false,
+      "rollout:lou": true,
+    });
+  });
+
+  it("tells of no rollout when the flags cannot be read", async () => {
+    await expect(clientFlags(env, "company-d", db(null, true).client)).resolves.toEqual({ "kill:realtime": true });
+  });
+
+  it("names no flag a client cannot act on", async () => {
+    const every = Object.fromEntries(FLAG_KEYS.map((key) => [key, true]));
+    const told = await clientFlags(env, "company-e", db(every).client);
+    expect(Object.keys(told).toSorted()).toEqual(["kill:realtime", "rollout:lou"]);
   });
 });
