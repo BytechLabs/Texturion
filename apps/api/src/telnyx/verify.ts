@@ -1,3 +1,5 @@
+import { parseWhole } from "@loonext/shared";
+
 import type { Env } from "../env";
 import type { TelnyxEvent } from "../messaging/types";
 
@@ -102,7 +104,7 @@ export async function verifyTelnyxWebhook(
   if (!valid) return null;
 
   try {
-    const parsed: unknown = JSON.parse(rawBody);
+    const parsed: unknown = parseWhole(rawBody);
     if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) {
       return parsed;
     }

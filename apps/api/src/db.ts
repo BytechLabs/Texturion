@@ -1,6 +1,8 @@
 import { createClient } from "@supabase/supabase-js";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { mendJson } from "@loonext/shared";
+
 import {
   databaseOverloaded,
   DatabaseOverloadedError,
@@ -75,6 +77,13 @@ function isCallerAbort(error: unknown): boolean {
 /** A deadline from AbortSignal.timeout rejects with a TimeoutError. */
 function isDeadline(error: unknown): boolean {
   return (error as { name?: unknown } | null)?.name === "TimeoutError";
+}
+
+/** What is written, without the half emojis and zero characters Postgres refuses. */
+function storable(input: RequestInfo | URL, init?: RequestInit): RequestInit | undefined {
+  if (typeof init?.body !== "string" || input instanceof Request || !isRestRequest(new URL(input))) return init;
+  const body = mendJson(init.body);
+  return body === init.body ? init : { ...init, body };
 }
 
 /**
@@ -158,7 +167,7 @@ export function getDb(env: Env, observeResponse?: (response: Response) => void):
         if (databaseOverloaded()) throw new DatabaseOverloadedError();
         let response: Response;
         try {
-          response = await ask(env, input, init);
+          response = await ask(env, input, storable(input, init));
         } catch (error) {
           if (isDeadline(error) && markDatabaseOverloaded()) {
             throw new DatabaseOverloadedError({ cause: error });

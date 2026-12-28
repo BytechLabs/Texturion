@@ -25,25 +25,32 @@ values
   ('cf000000-0000-4000-8000-0000000000c3'::uuid, 'Empty Co',
    'cf000000-0000-4000-8000-00000000000a'::uuid, 'US', '415', now());
 
+-- What the files below hang on.
+insert into public.tasks (id, company_id, title, created_by_user_id) values
+  ('cf000000-0000-4000-8000-0000000000d1'::uuid, 'cf000000-0000-4000-8000-0000000000c1'::uuid, 'Heavy job',
+   'cf000000-0000-4000-8000-00000000000a'::uuid),
+  ('cf000000-0000-4000-8000-0000000000d3'::uuid, 'cf000000-0000-4000-8000-0000000000c2'::uuid, 'Light job',
+   'cf000000-0000-4000-8000-00000000000a'::uuid);
+
 -- Heavy: 4 GiB stored, half of it added inside the window.
 insert into public.attachments
   (company_id, owner_type, owner_id, storage_path, file_name, content_type,
    size_bytes, created_at)
 values
-  ('cf000000-0000-4000-8000-0000000000c1'::uuid, 'note',
+  ('cf000000-0000-4000-8000-0000000000c1'::uuid, 'task',
    'cf000000-0000-4000-8000-0000000000d1'::uuid, 'p/old.jpg', 'old.jpg',
    'image/jpeg', 2147483648, now() - interval '200 days'),
-  ('cf000000-0000-4000-8000-0000000000c1'::uuid, 'note',
-   'cf000000-0000-4000-8000-0000000000d2'::uuid, 'p/new.jpg', 'new.jpg',
+  ('cf000000-0000-4000-8000-0000000000c1'::uuid, 'task',
+   'cf000000-0000-4000-8000-0000000000d1'::uuid, 'p/new.jpg', 'new.jpg',
    'image/jpeg', 2147483648, now() - interval '3 days'),
   -- Light: 1 GiB, all of it old.
-  ('cf000000-0000-4000-8000-0000000000c2'::uuid, 'note',
+  ('cf000000-0000-4000-8000-0000000000c2'::uuid, 'task',
    'cf000000-0000-4000-8000-0000000000d3'::uuid, 'p/l.jpg', 'l.jpg',
    'image/jpeg', 1073741824, now() - interval '200 days'),
   -- Deleted bytes are not stored bytes: counting them would inflate the cost
   -- of a workspace that has already cleaned up, and misrank the report.
-  ('cf000000-0000-4000-8000-0000000000c2'::uuid, 'note',
-   'cf000000-0000-4000-8000-0000000000d4'::uuid, 'p/gone.jpg', 'gone.jpg',
+  ('cf000000-0000-4000-8000-0000000000c2'::uuid, 'task',
+   'cf000000-0000-4000-8000-0000000000d3'::uuid, 'p/gone.jpg', 'gone.jpg',
    'image/jpeg', 10737418240, now() - interval '10 days');
 
 update public.attachments

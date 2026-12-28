@@ -648,7 +648,12 @@ begin
     and (select number_ids from public.app_token_holder(pg_temp.hash_of('six-far'), 'public_api')) is not distinct from array[v_b3]);
 
   -- A number that is another workspace's now is on nobody's list here.
+  -- The database keeps a number where it is (D320). What reads the list doesn't count on that.
+  reset role;
+  alter table public.phone_numbers disable trigger company_never_changes;
   update public.phone_numbers set company_id = v_c2 where id = v_b2;
+  alter table public.phone_numbers enable trigger company_never_changes;
+  set local role service_role;
   perform pg_temp.must('CO-6 a number that moved to another workspace drops out of the list',
     (select number_ids from public.app_token_holder(pg_temp.hash_of('six-both'), 'public_api')) is not distinct from array[v_b1]
     and (select number_ids from public.app_token_holder(pg_temp.hash_of('six-far'), 'public_api')) is not distinct from array[v_b3]);

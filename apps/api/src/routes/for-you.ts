@@ -31,7 +31,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
 
-import { mmsMediaKind } from "@loonext/shared";
+import { firstOf, mmsMediaKind } from "@loonext/shared";
 
 import { requireCapability } from "../auth/company";
 import { resolveNumberAccess } from "../auth/number-access";
@@ -106,7 +106,7 @@ function toPreview(message: NewestMessage) {
   return {
     id: message.id,
     direction: message.direction,
-    body: message.body.slice(0, PREVIEW_CHARS),
+    body: firstOf(message.body, PREVIEW_CHARS),
     created_at: message.created_at,
     has_attachments: kinds.length > 0,
     attachment_count: kinds.length,

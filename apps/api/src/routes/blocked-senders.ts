@@ -32,7 +32,7 @@ import { getDb } from "../db";
 import { getEnv } from "../env";
 
 import { errorResponse } from "../http/errors";
-import { parseJsonBody, unwrap } from "./core/http";
+import { parseJsonBody, pathUuid, unwrap } from "./core/http";
 
 export const blockedSendersRoutes = new Hono<AppEnv>();
 
@@ -199,7 +199,7 @@ blockedSendersRoutes.delete(
         .from("blocked_senders")
         .delete()
         .eq("company_id", companyId)
-        .eq("id", c.req.param("id"))
+        .eq("id", pathUuid(c, "id"))
         .select("id,phone_e164"),
       "unblock sender",
     );

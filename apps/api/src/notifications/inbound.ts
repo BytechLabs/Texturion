@@ -23,7 +23,7 @@
  * webhook ledger records last_error, and the sweeper's replay is safe — the
  * debounce stamp is already committed, so a replay re-sends nothing.
  */
-import { isLocale, NOTIFICATION_SETTING_DEFAULTS, resolveLocale } from "@loonext/shared";
+import { firstOf, isLocale, NOTIFICATION_SETTING_DEFAULTS, resolveLocale } from "@loonext/shared";
 import type { Locale } from "@loonext/shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -153,7 +153,7 @@ export function notificationSnippet(
   }
   return text.length <= SNIPPET_LENGTH
     ? text
-    : `${text.slice(0, SNIPPET_LENGTH - 1)}…`;
+    : `${firstOf(text, SNIPPET_LENGTH - 1)}…`;
 }
 
 export async function notifyInboundMessage(

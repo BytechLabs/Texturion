@@ -23,6 +23,7 @@
  *
  * PUSH ONLY, best-effort: the route has already saved the change. Callers catch.
  */
+import { firstOf } from "@loonext/shared";
 import type { Locale } from "@loonext/shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -232,7 +233,7 @@ export async function notifyTaskChange(
     "task actor lookup",
   );
   const actorName = actors[0]?.display_name?.trim() || null;
-  const authored = (task.title ?? "").trim().slice(0, TITLE_LENGTH);
+  const authored = firstOf((task.title ?? "").trim(), TITLE_LENGTH);
   const isComment = change.kind === "comment" || change.kind === "mentioned";
 
   const headline = (locale: Locale): string => {

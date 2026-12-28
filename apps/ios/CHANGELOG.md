@@ -1,5 +1,48 @@
 # Changelog
 
+## [0.36.0](https://github.com/BytechLabs/Texturion/compare/ios-v0.35.0...ios-v0.36.0) (2026-12-28)
+
+
+### Features
+
+* **clients:** a call's length in plain words ([07fc877](https://github.com/BytechLabs/Texturion/commit/07fc877ef574b8481c541b8ee10e3714b176dd0d))
+* **clients:** a code before anything is deleted for good ([#1587](https://github.com/BytechLabs/Texturion/issues/1587)) ([203f9cc](https://github.com/BytechLabs/Texturion/commit/203f9cc0389cb1500f76e83919b2732a1e41b7bd))
+* **clients:** a new text says each thing once ([47b0b25](https://github.com/BytechLabs/Texturion/commit/47b0b254d01d43aeb45a71032f8cb645110b1231))
+* **clients:** a new voicemail stands out in Calls ([c16a95c](https://github.com/BytechLabs/Texturion/commit/c16a95c21bee79ccd5e4c439b92320b5cd30023e))
+* **clients:** automatic texts are off until you turn them on ([#1603](https://github.com/BytechLabs/Texturion/issues/1603)) ([51571c8](https://github.com/BytechLabs/Texturion/commit/51571c8630ac432a7d2d53f8ffb3027a26efd6bf))
+* **clients:** cancel any time, payments aren't refunded ([#1586](https://github.com/BytechLabs/Texturion/issues/1586)) ([5db8bd6](https://github.com/BytechLabs/Texturion/commit/5db8bd6cc34cf8b02d47cf8e69398a4f6429b9d4))
+* **clients:** headings no longer count what is under them ([27e084a](https://github.com/BytechLabs/Texturion/commit/27e084a5948064d688950bbdbf34c8dfe21ecb11))
+* **clients:** lists show who is blocked or opted out ([891196c](https://github.com/BytechLabs/Texturion/commit/891196c4e3c704bedb47bc48088cb2bbd73add4f))
+* **clients:** one call back for each person who rang ([327bf4f](https://github.com/BytechLabs/Texturion/commit/327bf4fad19fc0606da8f5433138aa1a8649b2f6))
+* **clients:** one name for saved replies, and less to press ([a02218b](https://github.com/BytechLabs/Texturion/commit/a02218bd3eb81746a772ef5a11441e3bd177dae5))
+* **clients:** owners hear that the emergency reply went off ([#1605](https://github.com/BytechLabs/Texturion/issues/1605)) ([a2c9e7c](https://github.com/BytechLabs/Texturion/commit/a2c9e7cc88ba8dbb5c583880db9a73886858cb3d))
+* **clients:** plain words for what a text or an add-on costs ([1ed4003](https://github.com/BytechLabs/Texturion/commit/1ed4003e2090de3939d6869d53bbe48ebbc85cc7))
+* **clients:** search shows what it found, and why ([600441d](https://github.com/BytechLabs/Texturion/commit/600441d483768591d457da7de009a2a2d2d36650))
+* **clients:** send a late text at 8 in their morning ([791eb29](https://github.com/BytechLabs/Texturion/commit/791eb2954e2b0ce1bd5f1665b3afc3084115fa5c))
+* **clients:** settings show what is on in one line ([dd5dc8f](https://github.com/BytechLabs/Texturion/commit/dd5dc8f4d8a08c02f56a96eee0715beda2f0f449))
+* **clients:** text a customer a receipt for what they paid ([f29b247](https://github.com/BytechLabs/Texturion/commit/f29b2478e62cdab43ca9c509629f2ace14a7aa3b))
+* **clients:** text missed callers back from Calls ([499a925](https://github.com/BytechLabs/Texturion/commit/499a925a83520aacae847589284f73b5d45b4999))
+
+
+### Bug Fixes
+
+* **clients:** a button that opens a menu shows an arrow ([de72439](https://github.com/BytechLabs/Texturion/commit/de7243928fb726741f499d54503d60c05ee1d288))
+* **clients:** a customer's page has only buttons that work ([ff253cb](https://github.com/BytechLabs/Texturion/commit/ff253cbc36615dec1b34894d10e15cb165edfc9b))
+* **clients:** a scheduled text has one name in French ([809bb53](https://github.com/BytechLabs/Texturion/commit/809bb535942206b233429b919b842c8e6f362628))
+* **clients:** changing plan says less, in plainer words ([88fd043](https://github.com/BytechLabs/Texturion/commit/88fd043e0aa4477c5ab568dc249c4f27ddedea96))
+* **clients:** customers have one name in French ([258660d](https://github.com/BytechLabs/Texturion/commit/258660d0e3ae89b34bd2fdb35a9625970735802a))
+* **clients:** new customers, calls and alerts count correctly ([e776fa9](https://github.com/BytechLabs/Texturion/commit/e776fa9eefdfd5c18786f0bf067a8fe95667abcf))
+* **clients:** no French page calls a customer a contact ([268963d](https://github.com/BytechLabs/Texturion/commit/268963d3dee0f541bfdbba0de66b8480ee77287c))
+* **clients:** pressing create again never makes a second task ([11fa2df](https://github.com/BytechLabs/Texturion/commit/11fa2df689bdd19ab01bb5d21a4b7ecf45a2fcff))
+* **clients:** settings say when your last words weren't saved ([ed0cb29](https://github.com/BytechLabs/Texturion/commit/ed0cb29e8656d7bac6248eb9d107e7f5b35121ae))
+* **clients:** text somebody, not message them ([298314e](https://github.com/BytechLabs/Texturion/commit/298314e4b77ad3d74601c4bf741935a88a955458))
+* **clients:** the send later menu stays on the screen ([5cd7107](https://github.com/BytechLabs/Texturion/commit/5cd7107931e5cd4859fb7ab196dcfd6a2c630fc1))
+* **clients:** the tab bar fits a phone in French ([5392086](https://github.com/BytechLabs/Texturion/commit/539208684b233dbe7db562b522b085745c937f55))
+* **clients:** the voicemail filter fits in French ([f3a5706](https://github.com/BytechLabs/Texturion/commit/f3a5706623ba39d0d31fd4f38702f3a1949a46a7))
+* **ios:** a short question opens a short sheet ([50cf629](https://github.com/BytechLabs/Texturion/commit/50cf629197e1162eaade79f79b52624859c767d8))
+* **ios:** calls ring, connect and end as they should ([#1581](https://github.com/BytechLabs/Texturion/issues/1581)) ([1602247](https://github.com/BytechLabs/Texturion/commit/1602247647d50753a1acad6008dc2fe95998838a))
+* **mobile:** the calendar starts on Monday like the Planner ([033a44e](https://github.com/BytechLabs/Texturion/commit/033a44e88e4127f6ea54ae05ae2c0ad213ba1b82))
+
 ## [0.35.0](https://github.com/BytechLabs/Texturion/compare/ios-v0.34.0...ios-v0.35.0) (2026-12-28)
 
 
