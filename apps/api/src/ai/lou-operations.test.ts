@@ -459,7 +459,7 @@ describe("a change that is no text can still reach a customer", () => {
   it.each([
     ["PATCH /v1/tasks/:id", { assignee_ids: ["a"] }, [], "crew_change"],
     ["PATCH /v1/tasks/:id", { title: "Fix the gate", priority: "high", scope: "this" }, [], "crew_change"],
-    ["PATCH /v1/tasks/:id", { due_at: "2027-01-01T05:29:00Z" }, ["visit_time"], "customer_or_money"],
+    ["PATCH /v1/tasks/:id", { due_at: "2026-01-01T05:29:00Z" }, ["visit_time"], "customer_or_money"],
     ["PATCH /v1/tasks/:id", { due_on: null }, ["visit_time"], "customer_or_money"],
     ["PATCH /v1/tasks/:id", { title: "Fix the gate", conversation_id: null }, ["visit_time"], "customer_or_money"],
     ["PATCH /v1/tasks/:id", { done: true }, ["visit_time", "rating_ask"], "customer_or_money"],
@@ -467,13 +467,13 @@ describe("a change that is no text can still reach a customer", () => {
     ["PATCH /v1/tasks/:id", { title: "x", a_field_from_next_year: 1 }, [...LOU_REACHES], "customer_or_money"],
     ["PATCH /v1/tasks/:id", "due_at", [...LOU_REACHES], "customer_or_money"],
     ["PATCH /v1/tasks/:id", null, [...LOU_REACHES], "customer_or_money"],
-    ["POST /v1/tasks", { title: "Order shingles", due_on: "2027-01-04" }, [], "crew_change"],
-    ["POST /v1/tasks", { title: "Order shingles", contact_id: "c", due_on: "2027-01-04" }, [], "crew_change"],
+    ["POST /v1/tasks", { title: "Order shingles", due_on: "2026-01-05" }, [], "crew_change"],
+    ["POST /v1/tasks", { title: "Order shingles", contact_id: "c", due_on: "2026-01-05" }, [], "crew_change"],
     ["POST /v1/tasks", { title: "Visit", conversation_id: "c" }, [], "crew_change"],
-    ["POST /v1/tasks", { title: "Visit", conversation_id: "c", due_on: "2027-01-04" }, ["visit_time"], "customer_or_money"],
-    ["POST /v1/tasks", { message_id: "m", due_at: "2027-01-04T15:00:00Z" }, ["visit_time"], "customer_or_money"],
+    ["POST /v1/tasks", { title: "Visit", conversation_id: "c", due_on: "2026-01-05" }, ["visit_time"], "customer_or_money"],
+    ["POST /v1/tasks", { message_id: "m", due_at: "2026-01-05T15:00:00Z" }, ["visit_time"], "customer_or_money"],
     ["POST /v1/tasks", { source_call_id: "k", repeat: { unit: "week" } }, ["visit_time"], "customer_or_money"],
-    ["POST /v1/tasks", { title: "Visit", conversation_id: null, due_on: "2027-01-04" }, [], "crew_change"],
+    ["POST /v1/tasks", { title: "Visit", conversation_id: null, due_on: "2026-01-05" }, [], "crew_change"],
     ["POST /v1/tasks/bulk", { action: "assign", ids: ["t"], assignee_ids: ["a"] }, [], "careful"],
     ["POST /v1/tasks/bulk", { action: "set_priority", ids: ["t"], priority: "high" }, [], "careful"],
     ["POST /v1/tasks/bulk", { action: "mark_done", ids: ["t"] }, ["visit_time", "rating_ask"], "customer_or_money"],
@@ -487,7 +487,7 @@ describe("a change that is no text can still reach a customer", () => {
     ["POST /v1/trash/restore", { kind: "contact", id: "c" }, [], "crew_change"],
     ["POST /v1/trash/restore", { kind: "message", id: "m" }, ["visit_time"], "customer_or_money"],
     ["POST /v1/trash/restore", { kind: "conversation", id: "c" }, ["visit_time", "texts_return"], "customer_or_money"],
-    ["PUT /v1/planner/bookings", { from: "2027-01-04", to: "2027-01-10" }, ["visit_time"], "customer_or_money"],
+    ["PUT /v1/planner/bookings", { from: "2026-01-05", to: "2026-01-11" }, ["visit_time"], "customer_or_money"],
     ["POST /v1/dispatch/publish", {}, ["visit_time"], "customer_or_money"],
     ["DELETE /v1/tasks/:id", null, ["visit_time"], "customer_or_money"],
     ["DELETE /v1/messages/:id", null, ["visit_time"], "customer_or_money"],
@@ -522,6 +522,33 @@ describe("what only a person can say", () => {
       "confirm_address",
     );
     expect(louFieldsNotLous(publish, { blocks: [{ id: "b", confirm_address: true }] })).toEqual(["confirm_address"]);
+  });
+
+  it("knows every field that is named like a promise, so a route that gains one cannot merge without a look", () => {
+    const PROMISE = /consent|confirm|accept|attest|agree|acknowledg|approv/iu;
+    // Named like one and not one: a filter on what the customer did, and the route whose whole point is to record it under its own press.
+    const NOT_A_PROMISE = new Set(["POST /v1/tasks/bulk confirmed", "PUT /v1/tasks/:id/confirmation confirmed"]);
+    const named = (shape: unknown, into: Set<string>): void => {
+      if (Array.isArray(shape)) for (const inner of shape) named(inner, into);
+      if (typeof shape !== "object" || shape === null || Array.isArray(shape)) return;
+      for (const [key, inner] of Object.entries(shape)) {
+        if (key === "properties" && typeof inner === "object" && inner !== null) for (const field of Object.keys(inner)) into.add(field);
+        named(inner, into);
+      }
+    };
+    const unknown: string[] = [];
+    const everywhere = new Set<string>();
+    for (const row of LOU_OPERATIONS) {
+      const fields = new Set<string>();
+      for (const schema of [row.body, row.query]) if (schema !== null) named(z.toJSONSchema(schema, { io: "input", unrepresentable: "any" }), fields);
+      for (const field of fields) {
+        everywhere.add(field);
+        if (PROMISE.test(field) && !LOU_PERSON_ONLY.includes(field) && !NOT_A_PROMISE.has(`${row.op} ${field}`)) unknown.push(`${row.op} ${field}`);
+      }
+    }
+    expect(unknown).toEqual([]);
+    // Each one on the list is a field some route really has.
+    for (const field of LOU_PERSON_ONLY) expect(everywhere.has(field), field).toBe(true);
   });
 
   it("is refused in a request, however deep it sits", () => {
@@ -564,6 +591,8 @@ describe("what Lou may not choose", () => {
     // Their language may be set: it changes how a text reads, not when it may go.
     expect(told).toContain("locale");
     expect(louFieldsNotLous(change, { timezone: "Europe/Berlin" })).toEqual(["timezone"]);
+    // Cleared is changed: with none saved, the area code decides again when a text is late.
+    for (const cleared of [null, "", undefined]) expect(louFieldsNotLous(change, { timezone: cleared }), String(cleared)).toEqual(["timezone"]);
     expect(louCheckRequest(change, { name: "Sam Rivera", timezone: "Europe/Berlin" })).toEqual({
       ok: false,
       why: "not_lous",
@@ -594,7 +623,7 @@ describe("a request Lou wrote is read by the route's own schema first", () => {
     const read = louCheckRequest(rowOf("PATCH /v1/tasks/:id"), { title: "  Fix the gate  " });
     expect(read).toEqual({ ok: true, body: { title: "Fix the gate" }, query: null, press: "crew_change", reaches: [] });
 
-    const moved = louCheckRequest(rowOf("PATCH /v1/tasks/:id"), { due_at: "2027-01-01T05:29:00Z" });
+    const moved = louCheckRequest(rowOf("PATCH /v1/tasks/:id"), { due_at: "2026-01-01T05:29:00Z" });
     expect(moved).toMatchObject({ ok: true, press: "customer_or_money", reaches: ["visit_time"] });
   });
 
@@ -643,23 +672,30 @@ describe("a request Lou wrote is read by the route's own schema first", () => {
       press: "crew_change",
       reaches: [],
     });
+    // A field the route's schema drops is not sent, and nobody has looked at what it would do: what was written decides.
+    const text = rowOf("PATCH /v1/messages/:id");
+    expect(louCheckRequest(text, { pinned: true })).toMatchObject({ ok: true, press: "crew_change", reaches: [] });
+    expect(louCheckRequest(text, { pinned: true, a_field_of_next_year: 1 })).toMatchObject({ ok: true, body: { pinned: true }, press: "customer_or_money" });
+    // And a field the schema fills in is sent although nobody wrote it: what was read decides as well.
+    const fills = { ...text, body: z.object({ pinned: z.boolean(), done: z.boolean().default(true) }) };
+    expect(louCheckRequest(fills, { pinned: true })).toMatchObject({ ok: true, body: { pinned: true, done: true }, press: "customer_or_money", reaches: ["visit_time", "rating_ask"] });
   });
 
   it("reads its own answer the same way a second time", () => {
     // The plan's schema fills in a person's word on every visit. It must not come back.
     const publish = rowOf("POST /v1/dispatch/publish");
     const plan = {
-      day: "2027-01-04",
+      day: "2026-01-05",
       revision: 3,
       blocks: [
         {
           id: "10000000-0000-4000-8000-0000000000b1",
           task_id: "10000000-0000-4000-8000-0000000000c1",
-          updated_at: "2027-01-03T12:00:00Z",
+          updated_at: "2026-01-04T12:00:00Z",
           remove: false,
           assignee_id: "10000000-0000-4000-8000-0000000000a1",
-          starts_at: "2027-01-04T15:00:00Z",
-          ends_at: "2027-01-04T16:00:00Z",
+          starts_at: "2026-01-05T15:00:00Z",
+          ends_at: "2026-01-05T16:00:00Z",
           visit: true,
           locked: false,
         },
@@ -672,7 +708,7 @@ describe("a request Lou wrote is read by the route's own schema first", () => {
     expect(louCheckRequest(publish, first.ok ? first.body : null)).toEqual(first);
 
     for (const [op, body] of [
-      ["PATCH /v1/tasks/:id", { title: "  Fix the gate  ", due_on: "2027-01-04" }],
+      ["PATCH /v1/tasks/:id", { title: "  Fix the gate  ", due_on: "2026-01-05" }],
       ["POST /v1/trash/restore", { kind: "file", id: "10000000-0000-4000-8000-0000000000e1" }],
       ["DELETE /v1/contacts/:id", null],
     ] as const) {
