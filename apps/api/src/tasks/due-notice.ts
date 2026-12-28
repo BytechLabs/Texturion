@@ -39,6 +39,7 @@
  * quarter hour, because by then the reminder is stale and the task is visible
  * everywhere else.
  */
+import { firstOf } from "@loonext/shared";
 import type { Locale } from "@loonext/shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -245,7 +246,7 @@ export async function notifyDueTasksJob(
 
     // A MEMBER wrote this, so it goes out as they typed it. Only the stand-in
     // for a task with no title at all has a language (#228).
-    const authored = (task.title ?? "").trim().slice(0, TITLE_LENGTH);
+    const authored = firstOf((task.title ?? "").trim(), TITLE_LENGTH);
     const link = dueNoticeLink(env.APP_ORIGIN, task);
     const alert = (locale: Locale) => ({
       title: authored || TASK_DUE_COPY[locale].fallbackTitle,

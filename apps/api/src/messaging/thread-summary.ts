@@ -1,5 +1,5 @@
 /** Select cited messages for Lou's thread catch-up. */
-import { isThreadSummarySection, THREAD_SUMMARY_SECTION_IDS } from '@loonext/shared';
+import { firstOf, isThreadSummarySection, THREAD_SUMMARY_SECTION_IDS } from '@loonext/shared';
 import type { ThreadSummarySection } from '@loonext/shared';
 
 import { AI_UNIT_COST_CENTS } from "../billing/costs";
@@ -314,7 +314,7 @@ function collapse(text: string): string {
  * else's validator will keep it short" is not a bound.
  */
 function displayName(raw: string | null | undefined, fallback: string): string {
-  return collapse(raw ?? "").slice(0, THREAD_SUMMARY_MAX_NAME_CHARS) || fallback;
+  return firstOf(collapse(raw ?? ""), THREAD_SUMMARY_MAX_NAME_CHARS) || fallback;
 }
 
 /**
@@ -328,9 +328,10 @@ function displayName(raw: string | null | undefined, fallback: string): string {
  * while leaving nothing that reads as a message number we assigned.
  */
 function transcriptBody(body: string): string {
-  return collapse(body)
-    .replaceAll(/\[(\s*\d{1,3}\s*)\]/g, "$1")
-    .slice(0, THREAD_SUMMARY_MAX_MESSAGE_CHARS);
+  return firstOf(
+    collapse(body).replaceAll(/\[(\s*\d{1,3}\s*)\]/g, "$1"),
+    THREAD_SUMMARY_MAX_MESSAGE_CHARS,
+  );
 }
 
 /**

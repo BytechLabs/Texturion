@@ -1,3 +1,4 @@
+import { firstOf } from "@loonext/shared";
 import type { Locale } from "@loonext/shared";
 
 import { getDb } from "../db";
@@ -52,7 +53,7 @@ export async function notifyVisitsJob(env: Env, now: Date = new Date()): Promise
         const copy = VISIT_NOTICE_COPY[locale];
         const starts = copy.startsAt(clock(visit.starts_at, visit.timezone, locale));
         return {
-          title: visit.title.trim().slice(0, TITLE_LENGTH) || TASK_DUE_COPY[locale].fallbackTitle,
+          title: firstOf(visit.title.trim(), TITLE_LENGTH) || TASK_DUE_COPY[locale].fallbackTitle,
           body: visit.kind === "over" ? copy.isItDone : [starts, visit.address].filter(Boolean).join("\n"),
           url: dueNoticeLink(env.APP_ORIGIN, { id: visit.task_id, conversation_id: visit.conversation_id }),
         };

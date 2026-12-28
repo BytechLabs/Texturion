@@ -132,6 +132,13 @@ describe("DELETE /v1/blocked-senders/:id", () => {
     expect(sb.find("POST", "/rest/v1/audit_log")).toHaveLength(1);
   });
 
+  it("404s on an id that isn't one, without asking the database", async () => {
+    const sb = stubs();
+    const res = await call(sb, "/v1/blocked-senders/x", { method: "DELETE" });
+    expect(res.status).toBe(404);
+    expect(sb.find("DELETE", "/rest/v1/blocked_senders")).toHaveLength(0);
+  });
+
   it("404s on a block that is not this workspace's", async () => {
     // The delete is scoped by company_id, so another workspace's id simply
     // matches no row — the tenant boundary is the query, not a check.

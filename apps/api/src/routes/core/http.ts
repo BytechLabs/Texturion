@@ -6,6 +6,8 @@
 import type { Context, Next } from "hono";
 import { z } from "zod";
 
+import { parseWhole } from "@loonext/shared";
+
 import { ApiError } from "../../http/errors";
 import { decodeCursor } from '../../http/pagination';
 import type { Cursor } from '../../http/pagination';
@@ -38,7 +40,7 @@ export async function parseJsonBody<S extends z.ZodType>(
   assertJsonBodyWithinLimit(c);
   let raw: unknown;
   try {
-    raw = await c.req.json();
+    raw = parseWhole(await c.req.text());
   } catch (error) {
     if (error instanceof ApiError) throw error;
     throw new ApiError("validation_failed", "Request body must be valid JSON.");
@@ -71,7 +73,7 @@ export async function parseOptionalJsonBody<S extends z.ZodType>(
   let raw: unknown = {};
   if (text.length > 0) {
     try {
-      raw = JSON.parse(text);
+      raw = parseWhole(text);
     } catch {
       throw new ApiError("validation_failed", "Request body must be valid JSON.");
     }
