@@ -386,6 +386,14 @@ export {
 } from "./lead-chase";
 
 export {
+  contactFileDelimiter,
+  contactFileText,
+  vcardLines,
+  vcardValue,
+  type VCardLine,
+} from "./contact-files";
+
+export {
   CONTACT_IMPORT_COLUMN_SAMPLE_LIMIT,
   CONTACT_IMPORT_COLUMN_VALUE_CEILING,
   contactImportAllColumnValues,

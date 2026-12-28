@@ -3,7 +3,7 @@ package com.loonext.android.features.settings
 import android.content.Context
 import android.media.MediaRecorder
 import android.os.Build
-import com.loonext.android.core.auth.await
+import com.loonext.android.core.auth.awaitText
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.net.ApiClient
 import com.loonext.android.core.net.ApiErrorCode
@@ -99,8 +99,8 @@ class GreetingUploader(private val api: ApiClient, private val baseUrl: String) 
             .header("X-Company-Id", companyId)
             .post(body)
             .build()
-        val response = try {
-            api.http.newCall(request).await()
+        val answer = try {
+            api.http.newCall(request).awaitText()
         } catch (_: IOException) {
             throw ApiException(
                 ApiErrorCode.NETWORK,
@@ -108,8 +108,7 @@ class GreetingUploader(private val api: ApiClient, private val baseUrl: String) 
                 0,
             )
         }
-        val (status, text) = response.use { it.code to it.body?.string().orEmpty() }
-        val payload = ApiClient.RawResponse(status, text).expectSuccess(api.json)
+        val payload = ApiClient.RawResponse(answer.status, answer.text).expectSuccess(api.json)
         return api.json.decodeFromString(payload)
     }
 }

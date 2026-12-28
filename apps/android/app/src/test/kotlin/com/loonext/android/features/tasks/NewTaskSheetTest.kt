@@ -267,6 +267,8 @@ class NewTaskSheetTest {
         title().performTextInput("Quote the boiler")
         press("Create task")
         assertEquals("""POST /v1/tasks {"title":"Quote the boiler","assignee_ids":["usr_1"],"conversation_id":"c9"}""", created())
+        // One put away until later is still their conversation.
+        assertEquals(listOf("GET /v1/conversations?q=+14165550123&snoozed=all"), server.asked.filter { "/v1/conversations" in it })
     }
 
     @Test

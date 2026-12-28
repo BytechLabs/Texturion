@@ -77,6 +77,7 @@ import { ThreadBodySkeleton, ThreadSkeleton } from "./thread-skeleton";
 import { useCatchUp } from "./use-catch-up";
 import { useMoney } from "./use-money";
 import { useWork } from "./use-work";
+import { UnsentTexts, useUnsentTexts } from "./unsent-texts";
 import { WorkBar } from "./work-bar";
 import { WorkPanel } from "./work-panel";
 
@@ -425,7 +426,11 @@ function ThreadLoaded({
   const work = useWork({ conversation, money, contactLocale, canText, wide, onShowNote: jumpTo });
   const files = useAttachmentGallery({ conversationId });
   const waiting = useScheduledMessages(conversationId).data ?? [];
-  const [justScheduled, setJustScheduled] = useState<ScheduledMessage | null>(null);
+  const unsent = useUnsentTexts(conversationId, !windowHasNewer);
+  // In a window from the middle of the history, what was just sent isn't on screen.
+  const showWhatWasSent = () => {
+    if (windowHasNewer) jumpToLatest();
+  };
 
   const threadNotices = (
     <AlertBanner
@@ -544,8 +549,12 @@ function ThreadLoaded({
           }
           callSessionId={callSessionId}
           findHit={findHit}
-          waiting={waiting.length > 0 && <ScheduledStrip rows={waiting} clock={conversation.destination_clock} />}
-          justScheduled={justScheduled}
+          waiting={(unsent.texts.length > 0 || waiting.length > 0) && (
+            <>
+              {unsent.texts.length > 0 && <UnsentTexts conversationId={conversationId} {...unsent} canSend={canText} />}
+              {waiting.length > 0 && <ScheduledStrip rows={waiting} clock={conversation.destination_clock} />}
+            </>
+          )}
           onJumpToLatest={jumpToLatest}
           onSelectPhone={canLinkPhones ? setMessagePhone : undefined}
           allowFailureActions={canText}
@@ -589,6 +598,7 @@ function ThreadLoaded({
               key={`composer-${conversationId}`}
               threadActions={threadActions}
               conversationId={conversationId}
+              onSent={showWhatWasSent}
               noteOnly
             />
           </>
@@ -607,7 +617,7 @@ function ThreadLoaded({
                 contactId: role === "read_only" ? null : conversation.contact.id,
               }}
               onTyping={() => presence.onTyping()}
-              onScheduled={setJustScheduled}
+              onSent={showWhatWasSent}
               moneyActions={money.actions}
               catchUp={{
                 shown: catchUp.hintShown,

@@ -3,7 +3,7 @@ import XCTest
 
 @testable import Loonext
 
-/// Pictures of the inbox, Tasks and Calls under the header each really has: in English on an
+/// Pictures of the inbox, Tasks, Calls and Settings under the header each really has: in English on an
 /// ordinary phone, and in French on the narrowest one.
 @MainActor
 final class MainScreenPicturesTests: XCTestCase {
@@ -103,30 +103,13 @@ final class MainScreenPicturesTests: XCTestCase {
         }
     }
 
-    func testTheOfferToTextMissedCallersBack() async throws {
-        let company = try XCTUnwrap(A11yFixtureData.me().company)
+    func testTheSettings() async throws {
         for phone in phones {
             try await keepPictures(
-                "calls text back\(phone.name)", width: phone.width, height: 800, locale: phone.locale
+                "settings\(phone.name)", width: phone.width, height: 1500, locale: phone.locale
             ) { _ in
-                callLogFixture(showsTextBackOffer: true)
+                settingsIndexFixture()
             }
-            try await keepPictures(
-                "calls text back sheet\(phone.name)", width: phone.width, height: 440, locale: phone.locale
-            ) { server in
-                let store = signedInStore()
-                TextBackSheet(
-                    repo: SettingsRepository(
-                        api: AppGraph(sessionStore: store, transport: server).api, sessionStore: store
-                    ),
-                    company: company, onTurnedOn: {}, onDismiss: {}
-                )
-            }
-        }
-        try await keepPictures(
-            "calls text back large text french", width: 360, height: 800, locale: MessageLocale.frCA
-        ) { _ in
-            callLogFixture(showsTextBackOffer: true).environment(\.dynamicTypeSize, .accessibility3)
         }
     }
 }

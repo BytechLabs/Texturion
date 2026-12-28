@@ -64,7 +64,7 @@ export function WorkPhasePicker({
                 : "border-app-line text-muted-foreground hover:bg-app-hover",
             )}
           >
-            {WORK_PHASE_LABELS[phase]}
+            {t(WORK_PHASE_LABELS[phase])}
           </button>
         );
       })}

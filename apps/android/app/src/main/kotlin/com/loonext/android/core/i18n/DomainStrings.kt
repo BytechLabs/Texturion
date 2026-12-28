@@ -60,6 +60,24 @@ package com.loonext.android.core.i18n
  */
 object DomainStrings : AppStrings.Section {
     override val en = mapOf(
+        // What an attachment is called in a one-line preview.
+        "domain.attachmentImageOne" to "Photo",
+        "domain.attachmentImageMany" to "{count} photos",
+        "domain.attachmentAudioOne" to "Audio message",
+        "domain.attachmentAudioMany" to "{count} audio messages",
+        "domain.attachmentVideoOne" to "Video",
+        "domain.attachmentVideoMany" to "{count} videos",
+        "domain.attachmentContactOne" to "Contact card",
+        "domain.attachmentContactMany" to "{count} contact cards",
+        "domain.attachmentCalendarOne" to "Calendar invite",
+        "domain.attachmentCalendarMany" to "{count} calendar invites",
+        "domain.attachmentDocumentOne" to "PDF",
+        "domain.attachmentDocumentMany" to "{count} PDFs",
+        "domain.attachmentTextOne" to "Text file",
+        "domain.attachmentTextMany" to "{count} text files",
+        "domain.attachmentFileOne" to "Attachment",
+        "domain.attachmentFileMany" to "{count} attachments",
+
         // ── What a caller said, pulled out of a voicemail (#367) ─────────────
         // The provenance line says WHERE this was read, which is the half a
         // person can check against the transcript underneath.
@@ -355,6 +373,7 @@ object DomainStrings : AppStrings.Section {
         "domain.onCallBannerWaiting" to "Nobody has picked this up yet",
         "domain.onCallBannerClaim" to "I have this",
         "domain.onCallBannerTaken" to "has this",
+        "domain.onCallSomebodyElse" to "Somebody else",
         "domain.onCallTakenLine" to "{name} has this",
         "domain.onCallBannerYours" to "You have this. The rest of the crew has been told.",
 
@@ -623,6 +642,23 @@ object DomainStrings : AppStrings.Section {
     )
 
     override val frCA = mapOf(
+        "domain.attachmentImageOne" to "Photo",
+        "domain.attachmentImageMany" to "{count} photos",
+        "domain.attachmentAudioOne" to "Message audio",
+        "domain.attachmentAudioMany" to "{count} messages audio",
+        "domain.attachmentVideoOne" to "Vidéo",
+        "domain.attachmentVideoMany" to "{count} vidéos",
+        "domain.attachmentContactOne" to "Fiche de contact",
+        "domain.attachmentContactMany" to "{count} fiches de contact",
+        "domain.attachmentCalendarOne" to "Invitation au calendrier",
+        "domain.attachmentCalendarMany" to "{count} invitations au calendrier",
+        "domain.attachmentDocumentOne" to "PDF",
+        "domain.attachmentDocumentMany" to "{count} PDF",
+        "domain.attachmentTextOne" to "Fichier texte",
+        "domain.attachmentTextMany" to "{count} fichiers texte",
+        "domain.attachmentFileOne" to "Pièce jointe",
+        "domain.attachmentFileMany" to "{count} pièces jointes",
+
         // ── What a caller said, pulled out of a voicemail (#367) ─────────────
         "domain.voicemailIntakeSource" to "Tiré du message vocal",
         "domain.voicemailIntakeProblem" to "Problème",
@@ -929,6 +965,7 @@ object DomainStrings : AppStrings.Section {
         "domain.onCallBannerWaiting" to "Personne ne s'en est encore occupé",
         "domain.onCallBannerClaim" to "Je m'en occupe",
         "domain.onCallBannerTaken" to "s'en occupe",
+        "domain.onCallSomebodyElse" to "Quelqu'un d'autre",
         "domain.onCallTakenLine" to "{name} s'en occupe",
         "domain.onCallBannerYours" to
             "Vous vous en occupez. Le reste de l'équipe a été prévenu.",

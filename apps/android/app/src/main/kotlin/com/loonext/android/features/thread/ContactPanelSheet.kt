@@ -25,6 +25,7 @@ import com.loonext.android.ui.common.RecordSection
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SectionLabel
 import com.loonext.android.ui.common.choicesBesideDefault
+import com.loonext.android.ui.common.rememberFormSaves
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.CancellationException
@@ -61,7 +62,10 @@ import com.loonext.android.features.contacts.AutosaveField
 import com.loonext.android.features.contacts.CONTACT_ADDRESS_MAX
 import com.loonext.android.features.contacts.CONTACT_NAME_MAX
 import com.loonext.android.features.contacts.CONTACT_NOTES_MAX
+import com.loonext.android.features.contacts.FormError
 import com.loonext.android.features.contacts.consentLine
+import com.loonext.android.features.contacts.rememberFormWork
+import com.loonext.android.features.tasks.TaskNotice
 import com.loonext.android.ui.common.AppSheet
 import com.loonext.android.features.settings.LeadSourceNameForm
 import com.loonext.android.ui.common.AddChip
@@ -99,6 +103,8 @@ internal fun ContactPanelSheet(
     val detail = controller.conversation ?: return
     val contact = controller.contact
     val haptics = rememberHaptics()
+    val lost = t("contactsTasks.saveFailed")
+    val saves = rememberFormSaves(graph.appScope) { graph.taskNotices.tryEmit(TaskNotice(lost)) }
 
     LaunchedEffect(controller) { controller.loadContactPanel() }
 
@@ -140,6 +146,7 @@ internal fun ContactPanelSheet(
                                 placeholder = t("thread.addName"),
                                 singleLine = true,
                                 save = { value -> controller.saveContactField("name", value) },
+                                saves = saves,
                                 quiet = true,
                                 textStyle = MaterialTheme.typography.titleMedium.copy(
                                     color = MaterialTheme.colorScheme.onSurface,
@@ -165,6 +172,7 @@ internal fun ContactPanelSheet(
                         placeholder = t("thread.addAddress"),
                         singleLine = true,
                         save = { value -> controller.saveContactField("address", value) },
+                        saves = saves,
                         quiet = true,
                     )
                     AutosaveField(
@@ -176,6 +184,7 @@ internal fun ContactPanelSheet(
                         placeholder = t("thread.notesPlaceholder"),
                         singleLine = false,
                         save = { value -> controller.saveContactField("notes", value) },
+                        saves = saves,
                         quiet = true,
                     )
                 }
@@ -255,9 +264,8 @@ private fun PreferencesSection(
     onLeadSourceAdded: (LeadSource) -> Unit,
 ) {
     val locale = LocalAppLocale.current
-    val scope = rememberCoroutineScope()
+    val language = rememberFormWork()
     var open by remember { mutableStateOf(false) }
-    var saving by remember { mutableStateOf(false) }
     val contactLocale = controller.contact?.locale
     val companyLocale = controller.company?.locale
     val inheritLabel = MessageLocale.inheritLabel(companyLocale, locale)
@@ -273,13 +281,7 @@ private fun PreferencesSection(
     }
     val summary = listOfNotNull(languageLabel, sourceName).joinToString(", ")
 
-    fun chooseLanguage(next: String?) {
-        saving = true
-        scope.launch {
-            runCatching { controller.saveContactField("locale", next) }
-            saving = false
-        }
-    }
+    fun chooseLanguage(next: String?) = language.run { controller.saveContactField("locale", next) }
 
     Column(Modifier.fillMaxWidth()) {
         Row(
@@ -327,7 +329,7 @@ private fun PreferencesSection(
                         ChoiceChip(
                             label = inheritLabel,
                             chosen = contactLocale == null,
-                            enabled = !saving,
+                            enabled = !language.isBusy,
                             onClick = { chooseLanguage(null) },
                         )
                         choicesBesideDefault(
@@ -338,11 +340,12 @@ private fun PreferencesSection(
                             ChoiceChip(
                                 label = MessageLocale.label(candidate),
                                 chosen = contactLocale == candidate,
-                                enabled = !saving,
+                                enabled = !language.isBusy,
                                 onClick = { chooseLanguage(candidate) },
                             )
                         }
                     }
+                    FormError(language)
                 }
                 if (withSource && leadSources.any { it.archived_at == null }) {
                     Column {

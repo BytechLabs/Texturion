@@ -7,21 +7,24 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  addUnansweredText,
   clearDraft,
   clearFailedSend,
-  clearSendAttempt,
   closeComposerDrafts,
   flushDraftOnExit,
+  lastUnsent,
   loadDraft,
   loadDraftMode,
   loadDraftStartedAt,
   loadFailedSend,
-  loadSendAttempt,
+  loadUnansweredTexts,
+  markTextFailed,
   NEW_CONVERSATION_DRAFT,
   openComposerDraftsFor,
+  putBackUnansweredText,
+  removeUnansweredText,
   saveDraft,
   saveFailedSend,
-  saveSendAttempt,
 } from "./composer-drafts";
 
 /** A minimal localStorage. The suite runs in node, so there is no real one. */
@@ -185,20 +188,54 @@ describe("#299 — the failed send's key survives with the draft it restored", (
     expect(loadDraft("c1")).toBe("running 20 late");
     expect(loadFailedSend("c1")?.key).toBe("key-1");
   });
+});
 
-  it("limits unanswered sends to the author and clears only the acknowledged key", () => {
-    const attempt = { body: "On my way", signature: "On my way ", key: "key-1", media: [] };
-    expect(saveSendAttempt("u1", "c1", attempt)).toBe(true);
-    expect(loadSendAttempt("u2", "c1")).toBeNull();
-    expect(loadSendAttempt("u1", "c2")).toBeNull();
-    expect(loadSendAttempt("u1", "c1")).toEqual(attempt);
+describe("texts without an answer", () => {
+  let store: ReturnType<typeof fakeStorage>;
+  const first = { key: "key-1", body: "On my way", media: [] };
+  const second = { key: "key-2", body: "Do you have a dog?", media: [] };
+  const keys = () => loadUnansweredTexts("u1", "c1").map(({ key }) => key);
 
-    const next = { ...attempt, key: "key-2" };
-    saveSendAttempt("u1", "c1", next);
-    clearSendAttempt("u1", "c1", "key-1");
-    expect(loadSendAttempt("u1", "c1")).toEqual(next);
-    clearSendAttempt("u1", "c1", "key-2");
-    expect(loadSendAttempt("u1", "c1")).toBeNull();
+  beforeEach(() => {
+    closeComposerDrafts();
+    store = fakeStorage();
+    vi.stubGlobal("window", { localStorage: store });
+    openComposerDraftsFor("u1");
+    addUnansweredText("u1", "c1", first);
+    addUnansweredText("u1", "c1", second);
+  });
+
+  it("belong to one person and one conversation, and go one by one", () => {
+    expect(loadUnansweredTexts("u2", "c1")).toEqual([]);
+    expect(loadUnansweredTexts("u1", "c2")).toEqual([]);
+    expect(keys()).toEqual(["key-1", "key-2"]);
+    removeUnansweredText("u1", "c1", "key-1");
+    expect(keys()).toEqual(["key-2"]);
+    putBackUnansweredText("u1", "c1", first, 0);
+    expect(keys()).toEqual(["key-1", "key-2"]);
+  });
+
+  it("count as stuck only once they failed, or while they are on their way here", () => {
+    expect(lastUnsent("c1")).toBeNull();
+    expect(lastUnsent("c1", ["key-2"])?.body).toBe("Do you have a dog?");
+    markTextFailed("u1", "c1", "key-1", "You can't text them.");
+    expect(lastUnsent("c1")?.body).toBe("On my way");
+    expect(loadUnansweredTexts("u1", "c1")[0]).toEqual({ ...first, failed: true, reason: "You can't text them." });
+  });
+
+  it("reads one that an older version stored on its own", () => {
+    store.setItem("loonext:composer-send-attempt:u1:c1", JSON.stringify({ ...first, signature: "On my way " }));
+    expect(keys()).toEqual(["key-1"]);
+  });
+
+  it("stay for as long as the page is open when the browser has no room for them", () => {
+    store.setItem = () => { throw new Error("QuotaExceededError"); };
+    markTextFailed("u1", "c1", "key-2");
+    expect(keys()).toEqual(["key-1", "key-2"]);
+    expect(lastUnsent("c1")?.body).toBe("Do you have a dog?");
+    closeComposerDrafts();
+    openComposerDraftsFor("u1");
+    expect(keys()).toEqual([]);
   });
 });
 
@@ -301,13 +338,13 @@ describe("drafts on a shared browser", () => {
     openComposerDraftsFor("u1");
   });
 
-  const attempt = { signature: "s", key: "k", body: "b", media: [] };
+  const attempt = { key: "k", body: "b", media: [] };
 
   it("removes drafts and unfinished sends on sign-out, and nothing else", () => {
     store.setItem("theme", "dark");
     saveDraft("c1", "half a thought", "note", "2026-12-01T00:00:00Z");
     saveFailedSend("c1", { signature: "s", key: "k" });
-    saveSendAttempt("u1", "c1", attempt);
+    addUnansweredText("u1", "c1", attempt);
     closeComposerDrafts();
     expect([...store.map.keys()]).toEqual(["theme"]);
   });
@@ -315,7 +352,7 @@ describe("drafts on a shared browser", () => {
   it("keeps nothing that is written after sign-out", () => {
     closeComposerDrafts();
     saveDraft("c1", "still in the box");
-    saveSendAttempt("u1", "c1", attempt);
+    addUnansweredText("u1", "c1", attempt);
     expect(store.map.size).toBe(0);
   });
 

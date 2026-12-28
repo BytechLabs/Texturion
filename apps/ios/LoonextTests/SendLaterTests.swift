@@ -260,8 +260,8 @@ final class SendLaterTests: XCTestCase {
             clock_timezone: "America/Vancouver",
             status: "pending"
         )
-        XCTAssertNil(scheduledMediaLabel(row))
+        XCTAssertNil(scheduledMediaLabel(row, locale: "en"))
         row.media = [ScheduledMedia(content_type: "image/jpeg"), ScheduledMedia(content_type: "image/png")]
-        XCTAssertEqual(scheduledMediaLabel(row), "2 photos")
+        XCTAssertEqual(scheduledMediaLabel(row, locale: "en"), "2 photos")
     }
 }

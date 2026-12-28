@@ -8,6 +8,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -84,6 +85,7 @@ class HoursCardsTest {
     private val patches = CopyOnWriteArrayList<String>()
     private var hoursOpened = 0
 
+    @Volatile private var refusesPatches = false
     @Volatile private var members = DANA
     @Volatile private var shifts = "[]"
     private val shiftBodies = CopyOnWriteArrayList<String>()
@@ -108,6 +110,7 @@ class HoursCardsTest {
                 "PATCH /v1/company" -> {
                     val patch = request.body?.utf8().orEmpty()
                     patches += patch
+                    if (refusesPatches) return MockResponse(code = 503, body = "{}")
                     MockResponse(body = JsonObject(companyJson() + Json.parseToJsonElement(patch).jsonObject).toString())
                 }
                 "GET /v1/members" -> MockResponse(body = """{"data":[$members]}""")
@@ -277,6 +280,26 @@ class HoursCardsTest {
         isOpen = false
 
         awaitPatch("""{"mctb_message":"Text us your address."}""")
+    }
+
+    @Test
+    fun `words that couldn't be saved on leaving are said to be lost`() {
+        var isOpen by mutableStateOf(true)
+        val said = CopyOnWriteArrayList<String>()
+        company = company.copy(mctb_enabled = true, mctb_message = "Call you back soon.")
+        render {
+            LaunchedEffect(Unit) { graph.taskNotices.collect { notice -> said += notice.text } }
+            if (isOpen) MissedCallTextCard(it, company) { next -> company = next }
+        }
+        refusesPatches = true
+
+        compose.onNodeWithText("Call you back soon.").performScrollTo()
+            .performTextReplacement("Text us your address.")
+        isOpen = false
+
+        awaitUntil("the notice") { said.isNotEmpty() }
+        assertEquals(listOf(en("contactsTasks.saveFailed")), said.toList())
+        assertEquals(1, patches.size)
     }
 
     @Test

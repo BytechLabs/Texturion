@@ -7,7 +7,7 @@ enum ImportNames {
     static func of(_ candidate: ContactImportCandidate, _ result: ImportResult) -> [Int: String] {
         let wanted = Set((result.errors + result.consent_refusals + result.detail_warnings).map(\.row))
         if wanted.isEmpty { return [:] }
-        let text = String(decoding: candidate.bytes, as: UTF8.self)
+        let text = ContactFile.text(candidate.bytes)
         let names = candidate.kind == .csv ? rowNames(text, candidate.declaredColumns) : cardNames(text)
         return names.filter { wanted.contains($0.key) }
     }
@@ -60,13 +60,11 @@ enum ImportNames {
     private static func cardNames(_ text: String) -> [Int: String] {
         var names: [Int: String] = [:]
         var card = 0
-        for line in VCardProperties.unfold(text) {
+        for line in ContactFile.vcardLines(text) {
             if VCardProperties.isBoundary(line.trimmingCharacters(in: .whitespacesAndNewlines), "BEGIN") {
                 card += 1
             }
-            guard names[card] == nil, let parsed = VCardProperties.contentLine(line), parsed.name == "FN",
-                  // An encoded name would show as its codes, so that card goes by its number.
-                  !parsed.params.contains(where: { $0.name == "ENCODING" })
+            guard names[card] == nil, let parsed = VCardProperties.contentLine(line), parsed.name == "FN"
             else { continue }
             let name = (parsed.value ?? "")
                 .replacingOccurrences(of: #"\,"#, with: ",")

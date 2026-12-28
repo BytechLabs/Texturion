@@ -15,6 +15,7 @@ import {
 import { useTags } from "@/lib/api/tags";
 import { useMembers } from "@/lib/api/team";
 import type { ConversationListItem } from "@/lib/api/types";
+import { sendEach } from "@/lib/api/send-each";
 import type { BulkConversationsBody } from "@/lib/inbox/bulk-selection";
 import { queueThreadHeading, useInboxFocus } from "@/lib/inbox/navigation-focus";
 import { useSingleKeyShortcuts } from "@/lib/inbox/shortcut-preference";
@@ -168,8 +169,8 @@ export function useInboxShortcuts({
         }
         case "toggleUnread": {
           const onError = () => toast.error(translate("inbox.shortcutFailed"));
-          if (row.unread) markRead.mutate(row.id, { onError });
-          else markUnread.mutate(row.id, { onError });
+          if (row.unread) sendEach(markRead, row.id, { onError });
+          else sendEach(markUnread, row.id, { onError });
           return;
         }
         case "snooze":
@@ -208,7 +209,7 @@ export function useInboxShortcuts({
           onClose={close}
           onPick={(at) => {
             const until = new Date(Number(at)).toISOString();
-            snooze.mutate(
+            sendEach(snooze,
               { conversationId: picker.id, until, kind },
               {
                 onSuccess: () => toastSnoozed(until, t),
