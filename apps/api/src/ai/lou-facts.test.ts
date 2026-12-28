@@ -710,6 +710,8 @@ describe("filling an answer in from the lookups", () => {
       expect(refused("Avery's task is [[L1.2.due_at]].", bare, ["When is Avery's task?"])[0]).toMatch(nowhere);
       expect(refused("Avery Stone:\n[[L1.2.due_at]]", bare, ["When is Avery Stone's task?"])[0]).toMatch(nowhere);
       expect(refused("About Avery Stone: the task is [[L1.2.due_at]].", bare, ["When is Avery Stone's task?"])[0]).toMatch(nowhere);
+      // A word Loonext calls a column by has its capital from opening a sentence, and from nowhere else: after that it is a name.
+      expect(refused("The task of Rue is [[L1.2.due_at]].", bare, ["When is Rue's task?"])[0]).toMatch(nowhere);
       // The name came from another lookup, and nothing ties that lookup to this one.
       const two = withTasks();
       two.record("query", { table: "contacts", columns: ["name"] }, { rows: [{ name: "Avery Stone" }], more: false });
@@ -1514,12 +1516,12 @@ describe("an answer in parts, each saying whose words it is", () => {
   });
 
   it("says of every value in a list which column it is, so one time is never read as another", () => {
-    // Run 19: asked who is waiting for a reply, Lou listed the time of the last message under "awaiting reply since is not empty".
+    // Run 19: asked who is waiting for a reply, Lou listed the time of the last message under what the lookup had asked for.
     const ledger = new LouLedger(TORONTO);
     const waiting = { table: "conversations", columns: ["contact_id.name", "last_message_at"], where: [{ column: "awaiting_reply_since", op: "empty", value: false }] };
     ledger.record("query", waiting, { rows: [{ "contact_id.name": "Jordan Pike", contact_id: "c1", "contact_id.phone_e164": "+12125550132", last_message_at: "2026-12-27T16:15:00.000Z" }], more: false });
     expect(shown("Conversations:\n[[rows L1: contact_id.name, last_message_at]]", ledger)).toBe(
-      "Conversations:\n\nconversations that are waiting for a reply:\n- customer: “Jordan Pike”, last message: Sunday, December 27, 2026 at 11:15 a.m.",
+      "Conversations:\n\nconversations that are new and that nobody has answered or taken yet:\n- customer: “Jordan Pike”, last message: Sunday, December 27, 2026 at 11:15 a.m.",
     );
     // In a sentence it is the same, unless Lou's words right before the time say which time it is.
     expect(shown("[[L1.1.contact_id.name]]: [[L1.1.last_message_at]]", ledger)).toBe("“Jordan Pike”: Sunday, December 27, 2026 at 11:15 a.m. (last message)");
@@ -1813,6 +1815,10 @@ describe("a draft, which a customer would read", () => {
     const whose = /name somebody or something beside a value|beside a name or a word of yours that belongs to another of its rows/;
     expect(refused("[[L1.2.title]]\n\n> Hi Avery, see you [[L1.2.due_at]].", ledger, ["Draft a text to Avery about the visit."]).join(" ")).toMatch(whose);
     expect(refused("[[L1.2.title]]\n\n> Hi Jordan, see you [[L1.2.due_at]].", ledger, asked).join(" ")).toMatch(whose);
+    // A word Loonext calls a column by is a name like any other in a draft: "Rue" is somebody, and not who this task is for.
+    for (const somebody of ["Rue", "Ville"]) {
+      expect(refused(`[[L1.2.title]]\n\n> Hi ${somebody}, see you [[L1.2.due_at]].`, ledger, asked).join(" "), somebody).toMatch(whose);
+    }
     expect(shown("[[L1.2.title]]\n\n> Hi Sam, see you [[L1.2.due_at]].", ledger, ["Draft a text to Sam about the visit."])).toContain("Filled in from a task (“Clean”, customer: “Sam Rivera”)");
     // Two rows, or two lookups, are paired by the model.
     const oneRow = /A draft fills in values of one row of one lookup/;
@@ -2092,7 +2098,8 @@ describe("a draft, which a customer would read", () => {
     const onTheirWord = shown("[[L1.1.title]]\n\n> Hi Jordan, your visit is confirmed.", ledger, ["Draft a text to Jordan: the visit is confirmed."]);
     expect(onTheirWord).toMatch(/> Hi Jordan, your visit is confirmed\.\nFrom your message, not from your records: “confirmed”\.\n?$/);
     // A sentence that names somebody the draft is not for says nothing of this one.
-    for (const other of ["Riley has paid. Draft a text to Jordan.", "Riley Marsh paid.\nDraft a text to Jordan"]) {
+    // Also when their name is a word Loonext calls a column by: in the person's words a capital is a name's.
+    for (const other of ["Riley has paid. Draft a text to Jordan.", "Riley Marsh paid.\nDraft a text to Jordan", "Rue has paid. Draft a text to Jordan.", "Ville paid.\nDraft a text to Jordan"]) {
       expect(refused("[[L1.1.title]]\n\n> Hi Jordan, thank you, you have paid.", ledger, [other]).join(" "), other).toMatch(claim);
     }
     expect(shown("[[L1.1.title]]\n\n> Hi Jordan, thank you, you have paid.", ledger, ["Jordan has paid. Draft a text to Jordan."])).toContain("not from your records: “paid”.");

@@ -5,7 +5,7 @@
  * never reads that name: wherever the server writes what a value is, or what was looked for,
  * it writes the name from `lou-names.json`. The test beside this file fails when a table, a
  * link or a column Lou can read has no name in either language, so a new one cannot reach an
- * answer as `awaiting reply since`.
+ * answer as `last message at`.
  *
  * The names are a written list and nothing here works one out. A value read through a link is
  * named with the link: "customer name" in English, "nom du client" in French, which is why a

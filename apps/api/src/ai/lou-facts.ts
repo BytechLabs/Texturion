@@ -1696,20 +1696,30 @@ function stillToCome(lookup: LouLookup | undefined, showing: LouShowing): boolea
   return Number.isFinite(at) && at >= showing.now.getTime();
 }
 
+/** What stands before the word that opens a sentence: nothing, or the end of the sentence or line before it. */
+const OPENS = /(?:^|[.!?\n])[\s\-*\u2022"“«]*$/u;
+
 /**
  * A lookup of which one sentence shows a row's value beside a word of Lou's own that names
  * another of its rows and not the one shown: a name typed from the first row beside the
  * second row's time. The database pairs records. Typed, a name pairs with whatever stands next.
  */
-function typedNames(wrote: string, ledger: LouLedger, own: ReadonlySet<string>): { typed: Set<string>; names: Set<string> } {
+
+function typedNames(wrote: string, ledger: LouLedger, own: ReadonlySet<string>, opens = false): { typed: Set<string>; names: Set<string> } {
   const typed = new Set<string>();
   /** Words typed with a capital that are no everyday word: somebody's or something's name. */
   const names = new Set<string>();
-  for (const word of wrote.normalize("NFC").match(WORD) ?? []) {
+  const normal = wrote.normalize("NFC");
+  for (const found of normal.matchAll(new RegExp(WORD.source, WORD.flags))) {
+    const [word] = found;
+    // Where Lou's own sentence opens, a column's name has its capital from standing there: "Rue" before a street.
+    // Anywhere else, and in a draft or in the person's words, a capital is a name's.
+    const opening = opens && OPENS.test(normal.slice(0, found.index));
     for (const piece of word.split(/['’]/)) {
       typed.add(piece.toLowerCase());
-      // A day of the week is read as a day, a column's name ("Rue") names no record, and the person's own name is nobody's record.
-      if (/^\p{Lu}/u.test(word) && piece.length >= 2 && !louEverydayWord(piece) && !louDayWord(piece) && !louNamesAColumn(piece)) names.add(piece.toLowerCase());
+      // A day of the week is read as a day, and the person's own name is nobody's record.
+      if (!/^\p{Lu}/u.test(word) || piece.length < 2 || louEverydayWord(piece) || louDayWord(piece)) continue;
+      if (!(opening && louNamesAColumn(piece))) names.add(piece.toLowerCase());
     }
   }
   // A name the records hold is a name however it is typed: "avery's visit".
@@ -1724,8 +1734,9 @@ function misnamed(
   whole: ReadonlySet<string>,
   ledger: LouLedger,
   own: ReadonlySet<string>,
+  opens = false,
 ): { ref: string; why: "other" | "nowhere" } | null {
-  const { typed, names } = typedNames(wrote, ledger, own);
+  const { typed, names } = typedNames(wrote, ledger, own, opens);
   if (typed.size === 0) return null;
   for (const ref of new Set(sentence.map((one) => one.ref))) {
     const lookup = ledger.get(ref);
@@ -1979,7 +1990,7 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
         `One sentence took values from ${first} and ${second}. Which record goes with which is the database's to say, not yours: follow a link with a dot in one lookup, as in contact_id.name, or give each lookup a sentence of its own. [[count L1]] and [[sum L1: column]] both work on one lookup of rows.`,
       );
     }
-    misnames(misnamed(`${wrote.before} ${wrote.text}`, sentence, whole, ledger, own));
+    misnames(misnamed(`${wrote.before}\n${wrote.text}`, sentence, whole, ledger, own, !inDraft));
     // Whose words a text is, is the server's to say. A name beside a text reads as its writer's, so only the writer's stands there.
     for (const shown of sentence) {
       const lookup = SAID_COLUMNS.has(ownName(shown.column)) ? ledger.get(shown.ref) : undefined;
@@ -2014,7 +2025,7 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
       }
     }
     // A time or a number says which one it is, unless Lou's words before it do, as in "due [[L1.1.due_at]]". A record
-    // holds several times, and the time of the last message shown bare under "waiting for a reply" would be read as the wait.
+    // holds several times, and the time of the last message shown bare under what the lookup asked for would be read as that time.
     // Only the words since the value before it name a value, and the heading names the first: "the due date is A and it
     // was made B" names each once, whichever way round the two were filled in.
     const between = wrote.text.split(FINDING);
@@ -2255,7 +2266,7 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
         // A row that has no such column shows nothing for it: it was not asked of that row, so nothing is said.
         const held = columns.filter((one) => Object.hasOwn(row, one));
         // What the record is called and what somebody wrote stand as they are. Every other value says which column it is:
-        // a time shown bare under "waiting for a reply" would be read as the time it has waited since, whatever time it is.
+        // a time shown bare under what the lookup asked for would be read as that time, whatever time it is.
         const called = held.find((one) => CALLED.has(one)) ?? held.find((one) => NAMING_COLUMNS.includes(one) && !one.includes("."));
         for (const [at, column] of held.entries()) {
           const bare = lookup.kind !== "rows" || column === called || SAID_COLUMNS.has(column) || !says(row[column]);

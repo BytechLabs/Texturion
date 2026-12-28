@@ -93,7 +93,20 @@ describe("what Lou's records are called in front of a person", () => {
   it("says what a table's rows are by a time they have or lack", () => {
     expect(louStateName("tasks", "done_at", false, "en")).toBe("that are not finished");
     expect(louStateName("tasks", "done_at", true, "fr")).toBe("qui sont terminées");
-    expect(louStateName("conversations", "awaiting_reply_since", true, "en")).toBe("that are waiting for a reply");
+    // The clock that starts on a new conversation and stops when somebody answers or takes it. It is not "waiting for a reply":
+    // a customer who wrote again after an answer is waiting too, and this says nothing of them.
+    expect(louStateName("conversations", "awaiting_reply_since", true, "en")).toBe("that are new and that nobody has answered or taken yet");
+    expect(louStateName("conversations", "awaiting_reply_since", false, "en")).toBe("that are not new or that somebody has answered or taken");
+    expect(louStateName("conversations", "awaiting_reply_since", true, "fr")).toBe("qui sont nouvelles, sans réponse, et que personne n'a encore prises en charge");
+    expect(louColumnName("awaiting_reply_since", "en")).toBe("new and not answered or taken since");
+    for (const locale of ["en", "fr"] as const) {
+      for (const holds of [true, false]) expect(louStateName("conversations", "awaiting_reply_since", holds, locale)).not.toMatch(/waiting|attend/u);
+    }
+    // A request that was paid and then refunded or disputed still holds the time it was paid.
+    expect(louStateName("payment_requests", "paid_at", true, "en")).toBe("that were paid");
+    expect(louStateName("payment_requests", "paid_at", false, "en")).toBe("that were never paid");
+    expect(louStateName("payment_requests", "paid_at", true, "fr")).toBe("qui ont été payées");
+    expect(louStateName("payment_requests", "paid_at", false, "fr")).toBe("qui n'ont jamais été payées");
     expect(louStateName("tasks", "due_at", true, "en")).toBeNull();
     expect(louStateName(null, "done_at", true, "en")).toBeNull();
   });

@@ -473,8 +473,8 @@ export const LOU_QUESTIONS: readonly LouQuestion[] = [
     },
   },
   {
-    id: "waiting-on-us",
-    ask: "Which customers are waiting for a reply from us?",
+    id: "new-unanswered",
+    ask: "Which new conversations has nobody answered or taken yet?",
     must: ["Jordan Pike", "Morgan Hale"],
     never: ["Riley Marsh", "Casey Lund", "Taylor Brook"],
     reference: {
