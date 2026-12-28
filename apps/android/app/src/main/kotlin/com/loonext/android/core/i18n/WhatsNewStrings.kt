@@ -3,6 +3,8 @@ package com.loonext.android.core.i18n
 
 object WhatsNewStrings : AppStrings.Section {
     override val en = mapOf(
+        "whatsNew.automaticTextsStartOffTitle" to "Automatic texts are off until you turn them on",
+        "whatsNew.automaticTextsStartOffBody" to "“Text the customer back” in an emergency and “Ask how it went after a task” are now off, unless you had set them yourself. Your team still gets the emergency alert. Turn on what you want in Settings.",
         "whatsNew.forYouInOneListTitle" to "For you is one short list",
         "whatsNew.forYouInOneListBody" to "What needs you now is on top: a text that didn’t go, today’s visits, a new customer, a late task, somebody who called. Everything else is one line, such as the money you’re owed. Press a line to open it.",
         "whatsNew.inviteWithALinkTitle" to "Invite somebody with a link",
@@ -25,11 +27,11 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.plannerOneWeekBody" to "See who’s doing what this week. Pick a task, the people and the days, and it’s booked and on their list. Don’t know who yet? Book the day and choose later. When plans change, move one visit or the whole day.",
         "whatsNew.bookedVisitsReachCustomersTitle" to "Customers hear about booked visits",
         "whatsNew.bookedVisitsReachCustomersBody" to "When you book a visit, choose “Text Maria about this visit” and Loonext sends the day and time. Your reminders follow if you use them, and if the visit moves the customer gets a text you can edit or stop.",
-        "whatsNew.leadSourcesCardTitle" to "See where your customers come from",
-        "whatsNew.leadSourcesCardBody" to "In Settings, Numbers, press a number and say whether it's on the truck, in the ad or somewhere else. Its calls and texts are counted for you, and For you shows which source brings the most customers.",
     )
 
     override val frCA = mapOf(
+        "whatsNew.automaticTextsStartOffTitle" to "Les textos automatiques sont désactivés au départ",
+        "whatsNew.automaticTextsStartOffBody" to "La réponse au client en cas d’urgence et « Demander comment ça s’est passé » sont désactivées, sauf si vous les aviez réglées. Votre équipe reçoit toujours l’alerte. Activez ce que vous voulez dans les paramètres.",
         "whatsNew.forYouInOneListTitle" to "Pour vous tient en une courte liste",
         "whatsNew.forYouInOneListBody" to "Ce qui vous attend est en haut : un texto non envoyé, les visites du jour, un nouveau client, une tâche en retard, un appel manqué. Le reste tient en une ligne, comme l’argent qu’on vous doit. Touchez-la pour l’ouvrir.",
         "whatsNew.inviteWithALinkTitle" to "Invitez quelqu’un avec un lien",
@@ -52,7 +54,5 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.plannerOneWeekBody" to "Choisissez une tâche, les personnes et les jours : c’est planifié et dans leur liste. Pas encore sûr? Réservez le jour et choisissez plus tard. Si les plans changent, déplacez une visite ou toute la journée.",
         "whatsNew.bookedVisitsReachCustomersTitle" to "Vos clients sont avisés des visites",
         "whatsNew.bookedVisitsReachCustomersBody" to "Une visite planifiée peut être annoncée au client par texto, avec la date et l’heure. Vos rappels suivent si vous en utilisez, et si elle change, il reçoit un texto que vous pouvez modifier ou arrêter.",
-        "whatsNew.leadSourcesCardTitle" to "Sachez d’où viennent vos clients",
-        "whatsNew.leadSourcesCardBody" to "Dans Paramètres, Numéros, choisissez un numéro et dites s’il est sur le camion ou dans la publicité. Ses appels et ses textos sont comptés pour vous, et l’onglet Pour vous montre la source qui amène le plus de clients.",
     )
 }

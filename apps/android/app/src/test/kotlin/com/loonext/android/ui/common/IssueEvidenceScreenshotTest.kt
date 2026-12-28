@@ -2726,7 +2726,7 @@ class IssueEvidenceScreenshotTest {
         locale: String = MessageLocale.EN,
         press: (() -> Unit)? = null,
     ) {
-        extraJson["/v1/appointment-reminders"] = REMINDERS_JSON
+        extraJson["/v1/appointment-reminders"] = if (isOn) REMINDERS_JSON else """{"rules":[],"suggested":[],"cap":2}"""
         shoot(name, dark, heightDp = if (isOn || press != null) 2400 else 1200, widthDp = if (locale == MessageLocale.EN) 390 else 360, settle = true, afterShow = { press?.invoke() }) {
             CompositionLocalProvider(LocalAppLocale provides locale) {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 12.dp)) {
@@ -2736,12 +2736,15 @@ class IssueEvidenceScreenshotTest {
         }
     }
 
+    /** Off is how a new workspace starts: the crew is alerted, and nothing goes to a customer by itself. */
     private fun automaticTextsCompany(isOn: Boolean = true) = previewCompany().copy(
         business_hours = listOf("mon", "tue", "wed", "thu", "fri").associateWith { DayHours("08:00", "17:00") },
         mctb_enabled = isOn,
         away_enabled = isOn,
-        emergency_keyword_enabled = isOn,
+        emergency_keyword_enabled = true,
         emergency_effective_keywords = listOf("URGENT", "EMERGENCY", "911", "SOS"),
+        emergency_effective_message = "We got your message and somebody will call you shortly.",
+        emergency_reply_enabled = isOn,
         rating_ask_enabled = isOn,
     )
 

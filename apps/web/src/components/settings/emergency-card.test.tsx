@@ -1,7 +1,7 @@
 /**
  * @vitest-environment happy-dom
  */
-import { cleanup, fireEvent, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render as renderClosed, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -65,6 +65,14 @@ describe("EmergencyCard — #460", () => {
     for (const word of EMERGENCY_KEYWORDS) {
       expect(html).toContain(word);
     }
+  });
+
+  it("shows while it is closed what the customer gets, and only the words when they get nothing", () => {
+    const line = (company: CompanyView) =>
+      renderClosed(<EmergencyCard company={company} canEdit />).container.textContent;
+    expect(line(companyWith({}))).toContain(emergencyReplyBody(null));
+    cleanup();
+    expect(line(companyWith({ emergency_reply_enabled: false }))).toContain(EMERGENCY_KEYWORDS.join(", "));
   });
 
   it("shows the owner's own words once they have set them", () => {

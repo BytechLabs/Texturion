@@ -99,6 +99,17 @@ values ('e4140000-0000-4000-8000-000000000002', 'Frostline Heating',
         'e4140000-0000-4000-8000-000000000001', 'CA', '416', now(),
         'active', 'starter');
 
+-- D316: a new workspace texts nobody back by itself, so this one turns it on.
+do $$
+begin
+  if (select emergency_reply_enabled from public.companies
+       where id = 'e4140000-0000-4000-8000-000000000002') then
+    raise exception 'EK-0 FAILED: the reply to an emergency starts on';
+  end if;
+  update public.companies set emergency_reply_enabled = true
+   where id = 'e4140000-0000-4000-8000-000000000002';
+end $$;
+
 insert into public.company_members (company_id, user_id, role)
 values ('e4140000-0000-4000-8000-000000000002',
         'e4140000-0000-4000-8000-000000000001', 'owner');

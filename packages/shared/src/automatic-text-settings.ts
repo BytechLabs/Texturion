@@ -38,7 +38,7 @@ export const AUTOMATIC_TEXT_DEFAULTS: AutomaticTextSettings = {
   hold_reminders_on_reply: true,
   hold_rating_ask_on_reply: true,
   hold_reminders_unverified_calendar: true,
-  rating_ask_enabled: true,
+  rating_ask_enabled: false,
   rating_ask_delay_hours: RATING_ASK_DELAY_HOURS,
   rating_ask_expiry_hours: RATING_ASK_HORIZON_HOURS,
   rating_ask_cooldown_days: 30,

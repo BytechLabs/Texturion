@@ -41,7 +41,7 @@ export const COMPANY_SETTING_DEFAULTS = {
     // turns it back on already says it is off.
   },
   emergency_keyword_enabled: { value: true, revenue: true },
-  emergency_reply_enabled: { value: true, revenue: true },
+  emergency_reply_enabled: { value: false, revenue: true },
   overage_cap_multiplier: { value: 3, revenue: true },
   mctb_enabled: { value: false },
   caller_id_lookup: { value: true },

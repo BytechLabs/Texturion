@@ -20,14 +20,14 @@ final class AutomaticTextsTests: XCTestCase {
     // MARK: decoding
 
     /// A Worker that predates the settings omits every key; each reads as the
-    /// server's default, never false or 0.
+    /// server's default.
     func testAbsentKeysDecodeToTheServerDefaults() throws {
         let c = try company()
         XCTAssertTrue(c.hold_scheduled_on_reply)
         XCTAssertTrue(c.hold_reminders_on_reply)
         XCTAssertTrue(c.hold_rating_ask_on_reply)
         XCTAssertTrue(c.hold_reminders_unverified_calendar)
-        XCTAssertTrue(c.rating_ask_enabled)
+        XCTAssertFalse(c.rating_ask_enabled)
         XCTAssertEqual(c.rating_ask_delay_hours, 4)
         XCTAssertEqual(c.rating_ask_expiry_hours, 24)
         XCTAssertEqual(c.rating_ask_cooldown_days, 30)

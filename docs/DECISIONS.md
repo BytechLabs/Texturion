@@ -10571,7 +10571,7 @@ probe `messages`.
 | `companies.call_screening` | `"flag"` | yes | Likely spam is marked, never sent away, so a real caller is never dropped. |
 | `companies.us_texting_enabled` | `true` |  | Turning it off stops every text to a US number; only a Canadian business can, at signup. |
 | `companies.emergency_keyword_enabled` | `true` | yes | A customer who writes about an emergency is flagged to the crew at once. |
-| `companies.emergency_reply_enabled` | `true` | yes | A customer reporting an emergency hears straight away that the crew has been told. |
+| `companies.emergency_reply_enabled` | `false` | yes | A text that goes out by itself is the owner's choice. The crew is alerted either way. |
 | `companies.overage_cap_multiplier` | `3` | yes | Sending pauses at three times the plan's allowance, with a warning first, so a bill cannot run away; the owner can raise or clear it. |
 | `companies.mctb_enabled` | `false` |  | A missed-call text goes out in the business's name, so the owner writes and turns it on. |
 | `companies.caller_id_lookup` | `true` |  | An unknown caller's name is looked up so the crew knows who is ringing. |
@@ -10590,7 +10590,7 @@ probe `messages`.
 | `companies.hold_reminders_on_reply` | `true` |  | A reminder queued before the customer replied waits for a person, so it cannot contradict what they said. |
 | `companies.hold_rating_ask_on_reply` | `true` |  | A rating question is held while the customer is mid-conversation. |
 | `companies.hold_reminders_unverified_calendar` | `true` |  | A reminder from a calendar that has not synced lately waits, so it cannot give a wrong time. |
-| `companies.rating_ask_enabled` | `true` |  | Asking how a finished job went brings reviews, and the owner can turn it off. |
+| `companies.rating_ask_enabled` | `false` |  | A text that goes out by itself is the owner's choice. |
 | `companies.rating_ask_delay_hours` | `4` |  | The question comes a few hours after the job, not while the crew is still there. |
 | `companies.rating_ask_expiry_hours` | `24` |  | A rating question not sent within a day is dropped as stale. |
 | `companies.rating_ask_cooldown_days` | `30` |  | A customer is asked at most once a month. |
@@ -12087,3 +12087,12 @@ Automatic texts was four phone screens long and Calling two, because every card 
 - **What needs somebody is never folded away**: no business hours set, texts that can't go out yet, an away reply that names an emergency word nobody is alerted about. A card can't be shut over something it would lose: unsaved words, a recording, a save that failed.
 - Caller ID, and After hours without business hours, have no line and stay open: what they hold is as short as the line would be.
 - The card does all this itself, given the line to show, so any other long settings page can do the same.
+
+## D316 - a text that goes out by itself starts off (amends D158, D162)
+
+- **We assume nothing about a business.** What customers get without a person writing it is that business's voice, so each automatic text is off until somebody who runs the workspace turns it on in Settings, under Automatic texts.
+- **Two were on for everyone**: the reply to a text about an emergency, and the question after a finished task. Both are off now, for new workspaces and for every existing one where nobody ever saved that setting. A workspace that did save it, or wrote the reply's words, keeps what it chose.
+- **An emergency still alerts the crew at once.** That alert goes to the team, not to the customer.
+- **The answers to STOP and HELP stay**, because carriers require them.
+- **Setup doesn't ask about them.** A new workspace would have to decide about texts it hasn't needed yet, and off is already the safe answer.
+- A new automatic text follows the same rule: off, and its words are there to read the moment it is switched on.

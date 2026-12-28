@@ -24,7 +24,7 @@ const AT_DEFAULTS = {
   away_enabled: false,
   call_screening: "flag",
   emergency_keyword_enabled: true,
-  emergency_reply_enabled: true,
+  emergency_reply_enabled: false,
   overage_cap_multiplier: 3,
 };
 

@@ -7,7 +7,7 @@ import Foundation
 /// ranges are the SERVER's (PATCH /v1/company); a value outside a list can only
 /// have been set elsewhere, so the picker adds it rather than hiding it.
 
-/// The five on/off settings. Every one defaults to on.
+/// The five on/off settings. The holds start on, and what texts a customer starts off (D316).
 enum AutoTextFlag: CaseIterable, Sendable {
     case holdScheduled
     case holdReminders

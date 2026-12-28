@@ -595,7 +595,7 @@ struct CompanyView: Codable, Sendable {
     /// that asks a homeowner to send it is on by default too.
     @Default<DefaultTrue> var emergency_keyword_enabled: Bool
     /// #553: whether we TEXT BACK, separately from whether we notice at all.
-    @Default<DefaultTrue> var emergency_reply_enabled: Bool
+    @Default<DefaultFalse> var emergency_reply_enabled: Bool
     /// #460: the workspace's own emergency words, or nil for the product list.
     /// Nil means "use the default", never "watch for nothing".
     var emergency_keywords: [String]?
@@ -691,7 +691,7 @@ struct CompanyView: Codable, Sendable {
     @Default<DefaultTrue> var hold_reminders_on_reply: Bool
     @Default<DefaultTrue> var hold_rating_ask_on_reply: Bool
     @Default<DefaultTrue> var hold_reminders_unverified_calendar: Bool
-    @Default<DefaultTrue> var rating_ask_enabled: Bool
+    @Default<DefaultFalse> var rating_ask_enabled: Bool
     @Default<DefaultRatingAskDelayHours> var rating_ask_delay_hours: Int
     @Default<DefaultRatingAskExpiryHours> var rating_ask_expiry_hours: Int
     @Default<DefaultRatingAskCooldownDays> var rating_ask_cooldown_days: Int

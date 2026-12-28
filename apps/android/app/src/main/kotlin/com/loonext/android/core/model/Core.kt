@@ -616,7 +616,7 @@ data class CompanyView(
      */
     val emergency_keyword_enabled: Boolean = true,
     /** #553: whether we TEXT BACK, separately from whether we notice at all. */
-    val emergency_reply_enabled: Boolean = true,
+    val emergency_reply_enabled: Boolean = false,
     /**
      * #460: the workspace's own emergency words, or null for the product list.
      * Null means "use the default", never "watch for nothing".
@@ -666,7 +666,7 @@ data class CompanyView(
     val hold_reminders_on_reply: Boolean = true,
     val hold_rating_ask_on_reply: Boolean = true,
     val hold_reminders_unverified_calendar: Boolean = true,
-    val rating_ask_enabled: Boolean = true,
+    val rating_ask_enabled: Boolean = false,
     val rating_ask_delay_hours: Int = 4,
     val rating_ask_expiry_hours: Int = 24,
     val rating_ask_cooldown_days: Int = 30,

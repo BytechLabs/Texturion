@@ -2328,7 +2328,7 @@ describe("POST /v1/tasks/bulk (#478)", () => {
     });
     const endpoints = stubRoute(restMatch(env, "GET", "webhook_endpoints"), () => [{ id: "endpoint" }]);
     const deliveries = stubRoute(restMatch(env, "POST", "webhook_deliveries"), () => []);
-    const settings = stubRoute(restMatch(env, "GET", "companies"), () => []);
+    const settings = stubRoute(restMatch(env, "GET", "companies"), () => [{ rating_ask_enabled: true }]);
     const ratingReads = stubRoute(restMatch(env, "GET", "tasks"), () => []);
     vi.mocked(notifyTaskChangeSafely).mockClear();
     stubFetch(
