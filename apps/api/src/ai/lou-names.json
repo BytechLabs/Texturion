@@ -77,7 +77,7 @@
     "asked_at": ["asked", "demande"],
     "assignee_ids": ["everyone assigned", "toutes les personnes assignées"],
     "automated": ["sent automatically", "envoyé automatiquement"],
-    "awaiting_reply_since": ["new and not answered or taken since", "nouvelle, sans réponse ni prise en charge depuis"],
+    "awaiting_reply_since": ["under Unanswered since", "sous Sans réponse depuis"],
     "body": ["text", "texte"],
     "business_name": ["business name", "nom de l'entreprise"],
     "caller_e164": ["caller's number", "numéro de l'appelant"],
@@ -204,7 +204,7 @@
   "states": {
     "tasks.done_at": ["that are finished", "that are not finished", "qui sont terminées", "qui ne sont pas terminées"],
     "messages.done_at": ["that are marked done", "that are not marked done", "qui sont marqués comme faits", "qui ne sont pas marqués comme faits"],
-    "conversations.awaiting_reply_since": ["that are new and that nobody has answered or taken yet", "that are not new or that somebody has answered or taken", "qui sont nouvelles, sans réponse, et que personne n'a encore prises en charge", "qui ne sont pas nouvelles, ou qui ont reçu une réponse ou été prises en charge"],
+    "conversations.awaiting_reply_since": ["that are under Unanswered in the inbox", "that are not under Unanswered in the inbox", "qui sont sous Sans réponse dans la boîte de réception", "qui ne sont pas sous Sans réponse dans la boîte de réception"],
     "conversations.closed_at": ["that are closed", "that are not closed", "qui sont fermées", "qui ne sont pas fermées"],
     "conversations.pinned_at": ["that are pinned", "that are not pinned", "qui sont épinglées", "qui ne sont pas épinglées"],
     "messages.pinned_at": ["that are pinned", "that are not pinned", "qui sont épinglés", "qui ne sont pas épinglés"],

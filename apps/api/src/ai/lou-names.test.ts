@@ -93,14 +93,16 @@ describe("what Lou's records are called in front of a person", () => {
   it("says what a table's rows are by a time they have or lack", () => {
     expect(louStateName("tasks", "done_at", false, "en")).toBe("that are not finished");
     expect(louStateName("tasks", "done_at", true, "fr")).toBe("qui sont terminées");
-    // The clock that starts on a new conversation and stops when somebody answers or takes it. It is not "waiting for a reply":
-    // a customer who wrote again after an answer is waiting too, and this says nothing of them.
-    expect(louStateName("conversations", "awaiting_reply_since", true, "en")).toBe("that are new and that nobody has answered or taken yet");
-    expect(louStateName("conversations", "awaiting_reply_since", false, "en")).toBe("that are not new or that somebody has answered or taken");
-    expect(louStateName("conversations", "awaiting_reply_since", true, "fr")).toBe("qui sont nouvelles, sans réponse, et que personne n'a encore prises en charge");
-    expect(louColumnName("awaiting_reply_since", "en")).toBe("new and not answered or taken since");
+    // The clock the inbox's own filter reads, so it is called what the inbox calls it. It is not "waiting for a reply": a customer
+    // who wrote again after an answer is waiting too, and this says nothing of them. Nor is it "new" or "nobody's": it can be either.
+    expect(louStateName("conversations", "awaiting_reply_since", true, "en")).toBe("that are under Unanswered in the inbox");
+    expect(louStateName("conversations", "awaiting_reply_since", false, "en")).toBe("that are not under Unanswered in the inbox");
+    expect(louStateName("conversations", "awaiting_reply_since", true, "fr")).toBe("qui sont sous Sans réponse dans la boîte de réception");
+    expect(louStateName("conversations", "awaiting_reply_since", false, "fr")).toBe("qui ne sont pas sous Sans réponse dans la boîte de réception");
+    expect(louColumnName("awaiting_reply_since", "en")).toBe("under Unanswered since");
+    expect(louColumnName("awaiting_reply_since", "fr")).toBe("sous Sans réponse depuis");
     for (const locale of ["en", "fr"] as const) {
-      for (const holds of [true, false]) expect(louStateName("conversations", "awaiting_reply_since", holds, locale)).not.toMatch(/waiting|attend/u);
+      for (const holds of [true, false]) expect(louStateName("conversations", "awaiting_reply_since", holds, locale)).not.toMatch(/waiting|attend|new|nouvel|nobody|personne/u);
     }
     // A request that was paid and then refunded or disputed still holds the time it was paid.
     expect(louStateName("payment_requests", "paid_at", true, "en")).toBe("that were paid");

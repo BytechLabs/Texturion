@@ -1521,7 +1521,7 @@ describe("an answer in parts, each saying whose words it is", () => {
     const waiting = { table: "conversations", columns: ["contact_id.name", "last_message_at"], where: [{ column: "awaiting_reply_since", op: "empty", value: false }] };
     ledger.record("query", waiting, { rows: [{ "contact_id.name": "Jordan Pike", contact_id: "c1", "contact_id.phone_e164": "+12125550132", last_message_at: "2026-12-27T16:15:00.000Z" }], more: false });
     expect(shown("Conversations:\n[[rows L1: contact_id.name, last_message_at]]", ledger)).toBe(
-      "Conversations:\n\nconversations that are new and that nobody has answered or taken yet:\n- customer: “Jordan Pike”, last message: Sunday, December 27, 2026 at 11:15 a.m.",
+      "Conversations:\n\nconversations that are under Unanswered in the inbox:\n- customer: “Jordan Pike”, last message: Sunday, December 27, 2026 at 11:15 a.m.",
     );
     // In a sentence it is the same, unless Lou's words right before the time say which time it is.
     expect(shown("[[L1.1.contact_id.name]]: [[L1.1.last_message_at]]", ledger)).toBe("“Jordan Pike”: Sunday, December 27, 2026 at 11:15 a.m. (last message)");

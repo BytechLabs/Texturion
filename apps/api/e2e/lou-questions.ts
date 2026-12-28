@@ -473,8 +473,8 @@ export const LOU_QUESTIONS: readonly LouQuestion[] = [
     },
   },
   {
-    id: "new-unanswered",
-    ask: "Which new conversations has nobody answered or taken yet?",
+    id: "unanswered",
+    ask: "Which conversations are under Unanswered?",
     must: ["Jordan Pike", "Morgan Hale"],
     never: ["Riley Marsh", "Casey Lund", "Taylor Brook"],
     reference: {
