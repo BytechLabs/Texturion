@@ -102,7 +102,8 @@ function codeFrom(secret: string, away = 0): string {
  */
 async function lastCodeFrom(secret: string): Promise<string> {
   const left = 30_000 - (Date.now() % 30_000);
-  if (left < 3000) await new Promise((resolve) => { setTimeout(resolve, left); });
+  // A timer may ring a little early, and would then still be in the half minute before.
+  if (left < 3000) await new Promise((resolve) => { setTimeout(resolve, left + 100); });
   return codeFrom(secret, -1);
 }
 
