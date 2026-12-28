@@ -11972,3 +11972,12 @@ The website's settings offered a passkey as the second step, and the sign-in pag
 - **When somebody waits to try a mend on their own iPhone**, `.github/workflows/testflight.yml` sends a branch to TestFlight. It is built from the last release plus the mend, so it asks nothing of the server that isn't live yet.
 - **It skips the checks a release runs**, and it is only for testers. Customers get what a person submits in App Store Connect, and that comes from a release.
 - **The mend goes to main as well**, or the next release would take it away.
+
+## D315 - the iPhone's own calling system owns every call
+
+- **The system rings, takes the answer and shows the call that is going on**, on the lock screen, in the banner, in the Dynamic Island and in the status bar. Our app has no ringing screen and no second "Incoming call" banner. Two places to answer one call were two places to get it wrong.
+- **The in-call screen stays**, because iOS draws none while our app is open, and because the system has no button for a transfer or a note. It shows what the system holds. Mute, hold and End go through the system first.
+- **A locked phone shows only the slider.** Apple draws that for every calling app. Pressing the side button twice declines, and that reaches the caller.
+- **When the system refuses a ring, the phone stays quiet**, because a Focus is on or the number is blocked there. The team's other phones still ring.
+- **A call is one record from the first moment anybody knows of it**, and one place opens connections. A ring that vanished, an answer nobody heard and a call that couldn't be ended all came from two parts of the app each keeping their own idea of the call.
+- **The microphone is asked for before the first call**, once, when this phone can ring. A call answered on the lock screen can't stop to ask.

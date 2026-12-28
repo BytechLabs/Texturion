@@ -585,18 +585,16 @@ final class AccessibilityAuditUITests: XCTestCase {
         attach(app, "Call history at largest text", "light")
     }
 
-    func testLargestTextWaitingCallActionsFit() {
+    func testLargestTextHeldCallFits() {
         let app = launchEvidence("inCall", "light", contentSize: "UICTContentSizeCategoryAccessibilityXXXL")
         defer { app.terminate() }
-        let decline = app.buttons["Decline"].firstMatch
-        let answer = app.buttons["Answer"].firstMatch
-        for _ in 0..<4 where !answer.isHittable { app.swipeUp() }
-        XCTAssertTrue(decline.isHittable)
-        XCTAssertTrue(answer.isHittable)
-        XCTAssertLessThan(decline.frame.maxY, answer.frame.minY)
-        XCTAssertGreaterThan(decline.frame.width, 85)
-        XCTAssertGreaterThan(answer.frame.width, 100)
-        attach(app, "Waiting call actions at largest text", "light")
+        let swap = app.buttons["Swap"].firstMatch
+        for _ in 0..<4 where !swap.isHittable { app.swipeUp() }
+        XCTAssertTrue(swap.isHittable)
+        XCTAssertGreaterThan(swap.frame.width, 85)
+        XCTAssertLessThanOrEqual(swap.frame.maxX, app.frame.maxX)
+        XCTAssertFalse(app.buttons["Answer"].exists, "the iPhone's own calling system rings")
+        attach(app, "Held call at largest text", "light")
     }
 
     // MARK: Dark theme

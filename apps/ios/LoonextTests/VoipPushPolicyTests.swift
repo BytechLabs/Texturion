@@ -51,20 +51,27 @@ final class VoipPushPolicyTests: XCTestCase {
         XCTAssertEqual(push.number, "")
     }
 
+    /// The server puts the caller in the push's name (runtime.ts,
+    /// `pushCallerLabel`), because the push's number is the workspace's line.
+    func testThePushNamesTheCallerBeforeAnythingElseIsKnown() {
+        func identity(_ name: String, _ numbers: Set<String>?) -> [String] {
+            let push = VoipPushPolicy().incoming([
+                "metadata": ["caller_number": "+16045550100", "caller_name": name],
+            ], workspaceNumbers: numbers, locale: "en")
+            return [push.displayName, push.number]
+        }
+        for numbers in [nil, ["+16045550100"]] as [Set<String>?] {
+            XCTAssertEqual(identity("Dana Smith +16045550109", numbers), ["Dana Smith", "+16045550109"])
+            XCTAssertEqual(identity("+16045550109", numbers), ["(604) 555-0109", "+16045550109"])
+            // No caller to name: the network repeats the line's own number.
+            XCTAssertEqual(identity("+16045550100", numbers), ["Incoming call", ""])
+        }
+    }
+
     func testWakeUsesTheActiveWorkspaceBeforeTheLastWorkspace() {
         let policy = VoipPushPolicy()
         XCTAssertEqual(policy.wake(activeCompanyId: nil, lastCompanyId: nil), .failed)
         XCTAssertEqual(policy.wake(activeCompanyId: nil, lastCompanyId: "previous"), .connect(companyId: "previous"))
         XCTAssertEqual(policy.wake(activeCompanyId: "active", lastCompanyId: "previous"), .connect(companyId: "active"))
-    }
-
-    func testWatchdogWaitsForTheInviteBeforeEndingTheRing() async {
-        var waited: [Duration] = []
-        let policy = VoipPushPolicy(sleep: { waited.append($0) })
-        let missing = await policy.afterWatchdog { false }
-        let arrived = await policy.afterWatchdog { true }
-        XCTAssertEqual(waited, [.seconds(20), .seconds(20)])
-        XCTAssertEqual(missing, .answeredElsewhere)
-        XCTAssertEqual(arrived, .inviteArrived)
     }
 }
