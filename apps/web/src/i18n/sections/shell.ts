@@ -345,11 +345,10 @@ export const shellEn = {
   recentCalls: "Recent calls",
   callsLoadFailed: "Couldn't load your calls.",
   checkConnection: "Check your connection and try again.",
-  emptyMissed: "No missed calls. Nice.",
+  emptyMissed: "No missed calls.",
   emptyVoicemail: "No voicemails.",
-  emptyCalls: "Calls to your business number will show up here.",
-  emptyCallsDescription:
-    "Calls ring right here in the app. Ones nobody answers go to your voicemail.",
+  emptyCalls: "No calls yet.",
+  emptyCallsDescription: "When customers call your number, they land here.",
   setUpCalls: "Set up calls",
   loadMore: "Load more",
 
@@ -737,12 +736,10 @@ export const shellFr: Translated<typeof shellEn> = {
   recentCalls: "Appels récents",
   callsLoadFailed: "Impossible de charger vos appels.",
   checkConnection: "Vérifiez votre connexion et réessayez.",
-  emptyMissed: "Aucun appel manqué. Parfait.",
+  emptyMissed: "Aucun appel manqué.",
   emptyVoicemail: "Aucun message vocal.",
-  emptyCalls: "Les appels à votre numéro d'entreprise apparaîtront ici.",
-  emptyCallsDescription:
-    "Les appels sonnent ici même dans l'application. Ceux qui restent sans " +
-    "réponse vont à votre messagerie vocale.",
+  emptyCalls: "Aucun appel pour l'instant.",
+  emptyCallsDescription: "Quand des clients appellent votre numéro, les appels arrivent ici.",
   setUpCalls: "Configurer les appels",
   loadMore: "Afficher plus",
 

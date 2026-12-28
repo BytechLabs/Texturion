@@ -168,13 +168,7 @@ export function CallsView() {
               ? t("shell.emptyVoicemail")
               : t("shell.emptyCalls"))
         }
-        description={
-          outcome === undefined
-            ? t("shell.emptyCallsDescription")
-            : // D43: the browser is the phone — say what happens and
-              // where the voicemail/screening knobs live.
-              undefined
-        }
+        description={outcome === undefined ? t("shell.emptyCallsDescription") : undefined}
         action={
           outcome === undefined && canOpenSettings("calling") ? (
             <Button asChild variant="outline">
