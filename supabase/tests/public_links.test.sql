@@ -31,6 +31,24 @@ values
   ('ea000000-0000-4000-8000-0000000000c1'::uuid, 'Links Co',
    'ea000000-0000-4000-8000-00000000000a'::uuid, 'CA', '416', now());
 
+-- What the links below open.
+insert into public.contacts (id, company_id, phone_e164) values
+  ('ea000000-0000-4000-8000-0000000000e1'::uuid, 'ea000000-0000-4000-8000-0000000000c1'::uuid, '+14165550170');
+insert into public.phone_numbers (id, company_id, number_e164, status, country, provisioning_key) values
+  ('ea000000-0000-4000-8000-0000000000b1'::uuid, 'ea000000-0000-4000-8000-0000000000c1'::uuid,
+   '+14165550171', 'active', 'CA', 'links-1');
+insert into public.conversations (id, company_id, contact_id, phone_number_id) values
+  ('ea000000-0000-4000-8000-0000000000d1'::uuid, 'ea000000-0000-4000-8000-0000000000c1'::uuid,
+   'ea000000-0000-4000-8000-0000000000e1'::uuid, 'ea000000-0000-4000-8000-0000000000b1'::uuid);
+insert into public.quotes (id, company_id, conversation_id, contact_id, amount_cents, currency, description, expires_at)
+select id::uuid, 'ea000000-0000-4000-8000-0000000000c1', 'ea000000-0000-4000-8000-0000000000d1',
+       'ea000000-0000-4000-8000-0000000000e1', 28000, 'cad', 'Replace the tap', now() + interval '30 days'
+  from unnest(array['ea000000-0000-4000-8000-0000000000f1', 'ea000000-0000-4000-8000-0000000000f2',
+                    'ea000000-0000-4000-8000-0000000000f5']) id;
+insert into public.tasks (id, company_id, title, created_by_user_id) values
+  ('ea000000-0000-4000-8000-0000000000f6'::uuid, 'ea000000-0000-4000-8000-0000000000c1'::uuid, 'Photo job',
+   'ea000000-0000-4000-8000-00000000000a'::uuid);
+
 -- 64 hex characters, the shape the Worker sends.
 create or replace function pg_temp.h(p_seed text) returns text
 language sql as $$ select encode(sha256(p_seed::bytea), 'hex') $$;

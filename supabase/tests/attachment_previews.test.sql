@@ -101,10 +101,13 @@ begin
     (id, name, owner_user_id, country, requested_area_code, aup_accepted_at)
   values ('ab000000-0000-4000-8000-0000000000c2'::uuid, 'Null Sizes Co',
           'ab000000-0000-4000-8000-00000000000a'::uuid, 'US', '415', now());
+  insert into public.tasks (id, company_id, title, created_by_user_id)
+  values ('ab000000-0000-4000-8000-0000000000f2'::uuid, 'ab000000-0000-4000-8000-0000000000c2'::uuid,
+          'Window sill', 'ab000000-0000-4000-8000-00000000000a'::uuid);
   insert into public.attachments
     (company_id, owner_type, owner_id, conversation_id, storage_path,
      file_name, content_type, size_bytes, preview_path, preview_bytes)
-  values ('ab000000-0000-4000-8000-0000000000c2'::uuid, 'note', gen_random_uuid(), null,
+  values ('ab000000-0000-4000-8000-0000000000c2'::uuid, 'task', 'ab000000-0000-4000-8000-0000000000f2'::uuid, null,
           'ab/original-3.jpg', 'sill.jpg', 'image/jpeg', null,
           'ab/preview-3.jpg', 45000);
 

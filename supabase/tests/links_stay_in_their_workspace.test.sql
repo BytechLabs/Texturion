@@ -8,8 +8,10 @@
 begin;
 
 -- ===========================================================================
--- LW-1. Every foreign key between two tables with a company_id either holds
---       company_id itself, or has the rule on both ways to write it.
+-- LW-1. Every foreign key between two tables that are a workspace's either holds
+--       company_id itself, or has the rule on both ways to write it, asking
+--       exactly when it should. In companies, id says whose row it is. A table
+--       that only joins two others has a rule of its own.
 --
 --       The one that fails here is a new table or column. Its migration needs
 --       one more line:  select public.keep_links_in_company('public.<table>');
@@ -24,27 +26,33 @@ begin
      where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p')
        and exists (select 1 from pg_attribute a
                     where a.attrelid = c.oid and a.attname = 'company_id' and not a.attisdropped)
+  ), pointing as (
+    select oid, 'company_id' as own from company_tables
+    union all select 'public.companies'::regclass, 'id'
   ), links as (
-    select k.conrelid as rel, k.confrelid as target,
+    select k.conrelid as rel, p.own, t.relname::text as target,
            (select array_agg(a.attname::text) from pg_attribute a
              where a.attrelid = k.conrelid and a.attnum = any (k.conkey)) as cols
       from pg_constraint k
-     where k.contype = 'f'
-       and k.conrelid in (select oid from company_tables) and k.confrelid in (select oid from company_tables)
+      join pointing p on p.oid = k.conrelid
+      join pg_class t on t.oid = k.confrelid
+     where k.contype = 'f' and k.confrelid in (select oid from company_tables)
   ), rules as (
     select t.tgrelid as rel, (t.tgtype & 4) > 0 as on_insert, (t.tgtype & 16) > 0 as on_update,
-           arg.words[1] as col, arg.words[2] as target
+           arg.words[1] as col, arg.words[2] as target, arg.words[3] as own, pg_get_triggerdef(t.oid) as made
       from pg_trigger t,
            lateral (select string_to_array(encode(t.tgargs, 'escape'), '\000') as words) arg
      where t.tgfoid = 'public.same_company()'::regprocedure and t.tgenabled = 'O'
-       and arg.words[3] = 'company_id'
   )
   select string_agg(format('%s.%s', links.rel::regclass, links.cols[1]), ', ' order by links.rel::regclass::text)
            filter (where not (
-             exists (select 1 from rules r where r.rel = links.rel and r.on_insert
-                        and r.col = links.cols[1] and r.target = (select relname from pg_class where oid = links.target))
-             and exists (select 1 from rules r where r.rel = links.rel and r.on_update
-                        and r.col = links.cols[1] and r.target = (select relname from pg_class where oid = links.target)))),
+             exists (select 1 from rules r
+                      where r.rel = links.rel and r.own = links.own and r.col = links.cols[1] and r.target = links.target
+                        and r.on_insert and r.made like format('%% AFTER INSERT ON %% WHEN ((new.%s IS NOT NULL)) %%', r.col))
+             and exists (select 1 from rules r
+                      where r.rel = links.rel and r.own = links.own and r.col = links.cols[1] and r.target = links.target
+                        and r.on_update and r.made like format('%% AFTER UPDATE ON %% WHEN (((new.%1$s IS NOT NULL) AND '
+                          '((new.%1$s IS DISTINCT FROM old.%1$s) OR (new.%2$s IS DISTINCT FROM old.%2$s)))) %%', r.col, r.own)))),
          count(*)
     into v_bare, v_links
     from links
@@ -53,8 +61,23 @@ begin
     raise exception 'LW-1 FAILED: nothing keeps these links in their workspace: %. '
       'Call public.keep_links_in_company for the table, in the migration that adds the link.', v_bare;
   end if;
-  if v_links < 80 then
+  if v_links < 85 then
     raise exception 'LW-1 FAILED: only % links found, so this looked at too little', v_links;
+  end if;
+
+  select string_agg(j.conrelid::regclass::text, ', ') into v_bare
+    from (select k.conrelid from pg_constraint k join pg_class c on c.oid = k.conrelid
+           where k.contype = 'f' and c.relnamespace = 'public'::regnamespace and c.oid <> 'public.companies'::regclass
+             and not exists (select 1 from pg_attribute a
+                              where a.attrelid = c.oid and a.attname = 'company_id' and not a.attisdropped)
+             and exists (select 1 from pg_attribute a
+                          where a.attrelid = k.confrelid and a.attname = 'company_id' and not a.attisdropped)
+           group by k.conrelid having count(*) > 1) j
+   where not exists (select 1 from pg_trigger t join pg_proc p on p.oid = t.tgfoid
+                      where t.tgrelid = j.conrelid and t.tgenabled = 'O' and p.proname like '%\_same\_company');
+  if v_bare is not null then
+    raise exception 'LW-1 FAILED: these join two records and nothing compares them: %. '
+      'Give the table a company_id, or a rule as conversation_tags has.', v_bare;
   end if;
   raise notice 'LW-1 PASSED: all % links are kept in their workspace', v_links;
 end $$;
@@ -223,7 +246,9 @@ begin
     'update public.conversations set company_id = %L where id = %L', pg_temp.id('b', 'company'), pg_temp.id('a', 'conversation')));
   perform pg_temp.refused('a label on a conversation that is swapped for another workspace''s', format(
     'update public.conversation_tags set tag_id = %L where conversation_id = %L', pg_temp.id('b', 'tag'), pg_temp.id('a', 'conversation')));
-  -- A comment is pointed at by files only, and a label on a customer by nothing.
+  -- A label points at nothing itself, so only the rule for what is pointed at can refuse this.
+  perform pg_temp.refused('a label that changes workspace', format(
+    'update public.tags set company_id = %L, name = ''Moved'' where id = %L', pg_temp.id('b', 'company'), pg_temp.id('a', 'tag')));
   perform pg_temp.refused('a comment that changes workspace', format(
     'update public.task_comments set company_id = %L where id = %L', pg_temp.id('b', 'company'), pg_temp.id('a', 'comment')));
   perform pg_temp.refused('a label on a customer that changes workspace', format(
@@ -243,7 +268,7 @@ do $$
 declare
   v record;
 begin
-  for v in select * from (values ('note', 'note'), ('task', 'task'), ('task_comment', 'comment')) k(owner, kind) loop
+  for v in select * from (values ('note', 'note', 'task'), ('task', 'task', 'task_comment'), ('task_comment', 'comment', 'note')) k(owner, kind, next) loop
     perform pg_temp.refused(format('a file on another workspace''s %s', v.owner), format(
       'insert into public.attachments (company_id, owner_type, owner_id, storage_path) values (%L, %L, %L, ''links/x'')',
       pg_temp.id('a', 'company'), v.owner, pg_temp.id('b', v.kind)));
@@ -251,8 +276,16 @@ begin
     values (pg_temp.id('a', 'company'), v.owner, pg_temp.id('a', v.kind), 'links/' || v.kind);
     perform pg_temp.refused(format('a file moved to another workspace''s %s', v.owner), format(
       'update public.attachments set owner_id = %L where storage_path = %L', pg_temp.id('b', v.kind), 'links/' || v.kind));
+    perform pg_temp.refused(format('a file on a %s that changes workspace', v.owner), format(
+      'update public.attachments set company_id = %L where storage_path = %L', pg_temp.id('b', 'company'), 'links/' || v.kind));
+    perform pg_temp.refused(format('a file on a %s that turns into another kind, with nothing there', v.owner), format(
+      'update public.attachments set owner_type = %L where storage_path = %L', v.next, 'links/' || v.kind));
+    perform pg_temp.refused(format('a file on a %s that isn''t there', v.owner), format(
+      'insert into public.attachments (company_id, owner_type, owner_id, storage_path) values (%L, %L, gen_random_uuid(), ''links/nothing'')',
+      pg_temp.id('a', 'company'), v.owner));
   end loop;
-  for v in select * from (values ('quote', 'quote'), ('payment_request', 'payment'), ('task_photos', 'task')) k(subject, kind) loop
+  for v in select * from (values ('quote', 'quote', 'payment_request'), ('payment_request', 'payment', 'task_photos'),
+                             ('task_photos', 'task', 'quote')) k(subject, kind, next) loop
     perform pg_temp.refused(format('a customer''s link to another workspace''s %s', v.subject), format(
       'insert into public.public_links (token_hash, company_id, purpose, subject_type, subject_id, expires_at)
        values (%L, %L, ''photo_set'', %L, %L, now() + interval ''1 day'')',
@@ -260,23 +293,49 @@ begin
     insert into public.public_links (token_hash, company_id, purpose, subject_type, subject_id, expires_at)
     values (encode(sha256(v.kind::bytea), 'hex'), pg_temp.id('a', 'company'), 'photo_set', v.subject,
             pg_temp.id('a', v.kind), now() + interval '1 day');
+    perform pg_temp.refused(format('a customer''s link moved to another workspace''s %s', v.subject), format(
+      'update public.public_links set subject_id = %L where subject_id = %L', pg_temp.id('b', v.kind), pg_temp.id('a', v.kind)));
+    perform pg_temp.refused(format('a customer''s link to a %s that changes workspace', v.subject), format(
+      'update public.public_links set company_id = %L where subject_id = %L', pg_temp.id('b', 'company'), pg_temp.id('a', v.kind)));
+    perform pg_temp.refused(format('a customer''s link to a %s that turns into another kind, with nothing there', v.subject), format(
+      'update public.public_links set subject_type = %L where subject_id = %L', v.next, pg_temp.id('a', v.kind)));
+    perform pg_temp.refused(format('a customer''s link to a %s that isn''t there', v.subject), format(
+      'insert into public.public_links (token_hash, company_id, purpose, subject_type, subject_id, expires_at)
+       values (repeat(''0'', 64), %L, ''photo_set'', %L, gen_random_uuid(), now() + interval ''1 day'')',
+      pg_temp.id('a', 'company'), v.subject));
   end loop;
   -- Every kind of file has its rule, so a new kind is not forgotten.
   if (select pg_get_constraintdef(oid) from pg_constraint where conname = 'attachments_owner_type_check')
      is distinct from 'CHECK ((owner_type = ANY (ARRAY[''note''::text, ''task''::text, ''task_comment''::text])))' then
-    raise exception 'LW-5 FAILED: files hang on something new. Give it its own same_company trigger, as the migration for D320 does.';
+    raise exception 'LW-5 FAILED: files hang on something new. Call public.keep_link_in_company with its word, as the migration for D320 does.';
   end if;
   raise notice 'LW-5 PASSED: a file and a customer''s link stay in their workspace';
 end $$;
 
 -- ===========================================================================
 -- LW-6. The rule looks when a link is written, and at that link only. A row from
---       before it goes on working, whatever else about it changes.
+--       before it goes on working, whatever else about it changes. Putting the
+--       rule on a table stops at such a row, and only the detail says where.
 -- ===========================================================================
 set constraints all immediate;
 alter table public.tasks disable trigger same_company_changed_contact_id;
 update public.tasks set contact_id = pg_temp.id('b', 'contact') where id = pg_temp.id('a', 'task');
 alter table public.tasks enable trigger same_company_changed_contact_id;
+
+do $$
+declare
+  v_said   text;
+  v_detail text;
+begin
+  begin
+    perform public.keep_links_in_company('public.tasks');
+  exception when raise_exception then
+    get stacked diagnostics v_said = message_text, v_detail = pg_exception_detail;
+  end;
+  if v_said is distinct from 'What is there already does not pass (D320)' or v_detail is distinct from 'public.tasks.contact_id (1)' then
+    raise exception 'LW-6 FAILED: the rule went on over a row that breaks it, or said where aloud: % (%)', v_said, v_detail;
+  end if;
+end $$;
 set constraints all deferred;
 
 do $$
@@ -288,7 +347,7 @@ begin
   update public.tasks set conversation_id = null where id = t;
   update public.tasks set conversation_id = pg_temp.id('a', 'conversation') where id = t;
   update public.tasks set contact_id = null where id = t;
-  raise notice 'LW-6 PASSED: only the link that is written is looked at';
+  raise notice 'LW-6 PASSED: only the link that is written is looked at, and the rule never goes on over a row that breaks it';
 end $$;
 
 -- ===========================================================================

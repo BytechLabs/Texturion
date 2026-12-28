@@ -10,9 +10,28 @@
 -- It looks at a link when that link is written. A change to anything else in
 -- the row never asks.
 
--- It waits for the tables behind the work of the day. Better to give up than to
--- hold everybody else up behind it.
-set lock_timeout = '5s';
+-- It needs nearly every table for a moment. It takes them all at once or none, so
+-- it never holds one while it waits for another, and whoever is writing goes first.
+do $$
+declare
+  v_tables text;
+begin
+  select string_agg(distinct held.rel::regclass::text, ', ') into v_tables
+    from pg_catalog.pg_constraint k
+    cross join lateral (values (k.conrelid), (k.confrelid)) held(rel)
+   where k.contype = 'f'
+     and exists (select 1 from pg_catalog.pg_attribute c
+                  where c.attrelid = k.confrelid and c.attname = 'company_id' and not c.attisdropped);
+  for v_try in 1..3000 loop
+    begin
+      execute format('lock table %s in share row exclusive mode nowait', v_tables);
+      return;
+    exception when lock_not_available then
+      perform pg_sleep(0.02);
+    end;
+  end loop;
+  raise exception 'The database was busy for a whole minute. Nothing changed, so start the release again.';
+end $$;
 
 -- ---------------------------------------------------------------------------
 -- 1. The rule.
@@ -22,8 +41,8 @@ set lock_timeout = '5s';
 -- column that says whose row this is.
 --
 -- It runs after the write, and by its name after the foreign keys, so it reads
--- what is kept, and the row a key points at is there. Whether a row is there at
--- all is the key's to say, not this rule's.
+-- what is kept, and a key has already said whether the row is there at all. A
+-- file and a customer's link have no key, so for them this says that too.
 create function public.same_company()
 returns trigger
 language plpgsql
@@ -31,13 +50,12 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_another boolean;
+  v_ours boolean;
 begin
-  execute format('select exists (select 1 from public.%I p
-                                  where p.id = ($1).%I and p.company_id is distinct from ($1).%I)',
+  execute format('select exists (select 1 from public.%I p where p.id = ($1).%I and p.company_id = ($1).%I)',
                  tg_argv[1], tg_argv[0], tg_argv[2])
-     into v_another using new;
-  if v_another then
+     into v_ours using new;
+  if not v_ours then
     raise exception 'A record points only at records of its own workspace'
       using errcode = 'foreign_key_violation',
             schema = tg_table_schema, table = tg_table_name, column = tg_argv[0],
@@ -63,26 +81,50 @@ end $$;
 -- 2. Putting it on a table.
 -- ---------------------------------------------------------------------------
 
--- One link: asked when it is written with the row, and when it is changed.
-create function public.keep_link_in_company(p_table regclass, p_column text, p_target text, p_own text default 'company_id')
+-- One link: asked when it is written with the row, and when it is changed. What
+-- was written before is compared here and now, and one row that doesn't pass stops
+-- the migration. Which one is in the error's detail, which the log leaves out.
+--
+-- A link that a word and an id name together gives the word's column and the
+-- word as well: a file's owner_type is 'note', and its owner_id is the note.
+create function public.keep_link_in_company(
+  p_table regclass, p_column text, p_target text, p_own text default 'company_id',
+  p_kind_column text default null, p_kind text default null)
 returns void
 language plpgsql
 set search_path = ''
 as $$
+declare
+  v_name    text := concat_ws('_', p_column, p_kind);
+  v_asked   text := format('new.%I is not null', p_column);
+  v_changed text := format('new.%1$I is distinct from old.%1$I or new.%2$I is distinct from old.%2$I', p_column, p_own);
+  v_there   text := format('p.company_id is distinct from c.%I', p_own);
+  v_count   bigint;
 begin
+  if p_kind is not null then
+    v_asked := v_asked || format(' and new.%I = %L', p_kind_column, p_kind);
+    v_changed := v_changed || format(' or new.%1$I is distinct from old.%1$I', p_kind_column);
+    v_there := v_there || format(' and c.%I = %L', p_kind_column, p_kind);
+  end if;
   execute format(
-    'create or replace trigger %I after insert on %s for each row
-       when (new.%I is not null) execute function public.same_company(%L, %L, %L)',
-    'same_company_new_' || p_column, p_table, p_column, p_column, p_target, p_own);
+    'create or replace trigger %I after insert on %s for each row when (%s)
+       execute function public.same_company(%L, %L, %L)',
+    'same_company_new_' || v_name, p_table, v_asked, p_column, p_target, p_own);
   execute format(
-    'create or replace trigger %1$I after update on %2$s for each row
-       when (new.%3$I is not null and (new.%3$I is distinct from old.%3$I or new.%4$I is distinct from old.%4$I))
-       execute function public.same_company(%3$L, %5$L, %4$L)',
-    'same_company_changed_' || p_column, p_table, p_column, p_own, p_target);
+    'create or replace trigger %I after update on %s for each row when (%s and (%s))
+       execute function public.same_company(%L, %L, %L)',
+    'same_company_changed_' || v_name, p_table, v_asked, v_changed, p_column, p_target, p_own);
   execute format(
     'create or replace trigger company_never_changes before update on public.%I for each row
        when (new.company_id is distinct from old.company_id)
        execute function public.company_never_changes()', p_target);
+
+  execute format('select count(*) from %s c join public.%I p on p.id = c.%I where %s',
+                 p_table, p_target, p_column, v_there) into v_count;
+  if v_count > 0 then
+    raise exception 'What is there already does not pass (D320)'
+      using detail = format('%s.%s (%s)', p_table, v_name, v_count);
+  end if;
 end $$;
 
 -- Every link of a table: each foreign key that is one column and points at a
@@ -110,7 +152,7 @@ end $$;
 
 revoke execute on function
   public.same_company(), public.company_never_changes(),
-  public.keep_link_in_company(regclass, text, text, text), public.keep_links_in_company(regclass)
+  public.keep_link_in_company(regclass, text, text, text, text, text), public.keep_links_in_company(regclass)
   from public, anon, authenticated, service_role;
 
 -- ---------------------------------------------------------------------------
@@ -192,72 +234,21 @@ revoke execute on function public.conversation_tag_same_company() from public, a
 create trigger same_company after insert or update on public.conversation_tags
   for each row execute function public.conversation_tag_same_company();
 
--- What a file hangs on and what a customer's link opens are named by a word and
--- an id, which no foreign key can hold. Neither changes once it is written.
-create trigger same_company_note after insert or update of company_id, owner_type, owner_id on public.attachments
-  for each row when (new.owner_type = 'note')
-  execute function public.same_company('owner_id', 'messages', 'company_id');
-create trigger same_company_task after insert or update of company_id, owner_type, owner_id on public.attachments
-  for each row when (new.owner_type = 'task')
-  execute function public.same_company('owner_id', 'tasks', 'company_id');
-create trigger same_company_task_comment after insert or update of company_id, owner_type, owner_id on public.attachments
-  for each row when (new.owner_type = 'task_comment')
-  execute function public.same_company('owner_id', 'task_comments', 'company_id');
-
-create trigger same_company_quote after insert or update of company_id, subject_type, subject_id on public.public_links
-  for each row when (new.subject_type = 'quote')
-  execute function public.same_company('subject_id', 'quotes', 'company_id');
-create trigger same_company_payment_request after insert or update of company_id, subject_type, subject_id on public.public_links
-  for each row when (new.subject_type = 'payment_request')
-  execute function public.same_company('subject_id', 'payment_requests', 'company_id');
-create trigger same_company_task_photos after insert or update of company_id, subject_type, subject_id on public.public_links
-  for each row when (new.subject_type = 'task_photos')
-  execute function public.same_company('subject_id', 'tasks', 'company_id');
-
--- Only files point at a comment, and only links at a request for money, so
--- nothing above has said yet that these two stay where they are.
-create trigger company_never_changes before update on public.task_comments for each row
-  when (new.company_id is distinct from old.company_id) execute function public.company_never_changes();
-create trigger company_never_changes before update on public.payment_requests for each row
-  when (new.company_id is distinct from old.company_id) execute function public.company_never_changes();
-
--- ---------------------------------------------------------------------------
--- 4. What is there already.
--- ---------------------------------------------------------------------------
-
--- Every link that was written before today, against the same rule. The tables
--- are still held, so nothing can slip in between. One that breaks it stops this
--- whole migration, and names the column and how many rows, never a row.
 do $$
-declare
-  v_link  record;
-  v_count bigint;
-  v_found text[] := '{}';
 begin
-  for v_link in
-    select distinct t.tgrelid::regclass as rel, arg.words[1] as col, arg.words[2] as target, arg.words[3] as own
-      from pg_catalog.pg_trigger t,
-           lateral (select string_to_array(encode(t.tgargs, 'escape'), '\000') as words) arg
-     where t.tgfoid = 'public.same_company()'::regprocedure
-  loop
-    execute format('select count(*) from %s c join public.%I p on p.id = c.%I
-                     where p.company_id is distinct from c.%I',
-                   v_link.rel, v_link.target, v_link.col, v_link.own) into v_count;
-    if v_count > 0 then
-      v_found := v_found || format('%s.%s (%s)', v_link.rel, v_link.col, v_count);
-    end if;
-  end loop;
-  select count(*) into v_count
-    from public.conversation_tags x
-    join public.conversations v on v.id = x.conversation_id
-    join public.tags t on t.id = x.tag_id
-   where v.company_id is distinct from t.company_id;
-  if v_count > 0 then
-    v_found := v_found || format('conversation_tags.tag_id (%s)', v_count);
-  end if;
-  if cardinality(v_found) > 0 then
-    raise exception 'Rows that point at another workspace, to be mended first: %', array_to_string(v_found, ', ');
+  if exists (select 1 from public.conversation_tags x
+               join public.conversations v on v.id = x.conversation_id
+               join public.tags t on t.id = x.tag_id
+              where v.company_id is distinct from t.company_id) then
+    raise exception 'What is there already does not pass (D320)' using detail = 'conversation_tags.tag_id';
   end if;
 end $$;
 
-reset lock_timeout;
+-- What a file hangs on and what a customer's link opens are named by a word and
+-- an id, which no foreign key can hold.
+select public.keep_link_in_company('public.attachments', 'owner_id', 'messages', 'company_id', 'owner_type', 'note');
+select public.keep_link_in_company('public.attachments', 'owner_id', 'tasks', 'company_id', 'owner_type', 'task');
+select public.keep_link_in_company('public.attachments', 'owner_id', 'task_comments', 'company_id', 'owner_type', 'task_comment');
+select public.keep_link_in_company('public.public_links', 'subject_id', 'quotes', 'company_id', 'subject_type', 'quote');
+select public.keep_link_in_company('public.public_links', 'subject_id', 'payment_requests', 'company_id', 'subject_type', 'payment_request');
+select public.keep_link_in_company('public.public_links', 'subject_id', 'tasks', 'company_id', 'subject_type', 'task_photos');

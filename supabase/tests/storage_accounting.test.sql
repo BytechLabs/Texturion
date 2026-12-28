@@ -21,6 +21,7 @@
 --   contact   = d3d3d3d3-d3d3-4d3d-8d3d-d3d300000004
 --   convo     = d3d3d3d3-d3d3-4d3d-8d3d-d3d300000005
 --   message   = d3d3d3d3-d3d3-4d3d-8d3d-d3d300000006
+--   tasks     = d3d3d3d3-d3d3-4d3d-8d3d-d3d300000007 / ...0008
 
 \set ON_ERROR_STOP on
 
@@ -54,6 +55,13 @@ insert into public.conversations (id, company_id, contact_id, phone_number_id)
 insert into public.messages (id, company_id, conversation_id, direction, body, status)
   values ('d3d3d3d3-d3d3-4d3d-8d3d-d3d300000006','d3d3d3d3-d3d3-4d3d-8d3d-d3d300000001',
           'd3d3d3d3-d3d3-4d3d-8d3d-d3d300000005','inbound','photo attached','received');
+
+insert into public.tasks (id, company_id, title, created_by_user_id)
+values
+  ('d3d3d3d3-d3d3-4d3d-8d3d-d3d300000007','d3d3d3d3-d3d3-4d3d-8d3d-d3d300000001','Quote the roof',
+   'd3d3d3d3-d3d3-4d3d-8d3d-d3d3d3d3d3d3'),
+  ('d3d3d3d3-d3d3-4d3d-8d3d-d3d300000008','d3d3d3d3-d3d3-4d3d-8d3d-d3d300000002','Quote the fence',
+   'd3d3d3d3-d3d3-4d3d-8d3d-d3d3d3d3d3d3');
 
 -- ===========================================================================
 -- SA-1. api_storage_usage exists with the api_* security posture:
@@ -112,7 +120,7 @@ begin
   values
     ('d3d3d3d3-d3d3-4d3d-8d3d-d3d300000001','note','d3d3d3d3-d3d3-4d3d-8d3d-d3d300000006',
      'd3d3d3d3-d3d3-4d3d-8d3d-d3d300000005','a/live-1','part.jpg','image/jpeg',1000),
-    ('d3d3d3d3-d3d3-4d3d-8d3d-d3d300000001','task','d3d3d3d3-d3d3-4d3d-8d3d-d3d300000006',
+    ('d3d3d3d3-d3d3-4d3d-8d3d-d3d300000001','task','d3d3d3d3-d3d3-4d3d-8d3d-d3d300000007',
      'd3d3d3d3-d3d3-4d3d-8d3d-d3d300000005','a/live-2','quote.pdf','application/pdf',2500);
   -- Soft-deleted row: must NOT count (frees budget as soon as it is deleted).
   insert into public.attachments (company_id, owner_type, owner_id, conversation_id, storage_path, size_bytes, deleted_at)
@@ -122,7 +130,7 @@ begin
   -- Another company's live row: must NOT leak into A's sum.
   insert into public.attachments (company_id, owner_type, owner_id, storage_path, size_bytes)
   values
-    ('d3d3d3d3-d3d3-4d3d-8d3d-d3d300000002','note',gen_random_uuid(),
+    ('d3d3d3d3-d3d3-4d3d-8d3d-d3d300000002','task','d3d3d3d3-d3d3-4d3d-8d3d-d3d300000008',
      'b/live-1',777);
   -- MMS media for company A: 300 + 450 bytes (one NULL size_bytes row is a 0).
   insert into public.message_attachments (message_id, company_id, storage_path, content_type, size_bytes, source_url)
@@ -301,6 +309,8 @@ begin
   values ('d3d3d3d3-d3d3-4d3d-8d3d-d3d300000024', v_company,'+14155559620');
   insert into public.conversations (id, company_id, contact_id, phone_number_id)
   values (v_convo, v_company,'d3d3d3d3-d3d3-4d3d-8d3d-d3d300000024','d3d3d3d3-d3d3-4d3d-8d3d-d3d300000023');
+  insert into public.messages (id, company_id, conversation_id, direction, body)
+  values (v_owner, v_company, v_convo, 'note', 'Photos of the roof');
 
   -- Budget = 1000, one 600-byte live row already present → 400 bytes free.
   insert into public.attachments (company_id, owner_type, owner_id, conversation_id, storage_path, size_bytes)

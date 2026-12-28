@@ -328,7 +328,7 @@ end $$;
 --      owner_id NOT NULL; both valid owner_types insert; a bogus one is rejected.
 -- ===========================================================================
 do $$
-declare oid_null boolean;
+declare oid_null boolean; v_task uuid;
 begin
   select is_nullable='YES' into oid_null from information_schema.columns
   where table_schema='public' and table_name='attachments' and column_name='owner_id';
@@ -343,8 +343,11 @@ begin
           'quote.pdf','application/pdf', 12345, 'a7a7a7a7-a7a7-4a7a-8a7a-a7a7a7a7a7a7');
 
   -- a task attachment (owner_id → a tasks row) inserts
+  insert into public.tasks (company_id, title, created_by_user_id)
+  values ('b7b7b7b7-b7b7-4b7b-8b7b-b7b7b7b7b7b7', 'Order the part', 'a7a7a7a7-a7a7-4a7a-8a7a-a7a7a7a7a7a7')
+  returning id into v_task;
   insert into public.attachments (company_id, owner_type, owner_id, conversation_id, storage_path, file_name, content_type, size_bytes, uploaded_by_user_id)
-  values ('b7b7b7b7-b7b7-4b7b-8b7b-b7b7b7b7b7b7','task', gen_random_uuid(),
+  values ('b7b7b7b7-b7b7-4b7b-8b7b-b7b7b7b7b7b7','task', v_task,
           'b7b7b7b7-b7b7-4b7b-8b7b-b7b700000003',
           'attachments/b7b7b7b7-b7b7-4b7b-8b7b-b7b7b7b7b7b7/task/x/u-part.jpg',
           'part.jpg','image/jpeg', 98765, 'a7a7a7a7-a7a7-4a7a-8a7a-a7a7a7a7a7a7');
