@@ -1248,7 +1248,7 @@ private struct ThreadBody: View {
     }
 
     private func isFlashed(_ item: TimelineItem) -> Bool {
-        guard let flashMessageId, case .message(let message, _) = item else { return false }
+        guard let flashMessageId, case .message(let message, _, _) = item else { return false }
         return message.id == flashMessageId
     }
 
@@ -1268,8 +1268,8 @@ private struct ThreadBody: View {
     @ViewBuilder
     private func itemView(_ item: TimelineItem, _ look: BubbleLook) -> some View {
         switch item {
-        case .message(let message, let opensRun):
-            messageBubble(message, opensRun: opensRun, look)
+        case .message(let message, let opensRun, let isNamed):
+            messageBubble(message, opensRun: opensRun, isNamed: isNamed, look)
         case .pending(let pending):
             PendingBubble(
                 pending: pending,
@@ -1292,7 +1292,9 @@ private struct ThreadBody: View {
         }
     }
 
-    private func messageBubble(_ message: Message, opensRun: Bool, _ look: BubbleLook) -> MessageBubble {
+    private func messageBubble(
+        _ message: Message, opensRun: Bool, isNamed: Bool, _ look: BubbleLook
+    ) -> MessageBubble {
         var onSelectPhone: (@MainActor (String) -> Void)?
         if canLinkPhones {
             onSelectPhone = { messagePhone = MessagePhoneSelection(number: $0) }
@@ -1300,7 +1302,7 @@ private struct ThreadBody: View {
         let isMine = !message.automated && message.sent_by_user_id == me.user_id
         return MessageBubble(
             message: message,
-            authorName: author(of: message, look),
+            authorName: isNamed ? sentAutomaticallyLabel(nil, appLocale) : author(of: message, look),
             // #101: the first question about a text of ours is who already answered,
             // asked once for each run.
             namesSender: opensRun && message.direction == MessageDirection.outbound && !isMine,

@@ -1050,7 +1050,7 @@ private fun ThreadLoaded(
                                                 reaction = reactions[message.id],
                                                 references = references,
                                                 onSelectPhone = selectMessagePhone.takeIf { canLinkPhones },
-                                                authorName = authorOf(message),
+                                                authorName = authorOf(if (item.named) message.copy(automation = null) else message),
                                                 // #101: the first question about a text of ours is
                                                 // who already answered, asked once for each run.
                                                 namesSender = item.opensRun && message.direction == MessageDirection.OUTBOUND &&

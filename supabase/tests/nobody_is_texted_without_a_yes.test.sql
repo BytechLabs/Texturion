@@ -170,7 +170,7 @@ begin
      where p.pronamespace = 'public'::regnamespace and p.prosrc ~* 'insert\s+into\s+public\.messages\M' and p.prosrc ~ '''outbound'''
        and p.proname <> 'thread_inbound_message') p;  -- What a customer wrote. It only reads ours.
   perform pg_temp.want('NY-6 at once', found,
-    'api_fire_scheduled_message, claim_auto_reply, claim_emergency_ack, claim_missed_call_text, gate_outbound_send');
+    'api_fire_scheduled_message, claim_auto_reply, claim_emergency_ack, claim_front_desk_text, claim_missed_call_text, gate_outbound_send');
   raise notice 'NY-6 PASSED: every way a text is written is on the list';
 end $$;
 

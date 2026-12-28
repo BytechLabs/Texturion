@@ -853,6 +853,24 @@ export {
   visitOfferTexts,
   type VisitOfferTexts,
 } from "./visit-offers";
+// D301: the front desk's questions, when it stops, and what an answer fills in.
+export {
+  FRONT_DESK_CUSTOMERS_A_DAY,
+  FRONT_DESK_DEFAULT_QUESTIONS,
+  FRONT_DESK_KINDS,
+  FRONT_DESK_MAX_QUESTIONS,
+  addressFromAnswer,
+  frontDeskAsksBack,
+  frontDeskDefaultText,
+  frontDeskProblem,
+  frontDeskQuestions,
+  frontDeskStops,
+  mentionsStreet,
+  nameFromAnswer,
+  type FrontDeskKind,
+  type FrontDeskProblem,
+  type FrontDeskQuestion,
+} from "./front-desk";
 export {
   AUTOMATIC_TEXT_BOUNDS,
   AUTOMATIC_TEXT_DEFAULTS,

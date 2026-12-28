@@ -44,6 +44,7 @@ import type { ConversationEventRow } from "../routes/core/events";
 import { listCarrierOptOuts } from "../telnyx/opt-outs";
 import { enqueueWebhookEvent } from "../webhooks/outbound";
 import { maybeSendAwayReply } from "./away-reply";
+import { frontDeskHears } from "./front-desk";
 import { maybeSendOffRamp } from "./off-ramp";
 import { sendEmergencyAcknowledgment } from "./emergency-ack";
 import { sendHelpReply } from "./help-reply";
@@ -76,7 +77,7 @@ const INBOUND_MEDIA_DOWNLOAD_TIMEOUT_MS = 15_000;
 export const INBOUND_COMPANY_COLUMNS =
   "timezone,plan,notify_email_limit,notify_push_limit," +
   "emergency_keyword_enabled,emergency_keywords,emergency_message," +
-  "first_inbound_reply_at,country,us_texting_enabled,locale,name,subscription_status,telnyx_messaging_profile_id";
+  "first_inbound_reply_at,country,us_texting_enabled,locale,name,subscription_status,telnyx_messaging_profile_id,front_desk_enabled";
 
 export interface InboundCompany {
   timezone?: string | null;
@@ -93,6 +94,7 @@ export interface InboundCompany {
   name?: string | null;
   subscription_status?: string | null;
   telnyx_messaging_profile_id?: string | null;
+  front_desk_enabled?: boolean | null;
 }
 
 export function inboundNotificationLimits(company: InboundCompany | null): { email: number; push: number } {
@@ -661,6 +663,25 @@ export async function finishThreadedInbound(
       }
     }
   }
+  // D301: somebody new is asked the owner's questions, starting a minute from
+  // now. The first one carries the away reply, so that isn't sent here as well.
+  let isAsking = false;
+  if (carrier && threaded.created && company?.front_desk_enabled) {
+    try {
+      isAsking = await frontDeskHears(env, db, {
+        companyId, conversationId: threaded.conversation_id, messageId: threaded.message_id, fromE164, body,
+        saidAt: input.saidAt ?? null,
+        emergencyWords: company.emergency_keywords,
+        isForAPerson: emergency || optOutHint || carrierOwnedIt || isCarrierKeyword(body) || isFrenchHelpKeyword(body) ||
+          spam.blocked || spam.suspected || answered !== null || answerFailure !== undefined,
+        mayAnswer: canReply && input.receivingNumberActive === true,
+      });
+    } catch (error_) {
+      void reportHandledFailure(env, "inbound-front-desk", error_, {
+        ids: { conversationId: threaded.conversation_id },
+      });
+    }
+  }
   // After-hours away auto-reply (FEATURE-GAPS Step 1) — only on the first
   // delivery. Best-effort: a failure here (e.g. a not-ready send gate) must
   // NOT wedge the already-durable inbound message in a retry loop, and the
@@ -669,7 +690,7 @@ export async function finishThreadedInbound(
   // emergency is suppressed inside the guard too (#414 ask 4) — it gets the
   // acknowledgment below instead, which promises no human.
   // Nor to somebody who just picked a time: they are told it's booked.
-  if (canReply && !optOutHint && !answered?.isBooked) {
+  if (canReply && !optOutHint && !answered?.isBooked && !isAsking) {
     try {
       await maybeSendAwayReply(env, db, {
         companyId,

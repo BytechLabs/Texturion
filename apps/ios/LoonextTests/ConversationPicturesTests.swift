@@ -395,6 +395,24 @@ final class ConversationPicturesTests: XCTestCase {
         }
     }
 
+    /// Somebody new who wrote in the morning, before anybody was up.
+    func testSomebodyNewWhoWasAskedQuestions() async throws {
+        let automatic = #","automated":true,"automation":"front_desk""#
+        let texts = [
+            said("m3", at(0, 6, 36), "outbound", "What's your name?", automatic),
+            said("m2", at(0, 6, 35), "inbound", "1214 Cypress Ave, San Rafael"),
+            said("m1", at(0, 6, 33), "outbound", "We're out of the office right now.\\n\\nWhat's the address?", automatic),
+            said("m0", at(0, 6, 32), "inbound", "Hi, there is water coming through my kitchen ceiling"),
+        ]
+        let nobody = customer(texts: texts, events: [], tasks: [], owesMoney: false)
+        try await keepConversation("conversation new customer asked", nobody)
+        let answered = [ours("m4", at(0, 6, 40), "This is Jordan. Keep the water off, I can be there at 8.")]
+        try await keepConversation(
+            "conversation new customer answered",
+            customer(texts: answered + texts, events: [], tasks: [], owesMoney: false)
+        )
+    }
+
     func testACustomerWhoWasOfferedTimes() async throws {
         let yes = quoted.replacingOccurrences(of: "viewed", with: "accepted")
             .replacingOccurrences(of: #"["remind","revise","accept","decline","withdraw"]"#, with: #"["undo_acceptance"]"#)

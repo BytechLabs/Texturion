@@ -201,6 +201,27 @@ describe("#725 an automated text is not the owner's", () => {
   });
 });
 
+describe("an automation that asks one thing after another", () => {
+  const asked = (created_at: string, automation = "front_desk") =>
+    msg({ created_at, direction: "outbound", sent_by_user_id: "u-1", automated: true, automation });
+  const named = (messages: Message[]) =>
+    buildThreadItems(messages, [], NOW).flatMap((item) => (item.kind === "cluster" && item.direction === "outbound" ? [item.named] : []));
+
+  it("is named once, and after an answer only says it was automatic", () => {
+    expect(named([
+      asked("2026-07-01T10:00:00Z"), msg({ created_at: "2026-07-01T10:05:00Z" }),
+      asked("2026-07-01T10:06:00Z"), msg({ created_at: "2026-07-01T10:20:00Z" }), asked("2026-07-01T10:21:00Z"),
+    ])).toEqual([false, true, true]);
+  });
+
+  it("is named again after a person, another automation or a new heading", () => {
+    expect(named([
+      asked("2026-07-01T10:00:00Z"), msg({ created_at: "2026-07-01T10:05:00Z", direction: "outbound", sent_by_user_id: "u-1" }),
+      asked("2026-07-01T10:10:00Z"), asked("2026-07-01T10:20:00Z", "away_reply"), asked("2026-07-01T10:30:00Z"), asked("2026-07-01T13:00:00Z"),
+    ])).toEqual([false, false, false, false, false, false]);
+  });
+});
+
 describe("what happened, one line per thing", () => {
   const about = (type: ConversationEvent["type"], at: string, payload: Record<string, unknown>) => ({ ...evt(at, type), payload });
   const asked = about("payment_requested", "2026-07-01T10:00:00Z", { payment_request_id: "p1" });

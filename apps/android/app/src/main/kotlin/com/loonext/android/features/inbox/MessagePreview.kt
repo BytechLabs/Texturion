@@ -21,7 +21,7 @@ internal fun messagePreview(last: ConversationSnippet?): String {
         "note" -> t("inbox.rowPreviewNote", "body" to body)
         // Whose turn it is, at a glance: without this a row you already answered
         // looks exactly like one still waiting.
-        "outbound" -> t("inbox.rowPreviewYou", "body" to body)
+        "outbound" -> t(if (last.automated) "inbox.rowPreviewAutomatic" else "inbox.rowPreviewYou", "body" to body)
         else -> body
     }
 }

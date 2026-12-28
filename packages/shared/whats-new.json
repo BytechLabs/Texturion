@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "newCustomerQuestions",
+      "date": "2027-01-02",
+      "href": "/settings/automatic-texts",
+      "en": {
+        "title": "New customers tell you what you need to know",
+        "body": "Somebody new texts and nobody can answer? They can be asked for the address, a photo and their name, one text at a time. Turn it on under Settings, Automatic texts. You choose the questions."
+      },
+      "fr": {
+        "title": "Vos nouveaux clients vous disent l’essentiel",
+        "body": "Un nouveau client texte et personne ne peut répondre? On peut lui demander l’adresse, une photo et son nom, un texto à la fois. Activez-le dans Réglages, Textos automatiques. Vous choisissez les questions."
+      }
+    },
+    {
       "id": "customerPicks",
       "date": "2027-01-02",
       "href": "/tasks",

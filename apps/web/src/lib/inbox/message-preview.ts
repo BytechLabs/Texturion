@@ -7,6 +7,8 @@ import { attachmentLabel } from "@/lib/attachments/media-label";
 /** The newest message of a conversation, as a list row shows it. */
 export interface MessagePreview {
   direction: MessageDirection;
+  /** The app sent it by itself, so nobody on the crew has answered. */
+  automated: boolean;
   body: string;
   hasAttachments: boolean;
   /** Shared kind of the attachments, 'file' when mixed, null when there are none. */
@@ -17,6 +19,7 @@ export interface MessagePreview {
 export function previewFromSnippet(snippet: ConversationSnippet): MessagePreview {
   return {
     direction: snippet.direction,
+    automated: snippet.automated === true,
     body: snippet.body,
     hasAttachments: snippet.has_attachments,
     attachmentKind: snippet.attachment_kind ?? null,
@@ -25,7 +28,7 @@ export function previewFromSnippet(snippet: ConversationSnippet): MessagePreview
   };
 }
 
-/** What was said, after "You: " when the crew said it. Empty when there is nothing to show. */
+/** What was said, after who on our side said it. Empty when there is nothing to show. */
 export function previewLine(preview: MessagePreview, t: Translate): string {
   // A message with no words is named by what it carries: a voice message is
   // not a "Photo" (founder report).
@@ -34,5 +37,6 @@ export function previewLine(preview: MessagePreview, t: Translate): string {
     (preview.hasAttachments
       ? attachmentLabel(preview.attachmentKind, preview.attachmentCount, t)
       : "");
-  return `${preview.direction === "outbound" ? t("inbox.rowPreviewYou") : ""}${text}`;
+  if (preview.direction !== "outbound") return text;
+  return `${t(preview.automated ? "inbox.rowPreviewAutomatic" : "inbox.rowPreviewYou")}${text}`;
 }

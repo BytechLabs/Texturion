@@ -113,6 +113,15 @@ export const FEATURE_FLAGS = {
     owner: "founder",
     removeBy: "2030-01-01",
   },
+  "kill:front-desk": {
+    what:
+      "Stops the front desk from asking new customers its questions. Their " +
+      "texts still reach the crew, and the away reply goes out as before.",
+    default: true,
+    kind: "kill-switch",
+    owner: "founder",
+    removeBy: "2030-01-01",
+  },
   "kill:visit-answers": {
     what:
       "Stops a customer's answer to offered times from booking a visit by " +

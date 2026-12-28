@@ -154,6 +154,12 @@ const SEND_SITES: Record<string, { shape: string; why: string }> = {
       "back at 9:15pm. If payment requests ever gain a way to originate a " +
       "thread, that path is human-initiating and needs compose.ts's 409",
   },
+  "messaging/front-desk.ts": {
+    shape: "reply-exempt",
+    why:
+      "asks somebody who texted a minute ago, or ten in opening hours, and " +
+      "never later than 15 minutes after it was due (claim_front_desk_text)",
+  },
   "messaging/missed-call.ts": {
     shape: "reply-exempt",
     why:

@@ -21,7 +21,9 @@ func messagePreview(_ last: ConversationSnippet?, locale: String?) -> String {
     // Whose turn it is, at a glance: without this a row you already answered
     // looks exactly like one still waiting.
     case "outbound":
-        return AppStrings.translate(locale, "inbox.rowPreviewYou", ["body": body])
+        return AppStrings.translate(
+            locale, last.automated == true ? "inbox.rowPreviewAutomatic" : "inbox.rowPreviewYou", ["body": body]
+        )
     default:
         return body
     }

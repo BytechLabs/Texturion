@@ -1378,6 +1378,61 @@ describe("PATCH /v1/company — send-features settings (FEATURE-GAPS Steps 1 & 2
     }
   });
 
+  describe("the front desk's questions", () => {
+    const patch = async (body: Record<string, unknown>) => {
+      const sb = stubWithRole("admin");
+      sb.on("PATCH", "/rest/v1/companies", (call) => [{ id: COMPANY_ID, name: "Ace Plumbing", locale: "en", ...(call.body as object) }]);
+      stubFetch(jwksRoute(auth), sb.route);
+      const res = await apiRequest(app, env, await auth.token(), "/v1/company", { method: "PATCH", companyId: COMPANY_ID, body });
+      return { res, stored: sb.find("PATCH", "/rest/v1/companies")[0]?.body };
+    };
+
+    it("keeps a question in our words as its kind, and shows it in the business's language", async () => {
+      const { res, stored } = await patch({
+        front_desk_enabled: true,
+        front_desk_questions: [{ kind: "address", text: "Quelle est votre adresse?" }, { kind: "other", text: "Gas or electric?" }],
+      });
+      expect(res.status).toBe(200);
+      expect(stored).toEqual({
+        front_desk_enabled: true,
+        front_desk_questions: [{ kind: "address", text: null }, { kind: "other", text: "Gas or electric?" }],
+      });
+      await expect(res.json()).resolves.toMatchObject({
+        front_desk_effective_questions: [{ kind: "address", text: "What's the address?" }, { kind: "other", text: "Gas or electric?" }],
+        front_desk_thanks: "Thanks. Ace Plumbing will get back to you.",
+      });
+    });
+
+    it("keeps nothing when they are the ones it starts with", async () => {
+      const { stored } = await patch({
+        front_desk_questions: [
+          { kind: "address", text: "What's the address?" },
+          { kind: "name", text: "What's your name?" },
+        ],
+      });
+      expect(stored).toEqual({ front_desk_questions: null });
+    });
+
+    it.each([
+      ["", "apiRefusals.questionEmpty"],
+      ["See www.example.com, what's your address?", "apiRefusals.questionLink"],
+      ["Hi {first_name}, where is it?", "apiRefusals.questionField"],
+      ["Where? ".repeat(60), "apiRefusals.questionLong"],
+    ])("refuses %j", async (text, key) => {
+      const { res, stored } = await patch({ front_desk_questions: [{ kind: "other", text }] });
+      expect(res.status).toBe(422);
+      expect(JSON.stringify(await res.json())).toContain(key);
+      expect(stored).toBeUndefined();
+    });
+
+    it("refuses none at all, and a fourth", async () => {
+      const question = { kind: "other", text: "Gas or electric?" };
+      for (const front_desk_questions of [[], [question, question, question, question]]) {
+        expect((await patch({ front_desk_questions })).res.status).toBe(422);
+      }
+    });
+  });
+
   it("clears away_message with an empty/null value", async () => {
     const sb = stubWithRole("admin");
     sb.on("PATCH", "/rest/v1/companies", () => [{ id: COMPANY_ID }]);

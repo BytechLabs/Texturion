@@ -35,7 +35,7 @@ class MessageAutomationTest {
     fun `every automation has its own name in both languages`() {
         val english = MESSAGE_AUTOMATIONS.map { messageAutomationName(it) }
         val french = MESSAGE_AUTOMATIONS.map { messageAutomationName(it, fr) }
-        assertEquals(8, MESSAGE_AUTOMATIONS.size)
+        assertEquals(9, MESSAGE_AUTOMATIONS.size)
         english.forEach { assertNotEquals(null, it) }
         french.forEach { assertNotEquals(null, it) }
         assertEquals(english.size, english.toSet().size)
@@ -85,6 +85,6 @@ class MessageAutomationTest {
         keys.forEach { key ->
             assertEquals(key, true, AppStrings.frCA.containsKey(key))
         }
-        assertEquals(10, keys.size)
+        assertEquals(11, keys.size)
     }
 }
