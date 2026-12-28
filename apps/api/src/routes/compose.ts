@@ -614,8 +614,8 @@ async function prepareCompose(
     contactId: body.contact_id,
     destination,
     origin,
-    // Only an owner or admin can make an API key.
-    mayRestore: origin === "api" || roleHasCapability(c.get("role"), "records.delete"),
+    // A key acts with the role its maker has now.
+    mayRestore: roleHasCapability(c.get("role"), "records.delete"),
   });
   const { conversation, created } = await createOrReuseConversation(db, {
     companyId,

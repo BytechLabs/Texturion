@@ -64,7 +64,7 @@ import type { CsvRow } from './core/csv';
 import { insertConversationEvents, latestConversationId } from './core/events';
 import type { ConversationEventRow } from './core/events';
 import { customerFiles, galleryPage } from "./core/gallery";
-import { contactInTrash, contactNumberConflict, contactNumberOwner, contactNumberOwners, contactNumberTaken } from "./core/contact-number";
+import { contactNumberConflict, contactNumberOwner, contactNumberOwners, contactNumberTaken, refuseContactInTrash } from "./core/contact-number";
 import {
   assertBodyWithinLimit,
   expectOk,
@@ -1912,20 +1912,7 @@ contactsRoutes.post("/contacts", requireCapability("conversations.note"), async 
   const existing = await contactNumberOwner(db, companyId, phone);
   if (existing && existing.phone_e164 !== phone) return contactNumberTaken(c, existing.id);
   const live = existing?.deleted_at === null ? existing : null;
-  if (existing && !live && !roleHasCapability(c.get("role"), "records.delete")) {
-    const inTrash = unwrap<{ id: string }[]>(
-      await db
-        .from("contacts")
-        .select("id")
-        .eq("company_id", companyId)
-        .eq("id", existing.id)
-        .not("deleted_at", "is", null)
-        .is("purged_at", null)
-        .limit(1),
-      "contact in trash lookup",
-    );
-    if (inTrash.length > 0) throw contactInTrash();
-  }
+  if (existing) await refuseContactInTrash(db, companyId, existing, c.get("role"));
 
   const write = live
     ? await db

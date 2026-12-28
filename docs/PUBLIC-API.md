@@ -45,6 +45,9 @@ Filter contacts by a primary or alternate number with `phone`, conversations by 
 and tasks by `contact_id`, including tasks linked through the contact's visible
 conversations.
 
+Saving or texting a contact that is in the Trash brings it back, when the key's maker may
+restore records. For anybody else the answer is `403`, and the contact stays in the Trash.
+
 A contact row carries `tags`, the names of the workspace tags it has, sorted (empty when none).
 Contact writes accept US and Canadian numbers in `phone_e164`, including formatted numbers.
 The API normalizes the number before looking up or creating a contact and returns `422` for an invalid number.
