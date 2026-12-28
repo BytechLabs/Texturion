@@ -93,6 +93,23 @@ final class MainScreenPicturesTests: XCTestCase {
         }
     }
 
+    func testATaskFromAText() async throws {
+        let long = "Hi, our furnace stopped blowing warm air. Can you come look this week? We're at 22 Elm St. Rita Moreau"
+        let french = "Bonjour, notre fournaise ne chauffe plus. Pouvez-vous passer cette semaine? On est au 22 rue Elm."
+        for (name, words, width, locale) in [
+            ("task from text", long, CGFloat(390), MessageLocale.en),
+            ("task from short", "No hot water", CGFloat(390), MessageLocale.en),
+            ("task from french", french, CGFloat(360), MessageLocale.frCA),
+        ] {
+            let text = try JSONDecoder().decode(Message.self, from: Data("""
+            {"id":"m1","conversation_id":"c1","direction":"inbound","body":"\(words)","created_at":"\(ago(1))"}
+            """.utf8))
+            try await keepPictures(name, width: width, height: 700, locale: locale, settle: .seconds(1)) { _ in
+                A11yNewTaskSurface(source: NewTaskContext.text(text, from: "(613) 555-0177", locale: locale))
+            }
+        }
+    }
+
     func testTheCalls() async throws {
         for phone in phones {
             try await keepPictures(

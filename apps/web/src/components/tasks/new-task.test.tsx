@@ -251,6 +251,12 @@ describe("New task from a text", () => {
   const message = { id: "msg-1", body: "Can you come Friday at 9? 14 Birch Lane" };
   const source = { conversationId: "v1", message, title: "Can you come Friday at 9?" };
 
+  it("leaves the customer's text out when the name already says it", () => {
+    openWith({ conversationId: "v1", message: { id: "msg-1", body: "Hi, no hot water!" }, title: "No hot water" });
+    expect(screen.getByDisplayValue("No hot water")).toBeInstanceOf(Element);
+    expect(screen.queryByText("Hi, no hot water!")).toBeNull();
+  });
+
   it("shows the text, reads nothing into its words and sends only the text as the link", async () => {
     openWith(source);
     expect(screen.getByText(message.body)).toBeInstanceOf(Element);

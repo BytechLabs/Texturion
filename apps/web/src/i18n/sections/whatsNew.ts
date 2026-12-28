@@ -2,6 +2,8 @@
 import type { Translated } from "../translated";
 
 export const whatsNewEn = {
+  shortTaskNamesTitle: "Tasks made from a text get a short name",
+  shortTaskNamesBody: "Make a task from \"Hi, our furnace stopped blowing warm air. Can you come look?\" and it is called \"Furnace stopped blowing warm air\". The whole text stays on the task, and you can change the name.",
   dueBeforeVisitTitle: "See when a visit comes too late",
   dueBeforeVisitBody: "Book or move a visit past the day its task is due, and you see a warning before you save. It stays in your task list until the date fits. A task you booked again no longer counts as overdue.",
   thisWasNotMeTitle: "“This wasn’t me” stops big changes",
@@ -26,11 +28,11 @@ export const whatsNewEn = {
   bookFromTheTaskBody: "A task shows every visit still ahead. Press one to change the time or who goes. Does it take longer? Press “Add a day”: the same people and hours are filled in. Undo puts anything back.",
   crewsShareARowTitle: "A crew is one row in the Planner",
   crewsShareARowBody: "People who go to the same visits share a row, so three crews fit on one phone screen. Press their names to book a task for all of them, or to move their visits together.",
-  plannerOpensAheadTitle: "The Planner opens where the work is",
-  plannerOpensAheadBody: "Open it on a Friday evening or a Sunday and you see Monday, not a week that is over. Every visit says whose it is and the street. Book all keeps weekends free until you say you work them.",
 };
 
 export const whatsNewFr: Translated<typeof whatsNewEn> = {
+  shortTaskNamesTitle: "Un nom court pour une tâche tirée d’un texto",
+  shortTaskNamesBody: "Le texto « Bonjour, notre fournaise ne chauffe plus. Pouvez-vous passer? » donne la tâche « Fournaise ne chauffe plus ». Le texto entier reste sur la tâche, et vous pouvez changer le nom.",
   dueBeforeVisitTitle: "Voyez quand une visite arrive trop tard",
   dueBeforeVisitBody: "Planifiez une visite après l’échéance de sa tâche, et un avertissement s’affiche avant d’enregistrer. Il reste dans vos tâches. Une tâche planifiée de nouveau n’est plus en retard.",
   thisWasNotMeTitle: "« Ce n’était pas moi » bloque les gros changements",
@@ -55,6 +57,4 @@ export const whatsNewFr: Translated<typeof whatsNewEn> = {
   bookFromTheTaskBody: "Une tâche montre toutes les visites à venir. Touchez-en une pour changer l’heure ou qui y va. Un jour de plus? « Ajouter un jour » reprend les mêmes personnes et heures. « Annuler » remet tout.",
   crewsShareARowTitle: "Une équipe tient sur une ligne dans le Planificateur",
   crewsShareARowBody: "Les personnes qui vont aux mêmes visites partagent une ligne. Touchez leurs noms pour leur planifier une tâche à toutes, ou pour déplacer leurs visites ensemble.",
-  plannerOpensAheadTitle: "Le Planificateur s’ouvre là où il y a du travail",
-  plannerOpensAheadBody: "Ouvrez-le un vendredi soir ou un dimanche : vous voyez lundi. Chaque visite dit pour qui elle est et la rue. « Tout planifier » garde la fin de semaine libre tant que vous n’y inscrivez pas d’heures.",
 };

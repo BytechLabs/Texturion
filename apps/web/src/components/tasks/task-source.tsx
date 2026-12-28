@@ -1,5 +1,6 @@
 "use client";
 
+import { textSaysMore } from "@loonext/shared";
 import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 
@@ -10,6 +11,7 @@ import { useT } from "@/i18n/provider";
 import type { TaskDetail } from "@/lib/api/types";
 import { formatCallDuration } from "@/lib/format/call";
 import { useHasPanelBeside } from "@/lib/use-is-xl";
+import { cn } from "@/lib/utils";
 
 import { taskSourceLink } from "./task-format";
 
@@ -21,17 +23,22 @@ export function TaskSource({ task }: { task: TaskDetail }) {
   const { source_message: message, source_call: call } = task;
   if (!message && !call) return null;
   const link = taskSourceLink(task, t, { besideTask });
+  // "From a text" alone when the name already says what they wrote.
+  const words = message && (!link || textSaysMore(message.body, task.title)) ? message : null;
   return (
-    <section aria-label={t(call ? "tasks.sourceCallAria" : "tasks.sourceMessageAria")} className="space-y-2 rounded-app-card bg-app-inset p-3 text-sm">
+    <section
+      aria-label={t(call ? "tasks.sourceCallAria" : "tasks.sourceMessageAria")}
+      className={cn("text-sm", (words ?? call) && "space-y-2 rounded-app-card bg-app-inset p-3")}
+    >
       {link && (
         <Link href={link.href} className="inline-flex items-center gap-1 text-[13px] text-app-muted hover:text-app-ink">
           {link.label}
           <ArrowUpRight className="size-3.5" strokeWidth={1.75} aria-hidden />
         </Link>
       )}
-      {message && (
+      {words && (
         <p className="whitespace-pre-wrap break-words text-app-ink">
-          {message.body.trim() === "" ? t("tasks.sourcePhotoOnly") : message.body}
+          {words.body.trim() === "" ? t("tasks.sourcePhotoOnly") : words.body}
         </p>
       )}
       {call && (

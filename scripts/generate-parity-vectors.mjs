@@ -95,6 +95,7 @@ import { prepaidConversionCopy } from "../packages/shared/src/prepaid-conversion
 import { settingsEn } from "../apps/web/src/i18n/sections/settings.ts";
 import { lastCompleteMonth } from "../packages/shared/src/usage-export.ts";
 import { parseQuickAdd } from "../packages/shared/src/quick-add.ts";
+import { taskNameFromText, textSaysMore } from "../packages/shared/src/task-name.ts";
 import { parseReferenceTokens, referenceQueryAt } from "../packages/shared/src/task-references.ts";
 import { callLooksSpam } from "../packages/shared/src/call-screening.ts";
 import { CALL_ROUTINGS } from "../packages/shared/src/call-routing.ts";
@@ -741,6 +742,114 @@ const QUICK_ADD_INPUTS = [
   ["Rappeler ce matin", { now: "2026-11-11T12:00:00Z" }],
 ];
 
+// D332: a short name for a task made from a text.
+const TASK_NAME_TEXTS = [
+  "Hi, our furnace stopped blowing warm air. Can you come look this week? We're at 22 Elm St. Rita Moreau",
+  "Hey there! The sink is leaking again",
+  "Can you please come fix my kitchen faucet tomorrow?",
+  "Our gate\n  \n\r\nis stuck (again!!)\nPlease, please hurry, thanks",
+  `${"\n".repeat(1200)}The tap drips${"!".repeat(300)}`,
+  "Hi Sam, this is Rita Moreau from 22 Elm St, our sink is backed up",
+  "Hi Sam our sink is backed up and water is on the floor",
+  "Hello, I was wondering if you guys do eavestroughs?",
+  "I need a quote for painting my deck",
+  "Looking to get my driveway sealed before winter. Do you have any openings?",
+  "We have no hot water!!",
+  "We have a leak under the kitchen sink and it's getting worse, the cabinet is soaked and the floor is starting to lift near the dishwasher",
+  "Thanks! See you then",
+  "Thank you",
+  "Yes",
+  "Ok sounds good",
+  "Are you available this week?",
+  "Are you available this week? Need two outlets moved in the garage",
+  "This is urgent! Water is pouring from the ceiling",
+  "It's Dana. The gate code is 4417",
+  "Good morning, hope you're doing well, I'd like to book a furnace tune-up",
+  "My husband will be home at 3",
+  "How much to replace a toilet?",
+  "Can you come tomorrow?",
+  "can someone call me back about the estimate",
+  "Please call me when you're on your way",
+  "Bonjour, notre fournaise ne chauffe plus. Pouvez-vous passer cette semaine? Nous sommes au 14 rue des Érables. Merci!",
+  "Bonjour, j'aimerais avoir une soumission pour peinturer mon balcon svp",
+  "Salut Marc, il y a une fuite sous l'évier de la cuisine",
+  "Est-ce que vous pouvez réparer mon lave-vaisselle ?",
+  "Allo! J'ai besoin d'un électricien pour changer mon panneau",
+  "Êtes-vous disponible mardi?",
+  "On a plus d'eau chaude",
+  "The tile guy never showed up, can you call him",
+  "Toilet running nonstop",
+  "3 windows to measure at 5 Oak Ave.",
+  "Fix the   leak\nunder the sink",
+  "   hello  ",
+  "",
+  "👍",
+  "https://example.com/listing/4411",
+  "Hi it's Tom, just following up on the quote for the fence",
+  "I'm locked out of my house",
+  "I'm looking for someone to redo our bathroom",
+  "Hey do you guys have time to look at my AC? It's blowing hot air",
+  "Would you be able to swing by and check the thermostat? It keeps resetting",
+  "Hi. I got your number from Jake Thompson. We need our gutters cleaned before the snow.",
+  "The breaker for the kitchen trips every time we run the microwave and the toaster at the same time so we need someone to look at the panel",
+  "You guys did our roof last year. There's a shingle loose",
+  "Paint colour is Benjamin Moore Simply White",
+  "Power is out in half the house",
+  "Hi, following up. Any update on my quote?",
+  "Need help moving a piano",
+  "We want to add 2 pot lights in the living room pls",
+  "Mon mari a brisé la poignée de porte",
+  "Pouvez-vous me faire une soumission pour repeindre le salon?",
+  "Hi there, sink leaks",
+  "hi everyone, meeting at 8",
+  "HI OUR SINK IS LEAKING PLEASE HELP",
+  "Hi, follow up",
+  "We have no heat",
+  "There's no heat upstairs",
+  "I have a question",
+  "I love your work, can you do my deck?",
+  "hi sam, our sink is leaking",
+  "Hi, it's me again",
+  "Any chance you could look at my roof this week?",
+  "Rita Moreau here, my AC is out",
+  "Notre toilette coule sans arrêt\net le plancher est mouillé",
+  "C'est urgent! Le sous-sol est inondé",
+  "Can you give me a price to redo two bathrooms?\n\nThanks\nMike",
+  "Hello?",
+  "You there?",
+  "How are you? The deck boards are rotten",
+  "Hi! Yes that works for me",
+  "Can we move Thursday to Friday?",
+  "Could we get this done before the 15th",
+  "Need to reschedule",
+  "I need to reschedule my appointment",
+  "Please cancel my appointment",
+  "Is the paint included?",
+  "J'ai une question",
+  "Allo c'est Marie du 14 rue des Érables, la porte du garage ne ferme plus",
+  "On aimerait changer nos fenêtres",
+  "Je voudrais un prix pour une clôture de 60 pieds",
+  "22 Elm St",
+  "Left a voicemail earlier, the pump is making a loud noise again",
+  "OK thanks. One more thing: the side gate sticks",
+  "The upstairs bathroom tap drips all night and the one in the kitchen has started too since last week",
+  "Le robinet de la salle de bain coule toute la nuit et j'ai peur que le plancher soit mouillé en dessous",
+  "Replace the three ceiling fans upstairs plus the porch light beside the garage door before our party",
+  "The patio door won't lock any more but it still slides fine and the handle is loose, could you come by",
+  "SupercalifragilisticexpialidociousSupercalifragilisticexpialidociousSupercalifragilisticexpialidociousSupercalifragilisticexpialidocious",
+  "Water is coming through the ceiling of the bathroom next to the laundry room 💧💧💧💧 and it will not stop",
+  "Hi\u00A0Sam,\u00A0our\u202Fsink leaks a lot",
+  "“Our gate is stuck”",
+  "- 2 doors to hang",
+];
+
+function taskNameVectors() {
+  return TASK_NAME_TEXTS.map((text) => {
+    const name = taskNameFromText(text);
+    return { text, name, more: textSaysMore(text, name) };
+  });
+}
+
 function quickAddVectors() {
   return QUICK_ADD_INPUTS.map(([line, over = {}]) => {
     const input = {
@@ -995,6 +1104,7 @@ const FILES = {
   "payments.json": paymentVectors,
   "money.json": moneyVectors,
   "quick-add.json": quickAddVectors,
+  "task-name.json": taskNameVectors,
   "task-references.json": referenceVectors,
   "call-screening.json": screeningVectors,
   "call-routing.json": routingVectors,

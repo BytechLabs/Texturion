@@ -207,7 +207,7 @@ internal fun TaskFields(
             ) {
                 FieldButton(
                     text = t(if (isPast) "thread.leadWasDue" else "contactsTasks.dueWhen", "when" to formatWhen(due.toWhen(now.zone), now, locale)),
-                    onClick = { pick(Picking.Due) },
+                    onClick = { pick(Picking.Due) }.takeUnless { readOnly },
                     color = if (late) LeadTone.LATE.colors().ink else MaterialTheme.colorScheme.onSurface,
                 )
             }
@@ -233,7 +233,7 @@ internal fun TaskFields(
         reminder?.invoke()
         if (values.address.isNotEmpty() || typing == Typed.Address) FieldRow(
             Icons.Outlined.Place,
-            wideAction = if (values.address.isEmpty()) {
+            wideAction = if (!saved || values.address.isEmpty()) {
                 null
             } else {
                 {

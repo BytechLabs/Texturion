@@ -37,6 +37,17 @@ class TaskReferenceVectorsTest {
     private fun JsonElement.str(key: String): String = jsonObject.getValue(key).jsonPrimitive.content
 
     @Test
+    fun `short names agree with the TypeScript`() {
+        val cases = vectors("task-name.json")
+        assertTrue("the vector file shrank", cases.size > 80)
+        for (case in cases) {
+            val (text, name) = case.str("text") to case.str("name")
+            assertEquals(text, name, taskNameFromText(text))
+            assertEquals("says more: $text", case.str("more").toBoolean(), textSaysMore(text, name))
+        }
+    }
+
+    @Test
     fun `reference tokens agree with the TypeScript`() {
         val cases = vectors("task-references.json").map { it.jsonObject }.filter { it.str("kind") == "tokens" }
         assertTrue("no token vectors", cases.isNotEmpty())

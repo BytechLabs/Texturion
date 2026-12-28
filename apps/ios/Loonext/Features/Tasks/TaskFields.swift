@@ -380,7 +380,7 @@ struct TaskFields: View {
                 }
             }
         } actions: {
-            if !values.address.isBlank, let url = routeURL([values.address]) {
+            if !isForm, !values.address.isBlank, let url = routeURL([values.address]) {
                 Link(text("contactsTasks.directions"), destination: url)
                     .buttonStyle(.secondary)
                     .controlSize(.small)

@@ -23,12 +23,11 @@ import {
 import type { HTMLAttributes, ReactElement } from "react";
 import { toast } from "sonner";
 
-import { failureReasonOf, isRetryableFailure, roleHasCapability } from "@loonext/shared";
+import { failureReasonOf, isRetryableFailure, roleHasCapability, taskNameFromText } from "@loonext/shared";
 
 import { NoteFilesDialog } from "@/components/attachments/note-files-dialog";
 import { TrashSourceDialog } from "@/components/settings/trash-source-dialog";
 import { RecordHoverMenu, RecordPressMenu } from "@/components/ui/record-menu";
-import { messageTaskTitle } from "./make-task-title";
 import { openNewTask } from "@/components/tasks/new-task";
 import { useTaskDrawer } from "@/components/tasks/use-task-drawer";
 import { useT } from '@/i18n/provider';
@@ -360,7 +359,8 @@ export function MessageMenuScope({
       retry: () => retry.mutate({ conversationId, messageId: message.id }),
       // Let the menu finish restoring focus before opening the dialog.
       makeTask: () => {
-        setTimeout(() => openNewTask({ message, conversationId, title: messageTaskTitle(message.body) }), 0);
+        const title = taskNameFromText(message.body) || t("thread.taskTitleFallback");
+        setTimeout(() => openNewTask({ message, conversationId, title }), 0);
       },
       openTask: () => { if (task) openTask(task.id); },
       toggleDone: (next) => setDone.mutate({ messageId: message.id, done: next }),

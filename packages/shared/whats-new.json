@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "shortTaskNames",
+      "date": "2027-01-01",
+      "href": "/tasks",
+      "en": {
+        "title": "Tasks made from a text get a short name",
+        "body": "Make a task from \"Hi, our furnace stopped blowing warm air. Can you come look?\" and it is called \"Furnace stopped blowing warm air\". The whole text stays on the task, and you can change the name."
+      },
+      "fr": {
+        "title": "Un nom court pour une tâche tirée d’un texto",
+        "body": "Le texto « Bonjour, notre fournaise ne chauffe plus. Pouvez-vous passer? » donne la tâche « Fournaise ne chauffe plus ». Le texto entier reste sur la tâche, et vous pouvez changer le nom."
+      }
+    },
+    {
       "id": "dueBeforeVisit",
       "date": "2027-01-01",
       "href": "/tasks",

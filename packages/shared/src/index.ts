@@ -1325,6 +1325,7 @@ export {
   type QuickAddResult,
   type QuickAddUnderstood,
 } from "./quick-add";
+export { taskNameFromText, textSaysMore } from "./task-name";
 
 export {
   parseReferenceTokens,
