@@ -122,7 +122,7 @@ begin
   -- Another company's live row: must NOT leak into A's sum.
   insert into public.attachments (company_id, owner_type, owner_id, storage_path, size_bytes)
   values
-    ('d3d3d3d3-d3d3-4d3d-8d3d-d3d300000002','note','d3d3d3d3-d3d3-4d3d-8d3d-d3d300000006',
+    ('d3d3d3d3-d3d3-4d3d-8d3d-d3d300000002','note',gen_random_uuid(),
      'b/live-1',777);
   -- MMS media for company A: 300 + 450 bytes (one NULL size_bytes row is a 0).
   insert into public.message_attachments (message_id, company_id, storage_path, content_type, size_bytes, source_url)

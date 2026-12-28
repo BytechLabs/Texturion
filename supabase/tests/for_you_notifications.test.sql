@@ -1145,8 +1145,15 @@ begin
      'active', 'starter', now() - interval '1 day', now() + interval '29 days');
   insert into public.company_members (company_id, user_id, role)
   values ('c0000000-0000-4000-8000-000000000002', third, 'owner');
+  -- The database refuses such a row now (D320). What reads it still doesn't count on that.
+  alter table public.task_assignees disable trigger same_company_new_task_id;
+  alter table public.task_events disable trigger same_company_new_task_id;
+  alter table public.task_subscribers disable trigger same_company_new_task_id;
   insert into public.task_assignees (company_id, task_id, user_id)
   values ('c0000000-0000-4000-8000-000000000002', task, third);
+  alter table public.task_assignees enable trigger same_company_new_task_id;
+  alter table public.task_events enable trigger same_company_new_task_id;
+  alter table public.task_subscribers enable trigger same_company_new_task_id;
 
   r := public.api_for_you(co, third, now(), 20);
   if exists (select 1 from jsonb_array_elements(r->'my_tasks') x

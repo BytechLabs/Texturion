@@ -12017,3 +12017,10 @@ The website's settings offered a passkey as the second step, and the sign-in pag
 - **The iPhone app goes to Apple only after its own tests passed on that very commit**, on the newest iOS and on iOS 17. When there was no Mac, starting those jobs again is enough, and the app goes out then.
 - **Started again, they ask for GitHub's Intel Macs**, which are free here, have the same Xcode and a line of their own. The build that goes to Apple asks for one at once.
 - **Nothing on main waits for a release.** A commit on top of one that isn't live yet is checked in full, and may be the one that ships it.
+
+## D320 - a record points only at records of its own workspace
+
+- **The database holds it for every link**: a task's customer, a conversation's number, a label on a contact, a file on a note, what a customer's link opens. A write that points elsewhere is refused with the code of a foreign key, and a record that others point at stays in the workspace it was made in.
+- **It is one trigger for each link**, and not a second column in 83 foreign keys. The keys keep their names, their actions and the one column the server's embeds are written with, and the largest tables get no further index. It costs about 0.04 ms for a link that is written.
+- **It looks at a link only when that link is written.** Marking a text as read or renaming a task asks nothing.
+- **A new table or column that points at a workspace's record needs one more line in its migration**: `select public.keep_links_in_company('public.<table>');`. `supabase/tests/links_stay_in_their_workspace.test.sql` names the one that forgot. A key that holds `company_id` itself needs nothing.

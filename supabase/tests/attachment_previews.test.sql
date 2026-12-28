@@ -104,7 +104,7 @@ begin
   insert into public.attachments
     (company_id, owner_type, owner_id, conversation_id, storage_path,
      file_name, content_type, size_bytes, preview_path, preview_bytes)
-  values ('ab000000-0000-4000-8000-0000000000c2'::uuid, 'note', v_note, null,
+  values ('ab000000-0000-4000-8000-0000000000c2'::uuid, 'note', gen_random_uuid(), null,
           'ab/original-3.jpg', 'sill.jpg', 'image/jpeg', null,
           'ab/preview-3.jpg', 45000);
 
