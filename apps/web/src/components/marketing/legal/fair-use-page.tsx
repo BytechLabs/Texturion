@@ -37,7 +37,7 @@ export function FairUsePageBody({ locale = "en" }: { locale?: MarketingLocale })
       title={copy.title}
       summary={copy.summary}
       lastUpdated={copy.lastUpdated}
-      lastUpdatedIso="2026-12-25"
+      lastUpdatedIso="2026-12-28"
       breadcrumbLabel={copy.breadcrumbLabel}
       path={french ? FR_PATH : EN_PATH}
       sections={sections}
@@ -86,11 +86,6 @@ export function FairUsePageBody({ locale = "en" }: { locale?: MarketingLocale })
         <p><LegalRichText text={copy.enforcement} slots={{
           terms,
           aup,
-          refunds: (
-            <LegalLink href={french ? "/fr/remboursements" : "/legal/refunds"}>
-              {copy.refundsLink}
-            </LegalLink>
-          ),
         }} /></p>
       </LegalSectionBlock>
       <LegalSectionBlock id="contact" number="11" heading={copy.sectionContact}>

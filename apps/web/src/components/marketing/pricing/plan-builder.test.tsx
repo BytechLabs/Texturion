@@ -183,11 +183,11 @@ describe("<PlanBuilder> SSR default (complete without JavaScript, zero fake stat
     expect(html).toContain('href="/signup?plan=starter"');
   });
 
-  it("US mode shows the plain US dollar line with no Canadian carve-out, plus the guarantee microcopy", () => {
+  it("US mode shows the plain US dollar line with no Canadian carve-out, and that it can be cancelled", () => {
     expect(html).toContain("In US dollars, before sales tax.");
     // US visitors self-selected US; no Canada mention leaks into US mode.
     expect(html).not.toContain("Canadian businesses");
-    expect(html).toContain("30-day money-back guarantee");
+    expect(html).toContain("Cancel any time.");
   });
 
   it("has no em-dashes anywhere in the rendered markup (Law 6)", () => {

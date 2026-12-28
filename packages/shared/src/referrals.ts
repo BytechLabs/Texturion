@@ -21,8 +21,8 @@
  *
  * The new business gets its month when it is activated: it sent a text from a paid
  * workspace and somebody answered. The referrer gets theirs once the new business has
- * been a paying customer for {@link REFERRAL_STAY_DAYS} days, because until then it can
- * still ask for all its money back.
+ * been a paying customer for {@link REFERRAL_STAY_DAYS} days, so signing up and leaving
+ * earns nothing.
  */
 
 /**
@@ -43,11 +43,8 @@ export const REFERRAL_CODE_LENGTH = 8;
  */
 export const REFERRAL_REWARDS_PER_YEAR = 12;
 
-/** How long the whole first payment can be asked back, from the first paid subscription. */
-export const MONEY_BACK_DAYS = 30;
-
 /** How long a referred business must stay before its referrer is paid. */
-export const REFERRAL_STAY_DAYS = MONEY_BACK_DAYS;
+export const REFERRAL_STAY_DAYS = 30;
 
 /**
  * Normalise a code as typed: upper-cased, with formatting stripped.

@@ -1,7 +1,6 @@
 import type { Translated } from "../translated";
 
 import type { MarketingLocale } from "./footer";
-import { priceCopy } from "./price-copy";
 
 /**
  * D138 — the home page, in both languages.
@@ -164,9 +163,7 @@ export const homeEn = {
   mathNote: "Change any of the numbers.",
   mathLost: "in work that went somewhere else.",
   dealTitle: "One flat price for the whole crew.",
-  dealSub: "No per-user fees. No quote calls. No annual contracts.",
-  dealGuaranteeUs: priceCopy.en.guaranteeUs,
-  dealGuaranteeCa: priceCopy.en.guaranteeCa,
+  dealSub: "No per-user fees. No annual contracts. Cancel any time.",
   dealFeeUs:
     "A one-time {registration} registers you with the US phone companies, so your first month is {firstMonth}. You never pay it again, even if you cancel and come back.",
   dealMonthly: "/mo",
@@ -216,17 +213,17 @@ export const homeEn = {
     "A plain text up to 160 characters is one; longer texts, or texts with emoji, count as more than one, and you see the count before you send. Receiving texts and photos is free and unlimited.",
   faqUsQ: "Can we also text US customers?",
   faqUsA:
-    "Yes, when you're ready. You can turn on US texting anytime from settings. That's the point where the one-time {registration} US registration and the roughly one-week carrier approval apply, because US phone companies require every business to register. Until you turn it on, texting Canadian customers stays free of both.",
+    "Yes, when you're ready. You can turn on US texting any time from settings. That's the point where the one-time {registration} US registration and the roughly one-week carrier approval apply, because US phone companies require every business to register. Until you turn it on, texting Canadian customers stays free of both.",
   faqOverageQ: "What happens if we go over our included texting?",
   faqOverageA:
     "Nothing surprising. We email you at 80% and again at 100% of your included texting, and past it extra texts bill at a small per-text rate, up to a spending cap you control that stops things before they run away. The exact rates live in our fair use policy.",
   faqCancelQ: "What happens if I cancel?",
   faqCancelA:
-    "Cancel anytime from your billing settings, no phone call required. We hold your number for 30 days after cancellation, so if you come back within a month, you keep it.",
+    "Cancel any time from your billing settings, no phone call required. We hold your number for 30 days after cancellation, so if you come back within a month, you keep it.",
 
-  ctaTitle: "One inbox for the whole crew. No strings attached.",
+  ctaTitle: "One inbox for the whole crew.",
   ctaSub: "Pick a number and start answering customers today.",
-  ctaEmail: "Email us anytime",
+  ctaEmail: "Email us any time",
   ctaFounderBefore:
     "We built Loonext because we watched small shops run the whole business off one person's cell. No sales team, no investors leaning on us to upsell you.",
   ctaFounderAfter: "; we answer.",
@@ -377,9 +374,7 @@ export const homeFr: Translated<typeof homeEn> = {
   mathLost: "en travail qui est allé ailleurs.",
   dealTitle: "Un seul prix fixe pour toute l'équipe.",
   dealSub:
-    "Aucuns frais par personne. Aucun appel pour une soumission. Aucun contrat annuel.",
-  dealGuaranteeUs: priceCopy["fr-CA"].guaranteeUs,
-  dealGuaranteeCa: priceCopy["fr-CA"].guaranteeCa,
+    "Aucuns frais par personne. Aucun contrat annuel. Annulez quand vous voulez.",
   dealFeeUs:
     "Des frais uniques de {registration} vous enregistrent auprès des compagnies de téléphone américaines, alors votre premier mois est de {firstMonth}. Vous ne les payez plus jamais, même si vous annulez et revenez.",
   dealMonthly: "/mois",
@@ -419,7 +414,7 @@ export const homeFr: Translated<typeof homeEn> = {
   faqNumberQ:
     "Puis-je garder le numéro qui est sur mes camions et ma fiche Google ?",
   faqNumberA:
-    "Oui. Le transfert est gratuit et libre-service : choisissez « Amener mon numéro » à l'inscription ou lancez-le plus tard depuis les réglages, répondez à quelques questions, et on s'occupe de la paperasse des opérateurs en vous montrant où en est le transfert tout du long. Votre numéro continue de fonctionner chez votre ancien fournisseur pendant le transfert, puis il bascule sur Loonext à une date prévue.",
+    "Oui. Le transfert est gratuit et libre-service : choisissez « Amener mon numéro » à l'inscription ou lancez-le plus tard depuis les paramètres, répondez à quelques questions, et on s'occupe de la paperasse des opérateurs en vous montrant où en est le transfert tout du long. Votre numéro continue de fonctionner chez votre ancien fournisseur pendant le transfert, puis il bascule sur Loonext à une date prévue.",
   faqNumberLandline:
     "Si votre ligne fixe est admissible, vous pouvez aussi y ajouter les textos dans les paramètres et garder vos appels chez votre fournisseur actuel.",
   faqCallsQ: "Est-ce un système téléphonique complet ?",
@@ -430,15 +425,15 @@ export const homeFr: Translated<typeof homeEn> = {
     "Un texto simple jusqu'à 160 caractères en vaut un ; les textos plus longs, ou avec des émojis, en valent plus d'un, et vous voyez le compte avant l'envoi. La réception des textos et des photos est gratuite et illimitée.",
   faqUsQ: "Pouvons-nous aussi écrire à des clients américains ?",
   faqUsA:
-    "Oui, quand vous serez prêt. Vous pouvez activer l'envoi vers les États-Unis n'importe quand depuis les réglages. C'est à ce moment-là que les frais uniques de {registration} pour l'enregistrement américain et l'approbation d'environ une semaine par les opérateurs s'appliquent, parce que les compagnies de téléphone américaines exigent que chaque entreprise s'enregistre. Tant que vous ne l'activez pas, écrire à des clients canadiens reste libre des deux.",
+    "Oui, quand vous serez prêt. Vous pouvez activer l'envoi vers les États-Unis n'importe quand depuis les paramètres. C'est à ce moment-là que les frais uniques de {registration} pour l'enregistrement américain et l'approbation d'environ une semaine par les opérateurs s'appliquent, parce que les compagnies de téléphone américaines exigent que chaque entreprise s'enregistre. Tant que vous ne l'activez pas, écrire à des clients canadiens reste libre des deux.",
   faqOverageQ: "Que se passe-t-il si on dépasse les textos inclus ?",
   faqOverageA:
     "Rien de surprenant. On vous écrit à 80 % puis à 100 % de vos textos inclus, et au-delà les textos supplémentaires sont facturés à un petit tarif à l'unité, jusqu'à un plafond de dépenses que vous contrôlez et qui arrête les choses avant qu'elles s'emballent. Les tarifs exacts vivent dans notre politique d'utilisation équitable.",
   faqCancelQ: "Que se passe-t-il si j'annule ?",
   faqCancelA:
-    "Annulez quand vous voulez depuis vos réglages de facturation, sans appel téléphonique. On garde votre numéro 30 jours après l'annulation, alors si vous revenez dans le mois, vous le gardez.",
+    "Annulez quand vous voulez depuis vos paramètres de facturation, sans appel téléphonique. On garde votre numéro 30 jours après l'annulation, alors si vous revenez dans le mois, vous le gardez.",
 
-  ctaTitle: "Une seule boîte pour toute l'équipe. Sans conditions.",
+  ctaTitle: "Une seule boîte pour toute l'équipe.",
   ctaSub:
     "Choisissez un numéro et commencez à répondre à vos clients aujourd'hui.",
   ctaEmail: "Écrivez-nous n'importe quand",

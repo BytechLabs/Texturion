@@ -258,7 +258,6 @@ export const LOU_NEVER: readonly string[] = [
   "POST /v1/billing/confirm-checkout",
   "POST /v1/billing/cancellation-reason",
   "POST /v1/billing/dismiss-winback",
-  "POST /v1/billing/money-back",
   "POST /v1/billing/portal",
   "POST /v1/billing/change-plan",
   "POST /v1/billing/cancel-plan-change",

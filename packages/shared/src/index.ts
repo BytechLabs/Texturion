@@ -695,7 +695,6 @@ export {
 export type { DeviceContactListRow } from "./device-contacts";
 
 export {
-  MONEY_BACK_DAYS,
   REFERRAL_CODE_ALPHABET,
   REFERRAL_CODE_LENGTH,
   REFERRAL_REWARDS_PER_YEAR,
