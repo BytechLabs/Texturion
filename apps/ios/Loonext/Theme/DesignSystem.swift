@@ -316,3 +316,12 @@ struct AttentionDot: View {
         Circle().fill(BrandColor.coral).frame(width: size, height: size)
     }
 }
+
+extension View {
+    /// Room for an icon that grows with the text size: `side` at the usual size, more
+    /// once the icon would touch what stands beside it.
+    func iconRoom(_ side: CGFloat) -> some View {
+        let room = max(side, TypeScale.scaledValue(for: IconSize.standard) * 1.5)
+        return frame(width: room, height: room)
+    }
+}
