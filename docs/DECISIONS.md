@@ -12154,3 +12154,13 @@ Most of what somebody deletes can be put back from the Trash for 30 days. What i
 - **These are triggers**, and not a second column in 83 foreign keys. The keys keep their names, their actions and the one column the server's embeds are written with, and the largest tables get no further index. A link that is written costs 0.03 to 0.1 ms.
 - **A link is looked at only when it is written.** Marking a text as read or renaming a task asks nothing.
 - **A migration that adds a table with a `company_id`, or a column that points at a workspace's record, needs one more line**: `select public.keep_in_company('public.<table>');`. It also looks at the rows that are there. `supabase/tests/links_stay_in_their_workspace.test.sql` names the one that forgot.
+
+## D329 - a customer's history names whoever made each change, or nobody (adds to D325)
+
+- **A name counts only for the change that gives it.** Whoever stands on a customer's record as the last one to change them stands there until the next change. A change that names nobody is nobody's, on the record and in the history. D325 set this for apps, and it holds for the crew too.
+- **Whoever knows who is asking says so.** Taking a customer out of the Trash, texting one who is there, adding one again, importing a file, merging two customers and undoing that all name the person who did it. A customer who is added by being texted is added by whoever texted them.
+- **What changes nothing names nobody.** A file that says of a customer what is known already leaves the one who changed them last where they are.
+- **A customer who texts or calls comes back from the Trash by themselves.** The history names nobody of the crew for it.
+- **A call the crew makes leaves a customer in the Trash where they are**, on every number they have. Taking them out is for somebody who may restore records.
+- **What Loonext keeps for itself is not a change**, such as the time of the last text or the place on the map.
+- Two tests ask every place that writes customers, one in the server and one in the database. A new one says who did it, or stands on a short list with the reason why it can't.

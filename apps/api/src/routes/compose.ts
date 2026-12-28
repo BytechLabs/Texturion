@@ -161,6 +161,7 @@ async function resolveComposeContact(
   db: Db,
   args: {
     companyId: string;
+    userId: string;
     contactId?: string;
     destination: string;
     origin: "app" | "api";
@@ -188,11 +189,13 @@ async function resolveComposeContact(
     );
     const [contact] = rows;
     if (!contact) throw new ApiError("not_found", "No such contact.");
-    if (contact.deleted_at && !contact.purged_at && !args.mayRestore) throw contactInTrash();
+    // Texting somebody who is there already changes nothing about them.
+    if (!contact.deleted_at) return contact;
+    if (!contact.purged_at && !args.mayRestore) throw contactInTrash();
     const [updated] = unwrap<ContactRow[]>(
       await db
         .from("contacts")
-        .update({ deleted_at: null })
+        .update({ deleted_at: null, updated_by_user_id: args.userId })
         .eq("company_id", args.companyId)
         .eq("id", contact.id)
         .is("merged_into", null)
@@ -207,6 +210,7 @@ async function resolveComposeContact(
     .insert({
       company_id: args.companyId,
       phone_e164: args.destination,
+      created_by_user_id: args.userId,
       creation_origin: args.origin,
     })
     .select(columns);
@@ -241,6 +245,7 @@ async function attestContactConsent(
       consent_source: "attested",
       consent_at: new Date().toISOString(),
       consent_attested_by: args.userId,
+      updated_by_user_id: args.userId,
     })
     .eq("company_id", args.companyId)
     .eq("id", args.contactId)
@@ -611,6 +616,7 @@ async function prepareCompose(
   // (same as a CSV import) and may be shared with other conversations.
   const contact = await resolveComposeContact(db, {
     companyId,
+    userId,
     contactId: body.contact_id,
     destination,
     origin,
