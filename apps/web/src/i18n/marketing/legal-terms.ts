@@ -10,7 +10,7 @@ export const legalTermsEn = {
   breadcrumbLabel: "Terms of service",
   lastUpdated: "December 28, 2026",
   summary:
-    "Loonext is a month-to-month subscription with no annual contract: cancel anytime from your billing settings, and we hold your number for 30 days in case you come back. Payments aren't refunded, with the few exceptions in section 7. Text only people who have agreed to hear from you. That is most of what follows.",
+    "Loonext is a month-to-month subscription with no annual contract: cancel any time from your billing settings, and we hold your number for 30 days in case you come back. Payments aren't refunded, with the few exceptions in section 7. Text only people who have agreed to hear from you. That is most of what follows.",
 
   sectionAgreement: "The agreement",
   sectionEligibility: "Who can sign up",
@@ -50,11 +50,11 @@ export const legalTermsEn = {
   acceptableUse:
     "Your use of Loonext is subject to our {aup}. In short: text only people who have agreed to hear from you, no purchased or harvested lists, no SHAFT content (sex, hate, alcohol, firearms, tobacco), and honor every opt-out immediately. We may suspend or terminate accounts that break these rules or put message delivery at risk for everyone on the network.",
   cancellationOne:
-    "You can cancel anytime from your billing settings, no phone call, no retention chat. Cancellation stops the next renewal; you keep access through the period you've already paid for. We do not add cancellation friction and there are no early-termination fees.",
+    "You can cancel any time from your billing settings, no phone call, no retention chat. Cancellation stops the next renewal; you keep access through the period you've already paid for. We do not add cancellation friction and there are no early-termination fees.",
   cancellationTwo:
     "After you cancel, we hold your number for 30 days. If you resubscribe within that window, you keep the same number. After 30 days the number is released back to the phone company and can be reassigned to another business, so anyone who still has it saved will eventually reach someone else. We cannot get it back for you. If you want to keep the number, port it out to another carrier before the 30 days are up.",
   refundsOne:
-    "Payments aren't refunded, the one-time registration fee included. When you cancel, you keep access through the period you've already paid for. We do refund a charge we made by mistake, the months you haven't used of a year you paid for ahead, and anything the law requires. Our {refunds} says how to ask.",
+    "Payments, including the one-time registration fee, aren't refunded. When you cancel, you keep access through the period you've already paid for. We do refund a charge we made by mistake, the months you haven't used of a year you paid for ahead, and anything the law requires. Our {refunds} says how to ask.",
   refundsTwo:
     "If you signed up while we offered a 30-day money-back guarantee, you still have it: email us within 30 days of signing up and we'll refund your first invoice in full, the subscription and the one-time registration fee included.",
   availability:
@@ -121,7 +121,7 @@ export const legalTermsFr: Translated<typeof legalTermsEn> = {
   cancellationTwo:
     "Après votre annulation, nous gardons votre numéro pendant 30 jours. Si vous vous réabonnez dans ce délai, vous conservez le même numéro. Après 30 jours, le numéro est remis à la compagnie de téléphone et peut être attribué à une autre entreprise; quiconque l'a encore enregistré finira donc par joindre quelqu'un d'autre. Nous ne pouvons pas le récupérer pour vous. Si vous voulez garder le numéro, transférez-le chez un autre fournisseur avant la fin des 30 jours.",
   refundsOne:
-    "Les paiements ne sont pas remboursés, y compris les frais uniques d'enregistrement. Lorsque vous annulez, vous conservez l'accès pour la période que vous avez déjà payée. Nous remboursons toutefois un montant facturé par erreur, les mois que vous n'avez pas utilisés d'une année payée d'avance et tout ce que la loi exige. Notre {refunds} explique comment en faire la demande.",
+    "Les paiements, y compris les frais uniques d'enregistrement, ne sont pas remboursés. Lorsque vous annulez, vous conservez l'accès pour la période que vous avez déjà payée. Nous remboursons toutefois un montant facturé par erreur, les mois que vous n'avez pas utilisés d'une année payée d'avance et tout ce que la loi exige. Notre {refunds} explique comment en faire la demande.",
   refundsTwo:
     "Si vous vous êtes inscrit pendant que nous offrions une garantie de remboursement de 30 jours, vous l'avez toujours : écrivez-nous dans les 30 jours suivant votre inscription et nous rembourserons votre première facture au complet, abonnement et frais uniques d'enregistrement compris.",
   availability:

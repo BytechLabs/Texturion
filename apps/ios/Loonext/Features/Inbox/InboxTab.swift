@@ -939,7 +939,6 @@ final class InboxController {
                 blocked: nil,
                 optOut: nil,
                 viewer: viewer,
-                hasMembers: !people.isEmpty,
                 surface: ConversationSurface(
                     // Pressing the row already opens it.
                     canOpen: false,

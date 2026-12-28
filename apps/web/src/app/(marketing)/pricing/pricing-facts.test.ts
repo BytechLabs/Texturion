@@ -422,8 +422,8 @@ describe("/pricing rendered page (#121)", () => {
 describe("/pricing states what leaving looks like (#425)", () => {
   const html = renderToStaticMarkup(createElement(PricingPage));
 
-  it("says you cancel yourself, which is the whole differentiator", () => {
-    expect(html).toContain("Cancel yourself, in billing settings");
+  it("says you cancel in your own settings, which is the whole differentiator", () => {
+    expect(html).toContain("Cancel in your billing settings");
   });
 
   it("promises no charge after cancellation, the literal complaint against the leader", () => {
@@ -451,7 +451,7 @@ describe("/pricing states what leaving looks like (#425)", () => {
 
   it("answers what happens if it isn't for them, and that a payment isn't refunded (D310)", () => {
     expect(html).toContain(">Cancel any time</h2>");
-    expect(html.replaceAll("&#x27;", "'")).toContain("That payment isn't refunded.");
+    expect(html.replaceAll("&#x27;", "'")).toContain("Monthly payments aren't refunded.");
   });
 
   it("links the full cancellation terms rather than summarising them alone", () => {

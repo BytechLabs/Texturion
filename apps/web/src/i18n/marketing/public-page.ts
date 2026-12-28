@@ -57,7 +57,7 @@ export const publicPageFr: Translated<typeof publicPageEn> = {
     "Aujourd'hui. Choisissez un numéro, puis appelez vos clients canadiens et écrivez-leur tout de suite. Il n'y a rien à enregistrer.",
   seeAlso: "Voir aussi",
   closing: "Payez un mois à la fois.",
-  closingLine: "Annulez quand vous voulez dans vos réglages de facturation.",
+  closingLine: "Annulez quand vous voulez dans vos paramètres de facturation.",
 };
 
 const COPY = { en: publicPageEn, "fr-CA": publicPageFr } as const;

@@ -1402,7 +1402,6 @@ private class InboxController(
                 optOut = null,
                 viewer = viewer,
                 allowedActions = row.allowed_actions,
-                hasMembers = people.isNotEmpty(),
                 surface = ConversationSurface(
                     // Pressing the row already opens it.
                     canOpen = false,
@@ -3340,7 +3339,7 @@ private fun BoxScope.BulkSelectionBar(
             RecordAction(ConversationActionId.MARK_READ, "inbox.bulkMarkRead", ActionGroup.STATE),
             RecordAction(
                 ConversationActionId.ASSIGN, "recordMenu.assign", ActionGroup.STATE,
-                allowed = viewer.canWrite && controller.members.isNotEmpty(),
+                allowed = viewer.canWrite,
                 submenu = controller.assignChoices(),
             ),
             tagsAction,

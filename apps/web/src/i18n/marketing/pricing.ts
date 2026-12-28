@@ -99,9 +99,9 @@ export const pricingEn = {
 
   leaveTitle: "Cancel any time",
   leaveCancel:
-    "Cancel yourself, in billing settings. Nothing is charged after that.",
+    "Cancel in your billing settings. Nothing is charged after that.",
   leavePaid:
-    "You keep working through the period you already paid for. That payment isn't refunded.",
+    "You keep working through the period you already paid for. Monthly payments aren't refunded.",
   leaveNumber:
     "Your number is held for 30 days in case you come back. After that it goes back to the phone company and can be given to another business, so people who saved it will eventually reach someone else. Port it out first if you want to keep it.",
   leavePerson:
@@ -187,7 +187,7 @@ export const pricingFr: Translated<typeof pricingEn> = {
   builderPlanAria: "Forfait",
   builderAddonsTitle: "Ajoutez seulement ce dont vous avez besoin",
   builderAddonsNote:
-    "Chaque supplément est désactivé par défaut et aucun n'est requis pour envoyer des textos. Activez-les ici ou plus tard dans les réglages, et désactivez-les de la même façon.",
+    "Chaque supplément est désactivé par défaut et aucun n'est requis pour envoyer des textos. Activez-les ici ou plus tard dans les paramètres, et désactivez-les de la même façon.",
   builderChangePlans:
     "Au mois. Les mises à niveau s'appliquent tout de suite, les rétrogradations à la fin de votre période de facturation.",
   builderFlatMonthly: "/mois, prix fixe",
@@ -256,13 +256,13 @@ export const pricingFr: Translated<typeof pricingEn> = {
 
   leaveTitle: "Annulez quand vous voulez",
   leaveCancel:
-    "Annulez vous-même, dans les réglages de facturation. Rien n'est facturé après ça.",
+    "Annulez dans vos paramètres de facturation. Rien n'est facturé après ça.",
   leavePaid:
-    "Vous continuez de travailler pendant la période que vous avez déjà payée. Ce paiement n'est pas remboursé.",
+    "Vous continuez de travailler pendant la période que vous avez déjà payée. Les paiements mensuels ne sont pas remboursés.",
   leaveNumber:
     "Votre numéro est gardé 30 jours au cas où vous reviendriez. Après ça, il retourne à la compagnie de téléphone et peut être donné à une autre entreprise, alors les gens qui l'avaient enregistré finiront par joindre quelqu'un d'autre. Transférez-le d'abord si vous voulez le garder.",
   leavePerson:
-    "Une vraie personne est joignable depuis l'intérieur de l'application, y compris sur le chemin de la sortie.",
+    "Une vraie personne est joignable depuis l'intérieur de l'application, même quand vous partez.",
   termsLink: "Les conditions d'annulation, au complet.",
 
   faqTitle: "Questions sur les tarifs, réponses directes.",
@@ -328,7 +328,7 @@ export const pricingFr: Translated<typeof pricingEn> = {
 
   faqTrialQ: "Y a-t-il un essai gratuit ?",
   faqTrialA:
-    "Non, et voici pourquoi. Un numéro pour texter ne peut pas vraiment être « gratuit » : dès qu'on vous en donne un, les compagnies de téléphone le facturent, et les numéros gratuits attirent les pollueurs, ce qui ruine la livraison des messages pour tout le monde. Alors Loonext est payant dès le premier jour, un mois à la fois, et vous pouvez annuler quand vous voulez.",
+    "Non, et voici pourquoi. Un numéro pour texter ne peut pas vraiment être « gratuit » : dès qu'on vous en donne un, les compagnies de téléphone le facturent, et les numéros gratuits attirent les polluposteurs, ce qui ruine la livraison des messages pour tout le monde. Alors Loonext est payant dès le premier jour, un mois à la fois, et vous pouvez annuler quand vous voulez.",
   faqInboundQ:
     "Est-ce que les textos que les clients m'envoient comptent dans mon forfait ?",
   faqInboundA:

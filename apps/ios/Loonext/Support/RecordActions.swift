@@ -170,7 +170,6 @@ struct ConversationActionsInput: Sendable {
     /// Nil where the surface does not know the contact's opt-out state.
     let optOut: OptOutState?
     let viewer: RecordViewer
-    let hasMembers: Bool
     let surface: ConversationSurface
     var assignChoices: [RecordSubAction] = []
     var laterChoices: [RecordSubAction] = []
@@ -226,7 +225,7 @@ func conversationActions(_ input: ConversationActionsInput) -> [RecordAction] {
     ))
     list.append(RecordAction(
         id: ConversationActionId.assign, labelKey: "recordMenu.assign",
-        group: .state, allowed: viewer.canWrite && input.hasMembers,
+        group: .state, allowed: viewer.canWrite,
         submenu: input.assignChoices
     ))
     list.append(

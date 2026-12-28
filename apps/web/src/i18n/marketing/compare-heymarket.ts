@@ -92,7 +92,7 @@ export const compareHeymarketEn = {
     "Prices are listed, but the Standard, Plus and Pro buttons all route to a demo first.",
   contractLabel: "Contract",
   contractOursValue: "Month to month",
-  contractOursNote: "Cancel anytime in billing settings.",
+  contractOursNote: "Cancel any time in billing settings.",
   contractRivalValue: "Annual headline",
   contractRivalNote: "Pricing leads with annual billing, save up to 18%.",
   canadaLabel: "Starting up in Canada",
@@ -185,7 +185,7 @@ export const compareHeymarketFr: Translated<typeof compareHeymarketEn> = {
   switchLive:
     "Votre numéro continue de fonctionner chez son fournisseur actuel jusqu'au transfert prévu; aucune période morte pendant le déplacement.",
   switchCancel:
-    "De mois en mois. Annulez quand vous voulez dans les réglages de facturation.",
+    "De mois en mois. Annulez quand vous voulez dans les paramètres de facturation.",
   switchUsActivation:
     "L'inscription américaine s'applique chez tous les fournisseurs. La nôtre coûte 29 $ US une seule fois et nous la déposons dès le paiement. La réception fonctionne au premier jour; l'envoi américain s'active en 3 à 7 jours ouvrables.",
   switchCaActivation:
@@ -223,7 +223,7 @@ export const compareHeymarketFr: Translated<typeof compareHeymarketEn> = {
     "Les prix sont affichés, mais les boutons de Standard, Plus et Pro mènent tous d'abord à une démo.",
   contractLabel: "Contrat",
   contractOursValue: "De mois en mois",
-  contractOursNote: "Annulez en tout temps dans les réglages de facturation.",
+  contractOursNote: "Annulez en tout temps dans les paramètres de facturation.",
   contractRivalValue: "Prix annuel en vedette",
   contractRivalNote:
     "La page met la facturation annuelle de l'avant, avec jusqu'à 18 % d'économie.",

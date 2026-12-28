@@ -108,7 +108,7 @@ export const compareIndexFr: Translated<typeof compareIndexEn> = {
   switchLive:
     "Votre numéro continue de fonctionner chez votre fournisseur actuel jusqu'au transfert prévu.",
   switchCancel:
-    "De mois en mois. Annulez quand vous voulez dans les réglages de facturation.",
+    "De mois en mois. Annulez quand vous voulez dans les paramètres de facturation.",
   switchUsActivation:
     "La réception fonctionne dès le premier jour; l'envoi vers les États-Unis s'active après l'approbation des compagnies de téléphone, habituellement en 3 à 7 jours ouvrables.",
   switchCaActivation:

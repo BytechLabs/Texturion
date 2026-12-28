@@ -156,7 +156,7 @@ export const compareQuoFr: Translated<typeof compareQuoEn> = {
   switchLive:
     "Votre numéro continue de fonctionner chez son fournisseur actuel jusqu'au transfert prévu, pour exploiter les deux pendant le déplacement.",
   switchCancel:
-    "De mois en mois. Annulez quand vous voulez dans les réglages de facturation.",
+    "De mois en mois. Annulez quand vous voulez dans les paramètres de facturation.",
   ctaTitle: "Prix fixe pour l'équipe, textos inclus.",
   ctaBody:
     "29 $ US par mois couvrent jusqu'à trois personnes, textos compris; 79 $ US couvrent jusqu'à quinze personnes avec un deuxième numéro. Aucun calcul de places et aucuns frais mensuels de fournisseur. Annulez quand vous voulez.",
