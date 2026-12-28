@@ -193,11 +193,13 @@ internal fun TaskFields(
         blockers?.invoke()
         booking?.invoke()
         if (due != null && !done) {
-            val late = due.isPast(now.toLocalDateTime())
+            val isPast = due.isPast(now.toLocalDateTime())
+            // Once somebody is going, its visit is the date to go by, as in the list.
+            val late = isPast && (bookedDay == null || bookedDay < today)
             FieldRow(Icons.Outlined.CalendarToday, late = late, action = dueMarks) {
                 FieldButton(
-                    text = t(if (late) "thread.leadWasDue" else "contactsTasks.dueWhen", "when" to formatWhen(due.toWhen(now.zone), now, locale)),
-                    onClick = { pick(Picking.Due) }.takeUnless { readOnly },
+                    text = t(if (isPast) "thread.leadWasDue" else "contactsTasks.dueWhen", "when" to formatWhen(due.toWhen(now.zone), now, locale)),
+                    onClick = { pick(Picking.Due) },
                     color = if (late) LeadTone.LATE.colors().ink else MaterialTheme.colorScheme.onSurface,
                 )
             }

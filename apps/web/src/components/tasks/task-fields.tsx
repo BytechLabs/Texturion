@@ -174,12 +174,13 @@ export function TaskFields({
       {blockers}
       {booking}
       {isShown("due", due !== null && !done) && (
-        <FieldRow icon={CalendarDays} action={dueMarks} late={overdue}>
-          {readOnly ? <FieldValue>{dueWords}</FieldValue> : (
-            <DueField value={due} onCommit={onDue} defaultOpen={adding === "due"}>
-              <FieldButton empty={!due}>{dueWords}</FieldButton>
-            </DueField>
-          )}
+        // Once somebody is going, its visit is the date to go by, as in the list.
+        <FieldRow icon={CalendarDays} action={dueMarks} late={overdue && !(bookedDay && bookedDay >= today)}>
+          <DueField value={due} onCommit={onDue} defaultOpen={adding === "due"}>
+            <FieldButton empty={!due}>
+              {due ? t(overdue ? "thread.leadWasDue" : "tasks.dueWhen", { when: formatWhen(dueWhen(due, clock), clock, t) }) : t("tasks.addDueDate")}
+            </FieldButton>
+          </DueField>
         </FieldRow>
       )}
       {!peopleAreNamed && assigneeIds.length > (hasTeammates ? 0 : 1) && (
