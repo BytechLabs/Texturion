@@ -335,7 +335,7 @@ private fun RowDetails(task: Task, time: TaskWhen?, now: ZonedDateTime, underHea
     } else {
         time?.let { taskTiming(it, now, locale, isLate, underHeading) }
     }
-    val customer = task.contact?.name?.ifBlank { null } ?: task.call?.let { taskCallerName(it, locale) }
+    val customer = taskCustomerName(task.contact, task.call, locale)
     val place = listOfNotNull(customer, task.addr_street?.ifBlank { null }).joinToString(", ")
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(10.dp),

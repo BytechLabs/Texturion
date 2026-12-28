@@ -272,7 +272,7 @@ private struct TaskListRow: View {
 
     /// "Maria Alvarez, 14 Birch Lane"
     private var place: String {
-        let customer = task.contact?.name ?? task.call.map { taskCallerName($0, locale: appLocale) }
+        let customer = taskCustomerName(task.contact, call: task.call, locale: appLocale)
         return [customer, task.addr_street].compactMap { $0 }.filter { !$0.isBlank }.joined(separator: ", ")
     }
 

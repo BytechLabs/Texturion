@@ -60,7 +60,7 @@ import { TaskCommentComposer, TaskNoteComposer } from "./task-composer";
 import { askToText } from "./ask-to-text";
 import { dueRequest, dueText, taskDue } from "./task-due";
 import { TaskFields } from "./task-fields";
-import { isOverdue, taskCallerName, taskThreadId } from "./task-format";
+import { isOverdue, taskCustomerName, taskThreadId } from "./task-format";
 import { TaskBlockers, TaskLinkPicker, TaskLinksSection } from "./task-links-section";
 import { TaskLog } from "./task-log";
 import { TaskNotes } from "./task-notes";
@@ -544,11 +544,9 @@ function OtherOne({ icon, task, children }: { icon: LucideIcon; task: { id: stri
 }
 
 function taskCustomer(task: TaskDetail, t: Translate): { name: string; href?: string } | null {
-  if (task.contact) {
-    return { name: task.contact.name?.trim() || t("shell.unknownCaller"), href: `/contacts/${task.contact.id}` };
-  }
-  const caller = taskCallerName({ call: task.source_call ?? task.call }, t);
-  return caller === null ? null : { name: caller };
+  const name = taskCustomerName({ contact: task.contact, call: task.source_call ?? task.call }, t);
+  if (name === null) return null;
+  return task.contact ? { name, href: `/contacts/${task.contact.id}` } : { name };
 }
 
 function sourceOfAddress(task: TaskDetail, t: Translate): string | null {

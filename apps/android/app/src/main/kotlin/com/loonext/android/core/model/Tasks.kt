@@ -234,6 +234,8 @@ data class TaskSourceCall(
 data class TaskContact(
     val id: String,
     val name: String? = null,
+    /** Says who it is while they have no name. */
+    val phone_e164: String? = null,
 )
 
 @Serializable
