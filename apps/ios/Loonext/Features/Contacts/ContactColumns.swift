@@ -420,7 +420,17 @@ enum ContactColumns {
                 "^contact$|^customer$|^client$",
             ]
         ),
-        (.address, ["^address$", "address", "^addr", "street"]),
+        (
+            .address,
+            [
+                "^address$",
+                // Google writes the label ("Home") before the address itself.
+                "^address[0-9]*formatted$",
+                "^(?!email)(?!.*(label|type)$).*address",
+                "^addr(?!ess)",
+                "street",
+            ]
+        ),
         (.notes, ["^notes?$", "comment", "memo", "description"]),
     ]
 
@@ -707,8 +717,9 @@ enum ContactColumns {
 
     /// A hand-port of `apps/api/src/routes/core/csv.ts` — RFC 4180 enough:
     /// quoted fields, embedded commas and newlines, escaped quotes (`""`),
-    /// CRLF or LF, and a UTF-8 BOM. Entirely blank rows are dropped, exactly as
-    /// the server drops them, so the two agree on which row is the header.
+    /// CRLF or LF, a UTF-8 BOM, and semicolons or tabs in place of the commas.
+    /// Entirely blank rows are dropped, exactly as the server drops them, so the
+    /// two agree on which row is the header.
     ///
     /// Walks UNICODE SCALARS rather than `Character`s on purpose. Swift treats
     /// CRLF as a single grapheme cluster, so a `Character`-by-`Character` port
@@ -731,6 +742,7 @@ enum ContactColumns {
     static func parseLines(_ text: String) -> [[String]] {
         var scalars = Array(text.unicodeScalars)
         if scalars.first?.value == 0xFEFF { scalars.removeFirst() }
+        let delimiter = ContactFile.delimiter(text)
 
         var parsed: [[String]] = []
         var row: [String] = []
@@ -768,7 +780,7 @@ enum ContactColumns {
             if char == "\"", field.isEmpty {
                 inQuotes = true
                 index += 1
-            } else if char == "," {
+            } else if char == delimiter {
                 endField()
                 index += 1
             } else if char == "\n" {
@@ -838,7 +850,7 @@ enum ContactColumns {
     /// it.
     static func reviewFile(_ bytes: Data) async -> ContactImportReview {
         await Task.detached(priority: .userInitiated) {
-            ContactColumns.review(String(decoding: bytes, as: UTF8.self))
+            ContactColumns.review(ContactFile.text(bytes))
         }.value
     }
 

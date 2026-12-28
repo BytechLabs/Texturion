@@ -417,94 +417,56 @@ fun ForYouTab(
             } else {
                 conversations.snooze(companyId, reminder.conversation_id, reminder.due_at, reminder.note, kind = "follow_up")
             }
-        }
-    }
-
-    val arrangement = PageArrangement(
-        stored = layout,
-        hidden = hidden,
-        locale = locale,
-        saveLayout = ::saveLayout,
-        saveHidden = ::saveHidden,
-    )
-    val loaded = state as? LoadState.Ready
-    val header: @Composable () -> Unit = {
-        ForYouHeader(
-            unread = unreadNotifications > 0,
-            onOpenNotifications = { onOpenNotifications?.invoke() },
-            lines = lineOptions,
-            line = selectedLine?.let { LineOption(it.id, phoneLineName(it)) },
-            onLine = { lineId = it },
-            onArrange = if (loaded == null) null else ({ arranging = true }),
-        )
-    }
-
-    if (loaded == null) {
-        Column(modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 8.dp)) {
-            header()
-            when (state) {
-                is LoadState.Failed -> LoadError(state.message, onRetry = { refreshKey++ }, Modifier.weight(1f))
-                else -> ForYouLoading()
-            }
-        }
-        return
-    }
-    val actions = ForYouActions(
-        openConversation = { onOpenThread?.invoke(it) },
-        openTask = { onOpenTask?.invoke(it) },
-        openTasks = onOpenTasks,
-        openCalls = onOpenCalls,
-        openUnanswered = onOpenUnanswered,
-        openLeadSources = onOpenLeadSources,
-        completeTask = { setDone(it, true) },
-        finishReminder = { finishReminder(it, true) },
-        remindAboutQuote = ::remindAbout,
-        answerSpamReview = { conversationId, notSpam ->
-            coroutines.launch {
-                runCatching { graph.forYouRepo.answerSpamReview(companyId, conversationId, notSpam) }
-                refreshKey++
-            }
-        },
-        pickReportDays = { pickedDays = it },
-        payments = payments,
-    )
-    val decisions = scheduleDecisions.valueOrNull().orEmpty().filterNot { it.id in putOff }
-    val waitingInvites = invites.valueOrNull().orEmpty()
-    RefreshBox(
-        isRefreshing = pullRefreshing,
-        onRefresh = {
-            haptics.tick()
-            pullRefreshing = true
-            refreshKey++
-        },
-        modifier = modifier,
-    ) {
-        Box(Modifier.fillMaxSize()) {
-            ForYouPage(
-                content = ForYouContent(
-                    forYou = loaded.value,
-                    spamReview = spamReview.valueOrNull().orEmpty(),
-                    moneyOwed = moneyOwed.valueOrNull(),
-                    quotes = outstandingQuotes.valueOrNull()?.data.orEmpty(),
-                    remindingQuote = remindingQuote,
-                    recentCalls = recentCalls.valueOrNull().orEmpty(),
-                    responseTime = responseTime.valueOrNull(),
-                    satisfaction = satisfaction.valueOrNull(),
-                    pipeline = pipeline.valueOrNull(),
-                    leadSources = leadSources.valueOrNull(),
-                    reportDays = responseDays,
-                    pickedReportDays = pickedDays != null,
-                ),
-                actions = actions,
-                arrangement = arrangement,
-                oneLine = selectedLine != null,
-                header = header,
-                banner = {
-                    if (waitingInvites.isNotEmpty()) {
-                        WorkspaceInvitesCard(waitingInvites) { invite ->
-                            val joined = graph.settingsRepo.acceptInvite(invite.id).company_id
-                            graph.storeCache.put(CacheKeys.MY_INVITES, waitingInvites - invite)
-                            onSwitchWorkspace(joined)
+            ForYouList(
+                forYou = current.value,
+                linePicker = linePicker,
+                lineFiltered = selectedLine != null,
+                // #342: spam marks that do not look like spam.
+                spamReview = (spamReview as? LoadState.Ready)?.value.orEmpty(),
+                onAnswerSpamReview = { conversationId, notSpam ->
+                    coroutines.launch {
+                        val failure = runCatching {
+                            graph.forYouRepo.answerSpamReview(
+                                companyId, conversationId, notSpam,
+                            )
+                        }.exceptionOrNull()
+                        refreshKey += 1
+                        if (failure != null) snackbar.showSnackbar(failure.userMessage(locale))
+                    }
+                },
+                recentCalls = recentCalls,
+                // #287: money asked for and not yet answered.
+                outstandingQuotes = (outstandingQuotes as? LoadState.Ready)?.value?.data.orEmpty(),
+                outstandingQuoteTotal = (outstandingQuotes as? LoadState.Ready)?.value?.total,
+                chasedQuotes = if (canChase) chasedQuotes else null,
+                onChaseQuote = { quote, note ->
+                    /*
+                     * #293's ladder, not a fourth clock. Its own comment says
+                     * "this afternoon" is a meaningless time to chase a quote,
+                     * which is why that ladder exists — and the soonest rung on
+                     * it is three days out.
+                     *
+                     * ONE TAP, no picker. The thread's own menu re-times it for
+                     * the member who wants Friday.
+                     */
+                    val soonest = followUpPresets().firstOrNull()
+                    if (soonest != null) {
+                        chasedQuotes = chasedQuotes + quote.id
+                        coroutines.launch {
+                            val ok = runCatching {
+                                MessagingRepository(graph.api).snooze(
+                                    companyId = companyId,
+                                    conversationId = quote.conversation_id,
+                                    untilIso = Instant.ofEpochMilli(soonest.at)
+                                        .toString(),
+                                    note = note,
+                                    kind = DeferralKind.FOLLOW_UP,
+                                )
+                            }.isSuccess
+                            // Put the button back on failure. A row saying
+                            // "Chasing" with nothing scheduled is worse than one
+                            // that never claimed to.
+                            if (!ok) chasedQuotes = chasedQuotes - quote.id
                         }
                     }
                     // #310: only while the carriers have the number, when nothing else can happen.

@@ -12,6 +12,7 @@ import { ApiError } from "@/lib/api/error";
 import { useUpdateConversation } from "@/lib/api/conversations";
 import { activeSources, useCreateLeadSource, useLeadSources } from "@/lib/api/lead-sources";
 import type { ConversationDetail } from "@/lib/api/types";
+import { sendEach } from "@/lib/api/send-each";
 import { useActiveCompany } from "@/lib/company/provider";
 
 /**
@@ -68,7 +69,7 @@ export function LeadSourcePicker({
     null;
 
   function choose(id: string | null) {
-    update.mutate(
+    sendEach(update,
       { lead_source_id: id },
       {
         onError: (cause) =>

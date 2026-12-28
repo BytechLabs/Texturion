@@ -1,10 +1,21 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
+import { toast } from "sonner";
 
+import { useT } from "@/i18n/provider";
 import { useCompanyId } from "@/lib/company/provider";
+import {
+  clearDraft,
+  clearFailedSend,
+  loadDraft,
+  NEW_CONVERSATION_DRAFT,
+  saveFailedSend,
+} from "@/lib/messaging/composer-drafts";
 
 import { threadUpsertMessages } from './cache';
 import type { ThreadData } from './cache';
 import { apiFetch } from "./client";
+import { ApiError } from "./error";
 import { keys } from "./keys";
 import type { OutboundMedia } from "./messages";
 import { scheduledKeys } from "./scheduled-messages";
@@ -32,6 +43,8 @@ export interface ComposeInput {
    * FIRST-EVER text from this business twice — and billed twice.
    */
   idempotencyKey?: string;
+  /** Everything that makes it this message, so the key above is kept for sending it again. */
+  signature?: string;
   /** #475: the saved reply this message was built from, if any. */
   template_id?: string;
   /** Send it then rather than now. */
@@ -40,18 +53,43 @@ export interface ComposeInput {
   template_edited?: boolean;
 }
 
+/**
+ * The answer is handled here, because it can come after the screen has been
+ * left. Only the question about a late hour is the screen's own.
+ */
 export function useStartConversation() {
+  const t = useT();
   const companyId = useCompanyId();
   const queryClient = useQueryClient();
+  const isOpen = useRef(false);
+  useEffect(() => {
+    isOpen.current = true;
+    return () => { isOpen.current = false; };
+  }, []);
   return useMutation({
-    mutationFn: ({ idempotencyKey, ...input }: ComposeInput) =>
+    mutationFn: ({ idempotencyKey, signature: _, ...input }: ComposeInput) =>
       apiFetch<ComposeResult>("/v1/conversations", {
         method: "POST",
         companyId,
         idempotencyKey: idempotencyKey ?? crypto.randomUUID(),
         body: input,
       }),
-    onSuccess: ({ conversation, message }) => {
+    onError: (error, { idempotencyKey, signature, send_at }) => {
+      if (signature && idempotencyKey) {
+        saveFailedSend(NEW_CONVERSATION_DRAFT, { signature, key: idempotencyKey });
+      }
+      const asksFirst = error instanceof ApiError && error.code === "quiet_hours_confirmation_required";
+      if (asksFirst && isOpen.current) return;
+      toast.error(
+        error instanceof ApiError && !asksFirst
+          ? error.message
+          : t(send_at ? "thread.scheduleFailed" : "inbox.composeSendFailed"),
+      );
+    },
+    onSuccess: ({ conversation, message }, { body }) => {
+      clearFailedSend(NEW_CONVERSATION_DRAFT);
+      // Leaving the screen kept the words. Anything written since is another text.
+      if (loadDraft(NEW_CONVERSATION_DRAFT) === body) clearDraft(NEW_CONVERSATION_DRAFT);
       // Seed the thread so navigating into /inbox/[id] renders instantly.
       if (message) {
         queryClient.setQueryData<ThreadData>(

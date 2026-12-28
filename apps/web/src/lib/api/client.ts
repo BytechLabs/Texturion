@@ -1,4 +1,5 @@
 import { publicEnv } from "@/env";
+import { readerTranslate } from "@/i18n/reader";
 import { leaveEndedSession } from "@/lib/auth/end-session";
 import { getAccessToken, renewAccessToken } from "@/lib/supabase/browser";
 
@@ -10,6 +11,7 @@ export const apiFetch = createApiClient({
   getAccessToken,
   renewAccessToken: (refused) => renewAccessToken(refused),
   onSessionEnded: () => void leaveEndedSession(),
+  t: readerTranslate,
 });
 
 /**

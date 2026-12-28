@@ -262,12 +262,37 @@ enum MergeFields {
         }
     }
 
+    /// Marks where a token was dropped until the line around it is tidied.
+    private static let dropped = "\u{E000}"
+
+    /// MIRROR of DROPPED_OPENING in packages/shared/src/merge-fields.ts.
+    private static let droppedOpening =
+        #"(?m)^[ \t]*\uE000[ \t\uE000,.:;!?–—-]*(?=[^\s\uE000])(\p{Ll}(?=[\p{L}'’-]*(?:[,;!?]|\.?(?:\s|$))))?"#
+
+    /// "{first_name}, we're on our way" with no name becomes "We're on our way":
+    /// what followed a token that opened the line goes with it.
+    private static func tidyDroppedOpenings(_ text: String) -> String {
+        guard let pattern = try? NSRegularExpression(pattern: droppedOpening) else { return text }
+        let result = NSMutableString(string: text)
+        let source = text as NSString
+        let matches = pattern.matches(in: text, range: NSRange(location: 0, length: source.length))
+        for match in matches.reversed() {
+            let letter = match.range(at: 1)
+            result.replaceCharacters(
+                in: match.range,
+                with: letter.location == NSNotFound ? "" : source.substring(with: letter).uppercased()
+            )
+        }
+        return result as String
+    }
+
     /// Collapse the whitespace/punctuation artifacts left when a token resolves
     /// to "" — "Hi {first_name}, thanks" with no name becomes "Hi, thanks", not
     /// "Hi , thanks". Only runs when at least one token was dropped, so text
     /// with no empty tokens is returned byte-for-byte unchanged.
     private static func tidyDroppedTokens(_ text: String) -> String {
-        text
+        tidyDroppedOpenings(text)
+            .replacingOccurrences(of: dropped, with: "")
             // " ," / " ." etc. left by a dropped token before punctuation.
             .replacingOccurrences(
                 of: #"[ \t]+([,.;:!?])"#,
@@ -346,7 +371,7 @@ enum MergeFields {
             let token = ns.substring(with: match.range(at: 1)).lowercased()
             let replacement = resolveToken(token, values)
             if replacement.isEmpty { anyDropped = true }
-            result += replacement
+            result += replacement.isEmpty ? dropped : replacement
             cursor = match.range.location + match.range.length
         }
         result += ns.substring(from: cursor)

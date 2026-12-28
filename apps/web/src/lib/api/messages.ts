@@ -1,6 +1,7 @@
 import {
   useInfiniteQuery,
   useMutation,
+  useMutationState,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
@@ -12,15 +13,16 @@ import { useEffect, useMemo } from "react";
 import { useT } from "@/i18n/provider";
 import { THREAD_MESSAGE_PARAM } from "@/lib/inbox/thread-href";
 import { useActiveCompany, useCompanyId } from "@/lib/company/provider";
-import { clearSendAttempt, restoreComposerDraft, saveFailedSend } from "@/lib/messaging/composer-drafts";
+import { markTextFailed, removeUnansweredText } from "@/lib/messaging/composer-drafts";
 
 import { detailInversePatch, detailPatchMessage, doneMutationPatch, listApplyConversation, pinMutationPatch, snippetFromMessage, threadInversePatch, threadPatchMessage,threadUpsertMessages } from './cache';
 import type { ThreadData } from './cache';
 import { toast } from "sonner";
 
+import { isNetworkError } from "@/lib/observability/errors";
 import { apiFetch } from "./client";
 import { ApiError } from "./error";
-import { patchConversationLists } from "./conversations";
+import { patchConversationLists, writtenIn, writtenKey } from "./conversations";
 import { keys } from "./keys";
 import { flattenPages, nextCursorParam } from "./pagination";
 import { refreshAfterRecordChange } from "./trash";
@@ -235,6 +237,14 @@ export function sentConversationPatch(
   };
 }
 
+/** The Idempotency-Keys of this conversation's texts and notes that are on their way. */
+export function useSendingKeys(conversationId: string): (string | undefined)[] {
+  return useMutationState({
+    filters: { mutationKey: writtenKey(conversationId), status: "pending" },
+    select: ({ state }) => (state.variables as { idempotencyKey?: string } | undefined)?.idempotencyKey,
+  });
+}
+
 /**
  * POST /v1/messages/send with a client-generated UUID Idempotency-Key
  * (SPEC §7). The API inserts the queued row before calling Telnyx — that row
@@ -247,18 +257,13 @@ export function useSendMessage(conversationId: string) {
   const router = useRouter();
   const t = useT();
   return useMutation({
+    mutationKey: writtenKey(conversationId),
+    scope: writtenIn(conversationId),
     mutationFn: (input: {
       body: string;
       media?: OutboundMedia[];
-      /**
-       * Supplied by the caller so a RETRY of the same text can reuse it. Minting
-       * it here meant every attempt carried a fresh key, so a send whose response
-       * was lost (flaky signal, tab closed mid-request) sent the customer a
-       * SECOND copy on retry — and billed for it. Optional: callers with no
-       * retry affordance keep the old behaviour.
-       */
-      idempotencyKey?: string;
-      draftSignature?: string;
+      /** The same one each time this text is tried, so the customer never gets it twice. */
+      idempotencyKey: string;
       /**
        * #475: the saved reply this message was built from, if any.
        *
@@ -273,7 +278,7 @@ export function useSendMessage(conversationId: string) {
       apiFetch<Message>("/v1/messages/send", {
         method: "POST",
         companyId,
-        idempotencyKey: input.idempotencyKey ?? crypto.randomUUID(),
+        idempotencyKey: input.idempotencyKey,
         body: {
           conversation_id: conversationId,
           body: input.body,
@@ -288,15 +293,13 @@ export function useSendMessage(conversationId: string) {
             : {}),
         },
       }),
+    // A dropped connection often loses only the answer. With its key it is safe to send it once more.
+    retry: (failures, error) => failures === 0 && isNetworkError(error),
     onError: (error, input) => {
-      if (input.draftSignature === undefined || !input.idempotencyKey) return;
-      saveFailedSend(conversationId, {
-        signature: input.draftSignature,
-        key: input.idempotencyKey,
-      });
-      restoreComposerDraft(conversationId, input.body, "sms");
+      const reason = error instanceof ApiError ? error.message : undefined;
+      if (markTextFailed(userId, conversationId, input.idempotencyKey, reason)) return;
       toast.error(
-        error instanceof ApiError ? error.message : t("thread.sendFailedConnection"),
+        reason ?? t("thread.sendFailedConnection"),
         {
           action: {
             label: t("misc.realtimeView"),
@@ -306,9 +309,7 @@ export function useSendMessage(conversationId: string) {
       );
     },
     onSuccess: (message, input) => {
-      if (input.draftSignature !== undefined && input.idempotencyKey) {
-        clearSendAttempt(userId, conversationId, input.idempotencyKey);
-      }
+      removeUnansweredText(userId, conversationId, input.idempotencyKey);
       queryClient.setQueryData<ThreadData>(
         keys.thread(companyId, conversationId),
         (thread) =>

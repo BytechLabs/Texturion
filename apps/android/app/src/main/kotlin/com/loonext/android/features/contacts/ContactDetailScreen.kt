@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -91,6 +93,7 @@ import com.loonext.android.core.net.ApiErrorCode
 import com.loonext.android.core.net.ApiException
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.telephony.SoftphoneManager
+import com.loonext.android.ui.common.FormSaves
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.MenuArrow
@@ -284,6 +287,7 @@ internal fun ContactDetailScreen(
             },
             onSaved = { graph.storeCache.put(CacheKeys.contact(companyId, contactId), it) },
             onNewTag = ::readTags,
+            onNotice = { graph.taskNotices.tryEmit(TaskNotice(it)) },
             onDone = { editing = false },
             modifier = modifier,
         )
@@ -986,6 +990,8 @@ internal fun AutosaveField(
     placeholder: String,
     singleLine: Boolean,
     save: suspend (String?) -> Unit,
+    /** The form this is part of, so that closing it waits for this field. */
+    saves: FormSaves,
     keyboard: KeyboardType = KeyboardType.Text,
     /**
      * #717: no visible border until focus and no floating label, for a field
@@ -1009,8 +1015,10 @@ internal fun AutosaveField(
             false
         }
     }
+    val place = remember { BringIntoViewRequester() }
+    LaunchedEffect(saves, autosave) { saves.join(label, place::bringIntoView, autosave::finish) }
 
-    Column(Modifier.fillMaxWidth()) {
+    Column(Modifier.fillMaxWidth().bringIntoViewRequester(place)) {
         OutlinedTextField(
             value = value,
             onValueChange = {

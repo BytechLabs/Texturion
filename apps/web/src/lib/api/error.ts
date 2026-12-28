@@ -25,12 +25,16 @@ export class ApiError extends Error {
 
   readonly messageVars?: Readonly<Record<string, string>>;
 
+  /** The server's own English, for code that reads it. `message` is for the reader. */
+  readonly serverMessage?: string;
+
   constructor(
     code: ApiErrorCode,
     message: string,
     status: number,
     requestId?: string,
     messageVars?: Readonly<Record<string, string>>,
+    serverMessage?: string,
   ) {
     super(message);
     this.name = "ApiError";
@@ -38,6 +42,7 @@ export class ApiError extends Error {
     this.status = status;
     this.requestId = requestId;
     this.messageVars = messageVars;
+    this.serverMessage = serverMessage;
   }
 
   /**
@@ -170,6 +175,7 @@ export function parseErrorBody(
         status,
         requestId,
         messageVars,
+        message,
       );
     }
   }

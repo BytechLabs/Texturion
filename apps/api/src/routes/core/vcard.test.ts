@@ -2,9 +2,23 @@
  * Hand-rolled vCard parser (D20 §3.2): vCard 3.0 + 4.0, multi-card files, line
  * folding, TEL params + tel: URIs, grouped properties, FN/N name extraction.
  */
+import { contactFileText, VCARD_MAPPED_PROPERTIES } from "@loonext/shared";
 import { describe, expect, it } from "vitest";
 
+import cases from "../../../../../packages/shared/vectors/contact-files.json";
+
 import { parseVCards, VCardMalformedError } from "./vcard";
+
+describe("the files every app reads the same way", () => {
+  it.each(cases.cards)("$name", ({ file, cards, properties }) => {
+    const parsed = parseVCards(contactFileText(Buffer.from(file, "base64")));
+    expect(parsed).toMatchObject(cards);
+    expect(parsed).toHaveLength(cards.length);
+    const asked = new Set(parsed.flatMap((card) => card.properties));
+    for (const property of VCARD_MAPPED_PROPERTIES) asked.delete(property);
+    expect([...asked].toSorted()).toEqual(properties);
+  });
+});
 
 describe(parseVCards, () => {
   it("parses a single vCard 3.0 card: FN + TEL", () => {

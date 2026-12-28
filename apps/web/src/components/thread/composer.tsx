@@ -50,26 +50,22 @@ import {
 } from "@/components/ui/tooltip";
 import { ReplySuggestionChips } from "./reply-suggestion-chips";
 import { sayWith, useT } from '@/i18n/provider';
-import type { Translate } from '@/i18n/provider';
-import { useUploadNoteFiles } from "@/lib/api/attachments";
 import { useCompany } from "@/lib/api/companies";
 import {
+  addUnansweredText,
+  addUnsavedNote,
+  clearDraft,
   clearDraftMentions,
-  clearFailedSend,
-  clearSendAttempt,
   flushDraftOnExit,
   loadDraft,
   loadDraftMentions,
   loadDraftMode,
   loadDraftStartedAt,
-  loadFailedSend,
-  loadSendAttempt,
+  loadUnansweredTexts,
   onComposerDraftRestored,
   onSendAgain,
-  restoreComposerDraft,
   saveDraft,
   saveDraftMentions,
-  saveSendAttempt,
 } from "@/lib/messaging/composer-drafts";
 import {
   cacheSuggestions,
@@ -79,7 +75,6 @@ import { draftOutcome } from "@/lib/ai/outcome";
 import {
   reportAiOutcome,
   useConversation,
-  useCreateNote,
 } from "@/lib/api/conversations";
 import {
   suggestionFailureMessage,
@@ -95,10 +90,10 @@ import {
 import { AiOrb } from "@/components/ui/ai-orb";
 
 import { ApiError } from "@/lib/api/error";
-import { attachmentSignature, idempotencyKeyFor } from '@/lib/api/idempotency';
-import type { FailedAttempt } from '@/lib/api/idempotency';
+import { attachmentSignature } from '@/lib/api/idempotency';
 import { useMessages, useSendMessage } from '@/lib/api/messages';
 import type { OutboundMedia } from '@/lib/api/messages';
+import { sendEach } from "@/lib/api/send-each";
 import { useMe } from "@/lib/api/me";
 import { useMembers } from "@/lib/api/team";
 import { isFilePaste } from "@/lib/attachments/clipboard";
@@ -109,6 +104,7 @@ import {
   ATTACHMENT_ACCEPT,
   MAX_ATTACHMENTS_PER_OWNER,
 } from "@/lib/attachments/validate";
+import { MAX_MENTIONS_PER_NOTE } from "@/lib/messaging/mention-message";
 import { cn, withOccurrenceKeys } from "@/lib/utils";
 import { useActiveCompany } from "@/lib/company/provider";
 
@@ -117,12 +113,13 @@ import { segmentMeter } from "./segment-meter";
 import { MentionPicker } from "./mention-picker";
 import { ReferencePicker } from "@/components/tasks/reference-picker";
 import { useReferenceTrigger } from "@/components/tasks/use-reference-trigger";
-import { insertMention, isMentionTrigger, resolveMentions } from './mentions';
+import { insertMention, isMentionTrigger } from './mentions';
 import type { PickedMention } from './mentions';
 import { consumeComposerFocus, onComposerFocusRequest } from "@/lib/inbox/shortcuts";
 import { TemplatePicker } from "./template-picker";
 import { TheirTime } from "./their-time";
 import type { MoneyAction } from "./use-money";
+import { useSaveNote } from "./use-save-note";
 import { useWrapUpRecorder } from "./use-wrap-up-recorder";
 import { WrapUpButton, WrapUpStrip } from "./wrap-up-dictation";
 import { WorkPhasePicker } from "@/components/thread/work-phase-picker";
@@ -135,23 +132,6 @@ export interface DraftAttachment {
   contentType: MmsMediaType;
   /** Local object URL for image previews; null for non-image files. */
   previewUrl: string | null;
-}
-
-/** Matches the server's cap so the composer refuses before the note bounces. */
-const MAX_MENTIONS_PER_NOTE = 10;
-
-/**
- * Turn a mention rejection into something a person can act on.
- *
- * The API answers a bad mention with a zod-shaped string that opens with the
- * field name. That is right for the wire and wrong on screen: the author reads
- * "mention_user_ids" and cannot tell which teammate to remove.
- */
-export function mentionAwareMessage(message: string, t: Translate): string {
-  if (!message.startsWith("mention_user_ids")) return message;
-  return message.includes("access to this conversation")
-    ? t("thread.mentionNoAccess")
-    : t("thread.mentionCap", { count: MAX_MENTIONS_PER_NOTE });
 }
 
 export function fileToBase64(file: File): Promise<string> {
@@ -323,72 +303,6 @@ export function MediaErrors({ errors }: { errors: string[] }) {
           {error}
         </p>
       ))}
-    </div>
-  );
-}
-
-/**
- * #299 — "this didn't send", said durably rather than in a toast.
- *
- * WHAT IT FIXES. A failed send restores the draft to the box and raises a toast.
- * The toast is gone in seconds; the draft is not, and since #299 it survives a
- * reload as well. So what the user comes back to is text in a composer that
- * reads exactly like a reply they started and never finished. Nothing on screen
- * distinguishes that from a message they pressed send on and believe went out —
- * which is the ambiguity the issue names, and the more expensive way to be
- * wrong, because "I already told them" is a decision people make out loud.
- *
- * WHY IT NAMES THE SAFETY. The second sentence is the actionable half: the
- * reason not to hesitate over pressing send again is that the retry carries the
- * SAME Idempotency-Key, so a first attempt that actually reached the server is
- * collapsed rather than delivered twice. That is true because the key is stored
- * next to the draft, and it would be a false promise without it.
- *
- * TONE. A statement, not an alarm: the same choice the connection banner makes
- * for the same reason. Nothing has been destroyed, the words are still here, and
- * an amber strip over a failed send teaches people to discount the strip that
- * will one day be about something they cannot undo. `role="status"` and
- * `aria-live="polite"` because a screen-reader user mid-sentence should not be
- * interrupted by a condition whose remedy is one button they already know about.
- *
- * *Applying: G10 (system states must be precise) and the Safety principle.*
- */
-export function UnsentNotice({
-  show,
-  sending = false,
-  onRetry,
-  onEdit,
-}: {
-  show: boolean;
-  sending?: boolean;
-  onRetry?: () => void;
-  onEdit?: () => void;
-}) {
-  const t = useT();
-  if (!show && !sending) return null;
-  return (
-    <div
-      role="status"
-      aria-live="polite"
-      className="mx-auto max-w-[42rem] px-1 pb-2"
-    >
-      <p className={sending ? "text-xs text-muted-foreground" : "text-xs text-app-amber-ink"}>
-        {t(sending ? "thread.deliverySending" : "thread.unsentNotice")}
-      </p>
-      {!sending && (onRetry ?? onEdit) && (
-        <span className="flex gap-3">
-          {onRetry && (
-            <button type="button" className="tap-target text-xs underline" onClick={onRetry}>
-              {t("thread.retry")}
-            </button>
-          )}
-          {onEdit && (
-            <button type="button" className="tap-target text-xs underline" onClick={onEdit}>
-              {t("thread.editFailedDraft")}
-            </button>
-          )}
-        </span>
-      )}
     </div>
   );
 }
@@ -574,7 +488,7 @@ export function Composer({
   threadActions,
   theirTime,
   onTyping,
-  onScheduled,
+  onSent,
   catchUp,
 }: {
   conversationId: string;
@@ -590,22 +504,16 @@ export function Composer({
    * the broadcast rate. Optional so every other mount site is unchanged.
    */
   onTyping?: () => void;
-  /** A text was put off until later: the conversation shows it and says when it goes. */
-  onScheduled?: (row: ScheduledMessage) => void;
+  /** Something was just sent or noted, so the end of the conversation is what to look at. */
+  onSent?: () => void;
   /** #716: Lou's catch-up offer, shown beside the orb (`useCatchUp`). */
   catchUp?: { shown: boolean; onRecap: () => void; onNotNow: () => void };
 }) {
   const t = useT();
   const { companyId, userId } = useActiveCompany();
-  const [recoveredSend, setRecoveredSend] = useState(() => {
-    if (noteOnly || loadDraftMode(conversationId) === "note") return null;
-    const attempt = loadSendAttempt(userId, conversationId);
-    const draft = loadDraft(conversationId);
-    return draft && draft !== attempt?.body ? null : attempt;
-  });
   const preparingSend = useRef(false);
   const send = useSendMessage(conversationId);
-  const createNote = useCreateNote(conversationId);
+  const saveNote = useSaveNote(conversationId);
   const [mode, setMode] = useState(() =>
     noteOnly ? "note" : loadDraftMode(conversationId),
   );
@@ -616,67 +524,24 @@ export function Composer({
   const [picked, setPicked] = useState<PickedMention[]>(() =>
     mode === "note" ? loadDraftMentions(conversationId) : [],
   );
-  const uploadNoteFiles = useUploadNoteFiles();
-  /**
-   * The last send that FAILED, with the Idempotency-Key it used. Pressing send
-   * again on the same text reuses that key, so a response that was merely lost
-   * (rather than a send that never happened) can never reach the customer twice.
-   *
-   * #299: seeded from storage, because the draft it belongs to is. A ref dies
-   * with the page while the draft survives it, so a reload used to keep the half
-   * that invites a retry and drop the half that makes it safe — in exactly the
-   * situation (a blip, then a refresh) the key exists for.
-   */
-  const lastFailedSendRef = useRef<FailedAttempt | null | undefined>(undefined);
-  if (lastFailedSendRef.current === undefined) {
-    // Lazy, not `useRef(loadFailedSend(…))`: an argument to useRef is evaluated
-    // on EVERY render and thrown away after the first, and this composer
-    // re-renders on every keystroke. `undefined` is the not-yet-read state so
-    // that a genuine "no failed send" (null) is only read from storage once.
-    lastFailedSendRef.current = recoveredSend ?? loadFailedSend(conversationId);
-  }
-  /**
-   * #299: the signature of the send that failed, so the box can SAY so.
-   *
-   * The ref above carries the key; this carries the fact, because a fact the
-   * user needs has to survive a render and a reload. A toast cannot: it is gone
-   * in seconds, and the reload that follows a blip is the moment the
-   * explanation is most needed and least present. What was left behind was text
-   * sitting in the composer that reads exactly like a draft somebody never
-   * finished — the ambiguity #299 names.
-   *
-   * The SIGNATURE rather than a boolean, so the notice can only appear while
-   * what is in the box is still the thing that failed. Edit the words and it
-   * goes: that is a different message now, it has never been sent, and saying
-   * "this didn't send" about it would be a lie in the other direction.
-   */
-  const [failedSignature, setFailedSignature] = useState<string | null>(
-    () => recoveredSend?.signature ?? loadFailedSend(conversationId)?.signature ?? null,
-  );
   const isNote = noteOnly || mode === "note";
   const addToMessageRef = useRef<HTMLButtonElement>(null);
   // Restored from the last visit to THIS conversation. Both phone apps have
   // always kept a per-conversation draft; on web a half-typed reply died the
   // moment you opened another thread to check something.
-  const [text, setText] = useState(() => recoveredSend?.body ?? loadDraft(conversationId));
-  const [attachments, setAttachments] = useState<DraftAttachment[]>(() => {
-    try {
-      return (recoveredSend?.media ?? []).map((item) => ({
-        id: crypto.randomUUID(),
-        file: new File([Uint8Array.from(atob(item.base64), (c) => c.charCodeAt(0))], item.name, {
-          type: item.content_type,
-        }),
-        contentType: item.content_type,
-        previewUrl: null,
-      }));
-    } catch {
-      return [];
-    }
+  const [text, setText] = useState(() => {
+    const draft = loadDraft(conversationId);
+    // An older version left what it had sent in the box too. The conversation shows it now.
+    const isSent = loadUnansweredTexts(userId, conversationId)
+      .some((sent) => !sent.failed && sent.body === draft && Boolean(sent.note) === (mode === "note"));
+    return isSent ? "" : draft;
   });
+  const [attachments, setAttachments] = useState<DraftAttachment[]>([]);
   // #189 inline rejection copy from the LAST admission attempt (type/size/
   // count) — rendered above the pill, replaced or cleared on the next intake.
   const [mediaErrors, setMediaErrors] = useState<string[]>([]);
   const noteStage = useStagedFiles();
+  const { restore: restoreNoteFiles } = noteStage;
   /**
    * #294: whether these photos are the before or the after.
    *
@@ -756,33 +621,34 @@ export function Composer({
     return () => clearTimeout(timer);
   }, [conversationId, picked]);
 
+  const attachmentsRef = useRef(attachments);
+  attachmentsRef.current = attachments;
+
   // #299/#269: the debounce above cancels a pending write on cleanup, so a
   // reload or thread switch inside the window discarded what was typed. The
   // flush lives with the persistence module; the reasoning is there.
   const draftRef = useRef({ conversationId, text, mode, draftStartedAt, picked });
   draftRef.current = { conversationId, text, mode: isNote ? "note" : "sms", draftStartedAt, picked };
-  useEffect(() => onComposerDraftRestored(conversationId, () => {
-    if (draftRef.current.text.trim() !== "") return;
-    const restoredMode = loadDraftMode(conversationId);
-    setText(loadDraft(conversationId));
-    setMode(restoredMode);
-    setPicked(restoredMode === "note" ? loadDraftMentions(conversationId) : []);
-    const failed = loadFailedSend(conversationId);
-    lastFailedSendRef.current = failed;
-    setFailedSignature(failed?.signature ?? null);
-  }), [conversationId]);
+  useEffect(() => onComposerDraftRestored(conversationId, (draft) => {
+    const box = draftRef.current;
+    const isEmpty = box.text.trim() === "" && attachmentsRef.current.length === 0 && noteStage.files.length === 0;
+    if (!isEmpty) return draft.files.length === 0 && box.mode === draft.mode && box.text === draft.text;
+    setText(draft.text);
+    setMode(draft.mode);
+    setPicked([...draft.mentions]);
+    setWorkPhase(draft.workPhase);
+    restoreNoteFiles(draft.files.map((file) => ({ id: crypto.randomUUID(), file })));
+    textareaRef.current?.focus();
+    return true;
+  }), [conversationId, noteStage.files.length, restoreNoteFiles, textareaRef]);
   useEffect(() => onSendAgain(conversationId, (body) => {
     if (noteOnly) return;
-    if (draftRef.current.text.trim() !== "" || attachments.length > 0 || noteStage.files.length > 0 ||
-        send.isPending || createNote.isPending) {
+    if (draftRef.current.text.trim() !== "" || attachments.length > 0 || noteStage.files.length > 0) {
       toast.info(t("thread.finishCurrentDraft"));
       return;
     }
     const startedAt = new Date().toISOString();
     draftRef.current = { conversationId, text: body, mode: "sms", draftStartedAt: startedAt, picked: [] };
-    clearFailedSend(conversationId);
-    lastFailedSendRef.current = null;
-    setFailedSignature(null);
     saveDraft(conversationId, body, "sms", startedAt);
     setMode("sms");
     setPicked([]);
@@ -790,8 +656,7 @@ export function Composer({
     setText(body);
     textareaRef.current?.focus();
   }), [
-    attachments.length, conversationId, createNote.isPending, noteOnly,
-    noteStage.files.length, send.isPending, t, textareaRef,
+    attachments.length, conversationId, noteOnly, noteStage.files.length, t, textareaRef,
   ]);
   // #690: `#` in a NOTE offers tasks, customers and conversations. The picker
   // below is rendered for notes only; a text to a customer never gets one.
@@ -809,8 +674,6 @@ export function Composer({
   );
 
   // Object URLs are revoked when chips are removed or the composer unmounts.
-  const attachmentsRef = useRef(attachments);
-  attachmentsRef.current = attachments;
   useEffect(
     () => () => {
       for (const a of attachmentsRef.current) {
@@ -820,36 +683,22 @@ export function Composer({
     [],
   );
 
-  const clearEmptyRecoveredDraft = (body: string, attachmentCount: number) => {
-    if (recoveredSend && recoveredSend.key === lastFailedSendRef.current?.key &&
-        body.trim() === "" && attachmentCount === 0) {
-      clearSendAttempt(userId, conversationId, recoveredSend.key);
-      clearFailedSend(conversationId);
-      lastFailedSendRef.current = null;
-      setFailedSignature(null);
-      setRecoveredSend(null);
-    }
-  };
-
   const removeAttachment = (id: string) => {
     const found = attachmentsRef.current.find((attachment) => attachment.id === id);
     if (found?.previewUrl) URL.revokeObjectURL(found.previewUrl);
     const next = attachmentsRef.current.filter((attachment) => attachment.id !== id);
     attachmentsRef.current = next;
     setAttachments(next);
-    clearEmptyRecoveredDraft(text, next.length);
   };
 
   const mediaAdmission = useMmsAdmission(attachmentsRef, setAttachments, setMediaErrors, t);
 
-  const pending = send.isPending || createNote.isPending;
   // §3.1 derive-send-from-content: send enables purely on "field non-empty"
   // (or, for a text, an attachment). No manual send state.
-  const canSend =
-    !pending &&
-    (isNote
-      ? text.trim() !== "" || noteStage.files.length > 0
-      : !mediaAdmission.pending && (text.trim() !== "" || attachments.length > 0));
+  // What was sent before may still be on its way: it goes first.
+  const canSend = isNote
+    ? text.trim() !== "" || noteStage.files.length > 0
+    : !mediaAdmission.pending && (text.trim() !== "" || attachments.length > 0);
 
   const openFilePicker = () => fileRef.current?.click();
 
@@ -1097,69 +946,29 @@ export function Composer({
     const draftAttachments = attachments;
 
     if (isNote) {
-      // Clear immediately (fast by feel, G1); restore text + staged files on
-      // failure. D28 staged-note-upload chain: the note is created first, then
-      // each staged file POSTs with the returned note id.
-      const draftFiles = noteStage.files;
-      const draftPicked = picked;
-      const draftPhase = workPhase;
+      // From here on it is in the conversation, whatever becomes of it.
+      const note = addUnsavedNote(userId, conversationId, {
+        key: crypto.randomUUID(),
+        body: draftText,
+        mentions: picked,
+        workPhase,
+        files: noteStage.files.map(({ file }) => file),
+      });
       setText("");
       noteStage.clear();
       setPicked([]);
       setWorkPhase(null);
       clearDraftMentions(conversationId);
-
-      let note: Awaited<ReturnType<typeof createNote.mutateAsync>>;
-      try {
-        // mutateAsync resolves from the MutationCache even if the composer
-        // unmounts before the response, so the upload chain below still runs
-        // and staged files aren't silently dropped (D28 / finding #6).
-        note = await createNote.mutateAsync({
-          body: draftText,
-          mentionUserIds: resolveMentions(draftText, draftPicked),
-          workPhase: draftPhase,
-        });
-      } catch (error) {
-        restoreComposerDraft(conversationId, draftText, "note", draftPicked);
-        noteStage.restore(draftFiles);
-        setPicked(draftPicked);
-        setWorkPhase(draftPhase);
-        toast.error(
-          error instanceof ApiError
-            ? mentionAwareMessage(error.message, t)
-            : t("thread.noteSaveFailed"),
-        );
-        return;
-      }
-
-      // #431: only on success, and only once — same rule as the reply drafts
-      // above. A note that failed to save says nothing about whether the words
-      // Lou wrote down were any good, and counting it either way would put
-      // network trouble into a quality measurement.
-      const dictated = wrapUpOutcome(wrapUpInsert.current, draftText);
-      wrapUpInsert.current = null;
-      if (dictated) reportAiOutcome(companyId, "call_wrapup", dictated);
-
-      // Pure-UI bit — safe to skip after unmount (ref is null then).
       textareaRef.current?.focus();
+      onSent?.();
 
-      if (draftFiles.length === 0) return;
-      const { failed } = await uploadNoteFiles.mutateAsync({
-        noteId: note.id,
-        files: draftFiles.map((staged) => staged.file),
-      });
-      if (failed.length === 0) return;
-      // Partial failure: the note saved, and its menu is where files are added
-      // again, so keep it plain. The global sonner toaster fires this even if
-      // the composer already unmounted.
-      toast.error(
-        failed.length === draftFiles.length
-          ? t("thread.noteFilesAllFailed")
-          : t("thread.noteFilesSomeFailed", {
-              failed: failed.length,
-              total: draftFiles.length,
-            }),
-      );
+      const dictation = wrapUpInsert.current;
+      wrapUpInsert.current = null;
+      if (!await saveNote(note)) return;
+      // #431: only on success, and only once. A note that failed to save says
+      // nothing about whether the words Lou wrote down were any good.
+      const dictated = wrapUpOutcome(dictation, draftText);
+      if (dictated) reportAiOutcome(companyId, "call_wrapup", dictated);
       return;
     }
     preparingSend.current = true;
@@ -1176,69 +985,38 @@ export function Composer({
     } finally {
       preparingSend.current = false;
     }
-    const signature = `${draftText} ${attachmentSignature(draftAttachments)}`;
-    const idempotencyKey = idempotencyKeyFor(lastFailedSendRef.current ?? null, signature);
+    const idempotencyKey = crypto.randomUUID();
     const used = templateUse.current;
-    const resumed = recoveredSend?.key === idempotencyKey ? recoveredSend : null;
-    const templateId = used?.id ?? resumed?.templateId;
-    const templateEdited = used
-      ? used.body.trim() !== draftText.trim()
-      : resumed?.templateEdited ?? false;
-    const saved = saveSendAttempt(userId, conversationId, {
-      body: draftText,
-      signature,
-      key: idempotencyKey,
-      media,
-      templateId,
-      templateEdited,
-    });
-    lastFailedSendRef.current = { signature, key: idempotencyKey };
-    const sameDraft = () => draftRef.current.mode === "sms" &&
-      draftRef.current.text === draftText && attachmentsRef.current === draftAttachments;
-    if (saved && sameDraft()) {
+    const templateId = used?.id;
+    const templateEdited = used ? used.body.trim() !== draftText.trim() : false;
+    // From here on it is in the conversation, whatever becomes of it.
+    addUnansweredText(userId, conversationId, { key: idempotencyKey, body: draftText, media, templateId, templateEdited });
+    if (draftRef.current.mode === "sms" && draftRef.current.text === draftText && attachmentsRef.current === draftAttachments) {
       setText("");
       setAttachments([]);
       setMediaErrors([]);
+      // A saved reply left attached would tag the next message too.
+      templateUse.current = null;
+      for (const a of draftAttachments) {
+        if (a.previewUrl !== null) URL.revokeObjectURL(a.previewUrl);
+      }
     }
+    textareaRef.current?.focus();
+    onSent?.();
 
-    send.mutate(
+    sendEach(
+      send,
       {
         body: draftText,
         media: media.map(({ content_type, base64 }) => ({ content_type, base64 })),
         idempotencyKey,
-        draftSignature: signature,
         templateId,
         templateEdited,
       },
-      {
-        onSuccess: () => {
-          if (!saved && sameDraft()) {
-            setText("");
-            setAttachments([]);
-            setMediaErrors([]);
-          }
-          lastFailedSendRef.current = null;
-          // The message is gone from the box and on its way, so the marker has
-          // nothing left to protect. Left behind, it would be read by the next
-          // failed send on this thread before that send wrote its own.
-          clearFailedSend(conversationId);
-          setFailedSignature(null);
-          // The box is empty again, so whatever was inserted is spent. A
-          // template left attached would tag the NEXT message too.
-          templateUse.current = null;
-          // #431: on success only. A draft that failed to send tells us nothing
-          // about whether the crew found it useful, and counting it either way
-          // would put network trouble into a quality measurement.
-          reportSuggestionOutcome(draftText);
-          for (const a of draftAttachments) {
-            if (a.previewUrl !== null) URL.revokeObjectURL(a.previewUrl);
-          }
-          textareaRef.current?.focus();
-        },
-        onError: () => {
-          if (draftRef.current.text.trim() === "") setAttachments(draftAttachments);
-        },
-      },
+      // #431: on success only. A draft that failed to send tells us nothing
+      // about whether the crew found it useful, and counting it either way
+      // would put network trouble into a quality measurement.
+      { onSuccess: () => reportSuggestionOutcome(draftText) },
     );
   }, [
     canSend,
@@ -1249,15 +1027,13 @@ export function Composer({
     send,
     textareaRef,
     isNote,
-    createNote,
+    saveNote,
+    companyId,
     noteStage,
-    uploadNoteFiles,
     reportSuggestionOutcome,
-    recoveredSend,
+    onSent,
     t,
     userId,
-    // #507: the wrap-up outcome is reported against this company.
-    companyId,
     // #294: NOT optional. Choosing a phase is often the LAST thing somebody does
     // before sending, and nothing else in this list changes when they do — so a
     // callback that did not depend on it would send the label they had before,
@@ -1404,6 +1180,7 @@ export function Composer({
           media,
           idempotencyKey: attempt.key,
         });
+        if (loadDraft(conversationId).trim() === body) clearDraft(conversationId);
         if (scheduleAttempt.current === attempt) {
           scheduleAttempt.current = null;
           setText((current) => current.trim() === body ? "" : current);
@@ -1483,20 +1260,6 @@ export function Composer({
             suggestionsWereShown.current = false;
             reportAiOutcome(companyId, "suggest_reply", "discarded");
           }}
-        />
-      )}
-      {!isNote && (
-        <UnsentNotice
-          sending={send.isPending}
-          onRetry={canSend ? requestSend : undefined}
-          onEdit={() => textareaRef.current?.focus()}
-          // Only while the box still holds the message that failed. Recomputed
-          // rather than stored, so an edit retires the notice on the keystroke
-          // that makes it untrue.
-          show={
-            failedSignature !== null &&
-            failedSignature === `${text} ${attachmentSignature(attachments)}`
-          }
         />
       )}
       {!isNote && <MediaErrors errors={mediaErrors} />}
@@ -1685,7 +1448,6 @@ export function Composer({
             onChange={(event) => {
               const next = event.target.value;
               setText(next);
-              if (!isNote) clearEmptyRecoveredDraft(next, attachments.length);
               // #302: "Sam is replying…" is the single line that stops a second
               // person mid-sentence, and it costs the person typing nothing to
               // produce. Only for a real reply — a note goes to the crew, and

@@ -29,6 +29,7 @@ import {
   clearDraft,
   flushDraftOnExit,
   loadDraft,
+  loadFailedSend,
   NEW_CONVERSATION_DRAFT,
   saveDraft,
 } from "@/lib/messaging/composer-drafts";
@@ -107,7 +108,11 @@ export function NewConversation() {
    * cannot send this customer their first-ever text from us twice (and bill
    * twice). Any edit to the recipient, body or attachments mints a new key.
    */
-  const lastFailedComposeRef = useRef<FailedAttempt | null>(null);
+  const lastFailedComposeRef = useRef<FailedAttempt | null | undefined>(undefined);
+  if (lastFailedComposeRef.current === undefined) {
+    // From before the screen was left, like the words themselves.
+    lastFailedComposeRef.current = loadFailedSend(NEW_CONVERSATION_DRAFT);
+  }
 
   // --- Recipient -------------------------------------------------------------
   const [recipient, setRecipient] = useState<Recipient | null>(null);
@@ -369,7 +374,7 @@ export function NewConversation() {
       sendAt ?? "",
     ].join(" ");
     const idempotencyKey = idempotencyKeyFor(
-      lastFailedComposeRef.current,
+      lastFailedComposeRef.current ?? null,
       signature,
     );
 
@@ -391,6 +396,7 @@ export function NewConversation() {
             template_edited: templateUse.current.body.trim() !== body.trim(),
           }),
       idempotencyKey,
+      signature,
     };
     start.mutate(inputBody, {
       onSuccess: ({ conversation }) => {
@@ -416,13 +422,7 @@ export function NewConversation() {
           setQuietHours({
             localTime: destinationLocalTimeLabel(destinationE164, undefined, t.locale),
           });
-          return;
         }
-        toast.error(
-          error instanceof ApiError
-            ? error.message
-            : t(sendAt ? "thread.scheduleFailed" : "inbox.composeSendFailed"),
-        );
       },
     });
   };

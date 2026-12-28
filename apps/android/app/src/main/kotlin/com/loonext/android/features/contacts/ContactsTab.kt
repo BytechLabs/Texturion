@@ -551,7 +551,7 @@ private fun ContactListScreen(
     val csv = rememberCsvSave(
         load = {
             if (exportingIds.isEmpty()) {
-                mutations.exportCsv(companyId, debouncedQ.ifEmpty { null }, tagFilter)
+                mutations.exportCsv(companyId, debouncedQ.ifEmpty { null }, tagFilter, fieldFilter)
             } else {
                 mutations.exportPicked(companyId, exportingIds)
             }
@@ -560,7 +560,7 @@ private fun ContactListScreen(
         snackbar.showSnackbar(
             when {
                 cause == null -> AppStrings.translate(locale, "contactsTasks.contactsExported")
-                cause is ApiException -> cause.message
+                cause is ApiException -> cause.userMessage(locale)
                 else -> AppStrings.translate(locale, "contactsTasks.exportFailed")
             },
         )

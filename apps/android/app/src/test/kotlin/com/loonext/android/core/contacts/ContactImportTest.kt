@@ -423,7 +423,7 @@ class ContactImportTest {
     }
 
     @Test
-    fun `a card goes by its own name, unless that is written in codes`() {
+    fun `a card goes by its own name, even written in codes`() {
         val vcf = """
             BEGIN:VCARD
             FN:Reyes\, Dana
@@ -436,7 +436,7 @@ class ContactImportTest {
             END:VCARD
         """.trimIndent()
         assertEquals(
-            mapOf(1 to "Reyes, Dana"),
+            mapOf(1 to "Reyes, Dana", 2 to "René"),
             ImportNames.of(ContactImportKind.VCARD, vcf.toByteArray(), emptyList(), result(1, 2, 3)),
         )
     }

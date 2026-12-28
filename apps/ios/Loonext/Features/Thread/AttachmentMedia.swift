@@ -201,7 +201,7 @@ struct AttachmentFileChip: View {
     private var kindLabel: String {
         kind == .video
             ? AppStrings.translate(appLocale, "thread.videoAttachment")
-            : attachmentLabel(kind: kind, count: 1)
+            : attachmentLabel(kind: kind, count: 1, locale: appLocale)
     }
     private var label: String { attachment.file_name ?? kindLabel }
 

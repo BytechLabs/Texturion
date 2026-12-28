@@ -13,6 +13,9 @@ struct ContactAutosaveField: View {
     let placeholder: String
     let multiline: Bool
     let keyboard: UIKeyboardType
+    /// The form this is part of, so that closing it waits for this field, by the name it has there.
+    let saves: FormSaves
+    let name: String
     private let writeField: (String?) async throws -> Void
 
     @State private var value: String
@@ -29,6 +32,8 @@ struct ContactAutosaveField: View {
         placeholder: String,
         multiline: Bool = false,
         keyboard: UIKeyboardType = .default,
+        saves: FormSaves,
+        name: String,
         save: @escaping (String?) async throws -> Void
     ) {
         self.label = label
@@ -37,6 +42,8 @@ struct ContactAutosaveField: View {
         self.placeholder = placeholder
         self.multiline = multiline
         self.keyboard = keyboard
+        self.saves = saves
+        self.name = name
         writeField = save
         _value = State(initialValue: initial)
         _autosave = State(initialValue: DebouncedTextSave(initial))
@@ -57,15 +64,16 @@ struct ContactAutosaveField: View {
                 .textInputAutocapitalization(keyboard == .emailAddress ? .never : .sentences)
                 .accessibilityLabel(label)
             if saveState == .failed {
-                ContactFormError(text: AppStrings.translate(appLocale, "contactsTasks.saveFailed"))
+                ContactFieldError(text: AppStrings.translate(appLocale, "contactsTasks.saveFailed"))
             }
         }
         .onChange(of: initial) { previous, latest in
             guard saveState == .idle, value == previous else { return }
             value = latest
             autosave = DebouncedTextSave(latest)
+            saves.join(name, autosave)
         }
-        .onDisappear { autosave.flush() }
+        .onAppear { saves.join(name, autosave) }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { autosave.flush() }
         }
@@ -115,7 +123,9 @@ struct ContactFormField<Content: View>: View {
     }
 }
 
-struct ContactFormError: View {
+/// What is wrong with one field, under it. It moves nothing, because by then somebody can be
+/// typing in the next one.
+struct ContactFieldError: View {
     let text: String
 
     var body: some View {
@@ -126,8 +136,39 @@ struct ContactFormError: View {
     }
 }
 
+/// Why something that was pressed didn't work, brought into view: what was pressed can be the
+/// last thing on the screen, with this under its edge.
+struct ContactFormError: View {
+    let text: String
+
+    @State private var place = UUID()
+    @Environment(\.bringIntoView) private var bringIntoView
+
+    var body: some View {
+        ContactFieldError(text: text)
+            .id(place)
+            .task(id: text) { bringIntoView(place) }
+    }
+}
+
+private struct BringIntoViewKey: EnvironmentKey {
+    static let defaultValue: @MainActor @Sendable (UUID) -> Void = { _ in }
+}
+
+extension EnvironmentValues {
+    var bringIntoView: @MainActor @Sendable (UUID) -> Void {
+        get { self[BringIntoViewKey.self] }
+        set { self[BringIntoViewKey.self] = newValue }
+    }
+}
+
 extension View {
     func contactFormInput() -> some View {
         font(.golos(15)).textFieldStyle(.roundedBorder)
+    }
+
+    /// Lets each `ContactFormError` in this scroll view scroll to itself.
+    func showsFormErrors(_ proxy: ScrollViewProxy) -> some View {
+        environment(\.bringIntoView, { place in withAnimation { proxy.scrollTo(place) } })
     }
 }

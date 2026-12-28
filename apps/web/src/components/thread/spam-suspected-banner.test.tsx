@@ -12,9 +12,9 @@ import { SpamSuspectedBanner } from "./spam-suspected-banner";
 // cleanup never registers and renders stack across tests.
 afterEach(cleanup);
 
-const mutate = vi.fn();
+const mutate = vi.fn().mockResolvedValue({});
 vi.mock("@/lib/api/conversations", () => ({
-  useUpdateConversation: () => ({ mutate, isPending: false }),
+  useUpdateConversation: () => ({ mutateAsync: mutate, isPending: false }),
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 

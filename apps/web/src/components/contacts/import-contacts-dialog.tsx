@@ -3,6 +3,8 @@
 import {
   CONTACT_IMPORT_MAX_BYTES,
   CONTACT_IMPORT_MAX_ROWS,
+  contactFileDelimiter,
+  contactFileText,
   VCARD_IMPORT_MAX_BYTES,
   VCARD_IMPORT_MAX_CARDS,
 } from "@loonext/shared";
@@ -54,6 +56,8 @@ type Step =
   | { at: "done"; result: ImportResult; file: ReadFile };
 
 const CHOOSE: Step = { at: "choose" };
+/** The file as text, read the way the server reads it. */
+const textOf = async (file: File) => contactFileText(new Uint8Array(await file.arrayBuffer()));
 const megabytes = (bytes: number) => bytes / (1024 * 1024);
 
 /**
@@ -89,8 +93,12 @@ export function ImportContactsDialog({
 
   async function readFile(file: File) {
     setError(null);
-    const head = await file.slice(0, 64).text();
-    await (isVCard(file.name, head) ? readCards(file) : readCsv(file));
+    try {
+      const head = await file.slice(0, 64).text();
+      await (isVCard(file.name, head) ? readCards(file) : readCsv(file));
+    } catch {
+      setError(t("contacts.importUnreadable"));
+    }
   }
 
   async function readCards(file: File) {
@@ -98,7 +106,7 @@ export function ImportContactsDialog({
       setError(t("contacts.importTooBig", { size: megabytes(VCARD_IMPORT_MAX_BYTES) }));
       return;
     }
-    const cards = readVCardProperties(await file.text());
+    const cards = readVCardProperties(await textOf(file));
     if (cards.cards === 0) setError(t("contacts.importUnreadable"));
     else if (cards.cards > VCARD_IMPORT_MAX_CARDS) setError(tooMany(VCARD_IMPORT_MAX_CARDS));
     else go({ at: "cards", file, cards });
@@ -111,7 +119,9 @@ export function ImportContactsDialog({
     }
     // Loaded when a file is chosen, so nobody else downloads it.
     const Papa = (await import("papaparse")).default;
-    Papa.parse<string[]>(file, {
+    const text = await textOf(file);
+    Papa.parse<string[]>(text, {
+      delimiter: contactFileDelimiter(text),
       // The server names a row by its line in the file, so blank lines have to
       // reach `csvRows`, which drops them the way the server does.
       skipEmptyLines: false,
@@ -121,7 +131,6 @@ export function ImportContactsDialog({
         else if (rows.length > CONTACT_IMPORT_MAX_ROWS) setError(tooMany(CONTACT_IMPORT_MAX_ROWS));
         else go({ at: "csv", file, rows, columns: importColumns(header.cells, rows) });
       },
-      error: () => setError(t("contacts.importUnreadable")),
     });
   }
 

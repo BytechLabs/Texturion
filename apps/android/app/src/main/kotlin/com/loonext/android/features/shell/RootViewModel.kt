@@ -588,7 +588,7 @@ class RootViewModel(private val graph: AppGraph) : ViewModel() {
                 ApiErrorCode.UNAUTHORIZED -> RootState.SignedOut
                 ApiErrorCode.MFA_CHALLENGE_REQUIRED -> RootState.NeedsMfa(enrolmentRequired = false)
                 ApiErrorCode.MFA_REQUIRED -> RootState.NeedsMfa(enrolmentRequired = true)
-                else -> RootState.Failed(cause.message)
+                else -> RootState.Failed(cause.userMessage(uiLocale()))
             }
         } catch (cause: CancellationException) {
             throw cause
@@ -608,15 +608,9 @@ class RootViewModel(private val graph: AppGraph) : ViewModel() {
     }
 
     /**
-     * #228: the reader's language, for the one sentence on this path that is
-     * OURS.
-     *
-     * Every other [RootState.Failed] above carries `cause.message` — the API's
-     * own words, which are the API's to translate; a client-side catalogue entry
-     * for a server refusal would be a second copy that drifts. This one is the
-     * catch-all we wrote, and there is no composition here to read a locale from,
-     * so it is resolved the same way the Compose root resolves it: the mirror
-     * this class itself keeps up to date, then the device, then the workspace.
+     * #228: the reader's language. There is no composition here to read it from, so
+     * it is resolved the same way the Compose root resolves it: the mirror this
+     * class itself keeps up to date, then the device, then the workspace.
      */
     private suspend fun uiLocale(): String = UiLocale.resolve(
         graph.prefs.uiLocale.first(),

@@ -46,6 +46,7 @@ import { useTags } from "@/lib/api/tags";
 import { flattenPages } from "@/lib/api/pagination";
 import { isCarrierEnforcedOptOut } from "@/lib/api/types";
 import type { ContactDetail, ConversationDetail } from "@/lib/api/types";
+import { sendEach } from "@/lib/api/send-each";
 import { Timestamp } from "@/components/ui/timestamp";
 import { formatTimestamp } from "@/lib/format/time";
 import { cn } from "@/lib/utils";
@@ -191,7 +192,7 @@ export function ContactPanel({
                   size="sm"
                   disabled={revoke.isPending}
                   onClick={() =>
-                    revoke.mutate(contact.id, {
+                    sendEach(revoke, contact.id, {
                       onSuccess: () =>
                         toast.success(t("contacts.optedInAgain")),
                       onError: (e) =>
@@ -364,7 +365,7 @@ function ConversationTags({
           <button
             type="button"
             onClick={() =>
-              detach.mutate(tag.id, {
+              sendEach(detach, tag.id, {
                 onError: (e) => onApiError(e, t("contacts.tagRemoveFailed")),
               })
             }
@@ -420,7 +421,7 @@ function ConversationTags({
                     key={tag.id}
                     value={tag.name}
                     onSelect={() => {
-                      attach.mutate(
+                      sendEach(attach,
                         { tag_id: tag.id },
                         {
                           onError: (e) =>
@@ -452,7 +453,7 @@ function ConversationTags({
                   <CommandItem
                     value={`suggest-${suggested.tag.id}`}
                     onSelect={() => {
-                      attach.mutate(
+                      sendEach(attach,
                         { tag_id: suggested.tag.id },
                         {
                           onError: (e) =>
@@ -470,7 +471,7 @@ function ConversationTags({
                   <CommandItem
                     value={`create-${trimmed}`}
                     onSelect={() => {
-                      attach.mutate(
+                      sendEach(attach,
                         { name: trimmed },
                         {
                           onError: (e) =>

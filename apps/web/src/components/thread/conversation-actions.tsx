@@ -55,6 +55,7 @@ import { ApiError } from "@/lib/api/error";
 import { useMembers } from "@/lib/api/team";
 import { isCarrierEnforcedOptOut } from '@/lib/api/types';
 import type { ConversationStatus, MuteDuration, OptOutSource } from '@/lib/api/types';
+import { sendEach } from "@/lib/api/send-each";
 import { useActiveCompany } from "@/lib/company/provider";
 import { useCanDeleteRecords } from "@/lib/hooks/use-records-delete";
 import { contactDisplayName } from "@/lib/format/phone";
@@ -510,7 +511,7 @@ export function useConversationActions({
     // change with no obvious way back, so it carries an Undo.
     const previous = conversation.status;
     const closing = status === "closed";
-    update.mutate(
+    sendEach(update,
       { status },
       {
         onError: (e) => onApiError(e, t("thread.statusUpdateFailed")),
@@ -520,7 +521,7 @@ export function useConversationActions({
                 undoLabel: t("thread.undo"),
                 message: t("thread.conversationClosed"),
                 onUndo: () =>
-                  update.mutate(
+                  sendEach(update,
                     { status: previous },
                     { onError: (e) => onApiError(e, t("thread.undoFailed")) },
                   ),
@@ -532,20 +533,20 @@ export function useConversationActions({
 
   const notUrgent = () => {
     const since = conversation.emergency_at;
-    update.mutate({ emergency_at: null }, {
+    sendEach(update, { emergency_at: null }, {
       onError: (e) => onApiError(e, t("thread.statusUpdateFailed")),
       onSuccess: () =>
         undoableToast({
           undoLabel: t("thread.undo"),
           message: t("thread.notUrgentToast"),
-          onUndo: () => update.mutate({ emergency_at: since }, { onError: (e) => onApiError(e, t("thread.undoFailed")) }),
+          onUndo: () => sendEach(update, { emergency_at: since }, { onError: (e) => onApiError(e, t("thread.undoFailed")) }),
         }),
     });
   };
 
   const toggleSpam = () => {
     const wasSpam = conversation.is_spam;
-    update.mutate(
+    sendEach(update,
       { is_spam: !wasSpam },
       {
         onError: (e) => onApiError(e, t("thread.spamUpdateFailed")),
@@ -556,7 +557,7 @@ export function useConversationActions({
               ? t("thread.markedAsNotSpam")
               : t("thread.markedAsSpam"),
             onUndo: () =>
-              update.mutate(
+              sendEach(update,
                 { is_spam: wasSpam },
                 { onError: (e) => onApiError(e, t("thread.undoFailed")) },
               ),
@@ -566,7 +567,7 @@ export function useConversationActions({
   };
 
   const togglePin = () => {
-    update.mutate(
+    sendEach(update,
       { pinned: !pinned },
       {
         onError: (e) => onApiError(e, t("thread.pinUpdateFailed")),
@@ -585,7 +586,7 @@ export function useConversationActions({
     kind: DeferralKind = "snooze",
     note?: string,
   ) => {
-    snooze.mutate(
+    sendEach(snooze,
       { conversationId: conversation.id, until, kind, note },
       {
         onError: (e) => onApiError(e, t("thread.reminderSetFailed")),
@@ -595,7 +596,7 @@ export function useConversationActions({
   };
 
   const bringBack = () => {
-    unsnooze.mutate(conversation.id, {
+    sendEach(unsnooze, conversation.id, {
       onError: (e) => onApiError(e, t("thread.reminderCancelFailed")),
       onSuccess: () => toast.success(t("thread.reminderCancelled")),
     });
@@ -610,7 +611,7 @@ export function useConversationActions({
         : t("thread.assignedTo", {
             name: memberNames.get(assignId) ?? t("thread.teammateLower"),
           });
-    update.mutate(
+    sendEach(update,
       { assigned_user_id: assignId },
       {
         onError: (e) => onApiError(e, t("thread.assignFailed")),
@@ -619,7 +620,7 @@ export function useConversationActions({
             undoLabel: t("thread.undo"),
             message: label,
             onUndo: () =>
-              update.mutate(
+              sendEach(update,
                 { assigned_user_id: prev },
                 { onError: (e) => onApiError(e, t("thread.undoFailed")) },
               ),
@@ -669,11 +670,11 @@ export function useConversationActions({
       openInNewTab: () =>
         openHref && window.open(openHref, "_blank", "noopener"),
       markRead: () =>
-        markRead.mutate(conversation.id, {
+        sendEach(markRead, conversation.id, {
           onError: (e) => onApiError(e, t("thread.markUnreadFailed")),
         }),
       markUnread: () =>
-        markUnread.mutate(conversation.id, {
+        sendEach(markUnread, conversation.id, {
           onError: (e) => onApiError(e, t("thread.markUnreadFailed")),
           onSuccess: () => toast.success(t("thread.markedUnread")),
         }),
@@ -683,7 +684,7 @@ export function useConversationActions({
       unsnooze: bringBack,
       pickCustom: setSnoozePicker,
       mute: (duration) =>
-        mute.mutate(
+        sendEach(mute,
           { conversationId: conversation.id, duration },
           {
             onSuccess: () => toast.success(t("thread.mutedToast")),
@@ -691,7 +692,7 @@ export function useConversationActions({
           },
         ),
       unmute: () =>
-        unmute.mutate(
+        sendEach(unmute,
           { conversationId: conversation.id },
           {
             onSuccess: () => toast.success(t("thread.unmutedToast")),
@@ -699,7 +700,7 @@ export function useConversationActions({
           },
         ),
       toggleFollow: () =>
-        follow.mutate(
+        sendEach(follow,
           { conversationId: conversation.id, follow: !followed },
           {
             onSuccess: () =>
@@ -718,7 +719,7 @@ export function useConversationActions({
       askDelete: () => setConfirmDelete(true),
       askOptOut: () => setConfirmOptOut(true),
       optIn: () =>
-        changeOptOut.mutate({ conversationId: conversation.id, contactId: conversation.contact_id, enabled: false }, {
+        sendEach(changeOptOut, { conversationId: conversation.id, contactId: conversation.contact_id, enabled: false }, {
           onSuccess: () => toast.success(t("thread.markedOptedInAgain")),
           onError: (e) => onApiError(e, t("thread.optOutUpdateFailed")),
         }),
@@ -762,7 +763,7 @@ export function useConversationActions({
           pendingLabel={t("thread.optingOut")}
           pending={changeOptOut.isPending}
           onConfirm={() =>
-            changeOptOut.mutate({ conversationId: conversation.id, contactId: conversation.contact_id, enabled: true }, {
+            sendEach(changeOptOut, { conversationId: conversation.id, contactId: conversation.contact_id, enabled: true }, {
               onSuccess: () => {
                 setConfirmOptOut(false);
                 toast.success(t("thread.contactOptedOut"));

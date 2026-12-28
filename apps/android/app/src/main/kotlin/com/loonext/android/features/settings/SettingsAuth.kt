@@ -1,7 +1,7 @@
 package com.loonext.android.features.settings
 
 import com.loonext.android.core.auth.AUTH_REFUSALS
-import com.loonext.android.core.auth.await
+import com.loonext.android.core.auth.awaitText
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.net.ApiErrorCode
 import com.loonext.android.core.net.ApiException
@@ -111,8 +111,8 @@ class SettingsAuthClient(
             .header("Authorization", "Bearer $bearer")
             .method(method, body?.toString()?.toRequestBody(JSON_MEDIA))
             .build()
-        val response = try {
-            client.newCall(request).await()
+        val answer = try {
+            client.newCall(request).awaitText()
         } catch (_: IOException) {
             throw ApiException(
                 ApiErrorCode.NETWORK,
@@ -120,11 +120,8 @@ class SettingsAuthClient(
                 0,
             )
         }
-        response.use {
-            val text = it.body.string()
-            if (!it.isSuccessful) throw parseAuthError(text, it.code, locale)
-            text
-        }
+        if (answer.status !in 200..299) throw parseAuthError(answer.text, answer.status, locale)
+        answer.text
     }
 
     /** GoTrue error shapes vary ({error_code,msg} vs {error,error_description}). */

@@ -1322,11 +1322,6 @@ private fun ReadyShell(
                         }
                         BackHandler(enabled = section != null, onBack = ::closeSection)
                         OverlayScaffold(
-                            // #228: `section.title` resolves with a null locale —
-                            // it exists so the guards comparing this app against
-                            // packages/shared read the English — so a French
-                            // phone showed an English HEADER over a French
-                            // section. The key is public for exactly this.
                             title = section?.let { t(it.titleKey) } ?: t("shell.settings"),
                             onBack = when {
                                 section != null -> ::closeSection

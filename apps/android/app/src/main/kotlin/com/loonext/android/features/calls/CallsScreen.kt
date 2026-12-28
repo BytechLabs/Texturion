@@ -136,7 +136,7 @@ import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.userMessage
 import com.loonext.android.ui.theme.BrandColor
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
+import java.time.ZoneId
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.loonext.android.ui.common.asToggleButton
@@ -1384,14 +1384,14 @@ private fun groupByDay(
     return groups.map { (label, list) -> label to list }
 }
 
-private fun dayLabel(call: Call, today: LocalDate, locale: String? = null): String {
-    val date = callDay(call) ?: return AppStrings.translate(locale, "contactsTasks.earlier")
+internal fun dayLabel(iso: String, today: LocalDate, locale: String? = null): String {
+    val date = parseServerTime(iso)?.atZone(ZoneId.systemDefault())?.toLocalDate()
+        ?: return AppStrings.translate(locale, "contactsTasks.earlier")
     return when {
         date == today -> AppStrings.translate(locale, "contactsTasks.today")
         date == today.minusDays(1) ->
             AppStrings.translate(locale, "contactsTasks.yesterday")
-        date.year == today.year -> date.format(DateTimeFormatter.ofPattern("MMM d"))
-        else -> date.format(DateTimeFormatter.ofPattern("MMM d yyyy"))
+        else -> TimestampFormat.shortDate(date, locale, includeYear = date.year != today.year)
     }
 }
 
