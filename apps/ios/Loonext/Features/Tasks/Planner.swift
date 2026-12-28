@@ -16,6 +16,7 @@ struct Planner: View {
     /// The weeks with a save on its way, so a refresh can't undo what's shown.
     @State private var saving: [String] = []
     @State private var form: BookingStart?
+    @State private var newTaskKey = NewTaskKey()
     @State private var moving: MovingDay?
     @State private var filling = false
     @State private var offFor: PlannerPerson?
@@ -393,7 +394,8 @@ struct Planner: View {
             do {
                 choice.taskId = try await TaskMutations(api: graph.api).create(
                     companyId: companyId,
-                    body: taskCreateBody(messageId: nil, title: choice.taskId, assignedUserId: nil, dueAt: nil)
+                    body: taskCreateBody(messageId: nil, title: choice.taskId, assignedUserId: nil, dueAt: nil),
+                    key: newTaskKey
                 ).id
             } catch {
                 return error.userMessage
