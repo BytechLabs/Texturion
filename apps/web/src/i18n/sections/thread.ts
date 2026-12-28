@@ -627,8 +627,7 @@ export const threadEn = {
    * in it. `paymentEventAmount` decides which (components/thread/payment-line.ts).
    *
    * ONE VOCABULARY WITH THE STRIP. "asked for" matches `payments.askFor`,
-   * "went back to" matches `payments.refundedBack`, and "pulled back" matches
-   * `payments.disputedNote` — the timeline is the same product speaking about
+   * and "pulled back" matches `payments.disputedNote` — the timeline is the same product speaking about
    * the same money, not a second glossary for it.
    */
   sysPaymentRequested: "{by} asked for {amount}",
@@ -1239,7 +1238,6 @@ export const threadFr: Translated<typeof threadEn> = {
     "Cette heure tombe dans les heures de silence de ce client.",
   quietHoursAround: "Il sera environ {hour} chez ce client.",
   theirTimeSet: "Il est environ {time} là-bas.",
-  theirTimeAreaCode: "Il est environ {time} là-bas, d'après l'indicatif régional.",
   theirTimeUnknown: "Il est environ {time} à votre entreprise. Nous ne connaissons pas son fuseau horaire.",
   setTheirTimezone: "Régler son fuseau horaire",
   sendAtTime: "Envoyer à {time}",
@@ -1408,7 +1406,7 @@ export const threadFr: Translated<typeof threadEn> = {
   sysNoteAttachmentAdded: "{by} a joint un fichier à une note",
   sysNoteAttachmentRemoved: "{by} a retiré un fichier d'une note",
   // #607 A3. « repris » is the verb `payments.disputedNote` already uses for a
-  // chargeback, and « remboursé » the one `payments.refundedBack` uses — the
+  // chargeback, and « remboursé » the one `payments.refundedPart` uses — the
   // French timeline speaks the French strip's vocabulary, not a translation of
   // the English one.
   sysPaymentRequested: "{by} a demandé {amount}",

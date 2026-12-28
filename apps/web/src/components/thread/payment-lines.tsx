@@ -76,7 +76,11 @@ export function owedTitle(row: PaymentRequest, now: number, t: Translate): strin
 }
 
 /** What this customer owes, and what they have just paid. */
-export function usePaymentLines(conversationId: string): MoneyLine[] {
+export function usePaymentLines(
+  conversationId: string,
+  /** Puts words in the message box, for them to read before they go. */
+  onWrite?: (text: string) => void,
+): MoneyLine[] {
   const t = useT();
   const { role } = useActiveCompany();
   // Somebody who can only read sees the money and can't act on it (#315).
@@ -97,6 +101,10 @@ export function usePaymentLines(conversationId: string): MoneyLine[] {
     // Paid anyway, while the text that asked for it goes out again.
     const more: LineAction[] = again.length > 0 ? ways : [];
     if (can("remind") && !failed) more.push({ id: "remind", label: t("quotes.remind"), onSelect: () => actions.remind(row) });
+    const receipt = row.receipt_text;
+    if (receipt && canAct && onWrite) {
+      more.push({ id: "receipt", label: t("payments.textReceipt"), afterClose: true, onSelect: () => onWrite(receipt) });
+    }
     if (can("mark_unpaid")) more.push({ id: "unpaid", label: t("payments.notPaid"), onSelect: () => actions.markUnpaid(row) });
     if (row.allowed_actions?.includes("cancel") ?? (canAct && paymentRequestCancellable(row))) {
       more.push({ id: "cancel", label: t("payments.cancelRequest"), destructive: true, onSelect: () => actions.cancel(row) });
@@ -140,17 +148,18 @@ function titleOf(row: PaymentRequest, owed: boolean, now: number, t: Translate):
   }
   if (owed || row.state === "requested") return owedTitle(row, now, t);
   const amount = formatMoney(row.amount_cents, row.currency, row.currency, t.locale);
+  const back = row.amount_refunded_cents;
+  if (row.state === "refunded" && back !== null && row.amount_cents > back) {
+    return t("payments.refundedPart", { refunded: formatMoney(back, row.currency, row.currency, t.locale), amount });
+  }
   return row.state === "paid"
     ? t("thread.leadPaid", { amount })
     : t("payments.lineIs", { state: t(paymentRequestLabel(row.state)), amount });
 }
 
-/** What the title leaves out: how it was paid, what went back, that they were reminded. */
+/** What the title leaves out: how it was paid, that they were reminded. */
 function stateNote(row: PaymentRequest, canRemind: boolean, t: Translate): string {
   if (row.state === "paid" && row.paid_by) return `${t(PAID_BY_KEYS[row.paid_by])}, `;
-  if (row.state === "refunded" && row.amount_refunded_cents !== null) {
-    return `${t("payments.refundedBack", { amount: formatMoney(row.amount_refunded_cents, row.currency, row.currency, t.locale) })} `;
-  }
   if (row.state === "disputed") return `${t("payments.disputedNote")} `;
   if (!row.failed_text && wasReminded(row, canRemind)) return `${t("quotes.reminded")}, `;
   return "";

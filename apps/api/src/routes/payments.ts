@@ -27,7 +27,7 @@
  * message insert — cleans up after itself rather than leaving a live link for a
  * message that never went.
  */
-import { canRemindAboutPayment, currencyForCountry, estimateSegments, formatMoney, isBillingCurrency, PAYMENT_DESCRIPTION_MAX, paymentAmountProblem, paymentAmountProblemCopy, paymentRequestSms, paymentRequestState, payoutReadinessCopy, payoutReadinessKeys, resolveLocale, roleHasCapability, stateMachines } from '@loonext/shared';
+import { canRemindAboutPayment, currencyForCountry, estimateSegments, formatMoney, isBillingCurrency, paidOn, PAYMENT_DESCRIPTION_MAX, paymentAmountProblem, paymentAmountProblemCopy, paymentReceiptSms, paymentRequestSms, paymentRequestState, payoutReadinessCopy, payoutReadinessKeys, resolveLocale, roleHasCapability, stateMachines } from '@loonext/shared';
 import type { BillingCurrency, MemberRole, PaidBy } from '@loonext/shared';
 import { Hono } from "hono";
 import { z } from "zod";
@@ -143,6 +143,21 @@ export function requestJson({ message, ...row }: PaymentRequestRow, role: Member
       .allowedActions(stateMachines.paymentRequestMachine, row.status, role)
       .filter((action) => canStill(action, row)),
   };
+}
+
+/** The words for a customer who asks for a receipt, in their language. Null until it is paid. */
+function receiptText(row: PaymentRequestRow, view: PaymentSendView): string | null {
+  if (row.paid_at === null || paymentRequestState(row) !== "paid") return null;
+  return paymentReceiptSms({
+    businessName: view.companies.name,
+    amountCents: row.amount_cents,
+    currency: row.currency,
+    description: row.description,
+    paidBy: row.paid_by,
+    paidAt: row.paid_at,
+    timeZone: view.companies.timezone,
+    locale: resolveLocale(view.contacts?.locale, view.companies.locale),
+  });
 }
 
 /** What the state alone doesn't say: a card payment stays paid, and a customer isn't texted twice in a day. */
@@ -603,7 +618,9 @@ paymentRequestRoutes.get(
         .limit(50),
       "payment request list",
     ) as PaymentRequestRow[];
-    return c.json({ payment_requests: rows.map((row) => requestJson(row, c.get("role"))) });
+    return c.json({
+      payment_requests: rows.map((row) => ({ ...requestJson(row, c.get("role")), receipt_text: receiptText(row, view) })),
+    });
   },
 );
 
@@ -765,10 +782,10 @@ publicPaymentRoutes.get("/pay/:token", publicLinkGuard(), async (c) => {
   })[];
   if (!row) return publicLinkNotAvailable(c);
 
-  const [company] = unwrap<{ name: string; locale: string | null }[]>(
+  const [company] = unwrap<{ name: string; locale: string | null; timezone: string }[]>(
     await db
       .from("companies")
-      .select("name,locale")
+      .select("name,locale,timezone")
       .eq("id", resolved.company_id)
       .is("deleted_at", null)
       .limit(1),
@@ -795,6 +812,7 @@ publicPaymentRoutes.get("/pay/:token", publicLinkGuard(), async (c) => {
     description: row.description,
     state,
     refunded: refunded === null ? null : formatMoney(refunded, row.currency, row.currency, locale),
+    paid_on: row.paid_at === null ? null : paidOn(row.paid_at, company.timezone, locale),
     refunded_in_full: refunded !== null && refunded >= row.amount_cents,
     expires_at: row.expires_at,
     pay_url: payUrl,
@@ -811,7 +829,7 @@ export interface PaymentSendView {
   phone_number_id: string;
   contact_phone_e164: string;
   phone_numbers: { number_e164: string | null; status: string };
-  companies: { name: string; locale: string | null };
+  companies: { name: string; locale: string | null; timezone: string };
   /** #228: the customer own language, when they have one. */
   contacts: { locale: string | null } | null;
 }
@@ -827,7 +845,7 @@ export async function loadPaymentView(
       .select(
         "id,contact_id,phone_number_id,contact_phone_e164," +
           // #228: both rungs of the customer language ladder.
-          "phone_numbers(number_e164,status),companies(name,locale)," +
+          "phone_numbers(number_e164,status),companies(name,locale,timezone)," +
           "contacts(locale)",
       )
       .eq("company_id", companyId)

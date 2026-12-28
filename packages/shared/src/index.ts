@@ -1057,6 +1057,8 @@ export {
 export {
   paymentAmountProblemCopy,
   paymentReminderSms,
+  paidOn,
+  paymentReceiptSms,
   paymentRequestSms,
   type PaymentAmountKey,
   type SayPaymentAmount,

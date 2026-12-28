@@ -1379,7 +1379,7 @@ private fun groupByDay(
     val today = LocalDate.now()
     val groups = LinkedHashMap<String, MutableList<FoldedCall>>()
     rows.forEach { row ->
-        groups.getOrPut(dayLabel(row.call, today, locale)) { mutableListOf() }.add(row)
+        groups.getOrPut(dayLabel(row.call.started_at, today, locale)) { mutableListOf() }.add(row)
     }
     return groups.map { (label, list) -> label to list }
 }

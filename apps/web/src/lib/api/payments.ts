@@ -74,6 +74,8 @@ export interface PaymentRequest {
   paid_at: string | null;
   /** How the money came. Absent from an older server. */
   paid_by?: PaidBy | null;
+  /** Once it is paid: what to text them as a receipt, in their language. */
+  receipt_text?: string | null;
   refunded_at: string | null;
   amount_refunded_cents: number | null;
   disputed_at: string | null;

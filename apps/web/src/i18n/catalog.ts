@@ -101,6 +101,7 @@ const paymentsEn = {
   byOther: "Another way",
   markedPaid: "{amount} marked as paid.",
   notPaid: "Mark not paid",
+  textReceipt: "Text a receipt",
   openConversation: "Open the conversation",
   owes: "{amount} owed",
   forDay: "Overdue, 1 day",
@@ -193,7 +194,7 @@ const paymentsEn = {
     "We never hold your money and we take nothing on top of what you charge. " +
     "Stripe's own card fee is the only deduction.",
   stripeOpenFailed: "Couldn't open Stripe. Try again in a moment.",
-  refundedBack: "{amount} went back to them.",
+  refundedPart: "{refunded} of {amount} refunded",
   disputedNote:
     "Their bank has pulled this back. Stripe has emailed you what it needs.",
   // The customer's page (#224). Drawn in the BUSINESS's language, because the
@@ -214,6 +215,8 @@ const paymentsEn = {
   settledExpiredTitle: "This request has expired",
   settledPaidDetail:
     "{business} has received {amount}. Nothing else is needed.",
+  settledReceipt:
+    "{business} received {amount} on {date} ({description}). Nothing else is needed.",
   settledRefundedTitle: "This was refunded",
   settledPartRefundedTitle: "Part of this was refunded",
   settledRefundedDetail:
@@ -265,6 +268,7 @@ const paymentsFr: Translated<typeof paymentsEn> = {
   byOther: "Autre moyen",
   markedPaid: "{amount}, c'est payé.",
   notPaid: "Marquer non payé",
+  textReceipt: "Envoyer un reçu",
   openConversation: "Ouvrir la conversation",
   owes: "{amount} à payer",
   forDay: "En retard, 1 jour",
@@ -333,7 +337,7 @@ const paymentsFr: Translated<typeof paymentsEn> = {
     "nous ne prenons rien de plus que ce que vous facturez. Seuls les frais de " +
     "carte de Stripe sont retenus.",
   stripeOpenFailed: "Impossible d'ouvrir Stripe. Réessayez dans un moment.",
-  refundedBack: "{amount} leur a été remboursé.",
+  refundedPart: "{refunded} sur {amount} remboursés",
   disputedNote:
     "Leur banque a repris ce paiement. Stripe vous a écrit pour la suite.",
   linkUnavailableTitle: "Ce lien n'est pas disponible",
@@ -353,6 +357,8 @@ const paymentsFr: Translated<typeof paymentsEn> = {
   settledExpiredTitle: "Cette demande a expiré",
   settledPaidDetail:
     "{business} a reçu {amount}. Rien d'autre n'est requis.",
+  settledReceipt:
+    "{business} a reçu {amount} le {date} ({description}). Rien d'autre n'est requis.",
   settledRefundedTitle: "Ce paiement a été remboursé",
   settledPartRefundedTitle: "Ce paiement a été remboursé en partie",
   settledRefundedDetail:

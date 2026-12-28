@@ -164,6 +164,8 @@ struct PaymentRequest: Codable, Sendable, Identifiable {
     var paid_at: String?
     /// How the money came: card, or one of `paidByHand`. Nil from an older API.
     var paid_by: String? = nil
+    /// Once it is paid: what to text them as a receipt, in their language.
+    var receipt_text: String? = nil
     var reminded_at: String? = nil
     var failed_text: FailedText? = nil
     var refunded_at: String?

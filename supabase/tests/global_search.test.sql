@@ -842,6 +842,18 @@ begin
     raise exception 'The global search misses a name when its accents are left out';
   end if;
 
+  -- And the same in tasks and saved replies, with the words shown around what was found.
+  insert into public.tasks (company_id, created_by_user_id, title, description)
+  select company, owner_user_id, 'Remplacer la fenêtre', 'Après l’évier bouché' from public.companies where id = company;
+  insert into public.templates (company_id, name, body) values (company, 'Arrivée', 'Le technicien arrivera bientôt');
+  if public.api_search_v2(company, 'fenetre', 0, 0, 10, 0, 0) -> 'tasks' -> 0 ->> 'title' is distinct from 'Remplacer la fenêtre'
+     or jsonb_array_length(public.api_search_v2(company, 'evier', 0, 0, 10, 0, 0) -> 'tasks') is distinct from 1
+     or public.api_search_v2(company, 'arrivee', 0, 0, 0, 0, 10) -> 'templates' -> 0 ->> 'name' is distinct from 'Arrivée'
+     or public.api_search_v2(company, 'bientot', 0, 0, 0, 0, 10) -> 'templates' -> 0 ->> 'snippet'
+          is distinct from 'Le technicien arrivera bientôt' then
+    raise exception 'Tasks or saved replies are missed when their accents are left out';
+  end if;
+
   -- A sign that means "anything" to the database is still only that sign.
   if exists (select 1 from public.api_contacts_matching(company, 'c%t'))
      or exists (select 1 from public.api_contacts_matching((select cid_a from gs_fixture), 'cote')) then

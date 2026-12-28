@@ -1421,8 +1421,6 @@ enum ThreadStrings {
             "thread.clockHoursAhead": "{count} heures en avance sur vous",
             "thread.clockHoursBehind": "{count} heures en retard sur vous",
             "thread.theirTimeSet": "Il est environ {time} là-bas.",
-            "thread.theirTimeAreaCode":
-                "Il est environ {time} là-bas, d'après l'indicatif régional.",
             "thread.theirTimeUnknown":
                 "Il est environ {time} à votre entreprise. Nous ne connaissons pas son fuseau horaire.",
             "thread.setTheirTimezone": "Régler son fuseau horaire",

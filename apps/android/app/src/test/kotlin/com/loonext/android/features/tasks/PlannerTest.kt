@@ -543,6 +543,7 @@ class PlannerTest {
         compose.onAllNodes(hasText("Sam"))[1].performScrollTo().performClick()
         inSheet("Book").performClick()
         waitForSent(1)
+        compose.waitUntil(10_000) { runCatching { inSheet("Book").assertIsEnabled() }.isSuccess }
         createFails = false
         inSheet("Book").performClick()
         waitFor("Booked Sam for")

@@ -74,6 +74,8 @@ struct AutoMessageForm<Content: View>: View {
             hint: hint,
             status: status
         )
+        // Shut, the card would take the words that didn't get through with it.
+        .keepsCardOpen(when: error != nil)
         .onDisappear {
             let lost = AppStrings.translate(appLocale, "contactsTasks.saveFailed")
             autosave.leave { AppRouter.shared.say(lost) }

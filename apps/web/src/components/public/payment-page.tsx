@@ -52,6 +52,7 @@ export function PaymentPage({
   payUrl,
   refunded,
   refundedInFull = false,
+  paidOn,
   locale,
   notAvailable = false,
 }: {
@@ -64,6 +65,8 @@ export function PaymentPage({
   /** What went back to their card, pre-formatted like `amount`. */
   refunded?: string | null;
   refundedInFull?: boolean;
+  /** The day it was paid, in the page's language. */
+  paidOn?: string | null;
   locale?: string;
   notAvailable?: boolean;
 }) {
@@ -96,7 +99,9 @@ export function PaymentPage({
         <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">
           {refunded
             ? t(refundedInFull ? "payments.settledRefundedDetail" : "payments.settledPartRefundedDetail", { business, amount, refunded })
-            : settledDetail(state, business, amount, t)}
+            : (state === "paid" && paidOn && description
+              ? t("payments.settledReceipt", { business, amount, description, date: paidOn })
+              : settledDetail(state, business, amount, t))}
         </p>
       </main>
     );

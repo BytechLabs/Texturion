@@ -214,7 +214,7 @@ function ConversationRowView({
     emergency ? t("inbox.rowAriaUrgent") : ""
   }${
     unread ? t("inbox.rowAriaUnread") : ""
-  }${pinned ? t("inbox.rowAriaPinned") : ""}${blocked ? t("inbox.rowAriaBlocked") : ""}${muted ? t("inbox.rowAriaMuted") : ""}${
+  }${pinned ? t("inbox.rowAriaPinned") : ""}${blocked ? t("inbox.rowAriaBlocked") : ""}${conversation.opted_out ? t("inbox.rowAriaOptedOut") : ""}${muted ? t("inbox.rowAriaMuted") : ""}${
     isNote ? t("inbox.rowAriaInternalNote") : ""
   }${
     assigneeName ? t("inbox.rowAriaAssignedTo", { name: assigneeName }) : ""

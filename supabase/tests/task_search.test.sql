@@ -13,12 +13,12 @@ begin
   insert into public.companies(id, name, owner_user_id, country, requested_area_code, aup_accepted_at)
   values (company, 'Search test', owner_id, 'CA', '416', now());
   insert into public.contacts(id, company_id, name, phone_e164, deleted_at) values
-    (maria, company, 'Maria Alvarez', '+14165550141', null), (gone, company, 'Dropped Customer', '+14165550142', now());
+    (maria, company, 'María Alvarez', '+14165550141', null), (gone, company, 'Dropped Customer', '+14165550142', now());
   insert into public.tasks(company_id, created_by_user_id, title, description, addr_street, addr_city, contact_id) values
     (company, owner_id, 'Fit the faucet', 'Gate code 4471', '14 Birch Lane', 'Napa', maria),
     (company, owner_id, 'Paint the hall', '', null, null, gone);
 
-  foreach found in array array['faucet', 'gate code', '14 birch lane, napa', 'alvarez'] loop
+  foreach found in array array['faucet', 'gate code', '14 birch lane, napa', 'alvarez', 'maria', 'maría'] loop
     if (select array_agg(t.title) from public.tasks t
         where t.company_id = company and public.task_search_text(t) ilike '%' || found || '%')
       is distinct from array['Fit the faucet'] then raise exception 'Searching for % did not find the faucet', found; end if;

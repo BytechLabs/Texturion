@@ -12087,3 +12087,14 @@ Automatic texts was four phone screens long and Calling two, because every card 
 - **What needs somebody is never folded away**: no business hours set, texts that can't go out yet, an away reply that names an emergency word nobody is alerted about. A card can't be shut over something it would lose: unsaved words, a recording, a save that failed.
 - Caller ID, and After hours without business hours, have no line and stay open: what they hold is as short as the line would be.
 - The card does all this itself, given the line to show, so any other long settings page can do the same.
+
+## D299 - a text is in the conversation from the press on Send (website follows the phones)
+
+- **It never goes back into the box by itself.** It stands where it was said: paler with "Sending..." while it is on its way, dashed with "Not sent" when it didn't go. One "Send again" sends all that are waiting, in order, and a text that did arrive isn't sent twice.
+- **The next one can be sent while the one before is on its way.** They go in the order they were written, notes for the crew too.
+- **A dropped connection is tried once more by itself**, with the same key, before it says "Not sent".
+- **The menu every text has** copies it, puts it back into an empty box to change it, or deletes it, with Undo.
+- **The inbox row says the same**, without the time of the text before it.
+- A notice appears only when the conversation isn't open.
+- **The server is asked before a text is called "Not sent"** when the page closed or the connection dropped before the answer, and again when the connection is back. `GET /v1/conversations/:id/arrived` answers which of a person's own sends it has. The keys are never on a message.
+- **A note for the crew does the same**, in its own yellow: "Saving...", then "Not saved" with "Save again". It never shares a button with a text to the customer. One that can never be saved as it stands says why and has "Edit", which puts its words and files back in the box.

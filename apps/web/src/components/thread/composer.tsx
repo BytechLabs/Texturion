@@ -10,7 +10,7 @@ import {
   StickyNote,
   X,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 import {
@@ -451,15 +451,21 @@ export function MergeFieldPreview({
   );
 }
 
-/** Auto-grow: 1 → 6 rows (§3.1), then internal scroll. */
+/**
+ * Auto-grow: 1 → 6 rows (§3.1), then internal scroll. Words that need more than one
+ * line mark their row as tall: on a phone they then take its whole width.
+ */
 export function useAutoGrow(value: string) {
   const ref = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    el.style.height = "auto";
     const lineHeight = 24;
-    const max = lineHeight * 6;
+    const row = el.closest<HTMLElement>("[data-writing-row]");
+    if (row) delete row.dataset.tall;
+    el.style.height = "auto";
+    row?.toggleAttribute("data-tall", el.scrollHeight > lineHeight * 2);
+    const max = lineHeight * 6 + 16; // and its padding
     el.style.height = `${Math.min(el.scrollHeight, max)}px`;
   // oxlint-disable-next-line react/exhaustive-effect-dependencies -- measure after React updates the textarea value.
   }, [value]);
@@ -489,6 +495,7 @@ export function Composer({
   theirTime,
   onTyping,
   onSent,
+  onScheduled,
   catchUp,
 }: {
   conversationId: string;
@@ -506,6 +513,8 @@ export function Composer({
   onTyping?: () => void;
   /** Something was just sent or noted, so the end of the conversation is what to look at. */
   onSent?: () => void;
+  /** A text was put off until later: the conversation shows it and says when it goes. */
+  onScheduled?: (row: ScheduledMessage) => void;
   /** #716: Lou's catch-up offer, shown beside the orb (`useCatchUp`). */
   catchUp?: { shown: boolean; onRecap: () => void; onNotNow: () => void };
 }) {
@@ -1351,7 +1360,7 @@ export function Composer({
           )}
         </div>
       )}
-      <div className="mx-auto flex max-w-[42rem] items-end gap-1.5">
+      <div data-writing-row className="group/writing relative mx-auto flex max-w-[42rem] items-end gap-1.5 max-md:data-tall:flex-wrap">
         {isNote ? (
           <div className="flex items-center">
             <Tooltip>
@@ -1437,6 +1446,7 @@ export function Composer({
         <div
           className={cn(
             "flex min-w-0 flex-1 flex-wrap items-end gap-x-1 rounded-[22px] border py-0.5 pl-2 pr-1.5 transition-[border-color,box-shadow]",
+            "max-md:group-data-tall/writing:order-first max-md:group-data-tall/writing:basis-full",
             "focus-within:border-app-olive focus-within:ring-[3px] focus-within:ring-app-tint",
             isNote ? "border-app-note-line bg-app-note-field focus-within:ring-app-note-line" : "border-input bg-app-paper",
           )}
@@ -1479,7 +1489,7 @@ export function Composer({
             )}
           />
 
-          <div className="flex min-h-10 items-center">
+          <div className="flex min-h-10 items-center max-md:group-data-tall/writing:absolute max-md:group-data-tall/writing:bottom-0 max-md:group-data-tall/writing:left-12">
             {isNote ? (
               // #507: a wrap-up is spoken as often as it is typed.
               <WrapUpButton
@@ -1523,7 +1533,7 @@ export function Composer({
             customer, so there "later" is left out. */}
         <div
           className={cn(
-            "mb-0.5 inline-flex h-10 shrink-0 items-stretch overflow-hidden rounded-full bg-primary text-primary-foreground",
+            "mb-0.5 ml-auto inline-flex h-10 shrink-0 items-stretch overflow-hidden rounded-full bg-primary text-primary-foreground",
             !canSend && "opacity-45",
           )}
         >

@@ -2487,6 +2487,7 @@ describe("POST /v1/tasks/bulk (#478)", () => {
 
   it.each([
     { q: " gutter ", predicate: "task_search_text", value: "ilike.%gutter%" },
+    { q: "Fenêtre", predicate: "task_search_text", value: "ilike.%Fenetre%" },
     { q: "T-142", predicate: "or", value: "(task_search_text.ilike.%142%,number.eq.142)" },
   ])("uses the list's search for $q and resolves me", async ({ q, predicate, value }) => {
     const list = stubRoute(restMatch(env, "GET", "tasks"), () => [{ id: TASK_ID }]);
