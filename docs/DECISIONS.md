@@ -11987,3 +11987,10 @@ The website's settings offered a passkey as the second step, and the sign-in pag
 - **When the system refuses a ring, the phone stays quiet**, because a Focus is on or the number is blocked there. The team's other phones still ring.
 - **A call is one record from the first moment anybody knows of it**, and one place opens connections. A ring that vanished, an answer nobody heard and a call that couldn't be ended all came from two parts of the app each keeping their own idea of the call.
 - **The microphone is asked for before the first call**, once, when this phone can ring. A call answered on the lock screen can't stop to ask.
+
+## D318 - only the iPhone app waits for a Mac (amends D50)
+
+- **The website, the server and the Android app of a release go live once their own checks have passed.** GitHub has few Macs and gives a job up after about fifteen minutes without one. A release that had passed everything else stood still for that.
+- **The iPhone app goes to Apple only after its own tests passed on that very commit**, on the newest iOS and on iOS 17. When there was no Mac, starting those jobs again is enough, and the app goes out then.
+- **Started again, they ask for GitHub's Intel Macs**, which are free here, have the same Xcode and a line of their own. The build that goes to Apple asks for one at once.
+- **Nothing on main waits for a release.** A commit on top of one that isn't live yet is checked in full, and may be the one that ships it.
