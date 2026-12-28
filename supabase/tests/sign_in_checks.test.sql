@@ -203,9 +203,23 @@ begin
     raise exception 'SI-3 FAILED: using the old one of two should read as before';
   end if;
 
+  -- There before this sign-in began, but not for a week yet.
+  update public.second_factor_notices set seen_at = now() - interval '6 days'
+   where factor_id = '51000000-0000-4000-8000-0000000000f3';
+  if public.second_factor_timing(v_owner, v_session) is distinct from 'during' then
+    raise exception 'SI-3 FAILED: one of six days old was taken for an old one';
+  end if;
+  update public.second_factor_notices set seen_at = now() - interval '8 days'
+   where factor_id = '51000000-0000-4000-8000-0000000000f3';
+
   delete from auth.mfa_factors where id = '51000000-0000-4000-8000-0000000000f2';
   if public.second_factor_timing(v_owner, v_session) is distinct from 'before' then
     raise exception 'SI-3 FAILED: an old one alone should read as before';
+  end if;
+  -- As left behind when the authenticator it used last is taken away.
+  update auth.sessions set aal = 'aal1', factor_id = null where id = v_session;
+  if public.second_factor_timing(v_owner, v_session) is distinct from 'both' then
+    raise exception 'SI-3 FAILED: an old one that was not used last should read as both';
   end if;
   raise notice 'SI-3 PASSED: a new authenticator is told apart from an old one';
 end $$;

@@ -1,3 +1,5 @@
+import { contactFileDelimiter } from "@loonext/shared";
+
 /** One parsed row, with the 1-based line it came from in the source file. */
 export interface CsvRow {
   /** 1-based line number in the uploaded file, blank lines included. */
@@ -34,7 +36,8 @@ export class CsvUnterminatedQuoteError extends Error {
 /**
  * Minimal RFC 4180 CSV parser for `POST /v1/contacts/import` (SPEC §7).
  * No dependencies: handles quoted fields, embedded commas/newlines, escaped
- * quotes (""), CRLF/LF line endings, and a UTF-8 BOM. Rows are returned as
+ * quotes (""), CRLF/LF line endings, a UTF-8 BOM, and semicolons or tabs in
+ * place of the commas. Rows are returned as
  * raw string arrays; header mapping and validation are the route's job.
  */
 export function parseCsv(text: string): string[][] {
@@ -52,6 +55,7 @@ export function parseCsv(text: string): string[][] {
  */
 export function parseCsvRows(text: string): CsvRow[] {
   const input = text.startsWith("﻿") ? text.slice(1) : text;
+  const delimiter = contactFileDelimiter(input);
   const rows: string[][] = [];
   let row: string[] = [];
   let field = "";
@@ -94,7 +98,7 @@ export function parseCsvRows(text: string): CsvRow[] {
       // file that looks fine.
       quoteOpenedOn = rows.length + 1;
       i += 1;
-    } else if (char === ",") {
+    } else if (char === delimiter) {
       endField();
       i += 1;
     } else if (char === "\n") {

@@ -77,7 +77,7 @@ Browser (desktop+mobile) │  apps/web — Cloudflare Worker            │
 └──────┬───────────────┬───────────────┬───────────────┬───────────┘
        │               │               │               │
        ▼               ▼               ▼               ▼
-   Supabase         Telnyx          Stripe          Resend
+   Supabase         Telnyx          Stripe          Amazon SES
    Postgres+RLS     numbers, SMS/   Checkout,       transactional
    Auth (ES256)     MMS, 10DLC,     Billing Meters, email
    Storage (MMS)    msg profiles    Portal, Tax
@@ -101,13 +101,13 @@ GitHub Actions (Linux CI): typecheck, lint, vitest, build, wrangler deploy on ma
   - `next/image` runs unoptimized (`images.unoptimized = true`) — Cloudflare Images is separately billed and the dashboard doesn't need it; keeps idle cost near zero.
 - **Supabase (Pro plan, $25/mo, single US region `us-east-1`):**
   - **Postgres** — all tenant data, deny-by-default RLS (§6), FTS + pg_trgm search.
-  - **Auth** — browser-direct via `@supabase/ssr`; **asymmetric ES256 signing keys enabled at project setup**; Worker verifies JWTs locally against `https://<project-id>.supabase.co/auth/v1/.well-known/jwks.json` (edge-cached 10 min). Signup confirmations and password resets use Resend as custom SMTP.
+  - **Auth** — browser-direct via `@supabase/ssr`; **asymmetric ES256 signing keys enabled at project setup**; Worker verifies JWTs locally against `https://<project-id>.supabase.co/auth/v1/.well-known/jwks.json` (edge-cached 10 min). Sign-in emails, such as codes, go through Amazon like every other email (D274, D304).
   - **Storage** — private per-company-keyed bucket `mms-media` for MMS attachments; 5 MB per-bucket file limit; served via short-lived signed URLs minted by the API.
   - **Realtime** — **Broadcast-from-Database** (never `postgres_changes`), private topics authorized by RLS on `realtime.messages`. An event belonging to a number goes to `company:{id}:number:{n}`, admitted only to members whose effective access to that number is not `none`; company-wide events go to `company:{id}` — see §8, D85 and D88.
   - The Worker talks to Supabase with **supabase-js over HTTP using the `sb_secret_` key** (not the legacy service_role JWT); zero Postgres connections consumed. If raw SQL is ever required, Supavisor transaction mode on port 6543 — but the MVP uses PostgREST RPC (`security definer` SQL functions) for the multi-statement transactional paths (threading, send-gating).
 - **Telnyx** — number search/orders, per-company messaging profiles, SMS/MMS, 10DLC registration, webhooks.
 - **Stripe** — subscription-mode Checkout, Billing Meters, hosted portal (payment methods/invoices/cancellation only), Stripe Tax, Smart Retries.
-- **Resend and Amazon SES** — all email. Email goes through Amazon once it is set up, with Resend behind it (D266, docs/deploy/12-amazon-email.md). Supabase Auth uses Resend SMTP for its own messages, such as sign-in codes.
+- **Amazon SES** — all email (D266, D304, docs/deploy/12-amazon-email.md).
 - **PostHog** (`posthog-node` in the API Worker and the call Durable Object, `posthog-js` and `posthog-node` in the web app, `posthog-android` and `posthog-ios` in the apps) for exceptions, health events and product events — with the PII policy in §10. What is sent, and what PostHog does with it, is `docs/MONITORING.md` (D146).
 - **No-server rule:** all time-based work (grace-period release, webhook sweeping, usage re-reporting, registration polling) runs on **Workers Cron Triggers** in `apps/api` (§11). **Cloudflare Queues is explicitly not used in MVP** (D11): the `waitUntil` + `webhook_events` ledger + sweeper cron pattern is sufficient at MVP scale.
 
@@ -161,7 +161,8 @@ loonext/
    with us_texting_enabled — AND registration_fee_paid_at IS NULL; see §2).
    client_reference_id = company_id. automatic_tax on.
    The plan step lets a Canadian company turn US texting on, with its fee, and
-   puts the 30-day guarantee under the checkout button.
+   says under the checkout button that it can be cancelled any time and that
+   payments aren't refunded (D310).
    Before payment, explain when the number can receive texts, which registration
    details are needed after checkout, and that first US carrier approval
    typically takes 3 to 7 business days. The inbox stays available during US
@@ -208,7 +209,7 @@ loonext/
 
 "Enable US texting" later (CA companies): owner clicks the CTA → completes the wizard → `POST /v1/registration/enable-us` creates a one-off Stripe invoice for the $29 fee **with invoice metadata `{ purpose: 'us_registration', company_id }`** (auto-charged to the default payment method) → the §9 `invoice.paid` handler matches that metadata, stamps `registration_fee_paid_at`, and submits the registration (§4.4 R1). Same state machine from there.
 
-**Sole Proprietor branch (D2):** brand is registered via Telnyx's Sole Proprietor path (mobile OTP that the brand contact must complete within 24 hours; limits: 1 campaign, 1 number, ~1,000 msgs/day). Mechanics: immediately after brand submission the API calls Telnyx `POST /v2/10dlc/brand/{brandId}/smsOtp`, which texts a 6-digit PIN (24-hour expiry) to the wizard's mobile number. The dashboard shows an explicit "Confirm your verification code" step while the OTP is outstanding (brand `identityStatus='PENDING'`): the input submits via `POST /v1/registration/otp { code }` → Telnyx `PUT /v2/10dlc/brand/{brandId}/smsOtp { otpPin }`; a "Resend code" action calls `POST /v1/registration/otp/resend` → Telnyx `POST /v2/10dlc/brand/{brandId}/smsOtp` (fresh PIN, new 24-hour window). PIN expiry never rejects the brand — the banner switches to "code expired" and Resend issues a new PIN. An hourly cron (§11) sends **one** Resend nudge email at +12h if the OTP is still outstanding (`messaging_registrations.otp_nudged_at` records the send). Sole-prop campaign fee is $2/mo (absorbed). Sole-prop companies are capped to 1 number regardless of plan (UI states this at the wizard; `POST /v1/numbers/provision` returns 409 `conflict` when the brand row has `sole_proprietor=true` and a non-released number exists).
+**Sole Proprietor branch (D2):** brand is registered via Telnyx's Sole Proprietor path (mobile OTP that the brand contact must complete within 24 hours; limits: 1 campaign, 1 number, ~1,000 msgs/day). Mechanics: immediately after brand submission the API calls Telnyx `POST /v2/10dlc/brand/{brandId}/smsOtp`, which texts a 6-digit PIN (24-hour expiry) to the wizard's mobile number. The dashboard shows an explicit "Confirm your verification code" step while the OTP is outstanding (brand `identityStatus='PENDING'`): the input submits via `POST /v1/registration/otp { code }` → Telnyx `PUT /v2/10dlc/brand/{brandId}/smsOtp { otpPin }`; a "Resend code" action calls `POST /v1/registration/otp/resend` → Telnyx `POST /v2/10dlc/brand/{brandId}/smsOtp` (fresh PIN, new 24-hour window). PIN expiry never rejects the brand — the banner switches to "code expired" and Resend issues a new PIN. An hourly cron (§11) sends **one** nudge email at +12h if the OTP is still outstanding (`messaging_registrations.otp_nudged_at` records the send). Sole-prop campaign fee is $2/mo (absorbed). Sole-prop companies are capped to 1 number regardless of plan (UI states this at the wizard; `POST /v1/numbers/provision` returns 409 `conflict` when the brand row has `sole_proprietor=true` and a non-released number exists).
 
 ### 4.3 Number provisioning saga (idempotent)
 
@@ -256,9 +257,9 @@ After payment and once both drafts are complete:
       from the wizard → store telnyx_id (campaignId) → campaign: submitted
   R3. Campaign approved → assign the company's number(s) to the campaign
       (POST /v2/10dlc/phoneNumberCampaign { phoneNumber, campaignId } per number)
-      → registration complete; unlock US-bound sends; Resend email:
+      → registration complete; unlock US-bound sends; email:
       "US texting is live" ; PostHog `registration_approved`.
-  R4. Campaign rejected → status 'rejected' + rejection_reason stored; Resend
+  R4. Campaign rejected → status 'rejected' + rejection_reason stored; an
       email with a link to the wizard's fix-and-resubmit form; dashboard banner.
 ```
 
@@ -916,7 +917,7 @@ somebody OUT of an MFA state stays reachable at `aal1`. The one exception is
 irreversible — it asks for the factor itself. A person who lost their
 authenticator burns a recovery code first, which removes the factor and is the
 loud, audited path. [Account recovery](docs/ACCOUNT-RECOVERY.md)
-| `GET /v1/invites` · `POST /v1/invites` | O/A | Accepts `{ email, role, note? }`, reserves a seat under the workspace lock, and sends a localized invite via Resend. Seats cover active members and pending, unexpired invites. Acceptance checks capacity again. |
+| `GET /v1/invites` · `POST /v1/invites` | O/A | Accepts `{ email, role, note? }`, reserves a seat under the workspace lock, and sends a localized invite by email. Seats cover active members and pending, unexpired invites. Acceptance checks capacity again. |
 | `POST /v1/invites/:id/resend` | O/A | Refresh a pending or expired invite. One resend per invite per 24 hours, within the workspace invite limit. |
 | `DELETE /v1/invites/:id` | O/A | Revoke |
 | `POST /v1/invites/accept` | any | `{ invite_id }` (the id is embedded in the invite email link). Verifies the JWT's verified email equals `invites.email` and the invite is pending/unexpired → creates the `company_members` row **and a `notification_prefs` row (defaults true/true)**; re-checks the seat limit with the same formula (409 `conflict` if full) |
@@ -1106,7 +1107,7 @@ The scheduled strip lets members with text access expand the message, edit its w
 
 ### Notifications (D9)
 
-- **Channels (both MVP):** email via Resend, and **Web Push** (VAPID key pair as Worker secrets; service worker in `apps/web`; payload: contact display name + 80-char snippet + deep link).
+- **Channels (both MVP):** email, and **Web Push** (VAPID key pair as Worker secrets; service worker in `apps/web`; payload: contact display name + 80-char snippet + deep link).
 - **Trigger (debounced — never one email per message):** a conversation is **new or reopened by inbound**, or a **first inbound after ≥15 minutes of thread inactivity** (`conversations.last_notified_at` gate: notify only if `last_notified_at IS NULL OR last_notified_at < now() - interval '15 minutes'`, then stamp it).
 - A human reply after the last alert can re-arm push within that window. The assignee receives it, or the crew members who replied when the thread is unassigned. Followers can also receive it, and mutes still apply. The reply alert does not advance the email ladder.
 - Carrier messages store a pending alert with the channel decision when they are threaded. A replay or the minute job can recover it during the following 30 minutes, provided nobody has read or replied to the text. Each saved alert is attempted once.
@@ -1149,7 +1150,7 @@ Every handler **re-fetches the subscription from the Stripe API** and mirrors it
 | `customer.subscription.created` / `updated` | refetch | mirror Stripe status | Sync plan + `current_period_*`; on period rollover nothing else (Stripe resets the meter tiering); handle `cancel_at_period_end` display |
 | `customer.subscription.deleted` | — | `→ canceled` | `canceled_at` takes Stripe’s `ended_at` when available; numbers → `suspended` (inbound still received & stored); grace clock starts; send the day-1 warning **through the `grace_notices` ledger** (insert `(company_id, canceled_at, 1)`, skip on conflict — the §11 cron shares the ledger, so overlap can never double-send) |
 | `invoice.paid` | — | `→ active` | Clear dunning banners. Branch: if `invoice.metadata.purpose == 'us_registration'` (the §4.2 enable-us invoice), stamp `registration_fee_paid_at` and start the §4.4 submission (R1) |
-| `invoice.payment_failed` | — | `→ past_due` | Outbound blocked (402 `subscription_inactive`); inbound + dashboard stay live; Resend email + banner |
+| `invoice.payment_failed` | — | `→ past_due` | Outbound blocked (402 `subscription_inactive`); inbound + dashboard stay live; email + banner |
 | `invoice.payment_action_required` | Invoice still open | — | Send billing managers a localized confirmation email once per invoice attempt. Use the current hosted invoice URL or billing settings. Retry provider failures through the webhook ledger. |
 | `charge.dispute.created` | `companies.disputed_at` | `billing_disputes` | Record, flag the tenant, email ops with the total cost. **Never suspends** — a dispute is an accusation, not a verdict (#422) |
 | `charge.dispute.updated` | — | `billing_disputes` | Advance status; never lose attribution an earlier event made |
@@ -1173,7 +1174,7 @@ Telnyx message.finalized (outbound; authoritative `parts` + `encoding`)
      payload: { stripe_customer_id, value: quantity } }
  → stamp usage_events.stripe_reported_at
  → usage-alert check: 80%/100% of included quota → usage_alerts upsert
-   (PK-idempotent) → Resend email + banner
+   (PK-idempotent) → email + banner
 ```
 
 - `usage_events` (with `stripe_reported_at`) is the **app-side source of truth** for the usage dashboard and cap checks. The hourly cron retries unstamped texting and voice events with a Stripe customer, using the recorded event time. Failed rows back off for up to 24 hours. Each meter gets up to 60 seconds per run and each Stripe request gets up to 10 seconds. The local stamp is the idempotency check. Stripe's identifier deduplication is an additional safeguard.
@@ -1211,7 +1212,7 @@ In-app only via `POST /v1/billing/change-plan` — the hosted portal **cannot** 
 | Conversations, messages, notes, tags, contacts, templates, search (tag delete, CSV import: owner/admin) | ✔ | ✔ | ✔ |
 
   The owner role is not assignable via invite; the owner membership row cannot be deactivated or demoted **by anybody else**. Since #332 it can *move*, and only by the two-sided handover in §7: the owner offers and a member accepts, or a backup the owner nominated in advance claims it after a 7-day window the owner can veto at any point. The swap is atomic (`apply_ownership`), the outgoing owner lands as an admin, and `company_members_one_owner_uq` makes two owner rows impossible. No path lets an admin seize the role, and no workspace can end up without one. Policy and the unreachable-owner procedure: `docs/OWNERSHIP.md` (D67).
-- **Invites:** The `invites` table binds workspace, email and role. The API emails the accept link via Resend. New users verify a Supabase Auth token on the app and choose a password before accepting. Existing users sign in and accept. Invites expire after seven days and can be revoked. The Supabase Auth verification token has a separate expiry set by the Auth email OTP configuration. Creation and resend are rate-limited by workspace and inviter. They share a rolling workspace limit of three times the plan's seat count per 24 hours. A revoked address can be invited again after ten minutes.
+- **Invites:** The `invites` table binds workspace, email and role. The API emails the accept link. New users verify a Supabase Auth token on the app and choose a password before accepting. Existing users sign in and accept. Invites expire after seven days and can be revoked. The Supabase Auth verification token has a separate expiry set by the Auth email OTP configuration. Creation and resend are rate-limited by workspace and inviter. They share a rolling workspace limit of three times the plan's seat count per 24 hours. A revoked address can be invited again after ten minutes.
 - **Secrets:** all server credentials are Worker encrypted secrets (`wrangler secret put`), injected from GitHub Actions environment secrets; never in `wrangler.toml` or the repo. Frontend receives only `NEXT_PUBLIC_SUPABASE_URL` + the `sb_publishable_` key (the allowed `NEXT_PUBLIC_*` set is enumerated in CI and reviewed). Stripe uses a **restricted key**. Supabase uses `sb_secret_` (independently revocable). Startup zod env validation fails loudly.
 - **Secret scanning:** GitHub secret scanning and **push protection** are both **on** (verified through the API, #601), so a commit carrying a recognised credential is refused *before it reaches the remote*. That is what "we scan for secrets" means here now: previously it meant only the `Security` workflow's gitleaks pass, which reads the whole history after the fact — a real hit there costs a history rewrite and a rotation rather than a rejected push. Both are kept: push protection uses GitHub's provider list, which is wider than `.gitleaks.toml` and updated without us, and gitleaks covers the shapes specific to this stack. **Dependabot security updates** are on. **The dependency graph is off** (an organisation setting; see `docs/RELEASING.md`), which is why `Dependency review` cannot evaluate a pull request.
 - **PII / telemetry policy:** message bodies, names, addresses, and phone numbers never reach PostHog. **True as of 2026-08-09, and not before** (#585): outbound-fetch breadcrumbs carried the full URL — query string and all — from 2026-07-01 until the cut shipped, so typed search terms, geocoded addresses and email addresses did reach Sentry for those five weeks. Sentry's retention for that window ended on 2026-11-07, and Sentry is no longer part of the stack (D146). Console breadcrumbs are dropped outright rather than pattern-matched, because a commitment this sentence makes cannot rest on a redaction list that is definitionally incomplete. Exceptions leave through `observability/capture.ts`, which rebuilds each error from scrubbed text and scrubs the finished event again (names, URL queries, secret path segments, phones, emails), and carry no request or response bodies. PostHog: UUIDs, counts, and feature events only; autocapture masked; no session replay on inbox/conversation pages. Logs reference IDs, never bodies or destination numbers. `messaging_registrations.data` stores the **full EIN/BN** for standard brand submission. The sole-proprietor and number-porting forms do not collect SSN or SIN digits. The D203 migration clears previously stored fragments.
@@ -1224,13 +1225,13 @@ All crons are idempotent and safe to re-run; each processes work-item rows selec
 
 | Cron | Schedule | Work | Idempotency |
 |---|---|---|---|
-| Webhook sweeper | `*/5 * * * *` | Replay due, unclaimed `webhook_events` after two minutes. Messages, 10DLC, ports, Stripe and Resend retry after 2m, 5m, 15m, 1h, 3h, 6h, 12h and 24h. Calls keep five attempts. PostHog records the fifth failure and abandonment. | Attempt and claim stamps prevent overlapping work. Handlers use unique indexes and stamp `processed_at` on success. |
+| Webhook sweeper | `*/5 * * * *` | Replay due, unclaimed `webhook_events` after two minutes. Messages, 10DLC, ports and Stripe retry after 2m, 5m, 15m, 1h, 3h, 6h, 12h and 24h. Calls keep five attempts. PostHog records the fifth failure and abandonment. | Attempt and claim stamps prevent overlapping work. Handlers use unique indexes and stamp `processed_at` on success. |
 | Provisioning retry & reconcile | `*/15 * * * *` | Retry `phone_numbers` in `provisioning`/`provision_failed` (backoff, ≤5 attempts); list Telnyx numbers by `customer_reference` to adopt crash-after-buy orphans | `provisioning_key` unique; saga steps skip completed work |
 | Usage re-reporter | `0 * * * *` (hourly, after stale calls) | Re-POST due texting and voice meter events with their original timestamps | Local stamp, retry backoff, and Stripe `identifier` dedupe |
 | Team two-factor notices | `0 * * * *` (hourly) | Send deadlines to active members and remind members who still need to enrol within 48 hours of enforcement | SQL claims each notice once per policy period |
 | Stale-calls sweeper | `0 * * * *` (hourly) | #133: `api_sweep_stale_calls` flips call sessions in-flight (outcome NULL) >4h to 'missed' — /calls stays honest, the per-conversation dial guard re-opens | State-selected (outcome NULL + age); re-runs are no-ops |
 | Registration poller | `0 13 * * *` (daily) | Poll Telnyx brand/campaign status (`GET /v2/10dlc/brand/{brandId}`, `GET /v2/10dlc/campaign/{campaignId}`) for `submitted`/`pending` rows; apply missed transitions + emails (webhooks are primary, this is the D2 fallback) | State-diff apply; emails keyed to transitions |
-| Sole-prop OTP nudge | `30 * * * *` (hourly) | Sole-prop brand rows with the OTP outstanding ≥ 12h (`identityStatus` pending, `submitted_at < now() - 12h`) and `otp_nudged_at IS NULL` → send the Resend nudge email, stamp `otp_nudged_at` (§4.2) | `otp_nudged_at` stamp — one nudge per brand submission |
+| Sole-prop OTP nudge | `30 * * * *` (hourly) | Sole-prop brand rows with the OTP outstanding ≥ 12h (`identityStatus` pending, `submitted_at < now() - 12h`) and `otp_nudged_at IS NULL` → send the nudge email, stamp `otp_nudged_at` (§4.2) | `otp_nudged_at` stamp — one nudge per brand submission |
 | Grace & release | `0 14 * * *` (daily) | For `canceled` companies: send at most the latest eligible day-1/15/27 warning keyed to elapsed time since service ended — INSERT INTO `grace_notices (company_id, canceled_at, threshold_day)` first, skip on conflict, then send; at ≥30 days: release numbers via Telnyx, set `released`, **deactivate the 10DLC campaign** (`DELETE /v2/10dlc/campaign/{campaignId}`), set `deactivated_at` on the campaign row | `grace_notices` PK (shared with the §9 `subscription.deleted` handler); status transitions are one-way; release skips already-`released` rows |
 | Subscription reconcile | `0 15 * * *` (daily) | For non-`active` companies, re-fetch Stripe subscription and re-mirror status (backstop for missed webhooks); expire stale `invites` past `expires_at` (report only — acceptance already checks) | Mirror is convergent |
 
@@ -1246,7 +1247,7 @@ Each step lands with its tests (D13) and deploys green from CI.
 4. **Company creation + onboarding wizard shell.** `POST /v1/companies` (AUP gate, tag pre-seed, prefs row), registration wizard UI writing `messaging_registrations` drafts (EIN / sole-prop branch), area-code picker. ✅ CA company can skip wizard via `us_texting_enabled=false`.
 5. **Stripe catalog + checkout + webhook route.** Setup script (products/prices/meter), `POST /v1/billing/checkout`, `/webhooks/stripe` with verify→ledger→ack→waitUntil, subscription state machine (§9 table). ✅ Test-mode paid checkout flips company to `active` exactly once under duplicate webhook delivery.
 6. **Provisioning saga.** §4.3 with retries + reconciliation cron; numbers UI states. ✅ Kill the Worker between order and persist → reconcile adopts the number; duplicate `checkout.session.completed` never orders twice.
-7. **Registration state machine.** Brand/campaign submission per the §4.4 10DLC API contract, sole-prop OTP step (`POST /v1/registration/otp` + `/otp/resend`, +12h nudge cron), Telnyx `10dlc.*` status webhooks + daily poller, rejection fix-and-resubmit, post-grace reactivation, Resend emails, dashboard banners (§4.4 copy). ✅ Simulated approve/reject/OTP transitions drive banners and gate flags.
+7. **Registration state machine.** Brand/campaign submission per the §4.4 10DLC API contract, sole-prop OTP step (`POST /v1/registration/otp` + `/otp/resend`, +12h nudge cron), Telnyx `10dlc.*` status webhooks + daily poller, rejection fix-and-resubmit, post-grace reactivation, emails, dashboard banners (§4.4 copy). ✅ Simulated approve/reject/OTP transitions drive banners and gate flags.
 8. **Inbound pipeline.** `/webhooks/telnyx` (Ed25519 verify, ledger, dispatch); threading transaction (all 5 rules); contact upsert; opt-out keyword capture; MMS media download to Storage + `message_attachments`. ✅ Concurrent duplicate `message.received` deliveries produce exactly one message; STOP creates an opt-out; spam-closed threads swallow silently.
 9. **Send pipeline.** `POST /v1/messages/send` with the full gate order (§7), Idempotency-Key, insert-before-call, outbound MMS (validate → Storage upload → `message_attachments` rows → 24h signed `media_urls`, §8), Telnyx send, status webhooks (`sent`/`finalized`), retry route (API-failure-only, §7), error_code surfacing (40300). ✅ Each gate returns its distinct error code; double-click sends once; an outbound photo round-trips to a test handset.
 10. **Inbox UI.** Conversation list (filters, cursor pagination, unread via `conversation_reads`), thread view (embedded first page, MMS attachments rendered via `GET /v1/attachments/:id/url`), statuses new/open/waiting/closed + spam, assignment, notes, tags (create-on-attach), close/reopen, events timeline, **saved-replies picker in the composer** (inserts the template body; §5 attestation rules still apply). Mobile-first responsive. ✅ Full triage loop works on a 375-px viewport; a saved reply can be picked, edited, and sent from the composer.
@@ -1254,7 +1255,7 @@ Each step lands with its tests (D13) and deploys green from CI.
 12. **Contacts + search.** Contacts CRUD (soft delete), CSV import (with `opted_out` column), `GET /v1/search` (FTS + trgm), inbox `q` filter. ✅ Partial phone and misspelled-name lookups hit.
 13. **Compliance UX.** Consent attestation on outbound-first compose (`POST /v1/conversations`), quiet-hours confirm dialog + event, first-message footer + preview *(footer since removed — D4 reversal, 2026-07)*, manual opt-out/revoke actions + banners, opted-out composer lockout. ✅ Outbound-first without attestation is impossible; footer appeared exactly once per contact while it existed.
 14. **Metering + usage.** `message.finalized` → usage_events → meter events; re-reporter cron; `GET /v1/usage` + usage screen; 80%/100% alerts; overage cap enforcement + owner one-click raise. ✅ Duplicate finalized webhooks bill once; cap blocks at 3× with `usage_cap_reached`; Stripe test invoice shows correct overage.
-15. **Notifications.** Resend email + Web Push (VAPID, service worker), debounce rules, audience resolution, per-user prefs. ✅ 3 rapid inbound messages → one notification; assignee-only routing works; toggles honored.
+15. **Notifications.** Email + Web Push (VAPID, service worker), debounce rules, audience resolution, per-user prefs. ✅ 3 rapid inbound messages → one notification; assignee-only routing works; toggles honored.
 16. **Team management.** Invites (Supabase invite + `invites` table + accept flow), members list, role change, deactivate; seat limits at invite and acceptance. ✅ 4th Starter seat rejected at both points; deactivated member loses API + Realtime access.
 17. **Billing lifecycle.** Portal session route, `change-plan` (upgrade prorate / downgrade block+schedule), dunning states (past_due blocks outbound, banners, emails), cancellation → suspend → grace emails → release cron (+ campaign deactivation), resubscribe-within-grace restore. ✅ State-machine suite covers every §9 table row; grace-expiry releases in Telnyx test.
 18. **Hardening + observability.** Turnstile, WAF rules, rate limits (1 msg/s, 250 seg/hr), PostHog PII scrubbing verified by test, PostHog events (checkout_completed, first_outbound_sent, registration_*), `DELETE /v1/numbers/:id`. ✅ Redaction test proves no phone number reaches PostHog; pump simulation trips 429.
@@ -1284,7 +1285,7 @@ Each step lands with its tests (D13) and deploys green from CI.
 |---|---|
 | Cloudflare Workers Paid (both Workers; 10M req + 30M CPU-ms incl.; static assets free) | $5.00 |
 | Supabase Pro (never auto-paused; 8 GB disk, 100 GB storage, 250 GB egress, 500 Realtime conns, 5M Realtime msgs) | $25.00 |
-| Resend / PostHog (free tiers at MVP volume) | $0.00 |
+| Amazon SES / PostHog (at MVP volume) | $0.00 |
 | **Fixed total** | **~$30/mo** |
 
 Plus Stripe percentages on revenue (below) and per-tenant Telnyx COGS.

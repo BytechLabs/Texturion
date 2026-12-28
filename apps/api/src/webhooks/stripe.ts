@@ -41,7 +41,7 @@ import type { Env } from '../env';
 import { captureException, errorLogText, reportHandledFailure, workerEnv } from "../observability/capture";
 import { liveStripeEventRefusal } from "../environments/policy";
 import { renderEmailHtml } from "../email/html";
-import { sendEmail } from "../email/resend";
+import { sendEmail } from "../email/send";
 import { portDocumentsNeededCopy } from "../telnyx/emails";
 import { startPortSaga } from "../telnyx/porting";
 import {
@@ -550,6 +550,7 @@ async function noticeHeldNumbers(
         text: `${text}${billing}\n\nLoonext`,
         html: renderEmailHtml(`${text}${billing}\n\nLoonext`),
         critical: true,
+        idempotencyKey: `${args.companyId}:${args.emailKey}`,
       });
       return email.id !== null;
     },
@@ -846,8 +847,9 @@ export async function handleCheckoutCompleted(
     await submitRegistration(env, companyId);
 
     for (const port of portsNeedingDocuments) {
+      const key = `port_documents_needed:${port.id}`;
       await sendLedgered({
-        ...emailLedger(db, companyId, `port_documents_needed:${port.id}`),
+        ...emailLedger(db, companyId, key),
         send: async () => {
           const to = await billingRecipients(env, companyId, db, "numbers.manage");
           if (to.length === 0) {
@@ -857,7 +859,11 @@ export async function handleCheckoutCompleted(
             });
             return false;
           }
-          const email = await sendEmail(env, { to, ...portDocumentsNeededCopy(port.phone_e164, env) });
+          const email = await sendEmail(env, {
+            to,
+            ...portDocumentsNeededCopy(port.phone_e164, env),
+            idempotencyKey: `${companyId}:${key}`,
+          });
           return email.id !== null;
         },
       });

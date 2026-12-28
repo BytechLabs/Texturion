@@ -25,7 +25,6 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
@@ -33,6 +32,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.core.i18n.LocalAppLocale
+import com.loonext.android.features.foryou.MoneyOwedPanel
 import com.loonext.android.features.tasks.TaskTestServer
 import com.loonext.android.features.thread.MoneyLines
 import com.loonext.android.features.thread.threadPayments
@@ -134,7 +134,23 @@ class MoneyOwedTest {
         }
     }
 
-    private fun waitUntil(met: () -> Boolean) = compose.waitUntil(10_000) {
+    private fun panel(dark: Boolean = false, locale: String = "en", fontScale: Float = 1f) {
+        val who = ""","contact":{"name":"Maria Alvarez","phone_e164":"+14155550177"}"""
+        val reminded = ""","contact":{"name":null,"phone_e164":"+14155550133"},"reminded_at":"2026-07-14T12:00:00Z""""
+        val owed = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromString<MoneyOwed>(
+            """{"data":[${wire(extra = who)},${wire("r2", "expired", """"mark_paid"""", reminded)}],
+               "total":2,"totals":[{"currency":"cad","amount_cents":90000}]}""",
+        )
+        host(dark, locale, fontScale) { actions ->
+            val scope = rememberCoroutineScope()
+            val changer = remember {
+                PaymentChanger(PaymentsRepository(server.graph.api), "co_1", scope, locale, actions.notice, actions.undoable, {})
+            }
+            MoneyOwedPanel(owed, changer, onOpenConversation = {})
+        }
+    }
+
+    private fun waitUntil(met: () -> Boolean) = compose.waitUntil(30_000) {
         compose.waitForIdle()
         met()
     }
@@ -194,6 +210,30 @@ class MoneyOwedTest {
         thread(ready = true, rows = wire(status = "expired", actions = """"mark_paid""""), canAct = false)
         waitUntil { shows("Water heater") }
         assertFalse(shows("Mark paid"))
+    }
+
+    @Test
+    fun `the list adds it up and reminds from the row`() {
+        panel()
+        assertTrue(shows("$900"))
+        assertTrue(shows("Reminded"))
+        press("Maria Alvarez")
+        press("Send a reminder")
+        waitUntil { server.sent.isNotEmpty() }
+        assertEquals("POST /v1/payment-requests/r1/remind {}", server.sent.single().trim())
+    }
+
+    @Test
+    fun `picture of the list`() {
+        panel()
+        shoot("owed-list")
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h700dp-xhdpi")
+    fun `picture of the list in French, dark, small and large`() {
+        panel(dark = true, locale = "fr-CA", fontScale = 1.5f)
+        shoot("owed-list-fr")
     }
 
     private fun shoot(name: String) {

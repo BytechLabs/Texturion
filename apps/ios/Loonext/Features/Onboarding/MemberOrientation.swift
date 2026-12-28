@@ -158,7 +158,7 @@ private struct JoiningNoteQuote: View {
             Text(joiningNoteAttribution(from, locale: appLocale))
                 .font(.golos(13))
                 .foregroundStyle(BrandColor.muted600)
-            Text("“\(note)”")
+            Text(AppStrings.translate(appLocale, "trash.quoted", ["text": note]))
                 .foregroundStyle(BrandColor.ink)
                 .fixedSize(horizontal: false, vertical: true)
         }

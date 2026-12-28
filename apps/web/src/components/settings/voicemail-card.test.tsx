@@ -1,9 +1,10 @@
 /**
  * @vitest-environment happy-dom
  */
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CompanyView } from "@/lib/api/types";
+import { renderOpen } from "@/test/open-cards";
 import { VoicemailCard } from "./voicemail-card";
 import type * as VoicemailGreetings from "@/lib/api/voicemail-greetings";
 
@@ -51,7 +52,7 @@ afterEach(cleanup);
 
 describe(VoicemailCard, () => {
   it("shows only the written greeting until something is recorded", () => {
-    render(<VoicemailCard company={company()} canEdit />);
+    renderOpen(<VoicemailCard company={company()} canEdit />);
     expect(screen.getByLabelText<HTMLTextAreaElement>("Your greeting").value).toContain(
       "You've reached Reed Roofing",
     );
@@ -60,7 +61,7 @@ describe(VoicemailCard, () => {
   });
 
   it("saves changed words", () => {
-    render(<VoicemailCard company={company()} canEdit />);
+    renderOpen(<VoicemailCard company={company()} canEdit />);
     fireEvent.change(screen.getByLabelText("Your greeting"), {
       target: { value: "Leave a message for Reed." },
     });
@@ -73,7 +74,7 @@ describe(VoicemailCard, () => {
 
   it("puts the written words away while a recording plays", () => {
     rows.current = [RECORDING];
-    render(<VoicemailCard company={company({ voicemail_greeting_id: "g1" })} canEdit />);
+    renderOpen(<VoicemailCard company={company({ voicemail_greeting_id: "g1" })} canEdit />);
     expect(screen.getByLabelText("Callers hear").textContent).toContain(
       "Voicemail greeting (0:08)",
     );
@@ -81,13 +82,13 @@ describe(VoicemailCard, () => {
   });
 
   it("does not show written words nobody hears while the recordings load", () => {
-    render(<VoicemailCard company={company({ voicemail_greeting_id: "g1" })} canEdit />);
+    renderOpen(<VoicemailCard company={company({ voicemail_greeting_id: "g1" })} canEdit />);
     expect(screen.queryByLabelText("Your greeting")).toBeNull();
   });
 
   it("goes back to the written greeting and to a recording", () => {
     rows.current = [RECORDING];
-    const { rerender } = render(
+    const { rerender } = renderOpen(
       <VoicemailCard company={company({ voicemail_greeting_id: "g1" })} canEdit />,
     );
     choose("The written greeting, read aloud");
@@ -106,7 +107,7 @@ describe(VoicemailCard, () => {
 
   it("asks before deleting a recording callers may be hearing", async () => {
     rows.current = [RECORDING];
-    render(<VoicemailCard company={company({ voicemail_greeting_id: "g1" })} canEdit />);
+    renderOpen(<VoicemailCard company={company({ voicemail_greeting_id: "g1" })} canEdit />);
     fireEvent.click(screen.getByRole("button", { name: "Delete Voicemail greeting" }));
     await screen.findByText(/back to the written words/i);
     expect(deleteMutate).not.toHaveBeenCalled();
@@ -114,9 +115,11 @@ describe(VoicemailCard, () => {
     await waitFor(() => expect(deleteMutate).toHaveBeenCalledWith("g1", expect.anything()));
   });
 
-  it("leaves someone who cannot edit nothing to press", () => {
-    render(<VoicemailCard company={company()} canEdit={false} />);
-    expect(screen.queryByRole("button")).toBeNull();
+  it("leaves someone who cannot edit nothing to change", () => {
+    renderOpen(<VoicemailCard company={company()} canEdit={false} />);
+    const [header, ...others] = screen.getAllByRole("button");
+    expect(header?.getAttribute("aria-expanded")).toBe("true");
+    expect(others).toEqual([]);
     expect(screen.getByText(/only owners and admins/i)).toBeInstanceOf(Element);
   });
 });

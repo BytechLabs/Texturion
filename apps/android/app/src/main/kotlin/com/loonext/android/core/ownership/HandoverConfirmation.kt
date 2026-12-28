@@ -161,6 +161,10 @@ object HandoverConfirmation {
      * them one, which we cannot. Same for `REPROVE`, for the same reason.
      */
     const val RESEND_KEY = "domain.handoverResend"
+
+    /** What the same button says for the half minute after it worked. */
+    const val RESENT_KEY = "domain.handoverResent"
+    const val RESENT_SECONDS = 30
     val RESEND: String get() = AppStrings.translate(null, RESEND_KEY)
 
     /**

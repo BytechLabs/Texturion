@@ -410,11 +410,6 @@ export interface RegistrationSummary {
 }
 
 /** GET /v1/company and the GET /v1/me `company` hydration. */
-export interface MoneyBack {
-  until: string;
-  asked_at: string | null;
-}
-
 export interface CompanyView {
   id: string;
   name: string;
@@ -476,8 +471,6 @@ export interface CompanyView {
    * null, on the company shape a tech or a member is served.
    */
   winback_dismissed_at?: string | null;
-  /** The 30-day guarantee: the last day for it, and when it was asked for. Only the owner is told. */
-  money_back?: MoneyBack | null;
   /** #481: what a departing owner's customers are told. Null = off. */
   offramp_message?: string | null;
   offramp_opted_in_at?: string | null;
@@ -839,6 +832,8 @@ export interface ConversationListItem
   last_message: ConversationSnippet | null;
   /** When the first text goes, on a conversation that has none yet. */
   first_text_at?: string | null;
+  /** Absent from an older API. */
+  opted_out?: boolean;
 }
 
 export interface AttachmentSummary {
@@ -1924,6 +1919,8 @@ export interface Invite {
   /** Empty while the invite is a link nobody has used. */
   email: string;
   kind?: "email" | "link";
+  /** Who a link is for, in the inviter's words. Null on an emailed invite. */
+  name?: string | null;
   role: Exclude<MemberRole, "owner">;
   invited_by: string;
   expires_at: string;
@@ -2189,8 +2186,12 @@ export interface Call {
    *  an un-answered call, or a blank profile). */
   answered_by_name: string | null;
   started_at: string;
-  /** D258: somebody has talked to them since this missed call or voicemail. */
+  /** D262: somebody has talked to them since this missed call or voicemail. */
   returned?: boolean;
+  /** D279: somebody on the crew has played this voicemail or read its words. */
+  voicemail_heard?: boolean;
+  /** They asked us to stop contacting them. */
+  opted_out?: boolean;
   /**
    * #170/#208 CALLS-V3 §3/§8.4: the DO-mirrored live phase. NULLABLE by
    * design — legacy rows and every outbound row are null; readers derive
@@ -2237,6 +2238,7 @@ export interface CallDetail extends Call {
 }
 
 export interface SearchContactHit extends ContactSummary {
+  opted_out?: boolean;
   matched_line?: string | null;
   conversation?: {
     id: string;
@@ -2250,6 +2252,7 @@ export interface SearchConversationHit {
   id: string;
   status: ConversationStatus;
   is_spam: boolean;
+  opted_out?: boolean;
   last_message_at: string;
   contact: ContactSummary;
   matched_message_id: string;
@@ -2852,6 +2855,8 @@ export interface ForYou {
   triage: ForYouTriage | null;
   /** #306. Absent from an older Worker; see {@link ForYouTotals}. */
   totals?: ForYouTotals;
+  /** Somebody else could take a customer nobody has yet. Absent from an older Worker. */
+  has_teammates?: boolean;
 }
 
 /** One derived notification (api_notifications RPC row). */

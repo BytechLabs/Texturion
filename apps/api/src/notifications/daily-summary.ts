@@ -196,7 +196,8 @@ export async function runDailySummary(
         my_tasks?: TaskDates[];
       } | null;
       const counts = {
-        waiting: result?.totals?.waiting_on_you ?? 0,
+        // Somebody no one has taken yet waits just as much.
+        waiting: (result?.totals?.waiting_on_you ?? 0) + (result?.totals?.triage_conversations ?? 0),
         tasks: tasksNeedingToday(
           result?.my_tasks ?? [], row.timezone, localClock(row.timezone, now)?.date ?? row.summary_date,
         ),

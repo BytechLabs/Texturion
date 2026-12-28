@@ -210,7 +210,10 @@ struct ContactDetailView: View {
         if let page = await tags { workspaceTags = page.data }
         if let workspace = await me?.company {
             companyLocale = workspace.locale
-            currency = BillingCurrency(rawValue: workspace.billing_currency ?? "") ?? .usd
+            currency = moneyCurrency(account: nil, country: workspace.country)
+            guard canReadPayoutAccount(role: role) else { return }
+            let account = try? await PayoutAccountCache.shared.account(companyId: company, using: PaymentsApi(api: graph.api))
+            currency = moneyCurrency(account: account, country: workspace.country)
         }
     }
 
@@ -484,6 +487,7 @@ struct ContactDetailView: View {
                         companyId: companyId,
                         contactId: contact.id,
                         contactName: contact.displayName,
+                        isBlocked: blockedSender != nil,
                         conversations: conversations ?? [],
                         open: $openFolds,
                         onOpenConversation: onOpenConversation,
@@ -523,11 +527,7 @@ struct ContactDetailView: View {
                         .kerning(-0.2)
                         .foregroundStyle(BrandColor.ink)
                         .accessibilityAddTraits(.isHeader)
-                    if contact.opted_out {
-                        Text(t("contactsTasks.optedOut"))
-                            .font(.golos(13, weight: .semibold))
-                            .foregroundStyle(BrandColor.destructive)
-                    }
+                    if contact.opted_out { OptedOutBadge() }
                     if blockedSender != nil { BlockedBadge() }
                 }
                 // Somebody without a name is listed by their number already.
@@ -620,9 +620,11 @@ struct ContactDetailView: View {
         if canWrite {
             if onOpenConversation != nil, !contact.opted_out,
                MemberRole.has(role, Capability.conversationsSend) {
-                Menu(t("contactsTasks.new")) {
+                Menu {
                     Button(t("thread.newTask")) { startTask(contact) }
                     Button(t("quotes.newQuote")) { isQuoting = true }
+                } label: {
+                    MenuButtonLabel(title: t("contactsTasks.new"))
                 }
                 .menuStyle(.button)
                 .buttonStyle(.secondary)

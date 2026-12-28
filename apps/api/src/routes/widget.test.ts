@@ -31,6 +31,7 @@ import { supabaseStub } from "../test/routes-harness";
 import { clearedFor, completeEnv, stubFetch } from "../test/support";
 import { resolveWidgetNumber } from "./widget-number";
 import type * as WidgetNumber from "./widget-number";
+import { EMAIL_URL, sentEmail } from "../test/email-support";
 
 vi.mock("../messaging/send", async (importOriginal) => ({
   ...(await importOriginal<typeof Send>()),
@@ -211,9 +212,9 @@ function startWorld(env: Env, claim = ALLOWED) {
   stubFetch(
     sb.route,
     async (url, request) => {
-      if (url.href !== "https://api.resend.com/emails") return undefined;
-      emails.push(await request.clone().json<Record<string, unknown>>());
-      return Response.json({ id: "email_1" });
+      if (url.href !== EMAIL_URL) return undefined;
+      emails.push(await sentEmail(request));
+      return Response.json({ MessageId: "email_1" });
     },
     async (url, request) => {
       if (url.hostname !== "challenges.cloudflare.com") return undefined;

@@ -64,6 +64,7 @@ const SHARED_KEYS = [
   "bookWork",
   "lineFor",
   "booked",
+  "opened",
   "sendQuote",
   "askForPayment",
 ] as const;
@@ -88,7 +89,7 @@ describe("#287 the quote strip reads the same on all three clients", () => {
       expect(source.length, platform).toBeGreaterThan(1000);
     }
     expect(Object.keys(SOURCES)).toHaveLength(2);
-    expect(SHARED_KEYS).toHaveLength(27);
+    expect(SHARED_KEYS).toHaveLength(28);
   });
 
   it("carries every sentence in English, on both phones", () => {

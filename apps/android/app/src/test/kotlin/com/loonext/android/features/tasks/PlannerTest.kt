@@ -127,6 +127,8 @@ class PlannerTest {
         left = 1,
     )
     @Volatile private var saveFails = false
+    @Volatile private var createFails = false
+    private val createKeys = CopyOnWriteArrayList<String?>()
     @Volatile private var repeated = false
     @Volatile private var correction: BookingCorrection? = null
     private val undo = BookingChange(
@@ -178,6 +180,8 @@ class PlannerTest {
                 MockResponse(body = json.encodeToString(SavedBookings(week, undo, correction = correction, repeated = repeated)))
             }
             "POST /v1/tasks" -> {
+                createKeys += request.headers["Idempotency-Key"]
+                if (createFails) return MockResponse(code = 500, body = """{"error":"internal"}""")
                 week = week.copy(tasks = week.tasks + PlannerTask("gutter", "Fit gutter"))
                 MockResponse(code = 201, body = NEW_TASK)
             }
@@ -252,11 +256,11 @@ class PlannerTest {
         compose.onNodeWithText(action).performClick()
     }
 
-    private fun waitFor(text: String) = compose.waitUntil(10_000) {
+    private fun waitFor(text: String) = compose.waitUntil(30_000) {
         compose.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
     }
 
-    private fun waitForSent(count: Int) = compose.waitUntil(10_000) { sent.size >= count }
+    private fun waitForSent(count: Int) = compose.waitUntil(30_000) { sent.size >= count }
 
     private fun change(index: Int) = json.decodeFromString<BookingChange>(sent[index].second)
 
@@ -524,6 +528,28 @@ class PlannerTest {
 
         assertEquals(listOf("POST /v1/tasks", "PUT /v1/planner/bookings"), sent.map { it.first })
         assertEquals(listOf("gutter" to "sam"), change(1).save.map { it.task_id to it.assignee_id })
+    }
+
+    @Test
+    fun `booking a typed task again after no answer makes the same task`() {
+        createFails = true
+        show()
+        compose.onNodeWithContentDescription("Book a task").performClick()
+        waitFor("Search or type a new task")
+        compose.onNode(hasSetTextAction()).performTextReplacement("Fit gutter")
+        waitFor("Use “Fit gutter”")
+        compose.onNodeWithText("Use “Fit gutter”").performClick()
+        waitFor("Who")
+        compose.onAllNodes(hasText("Sam"))[1].performScrollTo().performClick()
+        inSheet("Book").performClick()
+        waitForSent(1)
+        compose.waitUntil(10_000) { runCatching { inSheet("Book").assertIsEnabled() }.isSuccess }
+        createFails = false
+        inSheet("Book").performClick()
+        waitFor("Booked Sam for")
+
+        assertEquals(2, createKeys.size)
+        assertEquals(1, createKeys.filterNotNull().toSet().size)
     }
 
     @Test

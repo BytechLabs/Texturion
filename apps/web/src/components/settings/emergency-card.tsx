@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import { AutoMessageForm } from "@/components/settings/auto-message-form";
 import { CompanySwitchCard, CompanySwitchRow } from "@/components/settings/company-switch-row";
 import { EmergencyNotice } from "@/components/settings/emergency-notice";
+import { useKeepsCardOpen } from "@/components/settings/section";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n/provider";
@@ -46,6 +47,10 @@ export function EmergencyCard({
       canEdit={canEdit}
       label={t("settings.emergencyAlertLabel")}
       hint={t("settings.emergencyAlertHelp")}
+      // What the customer gets, as on the other cards. The words, while they get nothing.
+      summary={company.emergency_reply_enabled
+        ? company.emergency_effective_message
+        : effectiveEmergencyKeywords(company.emergency_effective_keywords).join(", ")}
     >
       {(alerting) =>
         alerting ? (
@@ -55,7 +60,7 @@ export function EmergencyCard({
               <CompanySwitchRow
                 settingKey="emergency_reply_enabled"
                 saved={company.emergency_reply_enabled}
-                onByDefault
+                onByDefault={false}
                 canEdit={canEdit}
                 label={t("settings.emergencyReplySwitch")}
                 hint={t("settings.emergencyReplySwitchHelp")}
@@ -100,6 +105,7 @@ function EmergencyWords({ company, canEdit }: { company: CompanyView; canEdit: b
   const t = useT();
   const update = useUpdateCompany();
   const [draft, setDraft] = useState("");
+  useKeepsCardOpen(draft.trim() !== "");
   const [error, setError] = useState<string | null>(null);
   // An API older than #460 sends no list; the shared rule reads that as the product's.
   const words =

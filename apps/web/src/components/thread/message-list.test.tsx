@@ -10,6 +10,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { ScheduledMessage } from "@/lib/api/scheduled-messages";
 import type { Message } from "@/lib/api/types";
 
 import { MessageList } from "./message-list";
@@ -90,14 +91,18 @@ const TWO_MESSAGES = [
   message({ id: "m-2", created_at: "2026-11-13T10:00:00.000Z" }),
 ];
 
-function renderList() {
-  render(
+function List() {
+  return (
     <MessageList
       conversationId="conv-1"
       contact={{ name: "Dana Rivera", phone_e164: "+12125550123" }}
       catchUp={{ offered: false, askToken: 0, newestMessageId: undefined, onDismiss: vi.fn() }}
-    />,
+    />
   );
+}
+
+function renderList() {
+  render(<List />);
   return screen.getByRole("log", { name: "Messages with Dana Rivera" });
 }
 
@@ -148,6 +153,43 @@ describe("where a thread opens", () => {
     renderList();
 
     expect(scrollTopWrites).not.toContain(SCROLL_HEIGHT);
+  });
+
+  it("is at the newest message once the old one it was opened at is left", () => {
+    mocks.anchorId.current = "m-1";
+    threadOf(TWO_MESSAGES);
+    const view = render(<List />);
+
+    mocks.anchorId.current = null;
+    mocks.useMessages.mockReturnValue({ data: undefined, isPending: true, hasNextPage: false, hasPreviousPage: false });
+    view.rerender(<List />);
+    threadOf([...TWO_MESSAGES, message({ id: "m-3", created_at: "2026-11-13T11:00:00.000Z" })]);
+    view.rerender(<List />);
+
+    expect(screen.getByRole("log").scrollTop).toBe(SCROLL_HEIGHT);
+  });
+});
+
+describe("a text put off until later", () => {
+  it("comes into view from anywhere, and is read out", () => {
+    threadOf(TWO_MESSAGES);
+    const scrolled = vi.spyOn(HTMLElement.prototype, "scrollTo").mockReturnValue(undefined);
+    const list = (justScheduled: ScheduledMessage | null) => (
+      <MessageList
+        conversationId="conv-1"
+        contact={{ name: "Dana Rivera", phone_e164: "+12125550123" }}
+        catchUp={{ offered: false, askToken: 0, newestMessageId: undefined, onDismiss: vi.fn() }}
+        justScheduled={justScheduled}
+      />
+    );
+    const view = render(list(null));
+    // The list places itself once when it opens.
+    scrolled.mockClear();
+
+    view.rerender(list({ send_at: "2099-01-15T16:00:00Z", clock_timezone: "America/Los_Angeles" } as ScheduledMessage));
+
+    expect(scrolled).toHaveBeenCalledWith(expect.objectContaining({ top: SCROLL_HEIGHT }));
+    expect(screen.getByText(/^Goes out .*8\sAM/).textContent).toContain("Goes out");
   });
 });
 

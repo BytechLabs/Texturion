@@ -199,6 +199,7 @@ async function request(
   body?: unknown,
   app = memberApp,
   bindings: Env = env,
+  headers: Record<string, string> = {},
 ): Promise<Response> {
   return app.fetch(
     new Request(`https://api.loonext.com${path}`, {
@@ -207,6 +208,7 @@ async function request(
         Authorization: `Bearer ${await auth.token()}`,
         "X-Company-Id": COMPANY_ID,
         "content-type": "application/json",
+        ...headers,
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     }),
@@ -218,6 +220,69 @@ async function errorCode(response: Response): Promise<string> {
   const body = await response.json<{ error: { code: string } }>();
   return body.error.code;
 }
+
+describe("POST /v1/tasks with an Idempotency-Key", () => {
+  const KEY = "0b6f6c1e-0000-4000-8000-000000000001";
+  const LABEL_ID = "12121212-0000-4000-8000-000000000012";
+
+  function send(outcome: Record<string, unknown>, body: Record<string, unknown> = {}, key = KEY) {
+    const once = stubRoute(rpcMatch(env, "api_create_task_once"), () => outcome);
+    const direct = stubRoute(rpcMatch(env, "create_task"), () => ({ outcome: "created", task: taskRow() }));
+    const tags = stubRoute(rpcMatch(env, "api_set_task_tags"), () => ({ outcome: "updated", labels: [] }));
+    const reminders = stubRoute(rpcMatch(env, "api_sync_task_reminders"), () => ({ outcome: "synced", removed: 0, added: 0 }));
+    // Reading a thread is the first step of telling somebody a task is theirs.
+    const alert = stubRoute(restMatch(env, "GET", "conversations"), () => []);
+    stubFetch(jwksRoute(auth), membersRoute(), numberAccessRoute(), once.route, direct.route, tags.route, reminders.route, alert.route, ...reminderRoutes());
+    const response = request("POST", "/v1/tasks", { title: "Fix the leak", assignee_ids: [OTHER_USER], ...body },
+      memberApp, env, { "Idempotency-Key": key });
+    return { response, once, direct, tags, alert };
+  }
+
+  it("makes the task with its tags and repeat in one go, under the key", async () => {
+    const { response, once, direct, tags, alert } = send(
+      { outcome: "created", task: taskRow() },
+      { label_ids: [LABEL_ID], repeat: { kind: "after_done", unit: "week" } },
+    );
+    expect((await response).status).toBe(201);
+    expect(once.calls[0].body).toMatchObject({
+      p_idempotency_key: KEY,
+      p_request: {
+        p_company_id: COMPANY_ID, p_actor_user_id: auth.subject, p_title: "Fix the leak",
+        p_assignee_ids: [OTHER_USER], label_ids: [LABEL_ID], repeat: { kind: "after_done", unit: "week" },
+      },
+    });
+    expect(direct.calls).toHaveLength(0);
+    expect(tags.calls).toHaveLength(0);
+    expect(alert.calls).not.toHaveLength(0);
+  });
+
+  it("answers a second press with the task already made, and tells nobody twice", async () => {
+    const { response, alert } = send({ outcome: "replayed", task: taskRow({ title: "Fix the leak" }) });
+    expect((await response).status).toBe(200);
+    await expect((await response).json()).resolves.toMatchObject({ id: TASK_ID, title: "Fix the leak" });
+    expect(alert.calls).toHaveLength(0);
+  });
+
+  it("409 for a key that already made something else", async () => {
+    const response = await send({ outcome: "key_conflict" }).response;
+    expect(response.status).toBe(409);
+    await expect(errorCode(response)).resolves.toBe("conflict");
+  });
+
+  it.each([
+    [{ outcome: "tag_not_found" }],
+    [{ outcome: "needs_due" }],
+    [{ outcome: "invalid", reason: "ends" }],
+  ])("422 when the tags or the repeat are refused: %j", async (outcome) => {
+    expect((await send(outcome).response).status).toBe(422);
+  });
+
+  it("422 for a key that is too long, before anything is written", async () => {
+    const { response, once } = send({ outcome: "created", task: taskRow() }, {}, "k".repeat(256));
+    expect((await response).status).toBe(422);
+    expect(once.calls).toHaveLength(0);
+  });
+});
 
 // --------------------------------------------------------------------------
 // POST /v1/tasks — promote a message (T4, T5.1)
@@ -2328,7 +2393,7 @@ describe("POST /v1/tasks/bulk (#478)", () => {
     });
     const endpoints = stubRoute(restMatch(env, "GET", "webhook_endpoints"), () => [{ id: "endpoint" }]);
     const deliveries = stubRoute(restMatch(env, "POST", "webhook_deliveries"), () => []);
-    const settings = stubRoute(restMatch(env, "GET", "companies"), () => []);
+    const settings = stubRoute(restMatch(env, "GET", "companies"), () => [{ rating_ask_enabled: true }]);
     const ratingReads = stubRoute(restMatch(env, "GET", "tasks"), () => []);
     vi.mocked(notifyTaskChangeSafely).mockClear();
     stubFetch(
@@ -2422,6 +2487,7 @@ describe("POST /v1/tasks/bulk (#478)", () => {
 
   it.each([
     { q: " gutter ", predicate: "task_search_text", value: "ilike.%gutter%" },
+    { q: "Fenêtre", predicate: "task_search_text", value: "ilike.%Fenetre%" },
     { q: "T-142", predicate: "or", value: "(task_search_text.ilike.%142%,number.eq.142)" },
   ])("uses the list's search for $q and resolves me", async ({ q, predicate, value }) => {
     const list = stubRoute(restMatch(env, "GET", "tasks"), () => [{ id: TASK_ID }]);

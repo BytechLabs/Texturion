@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { segmentMeter, segmentTooltip } from "./segment-meter";
+import { segmentMeter } from "./segment-meter";
 
 import { EN as WEB_EN, FR_CA as WEB_FR } from "@/i18n/catalog";
 
@@ -32,14 +32,14 @@ describe(segmentMeter, () => {
     const state = segmentMeter("a".repeat(161), false, sayEn); // 161 → 2 parts
     expect(state.visible).toBe(true);
     expect(state.segments).toBe(2);
-    expect(state.label).toBe("Sent in 2 parts");
+    expect(state.label).toBe("Counts as 2 messages");
     expect(state.warn).toBe(false);
   });
 
   it("counts GSM-7 concatenation at 153 per segment", () => {
     // 161 chars → 2 parts (single-part limit is 160).
     expect(segmentMeter("a".repeat(161), false, sayEn).segments).toBe(2);
-    expect(segmentMeter("a".repeat(161), false, sayEn).label).toBe("Sent in 2 parts");
+    expect(segmentMeter("a".repeat(161), false, sayEn).label).toBe("Counts as 2 messages");
     // 306 = 2×153 → still 2; 307 → 3.
     expect(segmentMeter("a".repeat(306), false, sayEn).segments).toBe(2);
     expect(segmentMeter("a".repeat(307), false, sayEn).segments).toBe(3);
@@ -69,7 +69,7 @@ describe("segmentMeter with media", () => {
     const meter = segmentMeter("ok", true, sayEn);
     expect(meter.visible).toBe(true);
     expect(meter.segments).toBe(3);
-    expect(meter.label).toBe("MMS, sent in 3 parts");
+    expect(meter.label).toBe("Counts as 3 messages");
     expect(meter.warn).toBe(false);
   });
 
@@ -84,11 +84,11 @@ describe("segmentMeter with media", () => {
   });
 });
 
-describe("#228 how many parts, in French", () => {
+describe("#228 how many messages, in French", () => {
   /*
    * ONE and MANY are separate keys, and this is the test that says why.
    *
-   * French agrees the noun with the count - "1 partie", "2 parties" - so a
+   * French agrees the noun with the count - "1 message", "2 messages" - so a
    * single sentence with an "s" appended cannot be translated. If somebody
    * ever folds these back into one key, the singular case below is what goes
    * red.
@@ -98,14 +98,13 @@ describe("#228 how many parts, in French", () => {
     const many = segmentMeter("a".repeat(161), false, sayFr);
     expect(one.segments).toBe(1);
     expect(many.segments).toBe(2);
-    expect(sayFr("thread.sentInOnePart")).toContain("partie");
-    expect(sayFr("thread.sentInOnePart")).not.toContain("parties");
-    expect(many.label).toContain("parties");
+    expect(sayFr("thread.countsAsOne")).toBe("Compte pour 1 message");
+    expect(many.label).toContain("messages");
     expect(many.label).toContain("2");
     expect(many.label).not.toMatch(/\{/);
   });
 
-  it("says MMS is three parts in French too", () => {
+  it("says a photo counts as three in French too", () => {
     // The flat MMS rate is the one a photo with "ok" on it gets billed at,
     // so it has to be legible to the person attaching the photo.
     const meter = segmentMeter("ok", true, sayFr);
@@ -113,17 +112,5 @@ describe("#228 how many parts, in French", () => {
     expect(meter.label).toContain("3");
     expect(meter.label).not.toMatch(/\{/);
     expect(meter.label).not.toContain("thread.");
-  });
-
-  it("splits the tooltip the same way", () => {
-    expect(segmentTooltip(1, sayFr)).toContain("compte 1.");
-    expect(segmentTooltip(4, sayFr)).toContain("compte 4.");
-    for (const say of [sayEn, sayFr]) {
-      for (const parts of [1, 2, 9]) {
-        const tip = segmentTooltip(parts, say);
-        expect(tip).not.toContain("thread.");
-        expect(tip).not.toMatch(/\{/);
-      }
-    }
   });
 });

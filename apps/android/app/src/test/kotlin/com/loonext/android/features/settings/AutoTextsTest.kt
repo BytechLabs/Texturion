@@ -28,13 +28,13 @@ class AutoTextsTest {
         json.decodeFromString(CompanyView.serializer(), minimal.replace("EXTRA", extra))
 
     @Test
-    fun `absent keys decode to the server defaults, never false or zero`() {
+    fun `absent keys decode to the server defaults`() {
         val c = decode()
         assertTrue(c.hold_scheduled_on_reply)
         assertTrue(c.hold_reminders_on_reply)
         assertTrue(c.hold_rating_ask_on_reply)
         assertTrue(c.hold_reminders_unverified_calendar)
-        assertTrue(c.rating_ask_enabled)
+        assertFalse(c.rating_ask_enabled)
         assertEquals(4, c.rating_ask_delay_hours)
         assertEquals(24, c.rating_ask_expiry_hours)
         assertEquals(30, c.rating_ask_cooldown_days)
@@ -59,7 +59,7 @@ class AutoTextsTest {
             assertEquals(f.key, f.default, f.read(c))
             assertTrue("${f.key} default is a preset", f.default in f.choices)
         }
-        for (f in AutoTexts.holdGroup + AutoTexts.holdUnverified + AutoTexts.ratingEnabled) assertTrue(f.read(c))
+        for (f in AutoTexts.holdGroup + AutoTexts.holdUnverified) assertTrue(f.read(c))
     }
 
     @Test
@@ -133,7 +133,7 @@ class AutoTextsTest {
             assertTrue(label != null && label != "domain.categoryScheduledTexts")
         }
         assertEquals(
-            "Textos planifiés retenus ou non envoyés",
+            "Textos programmés retenus ou non envoyés",
             AppStrings.translate(fr, "domain.categoryScheduledTexts"),
         )
     }

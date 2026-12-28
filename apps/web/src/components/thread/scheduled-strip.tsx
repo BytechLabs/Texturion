@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, Clock } from "lucide-react";
+import { AlertTriangle, ChevronDown, Clock } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -95,7 +95,7 @@ function ScheduledText({
   const holdText = scheduledHoldText(row.held_reason_key, row.held_reason, t);
   const canEdit = scheduledActionAllowed(row, "edit");
   const canCancel = scheduledActionAllowed(row, "cancel");
-  const mediaLabel = scheduledMediaLabel(row);
+  const mediaLabel = scheduledMediaLabel(row, t);
   const busy = update.isPending || cancelling;
 
   async function save(patch: ScheduledTextPatch) {
@@ -123,8 +123,16 @@ function ScheduledText({
   );
   const goesOut = Date.parse(row.send_at) <= Date.now()
     ? t("thread.scheduledGoingOut")
-    : t("thread.scheduledGoesOut", { when: sendAtLabel(row, t) });
+    // "8 AM" stays on one line.
+    : t("thread.scheduledGoesOut", { when: sendAtLabel(row, t) }).replaceAll(/(\d) (AM|PM|h)\b/g, "$1\u00A0$2");
   const Sign = held ? AlertTriangle : Clock;
+  const line = (opens: boolean) => (
+    <span className={cn("flex items-start gap-1.5 px-1 text-[13px]", held ? "text-app-amber" : "text-app-muted")}>
+      <Sign className="mt-0.5 size-3.5 shrink-0" strokeWidth={1.75} aria-hidden />
+      <span className="min-w-0">{held ? holdText ?? t("tasks.scheduledWaiting") : goesOut}</span>
+      {opens && <ChevronDown className="mt-0.5 size-3.5 shrink-0" strokeWidth={1.75} aria-hidden />}
+    </span>
+  );
 
   return (
     <li className="flex max-w-[82%] flex-col items-end gap-1 md:max-w-[min(85%,34rem)]">
@@ -132,9 +140,10 @@ function ScheduledText({
         <DropdownMenu>
           <DropdownMenuTrigger
             disabled={busy}
-            className={cn(bubble, "outline-none hover:bg-app-hover focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60")}
+            className="group flex max-w-full flex-col items-end gap-1 rounded-[18px] text-left outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
           >
-            {words}
+            <span className={cn(bubble, "group-hover:bg-app-hover")}>{words}</span>
+            {line(true)}
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             {canEdit && <DropdownMenuItem onSelect={() => void save({ send_now: true })}>{t("thread.sendNow")}</DropdownMenuItem>}
@@ -144,24 +153,21 @@ function ScheduledText({
           </DropdownMenuContent>
         </DropdownMenu>
       ) : (
-        <div className={bubble}>{words}</div>
+        <>
+          <div className={bubble}>{words}</div>
+          {line(false)}
+        </>
       )}
-      <p className={cn("flex items-start gap-1.5 px-1 text-[13px]", held ? "text-app-amber" : "text-app-muted")}>
-        <Sign className="mt-0.5 size-3.5 shrink-0" strokeWidth={1.75} aria-hidden />
-        <span className="min-w-0">
-          {held ? holdText ?? t("tasks.scheduledWaiting") : goesOut}
-          {held && canEdit && (
-            <button
-              type="button"
-              className="tap-target ml-1.5 rounded-sm font-medium underline-offset-2 hover:underline disabled:opacity-50"
-              disabled={busy}
-              onClick={() => void save({ send_now: true })}
-            >
-              {t("thread.sendNow")}
-            </button>
-          )}
-        </span>
-      </p>
+      {held && canEdit && (
+        <button
+          type="button"
+          className="tap-target rounded-sm px-1 text-[13px] font-medium text-app-amber underline-offset-2 hover:underline disabled:opacity-50"
+          disabled={busy}
+          onClick={() => void save({ send_now: true })}
+        >
+          {t("thread.sendNow")}
+        </button>
+      )}
       <ConfirmDialog
         open={draft !== null}
         onOpenChange={(open) => { if (!open) setDraft(null); }}

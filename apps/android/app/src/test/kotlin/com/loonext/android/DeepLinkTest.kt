@@ -225,11 +225,11 @@ class DeepLinkTest {
     @Test
     fun `every settings path the API pushes resolves to a section`() {
         val paths = listOf(
-            "webhooks/stripe.ts",
-            "billing/grace.ts",
-            "billing/cancellation-notice.ts",
+            "apps/api/src/webhooks/stripe.ts",
+            "apps/api/src/billing/grace.ts",
+            "apps/api/src/billing/cancellation-notice.ts",
         ).flatMap { file ->
-            Regex("path:\\s*\"(/settings[^\"]*)\"").findAll(apiSource(file))
+            Regex("path:\\s*\"(/settings[^\"]*)\"").findAll(repoDir(file).readText())
                 .map { file to it.groupValues[1] }
                 .toList()
         }
@@ -317,9 +317,6 @@ class DeepLinkTest {
         fail("$relative not found from ${File(".").absolutePath}")
         error("unreachable")
     }
-
-    private fun apiSource(relative: String): String =
-        repoDir("apps/api/src/$relative").readText()
 
     /**
      * The settings route folders, plus an old address the web still sends on to

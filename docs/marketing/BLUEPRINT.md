@@ -210,7 +210,7 @@ reuse those exact primitives. Split:
 | `/legal/aup` | Acceptable use policy | Iter 2 | — |
 | `/legal/messaging` | SMS messaging policy (opt-in/opt-out disclosures) | Iter 2 | — |
 | `/legal/subprocessors` | Sub-processors | Iter 3 | — |
-| `/legal/refunds` | 30-day guarantee | Iter 3 | — |
+| `/legal/refunds` | Refunds | Iter 3 | — |
 | `/security` | Security | Iter 3 | — |
 | `/contact` | Contact | Iter 2 | — |
 | `status.loonext.com` | Status (hosted, not built) | Iter 2 | — |
@@ -225,12 +225,8 @@ reuse those exact primitives. Split:
   language, message frequency, and "message and data rates may apply." This page is both
   compliance evidence for Loonext's own brand registration and a template customers can adapt
   (Heymarket publishes one; we match).
-- **30-day money-back guarantee: adopted.** Paid-first means no "no credit card required" line;
-  the market-standard substitute (SimpleTexting, Salesmsg both run one) is a guarantee. Ours is
-  cleaner than both: **full refund of the first invoice, including the $29 registration fee, no
-  "less credits used" clawback** (Salesmsg's fine print is the anti-pattern). Worst case COGS
-  ~$20/refund — acceptable. Policy page at `/legal/refunds`, linked in footer and under every
-  pricing CTA.
+- **30-day money-back guarantee: adopted, then dropped (D310).** Nothing replaces it as a promise:
+  pages say "cancel any time", and `/legal/refunds` says when a payment is refunded.
 - Comparison pages launch as three: **Podium** and **Heymarket** ("alternative" SERPs
   undefended by the incumbents themselves) plus **Quo** (the per-user foil and the SEO
   incumbent). Textline and SimpleTexting pages are named fast-follows, not launch scope.
@@ -501,7 +497,7 @@ the home page (§3.9); the generic missed-text calculator is demoted (§3.7).
 - **Layout:** stone-50→teal-50 wash band (one of the two allowed). Two plan cards (Starter
   highlighted for solo/small, Pro badged "For bigger crews"), then the **honesty strip** below:
   three lines with icons — the first-month math (see below), the win-first US timeline (amber
-  accent), "Prices in USD, plus tax where applicable." Then the guarantee line + link.
+  accent), "Prices in USD, plus tax where applicable."
 - **The first-month math, owned out loud (buyer finding — do not make the reader assemble it):**
   the honesty strip states the true US first-month sum right where $29 is promised: **"US shops:
   $29/mo + a one-time $29 to register with the phone companies = $58 your first month, then $29
@@ -580,8 +576,7 @@ the home page (§3.9); the generic missed-text calculator is demoted (§3.7).
 
 - **Purpose:** one closing moment, Linear-cadence — and the page's one honest social-proof beat
   (finding: the trust real estate holds only price/policy chips, zero "who's behind this").
-- **Layout:** the second allowed wash band. Centered H2 + one sub-line + the primary CTA +
-  guarantee microcopy. A **small product visual** (a single framed thread row or the done-mark)
+- **Layout:** the second allowed wash band. Centered H2 + one sub-line + the primary CTA. A **small product visual** (a single framed thread row or the done-mark)
   keeps the closing section from being pure text (§1.4 back-half rule). Copy (COPY.md §H13).
 - **Founder-signed line (non-fabricated trust substitute):** a short, real "why we built this"
   with the founders' real names near the CTA — real people are stronger proof than absent logos,
@@ -719,7 +714,7 @@ page is the market's only Canada-first story; keep it concrete, not patriotic.
 
 - **Layout order:** H1 + sub → two plan cards (full detail, both CTAs direct to signup) →
   crew-size slider → honesty ledger → "what you'll actually pay elsewhere" table → segment
-  explainer + counter widget → guarantee block → FAQ (8) → CTA band.
+  explainer + counter widget → leaving block → FAQ (8) → CTA band.
 - **Plan cards (#121):** everything from SPEC §2, in human words, nothing omitted: price, seats,
   numbers, fair-use texting ("Texting included, bound by fair use — plain text up to 160
   characters is one; concrete allowances live only on /legal/fair-use"), the no-figure overage
@@ -740,8 +735,7 @@ page is the market's only Canada-first story; keep it concrete, not patriotic.
 - **Segment counter (interactive):** textarea → "1 text (142 characters, plain)" using the real
   `packages/shared` estimator — the same code that bills. Copy says exactly that; it's a trust
   demo, not a toy.
-- **Guarantee block:** 30 days, full first-invoice refund including the registration fee, email
-  us, done. Links /legal/refunds.
+- **Leaving block:** cancel any time, what happens to the number. Links the terms.
 - **JSON-LD:** SoftwareApplication with both offers (§11.2).
 - Full copy in COPY.md §PR.
 
@@ -766,10 +760,10 @@ Launch set (peer-verified against Textline/Heymarket/Quo/Telnyx in
 - **/legal/messaging** — SMS program disclosures: how opt-in works, STOP/HELP, message
   frequency varies, message and data rates may apply. Doubles as customer-adaptable template.
 - **/legal/subprocessors** — table: Telnyx (SMS/MMS carriage, numbers), Stripe (payments, tax),
-  Supabase/AWS us-east-1 (database, auth, file storage), Cloudflare (hosting/CDN), Resend
+  Supabase/AWS us-east-1 (database, auth, file storage), Cloudflare (hosting/CDN), Amazon
   (email), PostHog (product analytics and PII-scrubbed error tracking, no message content,
   cookieless on marketing pages). One line each on data touched. Textline-pattern; Quo lacks it.
-- **/legal/refunds** — the guarantee, three paragraphs, no asterisks.
+- **/legal/refunds** — when a payment is refunded (D310).
 - **/security** — per §2 decision.
 
 Footer legal-identity line: the registered legal entity name and mailing address go here at
@@ -975,7 +969,7 @@ month. No sales calls, ever."** + copyright. Full footer copy in COPY.md §F.
 4. No cookie-consent-requiring trackers on marketing pages (PostHog cookieless per §11.5); no
    ad pixels at launch.
 5. No dark patterns: no trials that auto-convert (we have no trial), no hidden fees, no
-   cancellation friction copy. The refund policy has no asterisks.
+   cancellation friction copy. The refunds page says plainly what isn't refunded.
 6. No selling roadmap: no jobs-from-messages, no native apps or app-store badges, no
    scheduled sends, no broadcast/bulk (we anti-sell blast marketing as a compliance stance),
    no toll-free, no CAD billing claims. PWA is always framed as "works on every phone, no
@@ -1019,7 +1013,7 @@ widget §3.10); (d) /pricing, legal set, /contact, SEO plumbing; (e) hosted /sta
 3. **Blockers to resolve with ops (expanded):** legal entity name + mailing address (§9, also
    feeds /contact and the footer identity line); privacy officer name for Law 25 (§9); **founder
    real names for the home founder-signed line (§3.12) — ship the sentence without names rather
-   than fabricate**; refund guarantee wording + one-line Stripe refund runbook (§2); **real
+   than fabricate**; one-line Stripe refund runbook (§2); **real
    support-response SLA for /contact** ("we reply within 1 business day" placeholder until
    confirmed); **stand up `status.loonext.com` on a hosted provider (Instatus/BetterStack free
    tier) and link it in the footer before launch (§2).**

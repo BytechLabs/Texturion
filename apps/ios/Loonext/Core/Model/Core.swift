@@ -495,16 +495,6 @@ struct TeamMfaProgress: Codable, Sendable {
     let total: Int
 }
 
-struct MoneyBack: Codable, Equatable, Sendable {
-    /// The last moment it can be asked for.
-    let until: String
-    let asked_at: String?
-}
-
-struct MoneyBackAnswer: Decodable, Sendable {
-    let money_back: MoneyBack
-}
-
 /// GET /v1/company and the GET /v1/me `company` hydration.
 struct CompanyView: Codable, Sendable {
     let id: String
@@ -550,8 +540,6 @@ struct CompanyView: Codable, Sendable {
     /// business reading the owner's decisions about leaving off their own boot
     /// payload.
     let winback_dismissed_at: String?
-    /// The 30-day guarantee. Nil once it is over, and for everybody but the owner.
-    let money_back: MoneyBack?
     /// #481: what a departing owner's customers are told. Nil = off.
     let offramp_message: String?
     let offramp_opted_in_at: String?
@@ -595,7 +583,7 @@ struct CompanyView: Codable, Sendable {
     /// that asks a homeowner to send it is on by default too.
     @Default<DefaultTrue> var emergency_keyword_enabled: Bool
     /// #553: whether we TEXT BACK, separately from whether we notice at all.
-    @Default<DefaultTrue> var emergency_reply_enabled: Bool
+    @Default<DefaultFalse> var emergency_reply_enabled: Bool
     /// #460: the workspace's own emergency words, or nil for the product list.
     /// Nil means "use the default", never "watch for nothing".
     var emergency_keywords: [String]?
@@ -691,7 +679,7 @@ struct CompanyView: Codable, Sendable {
     @Default<DefaultTrue> var hold_reminders_on_reply: Bool
     @Default<DefaultTrue> var hold_rating_ask_on_reply: Bool
     @Default<DefaultTrue> var hold_reminders_unverified_calendar: Bool
-    @Default<DefaultTrue> var rating_ask_enabled: Bool
+    @Default<DefaultFalse> var rating_ask_enabled: Bool
     @Default<DefaultRatingAskDelayHours> var rating_ask_delay_hours: Int
     @Default<DefaultRatingAskExpiryHours> var rating_ask_expiry_hours: Int
     @Default<DefaultRatingAskCooldownDays> var rating_ask_cooldown_days: Int

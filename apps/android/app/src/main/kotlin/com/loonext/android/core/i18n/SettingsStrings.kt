@@ -138,7 +138,7 @@ private val CONTACT_FIELDS_EN = mapOf(
 )
 
 private val CONTACT_FIELDS_FR = mapOf(
-    "settings.contactFieldsHeading" to "Vos propres champs de contact",
+    "settings.contactFieldsHeading" to "Vos propres champs pour les clients",
     "settings.contactFieldsIntro" to
         "Des détails de plus à garder pour chaque client, comme un code de " +
         "portail ou un modèle de chaudière.",
@@ -698,9 +698,8 @@ private val HELD_EN = mapOf(
     "settings.heldBringBack" to "Bring it back",
     "settings.heldBringBackTitle" to "Bring {number} back?",
     "settings.heldBringBackBody" to
-        "{price} is added to your plan for this number. You're charged a prorated " +
-        "amount for the rest of this period today, then the full price each month. " +
-        "It starts sending and answering again straight away.",
+        "{price} is added to your plan for this number. Today you pay only for the " +
+        "rest of this billing period. It sends and answers again straight away.",
     "settings.heldAlreadyBack" to "{number} is already back.",
     "settings.heldBackNow" to "{number} is back. It can send and answer again.",
 )
@@ -712,10 +711,9 @@ private val HELD_FR = mapOf(
     "settings.heldBringBack" to "Le réactiver",
     "settings.heldBringBackTitle" to "Réactiver {number} ?",
     "settings.heldBringBackBody" to
-        "{price} s'ajoute à votre forfait pour ce numéro. Vous êtes facturé " +
-        "aujourd'hui un montant au prorata pour le reste de la période, puis le " +
-        "plein prix chaque mois. Le numéro recommence immédiatement à envoyer et à " +
-        "répondre.",
+        "{price} s'ajoute à votre forfait pour ce numéro. Aujourd'hui, vous payez " +
+        "seulement le reste de cette période de facturation. Le numéro recommence " +
+        "immédiatement à envoyer et à répondre.",
     "settings.heldAlreadyBack" to "{number} est déjà réactivé.",
     "settings.heldBackNow" to
         "{number} est réactivé. Il peut de nouveau envoyer et répondre.",
@@ -744,6 +742,7 @@ private val BILLING_EN = mapOf(
     "settings.billingReadOnly" to "Only owners and admins can change billing.",
     "settings.billingOpening" to "Opening…",
     "settings.billingPortalTitle" to "Payment and invoices",
+
 
     "settings.cancelTitle" to "Cancel",
 
@@ -846,17 +845,11 @@ private val BILLING_EN = mapOf(
     "settings.keywordCarrierOwned" to
         "{word} is answered by the phone carrier before it reaches us, so it can't be an emergency word.",
     "settings.awayEmergencyOff" to
-        "Your away message tells customers to reply for an emergency, but nothing will treat that reply as one. Turn this back on, or take the offer out of the message.",
-    // {word} TWICE. Kotlin's String.replace and the translate() below both
-    // replace every occurrence; JavaScript's does not, which is why shared
-    // fills its templates through a helper rather than with .replace().
+        "Your reply when you're closed offers help in an emergency. Turn this on, or take that out of the reply.",
     "settings.awayEmergencyUnknownWord" to
-        "Your away message tells customers to reply {word}, which nothing watches for. Use {words} instead, add {word} to your emergency words, or take the offer out of the message.",
+        "{word} in this reply alerts nobody. Add it to your emergency words, or take it out.",
     "settings.awayEmergencyNotMentioned" to
         "This message doesn't tell customers they can text {word} in an emergency.",
-    "settings.wordListNothing" to "nothing",
-    // The spaces belong to the word: French joins the last pair with "ou".
-    "settings.wordListOr" to " or ",
     // #228 — the ownership prompt. Spelled the way iOS spells it.
     "settings.handoverPromptOffered" to "You have been offered ownership of this workspace.",
     "settings.handoverPromptReady" to "Your request to take over is ready to complete.",
@@ -864,6 +857,7 @@ private val BILLING_EN = mapOf(
     "settings.handoverPromptBackup" to "You are the backup owner.",
     "settings.handoverWithdraw" to "Withdraw my request",
     "settingsMore.ownershipDecline" to "Decline",
+    "misc.turnOn" to "Turn on",
     "misc.ownershipDetailAcceptOffer" to
         "You take on billing, the spending cap and your numbers, and the current owner becomes an admin. The offer expires {when}.",
     "misc.ownershipDetailCompleteClaim" to
@@ -1017,12 +1011,12 @@ private val BILLING_EN = mapOf(
 
     "settings.changePlanUpgradeTitle" to "Upgrade to Pro?",
     "settings.changePlanUpgradeBody" to
-        "The upgrade happens right away. You're charged the prorated difference for " +
-        "the rest of this period, and your allowances go up immediately.",
+        "You have Pro right away. Today you pay the difference for the rest of " +
+        "this billing period.",
     "settings.changePlanUpgradeAction" to "Upgrade now",
     "settings.changePlanDowngradeTitle" to "Switch to Starter?",
     "settings.changePlanDowngradeBody" to
-        "Starter is smaller, so your workspace has to fit it first.",
+        "Starter has less texting, and your workspace has to fit it first.",
     "settings.changePlanDowngradeAction" to "Schedule the switch",
     "settings.downgradeNumbersOkOne" to "✓ 1 phone number. You're set.",
     "settings.downgradeNumbersOk" to "✓ {numbers} phone numbers. You're set.",
@@ -1039,8 +1033,7 @@ private val BILLING_EN = mapOf(
         "✗ Starter includes {seats} members; you have {have} active. Deactivate " +
         "{excess} under Settings › Team first.",
     "settings.downgradeTiming" to
-        "The change happens at the end of your current period. You keep Pro until " +
-        "then, and nothing is refunded mid-period.",
+        "You keep Pro until this billing period ends. Nothing is refunded.",
 
     "settings.prepaidPaidUpFront" to "Paid up front: {amount}",
     "settings.prepaidMonthsUsed" to "Months used: {months} of 12",
@@ -1051,8 +1044,8 @@ private val BILLING_EN = mapOf(
     "settings.moduleRow" to "{name}, {price}/mo",
     "settings.moduleAddTitle" to "Add {name}?",
     "settings.moduleAddBody" to
-        "{price}/mo is added to your plan. You're charged a prorated amount for the " +
-        "rest of this period today, then the full price each month.",
+        "{price}/mo is added to your plan. Today you pay only for the rest of this " +
+        "billing period.",
     "settings.moduleAddAction" to "Add it",
     "settings.moduleAdded" to "{name} added.",
     "settings.moduleRemoveTitle" to "Remove {name}?",
@@ -1063,9 +1056,8 @@ private val BILLING_EN = mapOf(
      * cohort a workspace is in, so this is the only sentence true for both.
      */
     "settings.moduleRemoveBody" to
-        "{name} comes off your plan now, and anything it unlocks stops working " +
-        "immediately. If this add-on is on your bill, the unused part of this " +
-        "period comes back as a prorated credit on your next invoice.",
+        "{name} stops working right away. If it's on your bill, what you paid for " +
+        "time you won't use comes back as a credit on your next invoice.",
     "settings.moduleRemoveAction" to "Remove it",
     "settings.moduleRemoved" to "{name} removed.",
 )
@@ -1076,6 +1068,7 @@ private val BILLING_FR = mapOf(
         "Seuls les propriétaires et les administrateurs peuvent modifier la facturation.",
     "settings.billingOpening" to "Ouverture…",
     "settings.billingPortalTitle" to "Paiement et factures",
+
 
     "settings.cancelTitle" to "Résilier",
 
@@ -1096,7 +1089,7 @@ private val BILLING_FR = mapOf(
         "et les gens qui appellent entendent que la ligne ne prend pas les appels.",
     "settings.pauseKeeps" to
         "Chaque texto qu'un client envoie arrive quand même, tout ce que vous avez " +
-        "planifié est retenu plutôt qu'abandonné et part à votre retour, et votre " +
+        "programmé est retenu plutôt qu'abandonné et part à votre retour, et votre " +
         "numéro et tout votre historique de messages restent exactement tels quels.",
 
     "settings.pausedHeading" to "En pause",
@@ -1156,19 +1149,18 @@ private val BILLING_FR = mapOf(
     "settings.keywordCarrierOwned" to
         "{word} reçoit une réponse du fournisseur avant de nous parvenir : ce mot ne peut donc pas servir d'urgence.",
     "settings.awayEmergencyOff" to
-        "Votre message d'absence dit aux clients de répondre en cas d'urgence, mais rien ne traitera cette réponse comme telle. Réactivez ce réglage, ou retirez cette offre du message.",
+        "Votre réponse quand vous êtes fermé propose de l'aide en cas d'urgence. Activez ceci, ou retirez cette offre de la réponse.",
     "settings.awayEmergencyUnknownWord" to
-        "Votre message d'absence dit aux clients de répondre {word}, un mot que rien ne surveille. Utilisez plutôt {words}, ajoutez {word} à vos mots d'urgence, ou retirez cette offre du message.",
+        "{word} dans cette réponse n'alerte personne. Ajoutez-le à vos mots d'urgence, ou retirez-le.",
     "settings.awayEmergencyNotMentioned" to
         "Ce message ne dit pas aux clients qu'ils peuvent texter {word} en cas d'urgence.",
-    "settings.wordListNothing" to "rien",
-    "settings.wordListOr" to " ou ",
     "settings.handoverPromptOffered" to "La propriété de cet espace de travail vous a été offerte.",
     "settings.handoverPromptReady" to "Votre demande de reprise est prête à être conclue.",
     "settings.handoverPromptAsked" to "Vous avez demandé à reprendre cet espace de travail.",
     "settings.handoverPromptBackup" to "Vous êtes le propriétaire de relève.",
     "settings.handoverWithdraw" to "Retirer ma demande",
     "settingsMore.ownershipDecline" to "Refuser",
+    "misc.turnOn" to "Activer",
     "misc.ownershipDetailAcceptOffer" to
         "Vous prenez en charge la facturation, le plafond de dépenses et vos numéros, et le propriétaire actuel devient administrateur. L'offre expire {when}.",
     "misc.ownershipDetailCompleteClaim" to
@@ -1310,13 +1302,12 @@ private val BILLING_FR = mapOf(
 
     "settings.changePlanUpgradeTitle" to "Passer à Pro ?",
     "settings.changePlanUpgradeBody" to
-        "La mise à niveau se fait immédiatement. Vous êtes facturé la différence au " +
-        "prorata pour le reste de cette période, et vos allocations augmentent tout " +
-        "de suite.",
+        "Vous avez Pro tout de suite. Aujourd'hui, vous payez la différence pour " +
+        "le reste de cette période de facturation.",
     "settings.changePlanUpgradeAction" to "Passer à Pro maintenant",
     "settings.changePlanDowngradeTitle" to "Passer à Starter ?",
     "settings.changePlanDowngradeBody" to
-        "Starter est plus petit : votre espace de travail doit d'abord y entrer.",
+        "Starter a moins de textos, et votre espace de travail doit d'abord y entrer.",
     "settings.changePlanDowngradeAction" to "Planifier le changement",
     "settings.downgradeNumbersOkOne" to "✓ 1 numéro de téléphone. Tout est bon.",
     "settings.downgradeNumbersOk" to "✓ {numbers} numéros de téléphone. Tout est bon.",
@@ -1335,8 +1326,8 @@ private val BILLING_FR = mapOf(
         "✗ Starter comprend {seats} membres ; vous en avez {have} actifs. " +
         "Désactivez-en {excess} sous Paramètres › Équipe d'abord.",
     "settings.downgradeTiming" to
-        "Le changement prend effet à la fin de votre période en cours. Vous gardez " +
-        "Pro jusque-là, et rien n'est remboursé en cours de période.",
+        "Vous gardez Pro jusqu'à la fin de cette période de facturation. Rien " +
+        "n'est remboursé.",
 
     "settings.prepaidPaidUpFront" to "Payé d'avance : {amount}",
     "settings.prepaidMonthsUsed" to "Mois utilisés : {months} sur 12",
@@ -1347,17 +1338,15 @@ private val BILLING_FR = mapOf(
     "settings.moduleRow" to "{name}, {price}/mois",
     "settings.moduleAddTitle" to "Ajouter {name} ?",
     "settings.moduleAddBody" to
-        "{price}/mois s'ajoute à votre forfait. Vous êtes facturé aujourd'hui un " +
-        "montant au prorata pour le reste de cette période, puis le plein prix chaque " +
-        "mois.",
+        "{price}/mois s'ajoute à votre forfait. Aujourd'hui, vous payez seulement le " +
+        "reste de cette période de facturation.",
     "settings.moduleAddAction" to "L'ajouter",
     "settings.moduleAdded" to "{name} ajouté.",
     "settings.moduleRemoveTitle" to "Retirer {name} ?",
     "settings.moduleRemoveBody" to
-        "{name} est retiré de votre forfait dès maintenant, et tout ce qu'il " +
-        "débloque cesse de fonctionner immédiatement. Si ce module figure sur " +
-        "votre facture, la partie inutilisée de cette période revient en crédit " +
-        "au prorata sur votre prochaine facture.",
+        "{name} cesse de fonctionner immédiatement. Si ce module figure sur votre " +
+        "facture, ce que vous avez payé pour du temps non utilisé revient en crédit " +
+        "sur votre prochaine facture.",
     "settings.moduleRemoveAction" to "Le retirer",
     "settings.moduleRemoved" to "{name} retiré.",
 )

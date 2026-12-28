@@ -56,7 +56,7 @@ const VENDOR_SEAMS = [
   "TELNYX_WEBHOOK_URL",
   "TELNYX_MEDIA_PUBLIC_BASE",
   "STRIPE_API_BASE",
-  "RESEND_API_BASE",
+  "SES_API_BASE",
   "FCM_API_BASE",
   "FCM_OAUTH_TOKEN_URL",
 ] as const;
@@ -96,10 +96,21 @@ export function deployPostureRefusals(env: Env): string[] {
     if (isRigOrLoopbackHost(env.SUPABASE_URL)) {
       refusals.push("SUPABASE_URL is a rig or loopback database");
     }
+    const { origin, protocol } = new URL(env.SUPABASE_URL);
+    if (origin !== env.API_ORIGIN && !(protocol === "https:" && hostIsOrUnder(origin, "supabase.co"))) {
+      refusals.push("SUPABASE_URL is neither this server nor a Supabase project");
+    }
+    // The links to files are signed with it.
+    if (env.SUPABASE_SECRET_KEY.length < 24) {
+      refusals.push("SUPABASE_SECRET_KEY is too short to be a secret");
+    }
     // Every error report and event goes through this key, and PostHog's alerts
     // cannot tell a quiet Worker from one that sends nothing.
     if (env.POSTHOG_API_KEY === undefined) {
       refusals.push("POSTHOG_API_KEY is unset, so production would report nothing");
+    }
+    if (env.AUTH_DB !== undefined && env.TURNSTILE_SECRET_KEY === undefined) {
+      refusals.push("TURNSTILE_SECRET_KEY is unset, so anything could sign in or sign up by itself");
     }
   }
 
@@ -122,15 +133,8 @@ export function deployPostureRefusals(env: Env): string[] {
     ) {
       refusals.push("TELNYX_API_BASE must point at the guard, not at Telnyx");
     }
-    if (
-      env.RESEND_API_BASE === undefined ||
-      hostIsOrUnder(env.RESEND_API_BASE, "resend.com")
-    ) {
-      refusals.push("RESEND_API_BASE must point at the guard, not at Resend");
-    }
-    // Amazon has no guard in front of it, so the rig can't send through it.
-    if (env.SES_ACCESS_KEY_ID !== undefined) {
-      refusals.push("SES_ACCESS_KEY_ID is set, and the rig's email goes through the guard");
+    if (env.SES_API_BASE === undefined || hostIsOrUnder(env.SES_API_BASE, "amazonaws.com")) {
+      refusals.push("SES_API_BASE must point at the guard, not at Amazon");
     }
     for (const name of ["FCM_API_BASE", "FCM_OAUTH_TOKEN_URL"] as const) {
       const value = env[name];
@@ -165,9 +169,27 @@ export function allowsCarrierReceiptLookup(env: Env): boolean {
   return deployEnv(env) === "production";
 }
 
-export function rigResendBudgetRefused(env: Env, response: Response): boolean {
-  return deployEnv(env) === "rig" && env.RESEND_API_BASE !== undefined &&
-    response.status === 429 && response.headers.get("x-rig-refused-by") === "budget.resend_day";
+/**
+ * Production answers a public API request only when it can count it. The
+ * counter is a binding from wrangler.jsonc, so a laptop and the test suite run
+ * without one.
+ */
+export function requiresRequestCounters(env: Env): boolean {
+  return deployEnv(env) === "production";
+}
+
+/**
+ * A connected app is answered without being counted only on a laptop and in the
+ * test suite. Anywhere a Worker is deployed, the rig included, a counter that is
+ * not bound is a broken deployment, and the request is not answered.
+ */
+export function requiresAppRequestCounters(env: Env): boolean {
+  return deployEnv(env) !== "local";
+}
+
+/** Production deletes a file only through the keeper Worker, which keeps a copy (D312). */
+export function keepsDeletedFiles(env: Env): boolean {
+  return deployEnv(env) === "production";
 }
 
 /** Chrome's subscription is bound to the VAPID key, so keep its Google audience at the relay. */
@@ -195,6 +217,14 @@ export type FcmCredential = { kind: "google" } | { kind: "guard"; bearer: string
 
 export function fcmCredential(env: Env): FcmCredential {
   if (deployEnv(env) !== "rig") return { kind: "google" };
+  return { kind: "guard", bearer: env.TELNYX_API_KEY };
+}
+
+/** How an email authenticates: Amazon's key, or on the rig the same guard token. */
+export type EmailCredential = { kind: "amazon" } | { kind: "guard"; bearer: string };
+
+export function emailCredential(env: Env): EmailCredential {
+  if (deployEnv(env) !== "rig") return { kind: "amazon" };
   return { kind: "guard", bearer: env.TELNYX_API_KEY };
 }
 

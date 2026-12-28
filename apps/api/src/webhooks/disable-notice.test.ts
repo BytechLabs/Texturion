@@ -3,10 +3,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { getEnv } from "../env";
 import { completeEnv, stubFetch } from "../test/support";
 import { supabaseStub } from "../test/routes-harness";
-import { sendEmail } from "../email/resend";
+import { sendEmail } from "../email/send";
 import { runWebhookDisableEmails } from "./disable-notice";
 
-vi.mock("../email/resend", () => ({ sendEmail: vi.fn() }));
+vi.mock("../email/send", () => ({ sendEmail: vi.fn() }));
 
 const env = completeEnv();
 const owner = "8d000000-0000-4000-8000-00000000000e";
@@ -20,7 +20,7 @@ afterEach(() => {
 });
 
 describe(runWebhookDisableEmails, () => {
-  it("uses the same Resend key when email succeeds but the completion write fails", async () => {
+  it("uses the same email key when email succeeds but the completion write fails", async () => {
     const db = supabaseStub(env);
     db.on("POST", "/rest/v1/rpc/api_claim_webhook_disable_emails", () => [
       { audit_id: auditId, company_id: companyId },
@@ -38,7 +38,7 @@ describe(runWebhookDisableEmails, () => {
       }
       return new Response(null, { status: 204, headers: { "Content-Range": "*/0" } });
     });
-    vi.mocked(sendEmail).mockResolvedValue({ id: "resend-id" });
+    vi.mocked(sendEmail).mockResolvedValue({ id: "email-id" });
     stubFetch(db.route);
 
     await expect(runWebhookDisableEmails(getEnv(env), now)).rejects.toThrow("webhook disable email job failed");
@@ -72,7 +72,7 @@ describe(runWebhookDisableEmails, () => {
     ]);
     db.on("DELETE", "/rest/v1/webhook_disable_emails", () =>
       new Response(null, { status: 204, headers: { "Content-Range": "*/0" } }));
-    vi.mocked(sendEmail).mockResolvedValue({ id: "resend-id" });
+    vi.mocked(sendEmail).mockResolvedValue({ id: "email-id" });
     stubFetch(db.route);
 
     await runWebhookDisableEmails(getEnv(env), now);

@@ -520,34 +520,41 @@ final class InboxController {
 
     func renameView(id: String, name: String) {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        Task {
-            _ = try? await self.savedViewsApi.rename(
-                companyId: self.companyId,
-                id: id,
-                name: trimmed
-            )
+        changeViews {
+            _ = try await self.savedViewsApi.rename(companyId: self.companyId, id: id, name: trimmed)
             self.loadSavedViews()
         }
     }
 
     func shareView(id: String, shared: Bool) {
-        Task {
-            _ = try? await self.savedViewsApi.share(companyId: self.companyId, id: id, shared: shared)
+        changeViews {
+            _ = try await self.savedViewsApi.share(companyId: self.companyId, id: id, shared: shared)
             self.loadSavedViews()
         }
     }
 
     func deleteView(id: String) {
-        Task {
-            try? await self.savedViewsApi.delete(companyId: self.companyId, id: id)
+        changeViews {
+            try await self.savedViewsApi.delete(companyId: self.companyId, id: id)
             self.loadSavedViews()
         }
     }
 
     func setDefaultView(_ id: String?) {
-        Task {
-            try? await self.savedViewsApi.setDefault(companyId: self.companyId, viewId: id)
+        changeViews {
+            try await self.savedViewsApi.setDefault(companyId: self.companyId, viewId: id)
             self.defaultViewId = id
+        }
+    }
+
+    /// Says why when it doesn't go through, and what is shown stays as it was.
+    private func changeViews(_ change: @escaping @MainActor () async throws -> Void) {
+        Task {
+            do {
+                try await change()
+            } catch {
+                notify(error.userMessage)
+            }
         }
     }
 
@@ -670,7 +677,11 @@ final class InboxController {
         loadSeq += 1
         let seq = loadSeq
         let keepLoaded = if case .ready = state { !showLoading } else { false }
-        if showLoading { state = .loading }
+        if showLoading {
+            state = .loading
+            // What was picked, or "all matching", belonged to the list that is going away.
+            bulkSelection = .empty
+        }
         return Task {
             var retainRows = keepLoaded
             let line = lineId
@@ -939,7 +950,6 @@ final class InboxController {
                 blocked: nil,
                 optOut: nil,
                 viewer: viewer,
-                hasMembers: !people.isEmpty,
                 surface: ConversationSurface(
                     // Pressing the row already opens it.
                     canOpen: false,
@@ -2061,20 +2071,13 @@ private struct ConversationRow: View {
                             UrgentBadge()
                         }
                     }
-                    if !snippet.isEmpty || row.last_outbound_failed_at != nil {
+                    if !snippet.isEmpty || isFailedTextLast {
                         // A message carrying media reads differently at a glance
                         // from one that is only text. The clip shows whenever
                         // there is an attachment, including alongside a caption,
                         // where the label alone would not appear at all.
                         HStack(alignment: .top, spacing: 4) {
-                            if row.last_outbound_failed_at != nil {
-                                Label(
-                                    AppStrings.translate(appLocale, "inbox.rowNotDelivered"),
-                                    systemImage: "exclamationmark.triangle"
-                                )
-                                .font(.golos(11, weight: .semibold))
-                                .foregroundStyle(BrandColor.destructive)
-                            }
+                            if isFailedTextLast { failedTextLabel("inbox.rowNotDelivered") }
                             if row.last_message?.has_attachments == true {
                                 Image(systemName: "paperclip")
                                     .font(.scaled(9.5))
@@ -2093,15 +2096,19 @@ private struct ConversationRow: View {
                                 .lineLimit(compact && !largeText ? 1 : 2)
                         }
                     }
+                    if row.last_outbound_failed_at != nil, !isFailedTextLast, outboxBlocked == nil {
+                        failedTextLabel("inbox.rowTextNotDelivered")
+                    }
                     if let outboxBlocked {
                         let key = outboxBlocked ? "thread.outboxNotSent" : "thread.outboxQueued"
                         Text(AppStrings.translate(appLocale, key))
                             .font(.golos(11, weight: .semibold))
                             .foregroundStyle(outboxBlocked ? BrandColor.destructive : BrandColor.muted600)
                     }
-                    if isBlocked || !shownTags.isEmpty || (!compact && assigneeName != nil) {
+                    if isBlocked || row.opted_out == true || !shownTags.isEmpty || (!compact && assigneeName != nil) {
                         tagsLayout {
                             if isBlocked { BlockedBadge() }
+                            if row.opted_out == true { OptedOutBadge() }
                             ForEach(shownTags.prefix(3), id: \.id) { tag in
                                 TagChip(tag: tag)
                             }
@@ -2165,6 +2172,18 @@ private struct ConversationRow: View {
 
     /// A compact row leaves its tags to the full one.
     private var shownTags: [Tag] { compact ? [] : row.tags }
+
+    /// The failed text's own words stand in the row. Beside the customer's
+    /// words "Not delivered" would read as theirs.
+    private var isFailedTextLast: Bool {
+        row.last_outbound_failed_at != nil && row.last_message?.direction == "outbound"
+    }
+
+    private func failedTextLabel(_ key: String) -> some View {
+        Label(AppStrings.translate(appLocale, key), systemImage: "exclamationmark.triangle")
+            .font(.golos(11, weight: .semibold))
+            .foregroundStyle(BrandColor.destructive)
+    }
 
     private func assigneeAvatar(_ name: String) -> some View {
         InitialsAvatar(name: name, size: 20, memberId: row.assigned_user_id)
@@ -2261,7 +2280,7 @@ private struct InboxFilterSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section(AppStrings.translate(appLocale, "inbox.filterGroupAssignee")) {
+                Section(heading: AppStrings.translate(appLocale, "inbox.filterGroupAssignee")) {
                     option(
                         AppStrings.translate(appLocale, "inbox.filterAnyone"),
                         selected: !controller.assignedToMe && controller.assigneeUserId == nil && !controller.unassignedOnly
@@ -2286,7 +2305,7 @@ private struct InboxFilterSheet: View {
                     }
                 }
                 if !controller.allTags.isEmpty {
-                    Section(AppStrings.translate(appLocale, "inbox.filterGroupTag")) {
+                    Section(heading: AppStrings.translate(appLocale, "inbox.filterGroupTag")) {
                         option(
                             AppStrings.translate(appLocale, "inbox.filterAnyTag"),
                             selected: controller.tagId == nil
@@ -2364,11 +2383,18 @@ private struct InboxFilterSheet: View {
 
 // MARK: - Search results
 
-/// ts_headline wraps matches in <b>…</b>; render plain on mobile.
-private func stripHighlight(_ snippet: String) -> String {
-    snippet
-        .replacingOccurrences(of: "<b>", with: "")
-        .replacingOccurrences(of: "</b>", with: "")
+/// The server wraps what matched in <b>…</b>. It is shown in bold, so a found text says why it was found.
+private func foundText(_ snippet: String) -> AttributedString {
+    var shown = AttributedString()
+    for (index, part) in snippet.replacingOccurrences(of: "</b>", with: "<b>").components(separatedBy: "<b>").enumerated() {
+        var piece = AttributedString(part)
+        if index % 2 == 1 {
+            piece.font = Font.golos(12, weight: .semibold)
+            piece.foregroundColor = BrandColor.ink
+        }
+        shown += piece
+    }
+    return shown
 }
 
 @MainActor
@@ -2449,8 +2475,7 @@ private struct SearchResultsPane: View {
                         SectionHeader(
                             label: AppStrings.translate(
                                 appLocale, "inbox.searchHeadingConversations"
-                            ),
-                            count: result.conversations.count
+                            )
                         )
                     }
                 }
@@ -2465,8 +2490,7 @@ private struct SearchResultsPane: View {
                         SectionHeader(
                             label: AppStrings.translate(
                                 appLocale, "inbox.searchHeadingContacts"
-                            ),
-                            count: result.contacts.count
+                            )
                         )
                     }
                 }
@@ -2502,8 +2526,7 @@ private struct SearchResultsPane: View {
                         SectionHeader(
                             label: AppStrings.translate(
                                 appLocale, "inbox.searchHeadingTasks"
-                            ),
-                            count: result.tasks.count
+                            )
                         )
                     }
                 }
@@ -2518,8 +2541,7 @@ private struct SearchResultsPane: View {
                         SectionHeader(
                             label: AppStrings.translate(
                                 appLocale, "inbox.searchHeadingAttachments"
-                            ),
-                            count: result.attachments.count
+                            )
                         )
                     }
                 }
@@ -2547,7 +2569,7 @@ private struct SearchResultsPane: View {
                                 )
                                 .font(.golos(13, weight: .semibold))
                                 .foregroundStyle(BrandColor.ink)
-                                Text(stripHighlight(hit.snippet))
+                                Text(foundText(hit.snippet))
                                     .font(.golos(12))
                                     .foregroundStyle(BrandColor.muted600)
                                     .lineLimit(2)
@@ -2559,8 +2581,7 @@ private struct SearchResultsPane: View {
                         SectionHeader(
                             label: AppStrings.translate(
                                 appLocale, "inbox.searchHeadingVoicemails"
-                            ),
-                            count: result.voicemails.count
+                            )
                         )
                     }
                 }
@@ -2571,7 +2592,7 @@ private struct SearchResultsPane: View {
                                 Text(hit.name)
                                     .font(.golos(13, weight: .semibold))
                                     .foregroundStyle(BrandColor.ink)
-                                Text(stripHighlight(hit.snippet))
+                                Text(foundText(hit.snippet))
                                     .font(.golos(12))
                                     .foregroundStyle(BrandColor.muted600)
                                     .lineLimit(2)
@@ -2583,8 +2604,7 @@ private struct SearchResultsPane: View {
                         SectionHeader(
                             label: AppStrings.translate(
                                 appLocale, "inbox.searchHeadingTemplates"
-                            ),
-                            count: result.templates.count
+                            )
                         )
                     }
                 }
@@ -2604,16 +2624,21 @@ private struct SearchResultsPane: View {
             HStack(spacing: 11) {
                 InitialsAvatar(name: name, size: 38)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(name)
-                        .font(.golos(13.5, weight: .semibold))
-                        .foregroundStyle(BrandColor.ink)
+                    HStack(spacing: 6) {
+                        Text(name)
+                            .font(.golos(13.5, weight: .semibold))
+                            .foregroundStyle(BrandColor.ink)
+                            .lineLimit(1)
+                        if controller.blockedPhones.contains(hit.contact.phone_e164) { BlockedBadge() }
+                        if hit.opted_out == true { OptedOutBadge() }
+                    }
                     Text(
-                        (
+                        AttributedString(
                             hit.direction == "note"
                                 ? AppStrings.translate(appLocale, "inbox.searchNotePrefix")
                                 : ""
                         )
-                            + stripHighlight(hit.snippet)
+                            + foundText(hit.snippet)
                     )
                     .font(.golos(12))
                     .foregroundStyle(BrandColor.muted600)
@@ -2632,46 +2657,38 @@ private struct SearchResultsPane: View {
 
     private func contactHit(_ contact: SearchContactHit) -> some View {
         let name = contact.name ?? formatPhone(contact.phone_e164)
-        return HStack {
-            Button {
-                if let conversation = contact.conversation {
-                    onOpenConversation(conversation.id, nil)
-                } else {
-                    onTextContact(contact.id)
-                }
-            } label: {
-                HStack(spacing: 11) {
-                    InitialsAvatar(name: name, size: 38)
-                    VStack(alignment: .leading, spacing: 2) {
+        return Button {
+            if let conversation = contact.conversation {
+                onOpenConversation(conversation.id, nil)
+            } else if contact.opted_out == true {
+                AppRouter.shared.openContactId = contact.id
+            } else {
+                onTextContact(contact.id)
+            }
+        } label: {
+            HStack(spacing: 11) {
+                InitialsAvatar(name: name, size: 38)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
                         Text(name)
                             .font(.golos(13.5, weight: .semibold))
                             .foregroundStyle(BrandColor.ink)
-                        Text(contact.matched_line ?? formatPhone(contact.phone_e164))
-                            .font(.golos(11.5))
-                            .monospacedDigit()
-                            .foregroundStyle(BrandColor.muted400)
                             .lineLimit(1)
+                        if controller.blockedPhones.contains(contact.phone_e164) { BlockedBadge() }
+                        if contact.opted_out == true { OptedOutBadge() }
                     }
-                    Spacer()
+                    Text(contact.matched_line ?? formatPhone(contact.phone_e164))
+                        .font(.golos(11.5))
+                        .monospacedDigit()
+                        .foregroundStyle(BrandColor.muted600)
+                        .lineLimit(1)
                 }
-                .contentShape(Rectangle())
+                Spacer()
             }
-            .buttonStyle(.plain)
-            .phoneNumberCopyOnHold(contact.phone_e164)
-
-            if contact.conversation != nil {
-                Button {
-                    onTextContact(contact.id)
-                } label: {
-                    Image(systemName: "square.and.pencil")
-                        .font(.scaled(IconSize.small, weight: .medium))
-                        .frame(minWidth: 44, minHeight: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(AppStrings.translate(appLocale, "recordMenu.text"))
-            }
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .phoneNumberCopyOnHold(contact.phone_e164)
     }
 
     @ViewBuilder
@@ -3154,7 +3171,7 @@ private struct SaveViewSheet: View {
                         text: $name
                     )
                 } header: {
-                    Text(AppStrings.translate(appLocale, "inbox.viewsSave"))
+                    FormHeading(AppStrings.translate(appLocale, "inbox.viewsSave"))
                 } footer: {
                     Text(AppStrings.translate(appLocale, "inbox.viewSaveDescription"))
                 }

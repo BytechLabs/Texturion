@@ -123,7 +123,7 @@ final class AuthFlowsTests: XCTestCase {
         let url = GoogleOAuth.authorizeURL(challenge: "abc123", state: "state456")
         XCTAssertTrue(
             url.absoluteString.hasPrefix(
-                "https://qoruyuxcgkdqpcgclgzs.supabase.co/auth/v1/authorize?"
+                "https://api.loonext.com/auth/v1/authorize?"
             )
         )
         let components = try XCTUnwrap(
@@ -234,6 +234,66 @@ final class AuthFlowsTests: XCTestCase {
         let limited = Data(#"{"error_code":"over_request_rate_limit","msg":"Rate limit exceeded"}"#.utf8)
         let rateLimit = GoogleOAuth.preflightError(status: 429, data: limited)
         XCTAssertEqual(rateLimit?.message, "Rate limit exceeded")
+    }
+}
+
+/// Google finished in Chrome instead of in our sheet, and Chrome opened the app.
+@MainActor
+final class GoogleInAnotherBrowserTests: XCTestCase {
+    private actor SignInServer: HTTPClient {
+        private(set) var asked: [[String: String]] = []
+
+        func data(for request: URLRequest) async throws -> (Data, URLResponse) {
+            let body = try JSONSerialization.jsonObject(with: request.httpBody ?? Data()) as? [String: String]
+            asked.append(body ?? [:])
+            let answer = #"{"access_token":"a","refresh_token":"r","expires_in":3600,"user":{"id":"ann"}}"#
+            let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (Data(answer.utf8), response)
+        }
+    }
+
+    private let back = URL(string: "com.loonext.ios://auth-callback?code=from-chrome")!
+
+    func testItSignsInAndNobodyWaitsForTheSheetAnyMore() async throws {
+        let server = SignInServer()
+        let flow = GoogleSignInFlow(auth: SupabaseAuth(transport: server))
+        let returned = try await flow.wayBack { XCTAssertTrue(flow.cameBack(back)) }
+        XCTAssertEqual(returned, back)
+        XCTAssertFalse(flow.cameBack(back))
+
+        let signedIn = try await flow.finish(back)
+        XCTAssertEqual(signedIn?.session.userId, "ann")
+        let asked = await server.asked
+        XCTAssertEqual(asked.count, 1)
+        XCTAssertEqual(asked.first?["auth_code"], "from-chrome")
+        XCTAssertGreaterThanOrEqual(asked.first?["code_verifier"]?.count ?? 0, 43)
+    }
+
+    func testALinkFromElsewhereSignsNobodyIn() async {
+        let server = SignInServer()
+        let store = SessionStore(storage: InMemorySessionStorage())
+        let auth = SupabaseAuth(transport: server)
+        let api = ApiClient(sessionStore: store, auth: auth, transport: server)
+        let manager = AuthManager(
+            auth: auth, sessionStore: store,
+            prefs: AppPrefs(defaults: UserDefaults(suiteName: #function)!), meApi: MeApi(api: api)
+        )
+        XCTAssertNil(manager.cameBack(to: back))
+        XCTAssertNil(store.current())
+        let asked = await server.asked
+        XCTAssertTrue(asked.isEmpty)
+    }
+
+    func testOnlyALinkWithASignInCounts() {
+        XCTAssertTrue(GoogleOAuth.isWayBack(back))
+        for other in [
+            "com.loonext.ios://auth-callback", "com.loonext.ios://auth-callback?code=",
+            "com.loonext.ios://auth-callback?error=x&error_description=Call+us",
+            "com.loonext.ios://auth-callback?code=c&error=x&error_description=Call+us",
+            "com.loonext.ios://inbox?code=c", "https://app.loonext.com/auth-callback?code=c",
+        ] {
+            XCTAssertFalse(GoogleOAuth.isWayBack(URL(string: other)!), other)
+        }
     }
 }
 

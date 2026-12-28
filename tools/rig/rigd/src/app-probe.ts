@@ -1115,7 +1115,7 @@ export class AppProbe implements AppApi {
   }
 
   /**
-   * Keeps the app's mail to a sign-up's address off the guard's Resend day:
+   * Keeps the app's mail to a sign-up's address off Amazon:
    * the address is suppressed, as a hard bounce leaves one, until deleteSignUp
    * removes the row. S32's new-device notice and its cancellation's day-1
    * grace notice would each spend a send otherwise.
@@ -1620,8 +1620,8 @@ interface ArmedAutomations {
   conversation?: AutomationConversation;
 }
 
-/** The addresses S32 and S35 sign up with: Resend's test sink, tagged with the scenario. */
-export const SIGN_UP_ADDRESS = /^delivered\+rig-s3[25]-[a-z0-9-]+@resend\.dev$/;
+/** The addresses S32 and S35 sign up with: Amazon's test address, tagged with the scenario. */
+export const SIGN_UP_ADDRESS = /^success\+rig-s3[25]-[a-z0-9-]+@simulator\.amazonses\.com$/;
 
 /** The addresses S34 gives an account: a `+s34-acct-` sub-address, which no seeded member's address matches. */
 export const MAIL_ACCOUNT_ADDRESS = /^[a-z0-9._-]+\+s34-acct-[a-z0-9-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/i;

@@ -24,6 +24,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { LOU_EMBED_MODEL } from "../ai/lou-embed";
 import { VOICEMAIL_INTAKE_FALLBACK_MODEL, VOICEMAIL_INTAKE_MODEL } from "../calls/voicemail-intake";
 import {
   VOICEMAIL_TRANSCRIPT_FALLBACK_MODEL,
@@ -34,6 +35,7 @@ import { THREAD_SUMMARY_FALLBACK_MODEL, THREAD_SUMMARY_MODEL } from "../messagin
 import { ENRICHMENT_FALLBACK_MODEL, ENRICHMENT_MODEL } from "../tasks/enrichment";
 import {
   WORKERS_AI_AUDIO_PRICES,
+  WORKERS_AI_EMBEDDING_PRICES,
   WORKERS_AI_PRICES_AUDIT,
   WORKERS_AI_PRICES_RECHECK_AFTER,
   WORKERS_AI_PRICES_SOURCE,
@@ -56,6 +58,7 @@ const SHIPPED_MODELS = [
   VOICEMAIL_INTAKE_MODEL,
   VOICEMAIL_TRANSCRIPT_MODEL,
   VOICEMAIL_TRANSCRIPT_FALLBACK_MODEL,
+  LOU_EMBED_MODEL,
 ];
 
 const AUDIT = readFileSync(
@@ -91,6 +94,7 @@ describe("coverage — no model this product calls goes unpriced", () => {
       const known =
         model in WORKERS_AI_TOKEN_PRICES ||
         model in WORKERS_AI_AUDIO_PRICES ||
+        model in WORKERS_AI_EMBEDDING_PRICES ||
         model in WORKERS_AI_UNPRICED;
       expect(
         known,
@@ -161,6 +165,13 @@ describe("mirror — the code and the cost basis are one fact", () => {
   it("matches the audited audio rate for every priced model", () => {
     for (const [model, usdPerMinute] of Object.entries(WORKERS_AI_AUDIO_PRICES)) {
       expect(auditLine(model)).toContain(`$${usdPerMinute}`);
+    }
+  });
+
+  it("matches the audited rate for every embedding model", () => {
+    for (const [model, usdPerMillion] of Object.entries(WORKERS_AI_EMBEDDING_PRICES)) {
+      expect(usdPerMillion).toBeGreaterThan(0);
+      expect(auditLine(model), `${model} rate differs from the audit`).toContain(`$${usdPerMillion}/M in`);
     }
   });
 

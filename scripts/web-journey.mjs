@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { parseEnv } from "node:util";
 import { chromium } from "playwright";
 
-import { startFakeResend } from "../apps/api/e2e/fake-resend.ts";
+import { startFakeAmazon } from "../apps/api/e2e/fake-amazon.ts";
 import { startFakeStripe } from "../apps/api/e2e/fake-stripe.ts";
 import { startFakeTelnyx } from "../apps/api/e2e/fake-telnyx.ts";
 
@@ -239,25 +239,28 @@ async function checkNarrowTeamMember(page, web, api) {
 
     await team.setViewportSize({ width: 320, height: 640 });
     await team.goto(new URL("/settings/team", web).href);
-    const role = team.getByRole("combobox", { name: `Role for ${name}` });
-    await role.waitFor();
-    const row = team.locator("#team-members div").filter({ has: role, hasText: name }).last();
+    const row = team.getByRole("button", { name: new RegExp(name) });
+    await row.waitFor();
     const memberName = row.getByText(name, { exact: true });
     const identityFits = await memberName.evaluate((element) =>
       element.clientWidth > 0 && element.scrollWidth <= element.clientWidth,
     );
+    assert.ok(identityFits, "The team row shows the member's name at 320 pixels");
+    // Everything about somebody opens from their row.
+    await row.click();
+    const person = team.getByRole("dialog", { name, exact: true });
     const actions = [
-      ["Role", role],
-      ["Menu", team.getByRole("button", { name: `More actions for ${name}`, exact: true })],
+      ["Role", person.getByRole("combobox", { name: "Role", exact: true })],
+      ["Remove", person.getByRole("button", { name: "Remove from team", exact: true })],
     ];
     for (const [label, action] of actions) {
+      await action.click({ trial: true });
       const fits = await action.evaluate((element) => {
         const bounds = element.getBoundingClientRect();
         return bounds.left >= 0 && bounds.right <= document.documentElement.clientWidth;
       });
-      assert.ok(fits, `${label} fits in the 320-pixel team row`);
+      assert.ok(fits, `${label} fits on a 320-pixel screen`);
     }
-    assert.ok(identityFits, "The team row shows the member's name at 320 pixels");
   } finally {
     await team.unrouteAll({ behavior: "wait" });
     await team.close();
@@ -316,14 +319,11 @@ async function checkJourney(page, web, api, telnyx) {
     const composer = inbox.locator("[data-composer]");
     const send = inbox.getByRole("button", { name: "Send message" });
     await composer.fill(reply);
+    // It is sent once by hand. The website asks again on its own, with the same key.
     await Promise.all([
       inbox.waitForEvent("requestfailed", {
         predicate: (request) => request.method() === "POST" && request.url() === sendUrl,
       }),
-      send.click(),
-    ]);
-    await inbox.waitForFunction((text) => document.querySelector("[data-composer]")?.value === text, reply);
-    await Promise.all([
       inbox.waitForResponse((response) => response.request().method() === "POST" && response.url() === sendUrl),
       send.click(),
     ]);
@@ -432,8 +432,8 @@ try {
   vendors.push(telnyx);
   const stripe = await startFakeStripe();
   vendors.push(stripe);
-  const resend = await startFakeResend();
-  vendors.push(resend);
+  const amazon = await startFakeAmazon();
+  vendors.push(amazon);
 
   const worker = spawn("node", [
     wranglerPath, "dev", "--local", "--ip", "127.0.0.1", "--port", api.port,
@@ -442,7 +442,7 @@ try {
     "--var", `TELNYX_API_BASE:${telnyx.origin}`,
     "--var", `TELNYX_PUBLIC_KEY:${telnyx.publicKeyB64}`,
     "--var", `STRIPE_API_BASE:${stripe.origin}`,
-    "--var", `RESEND_API_BASE:${resend.origin}`,
+    "--var", `SES_API_BASE:${amazon.origin}`,
   ], { cwd: API_ROOT, env, stdio: "inherit" });
   children.push(worker);
   const next = spawn("node", [

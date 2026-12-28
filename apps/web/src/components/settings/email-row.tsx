@@ -78,7 +78,6 @@ export function EmailRow({ email }: { email: string | null }) {
               setSent(true);
               setOpen(false);
             }}
-            onCancel={() => setOpen(false)}
           />
         </DialogContent>
       </Dialog>
@@ -89,11 +88,9 @@ export function EmailRow({ email }: { email: string | null }) {
 function EmailForm({
   email,
   onSent,
-  onCancel,
 }: {
   email: string | null;
   onSent: () => void;
-  onCancel: () => void;
 }) {
   const t = useT();
   const schema = useMemo(() => makeSchema(t), [t]);
@@ -143,9 +140,6 @@ function EmailForm({
           )}
         />
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={onCancel}>
-            {t("common.cancel")}
-          </Button>
           <Button type="submit" disabled={form.formState.isSubmitting}>
             {form.formState.isSubmitting
               ? t("settings.emailSending")

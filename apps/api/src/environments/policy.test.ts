@@ -73,7 +73,7 @@ describe("production's start-up refusals", () => {
     ["TELNYX_WEBHOOK_URL", "https://edge.example/webhooks/telnyx"],
     ["TELNYX_MEDIA_PUBLIC_BASE", "https://edge.example/media"],
     ["STRIPE_API_BASE", "http://127.0.0.1:8792"],
-    ["RESEND_API_BASE", "https://edge.example"],
+    ["SES_API_BASE", "https://edge.example"],
     ["FCM_API_BASE", "https://edge.example"],
     ["FCM_OAUTH_TOKEN_URL", "https://edge.example/token"],
   ])("refuses %s, which would redirect a vendor's traffic", (name, value) => {
@@ -87,6 +87,10 @@ describe("production's start-up refusals", () => {
     expect(() =>
       getEnv(production({ SUPABASE_URL: "http://127.0.0.1:54321" })),
     ).toThrow(/SUPABASE_URL/);
+    for (const elsewhere of ["https://db.example.com", "https://supabase.co.example.com", "http://abc.supabase.co"]) {
+      expect(() => getEnv(production({ SUPABASE_URL: elsewhere })), elsewhere).toThrow(/SUPABASE_URL/);
+    }
+    expect(() => getEnv(production({ SUPABASE_URL: "https://api.loonext.com" }))).not.toThrow();
   });
 
   it("is the only mode that refuses TELNYX_API_BASE: local keeps the e2e seam", () => {
@@ -143,6 +147,29 @@ describe("local's start-up refusals: a rig configuration without its flag", () =
   });
 });
 
+it("production refuses a key too short to sign links with", () => {
+  expect(() =>
+    getEnv({
+      ...completeEnv(), DEPLOY_ENV: "production", POSTHOG_API_KEY: "phc_production_test_key",
+      SUPABASE_SECRET_KEY: "unused",
+    }),
+  ).toThrow(/SUPABASE_SECRET_KEY/);
+});
+
+describe("production's own sign-in", () => {
+  it("does not start without its check for robots", () => {
+    const production = {
+      ...completeEnv(),
+      DEPLOY_ENV: "production",
+      POSTHOG_API_KEY: "phc_production_test_key",
+      SUPABASE_URL: "https://api.loonext.com",
+      AUTH_DB: { connectionString: "postgres://auth_server@127.0.0.1/postgres" },
+    };
+    expect(() => getEnv({ ...production, TURNSTILE_SECRET_KEY: undefined })).toThrow(/TURNSTILE_SECRET_KEY/);
+    expect(() => getEnv({ ...production, TURNSTILE_SECRET_KEY: "test-key" })).not.toThrow();
+  });
+});
+
 describe("rig mode's start-up refusals", () => {
   it("boots with a rig configuration", () => {
     expect(deployPostureRefusals(getEnv(rigEnv()))).toEqual([]);
@@ -161,8 +188,8 @@ describe("rig mode's start-up refusals", () => {
     ["TELNYX_API_KEY", { TELNYX_API_KEY: "KEY0123456789ABCDEF_abcdefgh" }],
     ["TELNYX_API_BASE", { TELNYX_API_BASE: undefined }],
     ["TELNYX_API_BASE", { TELNYX_API_BASE: "https://api.telnyx.com" }],
-    ["RESEND_API_BASE", { RESEND_API_BASE: undefined }],
-    ["RESEND_API_BASE", { RESEND_API_BASE: "https://api.resend.com" }],
+    ["SES_API_BASE", { SES_API_BASE: undefined }],
+    ["SES_API_BASE", { SES_API_BASE: "https://email.us-east-2.amazonaws.com" }],
     ["FCM_API_BASE", { FCM_API_BASE: undefined }],
     ["FCM_API_BASE", { FCM_API_BASE: "https://fcm.googleapis.com" }],
     ["FCM_OAUTH_TOKEN_URL", { FCM_OAUTH_TOKEN_URL: undefined }],
@@ -208,15 +235,17 @@ const INERT_OUTSIDE_RIG: Record<string, ((env: Env) => void) | "constant"> = {
   servesRigRoutes: (env) => expect(servesRigRoutes(env)).toBe(false),
   allowsCarrierReceiptLookup: (env) =>
     expect(policy.allowsCarrierReceiptLookup(env)).toBe(deployEnv(env) === "production"),
-  rigResendBudgetRefused: (env) =>
-    expect(policy.rigResendBudgetRefused(env, new Response(null, {
-      status: 429,
-      headers: { "x-rig-refused-by": "budget.resend_day" },
-    }))).toBe(false),
+  requiresRequestCounters: (env) =>
+    expect(policy.requiresRequestCounters(env)).toBe(deployEnv(env) === "production"),
+  requiresAppRequestCounters: (env) =>
+    expect(policy.requiresAppRequestCounters(env)).toBe(deployEnv(env) !== "local"),
+  keepsDeletedFiles: (env) =>
+    expect(policy.keepsDeletedFiles(env)).toBe(deployEnv(env) === "production"),
   webPushRoute: (env) =>
     expect(policy.webPushRoute(env, new URL("https://fcm.googleapis.com/fcm/send/token")))
       .toEqual({ url: "https://fcm.googleapis.com/fcm/send/token" }),
   fcmCredential: (env) => expect(fcmCredential(env)).toEqual({ kind: "google" }),
+  emailCredential: (env) => expect(policy.emailCredential(env)).toEqual({ kind: "amazon" }),
   outboundDestinationRefusal: (env) => {
     expect(outboundDestinationRefusal(env, STRANGER)).toBeNull();
     expect(outboundDestinationRefusal(env, "sip:+14165550199@sip.telnyx.com")).toBeNull();

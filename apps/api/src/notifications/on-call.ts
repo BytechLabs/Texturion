@@ -26,6 +26,8 @@ import { isAfterHours } from '@loonext/shared';
 import type { BusinessHours, HoursException } from '@loonext/shared';
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { isMuted, loadConversationPrefs } from "./conversation-prefs";
+
 export interface OnCallRouting {
   /** Who to notify now. The input audience, or one person. */
   userIds: string[];
@@ -43,6 +45,8 @@ export interface OnCallRouting {
     | "within_hours"
     | "nobody_on_call"
     | "on_call_cannot_see_thread"
+    /** Notifications off, this conversation muted, or no device signed in. */
+    | "on_call_cannot_be_alerted"
     | "escalates_immediately"
     | "unknown_clock"
     /** A read failed. Widened, because silence is the worse failure. */
@@ -54,6 +58,33 @@ interface CompanyClock {
   business_hours: BusinessHours | null;
   business_hours_exceptions: HoursException[] | null;
   on_call_escalate_after_minutes: number;
+}
+
+/** Whether an alert to this one person would reach them at all. A failed read says no. */
+async function canBeAlerted(
+  db: SupabaseClient,
+  input: { companyId: string; conversationId: string },
+  userId: string,
+): Promise<boolean> {
+  try {
+    const [setting, browsers, phones, thread] = await Promise.all([
+      db.from("notification_prefs").select("push_enabled")
+        .eq("company_id", input.companyId).eq("user_id", userId).limit(1),
+      db.from("push_subscriptions").select("id")
+        .eq("user_id", userId).contains("push_workspaces", [input.companyId]).limit(1),
+      db.from("device_push_tokens").select("id")
+        .eq("user_id", userId).contains("push_workspaces", [input.companyId]).limit(1),
+      loadConversationPrefs(db, input.companyId, input.conversationId),
+    ]);
+    const error = setting.error ?? browsers.error ?? phones.error;
+    if (error) throw new Error(error.message);
+    return setting.data?.[0]?.push_enabled !== false
+      && (browsers.data ?? []).length + (phones.data ?? []).length > 0
+      && !isMuted(thread.get(userId), Date.now());
+  } catch (error) {
+    console.error(`on-call reach lookup failed: ${String(error)}`);
+    return false;
+  }
 }
 
 /**
@@ -88,31 +119,46 @@ export async function routeAfterHoursAlert(
   // sending no push at all, which is the one outcome worse than waking
   // everybody — so a failed read is just another uncertainty, and every
   // uncertainty widens.
-  const companyRead = await db
-    .from("companies")
-    .select(
-      "timezone,business_hours,business_hours_exceptions," +
-        "on_call_escalate_after_minutes",
-    )
-    .eq("id", input.companyId)
-    .limit(1);
-  if (companyRead.error) {
-    console.error(`on-call company lookup failed: ${companyRead.error.message}`);
+  const [companyRead, lineRead] = await Promise.all([
+    db
+      .from("companies")
+      .select(
+        "timezone,business_hours,business_hours_exceptions," +
+          "on_call_escalate_after_minutes",
+      )
+      .eq("id", input.companyId)
+      .limit(1),
+    input.phoneNumberId
+      ? db
+        .from("phone_numbers")
+        .select("timezone,business_hours,business_hours_exceptions")
+        .eq("company_id", input.companyId)
+        .eq("id", input.phoneNumberId)
+        .limit(1)
+      : { data: [], error: null },
+  ]);
+  const readError = companyRead.error ?? lineRead.error;
+  if (readError) {
+    console.error(`on-call hours lookup failed: ${readError.message}`);
     return { ...whole, reason: "lookup_failed" };
   }
   const company = (companyRead.data as unknown as CompanyClock[] | null)?.[0];
+  const line = lineRead.data?.[0];
+  // The same hours the phones rang by.
+  const timezone = line?.timezone?.trim() ? line.timezone : company?.timezone;
+  const businessHours = line?.business_hours ?? company?.business_hours;
   // No row, no timezone, no configured hours: we cannot say it is night, so we
   // do not get to decide somebody should sleep through this.
-  if (!company?.timezone || !company.business_hours) {
+  if (!company || !timezone || !businessHours) {
     return { ...whole, reason: "unknown_clock" };
   }
 
   if (
     !isAfterHours(
-      company.timezone,
-      company.business_hours,
+      timezone,
+      businessHours,
       now,
-      company.business_hours_exceptions,
+      line?.business_hours_exceptions ?? company.business_hours_exceptions,
     )
   ) {
     return whole;
@@ -139,6 +185,12 @@ export async function routeAfterHoursAlert(
   // team — they cannot act, and now nobody else knows.
   if (!input.audience.includes(onCall)) {
     return { ...whole, reason: "on_call_cannot_see_thread" };
+  }
+
+  // Nor is a page they would never get: the caller waits, and so does everybody
+  // who could have called back.
+  if (!(await canBeAlerted(db, input, onCall))) {
+    return { ...whole, reason: "on_call_cannot_be_alerted" };
   }
 
   // Zero minutes is a legitimate choice for a crew of two: it means "tell

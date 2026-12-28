@@ -18,8 +18,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type Stripe from "stripe";
 
 import { recordAudit } from "../audit/log";
-import { emailLayout } from "../email/html";
-import { sendEmail } from "../email/resend";
+import { emailLayout, escapeHtml } from "../email/html";
+import { sendEmail } from "../email/send";
 import { reportHandledFailure } from "../observability/capture";
 import { pushConsequentialNotice } from "./consequential-push";
 import { SUBSCRIPTION_NOTICE_COPY } from "./subscription-notice-copy";
@@ -145,7 +145,7 @@ export async function noticeCancellation(
       subject: SUBSCRIPTION_NOTICE_COPY.en.cancellationTitle(releaseDate),
       text,
       html: emailLayout(
-        `<p>Someone cancelled the Loonext subscription for <strong>${company.name}</strong>.</p>` +
+        `<p>Someone cancelled the Loonext subscription for <strong>${escapeHtml(company.name)}</strong>.</p>` +
           `<p>Your plan stays active until <strong>${when}</strong>, and you can undo this yourself.</p>` +
           `<p>Thirty days after the plan ends we release your business number. A released number ` +
           `goes back to the carrier and is given to another business. Customers who text the ` +

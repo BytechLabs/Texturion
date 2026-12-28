@@ -61,7 +61,7 @@ export const PLAN_INCLUDED_SEGMENTS: Record<PlanId, number> = {
  * for a customer who legitimately needs more, unlowerable during an abuse
  * event, and unchangeable without a migration and a deploy.
  *
- * WHY EMAIL AND PUSH ARE SEPARATE. The 200 was sized to bound a Resend bill,
+ * WHY EMAIL AND PUSH ARE SEPARATE. The 200 was sized to bound an email bill,
  * and since then D45 retired missed-call emails as noise and the mix moved
  * heavily to push. Push is free at both ends - Web Push and FCM charge
  * nothing, and the only marginal cost is a few Worker CPU-milliseconds - so a
@@ -74,13 +74,13 @@ export const PLAN_INCLUDED_SEGMENTS: Record<PlanId, number> = {
  *
  *   cost/claim = UNIT_COST_CENTS.notificationEmail
  *                  x min(seats, MAX_EMAIL_RECIPIENTS_PER_CLAIM)
- *              = 0.09c x 3 = 0.27c
+ *              = 0.01c x 3 = 0.03c
  *
- *   starter 100/day -> $8.10/mo against $27.71 net  = 29%
- *   pro     250/day -> $20.25/mo against $76.01 net = 27%
+ *   starter 100/day -> $0.90/mo against $27.71 net = 3%
+ *   pro     250/day -> $2.25/mo against $76.01 net = 3%
  *
  * at the ABSOLUTE ceiling, which a real trades business never approaches - a
- * cap is a runaway guard, not a budget. Both plans land near 28% of net in the
+ * cap is a runaway guard, not a budget. Both plans land near 3% of net in the
  * worst case, and they only line up because the fan-out is bounded: without
  * that bound a Pro claim costs five times a Starter one, so Pro would need a
  * LOWER ceiling than Starter to stay solvent. Paying more for fewer

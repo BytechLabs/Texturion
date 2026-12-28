@@ -66,7 +66,7 @@ export function NoteFilesDialog({ noteId, onClose }: { noteId: string; onClose: 
       >
         <DialogContent
           aria-describedby={undefined}
-          className="max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain sm:max-w-md"
+          className="sm:max-w-md"
           {...drop.handlers}
         >
           <DropOverlay active={drop.active} pending={upload.isPending} />

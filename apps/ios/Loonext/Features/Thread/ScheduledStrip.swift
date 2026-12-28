@@ -83,7 +83,7 @@ private struct ScheduledText: View {
     @State private var saving = false
     @State private var draft = ""
 
-    private var mediaLabel: String? { scheduledMediaLabel(row) }
+    private var mediaLabel: String? { scheduledMediaLabel(row, locale: appLocale) }
     private var canEdit: Bool { row.allowed_actions.allows("edit") }
     private var ink: Color { row.isHeld ? BrandColor.overdueAmber : BrandColor.muted500 }
 
@@ -113,24 +113,19 @@ private struct ScheduledText: View {
         VStack(alignment: .trailing, spacing: 4) {
             if actions.isEmpty {
                 bubble
+                line(opens: false)
             } else {
                 Menu {
                     LineActionButtons(actions: actions)
                 } label: {
-                    bubble
+                    VStack(alignment: .trailing, spacing: 4) {
+                        bubble
+                        line(opens: true)
+                    }
+                    .contentShape(Rectangle())
                 }
                 .disabled(saving)
             }
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Image(systemName: row.isHeld ? "exclamationmark.triangle" : "clock")
-                    .font(.scaled(IconSize.small))
-                    .accessibilityHidden(true)
-                Text(scheduledWords(row, locale: appLocale))
-                    .font(.golos(13))
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .foregroundStyle(ink)
-            .padding(.horizontal, 4)
             if row.isHeld, canEdit {
                 Button(t("thread.sendNow")) { sendNow() }
                     .buttonStyle(.secondary)
@@ -157,6 +152,26 @@ private struct ScheduledText: View {
         }
     }
 
+    /// When it goes, or why it hasn't, with the arrow of something that opens.
+    private func line(opens: Bool) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Image(systemName: row.isHeld ? "exclamationmark.triangle" : "clock")
+                .font(.scaled(IconSize.small))
+                .accessibilityHidden(true)
+            Text(scheduledWords(row, locale: appLocale))
+                .font(.golos(13))
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+            if opens {
+                Image(systemName: "chevron.down")
+                    .font(.scaled(IconSize.small))
+                    .accessibilityHidden(true)
+            }
+        }
+        .foregroundStyle(ink)
+        .padding(.horizontal, 4)
+    }
+
     private var bubble: some View {
         VStack(alignment: .leading, spacing: 2) {
             if !row.body.isEmpty {
@@ -177,7 +192,7 @@ private struct ScheduledText: View {
         .padding(.vertical, 10)
         .frame(minHeight: 44)
         .background(BrandColor.paper, in: speechShape(MessageDirection.outbound))
-        .overlay { speechShape(MessageDirection.outbound).strokeBorder(ink, lineWidth: 1) }
+        .edge(speechShape(MessageDirection.outbound), ink)
         .contentShape(speechShape(MessageDirection.outbound))
     }
 
@@ -232,13 +247,16 @@ func scheduledWords(_ row: ScheduledMessage, locale: String, now: Date = Date())
         return AppStrings.translate(locale, "thread.scheduledWaiting")
     }
     if at <= now { return AppStrings.translate(locale, "thread.scheduledGoingOut") }
+    // "8 AM" stays on one line.
     return AppStrings.translate(locale, "thread.scheduledGoesOut", ["when": sendAtOf(row, locale: locale, inSentence: true)])
+        .replacingOccurrences(of: #"(?<=\d) (?=(AM|PM|h)\b)"#, with: "\u{00A0}", options: .regularExpression)
 }
 
 /// "2 photos", or nil when the text is only words.
-func scheduledMediaLabel(_ row: ScheduledMessage) -> String? {
+func scheduledMediaLabel(_ row: ScheduledMessage, locale: String?) -> String? {
     guard let media = row.media, !media.isEmpty else { return nil }
-    return attachmentLabel(kind: sharedMediaKind(media.map { MediaKind.of($0.content_type) }), count: media.count)
+    let kind = sharedMediaKind(media.map { MediaKind.of($0.content_type) })
+    return attachmentLabel(kind: kind, count: media.count, locale: locale)
 }
 
 /// "Tue, 8:00 AM" in the DESTINATION's zone, and this device's when they differ (#539).

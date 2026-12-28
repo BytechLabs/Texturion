@@ -31,6 +31,7 @@ import {
 } from "@/lib/hooks/use-records-delete";
 import { callerName } from "@/lib/format/call";
 import type { Call } from "@/lib/api/types";
+import { sendEach } from "@/lib/api/send-each";
 import type { RecordAction } from "@/lib/record-actions/types";
 import { useNavigate } from "@/lib/use-navigate";
 import { cn } from "@/lib/utils";
@@ -99,6 +100,8 @@ export interface CallActionsInput {
   canMakeTask?: boolean;
   hasVoicemail: boolean;
   canCallBack: boolean;
+  /** One we made is called again, not back. */
+  isOutbound?: boolean;
   contactId: string | null;
   callerE164: string | null;
   /** #722: the server's actions for this call; absent where the surface holds none. */
@@ -129,7 +132,7 @@ export function buildCallActions(input: CallActionsInput): RecordAction[] {
   return [
     {
       id: "call-back",
-      label: t("recordMenu.callBack"),
+      label: t(input.isOutbound ? "recordMenu.call" : "recordMenu.callBack"),
       icon: Phone,
       group: "primary",
       allowed: input.canCallBack && (input.allowedActions?.includes("call_back") ?? true),
@@ -256,6 +259,7 @@ export function useCallActions(call: Call, { isOwnPage = false, onDeleted }: {
     canMakeTask: call.outcome === "answered" && call.conversation_id !== null,
     hasVoicemail: (call.voicemail_seconds ?? 0) > 0,
     canCallBack: target !== null,
+    isOutbound: call.direction === "outbound",
     contactId: call.contact_id,
     callerE164: call.caller_e164,
     allowedActions: call.allowed_actions,
@@ -282,7 +286,7 @@ export function useCallActions(call: Call, { isOwnPage = false, onDeleted }: {
       block: afterMenu(() => setConfirmBlock(true)),
       unblock: blockedNumber.unblock,
       deleteVoicemail: () =>
-        deleteVoicemail.mutate(call.id, {
+        sendEach(deleteVoicemail, call.id, {
           onSuccess: () => announceDeleted(t("trash.voicemailDeleted"), [{ kind: "voicemail", id: call.id }]),
           onError: (error) => failure(error, t("trash.voicemailDeleteFailed")),
         }),
@@ -301,7 +305,7 @@ export function useCallActions(call: Call, { isOwnPage = false, onDeleted }: {
           source="call"
           pending={deleteCall.isPending}
           onClose={() => setDeleteOpen(false)}
-          onConfirm={(includeTasks) => deleteCall.mutate({ id: call.id, includeTasks }, {
+          onConfirm={(includeTasks) => sendEach(deleteCall, { id: call.id, includeTasks }, {
             onSuccess: () => {
               setDeleteOpen(false);
               announceDeleted(t("trash.callDeleted"), [{ kind: "call", id: call.id }]);

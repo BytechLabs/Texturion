@@ -89,6 +89,17 @@ begin
   perform pg_temp.has('d', 'f1', 'none', 'PN-6');
   perform pg_temp.has('d', 'f2', 'text', 'PN-6');
   perform pg_temp.has('c', 'f1', 'text', 'PN-6');
+
+  -- Invited back, what they were kept out of last time is gone, for them alone. A number's
+  -- only rule stays, or that number would open to everybody.
+  delete from public.number_access where phone_number_id = '3b000000-0000-4000-8000-0000000000f2';
+  insert into public.number_access (company_id, phone_number_id, principal_kind, principal, level)
+  values ('3b000000-0000-4000-8000-0000000000c1', '3b000000-0000-4000-8000-0000000000f2', 'user',
+          '3b000000-0000-4000-8000-00000000000d', 'text');
+  perform public.api_forget_member_numbers('3b000000-0000-4000-8000-0000000000c1', '3b000000-0000-4000-8000-00000000000d');
+  perform pg_temp.has('d', 'f1', 'text', 'PN-7');
+  perform pg_temp.has('d', 'f2', 'text', 'PN-7');
+  perform pg_temp.has('b', 'f2', 'none', 'PN-7');
   raise notice 'PN PASSED';
 end $$;
 rollback;

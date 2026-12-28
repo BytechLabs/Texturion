@@ -249,8 +249,8 @@ back always available, state persisted server-side (resumable). Flow:
 3. **Plan**: two cards with the price, how many people and how many numbers. One sentence
    covers what both include and links to the fair-use policy; no message counts or per-text
    prices (#85, #121). Then the number with a Change link, the US registration fee for
-   companies that owe it (a checkbox for Canadian ones), and the checkout button with the
-   30-day guarantee under it. The button sits on the first phone screen. "What happens after
+   companies that owe it (a checkbox for Canadian ones), and the checkout button with one
+   line under it: cancel any time, payments aren't refunded (D310). The button sits on the first phone screen. "What happens after
    you pay" says what works when, before payment.
 4. **Stripe Checkout** (hosted) → return to `/onboarding/setting-up`.
 5. **Business and texting details**, for companies that owe US registration (SPEC §4.1).

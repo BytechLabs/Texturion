@@ -58,6 +58,7 @@ function conversationRow(overrides: Record<string, unknown> = {}) {
     status: "open",
     is_spam: false,
     assigned_user_id: null,
+    contact: { id: "dddddddd-1111-4222-8333-444444444444", name: null, phone_e164: "+14155550111" },
     last_message_at: "2026-07-01T10:00:00+00:00",
     closed_at: null,
     created_at: "2026-06-30T10:00:00+00:00",
@@ -256,6 +257,7 @@ describe("GET /v1/conversations (cursor + filter composition)", () => {
       conversationRow({ status: "new", is_spam: true }),
     ]);
     sb.on("GET", "/rest/v1/conversation_member_prefs", () => []);
+    sb.on("GET", "/rest/v1/opt_outs", () => []);
     stubFetch(jwksRoute(auth), sb.route);
 
     const res = await apiRequest(app, env, await auth.token(), "/v1/conversations", {
@@ -268,6 +270,26 @@ describe("GET /v1/conversations (cursor + filter composition)", () => {
     expect(body.data[1].allowed_actions).toEqual(
       expect.arrayContaining(["mark_open", "close", "unmark_spam"]),
     );
+  });
+
+  it("says which customers don't want texts, from one read of this company's opt-outs", async () => {
+    const contact = (phone_e164: string) => ({ id: ASSIGNEE, name: null, phone_e164 });
+    const sb = memberStub();
+    sb.on("POST", "/rest/v1/rpc/api_list_conversations", () => [
+      conversationRow({ contact: contact("+14155550111") }),
+      conversationRow({ contact: contact("+14155550122") }),
+    ]);
+    sb.on("GET", "/rest/v1/conversation_member_prefs", () => []);
+    sb.on("GET", "/rest/v1/opt_outs", () => [{ phone_e164: "+14155550122" }]);
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const res = await apiRequest(app, env, await auth.token(), "/v1/conversations", { companyId: COMPANY_ID });
+    const body = await res.json<{ data: { opted_out: boolean }[] }>();
+    expect(body.data.map((row) => row.opted_out)).toEqual([false, true]);
+    const reads = sb.find("GET", "/rest/v1/opt_outs");
+    expect(reads).toHaveLength(1);
+    expect(reads[0].url.searchParams.get("company_id")).toBe(`eq.${COMPANY_ID}`);
+    expect(reads[0].url.searchParams.get("revoked_at")).toBe("is.null");
   });
 
   it("defaults: limit 25, spam excluded, no filters", async () => {
@@ -391,6 +413,39 @@ describe("GET /v1/conversations (cursor + filter composition)", () => {
     expect(bad.status).toBe(422);
   });
 
+  describe("GET /v1/conversations/:id/arrived", () => {
+    const KEYS = ["0b5f8a52-3c1d-4e6f-8a7b-9c0d1e2f3a4b", "1b5f8a52-3c1d-4e6f-8a7b-9c0d1e2f3a4b"];
+    const ask = async (sb: ReturnType<typeof memberStub>, keys: string) => {
+      stubFetch(jwksRoute(auth), sb.route);
+      return apiRequest(app, env, await auth.token(), `/v1/conversations/${CONV_ID}/arrived?keys=${keys}`, {
+        companyId: COMPANY_ID,
+      });
+    };
+
+    it("names only the caller's own sends in this conversation", async () => {
+      const sb = memberStub();
+      sb.on("GET", "/rest/v1/conversations", () => [conversationRow()]);
+      sb.on("GET", "/rest/v1/messages", () => [{ idempotency_key: KEYS[0] }]);
+      const res = await ask(sb, KEYS.join(","));
+      await expect(res.json()).resolves.toEqual({ data: [KEYS[0]] });
+      const { searchParams } = sb.find("GET", "/rest/v1/messages")[0].url;
+      expect(searchParams.get("company_id")).toBe(`eq.${COMPANY_ID}`);
+      expect(searchParams.get("conversation_id")).toBe(`eq.${CONV_ID}`);
+      expect(searchParams.get("sent_by_user_id")).toBe(`eq.${auth.subject}`);
+      expect(searchParams.get("idempotency_key")).toContain(KEYS[1]);
+    });
+
+    it("reads nothing for a conversation that isn't there, or without keys", async () => {
+      const gone = memberStub();
+      gone.on("GET", "/rest/v1/conversations", () => []);
+      expect((await ask(gone, KEYS[0])).status).toBe(404);
+      expect(gone.find("GET", "/rest/v1/messages")).toHaveLength(0);
+      const none = memberStub();
+      expect((await ask(none, "")).status).toBe(422);
+      expect(none.find("GET", "/rest/v1/messages")).toHaveLength(0);
+    });
+  });
+
   it("a conversation in the Trash has no pinned messages to show", async () => {
     const sb = memberStub();
     sb.on("GET", "/rest/v1/conversations", () => []);
@@ -453,6 +508,7 @@ describe("GET /v1/conversations (cursor + filter composition)", () => {
     );
     const sb = memberStub();
     sb.on("POST", "/rest/v1/rpc/api_list_conversations", () => rows);
+    sb.on("GET", "/rest/v1/opt_outs", () => []);
     stubFetch(jwksRoute(auth), sb.route);
 
     const res = await apiRequest(

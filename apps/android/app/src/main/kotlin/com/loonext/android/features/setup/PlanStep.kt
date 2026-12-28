@@ -176,7 +176,7 @@ internal fun PlanStep(
             modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
             enabled = !busy,
         ) { Text(t("setup.pay")) }
-        Note(t("setup.moneyBack"))
+        Note(t("setup.cancelAnyTime"))
     }
 }
 

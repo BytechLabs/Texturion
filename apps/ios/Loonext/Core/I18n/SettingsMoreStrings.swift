@@ -1192,7 +1192,7 @@ private let settingsMoreIosHomeEn: [String: String] = [
     "settingsMore.auditExported": "Audit log saved",
     "settingsMore.sectionPayments": "Getting paid",
     "settingsMore.sectionTeam": "Team",
-    "settingsMore.sectionTemplates": "Templates & tags",
+    "settingsMore.sectionTemplates": "Saved replies and tags",
     "settingsMore.sectionUsage": "Usage",
     "settingsMore.searchPlaceholder": "Search settings",
     "settingsMore.searchClear": "Clear search",
@@ -1258,7 +1258,7 @@ private let settingsMoreIosHomeFr: [String: String] = [
     "settingsMore.auditExported": "Journal d'audit enregistré",
     "settingsMore.sectionPayments": "Encaisser les paiements",
     "settingsMore.sectionTeam": "Équipe",
-    "settingsMore.sectionTemplates": "Modèles et étiquettes",
+    "settingsMore.sectionTemplates": "Réponses enregistrées et étiquettes",
     "settingsMore.sectionUsage": "Utilisation",
     "settingsMore.searchPlaceholder": "Rechercher dans les paramètres",
     "settingsMore.searchClear": "Effacer la recherche",
@@ -1431,7 +1431,21 @@ private let settingsMoreIosTwoFactorFr: [String: String] = [
 ]
 
 private let settingsMoreIosTeamEn: [String: String] = [
-    "settingsMore.charactersLeft": "{count} characters left",
+    "settingsMore.removedCount": "Removed ({count})",
+    "settingsMore.inviteWaiting": "Waiting",
+    "settingsMore.inviteWorksUntil": "Works until {when}.",
+    "settingsMore.linkWorksUntil": "The link works once, until {when}.",
+    "settingsMore.inviteName": "Name",
+    "settingsMore.inviteNameRequired": "Enter their name.",
+    "settingsMore.newLinkStops": "A new link stops this one.",
+    "settingsMore.noNumbersInWorkspace": "This workspace has no numbers yet.",
+    "settingsMore.inviteExpiredOn": "Expired on {when}.",
+    "settingsMore.shareNewLink": "Share a new link",
+    "settingsMore.inviteByEmail": "Invite by email",
+    "settingsMore.useLinkInstead": "Use a link instead",
+    "settingsMore.linkRules": "Text them the link. It works once, for 7 days.",
+    "settingsMore.sendInvite": "Send invite",
+    "settingsMore.keepMyAccess": "Keep my access",
     "settingsMore.checking": "Checking…",
     "settingsMore.copyLink": "Copy link",
     "settingsMore.memberRemoved": "{name} removed.",
@@ -1439,43 +1453,35 @@ private let settingsMoreIosTeamEn: [String: String] = [
     "settingsMore.removeBody": "They lose access now. Their messages stay.",
     "settingsMore.removeTitle": "Remove {name}?",
     "settingsMore.removedAgo": "Removed {ago}",
-    "settingsMore.removedHeading": "Removed teammates",
     "settingsMore.takesOver": "Who takes over {work}?",
     "settingsMore.taskMany": "{count} tasks",
     "settingsMore.taskOne": "1 task",
-    "settingsMore.done": "Done",
     "settingsMore.email": "Email",
+    "settingsMore.shareInviteLink": "Share a link",
+    "settingsMore.inviteShareText": "Join {company} on Loonext: {link}",
+    "settingsMore.inviteLinkClipLabel": "Invite link",
     "settingsMore.inviteAddNote": "Add a note",
     "settingsMore.enterTeammateEmail": "Enter the teammate's email address.",
     "settingsMore.giveUpAccessTitle": "Give up your own access?",
-    "settingsMore.invite": "Invite",
     "settingsMore.inviteEmailFailed":
         "We couldn't email {email}. The invite link is copied, so you can send it "
         + "yourself.",
     "settingsMore.inviteExpired": "Expired",
-    "settingsMore.inviteLinkCopied": "Invite link copied.",
+    "settingsMore.inviteLinkCopied": "Link copied. Text it to them.",
     "settingsMore.inviteNoteLabel": "Note",
     "settingsMore.inviteNoteOneShot": "They see it once, when they join.",
     "settingsMore.inviteRevoked": "Invite cancelled.",
-    "settingsMore.resendInvite": "Resend",
-    "settingsMore.inviteResent": "Invite resent.",
+    "settingsMore.resendInvite": "Send again",
+    "settingsMore.inviteResent": "Invite sent again.",
     "settingsMore.inviteSentTo": "Invite sent to {email}.",
     "settingsMore.inviteTeammate": "Invite a teammate",
-    "settingsMore.inviting": "Inviting…",
     "settingsMore.makeMeRole": "Make me {role}",
-    "settingsMore.memberAccessFailed": "Couldn't load their access. Try again.",
-    "settingsMore.memberNumbersDesc":
-        "What they can do on each number, and the rule that decided it.",
-    "settingsMore.memberNumbersTitle": "Numbers {name} can reach",
-    "settingsMore.members": "Members",
+    "settingsMore.numberAccessDiffers": "Different for {names}.",
     "settingsMore.nameYou": "{name} (you)",
-    "settingsMore.noNumbersInWorkspace": "This workspace has no numbers yet.",
     "settingsMore.numbersLink": "Numbers they can use",
     "settingsMore.removeFromTeam": "Remove from team",
-    "settingsMore.oneCharacterLeft": "1 character left",
     "settingsMore.onlyAdminsInvite":
         "Only owners and admins can invite or remove teammates.",
-    "settingsMore.pendingInvites": "Not joined yet",
     "settingsMore.revoke": "Cancel invite",
     "settingsMore.roleAdmin": "Admin",
     "settingsMore.roleAdminBlurb":
@@ -1494,7 +1500,21 @@ private let settingsMoreIosTeamEn: [String: String] = [
 ]
 
 private let settingsMoreIosTeamFr: [String: String] = [
-    "settingsMore.charactersLeft": "Il reste {count} caractères",
+    "settingsMore.removedCount": "Retirés ({count})",
+    "settingsMore.inviteWaiting": "En attente",
+    "settingsMore.inviteWorksUntil": "Valide jusqu'au {when}.",
+    "settingsMore.linkWorksUntil": "Le lien est valide une seule fois, jusqu'au {when}.",
+    "settingsMore.inviteName": "Nom",
+    "settingsMore.inviteNameRequired": "Entrez son nom.",
+    "settingsMore.newLinkStops": "Un nouveau lien remplace celui-ci.",
+    "settingsMore.noNumbersInWorkspace": "Cet espace de travail n'a encore aucun numéro.",
+    "settingsMore.inviteExpiredOn": "Expirée depuis le {when}.",
+    "settingsMore.shareNewLink": "Partager un nouveau lien",
+    "settingsMore.inviteByEmail": "Inviter par courriel",
+    "settingsMore.useLinkInstead": "Utiliser plutôt un lien",
+    "settingsMore.linkRules": "Envoyez-lui le lien par texto. Il fonctionne une seule fois, pendant 7 jours.",
+    "settingsMore.sendInvite": "Envoyer l'invitation",
+    "settingsMore.keepMyAccess": "Garder mon accès",
     "settingsMore.checking": "Vérification…",
     "settingsMore.copyLink": "Copier le lien",
     "settingsMore.memberRemoved": "{name} ne fait plus partie de l'équipe.",
@@ -1502,21 +1522,21 @@ private let settingsMoreIosTeamFr: [String: String] = [
     "settingsMore.removeBody": "Cette personne perd l'accès. Ses messages restent.",
     "settingsMore.removeTitle": "Retirer {name} ?",
     "settingsMore.removedAgo": "Retiré {ago}",
-    "settingsMore.removedHeading": "Anciens coéquipiers",
     "settingsMore.takesOver": "Qui prend le relais pour {work} ?",
     "settingsMore.taskMany": "{count} tâches",
     "settingsMore.taskOne": "1 tâche",
-    "settingsMore.done": "Terminé",
     "settingsMore.email": "Courriel",
+    "settingsMore.shareInviteLink": "Partager un lien",
+    "settingsMore.inviteShareText": "Rejoignez {company} sur Loonext : {link}",
+    "settingsMore.inviteLinkClipLabel": "Lien d'invitation",
     "settingsMore.inviteAddNote": "Ajouter une note",
     "settingsMore.enterTeammateEmail": "Entrez l'adresse courriel du coéquipier.",
     "settingsMore.giveUpAccessTitle": "Renoncer à votre propre accès ?",
-    "settingsMore.invite": "Inviter",
     "settingsMore.inviteEmailFailed":
         "Nous n'avons pas pu écrire à {email}. Le lien d'invitation est copié, vous "
         + "pouvez l'envoyer vous-même.",
     "settingsMore.inviteExpired": "Expirée",
-    "settingsMore.inviteLinkCopied": "Lien d'invitation copié.",
+    "settingsMore.inviteLinkCopied": "Lien copié. Envoyez-le par texto.",
     "settingsMore.inviteNoteLabel": "Note",
     "settingsMore.inviteNoteOneShot": "Affichée une seule fois, à son arrivée.",
     "settingsMore.inviteRevoked": "Invitation annulée.",
@@ -1524,23 +1544,14 @@ private let settingsMoreIosTeamFr: [String: String] = [
     "settingsMore.inviteResent": "Invitation renvoyée.",
     "settingsMore.inviteSentTo": "Invitation envoyée à {email}.",
     "settingsMore.inviteTeammate": "Inviter un coéquipier",
-    "settingsMore.inviting": "Invitation…",
     "settingsMore.makeMeRole": "Faites de moi un {role}",
-    "settingsMore.memberAccessFailed": "Impossible de charger son accès. Réessayez.",
-    "settingsMore.memberNumbersDesc":
-        "Ce que cette personne peut faire sur chaque numéro, et la règle "
-        + "qui l'a décidé.",
-    "settingsMore.memberNumbersTitle": "Numéros que {name} peut joindre",
-    "settingsMore.members": "Membres",
+    "settingsMore.numberAccessDiffers": "Différent pour {names}.",
     "settingsMore.nameYou": "{name} (vous)",
-    "settingsMore.noNumbersInWorkspace": "Cet espace de travail n'a encore aucun numéro.",
     "settingsMore.numbersLink": "Numéros accessibles",
     "settingsMore.removeFromTeam": "Retirer de l'équipe",
-    "settingsMore.oneCharacterLeft": "Il reste 1 caractère",
     "settingsMore.onlyAdminsInvite":
         "Seuls les propriétaires et les administrateurs peuvent inviter ou "
         + "retirer des collègues.",
-    "settingsMore.pendingInvites": "Pas encore arrivés",
     "settingsMore.revoke": "Annuler l'invitation",
     "settingsMore.roleAdmin": "Admin",
     "settingsMore.roleAdminBlurb":
@@ -1607,49 +1618,47 @@ private let settingsMoreIosTagsFr: [String: String] = [
 ]
 
 private let settingsMoreIosTemplatesEn: [String: String] = [
-    "settingsMore.createTemplate": "Create template",
+    "settingsMore.createTemplate": "Save reply",
     "settingsMore.deleteTemplateBody":
-        "It disappears from the composer's Templates picker for the whole "
-        + "crew. This can't be undone.",
+        "It disappears for the whole team. This can't be undone.",
     "settingsMore.deleteTemplateTitle": "Delete \"{name}\"?",
-    "settingsMore.editTemplate": "Edit template",
+    "settingsMore.editTemplate": "Edit saved reply",
     "settingsMore.keepIt": "Keep it",
-    "settingsMore.newTemplate": "New template",
+    "settingsMore.newTemplate": "New saved reply",
     "settingsMore.noTemplatesYet":
-        "No templates yet. Save a reply you type all the time.",
+        "No saved replies yet. Save one you type all the time.",
     "settingsMore.previewFor": "Preview for {name}",
     "settingsMore.templateCategory": "Category (optional)",
-    "settingsMore.templateCreated": "Template created.",
-    "settingsMore.templateDeleted": "Template deleted.",
+    "settingsMore.templateCreated": "Reply saved.",
+    "settingsMore.templateDeleted": "Saved reply deleted.",
     "settingsMore.templateMessage": "Message",
     "settingsMore.templateMessageSample": "On our way. See you in about 20 minutes.",
     "settingsMore.templateName": "Name",
     "settingsMore.templateNameSample": "On my way",
-    "settingsMore.templateSaved": "Template saved.",
+    "settingsMore.templateSaved": "Reply saved.",
 ]
 
 private let settingsMoreIosTemplatesFr: [String: String] = [
-    "settingsMore.createTemplate": "Créer le modèle",
+    "settingsMore.createTemplate": "Enregistrer la réponse",
     "settingsMore.deleteTemplateBody":
-        "Il disparaît du sélecteur Modèles du composeur pour toute "
-        + "l'équipe. Cette action est irréversible.",
+        "Elle disparaît pour toute l'équipe. Cette action est irréversible.",
     "settingsMore.deleteTemplateTitle": "Supprimer « {name} » ?",
-    "settingsMore.editTemplate": "Modifier le modèle",
+    "settingsMore.editTemplate": "Modifier la réponse enregistrée",
     "settingsMore.keepIt": "Le garder",
-    "settingsMore.newTemplate": "Nouveau modèle",
+    "settingsMore.newTemplate": "Nouvelle réponse enregistrée",
     "settingsMore.noTemplatesYet":
-        "Aucun modèle pour l'instant. Enregistrez une réponse que vous "
-        + "écrivez tout le temps.",
+        "Aucune réponse enregistrée pour l'instant. Enregistrez celle que "
+        + "vous écrivez tout le temps.",
     "settingsMore.previewFor": "Aperçu pour {name}",
     "settingsMore.templateCategory": "Catégorie (facultatif)",
-    "settingsMore.templateCreated": "Modèle créé.",
-    "settingsMore.templateDeleted": "Modèle supprimé.",
+    "settingsMore.templateCreated": "Réponse enregistrée.",
+    "settingsMore.templateDeleted": "Réponse enregistrée supprimée.",
     "settingsMore.templateMessage": "Message",
     "settingsMore.templateMessageSample":
         "Nous sommes en route. On arrive dans une vingtaine de minutes.",
     "settingsMore.templateName": "Nom",
     "settingsMore.templateNameSample": "En route",
-    "settingsMore.templateSaved": "Modèle enregistré.",
+    "settingsMore.templateSaved": "Réponse enregistrée.",
 ]
 
 private let settingsMoreIosGreetingEn: [String: String] = [
@@ -2190,7 +2199,7 @@ private let settingsMoreIosNumbersFr: [String: String] = [
         "Seulement les personnes que vous choisissez. Les admins textent "
         + "toujours.",
     "settingsMore.cantReachLoonext": "Impossible de joindre Loonext. Vérifiez votre connexion.",
-    "settingsMore.levelNote": "Consultation et notes seulement",
+    "settingsMore.levelNote": "Lecture et notes",
     "settingsMore.levelText": "Peut texter",
     "settingsMore.numberHealthCause":
         "Les fournisseurs se mettent parfois à filtrer un numéro, souvent "

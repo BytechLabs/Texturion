@@ -1,5 +1,56 @@
 # Changelog
 
+## [0.39.0](https://github.com/BytechLabs/Texturion/compare/web-v0.38.1...web-v0.39.0) (2026-12-28)
+
+
+### Features
+
+* **clients:** invite a teammate with a link you text them ([#1492](https://github.com/BytechLabs/Texturion/issues/1492)) ([ab3cb1e](https://github.com/BytechLabs/Texturion/commit/ab3cb1e755b7ef30e8e52808ae9759b94adb86f6))
+* **clients:** what needs you now is one short list ([#1493](https://github.com/BytechLabs/Texturion/issues/1493)) ([efaa1cb](https://github.com/BytechLabs/Texturion/commit/efaa1cbbbee616844ed422644f2997661611c684))
+
+
+### Bug Fixes
+
+* **clients:** a file you attach shows its name, not its size ([#1503](https://github.com/BytechLabs/Texturion/issues/1503)) ([debb5f7](https://github.com/BytechLabs/Texturion/commit/debb5f71a6150abb1c25c04ba6c933b792e0fd24))
+* **legal:** privacy pages say how long backups keep deleted data ([#1570](https://github.com/BytechLabs/Texturion/issues/1570)) ([a085f0a](https://github.com/BytechLabs/Texturion/commit/a085f0a697e65ba56b58490172bf952b70544066))
+* **web:** a French time stays on one line ([#1542](https://github.com/BytechLabs/Texturion/issues/1542)) ([29f142e](https://github.com/BytechLabs/Texturion/commit/29f142eaf3b932eb3dd1b5c4be5ee0ff49d9d743))
+* **web:** a long text keeps its width on a phone ([#1550](https://github.com/BytechLabs/Texturion/issues/1550)) ([751810b](https://github.com/BytechLabs/Texturion/commit/751810b4804ab4fc953af4199c487e63fec71da2))
+* **web:** easier to read a failed text and a long count ([#1537](https://github.com/BytechLabs/Texturion/issues/1537)) ([c2556ed](https://github.com/BytechLabs/Texturion/commit/c2556edbab53a1abf02c954469ab4b84cdd6984c))
+* **web:** two-factor offers only what the sign-in page can ask for ([#1558](https://github.com/BytechLabs/Texturion/issues/1558)) ([e1ea35a](https://github.com/BytechLabs/Texturion/commit/e1ea35a781047acb2977e3ceffea7f5cc9be4ff4))
+* **web:** undo works while a task or a form is open ([#1536](https://github.com/BytechLabs/Texturion/issues/1536)) ([6da9164](https://github.com/BytechLabs/Texturion/commit/6da916435a3d16a6809d5b2d6a757ae619416ab5))
+* **web:** you're told when a change wasn't saved ([#1541](https://github.com/BytechLabs/Texturion/issues/1541)) ([5730f36](https://github.com/BytechLabs/Texturion/commit/5730f36ac7b61ea4b031a5f2187e692c253787d3))
+
+## [0.38.1](https://github.com/BytechLabs/Texturion/compare/web-v0.38.0...web-v0.38.1) (2026-12-27)
+
+
+### Performance
+
+* **api:** room for many more people to be online at once ([#1519](https://github.com/BytechLabs/Texturion/issues/1519)) ([2a335c3](https://github.com/BytechLabs/Texturion/commit/2a335c37fd0a9f0df1c5449ce997bc684445a012))
+
+## [0.38.0](https://github.com/BytechLabs/Texturion/compare/web-v0.37.0...web-v0.38.0) (2026-12-27)
+
+
+### Features
+
+* **clients:** automatic texts read the way they are sent ([#1475](https://github.com/BytechLabs/Texturion/issues/1475)) ([968c45c](https://github.com/BytechLabs/Texturion/commit/968c45c0c31b74e034a93d90598fecbd9699ae3b))
+* **clients:** contacts, notifications and Lou as plain lists ([#1480](https://github.com/BytechLabs/Texturion/issues/1480)) ([f056882](https://github.com/BytechLabs/Texturion/commit/f0568828709c27628e4bc47bd60e61d082776723))
+* **clients:** numbers, templates and workspace as plain rows ([#1479](https://github.com/BytechLabs/Texturion/issues/1479)) ([cc06908](https://github.com/BytechLabs/Texturion/commit/cc0690810d39fbb021962cb8333b0cc83add7690))
+* **clients:** one contact to read and one row above each list ([#1495](https://github.com/BytechLabs/Texturion/issues/1495)) ([7540845](https://github.com/BytechLabs/Texturion/commit/7540845d1ed692637d6cc1081a79c0a69afa0923))
+* **clients:** one line says what a customer needs first ([#1484](https://github.com/BytechLabs/Texturion/issues/1484)) ([c30959d](https://github.com/BytechLabs/Texturion/commit/c30959d0649153c34296876109397d5b5e5f2e12))
+* **clients:** press a blocked number, key or device for more ([#1476](https://github.com/BytechLabs/Texturion/issues/1476)) ([4822bbf](https://github.com/BytechLabs/Texturion/commit/4822bbfdfb923707ea78dfb106a40e8a596643f8))
+* **clients:** press a connection to see how it is doing ([#1466](https://github.com/BytechLabs/Texturion/issues/1466)) ([21d4ba4](https://github.com/BytechLabs/Texturion/commit/21d4ba446ca61d169370b140341197b163268030))
+* **clients:** see billing and usage at a glance ([#1474](https://github.com/BytechLabs/Texturion/issues/1474)) ([474a2d9](https://github.com/BytechLabs/Texturion/commit/474a2d98290ed626a29a188e50f1b801ccf265b9))
+* **clients:** set up your business one question at a time ([#1478](https://github.com/BytechLabs/Texturion/issues/1478)) ([48af482](https://github.com/BytechLabs/Texturion/commit/48af482aeb53b62bd2eae1fbcd2efd50b52e6c8a))
+* **clients:** shorter settings, with what needs you on top ([#1472](https://github.com/BytechLabs/Texturion/issues/1472)) ([55d0fed](https://github.com/BytechLabs/Texturion/commit/55d0fed060ff876ec6d8227897fd28d550efb026))
+* **web:** a shorter website that says each thing once ([#1473](https://github.com/BytechLabs/Texturion/issues/1473)) ([40547e8](https://github.com/BytechLabs/Texturion/commit/40547e8ba44ce1dace3631c44f29924807372d17))
+* **web:** short feature and trade pages that say it once ([#1485](https://github.com/BytechLabs/Texturion/issues/1485)) ([a702962](https://github.com/BytechLabs/Texturion/commit/a702962ee6419dd17adfe83f7863f3d06d5b3dc7))
+
+
+### Bug Fixes
+
+* **web:** no black box stays behind once a menu closes ([#1494](https://github.com/BytechLabs/Texturion/issues/1494)) ([70a0633](https://github.com/BytechLabs/Texturion/commit/70a0633d6388e68bb6ef7a38961ba7c642f7a366))
+* **web:** search shows only what matches, best match first ([#1481](https://github.com/BytechLabs/Texturion/issues/1481)) ([b1d5af5](https://github.com/BytechLabs/Texturion/commit/b1d5af5eca58b9f575ab375241b30de7870cbf87))
+
 ## [0.37.0](https://github.com/BytechLabs/Texturion/compare/web-v0.36.0...web-v0.37.0) (2026-12-26)
 
 

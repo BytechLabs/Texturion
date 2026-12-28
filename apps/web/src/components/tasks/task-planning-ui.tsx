@@ -337,7 +337,7 @@ function RepeatDialog({
 
   return (
     <Dialog open onOpenChange={(next) => !next && onClose()}>
-      <DialogContent aria-describedby={undefined} className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
+      <DialogContent aria-describedby={undefined} className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{t("tasks.repeat")}</DialogTitle>
         </DialogHeader>
@@ -565,7 +565,7 @@ export function ScopeDialog({
   const del = mode === "delete";
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onCancel()}>
-      <DialogContent className="sm:max-w-sm">
+      <DialogContent showCloseButton={false} className="sm:max-w-sm">
         <DialogHeader>
           <DialogTitle>
             {t(del ? "tasks.deleteScopeTitle" : "tasks.scopeTitle")}

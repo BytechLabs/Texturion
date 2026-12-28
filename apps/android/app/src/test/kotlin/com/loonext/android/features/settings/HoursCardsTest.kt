@@ -8,6 +8,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -84,6 +85,7 @@ class HoursCardsTest {
     private val patches = CopyOnWriteArrayList<String>()
     private var hoursOpened = 0
 
+    @Volatile private var refusesPatches = false
     @Volatile private var members = DANA
     @Volatile private var shifts = "[]"
     private val shiftBodies = CopyOnWriteArrayList<String>()
@@ -108,6 +110,7 @@ class HoursCardsTest {
                 "PATCH /v1/company" -> {
                     val patch = request.body?.utf8().orEmpty()
                     patches += patch
+                    if (refusesPatches) return MockResponse(code = 503, body = "{}")
                     MockResponse(body = JsonObject(companyJson() + Json.parseToJsonElement(patch).jsonObject).toString())
                 }
                 "GET /v1/members" -> MockResponse(body = """{"data":[$members]}""")
@@ -231,9 +234,30 @@ class HoursCardsTest {
     }
 
     @Test
+    fun `a card's name opens and shuts it, and leaves its switch alone`() {
+        company = company.copy(away_enabled = true)
+        render()
+        press(en("settings.awayEnable"))
+        assertEquals(1, boxes(en("settings.awayMessageLabel")))
+        press(en("settings.awayEnable"))
+        assertEquals(0, boxes(en("settings.awayMessageLabel")))
+        assertEquals(0, patches.size)
+    }
+
+    @Test
+    fun `an away reply that names a word nobody is alerted about says so on the shut card`() {
+        val message = "In an emergency, reply HELPME."
+        company = company.copy(away_enabled = true, away_message = message)
+        render()
+        val warning = awayEmergencyNotice(true, message, company.effectiveEmergencyWords)
+        assertEquals(1, count(warning!!.text))
+    }
+
+    @Test
     fun `the away message saves as it is typed`() {
         company = company.copy(away_enabled = true, away_message = "Back at eight. In an emergency, reply URGENT.")
         render()
+        compose.openCard()
 
         compose.onNodeWithText(company.away_message!!).performScrollTo()
             .performTextReplacement("Back at nine. In an emergency, reply URGENT.")
@@ -249,12 +273,34 @@ class HoursCardsTest {
         var isOpen by mutableStateOf(true)
         company = company.copy(mctb_enabled = true, mctb_message = "Call you back soon.")
         render { if (isOpen) MissedCallTextCard(it, company) { next -> company = next } }
+        compose.openCard()
 
         compose.onNodeWithText("Call you back soon.").performScrollTo()
             .performTextReplacement("Text us your address.")
         isOpen = false
 
         awaitPatch("""{"mctb_message":"Text us your address."}""")
+    }
+
+    @Test
+    fun `words that couldn't be saved on leaving are said to be lost`() {
+        var isOpen by mutableStateOf(true)
+        val said = CopyOnWriteArrayList<String>()
+        company = company.copy(mctb_enabled = true, mctb_message = "Call you back soon.")
+        render {
+            LaunchedEffect(Unit) { graph.taskNotices.collect { notice -> said += notice.text } }
+            if (isOpen) MissedCallTextCard(it, company) { next -> company = next }
+        }
+        refusesPatches = true
+        compose.openCard()
+
+        compose.onNodeWithText("Call you back soon.").performScrollTo()
+            .performTextReplacement("Text us your address.")
+        isOpen = false
+
+        awaitUntil("the notice") { said.isNotEmpty() }
+        assertEquals(listOf(en("contactsTasks.saveFailed")), said.toList())
+        assertEquals(1, patches.size)
     }
 
     @Test
@@ -327,15 +373,26 @@ class HoursCardsTest {
     @Test
     fun `an emergency word saves as soon as it is added`() {
         render { EmergencyCard(it, company) { next -> company = next } }
+        compose.openCard()
         compose.onNodeWithText(en("settings.emergencyAddWordLabel")).performTextInput("flood")
         press(en("settings.emergencyAddWordAction"))
         awaitPatch("""{"emergency_keywords":["URGENT","SOS","FLOOD"]}""")
     }
 
     @Test
+    fun `a card can't be shut over a word that is typed but not added`() {
+        render { EmergencyCard(it, company) { next -> company = next } }
+        compose.openCard()
+        compose.onNodeWithText(en("settings.emergencyAddWordLabel")).performTextInput("flood")
+        press(en("settings.emergencyAlertLabel"))
+        assertEquals(1, count("SOS"))
+    }
+
+    @Test
     fun `an emergency word goes when it is pressed, but never the last one`() {
         company = company.copy(emergency_effective_keywords = listOf("URGENT"))
         render { EmergencyCard(it, company) { next -> company = next } }
+        compose.openCard()
         press("URGENT")
         awaitUntil("the reason") { count(en("settings.emergencyKeepOneWord")) == 1 }
         assertEquals(0, patches.size)

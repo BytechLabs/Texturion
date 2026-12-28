@@ -37,14 +37,14 @@ values ('1a000000-0000-4000-8000-000000000901', 'owner@pause.test',
 insert into public.companies
   (id, name, owner_user_id, country, requested_area_code, aup_accepted_at,
    subscription_status, plan, current_period_start, current_period_end,
-   overage_cap_multiplier)
+   overage_cap_multiplier, emergency_reply_enabled)
 values
   ('2a000000-0000-4000-8000-000000000901', 'Paused Co',
    '1a000000-0000-4000-8000-000000000901', 'US', '613', now(),
-   'active', 'starter', now() - interval '1 day', now() + interval '29 days', 3.00),
+   'active', 'starter', now() - interval '1 day', now() + interval '29 days', 3.00, true),
   ('2a000000-0000-4000-8000-000000000902', 'Working Co',
    '1a000000-0000-4000-8000-000000000901', 'US', '613', now(),
-   'active', 'starter', now() - interval '1 day', now() + interval '29 days', 3.00);
+   'active', 'starter', now() - interval '1 day', now() + interval '29 days', 3.00, true);
 
 insert into public.phone_numbers
   (id, company_id, status, provisioning_key, country, number_e164)

@@ -12,6 +12,7 @@ import type { SupabaseStub } from '../test/routes-harness';
 import { completeEnv, createTestAuth, jwksRoute, requireString, stubFetch } from '../test/support';
 import type { FetchRoute, TestAuth } from '../test/support';
 import { publicInviteRoutes, teamRoutes } from "./team";
+import { EMAIL_URL, sentEmail } from "../test/email-support";
 
 const env = completeEnv();
 const COMPANY_ID = "8a1b3c5d-7e9f-4a2b-8c4d-6e8f0a2b4c6d";
@@ -61,8 +62,9 @@ function seatStub(
   plan: string | null,
   activeMembers: number,
   pendingInvites: number,
+  status = "active",
 ): void {
-  sb.on("GET", "/rest/v1/companies", () => [{ plan }]);
+  sb.on("GET", "/rest/v1/companies", () => [{ plan, subscription_status: status }]);
   sb.on("HEAD", "/rest/v1/company_members", () => countResponse(activeMembers));
   sb.on("HEAD", "/rest/v1/invites", () => countResponse(pendingInvites));
 }
@@ -202,6 +204,23 @@ describe("POST /v1/invites (O/A + seat formula)", () => {
     expect(sb.find("POST", "/auth/v1/admin/generate_link")).toEqual([]);
   });
 
+  it("doesn't email anybody for a workspace without an active plan", async () => {
+    const sb = stubWithRole("owner");
+    seatStub(sb, null, 1, 0, "incomplete");
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const res = await apiRequest(app, env, await auth.token(), "/v1/invites", {
+      method: "POST",
+      companyId: COMPANY_ID,
+      body: { email: "new@crew.example", role: "member" },
+    });
+
+    await expect(res.json()).resolves.toMatchObject({
+      error: { code: "subscription_inactive", message_key: "apiRefusals.teamInviteNeedsPlan" },
+    });
+    expect(sb.find("POST", CREATE_INVITE_RPC)).toEqual([]);
+  });
+
   it("409s when active members + pending invites would exceed plan seats", async () => {
     // Starter = 3 seats; 2 active + 1 pending = full (a 4th would exceed).
     const sb = stubWithRole("owner");
@@ -255,14 +274,14 @@ describe("POST /v1/invites (O/A + seat formula)", () => {
   it("sends one branded invite with the Supabase token hash and workspace language", async () => {
     const sb = stubWithRole("admin");
     sb.on("GET", "/rest/v1/companies", () => [
-      { plan: "starter", name: "Pine Plumbing", locale: "fr-CA" },
+      { plan: "starter", subscription_status: "active", name: "Pine Plumbing", locale: "fr-CA" },
     ]);
     sb.on("GET", "/rest/v1/profiles", () => [{ display_name: "Ana" }]);
     seatStub(sb, "starter", 2, 0);
     stubInviteCreation(sb);
     stubNewAuthInvite(sb);
-    const resend = resendCapture();
-    stubFetch(jwksRoute(auth), sb.route, resend.route);
+    const mail = emailCapture();
+    stubFetch(jwksRoute(auth), sb.route, mail.route);
 
     const res = await apiRequest(app, env, await auth.token(), "/v1/invites", {
       method: "POST",
@@ -289,17 +308,17 @@ describe("POST /v1/invites (O/A + seat formula)", () => {
     expect(generated.map((call) => call.body)).toEqual([
       { type: "invite", email: "new@crew.example", data: { locale: "fr-CA" } },
     ]);
-    expect(resend.calls).toHaveLength(1);
-    expect(resend.calls[0]).toMatchObject({
+    expect(mail.calls).toHaveLength(1);
+    expect(mail.calls[0]).toMatchObject({
       to: ["new@crew.example"],
       subject: "Ana vous invite à rejoindre Pine Plumbing sur Loonext",
       text: expect.stringContaining("Vous avez 7 jours pour rejoindre l’espace de travail."),
       html: expect.stringContaining("Bienvenue &lt;Ana&gt;!"),
     });
-    expect(resend.calls[0].html).toContain('<html lang="fr-CA">');
-    expect(resend.calls[0].text).toContain("Si le lien expire");
-    expect(resend.calls[0].text).toContain("Ce message de service concerne votre compte Loonext.");
-    const href = /https?:\/\/[^\s]+/.exec(String(resend.calls[0].text))?.[0];
+    expect(mail.calls[0].html).toContain('<html lang="fr-CA">');
+    expect(mail.calls[0].text).toContain("Si le lien expire");
+    expect(mail.calls[0].text).toContain("Ce message de service concerne votre compte Loonext.");
+    const href = /https?:\/\/[^\s]+/.exec(String(mail.calls[0].text))?.[0];
     expect(href).toBeDefined();
     const link = new URL(href!);
     expect(link.pathname).toBe("/auth/confirm");
@@ -392,7 +411,7 @@ describe("POST /v1/invites (O/A + seat formula)", () => {
     stubInviteCreation(sb);
     sb.on("GET", "/rest/v1/profiles", () => []);
     stubNewAuthInvite(sb);
-    stubFetch(jwksRoute(auth), sb.route, resendCapture().route);
+    stubFetch(jwksRoute(auth), sb.route, emailCapture().route);
 
     const res = await apiRequest(app, env, await auth.token(), "/v1/invites", {
       method: "POST",
@@ -419,7 +438,7 @@ describe("POST /v1/invites (O/A + seat formula)", () => {
       stubInviteCreation(sb);
       sb.on("GET", "/rest/v1/profiles", () => []);
       stubNewAuthInvite(sb);
-      stubFetch(jwksRoute(auth), sb.route, resendCapture().route);
+      stubFetch(jwksRoute(auth), sb.route, emailCapture().route);
       const res = await apiRequest(app, env, await auth.token(), "/v1/invites", {
         method: "POST",
         companyId: COMPANY_ID,
@@ -448,26 +467,26 @@ describe("POST /v1/invites (O/A + seat formula)", () => {
     expect(sb.find("POST", CREATE_INVITE_RPC)).toHaveLength(0);
   });
 
-  /** Capture route for the direct Resend send (#109 existing-account branch). */
-  function resendCapture(status = 200) {
+  /** Capture route for the direct send (#109 existing-account branch). */
+  function emailCapture(status = 200) {
     const calls: Record<string, unknown>[] = [];
     const route: FetchRoute = async (url, request) => {
-      if (url.href !== "https://api.resend.com/emails") return undefined;
-      calls.push(await request.clone().json<Record<string, unknown>>());
+      if (url.href !== EMAIL_URL) return undefined;
+      calls.push(await sentEmail(request));
       return Response.json(
-        status === 200 ? { id: "email_1" } : { message: "smtp down" },
+        status === 200 ? { MessageId: "email_1" } : { message: "smtp down" },
         { status },
       );
     };
     return { route, calls };
   }
 
-  it("#109: an already-registered email gets a DIRECT Resend invite (email_sent:true)", async () => {
+  it("#109: an already-registered email gets a DIRECT email invite (email_sent:true)", async () => {
     const sb = stubWithRole("owner");
     // The companies responder carries `name` for the email copy; it also serves
     // the plan read (registered before seatStub's, so it wins).
     sb.on("GET", "/rest/v1/companies", () => [
-      { plan: "pro", name: "Acme Plumbing" },
+      { plan: "pro", subscription_status: "active", name: "Acme Plumbing" },
     ]);
     seatStub(sb, "pro", 4, 0);
     stubInviteCreation(sb);
@@ -482,8 +501,8 @@ describe("POST /v1/invites (O/A + seat formula)", () => {
         { status: 422 },
       ),
     );
-    const resend = resendCapture();
-    stubFetch(jwksRoute(auth), sb.route, resend.route);
+    const mail = emailCapture();
+    stubFetch(jwksRoute(auth), sb.route, mail.route);
 
     const res = await apiRequest(app, env, await auth.token(), "/v1/invites", {
       method: "POST",
@@ -496,8 +515,8 @@ describe("POST /v1/invites (O/A + seat formula)", () => {
     await expect(res.json()).resolves.toMatchObject({ email_sent: true });
     expect(sb.find("DELETE", "/rest/v1/invites")).toHaveLength(0);
 
-    expect(resend.calls).toHaveLength(1);
-    const email = resend.calls[0] as {
+    expect(mail.calls).toHaveLength(1);
+    const email = mail.calls[0] as {
       to: string[];
       subject: string;
       text: string;
@@ -524,8 +543,8 @@ describe("POST /v1/invites (O/A + seat formula)", () => {
         { status: 422 },
       ),
     );
-    const resend = resendCapture(500);
-    stubFetch(jwksRoute(auth), sb.route, resend.route);
+    const mail = emailCapture(400);
+    stubFetch(jwksRoute(auth), sb.route, mail.route);
 
     const res = await apiRequest(app, env, await auth.token(), "/v1/invites", {
       method: "POST",
@@ -546,7 +565,7 @@ describe("POST /v1/invites (O/A + seat formula)", () => {
     sb.on("GET", "/rest/v1/profiles", () => []);
     stubNewAuthInvite(sb);
     sb.on("DELETE", "/rest/v1/invites", () => new Response(null, { status: 204 }));
-    stubFetch(jwksRoute(auth), sb.route, resendCapture(500).route);
+    stubFetch(jwksRoute(auth), sb.route, emailCapture(400).route);
 
     const res = await apiRequest(app, env, await auth.token(), "/v1/invites", {
       method: "POST",
@@ -570,8 +589,8 @@ describe("POST /v1/invites (O/A + seat formula)", () => {
       ),
     );
     sb.on("DELETE", "/rest/v1/invites", () => new Response(null, { status: 204 }));
-    const resend = resendCapture();
-    stubFetch(jwksRoute(auth), sb.route, resend.route);
+    const mail = emailCapture();
+    stubFetch(jwksRoute(auth), sb.route, mail.route);
 
     const response = await apiRequest(app, env, await auth.token(), "/v1/invites", {
       method: "POST",
@@ -580,7 +599,7 @@ describe("POST /v1/invites (O/A + seat formula)", () => {
     });
 
     expect(response.status).toBe(500);
-    expect(resend.calls).toHaveLength(0);
+    expect(mail.calls).toHaveLength(0);
     expect(sb.find("DELETE", "/rest/v1/invites")).toHaveLength(1);
     expect(sb.find("POST", "/rest/v1/audit_log")).toHaveLength(0);
   });
@@ -626,8 +645,8 @@ describe("POST /v1/invites (O/A + seat formula)", () => {
       return new Response(null, { status: 204 });
     });
     stubNewAuthInvite(sb);
-    const resend = resendCapture();
-    stubFetch(jwksRoute(auth), sb.route, resend.route);
+    const mail = emailCapture();
+    stubFetch(jwksRoute(auth), sb.route, mail.route);
 
     const res = await apiRequest(app, env, await auth.token(), "/v1/invites", {
       method: "POST",
@@ -637,11 +656,11 @@ describe("POST /v1/invites (O/A + seat formula)", () => {
 
     expect(res.status).toBe(201);
     await expect(res.json()).resolves.toMatchObject({ id: INVITE_ID, role: "bookkeeper", email_sent: true });
-    expect(resend.calls).toHaveLength(1);
-    expect(resend.calls[0].text).toContain(`%2Finvite%2F${INVITE_ID}`);
+    expect(mail.calls).toHaveLength(1);
+    expect(mail.calls[0].text).toContain(`%2Finvite%2F${INVITE_ID}`);
   });
 
-  it.each([200, 500])("resends an invite and handles provider status %s", async (status) => {
+  it.each([200, 400])("resends an invite and handles provider status %s", async (status) => {
     const sb = stubWithRole("owner");
     seatStub(sb, "starter", 1, 2);
     const original = {
@@ -662,16 +681,16 @@ describe("POST /v1/invites (O/A + seat formula)", () => {
     sb.on("GET", "/rest/v1/profiles", () => []);
     sb.on("PATCH", "/rest/v1/invites", () => new Response(null, { status: 204 }));
     stubNewAuthInvite(sb);
-    const resend = resendCapture(status);
-    stubFetch(jwksRoute(auth), sb.route, resend.route);
+    const mail = emailCapture(status);
+    stubFetch(jwksRoute(auth), sb.route, mail.route);
 
     const response = await apiRequest(app, env, await auth.token(), `/v1/invites/${INVITE_ID}/resend`, {
       method: "POST",
       companyId: COMPANY_ID,
     });
-    expect(resend.calls[0].text).toContain(original.note);
-    expect(response.status).toBe(status);
+    expect(mail.calls[0].text).toContain(original.note);
     const resent = status === 200;
+    expect(response.status).toBe(resent ? 200 : 500);
     const body = await response.json<{ id?: string; email_sent?: boolean }>();
     expect(body.id).toBe(resent ? INVITE_ID : undefined);
     expect(body.email_sent).toBe(resent ? true : undefined);
@@ -911,11 +930,11 @@ describe("POST /v1/invites/accept (company-exempt)", () => {
   });
 
   it("the same acceptance applied twice creates one membership and sends one note", async () => {
-    const resend: Record<string, unknown>[] = [];
-    const resendRoute: FetchRoute = async (url, request) => {
-      if (url.href !== "https://api.resend.com/emails") return undefined;
-      resend.push(await request.clone().json<Record<string, unknown>>());
-      return Response.json({ id: "email_1" });
+    const mails: Record<string, unknown>[] = [];
+    const emailRoute: FetchRoute = async (url, request) => {
+      if (url.href !== EMAIL_URL) return undefined;
+      mails.push(await sentEmail(request));
+      return Response.json({ MessageId: "email_1" });
     };
     // The invite row the route reads is the one the accept stamp updates.
     const invite: Record<string, unknown> = pendingInvite({
@@ -933,7 +952,7 @@ describe("POST /v1/invites/accept (company-exempt)", () => {
     });
     sb.on("POST", "/rest/v1/rpc/api_claim_backup_owner_prompt", () => []);
     sb.on("GET", "/rest/v1/companies", () => [{ plan: "pro", name: "Ace Plumbing" }]);
-    stubFetch(jwksRoute(auth), resendRoute, sb.route);
+    stubFetch(jwksRoute(auth), emailRoute, sb.route);
     const accept = async () =>
       apiRequest(app, env, await auth.token(), "/v1/invites/accept", {
         method: "POST",
@@ -943,12 +962,12 @@ describe("POST /v1/invites/accept (company-exempt)", () => {
 
     expect((await accept()).status).toBe(201);
     expect(sb.find("POST", "/rest/v1/company_members")).toHaveLength(1);
-    expect(resend.length).toBeGreaterThan(0);
-    const mailed = resend.length;
+    expect(mails.length).toBeGreaterThan(0);
+    const mailed = mails.length;
 
     expect((await accept()).status).toBe(409);
     expect(sb.find("POST", "/rest/v1/company_members"), "a second membership was created").toHaveLength(1);
-    expect(resend, "the note was mailed again").toHaveLength(mailed);
+    expect(mails, "the note was mailed again").toHaveLength(mailed);
   });
 
   it("#521 emails the note to a role the orientation will never show it to", async () => {
@@ -958,11 +977,11 @@ describe("POST /v1/invites/accept (company-exempt)", () => {
     // read by nobody - not in the app, and not in the invite mail either,
     // because a brand-new address is emailed by Supabase Auth from a template
     // this repo does not control.
-    const resend: Record<string, unknown>[] = [];
-    const resendRoute: FetchRoute = async (url, request) => {
-      if (url.href !== "https://api.resend.com/emails") return undefined;
-      resend.push(await request.clone().json<Record<string, unknown>>());
-      return Response.json({ id: "email_1" });
+    const mails: Record<string, unknown>[] = [];
+    const emailRoute: FetchRoute = async (url, request) => {
+      if (url.href !== EMAIL_URL) return undefined;
+      mails.push(await sentEmail(request));
+      return Response.json({ MessageId: "email_1" });
     };
     const sb = acceptStub(
       pendingInvite({ role: "admin", note: "You are covering the north side." }),
@@ -976,7 +995,7 @@ describe("POST /v1/invites/accept (company-exempt)", () => {
     sb.on("PATCH", "/rest/v1/invites", () => new Response(null, { status: 204 }));
     sb.on("POST", "/rest/v1/rpc/api_claim_backup_owner_prompt", () => []);
     sb.on("GET", "/rest/v1/companies", () => [{ plan: "pro", name: "Ace Plumbing" }]);
-    stubFetch(jwksRoute(auth), resendRoute, sb.route);
+    stubFetch(jwksRoute(auth), emailRoute, sb.route);
 
     const res = await apiRequest(
       app,
@@ -986,7 +1005,7 @@ describe("POST /v1/invites/accept (company-exempt)", () => {
       { method: "POST", companyId: null, body: { invite_id: INVITE_ID } },
     );
     expect(res.status).toBe(201);
-    const note = resend.find((mail) =>
+    const note = mails.find((mail) =>
       requireString(mail.text ?? "").includes("covering the north side"),
     );
     expect(Boolean(note), "the admin was never sent the note").toBe(true);
@@ -995,11 +1014,11 @@ describe("POST /v1/invites/accept (company-exempt)", () => {
   it("#521 does NOT email a member, who reads it on screen one instead", async () => {
     // The whole point of the narrowing. A member IS shown the note by the
     // orientation, so mailing it too would be the same words twice.
-    const resend: Record<string, unknown>[] = [];
-    const resendRoute: FetchRoute = async (url, request) => {
-      if (url.href !== "https://api.resend.com/emails") return undefined;
-      resend.push(await request.clone().json<Record<string, unknown>>());
-      return Response.json({ id: "email_1" });
+    const mails: Record<string, unknown>[] = [];
+    const emailRoute: FetchRoute = async (url, request) => {
+      if (url.href !== EMAIL_URL) return undefined;
+      mails.push(await sentEmail(request));
+      return Response.json({ MessageId: "email_1" });
     };
     const sb = acceptStub(
       pendingInvite({ role: "member", note: "You are covering the north side." }),
@@ -1013,7 +1032,7 @@ describe("POST /v1/invites/accept (company-exempt)", () => {
     sb.on("PATCH", "/rest/v1/invites", () => new Response(null, { status: 204 }));
     sb.on("POST", "/rest/v1/rpc/api_claim_backup_owner_prompt", () => []);
     sb.on("GET", "/rest/v1/companies", () => [{ plan: "pro", name: "Ace Plumbing" }]);
-    stubFetch(jwksRoute(auth), resendRoute, sb.route);
+    stubFetch(jwksRoute(auth), emailRoute, sb.route);
 
     const res = await apiRequest(
       app,
@@ -1024,7 +1043,7 @@ describe("POST /v1/invites/accept (company-exempt)", () => {
     );
     expect(res.status).toBe(201);
     expect(
-      resend.filter((mail) =>
+      mails.filter((mail) =>
         requireString(mail.text ?? "").includes("covering the north side"),
       ),
     ).toHaveLength(0);
@@ -1090,9 +1109,9 @@ describe("POST /v1/invites/accept (company-exempt)", () => {
 
     async function join(sb: SupabaseStub, emails: unknown[]) {
       const mail = async (url: URL, request: Request) => {
-        if (url.href !== "https://api.resend.com/emails") return undefined;
-        emails.push(await request.json());
-        return Response.json({ id: "re_1" });
+        if (url.href !== EMAIL_URL) return undefined;
+        emails.push(await sentEmail(request));
+        return Response.json({ MessageId: "email_1" });
       };
       stubFetch(jwksRoute(auth), mail, sb.route);
       return apiRequest(app, env, await auth.token(), "/v1/invites/accept", {
@@ -1146,7 +1165,7 @@ describe("POST /v1/invites/accept (company-exempt)", () => {
         () => new Response("boom", { status: 500 }),
       );
       const res = await join(sb, []);
-      // A Resend or Postgres blip must not turn accepting an invite into a
+      // An email or Postgres blip must not turn accepting an invite into a
       // failure the person has to retry.
       expect(res.status).toBe(201);
     });
@@ -1304,6 +1323,7 @@ describe("POST /v1/invites/accept (company-exempt)", () => {
     });
     sb.on("POST", "/rest/v1/notification_prefs", () => new Response(null, { status: 201 }));
     sb.on("PATCH", "/rest/v1/invites", () => new Response(null, { status: 204 }));
+    sb.on("POST", "/rest/v1/rpc/api_forget_member_numbers", () => null);
     stubFetch(jwksRoute(auth), sb.route);
 
     const res = await apiRequest(
@@ -1315,6 +1335,8 @@ describe("POST /v1/invites/accept (company-exempt)", () => {
     );
 
     expect(res.status).toBe(201);
+    expect(sb.find("POST", "/rest/v1/rpc/api_forget_member_numbers").map((call) => call.body))
+      .toEqual([{ p_company_id: COMPANY_ID, p_user_id: auth.subject }]);
     // The mark is cleared, and the role comes from THIS invite — a returning
     // admin does not silently regain admin because they once had it.
     expect(patched).toMatchObject({ deactivated_at: null, role: "member" });
@@ -1367,6 +1389,38 @@ describe("PATCH /v1/members/:id (O/A; owner immutable)", () => {
       before: { role: "member" },
       after: { role: "admin" },
     });
+  });
+
+  it("asks for a code before it gives somebody admin, and only then", async () => {
+    let current: Record<string, unknown> = { id: TARGET_MEMBER_ID, role: "member" };
+    const sb = stubWithRole("admin");
+    sb.on("POST", "/rest/v1/rpc/api_sign_in_proved", () => false);
+    sb.on("GET", "/rest/v1/company_members", () => [current]);
+    sb.on("PATCH", "/rest/v1/company_members", ({ body }) => [{ ...current, ...(body as object) }]);
+    sb.on("GET", "/rest/v1/invites", () => [{ email: "new@crew.example", role: "member" }]);
+    sb.on("PATCH", "/rest/v1/invites", () => [pendingInvite({ role: "bookkeeper" })]);
+    stubFetch(jwksRoute(auth), sb.route);
+    const send = async (method: string, path: string, body: object) =>
+      apiRequest(app, env, await auth.token(), path, { method, companyId: COMPANY_ID, body });
+
+    for (const refused of [
+      await send("PATCH", `/v1/members/${TARGET_MEMBER_ID}`, { role: "admin" }),
+      await send("POST", "/v1/invites", { email: "new@crew.example", role: "admin" }),
+      await send("PATCH", `/v1/invites/${INVITE_ID}`, { role: "admin" }),
+    ]) {
+      expect(refused.status).toBe(403);
+      await expect(refused.json()).resolves.toMatchObject({
+        error: { code: "confirmation_code_required", prove: "make_admin" },
+      });
+    }
+    expect(sb.find("PATCH", /company_members|invites/)).toEqual([]);
+    expect(sb.find("POST", CREATE_INVITE_RPC)).toEqual([]);
+
+    const smaller = await send("PATCH", `/v1/invites/${INVITE_ID}`, { role: "bookkeeper" });
+    expect(smaller.status).toBe(200);
+    current = { id: TARGET_MEMBER_ID, role: "admin" };
+    const down = await send("PATCH", `/v1/members/${TARGET_MEMBER_ID}`, { role: "member" });
+    expect(down.status).toBe(200);
   });
 
   it("changes nothing when the role moved after it was read", async () => {
@@ -1991,12 +2045,12 @@ describe("DELETE /v1/members/me (#406 — leaving on your own)", () => {
     // find that out by noticing threads going unanswered.
     const sb = leaveStub("member");
     const sent: unknown[] = [];
-    const resend: FetchRoute = async (url, request) => {
-      if (url.hostname !== "api.resend.com") return undefined;
-      sent.push(await request.clone().json());
-      return Response.json({ id: "email_1" });
+    const emailRoute: FetchRoute = async (url, request) => {
+      if (url.href !== EMAIL_URL) return undefined;
+      sent.push(await sentEmail(request));
+      return Response.json({ MessageId: "email_1" });
     };
-    stubFetch(jwksRoute(auth), sb.route, resend);
+    stubFetch(jwksRoute(auth), sb.route, emailRoute);
 
     await apiRequest(app, env, await auth.token(), "/v1/members/me", {
       method: "DELETE",

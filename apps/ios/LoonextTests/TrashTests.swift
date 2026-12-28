@@ -155,7 +155,7 @@ final class TrashTests: XCTestCase {
         XCTAssertEqual(TrashText.detailLabel(rows[2], locale: en), "Missed. Includes a voicemail")
         // No name and no number.
         XCTAssertEqual(TrashText.whoLabel(rows[3], locale: en), "Unknown contact")
-        XCTAssertEqual(TrashText.detailLabel(rows[3], locale: en), "42s voicemail")
+        XCTAssertEqual(TrashText.detailLabel(rows[3], locale: en), "Voicemail, 42 sec")
         // A file is whose it is, then its name.
         XCTAssertEqual(TrashText.whoLabel(rows[4], locale: en), "Dana Whitcomb")
         XCTAssertEqual(TrashText.kindLabel(rows[4], locale: en), "File")

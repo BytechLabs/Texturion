@@ -74,23 +74,12 @@ export type EmergencyCopyKey =
   | "settings.keywordCarrierOwned"
   | "settings.awayEmergencyOff"
   | "settings.awayEmergencyUnknownWord"
-  | "settings.awayEmergencyNotMentioned"
-  | "settings.wordListNothing"
-  | "settings.wordListOr";
+  | "settings.awayEmergencyNotMentioned";
 
 /** The reader's resolver. */
 export type SayEmergency = (key: EmergencyCopyKey) => string;
 
-/**
- * Fill a template's variables — ALL of them, every occurrence.
- *
- * `String.replace` with a string needle replaces the FIRST match only, and
- * `settings.awayEmergencyUnknownWord` names {word} twice ("reply ASAP, which
- * nothing watches for… add ASAP to your emergency words"). Kotlin's
- * `String.replace` and Swift's `replacingOccurrences` both replace every
- * occurrence, so the port that drifts here would be this one — silently, in
- * the second half of one sentence.
- */
+/** Fills a template's variables, every occurrence of each. */
 function fill(template: string, vars: Record<string, string>): string {
   let out = template;
   for (const [name, value] of Object.entries(vars)) {
@@ -343,14 +332,8 @@ export function awayEmergencyNotice(args: {
   if (unknown !== null) {
     return {
       tone: "warn",
-      // #460: names the workspace's OWN words rather than the product's four.
-      // Telling an owner who added ASAP to "use URGENT instead" would be the
-      // product arguing with a setting it offers, and the fix is now theirs to
-      // make in either direction — reword the message, or add the word.
-      text: fill(say("settings.awayEmergencyUnknownWord"), {
-        word: unknown,
-        words: emergencyWordList(keywords, say),
-      }),
+      // The words that do work are on the Emergency card, on the same page.
+      text: fill(say("settings.awayEmergencyUnknownWord"), { word: unknown }),
     };
   }
 
@@ -362,19 +345,6 @@ export function awayEmergencyNotice(args: {
   }
 
   return null;
-}
-
-/** "URGENT, EMERGENCY, 911 or SOS": an owner reads a list, not an array. */
-function emergencyWordList(words: readonly string[], say: SayEmergency): string {
-  if (words.length === 0) return say("settings.wordListNothing");
-  if (words.length === 1) return words[0];
-  // The conjunction is a key rather than " or ": French joins the last pair
-  // with "ou", and the spaces around it belong to the word.
-  return (
-    words.slice(0, -1).join(", ") +
-    say("settings.wordListOr") +
-    words[words.length - 1]
-  );
 }
 
 /**

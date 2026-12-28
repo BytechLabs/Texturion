@@ -6,6 +6,7 @@ import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 
 import { ContactPanel } from "@/components/contact-panel/contact-panel";
 import { PanelResizeHandle, usePanelWidth } from "@/components/thread/panel-width";
@@ -31,6 +32,7 @@ import { useAttachmentGallery } from "@/lib/api/gallery";
 import { flattenPages } from "@/lib/api/pagination";
 import { useMessages } from "@/lib/api/messages";
 import { useScheduledMessages } from "@/lib/api/scheduled-messages";
+import type { ScheduledMessage } from "@/lib/api/scheduled-messages";
 import type {
   ConversationDetail,
   ConversationListItem,
@@ -38,6 +40,7 @@ import type {
 } from "@/lib/api/types";
 import { useUsage } from "@/lib/api/usage";
 import { contactDisplayName, formatPhone } from "@/lib/format/phone";
+import { restoreComposerDraft } from "@/lib/messaging/composer-drafts";
 import { useDocumentTitle } from "@/lib/push/document-title";
 import {
   inboxHref,
@@ -68,7 +71,6 @@ import { ComposerBannerCard } from "./composer-banners";
 import { Composer } from "./composer";
 import { AlertBanner } from "./alert-banner";
 import { ScheduledStrip } from "./scheduled-strip";
-import { TheirTime } from "./their-time";
 import { MessageList } from "./message-list";
 import { MessagePhoneActions } from "./message-phone-actions";
 import { ThreadHeader } from "./thread-header";
@@ -77,6 +79,7 @@ import { ThreadBodySkeleton, ThreadSkeleton } from "./thread-skeleton";
 import { useCatchUp } from "./use-catch-up";
 import { useMoney } from "./use-money";
 import { useWork } from "./use-work";
+import { UnsentTexts, useUnsentTexts } from "./unsent-texts";
 import { WorkBar } from "./work-bar";
 import { WorkPanel } from "./work-panel";
 
@@ -416,6 +419,12 @@ function ThreadLoaded({
       else if (view !== null) showPanel(null, "replace");
       if (taskId !== null) closeThreadTask();
     },
+    onWrite: canText
+      ? (text) => {
+          if (covers) showPanel(null, "replace");
+          if (!restoreComposerDraft(conversationId, text, "sms")) toast.info(t("thread.finishCurrentDraft"));
+        }
+      : undefined,
   });
   /** To a message, from the panel: on a phone the panel gives way to it. */
   const jumpTo = (id: string) => {
@@ -425,6 +434,12 @@ function ThreadLoaded({
   const work = useWork({ conversation, money, contactLocale, canText, wide, onShowNote: jumpTo });
   const files = useAttachmentGallery({ conversationId });
   const waiting = useScheduledMessages(conversationId).data ?? [];
+  const unsent = useUnsentTexts(conversationId, !windowHasNewer);
+  // In a window from the middle of the history, what was just sent isn't on screen.
+  const showWhatWasSent = () => {
+    if (windowHasNewer) jumpToLatest();
+  };
+  const [justScheduled, setJustScheduled] = useState<ScheduledMessage | null>(null);
 
   const threadNotices = (
     <AlertBanner
@@ -543,7 +558,13 @@ function ThreadLoaded({
           }
           callSessionId={callSessionId}
           findHit={findHit}
-          waiting={waiting.length > 0 && <ScheduledStrip rows={waiting} clock={conversation.destination_clock} />}
+          waiting={(unsent.texts.length > 0 || waiting.length > 0) && (
+            <>
+              {unsent.texts.length > 0 && <UnsentTexts conversationId={conversationId} {...unsent} canSend={canText} />}
+              {waiting.length > 0 && <ScheduledStrip rows={waiting} clock={conversation.destination_clock} />}
+            </>
+          )}
+          justScheduled={justScheduled}
           onJumpToLatest={jumpToLatest}
           onSelectPhone={canLinkPhones ? setMessagePhone : undefined}
           allowFailureActions={canText}
@@ -587,6 +608,7 @@ function ThreadLoaded({
               key={`composer-${conversationId}`}
               threadActions={threadActions}
               conversationId={conversationId}
+              onSent={showWhatWasSent}
               noteOnly
             />
           </>
@@ -600,13 +622,13 @@ function ThreadLoaded({
               threadActions={threadActions}
               conversationId={conversationId}
               noteOnly={conversation.viewer_level === "note"}
-              theirTime={
-                <TheirTime
-                  clock={conversation.destination_clock}
-                  contactId={role === "read_only" ? null : conversation.contact.id}
-                />
-              }
+              theirTime={{
+                clock: conversation.destination_clock,
+                contactId: role === "read_only" ? null : conversation.contact.id,
+              }}
               onTyping={() => presence.onTyping()}
+              onSent={showWhatWasSent}
+              onScheduled={setJustScheduled}
               moneyActions={money.actions}
               catchUp={{
                 shown: catchUp.hintShown,

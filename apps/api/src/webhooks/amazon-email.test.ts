@@ -1,4 +1,4 @@
-/** D266: bounces and complaints from Amazon reach the same list as Resend's. */
+/** D266: bounces and complaints from Amazon reach the list of addresses we leave alone. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { eventsCaptured, resetCaptures } from "../test/capture-mock";
@@ -76,7 +76,6 @@ describe("what it writes down", () => {
       p_occurred_at: "2026-12-27T10:00:00Z",
       p_bounce_type: bounceType,
       p_resend_id: "amazon-1",
-      p_subject: "New text from Sam",
     }]);
     expect(eventsCaptured("email_bounced")).toMatchObject([{ properties: { kind: "bounce" } }]);
   });

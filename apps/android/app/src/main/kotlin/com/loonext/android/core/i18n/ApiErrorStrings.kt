@@ -201,6 +201,8 @@ object ApiErrorStrings : AppStrings.Section {
             "This workspace is being erased and can't be reopened.",
         "apiRefusals.accountDeleteSignInAgain" to
             "To delete your account, sign out, sign in again, and delete it within 10 minutes.",
+        "apiRefusals.tooManyCodesToday" to
+            "Too many codes for one day. Try again tomorrow.",
         "apiRefusals.teamRoleJustChanged" to
             "This person's role just changed. Refresh and try again.",
         "apiRefusals.workspaceReopenOwnerOnly" to
@@ -246,13 +248,14 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.teamInviteGone" to "This invite was already used or canceled.",
         "apiRefusals.teamInviteNoLongerValid" to
             "This invite has expired or was already used. Ask your team for a new one.",
-        "apiRefusals.moneyBackOwnerOnly" to "Only the owner can ask for the money back.",
-        "apiRefusals.moneyBackOver" to "Your first 30 days are over, so the first payment can't be refunded.",
         "apiRefusals.personHasEveryNumber" to "Owners and admins can use every number.",
         "apiRefusals.numberGone" to "This number is no longer in your workspace.",
         "apiRefusals.personLeft" to "This person is no longer on the team.",
+        "apiRefusals.teamLinkNeedsName" to "Say who the link is for.",
         "apiRefusals.teamAdminInviteNeedsEmail" to
             "An admin can only be invited by email.",
+        "apiRefusals.teamInviteNeedsPlan" to
+            "Invites by email need an active plan. You can share a link instead.",
         "apiRefusals.teamInvitePlanChanged" to
             "Your plan changed. Try the invite again.",
         "apiRefusals.teamInviteScheduledSeatLimit" to
@@ -315,6 +318,7 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.quoteReminderUnavailable" to "The customer doesn't need a reminder about this quote right now.",
         "apiRefusals.paymentNotFound" to "That payment couldn't be found.",
         "apiRefusals.paymentCalledOff" to "This payment was called off.",
+        "apiRefusals.paymentByCardNotOpen" to "Getting paid by card isn't open yet. We're finishing our setup with Stripe and have been told. Try again later.",
         "apiRefusals.paymentByCardStays" to "A card payment can't be undone here. Refund it from Stripe instead.",
         "apiRefusals.paymentReminderUnavailable" to "The customer doesn't need a reminder about this right now.",
         "apiRefusals.paymentReminderFailed" to "The reminder failed. Retry it in the conversation.",
@@ -631,6 +635,8 @@ object ApiErrorStrings : AppStrings.Section {
             "Cet espace de travail est en cours d’effacement et ne peut plus être rouvert.",
         "apiRefusals.accountDeleteSignInAgain" to
             "Pour supprimer votre compte, déconnectez-vous, reconnectez-vous, puis supprimez-le dans les 10 minutes.",
+        "apiRefusals.tooManyCodesToday" to
+            "Trop de codes pour une journée. Réessayez demain.",
         "apiRefusals.teamRoleJustChanged" to
             "Le rôle de cette personne vient de changer. Actualisez et réessayez.",
         "apiRefusals.workspaceReopenOwnerOnly" to
@@ -676,13 +682,14 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.teamInviteGone" to "Cette invitation a déjà été utilisée ou annulée.",
         "apiRefusals.teamInviteNoLongerValid" to
             "Cette invitation a expiré ou a déjà été utilisée. Demandez-en une nouvelle à votre équipe.",
-        "apiRefusals.moneyBackOwnerOnly" to "Seul le propriétaire peut demander le remboursement.",
-        "apiRefusals.moneyBackOver" to "Vos 30 premiers jours sont passés, donc le premier paiement ne peut plus être remboursé.",
         "apiRefusals.personHasEveryNumber" to "Les propriétaires et les administrateurs peuvent utiliser tous les numéros.",
         "apiRefusals.numberGone" to "Ce numéro ne fait plus partie de votre espace de travail.",
         "apiRefusals.personLeft" to "Cette personne ne fait plus partie de l’équipe.",
+        "apiRefusals.teamLinkNeedsName" to "Indiquez pour qui est le lien.",
         "apiRefusals.teamAdminInviteNeedsEmail" to
             "Un administrateur ne peut être invité que par courriel.",
+        "apiRefusals.teamInviteNeedsPlan" to
+            "Les invitations par courriel exigent un forfait actif. Vous pouvez plutôt partager un lien.",
         "apiRefusals.teamInvitePlanChanged" to
             "Votre forfait a changé. Réessayez d’envoyer l’invitation.",
         "apiRefusals.teamInviteScheduledSeatLimit" to
@@ -709,9 +716,9 @@ object ApiErrorStrings : AppStrings.Section {
             "Cet espace de travail a déjà un abonnement.",
         "apiRefusals.carrierOptOutNeedsStart" to
             "Ce client a texté STOP. Son fournisseur bloque vos textos. Seul le client peut lever ce blocage en textant START à votre numéro.",
-        "apiRefusals.contactNotFound" to "Ce contact est introuvable.",
+        "apiRefusals.contactNotFound" to "Ce client est introuvable.",
         "apiRefusals.contactInTrash" to
-            "Ce contact est dans la corbeille. Demandez à un propriétaire ou à un administrateur de le restaurer.",
+            "Ce client est dans la corbeille. Demandez à un propriétaire ou à un administrateur de le restaurer.",
         "apiRefusals.fileDeleteNotYours" to
             "Seule la personne qui a ajouté ce fichier, un propriétaire ou un administrateur peut le supprimer.",
         "apiRefusals.fileStorageFull" to
@@ -723,7 +730,7 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.uploadsTooFast" to
             "Trop de fichiers à la fois. Attendez une minute, puis ajoutez les autres.",
         "apiRefusals.contactNumberNotFound" to
-            "Ce numéro ne figure pas dans cette fiche de contact.",
+            "Ce numéro ne figure pas dans la fiche de ce client.",
         "apiRefusals.contactUnmergeMainNumberInUse" to
             "Choisissez un autre numéro principal avant d’annuler la fusion.",
         "apiRefusals.conversationNotFound" to "Cette conversation est introuvable.",
@@ -745,6 +752,7 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.quoteReminderUnavailable" to "Le client n'a pas besoin d'un rappel pour ce devis en ce moment.",
         "apiRefusals.paymentNotFound" to "Ce paiement est introuvable.",
         "apiRefusals.paymentCalledOff" to "Ce paiement a été annulé.",
+        "apiRefusals.paymentByCardNotOpen" to "Le paiement par carte n'est pas encore offert. Nous terminons notre configuration avec Stripe et nous avons été avertis. Réessayez plus tard.",
         "apiRefusals.paymentByCardStays" to "Un paiement par carte ne peut pas être annulé ici. Remboursez-le plutôt dans Stripe.",
         "apiRefusals.paymentReminderUnavailable" to "Le client n'a pas besoin d'un rappel à ce sujet en ce moment.",
         "apiRefusals.paymentReminderFailed" to "Le rappel a échoué. Réessayez dans la conversation.",
@@ -809,8 +817,8 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.bookingConfirmationNeedsDate" to "Fixez une date pour cette tâche ouverte avant de la confirmer.",
         "apiRefusals.bookingDuePrecision" to "Indiquez une heure ou une date pour cette tâche.",
         "apiRefusals.remindersWorkspaceNotFound" to "Cet espace de travail est introuvable.",
-        "apiRefusals.scheduledTextHorizon" to "Vous pouvez planifier un texto jusqu’à {days} jours à l’avance.",
-        "apiRefusals.scheduledTextTooLong" to "Un texto planifié peut contenir jusqu’à {max} caractères.",
+        "apiRefusals.scheduledTextHorizon" to "Vous pouvez programmer un texto jusqu’à {days} jours à l’avance.",
+        "apiRefusals.scheduledTextTooLong" to "Un texto programmé peut contenir jusqu’à {max} caractères.",
         "apiRefusals.scheduledTextQuietHours" to
             "Ce texto arrive vers {hour} h pendant les heures de silence du client. Confirmez pour le programmer quand même.",
         "apiRefusals.scheduledTextKeyUsed" to

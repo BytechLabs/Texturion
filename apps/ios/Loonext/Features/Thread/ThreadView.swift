@@ -476,11 +476,17 @@ private struct ThreadBody: View {
     }
 
     private func readMoney(_ detail: ConversationDetail) -> ThreadMoney {
-        ThreadMoney(
+        let canText = canContactPhone && composerBanner(detail) == nil
+        let write: @MainActor (String) -> Void = { text in
+            panels = []
+            writeToThem(text)
+        }
+        return ThreadMoney(
             moneyState,
             canAct: viewerRole(detail) != MemberRole.readOnly,
             locale: appLocale,
             onBook: { bookingTask = BookingTask(id: $0) },
+            onWrite: canText ? write : nil,
             // The ask went out as an ordinary text, which the transcript has not seen.
             onSent: { controller.refreshAfterReconnect() }
         )
@@ -555,7 +561,7 @@ private struct ThreadBody: View {
                             QuoteFormView(
                                 model: quotes,
                                 form: moneyState.form,
-                                currency: BillingCurrency(rawValue: controller.company?.billing_currency ?? "") ?? .usd,
+                                currency: moneyCurrency(account: moneyState.payments?.account, country: controller.company?.country),
                                 onSent: { controller.refreshAfterReconnect() }
                             )
                         }
@@ -975,11 +981,11 @@ private struct ThreadBody: View {
                 item: $confirmDiscardQueued,
                 // Quoting it back is the point: a queued row shows a couple of
                 // lines, and the person is about to lose whichever ones they
-                // cannot see. The quotation marks are punctuation around the
-                // customer's own words, so they stay out of the catalogue.
+                // cannot see.
                 message: { pending in
                     AppStrings.translate(appLocale, "thread.deleteQueuedBody")
-                        + "\n\n“\(pending.body)”"
+                        + "\n\n"
+                        + AppStrings.translate(appLocale, "trash.quoted", ["text": pending.body])
                 },
                 confirmLabel: AppStrings.translate(appLocale, "common.delete"),
                 cancelLabel: AppStrings.translate(appLocale, "thread.keepIt")
@@ -1114,6 +1120,17 @@ private struct ThreadBody: View {
                         }
                         if count > 0 || isAtBottom, let first = timeline.first {
                             proxy.scrollTo(first.key, anchor: .bottom)
+                        }
+                    }
+                    // What you put off comes into view the same way: no notice repeats it.
+                    .onChange(of: controller.justScheduled?.id) { _, id in
+                        guard id != nil, let row = controller.justScheduled else { return }
+                        AccessibilityNotification.Announcement(scheduledWords(row, locale: appLocale)).post()
+                        Task {
+                            await controller.jumpToLatest()
+                            if let first = timeline.first {
+                                withAnimation { proxy.scrollTo(first.key, anchor: .bottom) }
+                            }
                         }
                     }
                     // "New message ↓" pill when an inbound lands while scrolled up.
@@ -1336,7 +1353,7 @@ private struct ThreadBody: View {
             }
         }
         if allowFailureActions {
-            actions.onSendAgain = { draftFailedText(message.body) }
+            actions.onSendAgain = { writeToThem(message.body) }
             actions.onCall = {
                 guard let detail = controller.conversation else { return }
                 startCall(detail: detail, contactName: contactName)
@@ -1345,7 +1362,8 @@ private struct ThreadBody: View {
         return actions
     }
 
-    private func draftFailedText(_ body: String) {
+    /// Words for the customer, in the box to read before they go.
+    private func writeToThem(_ body: String) {
         guard composer.text.isBlank, composer.photos.isEmpty, composer.files.isEmpty else {
             controller.notifyExternally(AppStrings.translate(appLocale, "thread.finishCurrentDraft"))
             return
@@ -1928,6 +1946,8 @@ struct AssigneePickerSheet: View {
 
 // MARK: - Previews
 
+#if DEBUG
 #Preview("Thread timeline") {
     threadTimelineFixture()
 }
+#endif

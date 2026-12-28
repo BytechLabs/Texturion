@@ -1266,6 +1266,7 @@ export class CallSessionDO extends DurableObject<Env> {
           companyId: machine.companyId,
           userIds: effect.userIds,
           caller: machine.callerE164,
+          callerName: machine.callerName ?? null,
           sessionId: machine.callSessionId,
         });
         // The real settle landed synchronously — clear the +10s backstop alarm.

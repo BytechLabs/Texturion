@@ -157,6 +157,7 @@ internal fun GreetingRecorderControls(
         typedName = null
     }
 
+    KeepsCardOpen(recording || take != null || awaitedName != null)
     // Leaving the screen must not leave the microphone open.
     DisposableEffect(Unit) {
         onDispose {

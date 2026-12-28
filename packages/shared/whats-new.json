@@ -10,6 +10,84 @@
   ],
   "entries": [
     {
+      "id": "automaticTextsStartOff",
+      "date": "2026-12-28",
+      "href": "/settings/automatic-texts",
+      "en": {
+        "title": "Automatic texts are off until you turn them on",
+        "body": "“Text the customer back” in an emergency and “Ask how it went after a task” are now off, unless you had set them yourself. Your team still gets the emergency alert. Turn on what you want in Settings."
+      },
+      "fr": {
+        "title": "Les textos automatiques sont désactivés au départ",
+        "body": "La réponse au client en cas d’urgence et « Demander comment ça s’est passé » sont désactivées, sauf si vous les aviez réglées. Votre équipe reçoit toujours l’alerte. Activez ce que vous voulez dans les paramètres."
+      }
+    },
+    {
+      "id": "codeBeforeDeleting",
+      "date": "2026-12-27",
+      "href": "/trash",
+      "en": {
+        "title": "A code before anything is gone for good",
+        "body": "Deleting forever, erasing a customer, deleting more than 50 things in an hour and making somebody an admin now ask for a code from your email or authenticator app. One code lasts ten minutes."
+      },
+      "fr": {
+        "title": "Un code avant de supprimer pour de bon",
+        "body": "Un code, reçu par courriel ou donné par votre application d’authentification, est demandé pour supprimer définitivement, effacer un client, supprimer plus de 50 choses en une heure ou nommer un administrateur."
+      }
+    },
+    {
+      "id": "forYouInOneList",
+      "date": "2026-12-27",
+      "href": "/for-you",
+      "en": {
+        "title": "For you is one short list",
+        "body": "What needs you now is on top: a text that didn’t go, today’s visits, a new customer, a late task, somebody who called. Everything else is one line, such as the money you’re owed. Press a line to open it."
+      },
+      "fr": {
+        "title": "Pour vous tient en une courte liste",
+        "body": "Ce qui vous attend est en haut : un texto non envoyé, les visites du jour, un nouveau client, une tâche en retard, un appel manqué. Le reste tient en une ligne, comme l’argent qu’on vous doit. Touchez-la pour l’ouvrir."
+      }
+    },
+    {
+      "id": "inviteWithALink",
+      "date": "2026-12-27",
+      "href": "/settings/team",
+      "en": {
+        "title": "Invite somebody with a link",
+        "body": "On the Team page, type a name and text them the link, no email needed. Choose their role and which numbers they can use before they join, and change it any time by pressing their name."
+      },
+      "fr": {
+        "title": "Invitez quelqu’un avec un lien",
+        "body": "Dans Équipe, entrez un nom et textez-lui le lien, sans courriel. Choisissez son rôle et les numéros qu’il peut utiliser avant son arrivée, et changez-les quand vous voulez en touchant son nom."
+      }
+    },
+    {
+      "id": "textsThatDidNotSend",
+      "date": "2026-12-27",
+      "href": "/inbox",
+      "en": {
+        "title": "A text that didn't go out stays where you wrote it",
+        "body": "On the website, a text now shows in the conversation as you send it. Lost your signal? It says \"Not sent\" there and in the inbox, and one press sends it again. The customer never gets it twice."
+      },
+      "fr": {
+        "title": "Un texto qui n’est pas parti reste où vous l’avez écrit",
+        "body": "Sur le site, un texto s’affiche dans la conversation dès l’envoi. Plus de réseau ? « Non envoyé » s’affiche là et dans la boîte de réception, et une touche le renvoie. Le client ne le reçoit jamais deux fois."
+      }
+    },
+    {
+      "id": "olderIphones",
+      "date": "2026-12-27",
+      "href": null,
+      "en": {
+        "title": "Loonext runs on iPhones with iOS 17 and later",
+        "body": "The app used to need iOS 26. Now a crew member with an older iPhone, such as an XS or XR, can install it too."
+      },
+      "fr": {
+        "title": "Loonext marche sur les iPhone dès iOS 17",
+        "body": "L’app exigeait iOS 26. Quelqu’un de l’équipe qui a un iPhone plus ancien, comme un XS ou un XR, peut maintenant l’installer aussi."
+      }
+    },
+    {
       "id": "whatTheyNeedFirst",
       "date": "2026-12-26",
       "href": "/inbox",

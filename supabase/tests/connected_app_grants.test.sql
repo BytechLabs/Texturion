@@ -1,0 +1,1018 @@
+-- What an app carries (D275): the request behind Allow, the code and the tokens,
+-- and the rules the database holds whatever the server does.
+--
+-- Run with:
+--   docker exec -i supabase_db_Loonext psql -U postgres -d postgres \
+--     -v ON_ERROR_STOP=1 -f - < supabase/tests/connected_app_grants.test.sql
+\set ON_ERROR_STOP on
+
+begin;
+
+insert into auth.users (id, email) values
+  ('c0ab0000-0000-4000-8000-000000000001', 'grants-owner@example.com'),
+  ('c0ab0000-0000-4000-8000-000000000002', 'grants-crew@example.com'),
+  ('c0ab0000-0000-4000-8000-000000000003', 'grants-gone@example.com'),
+  ('c0ab0000-0000-4000-8000-000000000004', 'grants-other-owner@example.com');
+insert into public.companies (id, name, owner_user_id, country, requested_area_code, aup_accepted_at) values
+  ('c0ab0000-0000-4000-8000-0000000000c1', 'Sample Heating',
+   'c0ab0000-0000-4000-8000-000000000001', 'US', '415', now()),
+  ('c0ab0000-0000-4000-8000-0000000000c2', 'Sample Plumbing',
+   'c0ab0000-0000-4000-8000-000000000004', 'US', '415', now());
+insert into public.company_members (company_id, user_id, role, deactivated_at) values
+  ('c0ab0000-0000-4000-8000-0000000000c1', 'c0ab0000-0000-4000-8000-000000000001', 'owner', null),
+  ('c0ab0000-0000-4000-8000-0000000000c1', 'c0ab0000-0000-4000-8000-000000000002', 'member', null),
+  ('c0ab0000-0000-4000-8000-0000000000c1', 'c0ab0000-0000-4000-8000-000000000003', 'admin', now()),
+  ('c0ab0000-0000-4000-8000-0000000000c2', 'c0ab0000-0000-4000-8000-000000000004', 'owner', null);
+insert into public.phone_numbers (id, company_id, provisioning_key, country, number_e164, status) values
+  ('c0ab0000-0000-4000-8000-0000000000b1', 'c0ab0000-0000-4000-8000-0000000000c1', 'pk-c0ab-1', 'US', '+14155550321', 'active'),
+  ('c0ab0000-0000-4000-8000-0000000000b2', 'c0ab0000-0000-4000-8000-0000000000c1', 'pk-c0ab-2', 'US', '+14155550322', 'active'),
+  ('c0ab0000-0000-4000-8000-0000000000b3', 'c0ab0000-0000-4000-8000-0000000000c2', 'pk-c0ab-3', 'US', '+14155550323', 'active');
+
+-- Does the database refuse this statement? It is run as the server runs it.
+create function pg_temp.refused(p_sql text) returns boolean
+language plpgsql as $$
+begin
+  begin
+    execute p_sql;
+  exception
+    when check_violation or unique_violation or foreign_key_violation or not_null_violation
+      or insufficient_privilege or restrict_violation then
+      return true;
+  end;
+  return false;
+end $$;
+
+create function pg_temp.must_refuse(p_name text, p_sql text) returns void
+language plpgsql as $$
+begin
+  if not pg_temp.refused(p_sql) then
+    raise exception '% FAILED: the database took it', p_name;
+  end if;
+end $$;
+
+create function pg_temp.must(p_name text, p_holds boolean) returns void
+language plpgsql as $$
+begin
+  if p_holds is not true then
+    raise exception '% FAILED', p_name;
+  end if;
+end $$;
+
+-- The server cannot read or change the two tables, so the test looks and lets
+-- time pass as their owner.
+create function pg_temp.owner_does(p_sql text) returns void
+language plpgsql security definer as $$
+begin
+  execute p_sql;
+end $$;
+
+-- Does the table itself refuse this, with no grant in the way?
+create function pg_temp.owner_is_refused(p_sql text) returns boolean
+language plpgsql security definer as $$
+begin
+  begin
+    execute p_sql;
+  exception
+    when check_violation or unique_violation or foreign_key_violation or not_null_violation then
+      return true;
+  end;
+  return false;
+end $$;
+
+create function pg_temp.owner_counts(p_sql text) returns bigint
+language plpgsql security definer as $$
+declare
+  v bigint;
+begin
+  execute p_sql into v;
+  return v;
+end $$;
+
+-- Sample values: what a hash and a PKCE challenge look like, made from a word.
+create function pg_temp.hash_of(p_word text) returns text
+language sql as $$ select encode(sha256(convert_to(p_word, 'UTF8')), 'hex') $$;
+
+create function pg_temp.verifier_of(p_word text) returns text
+language sql as $$ select rpad(p_word, 43, 'x') $$;
+
+create function pg_temp.challenge_of(p_word text) returns text
+language sql as $$
+  select translate(rtrim(encode(sha256(convert_to(pg_temp.verifier_of(p_word), 'UTF8')), 'base64'), '='), '+/', '-_')
+$$;
+
+-- A request as the server stores it once it has checked the app.
+create function pg_temp.opens(p_app text, p_scopes text[], p_for_person boolean, p_person uuid, p_word text)
+returns uuid
+language sql as $$
+  select public.app_allow_open(
+    p_app, 'https://' || p_app || '.example/client.json', 'https://' || p_app || '.example/callback',
+    p_scopes, pg_temp.challenge_of(p_word),
+    case when p_for_person then 'mcp' else 'public_api' end, 'sample-state', p_for_person, p_person)
+$$;
+
+-- Allow, then the code for a pair of tokens. Returns the connection.
+create function pg_temp.connects(p_app text, p_scopes text[], p_for_person boolean, p_person uuid, p_company uuid, p_word text)
+returns uuid
+language plpgsql as $$
+declare
+  v_request uuid := pg_temp.opens(p_app, p_scopes, p_for_person, p_person, p_word);
+  v_connection uuid;
+  v_status text;
+begin
+  select connection_id into v_connection
+    from public.app_allow(v_request, p_person, p_company, true, null, pg_temp.hash_of(p_word || ' code'));
+  select status into v_status
+    from public.app_code_redeem(
+      pg_temp.hash_of(p_word || ' code'), 'https://' || p_app || '.example/client.json',
+      'https://' || p_app || '.example/callback', pg_temp.verifier_of(p_word),
+      case when p_for_person then 'mcp' else 'public_api' end,
+      pg_temp.hash_of(p_word || ' access'), pg_temp.hash_of(p_word || ' refresh'));
+  if v_status is distinct from 'issued' then
+    raise exception 'connects(%): the code gave %', p_word, v_status;
+  end if;
+  return v_connection;
+end $$;
+
+create function pg_temp.holds(p_word text, p_audience text) returns boolean
+language sql as $$
+  select exists (select 1 from public.app_token_holder(pg_temp.hash_of(p_word), p_audience))
+$$;
+
+set local role service_role;
+
+-- ===========================================================================
+-- CG-1. The server holds nothing on the two tables, and nobody else does.
+-- ===========================================================================
+do $$
+declare
+  v_table text;
+  v_role text;
+begin
+  foreach v_table in array array['app_allow_requests', 'app_tokens'] loop
+    perform pg_temp.must_refuse('CG-1 the server reads ' || v_table, format('select 1 from public.%I limit 1', v_table));
+    perform pg_temp.must_refuse('CG-1 the server empties ' || v_table, format('delete from public.%I', v_table));
+    foreach v_role in array array['anon', 'authenticated', 'service_role'] loop
+      perform pg_temp.must('CG-1 ' || v_role || ' holds nothing on ' || v_table,
+        not has_table_privilege(v_role, 'public.' || v_table, 'select, insert, update, delete, truncate'));
+      perform pg_temp.must('CG-1 ' || v_role || ' reads no column of ' || v_table,
+        not has_any_column_privilege(v_role, 'public.' || v_table, 'select, insert, update'));
+    end loop;
+  end loop;
+  perform pg_temp.must_refuse('CG-1 the server writes a token itself',
+    $q$insert into public.app_tokens (connection_id, company_id, kind, audience, token_hash, issued_at, expires_at)
+       values (gen_random_uuid(), 'c0ab0000-0000-4000-8000-0000000000c1', 'access', 'mcp', repeat('a', 64), now(), now() + interval '1 hour')$q$);
+  perform pg_temp.must('CG-1 nobody signed in as a customer can call these',
+    not has_function_privilege('authenticated', 'public.app_allow(uuid, uuid, uuid, boolean, uuid[], text)', 'execute')
+    and not has_function_privilege('anon', 'public.app_token_holder(text, text)', 'execute')
+    and not has_function_privilege('authenticated', 'public.app_code_redeem(text, text, text, text, text, text, text)', 'execute')
+    and not has_function_privilege('anon', 'public.app_token_refresh(text, text, text, text, text)', 'execute')
+    and not has_function_privilege('authenticated', 'public.app_allow_open(text, text, text, text[], text, text, text, boolean, uuid)', 'execute')
+    and not has_function_privilege('anon', 'public.app_tokens_sweep()', 'execute'));
+  -- A connection: the server takes away and stops, and nothing more.
+  perform pg_temp.must_refuse('CG-1 the server writes a connection itself',
+    $q$insert into public.app_connections (company_id, registered_app, connected_by, scopes)
+       values ('c0ab0000-0000-4000-8000-0000000000c1', 'sample_bot', 'c0ab0000-0000-4000-8000-000000000001', array['contacts:read'])$q$);
+  perform pg_temp.must('CG-1 the server cannot write the stamp of a press, or whose a connection is',
+    not has_table_privilege('service_role', 'public.app_connections', 'insert')
+    and not has_table_privilege('service_role', 'public.app_connections', 'update')
+    and not has_table_privilege('service_role', 'public.app_connections', 'delete')
+    and not has_column_privilege('service_role', 'public.app_connections', 'granted_at', 'update')
+    and not has_column_privilege('service_role', 'public.app_connections', 'granted_by', 'update')
+    and not has_column_privilege('service_role', 'public.app_connections', 'company_id', 'update')
+    and not has_column_privilege('service_role', 'public.app_connections', 'person_id', 'update')
+    and not has_column_privilege('service_role', 'public.app_connections', 'registered_app', 'update')
+    and not has_column_privilege('service_role', 'public.app_connections', 'company_app_id', 'update')
+    and not has_column_privilege('service_role', 'public.app_connections', 'connected_by', 'update')
+    and not has_column_privilege('service_role', 'public.app_connections', 'connected_at', 'update')
+    and not has_column_privilege('service_role', 'public.app_connections', 'id', 'update'));
+  perform pg_temp.must('CG-1 the server can still take away and stop',
+    has_column_privilege('service_role', 'public.app_connections', 'scopes', 'update')
+    and has_column_privilege('service_role', 'public.app_connections', 'expires_at', 'update')
+    and has_column_privilege('service_role', 'public.app_connections', 'all_numbers', 'update')
+    and has_column_privilege('service_role', 'public.app_connections', 'paused_at', 'update')
+    and has_column_privilege('service_role', 'public.app_connections', 'disconnected_at', 'update')
+    and has_table_privilege('service_role', 'public.app_connections', 'select'));
+  raise notice 'CG-1 PASSED: the tables are reached through the functions only';
+end $$;
+
+-- ===========================================================================
+-- CG-2. A request is stored once, for one person, for ten minutes.
+-- ===========================================================================
+do $$
+declare
+  v_owner constant uuid := 'c0ab0000-0000-4000-8000-000000000001';
+  v_crew  constant uuid := 'c0ab0000-0000-4000-8000-000000000002';
+  v_c1    constant uuid := 'c0ab0000-0000-4000-8000-0000000000c1';
+  v_request uuid;
+  v_newest uuid;
+  v_n int;
+begin
+  v_request := pg_temp.opens('sample_ai', array['contacts:read'], true, v_owner, 'two');
+  perform pg_temp.must('CG-2 the person it is for reads it',
+    (select count(*) from public.app_allow_read(v_request, v_owner)) = 1);
+  perform pg_temp.must('CG-2 it lasts ten minutes',
+    (select expires_at - clock_timestamp() from public.app_allow_read(v_request, v_owner))
+      between interval '9 minutes' and interval '10 minutes');
+  perform pg_temp.must('CG-2 nobody else reads it',
+    (select count(*) from public.app_allow_read(v_request, v_crew)) = 0);
+  perform pg_temp.must_refuse('CG-2 somebody else allows it', format(
+    $q$select public.app_allow(%L, %L, %L, true, null, %L)$q$, v_request, v_crew, v_c1, pg_temp.hash_of('two code')));
+
+  perform pg_temp.must_refuse('CG-2 a return address that is not https', format(
+    $q$select public.app_allow_open('sample_ai', 'https://sample.example/c', 'http://sample.example/cb', array['contacts:read'], %L, 'mcp', null, true, %L)$q$,
+    pg_temp.challenge_of('x'), v_owner));
+  perform pg_temp.must_refuse('CG-2 a challenge that is not a SHA-256', format(
+    $q$select public.app_allow_open('sample_ai', 'https://sample.example/c', 'https://sample.example/cb', array['contacts:read'], 'plain', 'mcp', null, true, %L)$q$, v_owner));
+  perform pg_temp.must_refuse('CG-2 an app for one person asking for the public API', format(
+    $q$select public.app_allow_open('sample_ai', 'https://sample.example/c', 'https://sample.example/cb', array['contacts:read'], %L, 'public_api', null, true, %L)$q$,
+    pg_temp.challenge_of('x'), v_owner));
+  perform pg_temp.must_refuse('CG-2 a place that does not exist', format(
+    $q$select public.app_allow_open('sample_ai', 'https://sample.example/c', 'https://sample.example/cb', array['contacts:read'], %L, 'everywhere', null, true, %L)$q$,
+    pg_temp.challenge_of('x'), v_owner));
+  perform pg_temp.must_refuse('CG-2 permissions that are not a list of names', format(
+    $q$select public.app_allow_open('sample_ai', 'https://sample.example/c', 'https://sample.example/cb', array['everything'], %L, 'mcp', null, true, %L)$q$,
+    pg_temp.challenge_of('x'), v_owner));
+  perform pg_temp.must_refuse('CG-2 an app whose id is not one', format(
+    $q$select public.app_allow_open('Sample AI', 'https://sample.example/c', 'https://sample.example/cb', array['contacts:read'], %L, 'mcp', null, true, %L)$q$,
+    pg_temp.challenge_of('x'), v_owner));
+  perform pg_temp.must_refuse('CG-2 a request for nobody', format(
+    $q$select public.app_allow_open('sample_ai', 'https://sample.example/c', 'https://sample.example/cb', array['contacts:read'], %L, 'mcp', null, true, null)$q$,
+    pg_temp.challenge_of('x')));
+
+  -- Ten wait at once for one person. One more takes the place of the oldest, so
+  -- the list cannot be filled to keep somebody from connecting.
+  for v_n in 2 .. 10 loop
+    perform pg_temp.opens('sample_ai', array['contacts:read'], true, v_owner, 'two-' || v_n);
+  end loop;
+  perform pg_temp.opens('sample_ai', array['contacts:read'], true, v_crew, 'two-crew');
+  v_newest := pg_temp.opens('sample_ai', array['contacts:read'], true, v_owner, 'two-11');
+  perform pg_temp.must('CG-2 ten wait for one person, however many are opened',
+    pg_temp.owner_counts(format('select count(*) from public.app_allow_requests where person_id = %L', v_owner)) = 10);
+  perform pg_temp.must('CG-2 the eleventh took the place of the oldest',
+    (select count(*) from public.app_allow_read(v_request, v_owner)) = 0
+    and (select count(*) from public.app_allow_read(v_newest, v_owner)) = 1);
+  perform pg_temp.must('CG-2 and nobody else lost one',
+    pg_temp.owner_counts(format('select count(*) from public.app_allow_requests where person_id = %L', v_crew)) = 1);
+  v_request := v_newest;
+
+  -- Ten minutes later.
+  perform pg_temp.owner_does(format(
+    $q$update public.app_allow_requests set created_at = created_at - interval '11 minutes', expires_at = expires_at - interval '11 minutes' where person_id = %L$q$, v_owner));
+  perform pg_temp.must('CG-2 a request that ran out is not shown',
+    (select count(*) from public.app_allow_read(v_request, v_owner)) = 0);
+  perform pg_temp.must_refuse('CG-2 a request that ran out is allowed', format(
+    $q$select public.app_allow(%L, %L, %L, true, null, %L)$q$, v_request, v_owner, v_c1, pg_temp.hash_of('two code')));
+  perform pg_temp.must('CG-2 a request that ran out is refused by nobody',
+    (select count(*) from public.app_allow_refuse(v_request, v_owner)) = 0);
+  -- An answered request is not shown again.
+  v_request := pg_temp.opens('sample_ai', array['contacts:read'], true, v_owner, 'two-12');
+  perform public.app_allow_refuse(v_request, v_owner);
+  perform pg_temp.must('CG-2 an answered request is not shown again',
+    (select count(*) from public.app_allow_read(v_request, v_owner)) = 0);
+  perform pg_temp.owner_does('delete from public.app_allow_requests');
+  raise notice 'CG-2 PASSED: a request is stored whole, for one person, for ten minutes';
+end $$;
+
+-- ===========================================================================
+-- CG-3. Allow: who may press it, what it makes, and that it takes the stored
+--       request and nothing else.
+-- ===========================================================================
+do $$
+declare
+  v_owner constant uuid := 'c0ab0000-0000-4000-8000-000000000001';
+  v_crew  constant uuid := 'c0ab0000-0000-4000-8000-000000000002';
+  v_gone  constant uuid := 'c0ab0000-0000-4000-8000-000000000003';
+  v_other constant uuid := 'c0ab0000-0000-4000-8000-000000000004';
+  v_c1    constant uuid := 'c0ab0000-0000-4000-8000-0000000000c1';
+  v_c2    constant uuid := 'c0ab0000-0000-4000-8000-0000000000c2';
+  v_request uuid;
+  v_connection uuid;
+  v_again uuid;
+  v_back record;
+  v_row public.app_connections;
+  v_n int;
+begin
+  -- A bot for the workspace is allowed by somebody who runs it.
+  v_request := pg_temp.opens('sample_bot', array['messages:send', 'contacts:read'], false, v_crew, 'three-crew');
+  perform pg_temp.must_refuse('CG-3 a crew member allows a bot', format(
+    $q$select public.app_allow(%L, %L, %L, true, null, %L)$q$, v_request, v_crew, v_c1, pg_temp.hash_of('three-crew code')));
+  v_request := pg_temp.opens('sample_bot', array['messages:send'], false, v_gone, 'three-gone');
+  perform pg_temp.must_refuse('CG-3 somebody who left allows a bot', format(
+    $q$select public.app_allow(%L, %L, %L, true, null, %L)$q$, v_request, v_gone, v_c1, pg_temp.hash_of('three-gone code')));
+  v_request := pg_temp.opens('sample_bot', array['messages:send'], false, v_other, 'three-other');
+  perform pg_temp.must_refuse('CG-3 another workspace''s owner allows a bot here', format(
+    $q$select public.app_allow(%L, %L, %L, true, null, %L)$q$, v_request, v_other, v_c1, pg_temp.hash_of('three-other code')));
+
+  v_request := pg_temp.opens('sample_bot', array['messages:send', 'contacts:read'], false, v_owner, 'three');
+  perform pg_temp.must_refuse('CG-3 a code hash that is not one', format(
+    $q$select public.app_allow(%L, %L, %L, true, null, 'abc')$q$, v_request, v_owner, v_c1));
+  perform pg_temp.must_refuse('CG-3 every number and a list of some', format(
+    $q$select public.app_allow(%L, %L, %L, true, array['c0ab0000-0000-4000-8000-0000000000b1']::uuid[], %L)$q$,
+    v_request, v_owner, v_c1, pg_temp.hash_of('three code')));
+  perform pg_temp.must_refuse('CG-3 another workspace''s number', format(
+    $q$select public.app_allow(%L, %L, %L, false, array['c0ab0000-0000-4000-8000-0000000000b3']::uuid[], %L)$q$,
+    v_request, v_owner, v_c1, pg_temp.hash_of('three code')));
+  perform pg_temp.must_refuse('CG-3 a workspace the person is not in', format(
+    $q$select public.app_allow(%L, %L, %L, true, null, %L)$q$, v_request, v_owner, v_c2, pg_temp.hash_of('three code')));
+  -- 201 times a number that is the workspace's own, so only the length is wrong.
+  perform pg_temp.must_refuse('CG-3 a longer list of numbers than is taken', format(
+    $q$select public.app_allow(%L, %L, %L, false,
+         (select array_agg('c0ab0000-0000-4000-8000-0000000000b1'::uuid) from generate_series(1, 201)), %L)$q$,
+    v_request, v_owner, v_c1, pg_temp.hash_of('three code')));
+  perform pg_temp.must_refuse('CG-3 a number that is nothing', format(
+    $q$select public.app_allow(%L, %L, %L, false, array[null]::uuid[], %L)$q$, v_request, v_owner, v_c1, pg_temp.hash_of('three code')));
+  -- A closed workspace allows nothing.
+  perform pg_temp.owner_does(format('update public.companies set deleted_at = now() where id = %L', v_c1));
+  perform pg_temp.must_refuse('CG-3 Allow in a closed workspace', format(
+    $q$select public.app_allow(%L, %L, %L, true, null, %L)$q$, v_request, v_owner, v_c1, pg_temp.hash_of('three code')));
+  perform pg_temp.owner_does(format('update public.companies set deleted_at = null where id = %L', v_c1));
+  perform pg_temp.must('CG-3 a refused try leaves the request to be answered',
+    (select count(*) from public.app_allow_read(v_request, v_owner)) = 1);
+
+  select * into v_back from public.app_allow(
+    v_request, v_owner, v_c1, false,
+    array['c0ab0000-0000-4000-8000-0000000000b1', 'c0ab0000-0000-4000-8000-0000000000b1']::uuid[],
+    pg_temp.hash_of('three code'));
+  v_connection := v_back.connection_id;
+  select * into v_row from public.app_connections where id = v_connection;
+  perform pg_temp.must('CG-3 Allow hands back the stored return address and the app''s own value',
+    v_back.redirect_uri = 'https://sample_bot.example/callback' and v_back.state = 'sample-state');
+  perform pg_temp.must('CG-3 the connection is the stored request''s',
+    v_row.company_id = v_c1 and v_row.registered_app = 'sample_bot' and v_row.person_id is null
+    and v_row.connected_by = v_owner and v_row.granted_by = v_owner
+    and v_row.scopes = array['messages:send', 'contacts:read'] and not v_row.all_numbers
+    and v_row.expires_at is null);
+  perform pg_temp.must('CG-3 it has the one number picked, once',
+    (select count(*) from public.app_connection_numbers where connection_id = v_connection) = 1);
+  perform pg_temp.must('CG-3 the workspace''s history says who allowed what',
+    (select count(*) from public.audit_log
+      where company_id = v_c1 and action = 'app_connection.allowed' and actor_user_id = v_owner
+        and target_id = v_connection::text and (before ->> 'first_time')::boolean
+        and after ->> 'app' = 'sample_bot') = 1);
+  perform pg_temp.must_refuse('CG-3 a request allowed twice', format(
+    $q$select public.app_allow(%L, %L, %L, true, null, %L)$q$, v_request, v_owner, v_c1, pg_temp.hash_of('three more')));
+  perform pg_temp.must('CG-3 a request allowed is not refused after',
+    (select count(*) from public.app_allow_refuse(v_request, v_owner)) = 0);
+
+  -- The other button.
+  v_request := pg_temp.opens('sample_bot', array['messages:send'], false, v_owner, 'three-no');
+  perform pg_temp.must('CG-3 only its person refuses a request',
+    (select count(*) from public.app_allow_refuse(v_request, v_crew)) = 0);
+  perform pg_temp.must('CG-3 No hands back the return address',
+    (select redirect_uri from public.app_allow_refuse(v_request, v_owner)) = 'https://sample_bot.example/callback');
+  perform pg_temp.must_refuse('CG-3 a request refused, then allowed', format(
+    $q$select public.app_allow(%L, %L, %L, true, null, %L)$q$, v_request, v_owner, v_c1, pg_temp.hash_of('three-no code')));
+
+  -- Allowed again: the same connection, holding what the new page showed, and
+  -- nothing it carried before.
+  perform public.app_code_redeem(
+    pg_temp.hash_of('three code'), 'https://sample_bot.example/client.json', 'https://sample_bot.example/callback',
+    pg_temp.verifier_of('three'), 'public_api', pg_temp.hash_of('three access'), pg_temp.hash_of('three refresh'));
+  perform pg_temp.must('CG-3 the first tokens work', pg_temp.holds('three access', 'public_api'));
+  v_request := pg_temp.opens('sample_bot', array['contacts:read'], false, v_owner, 'three-again');
+  select connection_id into v_again from public.app_allow(v_request, v_owner, v_c1, true, null, pg_temp.hash_of('three-again code'));
+  select * into v_row from public.app_connections where id = v_connection;
+  perform pg_temp.must('CG-3 allowed again is the same connection', v_again = v_connection);
+  perform pg_temp.must('CG-3 it holds what the new page showed',
+    v_row.scopes = array['contacts:read'] and v_row.all_numbers
+    and (select count(*) from public.app_connection_numbers where connection_id = v_connection) = 0);
+  perform pg_temp.must('CG-3 what it carried before has stopped', not pg_temp.holds('three access', 'public_api'));
+  perform pg_temp.must('CG-3 the old refresh token gets nothing',
+    (select status from public.app_token_refresh(pg_temp.hash_of('three refresh'), 'sample_bot', 'public_api',
+       pg_temp.hash_of('three a2'), pg_temp.hash_of('three r2'))) = 'refused');
+
+  -- An app for one person: for that person, to look and draft, for 90 days.
+  v_request := pg_temp.opens('sample_ai', array['contacts:read', 'messages:send'], true, v_crew, 'three-send');
+  perform pg_temp.must_refuse('CG-3 an app for one person that sends', format(
+    $q$select public.app_allow(%L, %L, %L, true, null, %L)$q$, v_request, v_crew, v_c1, pg_temp.hash_of('three-send code')));
+  perform pg_temp.must('CG-3 a person''s connection written with a permission to change', pg_temp.owner_is_refused(format(
+    $q$insert into public.app_connections (company_id, registered_app, person_id, connected_by, scopes)
+       values (%L, 'sample_ai', %L, %L, array['contacts:write'])$q$, v_c1, v_crew, v_crew)));
+  v_request := pg_temp.opens('sample_ai', array['contacts:read', 'drafts:write'], true, v_crew, 'three-ai');
+  select connection_id into v_again from public.app_allow(v_request, v_crew, v_c1, true, null, pg_temp.hash_of('three-ai code'));
+  select * into v_row from public.app_connections where id = v_again;
+  perform pg_temp.must('CG-3 a crew member connects an app for themselves',
+    v_row.person_id = v_crew and v_row.connected_by = v_crew and v_row.scopes = array['contacts:read', 'drafts:write']);
+  perform pg_temp.must('CG-3 a person''s app ends 90 days after the press',
+    v_row.expires_at = v_row.granted_at + interval '90 days');
+  perform pg_temp.must('CG-3 a person''s app given a permission to send later, even with a stamp', pg_temp.owner_is_refused(format(
+    $q$update public.app_connections set scopes = array['messages:send'], granted_by = %L, granted_at = clock_timestamp() where id = %L$q$,
+    v_crew, v_again)));
+  perform pg_temp.must_refuse('CG-3 the server gives a connection more with a stamp of its own', format(
+    $q$update public.app_connections set scopes = scopes || array['calls:read'], granted_at = clock_timestamp() where id = %L$q$, v_again));
+  perform pg_temp.must_refuse('CG-3 the server gives a connection more with no stamp', format(
+    $q$update public.app_connections set scopes = scopes || array['calls:read'] where id = %L$q$, v_again));
+  perform pg_temp.must_refuse('CG-3 the server gives a connection more time', format(
+    $q$update public.app_connections set expires_at = expires_at + interval '1 day' where id = %L$q$, v_again));
+  -- Taking away is the server's to do.
+  update public.app_connections set scopes = array['contacts:read'], expires_at = expires_at - interval '1 day' where id = v_again;
+  perform pg_temp.owner_does(format(
+    $q$update public.app_connections set expires_at = null, granted_by = %L, granted_at = clock_timestamp() where id = %L$q$, v_crew, v_again));
+  perform pg_temp.must('CG-3 a person''s app is never without an end',
+    (select expires_at = granted_at + interval '90 days' from public.app_connections where id = v_again));
+  perform pg_temp.owner_does(format(
+    $q$update public.app_connections set expires_at = now() + interval '200 days', granted_by = %L, granted_at = clock_timestamp() where id = %L$q$, v_crew, v_again));
+  perform pg_temp.must('CG-3 nor with an end further off than 90 days',
+    (select expires_at = granted_at + interval '90 days' from public.app_connections where id = v_again));
+
+  -- Allowed again when it has a day left: 90 new days, by the press.
+  reset role;
+  alter table public.app_connections disable trigger app_connections_rules;
+  alter table public.app_connections disable trigger app_connections_rules_then_ends;
+  update public.app_connections set expires_at = clock_timestamp() + interval '1 day' where id = v_again;
+  alter table public.app_connections enable trigger app_connections_rules;
+  alter table public.app_connections enable trigger app_connections_rules_then_ends;
+  set local role service_role;
+  v_request := pg_temp.opens('sample_ai', array['contacts:read'], true, v_crew, 'three-ai-again');
+  perform public.app_allow(v_request, v_crew, v_c1, true, null, pg_temp.hash_of('three-ai-again code'));
+  perform pg_temp.must('CG-3 allowed again, a person''s app has 90 new days',
+    (select expires_at = granted_at + interval '90 days' from public.app_connections where id = v_again));
+
+  -- What holds if the server's own, lower numbers do not: ten at once for one person.
+  for v_n in 2 .. public.app_limit_highest('ai_connections_at_once') loop
+    perform pg_temp.connects('sample_ai_' || v_n, array['contacts:read'], true, v_crew, v_c1, 'three-many-' || v_n);
+  end loop;
+  v_request := pg_temp.opens('sample_ai_11', array['contacts:read'], true, v_crew, 'three-many-11');
+  perform pg_temp.must_refuse('CG-3 one app too many for one person', format(
+    $q$select public.app_allow(%L, %L, %L, true, null, %L)$q$, v_request, v_crew, v_c1, pg_temp.hash_of('three-many-11 code')));
+  -- Allowing one of them again is not one more.
+  v_request := pg_temp.opens('sample_ai_2', array['contacts:read'], true, v_crew, 'three-many-2b');
+  perform public.app_allow(v_request, v_crew, v_c1, true, null, pg_temp.hash_of('three-many-2b code'));
+  -- One that ran out holds no place.
+  reset role;
+  alter table public.app_connections disable trigger app_connections_rules;
+  alter table public.app_connections disable trigger app_connections_rules_then_ends;
+  update public.app_connections set expires_at = clock_timestamp() - interval '1 second'
+   where person_id = v_crew and registered_app = 'sample_ai_3';
+  alter table public.app_connections enable trigger app_connections_rules;
+  alter table public.app_connections enable trigger app_connections_rules_then_ends;
+  set local role service_role;
+  v_request := pg_temp.opens('sample_ai_11', array['contacts:read'], true, v_crew, 'three-many-11b');
+  perform public.app_allow(v_request, v_crew, v_c1, true, null, pg_temp.hash_of('three-many-11b code'));
+  -- And it does not come back as one more than the ceiling.
+  v_request := pg_temp.opens('sample_ai_3', array['contacts:read'], true, v_crew, 'three-many-3b');
+  perform pg_temp.must_refuse('CG-3 an app that ran out, allowed again into a full list', format(
+    $q$select public.app_allow(%L, %L, %L, true, null, %L)$q$, v_request, v_crew, v_c1, pg_temp.hash_of('three-many-3b code')));
+  -- Nor does a disconnect taken back: one is disconnected, the one that ran out
+  -- takes its place with the same request, and the list is full again.
+  update public.app_connections set disconnected_at = now(), disconnected_by = v_crew
+   where person_id = v_crew and registered_app = 'sample_ai_2' and disconnected_at is null returning id into v_again;
+  perform public.app_allow(v_request, v_crew, v_c1, true, null, pg_temp.hash_of('three-many-3b code'));
+  perform pg_temp.must_refuse('CG-3 a disconnect taken back into a full list', format(
+    $q$update public.app_connections set disconnected_at = null where id = %L$q$, v_again));
+  -- With room, it is taken back as before.
+  update public.app_connections set disconnected_at = now(), disconnected_by = v_crew
+   where person_id = v_crew and registered_app = 'sample_ai_4' and disconnected_at is null;
+  update public.app_connections set disconnected_at = null where id = v_again;
+  -- And twenty new ones in a day, whatever became of them.
+  reset role;
+  alter table public.app_connections disable trigger app_connections_rules;
+  update public.app_connections set disconnected_at = now() - interval '1 hour' where person_id = v_crew;
+  alter table public.app_connections enable trigger app_connections_rules;
+  set local role service_role;
+  for v_n in 12 .. public.app_limit_highest('new_connections') loop
+    v_request := pg_temp.opens('sample_ai_' || v_n, array['contacts:read'], true, v_crew, 'three-day-' || v_n);
+    select connection_id into v_again from public.app_allow(v_request, v_crew, v_c1, true, null, pg_temp.hash_of('three-day-' || v_n || ' code'));
+    update public.app_connections set disconnected_at = now(), disconnected_by = v_crew where id = v_again;
+  end loop;
+  v_request := pg_temp.opens('sample_ai_21', array['contacts:read'], true, v_crew, 'three-day-21');
+  perform pg_temp.must_refuse('CG-3 one new connection too many in a day', format(
+    $q$select public.app_allow(%L, %L, %L, true, null, %L)$q$, v_request, v_crew, v_c1, pg_temp.hash_of('three-day-21 code')));
+  raise notice 'CG-3 PASSED: Allow is pressed by the right person, makes what the stored request says, and ends what came before';
+end $$;
+
+-- ===========================================================================
+-- CG-4. A code works once, for sixty seconds, for the app that was given it.
+-- ===========================================================================
+do $$
+declare
+  v_owner constant uuid := 'c0ab0000-0000-4000-8000-000000000001';
+  v_c1    constant uuid := 'c0ab0000-0000-4000-8000-0000000000c1';
+  v_client constant text := 'https://sample_four.example/client.json';
+  v_back   constant text := 'https://sample_four.example/callback';
+  v_request uuid;
+  v_connection uuid;
+  v_got record;
+  v_try text[];
+  v_odd text;
+begin
+  -- Each wrong try is refused, and the code is spent by it.
+  foreach v_try slice 1 in array array[
+    ['another app',            'https://other.example/client.json', v_back, pg_temp.verifier_of('four'), 'public_api'],
+    ['another return address', v_client, 'https://sample_four.example/callback2', pg_temp.verifier_of('four'), 'public_api'],
+    ['the wrong secret',       v_client, v_back, pg_temp.verifier_of('guess'), 'public_api'],
+    ['a secret too short',     v_client, v_back, 'four', 'public_api'],
+    ['the challenge itself as the secret', v_client, v_back, pg_temp.challenge_of('four'), 'public_api'],
+    ['another place',          v_client, v_back, pg_temp.verifier_of('four'), 'mcp']
+  ] loop
+    perform pg_temp.owner_does('delete from public.app_allow_requests');
+    v_request := pg_temp.opens('sample_four', array['contacts:read'], false, v_owner, 'four');
+    select connection_id into v_connection from public.app_allow(v_request, v_owner, v_c1, true, null, pg_temp.hash_of('four code'));
+    perform pg_temp.must('CG-4 a code with ' || v_try[1],
+      (select status from public.app_code_redeem(pg_temp.hash_of('four code'), v_try[2], v_try[3], v_try[4], v_try[5],
+         pg_temp.hash_of('four access'), pg_temp.hash_of('four refresh'))) = 'refused');
+    perform pg_temp.must('CG-4 the code is spent by a try with ' || v_try[1],
+      (select status from public.app_code_redeem(pg_temp.hash_of('four code'), v_client, v_back, pg_temp.verifier_of('four'), 'public_api',
+         pg_temp.hash_of('four access'), pg_temp.hash_of('four refresh'))) = 'refused');
+    perform pg_temp.must('CG-4 nothing was given out for ' || v_try[1],
+      pg_temp.owner_counts(format('select count(*) from public.app_tokens where connection_id = %L', v_connection)) = 0);
+  end loop;
+
+  -- A secret of the wrong shape is refused even when it is the one the challenge
+  -- was made from.
+  foreach v_odd in array array[rpad('four', 42, 'x'), rpad('four', 129, 'x'), rpad('four+', 43, 'x'), rpad('four ', 43, 'x')] loop
+    perform pg_temp.owner_does('delete from public.app_allow_requests');
+    v_request := public.app_allow_open('sample_four', v_client, v_back, array['contacts:read'],
+      translate(rtrim(encode(sha256(convert_to(v_odd, 'UTF8')), 'base64'), '='), '+/', '-_'),
+      'public_api', null, false, v_owner);
+    perform public.app_allow(v_request, v_owner, v_c1, true, null, pg_temp.hash_of('four code'));
+    perform pg_temp.must('CG-4 a secret of ' || length(v_odd) || ' characters, or outside the alphabet',
+      (select status from public.app_code_redeem(pg_temp.hash_of('four code'), v_client, v_back, v_odd, 'public_api',
+         pg_temp.hash_of('four access'), pg_temp.hash_of('four refresh'))) = 'refused');
+  end loop;
+  -- The longest and the shortest that are taken.
+  foreach v_odd in array array[rpad('four', 43, 'x'), rpad('four-._~', 128, 'x')] loop
+    perform pg_temp.owner_does('delete from public.app_allow_requests');
+    v_request := public.app_allow_open('sample_four', v_client, v_back, array['contacts:read'],
+      translate(rtrim(encode(sha256(convert_to(v_odd, 'UTF8')), 'base64'), '='), '+/', '-_'),
+      'public_api', null, false, v_owner);
+    perform public.app_allow(v_request, v_owner, v_c1, true, null, pg_temp.hash_of('four code'));
+    perform pg_temp.must('CG-4 a secret of ' || length(v_odd) || ' characters is taken',
+      (select status from public.app_code_redeem(pg_temp.hash_of('four code'), v_client, v_back, v_odd, 'public_api',
+         pg_temp.hash_of('four shape ' || length(v_odd)), pg_temp.hash_of('four shape r ' || length(v_odd)))) = 'issued');
+  end loop;
+
+  -- Sixty seconds.
+  perform pg_temp.owner_does('delete from public.app_allow_requests');
+  v_request := pg_temp.opens('sample_four', array['contacts:read'], false, v_owner, 'four');
+  perform public.app_allow(v_request, v_owner, v_c1, true, null, pg_temp.hash_of('four code'));
+  perform pg_temp.must('CG-4 a code lasts sixty seconds',
+    pg_temp.owner_counts($q$select count(*) from public.app_allow_requests
+      where code_expires_at - answered_at = interval '60 seconds'$q$) = 1);
+  perform pg_temp.owner_does($q$update public.app_allow_requests set code_expires_at = clock_timestamp() - interval '1 second'$q$);
+  perform pg_temp.must('CG-4 a code a minute old',
+    (select status from public.app_code_redeem(pg_temp.hash_of('four code'), v_client, v_back, pg_temp.verifier_of('four'), 'public_api',
+       pg_temp.hash_of('four access'), pg_temp.hash_of('four refresh'))) = 'refused');
+
+  -- A connection that no longer stands gives nothing for its code.
+  perform pg_temp.owner_does('delete from public.app_allow_requests');
+  v_request := pg_temp.opens('sample_four', array['contacts:read'], false, v_owner, 'four');
+  select connection_id into v_connection from public.app_allow(v_request, v_owner, v_c1, true, null, pg_temp.hash_of('four code'));
+  update public.app_connections set disconnected_at = now(), disconnected_by = v_owner where id = v_connection;
+  perform pg_temp.must('CG-4 a code for a connection that was disconnected meanwhile',
+    (select status from public.app_code_redeem(pg_temp.hash_of('four code'), v_client, v_back, pg_temp.verifier_of('four'), 'public_api',
+       pg_temp.hash_of('four access'), pg_temp.hash_of('four refresh'))) = 'refused');
+  update public.app_connections set disconnected_at = null where id = v_connection;
+
+  -- A hash that is already kept is not taken, and the try stays spent.
+  perform pg_temp.owner_does('delete from public.app_allow_requests');
+  v_request := pg_temp.opens('sample_four', array['contacts:read'], false, v_owner, 'four');
+  perform public.app_allow(v_request, v_owner, v_c1, true, null, pg_temp.hash_of('four code'));
+  perform pg_temp.must('CG-4 a token hash that is already kept',
+    (select status from public.app_code_redeem(pg_temp.hash_of('four code'), v_client, v_back, pg_temp.verifier_of('four'), 'public_api',
+       pg_temp.hash_of('three access'), pg_temp.hash_of('four refresh'))) = 'refused'
+    and pg_temp.owner_counts(format('select count(*) from public.app_tokens where token_hash = %L', pg_temp.hash_of('three access'))) = 1);
+  perform pg_temp.must('CG-4 and the code is spent by it',
+    (select status from public.app_code_redeem(pg_temp.hash_of('four code'), v_client, v_back, pg_temp.verifier_of('four'), 'public_api',
+       pg_temp.hash_of('four access'), pg_temp.hash_of('four refresh'))) = 'refused');
+
+  -- The same hash for both tokens, or something that is not a hash.
+  perform pg_temp.owner_does('delete from public.app_allow_requests');
+  v_request := pg_temp.opens('sample_four', array['contacts:read'], false, v_owner, 'four');
+  perform public.app_allow(v_request, v_owner, v_c1, true, null, pg_temp.hash_of('four code'));
+  perform pg_temp.must('CG-4 one hash for both tokens',
+    (select status from public.app_code_redeem(pg_temp.hash_of('four code'), v_client, v_back, pg_temp.verifier_of('four'), 'public_api',
+       pg_temp.hash_of('four access'), pg_temp.hash_of('four access'))) = 'refused');
+  perform pg_temp.must('CG-4 a token that is not hashed',
+    (select status from public.app_code_redeem(pg_temp.hash_of('four code'), v_client, v_back, pg_temp.verifier_of('four'), 'public_api',
+       'lnx_app_sample', pg_temp.hash_of('four refresh'))) = 'refused');
+
+  -- The right try.
+  select * into v_got from public.app_code_redeem(pg_temp.hash_of('four code'), v_client, v_back, pg_temp.verifier_of('four'), 'public_api',
+    pg_temp.hash_of('four access'), pg_temp.hash_of('four refresh'));
+  perform pg_temp.must('CG-4 the right app with the right secret gets its tokens',
+    v_got.status = 'issued' and v_got.scopes = array['contacts:read']
+    and v_got.access_expires_at - clock_timestamp() between interval '59 minutes' and interval '1 hour');
+  perform pg_temp.must('CG-4 the access token works where it was issued for',
+    pg_temp.holds('four access', 'public_api') and not pg_temp.holds('four access', 'mcp'));
+  perform pg_temp.must('CG-4 a refresh token and a code open no door',
+    not pg_temp.holds('four refresh', 'public_api') and not pg_temp.holds('four code', 'public_api'));
+  perform pg_temp.must('CG-4 the access token is kept with an hour to live',
+    pg_temp.owner_counts(format(
+      $q$select count(*) from public.app_tokens where token_hash = %L and kind = 'access' and expires_at - issued_at = interval '1 hour'$q$,
+      pg_temp.hash_of('four access'))) = 1);
+  perform pg_temp.must('CG-4 the refresh token lasts thirty days unused',
+    pg_temp.owner_counts(format(
+      $q$select count(*) from public.app_tokens where token_hash = %L and kind = 'refresh' and expires_at - issued_at = interval '30 days'$q$,
+      pg_temp.hash_of('four refresh'))) = 1);
+
+  -- A second try with the same code ends what the first one got.
+  perform pg_temp.must('CG-4 a code used twice',
+    (select status from public.app_code_redeem(pg_temp.hash_of('four code'), v_client, v_back, pg_temp.verifier_of('four'), 'public_api',
+       pg_temp.hash_of('four a2'), pg_temp.hash_of('four r2'))) = 'refused');
+  perform pg_temp.must('CG-4 what the first try got has stopped',
+    not pg_temp.holds('four access', 'public_api')
+    and (select status from public.app_token_refresh(pg_temp.hash_of('four refresh'), 'sample_four', 'public_api',
+           pg_temp.hash_of('four a3'), pg_temp.hash_of('four r3'))) = 'refused');
+
+  -- Once the code would have run out anyway, a second try is only refused: what
+  -- was seen in an address bar does not stop the app later.
+  v_request := pg_temp.opens('sample_four', array['contacts:read'], false, v_owner, 'four-late');
+  perform public.app_allow(v_request, v_owner, v_c1, true, null, pg_temp.hash_of('four-late code'));
+  perform public.app_code_redeem(pg_temp.hash_of('four-late code'), v_client, v_back, pg_temp.verifier_of('four-late'), 'public_api',
+    pg_temp.hash_of('four-late access'), pg_temp.hash_of('four-late refresh'));
+  perform pg_temp.owner_does(format(
+    $q$update public.app_allow_requests set code_expires_at = clock_timestamp() - interval '1 second' where id = %L$q$, v_request));
+  perform pg_temp.must('CG-4 a spent code tried again after its minute',
+    (select status from public.app_code_redeem(pg_temp.hash_of('four-late code'), v_client, v_back, pg_temp.verifier_of('four-late'), 'public_api',
+       pg_temp.hash_of('four a5'), pg_temp.hash_of('four r5'))) = 'refused');
+  perform pg_temp.must('CG-4 and it ended nothing', pg_temp.holds('four-late access', 'public_api'));
+
+  -- An older code tried again takes nothing from a newer press on Allow.
+  v_request := pg_temp.opens('sample_four', array['contacts:read'], false, v_owner, 'four-b');
+  perform public.app_allow(v_request, v_owner, v_c1, true, null, pg_temp.hash_of('four-b code'));
+  perform public.app_code_redeem(pg_temp.hash_of('four-b code'), v_client, v_back, pg_temp.verifier_of('four-b'), 'public_api',
+    pg_temp.hash_of('four-b access'), pg_temp.hash_of('four-b refresh'));
+  perform public.app_code_redeem(pg_temp.hash_of('four code'), v_client, v_back, pg_temp.verifier_of('four'), 'public_api',
+    pg_temp.hash_of('four a4'), pg_temp.hash_of('four r4'));
+  perform pg_temp.must('CG-4 an old code tried again ends nothing newer', pg_temp.holds('four-b access', 'public_api'));
+
+  -- A code from an earlier press stops at the next press.
+  v_request := pg_temp.opens('sample_four', array['contacts:read'], false, v_owner, 'four-c');
+  perform public.app_allow(v_request, v_owner, v_c1, true, null, pg_temp.hash_of('four-c code'));
+  v_request := pg_temp.opens('sample_four', array['contacts:read'], false, v_owner, 'four-d');
+  perform public.app_allow(v_request, v_owner, v_c1, true, null, pg_temp.hash_of('four-d code'));
+  perform pg_temp.must('CG-4 the code of an earlier press',
+    (select status from public.app_code_redeem(pg_temp.hash_of('four-c code'), v_client, v_back, pg_temp.verifier_of('four-c'), 'public_api',
+       pg_temp.hash_of('four-c access'), pg_temp.hash_of('four-c refresh'))) = 'refused');
+  raise notice 'CG-4 PASSED: a code works once, for a minute, for the app, address and secret it was made for';
+end $$;
+
+-- ===========================================================================
+-- CG-5. A refresh token works once. A second use ends the connection.
+-- ===========================================================================
+do $$
+declare
+  v_owner constant uuid := 'c0ab0000-0000-4000-8000-000000000001';
+  v_c1    constant uuid := 'c0ab0000-0000-4000-8000-0000000000c1';
+  v_connection uuid;
+  v_old uuid;
+  v_got record;
+begin
+  v_connection := pg_temp.connects('sample_five', array['contacts:read'], false, v_owner, v_c1, 'five');
+  perform pg_temp.must('CG-5 another app presents it',
+    (select status from public.app_token_refresh(pg_temp.hash_of('five refresh'), 'sample_four', 'public_api',
+       pg_temp.hash_of('five a2'), pg_temp.hash_of('five r2'))) = 'refused');
+  perform pg_temp.must('CG-5 no app named',
+    (select status from public.app_token_refresh(pg_temp.hash_of('five refresh'), null, 'public_api',
+       pg_temp.hash_of('five a2'), pg_temp.hash_of('five r2'))) = 'refused');
+  perform pg_temp.must('CG-5 presented for another place',
+    (select status from public.app_token_refresh(pg_temp.hash_of('five refresh'), 'sample_five', 'mcp',
+       pg_temp.hash_of('five a2'), pg_temp.hash_of('five r2'))) = 'refused');
+  perform pg_temp.must('CG-5 an access token presented as a refresh token',
+    (select status from public.app_token_refresh(pg_temp.hash_of('five access'), 'sample_five', 'public_api',
+       pg_temp.hash_of('five a2'), pg_temp.hash_of('five r2'))) = 'refused');
+  perform pg_temp.must('CG-5 a token hash that is already kept',
+    (select status from public.app_token_refresh(pg_temp.hash_of('five refresh'), 'sample_five', 'public_api',
+       pg_temp.hash_of('five access'), pg_temp.hash_of('five r2'))) = 'refused');
+  perform pg_temp.must('CG-5 a refused try spends nothing', pg_temp.holds('five access', 'public_api'));
+
+  select * into v_got from public.app_token_refresh(pg_temp.hash_of('five refresh'), 'sample_five', 'public_api',
+    pg_temp.hash_of('five a2'), pg_temp.hash_of('five r2'));
+  perform pg_temp.must('CG-5 the right app gets the next pair',
+    v_got.status = 'issued' and v_got.connection_id = v_connection and v_got.scopes = array['contacts:read']);
+  perform pg_temp.must('CG-5 the earlier access token stops and the new one works',
+    not pg_temp.holds('five access', 'public_api') and pg_temp.holds('five a2', 'public_api'));
+  perform pg_temp.must('CG-5 the new pair is kept with an hour and thirty days to live',
+    pg_temp.owner_counts(format(
+      $q$select count(*) from public.app_tokens
+          where (token_hash = %L and kind = 'access' and expires_at - issued_at = interval '1 hour')
+             or (token_hash = %L and kind = 'refresh' and expires_at - issued_at = interval '30 days')$q$,
+      pg_temp.hash_of('five a2'), pg_temp.hash_of('five r2'))) = 2);
+
+  -- The same request sent again within seconds: refused, and nothing ends.
+  perform pg_temp.must('CG-5 a refresh sent twice in a row',
+    (select status from public.app_token_refresh(pg_temp.hash_of('five refresh'), 'sample_five', 'public_api',
+       pg_temp.hash_of('five a2b'), pg_temp.hash_of('five r2b'))) = 'refused');
+  perform pg_temp.must('CG-5 and the connection stands', pg_temp.holds('five a2', 'public_api'));
+  perform pg_temp.must('CG-5 the workspace''s history says a request came twice',
+    (select count(*) from public.audit_log
+      where company_id = v_c1 and action = 'app_connection.refresh_sent_twice'
+        and target_id = v_connection::text and actor_user_id is null) = 1);
+  perform pg_temp.must('CG-5 that window is three seconds', public.app_lifetime('refresh_sent_twice') = interval '3 seconds');
+  -- Again, and again with the wrong app named: still refused, and the history
+  -- gets one line an hour for one connection, however often it happens.
+  perform public.app_token_refresh(pg_temp.hash_of('five refresh'), 'sample_five', 'public_api',
+    pg_temp.hash_of('five a2c'), pg_temp.hash_of('five r2c'));
+  perform public.app_token_refresh(pg_temp.hash_of('five refresh'), 'sample_four', 'mcp',
+    pg_temp.hash_of('five a2d'), pg_temp.hash_of('five r2d'));
+  perform pg_temp.must('CG-5 a request sent many times fills no history',
+    (select count(*) from public.audit_log
+      where company_id = v_c1 and action = 'app_connection.refresh_sent_twice' and target_id = v_connection::text) = 1
+    and pg_temp.holds('five a2', 'public_api'));
+  perform pg_temp.owner_does(format(
+    $q$update public.app_tokens set used_at = used_at - interval '4 seconds' where token_hash = %L$q$, pg_temp.hash_of('five refresh')));
+
+  -- Thirty days unused.
+  perform pg_temp.owner_does(format(
+    $q$update public.app_tokens set expires_at = clock_timestamp() - interval '1 second' where token_hash = %L$q$, pg_temp.hash_of('five r2')));
+  perform pg_temp.must('CG-5 a refresh token past its end',
+    (select status from public.app_token_refresh(pg_temp.hash_of('five r2'), 'sample_five', 'public_api',
+       pg_temp.hash_of('five a3'), pg_temp.hash_of('five r3'))) = 'refused');
+  perform pg_temp.must('CG-5 and the connection still stands', pg_temp.holds('five a2', 'public_api'));
+
+  -- A used token from before the last press on Allow, or past its own end, is
+  -- from another time: refused, and nothing ends.
+  v_old := pg_temp.connects('sample_five_old', array['contacts:read'], false, v_owner, v_c1, 'five-old');
+  perform public.app_token_refresh(pg_temp.hash_of('five-old refresh'), 'sample_five_old', 'public_api',
+    pg_temp.hash_of('five-old a2'), pg_temp.hash_of('five-old r2'));
+  perform pg_temp.owner_does(format(
+    $q$update public.app_tokens set used_at = used_at - interval '1 hour' where token_hash = %L$q$, pg_temp.hash_of('five-old refresh')));
+  perform pg_temp.connects('sample_five_old', array['contacts:read'], false, v_owner, v_c1, 'five-new');
+  perform pg_temp.must('CG-5 a used token from before the last press on Allow',
+    (select status from public.app_token_refresh(pg_temp.hash_of('five-old refresh'), 'sample_five_old', 'public_api',
+       pg_temp.hash_of('five-old a3'), pg_temp.hash_of('five-old r3'))) = 'refused');
+  perform pg_temp.must('CG-5 it ended nothing of the new press',
+    pg_temp.holds('five-new access', 'public_api')
+    and (select disconnected_at is null from public.app_connections where id = v_old));
+  perform public.app_token_refresh(pg_temp.hash_of('five-new refresh'), 'sample_five_old', 'public_api',
+    pg_temp.hash_of('five-new a2'), pg_temp.hash_of('five-new r2'));
+  perform pg_temp.owner_does(format(
+    $q$update public.app_tokens set used_at = used_at - interval '40 days', expires_at = clock_timestamp() - interval '1 day' where token_hash = %L$q$,
+    pg_temp.hash_of('five-new refresh')));
+  perform pg_temp.must('CG-5 a used token past its own end',
+    (select status from public.app_token_refresh(pg_temp.hash_of('five-new refresh'), 'sample_five_old', 'public_api',
+       pg_temp.hash_of('five-new a3'), pg_temp.hash_of('five-new r3'))) = 'refused');
+  perform pg_temp.must('CG-5 it ended nothing either',
+    pg_temp.holds('five-new a2', 'public_api')
+    and (select disconnected_at is null from public.app_connections where id = v_old));
+
+  -- The first one again, later: a copy exists.
+  perform pg_temp.must('CG-5 a refresh token used twice',
+    (select status from public.app_token_refresh(pg_temp.hash_of('five refresh'), 'sample_five', 'public_api',
+       pg_temp.hash_of('five a4'), pg_temp.hash_of('five r4'))) = 'refused');
+  perform pg_temp.must('CG-5 the connection ended, by nobody''s press',
+    (select disconnected_at is not null and disconnected_by is null from public.app_connections where id = v_connection));
+  perform pg_temp.must('CG-5 everything it carried has stopped', not pg_temp.holds('five a2', 'public_api'));
+  perform pg_temp.must('CG-5 the workspace''s history says why',
+    (select count(*) from public.audit_log
+      where company_id = v_c1 and action = 'app_connection.ended' and target_id = v_connection::text
+        and actor_user_id is null and after ->> 'because' = 'token_used_twice') = 1);
+  -- Taking the ending back does not bring the tokens back.
+  update public.app_connections set disconnected_at = null where id = v_connection;
+  perform pg_temp.must('CG-5 a connection brought back carries nothing', not pg_temp.holds('five a2', 'public_api'));
+  raise notice 'CG-5 PASSED: a refresh token works once, and a second use ends the connection';
+end $$;
+
+-- ===========================================================================
+-- CG-6. A token is good only while everything behind it is.
+-- ===========================================================================
+do $$
+declare
+  v_owner constant uuid := 'c0ab0000-0000-4000-8000-000000000001';
+  v_crew  constant uuid := 'c0ab0000-0000-4000-8000-000000000002';
+  v_other constant uuid := 'c0ab0000-0000-4000-8000-000000000004';
+  v_c1    constant uuid := 'c0ab0000-0000-4000-8000-0000000000c1';
+  v_c2    constant uuid := 'c0ab0000-0000-4000-8000-0000000000c2';
+  v_bot uuid;
+  v_ai uuid;
+  v_far uuid;
+  v_app uuid;
+  v_own uuid;
+  v_holder record;
+begin
+  -- The day's count of new connections is not what this part is about.
+  reset role;
+  alter table public.app_connections disable trigger app_connections_rules;
+  update public.app_connections set connected_at = connected_at - interval '2 days' where connected_by = v_crew;
+  alter table public.app_connections enable trigger app_connections_rules;
+  set local role service_role;
+
+  v_bot := pg_temp.connects('sample_six', array['contacts:read', 'messages:send'], false, v_owner, v_c1, 'six-bot');
+  v_ai  := pg_temp.connects('sample_six_ai', array['contacts:read'], true, v_crew, v_c1, 'six-ai');
+  v_far := pg_temp.connects('sample_six', array['contacts:read'], false, v_other, v_c2, 'six-far');
+
+  select * into v_holder from public.app_token_holder(pg_temp.hash_of('six-bot access'), 'public_api');
+  perform pg_temp.must('CG-6 a token answers with its own connection and workspace',
+    v_holder.connection_id = v_bot and v_holder.company_id = v_c1 and v_holder.registered_app = 'sample_six'
+    and v_holder.person_id is null and v_holder.scopes = array['contacts:read', 'messages:send']
+    and v_holder.all_numbers and not v_holder.paused and v_holder.kind = 'access' and v_holder.number_ids is null);
+  select * into v_holder from public.app_token_holder(pg_temp.hash_of('six-far access'), 'public_api');
+  perform pg_temp.must('CG-6 the same app in another workspace answers with that workspace',
+    v_holder.connection_id = v_far and v_holder.company_id = v_c2);
+  select * into v_holder from public.app_token_holder(pg_temp.hash_of('six-ai access'), 'mcp');
+  perform pg_temp.must('CG-6 a person''s app answers with its person', v_holder.person_id = v_crew);
+  perform pg_temp.must('CG-6 something that is not a hash finds nobody',
+    not exists (select 1 from public.app_token_holder('%', 'public_api'))
+    and not exists (select 1 from public.app_token_holder(null, 'public_api'))
+    and not exists (select 1 from public.app_token_holder(pg_temp.hash_of('six-bot access'), null)));
+
+  -- Paused: the token still answers, with nothing it may do.
+  update public.app_connections set paused_at = now(), paused_by = v_owner where id = v_bot;
+  select * into v_holder from public.app_token_holder(pg_temp.hash_of('six-bot access'), 'public_api');
+  perform pg_temp.must('CG-6 a paused connection may do nothing',
+    v_holder.paused and v_holder.scopes = '{}'::text[] and not v_holder.all_numbers
+    and v_holder.number_ids = '{}'::uuid[]);
+  update public.app_connections set paused_at = null, paused_by = null where id = v_bot;
+
+  -- Disconnected: off at the press, back on when the press is taken back.
+  update public.app_connections set disconnected_at = now(), disconnected_by = v_owner where id = v_bot;
+  perform pg_temp.must('CG-6 a disconnected app''s token', not pg_temp.holds('six-bot access', 'public_api'));
+  perform pg_temp.must('CG-6 a disconnected app refreshes nothing',
+    (select status from public.app_token_refresh(pg_temp.hash_of('six-bot refresh'), 'sample_six', 'public_api',
+       pg_temp.hash_of('six a2'), pg_temp.hash_of('six r2'))) = 'refused');
+  perform pg_temp.must('CG-6 a refused refresh was not a use', pg_temp.owner_counts(format(
+    $q$select count(*) from public.app_tokens where token_hash = %L and used_at is null and ended_at is null$q$,
+    pg_temp.hash_of('six-bot refresh'))) = 1);
+  update public.app_connections set disconnected_at = null where id = v_bot;
+  perform pg_temp.must('CG-6 the press taken back', pg_temp.holds('six-bot access', 'public_api'));
+
+  -- The token's own end, and the connection's.
+  perform pg_temp.owner_does(format(
+    $q$update public.app_tokens set expires_at = clock_timestamp() - interval '1 second' where token_hash = %L$q$, pg_temp.hash_of('six-bot access')));
+  perform pg_temp.must('CG-6 an access token an hour old', not pg_temp.holds('six-bot access', 'public_api'));
+  perform pg_temp.owner_does(format(
+    $q$update public.app_tokens set expires_at = clock_timestamp() + interval '1 hour' where token_hash = %L$q$, pg_temp.hash_of('six-bot access')));
+  reset role;
+  alter table public.app_connections disable trigger app_connections_rules;
+  alter table public.app_connections disable trigger app_connections_rules_then_ends;
+  update public.app_connections set expires_at = clock_timestamp() - interval '1 second' where id = v_ai;
+  alter table public.app_connections enable trigger app_connections_rules;
+  alter table public.app_connections enable trigger app_connections_rules_then_ends;
+  set local role service_role;
+  perform pg_temp.must('CG-6 a person''s app 90 days after the press', not pg_temp.holds('six-ai access', 'mcp'));
+  perform pg_temp.must('CG-6 and it refreshes nothing',
+    (select status from public.app_token_refresh(pg_temp.hash_of('six-ai refresh'), 'sample_six_ai', 'mcp',
+       pg_temp.hash_of('six a3'), pg_temp.hash_of('six r3'))) = 'refused');
+  reset role;
+  alter table public.app_connections disable trigger app_connections_rules;
+  alter table public.app_connections disable trigger app_connections_rules_then_ends;
+  update public.app_connections set expires_at = clock_timestamp() + interval '1 day' where id = v_ai;
+  alter table public.app_connections enable trigger app_connections_rules;
+  alter table public.app_connections enable trigger app_connections_rules_then_ends;
+  perform pg_temp.must('CG-6 with time left it works', pg_temp.holds('six-ai access', 'mcp'));
+
+  -- The person leaves the team.
+  update public.company_members set deactivated_at = now() where company_id = v_c1 and user_id = v_crew;
+  perform pg_temp.must('CG-6 the app of somebody who left', not pg_temp.holds('six-ai access', 'mcp'));
+  update public.company_members set deactivated_at = null where company_id = v_c1 and user_id = v_crew;
+  perform pg_temp.must('CG-6 back on the team', pg_temp.holds('six-ai access', 'mcp'));
+
+  -- A workspace's own app that was removed. No function gives such an app its
+  -- token yet, so the rows are written here as the tables' owner.
+  reset role;
+  insert into public.company_apps (company_id, name, created_by) values (v_c1, 'Sample dispatch', v_owner) returning id into v_app;
+  insert into public.app_connections (company_id, company_app_id, connected_by, scopes)
+  values (v_c1, v_app, v_owner, array['contacts:read']) returning id into v_own;
+  insert into public.app_tokens (connection_id, company_id, kind, audience, token_hash, shown, issued_at)
+  values (v_own, v_c1, 'app', 'public_api', pg_temp.hash_of('six-own'), 'lnx_app_1_Sample', clock_timestamp());
+  perform pg_temp.must('CG-6 a workspace''s own app answers', pg_temp.holds('six-own', 'public_api'));
+  update public.company_apps set removed_at = now(), removed_by = v_owner where id = v_app;
+  perform pg_temp.must('CG-6 a removed app''s token', not pg_temp.holds('six-own', 'public_api'));
+  -- Removing it ended its connection. Were that undone by hand, the token would still not answer.
+  alter table public.app_connections disable trigger app_connections_rules;
+  update public.app_connections set disconnected_at = null, disconnected_by = null where id = v_own;
+  alter table public.app_connections enable trigger app_connections_rules;
+  perform pg_temp.must('CG-6 a removed app''s token, whatever its connection says', not pg_temp.holds('six-own', 'public_api'));
+
+  -- The workspace closes.
+  update public.companies set deleted_at = now() where id = v_c2;
+  perform pg_temp.must('CG-6 a closed workspace''s bot', not pg_temp.holds('six-far access', 'public_api'));
+  update public.companies set deleted_at = null where id = v_c2;
+  perform pg_temp.must('CG-6 one workspace closing leaves the other', pg_temp.holds('six-bot access', 'public_api'));
+  set local role service_role;
+  raise notice 'CG-6 PASSED: a token answers only while the token, the connection, the person and the workspace all stand';
+end $$;
+
+-- ===========================================================================
+-- CG-7. Sweeping erases what is over and keeps what is still needed.
+-- ===========================================================================
+do $$
+declare
+  v_owner constant uuid := 'c0ab0000-0000-4000-8000-000000000001';
+  v_c1    constant uuid := 'c0ab0000-0000-4000-8000-0000000000c1';
+  v_live uuid;
+  v_ended uuid;
+begin
+  perform pg_temp.owner_does('delete from public.app_tokens');
+  perform pg_temp.owner_does('delete from public.app_allow_requests');
+  v_live  := pg_temp.connects('sample_seven', array['contacts:read'], false, v_owner, v_c1, 'seven');
+  v_ended := pg_temp.connects('sample_seven_b', array['contacts:read'], false, v_owner, v_c1, 'seven-b');
+  perform public.app_token_refresh(pg_temp.hash_of('seven refresh'), 'sample_seven', 'public_api',
+    pg_temp.hash_of('seven a2'), pg_temp.hash_of('seven r2'));
+
+  -- Just disconnected: the press can still be taken back, so its tokens stay.
+  update public.app_connections set disconnected_at = now(), disconnected_by = v_owner where id = v_ended;
+  perform public.app_tokens_sweep();
+  perform pg_temp.must('CG-7 a connection just ended keeps its tokens for the undo', pg_temp.owner_counts(format(
+    'select count(*) from public.app_tokens where connection_id = %L', v_ended)) = 2);
+  reset role;
+  alter table public.app_connections disable trigger app_connections_rules;
+  update public.app_connections set disconnected_at = clock_timestamp() - interval '16 seconds' where id = v_ended;
+  alter table public.app_connections enable trigger app_connections_rules;
+  set local role service_role;
+  perform public.app_tokens_sweep();
+  perform pg_temp.must('CG-7 after the undo has passed its hashes are erased', pg_temp.owner_counts(format(
+    'select count(*) from public.app_tokens where connection_id = %L', v_ended)) = 0);
+
+  -- Nothing recent goes: the live pair, the replaced access token, the used refresh token.
+  perform pg_temp.must('CG-7 a sweep leaves what is recent', pg_temp.owner_counts(format(
+    'select count(*) from public.app_tokens where connection_id = %L', v_live)) = 4);
+
+  -- Two days on: the replaced access token goes; the used refresh token stays
+  -- until it would have expired, so a second use is still seen.
+  perform pg_temp.owner_does(format(
+    $q$update public.app_tokens set ended_at = ended_at - interval '2 days' where connection_id = %L and ended_at is not null$q$, v_live));
+  perform pg_temp.owner_does($q$update public.app_allow_requests set created_at = created_at - interval '2 days'$q$);
+  perform public.app_tokens_sweep();
+  perform pg_temp.must('CG-7 two days on, the used refresh token is still known', pg_temp.owner_counts(format(
+    $q$select count(*) from public.app_tokens where connection_id = %L and used_at is not null$q$, v_live)) = 1);
+  perform pg_temp.must('CG-7 two days on, the replaced access token is gone', pg_temp.owner_counts(format(
+    'select count(*) from public.app_tokens where connection_id = %L', v_live)) = 3);
+  perform pg_temp.must('CG-7 two days on, the requests are gone',
+    pg_temp.owner_counts('select count(*) from public.app_allow_requests') = 0);
+  perform pg_temp.must('CG-7 the live pair still works', pg_temp.holds('seven a2', 'public_api'));
+
+  perform pg_temp.owner_does(format(
+    $q$update public.app_tokens set expires_at = clock_timestamp() - interval '2 days' where connection_id = %L$q$, v_live));
+  perform public.app_tokens_sweep();
+  perform pg_temp.must('CG-7 tokens long past their end are erased', pg_temp.owner_counts(format(
+    'select count(*) from public.app_tokens where connection_id = %L', v_live)) = 0);
+
+  -- More than one run can take: a run takes 5,000 and leaves the rest, so that
+  -- no run is ever too long to finish.
+  perform pg_temp.owner_does(format($q$
+    insert into public.app_tokens (connection_id, company_id, kind, audience, token_hash, issued_at, expires_at)
+    select %L, %L, 'access', 'public_api', encode(sha256(('bite ' || n)::bytea), 'hex'),
+           clock_timestamp() - interval '3 days', clock_timestamp() - interval '2 days'
+      from generate_series(1, 5001) n$q$, v_live, v_c1));
+  perform pg_temp.must('CG-7 one run takes one bite', public.app_tokens_sweep() = 5000);
+  perform pg_temp.must('CG-7 and leaves the rest', pg_temp.owner_counts(format(
+    'select count(*) from public.app_tokens where connection_id = %L', v_live)) = 1);
+  perform pg_temp.must('CG-7 which the next run takes', public.app_tokens_sweep() = 1);
+  perform pg_temp.must('CG-7 and a run with nothing to do says so', public.app_tokens_sweep() = 0);
+
+  -- Made again, it is still the server's to call and nobody else's.
+  perform pg_temp.must('CG-7 the sweep is still the server''s to call and nobody else''s',
+    has_function_privilege('service_role', 'public.app_tokens_sweep()', 'execute')
+    and not has_function_privilege('authenticated', 'public.app_tokens_sweep()', 'execute')
+    and not has_function_privilege('anon', 'public.app_tokens_sweep()', 'execute'));
+  raise notice 'CG-7 PASSED: the sweep erases what is over and keeps what a second use would be told by';
+end $$;
+
+-- ===========================================================================
+-- CG-8. How long things last is decided in one place, and a thing it does not
+--       name lasts no time.
+-- ===========================================================================
+do $$
+begin
+  perform pg_temp.must('CG-8 the lifetimes',
+    public.app_lifetime('allow_request') = interval '10 minutes'
+    and public.app_lifetime('code') = interval '60 seconds'
+    and public.app_lifetime('access_token') = interval '1 hour'
+    and public.app_lifetime('refresh_token_unused') = interval '30 days'
+    and public.app_lifetime('person_connection') = interval '90 days');
+  perform pg_temp.must('CG-8 a thing with no name lasts no time',
+    public.app_lifetime('forever') = interval '0' and public.app_lifetime(null) = interval '0');
+  raise notice 'CG-8 PASSED: one place says how long each thing lasts';
+end $$;
+
+-- ===========================================================================
+-- CG-9. Erasing a workspace takes its requests and tokens.
+-- ===========================================================================
+reset role;
+do $$
+declare
+  v_c2 constant uuid := 'c0ab0000-0000-4000-8000-0000000000c2';
+  v_other constant uuid := 'c0ab0000-0000-4000-8000-000000000004';
+  v jsonb;
+  v_steps int := 0;
+  v_table text;
+  v_left int;
+begin
+  perform pg_temp.connects('sample_nine', array['contacts:read'], false, v_other, v_c2, 'nine');
+  perform pg_temp.connects('sample_nine', array['contacts:read'], false,
+    'c0ab0000-0000-4000-8000-000000000001', 'c0ab0000-0000-4000-8000-0000000000c1', 'nine-stays');
+  perform public.close_workspace(v_c2);
+  update public.companies set purge_after = now() - interval '1 minute' where id = v_c2;
+  loop
+    v := public.purge_workspace_step(v_c2, 500);
+    v_steps := v_steps + 1;
+    exit when (v ->> 'done')::boolean;
+    if v_steps > 400 then
+      raise exception 'CG-9 FAILED: the erasure did not finish: %', v;
+    end if;
+  end loop;
+  foreach v_table in array array['app_tokens', 'app_allow_requests', 'app_connections'] loop
+    execute format('select count(*) from public.%I where company_id = $1', v_table) into v_left using v_c2;
+    if v_left is distinct from 0 then
+      raise exception 'CG-9 FAILED: % row(s) of the erased workspace left in %', v_left, v_table;
+    end if;
+  end loop;
+  if not pg_temp.holds('nine-stays access', 'public_api') then
+    raise exception 'CG-9 FAILED: the erasure took another workspace''s tokens';
+  end if;
+  raise notice 'CG-9 PASSED: an erased workspace leaves no request and no token, and nobody else loses one';
+end $$;
+
+rollback;

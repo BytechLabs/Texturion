@@ -70,7 +70,8 @@ const TENANT_TABLES = new Set([
   // own messages, which makes an unscoped read of it a cross-tenant leak of
   // exactly the content this product is most careful about.
   "conversation_summaries", "conversation_unread_basis",
-  "conversations", "data_exports", "egress_events", "email_ledger",
+  "conversations", "data_exports", "delete_counts", "egress_events",
+  "email_ledger",
   "grace_notices", "high_priority_push_budget", "high_priority_push_days",
   "inbound_notification_days", "invites", "job_ratings",
   "member_telephony_credentials",
@@ -132,6 +133,16 @@ const TENANT_TABLES = new Set([
   // #243: the workspace API credentials. An unscoped read would hand one
   // tenant the hash of another tenant own live key.
   "api_keys",
+  // D275: a workspace's own apps, its connections to other apps with what each
+  // was allowed, and the limits set for it. An unscoped write could let one
+  // workspace's app into another's.
+  "company_apps", "app_connections", "app_connection_numbers", "app_limit_rows",
+  // D275: the request behind a press on Allow and the tokens a connection
+  // carries. The server holds no grant on either and asks through functions.
+  "app_allow_requests", "app_tokens",
+  // D275: how much of a daily or hourly limit was used. Counted by a function;
+  // the server holds no grant on the table.
+  "app_counts",
 ]);
 
 /**
@@ -182,6 +193,10 @@ const RULES: { name: string; why: string; test: RegExp }[] = [
  * Derived from the live schema and asserted by the SQL suite.
  */
 const NULLABLE_SCOPE = new Set([
+  // The workspace is picked at the press on Allow, not before.
+  "app_allow_requests",
+  // A limit set for everyone or for a plan belongs to no workspace.
+  "app_limit_rows",
   "billing_disputes",
   "number_port_outs",
   "task_map_rows",
@@ -254,14 +269,6 @@ const ALLOWED: Record<string, { count: number; why: string }> = {
   "messaging/receipt-reconcile.ts::messages": {
     count: 1,
     why: "Finds a bounded batch across workspaces. The claim uses each row's company ID.",
-  },
-  // #294: not a table read at all. `db.storage.from("attachments")` is the
-  // BUCKET api, and the scanner cannot tell the two `.from()` calls apart. The
-  // path it signs came out of a row two statements earlier that WAS scoped by
-  // company_id, so nothing here widens what the caller could already reach.
-  "routes/job-photos.ts::attachments": {
-    count: 1,
-    why: "the storage bucket, not the table; the path came from a company-scoped row above it",
   },
   "attachments/sweep.ts::egress_events": {
     count: 1,

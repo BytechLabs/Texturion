@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -100,16 +101,17 @@ import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
+import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.core.i18n.t
-import com.loonext.android.core.time.TwoClocks
 import com.loonext.android.features.thread.MentionLogic
 import com.loonext.android.features.tasks.ReferencePickerPanel
 import com.loonext.android.features.tasks.ReferenceSource
@@ -766,23 +768,6 @@ fun ThreadComposer(
                     quietConfirmFor = null
                     state.clearForSend()
                     templateUse = null
-                    // #539: the confirmation names the clock too. It used to
-                    // render the customer's time unlabelled, so the one sentence
-                    // telling somebody what they had just scheduled was the same
-                    // trap as the queued row it was confirming.
-                    onNotice(
-                        AppStrings.translate(
-                            locale,
-                            "thread.scheduledConfirm",
-                            mapOf(
-                                "when" to TwoClocks.bothClocks(
-                                    sendAtLabel(at, destinationZone(destinationClock)),
-                                    sendAtLabel(at, ZoneId.systemDefault()),
-                                    locale,
-                                ),
-                            ),
-                        ) + " " + ScheduledSend.copy("picker_reassurance", locale),
-                    )
                 }
 
                 is ScheduleOutcome.NeedsQuietHoursConfirm -> {
@@ -967,7 +952,20 @@ fun ThreadComposer(
             // note: it has no recipient to wake up.
             if (!isNote && (state.text.isNotBlank() || state.photos.isNotEmpty())) {
                 theirTimeLine(destinationClock, locale)?.let { line ->
-                    TheirNight(line, onSetTheirTimezone.takeIf { destinationClock?.source != "contact" })
+                    TheirNight(
+                        line,
+                        onSetTheirTimezone.takeIf { destinationClock?.source == "company" },
+                        onSendInTheMorning = if (canScheduleLater) {
+                            {
+                                scheduleFor(
+                                    ScheduledSend.nextMorning(Instant.now(), destinationZone(destinationClock)),
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                        offersMorning = onScheduleSend != null,
+                    )
                 }
             }
 
@@ -1124,7 +1122,7 @@ fun ThreadComposer(
             // drag detector only sees gestures the field ignores — text selection
             // and cursor-handle drags consume their events first.
             val swipeThresholdPx = with(LocalDensity.current) { 56.dp.toPx() }
-            Row(
+            WritingRow(
                 Modifier
                     .fillMaxWidth()
                     .padding(start = 12.dp, end = 12.dp, top = if (isNote) 0.dp else 8.dp, bottom = 8.dp)
@@ -1153,239 +1151,239 @@ fun ThreadComposer(
                         }
                     }
                     .padding(horizontal = 6.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.Bottom,
-            ) {
-                if (!isNote) {
-                    Box {
-                        IconButton(onClick = { attachMenuOpen = true }, modifier = Modifier.touchTarget()) {
+                before = {
+                    if (!isNote) {
+                        Box {
+                            IconButton(onClick = { attachMenuOpen = true }, modifier = Modifier.touchTarget()) {
+                                Icon(
+                                    Icons.Filled.Add,
+                                    contentDescription = t("thread.addToMessage"),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            AttachmentMenu(
+                                picker = attachmentPicker,
+                                enabled = state.photos.size < MAX_PHOTOS,
+                                expanded = attachMenuOpen,
+                                dismiss = { attachMenuOpen = false },
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text(t("thread.noteForTheCrew")) },
+                                    leadingIcon = {
+                                        Icon(Icons.AutoMirrored.Outlined.StickyNote2, contentDescription = null)
+                                    },
+                                    onClick = {
+                                        attachMenuOpen = false
+                                        haptics.tap()
+                                        state.mode = ComposerMode.Note
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(t("thread.savedReply")) },
+                                    leadingIcon = {
+                                        Icon(Icons.Filled.Description, contentDescription = null)
+                                    },
+                                    onClick = {
+                                        attachMenuOpen = false
+                                        templatePickerOpen = true
+                                    },
+                                )
+                                if (onNewQuote != null) {
+                                    DropdownMenuItem(
+                                        text = { Text(t("quotes.newQuote")) },
+                                        leadingIcon = {
+                                            Icon(Icons.Outlined.DescriptionOutlined, contentDescription = null)
+                                        },
+                                        onClick = {
+                                            attachMenuOpen = false
+                                            onNewQuote()
+                                        },
+                                    )
+                                }
+                                if (onAskForPayment != null) {
+                                    DropdownMenuItem(
+                                        text = { Text(t("payments.recordAction")) },
+                                        leadingIcon = {
+                                            Icon(Icons.Outlined.Payments, contentDescription = null)
+                                        },
+                                        onClick = {
+                                            attachMenuOpen = false
+                                            onAskForPayment()
+                                        },
+                                    )
+                                }
+                            }
+                        }
+
+                        // Lou sits in the row, not inside the overflow: asking for a
+                        // draft was two taps and a menu, which is more work than
+                        // typing the reply.
+                        if (suggestReplies != null) {
+                            IconButton(
+                                onClick = { askForSuggestions() },
+                                enabled = !suggesting,
+                            ) {
+                                AiOrb(
+                                    state = if (suggesting) AiOrbState.Thinking else AiOrbState.Idle,
+                                    contentDescription = if (state.text.isBlank()) {
+                                        t("thread.draftWithLou")
+                                    } else {
+                                        t("thread.finishWithLou")
+                                    },
+                                )
+                            }
+                        }
+                    } else {
+                        Box {
+                            IconButton(
+                                onClick = { attachMenuOpen = true },
+                                enabled = state.files.size < MAX_NOTE_FILES,
+                            ) {
+                                Icon(
+                                    Icons.Filled.AttachFile,
+                                    contentDescription = t("thread.attachFilesToNote"),
+                                    tint = NoteYellow.ink(),
+                                )
+                            }
+                            AttachmentMenu(
+                                picker = attachmentPicker,
+                                enabled = state.files.size < MAX_NOTE_FILES,
+                                expanded = attachMenuOpen,
+                                dismiss = { attachMenuOpen = false },
+                            )
+                        }
+
+                        // #507. In the row beside the paperclip rather than behind a
+                        // menu, for the reason Lou's orb is: somebody who has just hung
+                        // up and is standing at a truck will type the note before they
+                        // will find a two-tap affordance.
+                        if (transcribeWrapUp != null) {
+                            WrapUpMicButton(
+                                phase = wrapUpPhase,
+                                onStart = suspend {
+                                    val granted = context.checkSelfPermission(
+                                        Manifest.permission.RECORD_AUDIO,
+                                    ) == PackageManager.PERMISSION_GRANTED
+                                    when {
+                                        // Asked at the point of use, never on arrival:
+                                        // the microphone makes sense here and nowhere
+                                        // else in a messaging screen.
+                                        !granted -> {
+                                            micPermission.launch(Manifest.permission.RECORD_AUDIO)
+                                            false
+                                        }
+                                        // A mic held by a live call, or an OEM that
+                                        // refuses the encoder. Says so and stops —
+                                        // there is still a keyboard.
+                                        //
+                                        // Off the main thread: prepare() writes a file
+                                        // header and start() blocks until the audio
+                                        // source opens, which is a couple of hundred
+                                        // milliseconds on a mid-range phone and would
+                                        // otherwise be a stutter under the finger.
+                                        !withContext(Dispatchers.IO) { wrapUpRecorder.start() } -> {
+                                            onNotice(micStartFailedCopy)
+                                            false
+                                        }
+
+                                        else -> {
+                                            haptics.tap()
+                                            wrapUpElapsed = 0
+                                            wrapUpPhase = WrapUpPhase.Recording
+                                            true
+                                        }
+                                    }
+                                },
+                                onFinish = finishWrapUp,
+                            )
+                        }
+                    }
+                },
+                field = {
+                    ComposerField(
+                        value = state.text,
+                        onValueChange = { value ->
+                            // "/" in an empty text draft opens saved replies instead.
+                            if (!isNote && state.text.isEmpty() && value == "/") {
+                                templatePickerOpen = true
+                            } else {
+                                state.onTextChange(value)
+                                if (!isNote && value.isNotEmpty()) onTyping?.invoke()
+                                // "@" at the start of a note or after a space names a
+                                // teammate. Mid-word it belongs to an email address or
+                                // a rate like "2 hrs @ $95", so the picker stays shut
+                                // and the character is always kept.
+                                // A single appended character, so a stale "@" already
+                                // sitting at the end cannot re-open the picker on an
+                                // unrelated edit.
+                                if (isNote &&
+                                    value.length == state.text.length + 1 &&
+                                    value.startsWith(state.text) &&
+                                    MentionLogic.isMentionTrigger(value, value.length)
+                                ) {
+                                    mentionPickerOpen = true
+                                }
+                                // Drafts were written for what was typed a moment ago;
+                                // once that changes they are stale, so they go rather
+                                // than sit there offering to overwrite newer words.
+                                if (suggestions.isNotEmpty()) suggestions = emptyList()
+                            }
+                        },
+                        placeholder = if (isNote) t("thread.notePlaceholder")
+                        else t("thread.textPlaceholder"),
+                        onCaretChange = { caret = it },
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                    )
+                },
+                after = {
+                    // #233: send later, as a visible control beside Send rather than a
+                    // long-press on it.
+                    //
+                    // Web splits the send pill, which works with a cursor; a 40dp pill
+                    // split under a thumb gives neither half Material's minimum touch
+                    // target. A long-press would fit, but IconButton owns its own tap
+                    // gesture (see WrapUpMicButton) and — more to the point — a gesture
+                    // with no glyph is a feature only the people who already know about
+                    // it can use.
+                    //
+                    // It appears only when there are words to schedule and hides again
+                    // the moment the box is empty, so it is never furniture. Send keeps
+                    // the filled pill and stays the single primary.
+                    // *Applying: Zen of Clarity & Relationship Strength.*
+                    if (canScheduleLater) {
+                        IconButton(onClick = {
+                            haptics.tap()
+                            sendLaterOpen = true
+                        }) {
                             Icon(
-                                Icons.Filled.Add,
-                                contentDescription = t("thread.addToMessage"),
+                                Icons.Outlined.Schedule,
+                                contentDescription = t("thread.sendLater"),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        AttachmentMenu(
-                            picker = attachmentPicker,
-                            enabled = state.photos.size < MAX_PHOTOS,
-                            expanded = attachMenuOpen,
-                            dismiss = { attachMenuOpen = false },
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text(t("thread.noteForTheCrew")) },
-                                leadingIcon = {
-                                    Icon(Icons.AutoMirrored.Outlined.StickyNote2, contentDescription = null)
-                                },
-                                onClick = {
-                                    attachMenuOpen = false
-                                    haptics.tap()
-                                    state.mode = ComposerMode.Note
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(t("thread.savedReply")) },
-                                leadingIcon = {
-                                    Icon(Icons.Filled.Description, contentDescription = null)
-                                },
-                                onClick = {
-                                    attachMenuOpen = false
-                                    templatePickerOpen = true
-                                },
-                            )
-                            if (onNewQuote != null) {
-                                DropdownMenuItem(
-                                    text = { Text(t("quotes.newQuote")) },
-                                    leadingIcon = {
-                                        Icon(Icons.Outlined.DescriptionOutlined, contentDescription = null)
-                                    },
-                                    onClick = {
-                                        attachMenuOpen = false
-                                        onNewQuote()
-                                    },
-                                )
-                            }
-                            if (onAskForPayment != null) {
-                                DropdownMenuItem(
-                                    text = { Text(t("payments.recordAction")) },
-                                    leadingIcon = {
-                                        Icon(Icons.Outlined.Payments, contentDescription = null)
-                                    },
-                                    onClick = {
-                                        attachMenuOpen = false
-                                        onAskForPayment()
-                                    },
-                                )
-                            }
-                        }
                     }
 
-                    // Lou sits in the row, not inside the overflow: asking for a
-                    // draft was two taps and a menu, which is more work than
-                    // typing the reply.
-                    if (suggestReplies != null) {
-                        IconButton(
-                            onClick = { askForSuggestions() },
-                            enabled = !suggesting,
-                        ) {
-                            AiOrb(
-                                state = if (suggesting) AiOrbState.Thinking else AiOrbState.Idle,
-                                contentDescription = if (state.text.isBlank()) {
-                                    t("thread.draftWithLou")
-                                } else {
-                                    t("thread.finishWithLou")
-                                },
+                    FilledIconButton(
+                        onClick = { submit() },
+                        enabled = canSend,
+                        colors = if (isNote) {
+                            IconButtonDefaults.filledIconButtonColors(
+                                containerColor = NoteYellow.ink(),
+                                contentColor = NoteYellow.fill(),
                             )
-                        }
-                    }
-                } else {
-                    Box {
-                        IconButton(
-                            onClick = { attachMenuOpen = true },
-                            enabled = state.files.size < MAX_NOTE_FILES,
-                        ) {
-                            Icon(
-                                Icons.Filled.AttachFile,
-                                contentDescription = t("thread.attachFilesToNote"),
-                                tint = NoteYellow.ink(),
-                            )
-                        }
-                        AttachmentMenu(
-                            picker = attachmentPicker,
-                            enabled = state.files.size < MAX_NOTE_FILES,
-                            expanded = attachMenuOpen,
-                            dismiss = { attachMenuOpen = false },
-                        )
-                    }
-
-                    // #507. In the row beside the paperclip rather than behind a
-                    // menu, for the reason Lou's orb is: somebody who has just hung
-                    // up and is standing at a truck will type the note before they
-                    // will find a two-tap affordance.
-                    if (transcribeWrapUp != null) {
-                        WrapUpMicButton(
-                            phase = wrapUpPhase,
-                            onStart = suspend {
-                                val granted = context.checkSelfPermission(
-                                    Manifest.permission.RECORD_AUDIO,
-                                ) == PackageManager.PERMISSION_GRANTED
-                                when {
-                                    // Asked at the point of use, never on arrival:
-                                    // the microphone makes sense here and nowhere
-                                    // else in a messaging screen.
-                                    !granted -> {
-                                        micPermission.launch(Manifest.permission.RECORD_AUDIO)
-                                        false
-                                    }
-                                    // A mic held by a live call, or an OEM that
-                                    // refuses the encoder. Says so and stops —
-                                    // there is still a keyboard.
-                                    //
-                                    // Off the main thread: prepare() writes a file
-                                    // header and start() blocks until the audio
-                                    // source opens, which is a couple of hundred
-                                    // milliseconds on a mid-range phone and would
-                                    // otherwise be a stutter under the finger.
-                                    !withContext(Dispatchers.IO) { wrapUpRecorder.start() } -> {
-                                        onNotice(micStartFailedCopy)
-                                        false
-                                    }
-
-                                    else -> {
-                                        haptics.tap()
-                                        wrapUpElapsed = 0
-                                        wrapUpPhase = WrapUpPhase.Recording
-                                        true
-                                    }
-                                }
-                            },
-                            onFinish = finishWrapUp,
-                        )
-                    }
-                }
-
-                ComposerField(
-                    value = state.text,
-                    onValueChange = { value ->
-                        // "/" in an empty text draft opens saved replies instead.
-                        if (!isNote && state.text.isEmpty() && value == "/") {
-                            templatePickerOpen = true
                         } else {
-                            state.onTextChange(value)
-                            if (!isNote && value.isNotEmpty()) onTyping?.invoke()
-                            // "@" at the start of a note or after a space names a
-                            // teammate. Mid-word it belongs to an email address or
-                            // a rate like "2 hrs @ $95", so the picker stays shut
-                            // and the character is always kept.
-                            // A single appended character, so a stale "@" already
-                            // sitting at the end cannot re-open the picker on an
-                            // unrelated edit.
-                            if (isNote &&
-                                value.length == state.text.length + 1 &&
-                                value.startsWith(state.text) &&
-                                MentionLogic.isMentionTrigger(value, value.length)
-                            ) {
-                                mentionPickerOpen = true
-                            }
-                            // Drafts were written for what was typed a moment ago;
-                            // once that changes they are stale, so they go rather
-                            // than sit there offering to overwrite newer words.
-                            if (suggestions.isNotEmpty()) suggestions = emptyList()
-                        }
-                    },
-                    placeholder = if (isNote) t("thread.notePlaceholder")
-                    else t("thread.textPlaceholder"),
-                    onCaretChange = { caret = it },
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(horizontal = 4.dp),
-                )
-
-                // #233: send later, as a visible control beside Send rather than a
-                // long-press on it.
-                //
-                // Web splits the send pill, which works with a cursor; a 40dp pill
-                // split under a thumb gives neither half Material's minimum touch
-                // target. A long-press would fit, but IconButton owns its own tap
-                // gesture (see WrapUpMicButton) and — more to the point — a gesture
-                // with no glyph is a feature only the people who already know about
-                // it can use.
-                //
-                // It appears only when there are words to schedule and hides again
-                // the moment the box is empty, so it is never furniture. Send keeps
-                // the filled pill and stays the single primary.
-                // *Applying: Zen of Clarity & Relationship Strength.*
-                if (canScheduleLater) {
-                    IconButton(onClick = {
-                        haptics.tap()
-                        sendLaterOpen = true
-                    }) {
+                            IconButtonDefaults.filledIconButtonColors()
+                        },
+                        modifier = Modifier.padding(start = 4.dp).touchTarget(),
+                    ) {
                         Icon(
-                            Icons.Outlined.Schedule,
-                            contentDescription = t("thread.sendLater"),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            Icons.AutoMirrored.Filled.Send,
+                            contentDescription = if (isNote) t("thread.saveNote")
+                            else t("thread.sendMessage"),
                         )
                     }
-                }
-
-                FilledIconButton(
-                    onClick = { submit() },
-                    enabled = canSend,
-                    colors = if (isNote) {
-                        IconButtonDefaults.filledIconButtonColors(
-                            containerColor = NoteYellow.ink(),
-                            contentColor = NoteYellow.fill(),
-                        )
-                    } else {
-                        IconButtonDefaults.filledIconButtonColors()
-                    },
-                    modifier = Modifier.padding(start = 4.dp).touchTarget(),
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.Send,
-                        contentDescription = if (isNote) t("thread.saveNote")
-                        else t("thread.sendMessage"),
-                    )
-                }
-            }
+                },
+            )
 
             if (!isNote) {
                 ComposerHints(
@@ -1615,6 +1613,41 @@ private fun ReplySuggestionsRow(
     }
 }
 
+/**
+ * The words between their buttons while they fit on one line, and over them, as wide
+ * as the box, once they need more. Beside four buttons a phone has room for three words.
+ */
+@Composable
+private fun WritingRow(
+    modifier: Modifier,
+    before: @Composable RowScope.() -> Unit,
+    field: @Composable () -> Unit,
+    after: @Composable RowScope.() -> Unit,
+) {
+    val line = MaterialTheme.typography.bodyLarge.lineHeight
+    Layout(contents = listOf({ Row(content = before) }, field, { Row(content = after) }), modifier) { (start, middle, end), constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val left = start.single().measure(loose)
+        val right = end.single().measure(loose)
+        val beside = (constraints.maxWidth - left.width - right.width).coerceAtLeast(0)
+        val words = middle.single()
+        val isOver = words.minIntrinsicHeight(beside) > line.toPx() * 1.5f + (FIELD_PADDING * 2).toPx()
+        // Clear of the box's round corners.
+        val inset = if (isOver) 8.dp.roundToPx() else left.width
+        val text = words.measure(Constraints.fixedWidth(if (isOver) constraints.maxWidth - inset * 2 else beside))
+        val buttons = maxOf(left.height, right.height)
+        val height = if (isOver) text.height + buttons else maxOf(text.height, buttons)
+        layout(constraints.maxWidth, height) {
+            left.placeRelative(0, height - left.height)
+            text.placeRelative(inset, if (isOver) 0 else height - text.height)
+            right.placeRelative(constraints.maxWidth - right.width, height - right.height)
+        }
+    }
+}
+
+/** Inside the field, above and below its words. */
+private val FIELD_PADDING = 10.dp
+
 /** Plain auto-grow field: 1→6 lines then internal scroll. */
 @Composable
 fun ComposerField(
@@ -1644,7 +1677,7 @@ fun ComposerField(
         modifier = modifier,
         // The padding is inside the field, so a tap above or below the line still lands in it.
         decorationBox = { inner ->
-            Box(Modifier.padding(vertical = 10.dp)) {
+            Box(Modifier.padding(vertical = FIELD_PADDING)) {
                 if (value.isEmpty()) {
                     Text(
                         placeholder,
@@ -1809,8 +1842,8 @@ private val WRAP_UP_TOUCH_TARGET = 48.dp
 
 /**
  * Removable staged-media previews above the pill (#189): images keep their
- * thumbnail; any other deliverable file renders as a chip with its kind icon,
- * name, and size.
+ * thumbnail; any other deliverable file renders as a chip with its kind icon
+ * and name.
  */
 @Composable
 fun PhotoChipsRow(
@@ -1862,7 +1895,7 @@ fun PhotoChipsRow(
     }
 }
 
-/** A staged non-image MMS file: kind icon + name + size + remove (#189). */
+/** A staged non-image MMS file: kind icon + name + remove (#189). */
 @Composable
 private fun StagedMediaChip(
     photo: StagedPhoto,
@@ -1889,23 +1922,13 @@ private fun StagedMediaChip(
             modifier = Modifier.size(IconSize.Small),
         )
         Spacer(Modifier.width(7.dp))
-        Column {
-            Text(
-                name,
-                style = MaterialTheme.typography.labelMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = 140.dp),
-            )
-            val size = info?.sizeBytes?.let(::stagedSizeLabel)
-            if (size != null) {
-                Text(
-                    size,
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
+        Text(
+            name,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.widthIn(max = 140.dp),
+        )
         Spacer(Modifier.width(7.dp))
         Icon(
             Icons.Filled.Close,
@@ -1984,9 +2007,7 @@ fun FileChipsRow(
 data class TemplateUse(val templateId: String, val body: String)
 
 /**
- * Saved-replies picker (spec 09): radius-30 canvas sheet, Bricolage header,
- * paper search pill, template rows in a PaperCard with Insert pills.
- * Search over GET /v1/templates, tap anywhere on a row to insert.
+ * Saved-replies picker: press a row to put it in the message box.
  */
 @Composable
 fun TemplatePickerSheet(
@@ -2089,16 +2110,6 @@ fun TemplatePickerSheet(
                                 }
                             }
                         }
-                        Text(
-                            t("thread.templateHint"),
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                .copy(alpha = 0.75f),
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 14.dp),
-                        )
                     }
                 }
             }
@@ -2108,54 +2119,36 @@ fun TemplatePickerSheet(
 }
 
 
-/** One saved reply: bold title, two-line muted preview, Insert pill. */
+/** One saved reply. The row puts it in the message box. */
 @Composable
 private fun TemplateRow(
     template: Template,
     onPick: () -> Unit,
 ) {
-    Row(
+    Column(
         Modifier
             .fillMaxWidth()
             .clickable(onClick = onPick)
             .padding(horizontal = 15.dp, vertical = 13.dp),
-        verticalAlignment = Alignment.Top,
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                template.name,
-                style = MaterialTheme.typography.titleSmall.copy(
-                    fontSize = 13.5.sp,
-                    fontWeight = FontWeight.Bold,
-                ),
-            )
-            Text(
-                MergeFields.nameMergeFields(template.body, LocalAppLocale.current),
-                style = MaterialTheme.typography.bodySmall.copy(
-                    fontSize = 12.sp,
-                    lineHeight = 17.sp,
-                ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 2.dp),
-            )
-        }
-        Spacer(Modifier.width(11.dp))
-        Surface(
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainer,
-        ) {
-            Text(
-                t("thread.insert"),
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                ),
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
-            )
-        }
+        Text(
+            template.name,
+            style = MaterialTheme.typography.titleSmall.copy(
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.Bold,
+            ),
+        )
+        Text(
+            MergeFields.nameMergeFields(template.body, LocalAppLocale.current),
+            style = MaterialTheme.typography.bodySmall.copy(
+                fontSize = 12.sp,
+                lineHeight = 17.sp,
+            ),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 2.dp),
+        )
     }
 }
 
@@ -2222,8 +2215,7 @@ fun mmsTypeForFile(declaredType: String?, name: String?): String? {
  *
  * #228: the constant carries the catalogue KEY rather than the English word, so
  * a chip reads in the reader's language and this pure enum never has to know
- * what a locale is. [attachmentLabel] below still answers in English — it is
- * read by the inbox and its toast, which are another slice's to extract.
+ * what a locale is.
  */
 enum class MmsKind(val labelKey: String) {
     Image("thread.mmsKindImage"),
@@ -2261,19 +2253,18 @@ fun mmsKindOf(contentType: String?): MmsKind {
  *
  * `kind` is null for an unknown kind or a MIXED set: the neutral noun.
  */
-fun attachmentLabel(kind: MmsKind?, count: Int): String {
-    val n = maxOf(count, 1)
-    val many = n > 1
-    return when (kind) {
-        MmsKind.Image -> if (many) "$n photos" else "Photo"
-        MmsKind.Audio -> if (many) "$n audio messages" else "Audio message"
-        MmsKind.Video -> if (many) "$n videos" else "Video"
-        MmsKind.Contact -> if (many) "$n contact cards" else "Contact card"
-        MmsKind.Calendar -> if (many) "$n calendar invites" else "Calendar invite"
-        MmsKind.Document -> if (many) "$n PDFs" else "PDF"
-        MmsKind.Text -> if (many) "$n text files" else "Text file"
-        MmsKind.File, null -> if (many) "$n attachments" else "Attachment"
+fun attachmentLabel(kind: MmsKind?, count: Int, locale: String): String {
+    val key = when (kind) {
+        MmsKind.Image -> if (count > 1) "domain.attachmentImageMany" else "domain.attachmentImageOne"
+        MmsKind.Audio -> if (count > 1) "domain.attachmentAudioMany" else "domain.attachmentAudioOne"
+        MmsKind.Video -> if (count > 1) "domain.attachmentVideoMany" else "domain.attachmentVideoOne"
+        MmsKind.Contact -> if (count > 1) "domain.attachmentContactMany" else "domain.attachmentContactOne"
+        MmsKind.Calendar -> if (count > 1) "domain.attachmentCalendarMany" else "domain.attachmentCalendarOne"
+        MmsKind.Document -> if (count > 1) "domain.attachmentDocumentMany" else "domain.attachmentDocumentOne"
+        MmsKind.Text -> if (count > 1) "domain.attachmentTextMany" else "domain.attachmentTextOne"
+        MmsKind.File, null -> if (count > 1) "domain.attachmentFileMany" else "domain.attachmentFileOne"
     }
+    return AppStrings.translate(locale, key, mapOf("count" to "$count"))
 }
 
 /** Parse the server's snippet kind string; unknown or absent → null. */
@@ -2307,19 +2298,12 @@ val MmsKind.icon: ImageVector
         MmsKind.Image, MmsKind.File -> Icons.Outlined.InsertDriveFile
     }
 
-/** Display metadata for one staged MMS item (chips show name + size). */
-data class StagedMediaInfo(val name: String?, val sizeBytes: Long?)
+/** What a staged file's chip shows. */
+data class StagedMediaInfo(val name: String?)
 
 sealed interface MmsStageResult {
     data class Ready(val media: StagedPhoto, val info: StagedMediaInfo) : MmsStageResult
     data class Rejected(val reason: String) : MmsStageResult
-}
-
-/** "312 B" / "48 KB" / "0.9 MB" for staged chips. */
-fun stagedSizeLabel(sizeBytes: Long): String = when {
-    sizeBytes < 1024 -> "$sizeBytes B"
-    sizeBytes < 1024 * 1024 -> "${(sizeBytes + 512) / 1024} KB"
-    else -> String.format(Locale.US, "%.1f MB", sizeBytes / (1024.0 * 1024.0))
 }
 
 /**
@@ -2350,7 +2334,8 @@ suspend fun stageMmsMedia(
         } catch (_: Exception) {
             // Name is display-only; the type and bytes below decide admission.
         }
-        val display = name?.trim()?.takeIf { it.isNotEmpty() }?.let { "\"$it\"" }
+        val display = name?.trim()?.takeIf { it.isNotEmpty() }
+            ?.let { AppStrings.translate(locale, "trash.quoted", mapOf("text" to it)) }
             ?: AppStrings.translate(locale, "thread.thatFile")
 
         val contentType = mmsTypeForFile(resolver.getType(uri), name)
@@ -2366,7 +2351,7 @@ suspend fun stageMmsMedia(
             return@withContext when (val result = preparePhoto(context, uri, locale)) {
                 is PhotoPrepResult.Ready -> MmsStageResult.Ready(
                     result.photo,
-                    StagedMediaInfo(name, result.photo.bytes.size.toLong()),
+                    StagedMediaInfo(name),
                 )
 
                 is PhotoPrepResult.Rejected -> MmsStageResult.Rejected(result.reason)
@@ -2417,16 +2402,26 @@ suspend fun stageMmsMedia(
                 contentType = contentType,
                 bytes = bytes,
             ),
-            StagedMediaInfo(name, bytes.size.toLong()),
+            StagedMediaInfo(name),
         )
     }
 
-/** How late it is where the customer is, and the way to correct it when it is a guess. */
+/**
+ * How late it is where the customer is, the way to say so when we can't tell, and one press
+ * that sends the text in their morning instead.
+ */
 @Composable
-private fun TheirNight(line: String, onSetTheirTimezone: (() -> Unit)?) {
+private fun TheirNight(
+    line: String,
+    onSetTheirTimezone: (() -> Unit)?,
+    /** Null while what is written can't be sent. */
+    onSendInTheMorning: (() -> Unit)?,
+    offersMorning: Boolean,
+) {
     Row(
-        Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 10.dp),
+        Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             Icons.Outlined.DarkMode,
@@ -2450,6 +2445,21 @@ private fun TheirNight(line: String, onSetTheirTimezone: (() -> Unit)?) {
             },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
         )
+        if (offersMorning) {
+            SecondaryButton(
+                onClick = { onSendInTheMorning?.invoke() },
+                enabled = onSendInTheMorning != null,
+                compact = true,
+            ) {
+                Text(
+                    t(
+                        "thread.sendAtTime",
+                        "time" to TimestampFormat.compactWallHour(ScheduledSend.PRESET_HOUR, LocalAppLocale.current),
+                    ),
+                )
+            }
+        }
     }
 }

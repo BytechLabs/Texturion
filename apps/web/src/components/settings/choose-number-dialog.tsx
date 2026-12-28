@@ -98,9 +98,6 @@ export function ChooseNumberDialog({
           </p>
         )}
         <DialogFooter>
-          <Button variant="outline" onClick={() => close(false)}>
-            {t("common.cancel")}
-          </Button>
           <Button onClick={submit} disabled={!picked || remediate.isPending}>
             {remediate.isPending
               ? t("settings.chooseNumberBusy")

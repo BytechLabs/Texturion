@@ -27,13 +27,30 @@ import { CLOCK_CHOICE_LABELS } from "@loonext/shared";
 import type { Translated } from "../translated";
 
 export const domainEn = {
+  /* What an attachment is called in a one-line preview. The number is always more than one in the second of each pair. */
+  attachmentImageOne: "Photo",
+  attachmentImageMany: "{count} photos",
+  attachmentAudioOne: "Audio message",
+  attachmentAudioMany: "{count} audio messages",
+  attachmentVideoOne: "Video",
+  attachmentVideoMany: "{count} videos",
+  attachmentContactOne: "Contact card",
+  attachmentContactMany: "{count} contact cards",
+  attachmentCalendarOne: "Calendar invite",
+  attachmentCalendarMany: "{count} calendar invites",
+  attachmentDocumentOne: "PDF",
+  attachmentDocumentMany: "{count} PDFs",
+  attachmentTextOne: "Text file",
+  attachmentTextMany: "{count} text files",
+  attachmentFileOne: "Attachment",
+  attachmentFileMany: "{count} attachments",
+
   voicemailIntakeSource: "From the voicemail",
   /* #228 — whose clock the rules follow (#225), and the numbers a member
      cannot see (#286). Both phones have had all three. */
   twoClocksChoiceYours: CLOCK_CHOICE_LABELS.yours,
   twoClocksChoiceTheirs: CLOCK_CHOICE_LABELS.theirs,
   twoClocksLine: "{there} their time, {here} yours",
-  twoClocksSpoken: "{there} their time, which is {here} yours",
   hiddenNumbersOne: "One more number is on this account that is not shared with you. Ask an owner if you need it.",
   hiddenNumbersMany: "{count} more numbers are on this account that are not shared with you. Ask an owner if you need them.",
   /* #228 — taking powers off yourself (#538). Written as things they DO:
@@ -90,21 +107,17 @@ export const domainEn = {
    * #540 — the dashboard panels a member may put away, and what each one answers. Both phones have said these since #228 reached them; the web imported the shared tables and rendered whatever English came back.
    */
   panelLeadSources: "Where your customers come from",
-  panelLeadSourcesNote: "Which channels are actually bringing work in.",
-  panelPipeline: "Quotes",
-  panelPipelineNote: "What you quoted this month, and how much of it landed.",
+  panelPipeline: "Quotes won",
   panelRecentCalls: "Recent calls",
-  panelRecentCallsNote: "The last few calls, in and out.",
   panelResponseTime: "Response time",
-  panelResponseTimeNote: "How fast new customers got an answer this week.",
   panelSatisfaction: "Satisfaction",
-  panelSatisfactionNote: "Whether the people you answered were happy.",
 
 
   /*
    * #244 — who is on call, and the banner that turns 'somebody should call these people' into 'I have this'. Both phones have said these since #228 reached them. The two assembled lines are TEMPLATE keys rather than concatenations: putting the subject first and the clause after is English word order stated as code.
    */
   onCallBannerClaim: "I have this",
+  onCallSomebodyElse: "Somebody else",
   onCallBannerTaken: "has this",
   onCallBannerWaiting: "Nobody has picked this up yet",
   onCallBannerYours: "You have this. The rest of the crew has been told.",
@@ -138,12 +151,13 @@ export const domainEn = {
    */
   handoverField: "Six-digit code",
   handoverRejected: "That code didn't work. Ask for a new one and try again.",
-  handoverResend: "Send it again",
+  handoverResend: "Send a new code",
+  handoverResent: "New code sent",
   handoverSubmit: "Confirm",
   handoverSubmitting: "Confirming…",
   handoverTitle: "Confirm it's you",
   handoverWhereAuthenticator: "Open your authenticator app and enter the six-digit code it shows.",
-  handoverWhereEmail: "We've emailed a six-digit code to the address on your account. It works once, and expires in ten minutes.",
+  handoverWhereEmail: "We emailed a code to the address on your account.",
 
 
   /*
@@ -222,6 +236,7 @@ export const domainEn = {
    */
   and: "and",
   numberAccessAdmins: "Admins reach every number",
+  numberAccessCanRead: "Can read",
   numberAccessCanText: "Can text",
   numberAccessHidden: "Hidden",
   numberAccessNoMatchThem: "This number has rules, and none of them include them",
@@ -277,8 +292,8 @@ export const domainEn = {
   scheduledNothingWaiting: "Nothing is waiting to send. Anything you schedule shows up here.",
   scheduledPickerReassurance: "You can change or cancel it any time before it goes.",
   scheduledPresetCustom: "Pick a time",
-  scheduledPresetMonday: "Monday, 8:00 AM",
-  scheduledPresetTomorrow: "Tomorrow, 8:00 AM",
+  scheduledPresetMonday: "Monday, 8 AM",
+  scheduledPresetTomorrow: "Tomorrow, 8 AM",
   scheduledQuietHoursChoice: "You can send it anyway, or pick a time in their morning.",
   scheduledQuietHoursUnknown: "That time is inside this customer's quiet hours.",
 
@@ -378,11 +393,27 @@ export const domainEn = {
 } as const;
 
 export const domainFr: Translated<typeof domainEn> = {
+  attachmentImageOne: "Photo",
+  attachmentImageMany: "{count} photos",
+  attachmentAudioOne: "Message audio",
+  attachmentAudioMany: "{count} messages audio",
+  attachmentVideoOne: "Vidéo",
+  attachmentVideoMany: "{count} vidéos",
+  attachmentContactOne: "Fiche de contact",
+  attachmentContactMany: "{count} fiches de contact",
+  attachmentCalendarOne: "Invitation au calendrier",
+  attachmentCalendarMany: "{count} invitations au calendrier",
+  attachmentDocumentOne: "PDF",
+  attachmentDocumentMany: "{count} PDF",
+  attachmentTextOne: "Fichier texte",
+  attachmentTextMany: "{count} fichiers texte",
+  attachmentFileOne: "Pièce jointe",
+  attachmentFileMany: "{count} pièces jointes",
+
   voicemailIntakeSource: "Tiré du message vocal",
   twoClocksChoiceYours: "Votre heure locale",
   twoClocksChoiceTheirs: "Son heure locale",
   twoClocksLine: "{there} à leur heure, {here} à la vôtre",
-  twoClocksSpoken: "{there} à leur heure, ce qui fait {here} à la vôtre",
   hiddenNumbersOne: "Un autre numéro se trouve sur ce compte sans être partagé avec vous. Demandez-le à un propriétaire si vous en avez besoin.",
   hiddenNumbersMany: "{count} autres numéros se trouvent sur ce compte sans être partagés avec vous. Demandez-les à un propriétaire si vous en avez besoin.",
   capBilling: "le forfait et la facturation",
@@ -421,18 +452,14 @@ export const domainFr: Translated<typeof domainEn> = {
   reminderOffsetHours: "{count} heures avant",
   reminderOffsetMinutes: "{count} minutes avant",
   panelLeadSources: "D'où viennent vos clients",
-  panelLeadSourcesNote: "Quels canaux amènent réellement du travail.",
-  panelPipeline: "Devis",
-  panelPipelineNote: "Ce que vous avez proposé en devis ce mois-ci, et quelle part vous avez décrochée.",
+  panelPipeline: "Devis acceptés",
   panelRecentCalls: "Appels récents",
-  panelRecentCallsNote: "Les derniers appels, entrants et sortants.",
   panelResponseTime: "Temps de réponse",
-  panelResponseTimeNote: "À quelle vitesse les nouveaux clients ont eu une réponse cette semaine.",
   panelSatisfaction: "Satisfaction",
-  panelSatisfactionNote: "Si les personnes à qui vous avez répondu étaient satisfaites.",
 
 
   onCallBannerClaim: "Je m'en occupe",
+  onCallSomebodyElse: "Quelqu'un d'autre",
   onCallBannerTaken: "s'en occupe",
   onCallBannerWaiting: "Personne ne s'en est encore occupé",
   onCallBannerYours: "Vous vous en occupez. Le reste de l'équipe a été prévenu.",
@@ -463,17 +490,18 @@ export const domainFr: Translated<typeof domainEn> = {
 
   handoverField: "Code à six chiffres",
   handoverRejected: "Ce code n'a pas fonctionné. Demandez-en un nouveau et réessayez.",
-  handoverResend: "Envoyer de nouveau",
+  handoverResend: "Envoyer un nouveau code",
+  handoverResent: "Nouveau code envoyé",
   handoverSubmit: "Confirmer",
   handoverSubmitting: "Confirmation…",
   handoverTitle: "Confirmez votre identité",
   handoverWhereAuthenticator: "Ouvrez votre application d'authentification et entrez le code à six chiffres qu'elle affiche.",
-  handoverWhereEmail: "Nous avons envoyé un code à six chiffres par courriel à l'adresse de votre compte. Il fonctionne une seule fois et expire dans dix minutes.",
+  handoverWhereEmail: "Nous avons envoyé un code par courriel à l'adresse de votre compte.",
 
 
   categoryAssignments: "Conversations et tâches qui me sont assignées",
   categoryTasks: "Changements aux tâches que je suis",
-  categoryScheduledTexts: "Textos planifiés retenus ou non envoyés",
+  categoryScheduledTexts: "Textos programmés retenus ou non envoyés",
   categorySendFailures: "Textos qui n’ont pas pu être livrés",
   categoryMentions: "Quand un collègue me mentionne",
   categoryMessagesAll: "Textos dans les autres conversations",
@@ -525,13 +553,14 @@ export const domainFr: Translated<typeof domainEn> = {
 
   and: "et",
   numberAccessAdmins: "Les administrateurs peuvent utiliser tous les numéros",
+  numberAccessCanRead: "Peut lire",
   numberAccessCanText: "Peut texter",
   numberAccessHidden: "Masqué",
   numberAccessNoMatchThem: "Ce numéro a des règles, et aucune n'inclut cette personne",
   numberAccessNoMatchYou: "Ce numéro a des règles, et aucune ne vous inclut",
   numberAccessNotMemberThem: "Ne fait plus partie de cet espace de travail",
   numberAccessNotMemberYou: "Vous ne faites plus partie de cet espace de travail",
-  numberAccessNoteOnly: "Consultation et notes seulement",
+  numberAccessNoteOnly: "Lecture et notes",
   numberAccessOwners: "Les propriétaires peuvent utiliser tous les numéros",
   numberAccessRuleForEveryone: "Une règle pour tout le monde",
   numberAccessRuleForRole: "Une règle pour le rôle {role}",

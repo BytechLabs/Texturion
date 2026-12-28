@@ -48,7 +48,8 @@ const PASS_THROUGH = new Set([
 /**
  * Production wiring with no meaning on the rig: routes name production
  * hostnames, and the rest reach the Cloudflare account. The ref's own
- * environments give way to the rig's (withRigEnvironment).
+ * environments give way to the rig's (withRigEnvironment). The rig's database,
+ * files and sign-in are its own Supabase, asked over HTTP.
  */
 const DROPPED = new Set([
   "routes",
@@ -58,6 +59,9 @@ const DROPPED = new Set([
   "tail_consumers",
   "logpush",
   "placement",
+  "hyperdrive",
+  "r2_buckets",
+  "queues",
   "send_metrics",
   "dev",
 ]);

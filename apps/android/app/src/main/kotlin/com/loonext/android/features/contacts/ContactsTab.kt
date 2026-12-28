@@ -1,5 +1,6 @@
 package com.loonext.android.features.contacts
 
+import com.loonext.android.features.thread.MessagingRepository
 import com.loonext.android.ui.common.AppSnackbarHost
 import com.loonext.android.ui.common.DropdownMenu
 import com.loonext.android.ui.common.SecondaryButton
@@ -44,7 +45,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -124,6 +124,8 @@ import com.loonext.android.features.shell.LocalShellPageActive
 import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.CopyablePhoneNumber
 import com.loonext.android.ui.common.selectableRow
+import com.loonext.android.ui.common.BlockedBadge
+import com.loonext.android.ui.common.OptedOutBadge
 import com.loonext.android.ui.common.PickedMark
 import com.loonext.android.ui.common.pickedRowColor
 import com.loonext.android.ui.common.stepsAside
@@ -150,6 +152,7 @@ import com.loonext.android.ui.common.SectionHeader
 import com.loonext.android.ui.common.Timestamp
 import com.loonext.android.ui.common.announcesChanges
 import com.loonext.android.ui.common.asHeading
+import com.loonext.android.ui.common.rememberListFromTop
 import com.loonext.android.ui.common.showOpen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -371,6 +374,11 @@ private fun ContactListScreen(
     LaunchedEffect(companyId, refreshKey) {
         runCatching { mutations.tags(companyId) }.onSuccess { workspaceTags = it.data }
     }
+    var blockedPhones by remember(companyId) { mutableStateOf<Set<String>>(emptySet()) }
+    LaunchedEffect(companyId, refreshKey) {
+        runCatching { MessagingRepository(graph.api).blockedSenders(companyId) }
+            .onSuccess { rows -> blockedPhones = rows.mapTo(mutableSetOf()) { it.phone_e164 } }
+    }
     val narrowed = fieldFilter != null || tagFilter != null
     var fieldDefs by remember(companyId) { mutableStateOf<List<ContactFieldDef>>(emptyList()) }
     LaunchedEffect(companyId) {
@@ -489,16 +497,14 @@ private fun ContactListScreen(
 
     // Two contacts that look like one person, for people who can merge them. Nobody asked for
     // this, so nobody is told when it doesn't load.
-    val listState = rememberLazyListState()
     var duplicates by remember(companyId) { mutableStateOf<List<DuplicatePair>>(emptyList()) }
     var duplicatesKey by remember { mutableIntStateOf(0) }
     LaunchedEffect(companyId, canImport, duplicatesKey) {
         if (!canImport) return@LaunchedEffect
-        val found = runCatching { mutations.duplicates(companyId).data }.getOrDefault(emptyList())
-        // The list holds on to its first row, which would leave this one hidden above it.
-        if (found.isNotEmpty() && !listState.canScrollBackward) listState.requestScrollToItem(0)
-        duplicates = found
+        duplicates = runCatching { mutations.duplicates(companyId).data }.getOrDefault(emptyList())
     }
+    val showsDuplicates = duplicates.isNotEmpty() && !narrowed && debouncedQ.isEmpty()
+    val listState = rememberListFromTop(if (showsDuplicates) "duplicates" else rows.firstOrNull()?.id)
     // Saved, because the system's file screen can close this app behind it.
     var exportingIds by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
     BackHandler(enabled = selecting && LocalShellPageActive.current, onBack = selection::clear)
@@ -545,7 +551,7 @@ private fun ContactListScreen(
     val csv = rememberCsvSave(
         load = {
             if (exportingIds.isEmpty()) {
-                mutations.exportCsv(companyId, debouncedQ.ifEmpty { null }, tagFilter)
+                mutations.exportCsv(companyId, debouncedQ.ifEmpty { null }, tagFilter, fieldFilter)
             } else {
                 mutations.exportPicked(companyId, exportingIds)
             }
@@ -554,7 +560,7 @@ private fun ContactListScreen(
         snackbar.showSnackbar(
             when {
                 cause == null -> AppStrings.translate(locale, "contactsTasks.contactsExported")
-                cause is ApiException -> cause.message
+                cause is ApiException -> cause.userMessage(locale)
                 else -> AppStrings.translate(locale, "contactsTasks.exportFailed")
             },
         )
@@ -851,7 +857,7 @@ private fun ContactListScreen(
                                 // Room for the round button, so it never sits on the last row.
                                 contentPadding = PaddingValues(bottom = maxOf(96.dp, barHeight)),
                             ) {
-                                if (duplicates.isNotEmpty() && !narrowed && debouncedQ.isEmpty()) {
+                                if (showsDuplicates) {
                                     item(key = "duplicates") {
                                         DuplicateContacts(
                                             duplicates,
@@ -889,6 +895,7 @@ private fun ContactListScreen(
                                                 },
                                                 onHold = { selection.toggle(contact.id) },
                                                 isPicked = isPicked.takeIf { selecting },
+                                                blocked = contact.phone_e164 in blockedPhones,
                                             )
                                             if (index != rows.lastIndex) {
                                                 RowDivider(Modifier.padding(horizontal = 15.dp))
@@ -1341,6 +1348,7 @@ internal fun ContactRow(
     onHold: () -> Unit,
     /** Null outside of picking, when the row opens the contact. */
     isPicked: Boolean? = null,
+    blocked: Boolean = false,
 ) {
     val phone = formatPhone(contact.phone_e164)
     val name = contact.name?.ifBlank { null } ?: phone
@@ -1391,6 +1399,8 @@ internal fun ContactRow(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    if (blocked) BlockedBadge()
+                    if (contact.opted_out) OptedOutBadge()
                     val tags = contact.tags.take(ROW_TAGS_SHOWN)
                     tags.forEachIndexed { index, tag ->
                         Row(
@@ -1412,13 +1422,6 @@ internal fun ContactRow(
                                 )
                             }
                         }
-                    }
-                    if (contact.opted_out) {
-                        DsChip(
-                            t("contactsTasks.optedOut"),
-                            container = MaterialTheme.colorScheme.errorContainer,
-                            content = MaterialTheme.colorScheme.onErrorContainer,
-                        )
                     }
                 }
                 if (name == phone) LastActive()

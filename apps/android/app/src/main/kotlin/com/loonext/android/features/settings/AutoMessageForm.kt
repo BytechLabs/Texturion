@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.CompanyView
+import com.loonext.android.features.tasks.TaskNotice
 import com.loonext.android.ui.common.InlineError
 import com.loonext.android.ui.common.rememberDebouncedTextSave
 import com.loonext.android.ui.common.userMessage
@@ -38,12 +39,14 @@ internal fun AutoMessageForm(
     // Null until something is typed, then whether it went through.
     var isSaved by remember { mutableStateOf<Boolean?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    val lost = t("contactsTasks.saveFailed")
 
     // Saved as "" while the default is in effect, whatever the box shows.
     val autosave = rememberDebouncedTextSave(
         scope.companyId,
         scope.graph.appScope,
         saved.orEmpty(),
+        onLost = { scope.graph.taskNotices.tryEmit(TaskNotice(lost)) },
     ) { words ->
         isSaved = false
         try {
@@ -86,5 +89,7 @@ internal fun AutoMessageForm(
         onLeave = autosave::flush,
     )
     InlineError(error)
+    // Shut, the card would take the words that didn't get through with it.
+    KeepsCardOpen(error != null)
     content(customMessage(draft, defaultText) ?: defaultText)
 }

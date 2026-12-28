@@ -71,8 +71,8 @@ function Welcome({
 
   return (
     <Dialog open onOpenChange={(open) => !open && onDone()}>
-      <DialogContent className="gap-5 sm:max-w-md" aria-describedby={undefined}>
-        <DialogTitle className="pr-8 text-xl leading-tight">
+      <DialogContent showCloseButton={false} className="sm:max-w-md" bodyClassName="gap-5" aria-describedby={undefined}>
+        <DialogTitle className="text-xl leading-tight">
           {t("onboarding.orientationTitle", { workspace })}
         </DialogTitle>
         {joining?.note && <Quote note={joining.note} from={joining.from} />}
@@ -127,7 +127,7 @@ function Quote({ note, from }: { note: string; from: string | null }) {
       </figcaption>
       {/* The dialog itself doesn't scroll, so a long note scrolls inside it. */}
       <blockquote className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words">
-        “{note}”
+        {t("trash.quoted", { text: note })}
       </blockquote>
     </figure>
   );

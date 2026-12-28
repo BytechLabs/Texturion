@@ -73,7 +73,8 @@ vi.mock("@/lib/api/conversations", () => ({
   useMarkConversationRead: () => ({ mutate: mocks.markRead }),
   readCoveredThrough: mocks.readCoveredThrough,
 }));
-vi.mock("@/lib/api/messages", () => ({ useMessages: mocks.useMessages }));
+vi.mock("@/lib/api/messages", () => ({ useSendingKeys: () => [],
+  useMessages: mocks.useMessages }));
 vi.mock("@/lib/api/usage", () => ({ useUsage: mocks.useUsage }));
 vi.mock("@/lib/api/me", () => ({
   useMe: () => ({ data: { user_id: VIEWER_ID, display_name: "Robin" } }),
@@ -120,11 +121,12 @@ vi.mock("./thread-header", () => ({
   ),
 }));
 vi.mock("./message-list", () => ({ MessageList: () => <div data-testid="message-list" /> }));
-vi.mock("./composer", () => ({ Composer: () => <div data-testid="composer" /> }));
+vi.mock("./composer", () => ({
+  Composer: ({ onSent }: { onSent?: () => void }) => <button type="button" data-testid="composer" onClick={() => onSent?.()}>Send</button>,
+}));
 vi.mock("./composer-banners", () => ({ ComposerBannerCard: () => <div data-testid="banner" /> }));
 vi.mock("./alert-banner", () => ({ AlertBanner: () => null }));
 vi.mock("./scheduled-strip", () => ({ ScheduledStrip: () => null }));
-vi.mock("./their-time", () => ({ TheirTime: () => null }));
 vi.mock("./attachments-gallery", () => ({ AttachmentsGallery: () => null }));
 vi.mock("@/components/thread/presence-strip", () => ({ PresenceStrip: () => null }));
 vi.mock("@/components/thread/spam-suspected-banner", () => ({
@@ -487,6 +489,26 @@ describe("mark read on open (G4)", () => {
     renderThread();
 
     expect(mocks.markRead).toHaveBeenCalledWith(CONVERSATION_ID);
+  });
+});
+
+describe("after sending", () => {
+  beforeEach(() => {
+    mocks.useConversation.mockReturnValue(loaded());
+    window.history.replaceState(null, "", "/inbox/conv-1?message=m-1&panel=work");
+  });
+
+  it("goes to the newest message when the thread was opened at an old one", () => {
+    newestIs(message({}), { hasPreviousPage: true });
+    renderThread();
+    fireEvent.click(screen.getByTestId("composer"));
+    expect(window.location.search).toBe("?panel=work");
+  });
+
+  it("stays where it is when the newest messages are already loaded", () => {
+    renderThread();
+    fireEvent.click(screen.getByTestId("composer"));
+    expect(window.location.search).toBe("?message=m-1&panel=work");
   });
 });
 

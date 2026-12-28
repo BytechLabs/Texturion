@@ -27,6 +27,10 @@ const RADIO_MENU = /\bDropdownMenuRadioGroup\b/;
 const RADIO_MENU_EXCEPTIONS: Record<string, string> = {
   "components/inbox/display-menu.tsx":
     "the inbox display menu combines a density choice and a desktop layout toggle",
+  "components/for-you/arrange-page.tsx":
+    "how a panel shows, in the menu that also moves it",
+  "components/for-you/page-layout.tsx":
+    "which phone number the page shows, inside its menu of actions",
   "components/tasks/task-fields.tsx":
     "a task's priority, opened from its own row or a small button",
   "components/shell/member-menu.tsx":
@@ -104,9 +108,13 @@ describe("#746 one SimpleSelect", () => {
     expect(users.length).toBeGreaterThanOrEqual(15);
   });
 
-  it("the Invites and Members role fields are the same control", () => {
-    const team = files.find((f) => f.path === "app/(app)/settings/team/page.tsx");
-    expect(team?.text.match(/<RoleSelect\b/g)?.length).toBe(2);
+  it("the role fields of the form, an invite and a member are the same control", () => {
+    const roles = files.filter(({ text }) => text.includes("<RoleSelect")).map(({ path }) => path);
+    expect(roles.toSorted()).toEqual([
+      "components/settings/invite-row.tsx",
+      "components/settings/invite-teammate.tsx",
+      "components/settings/member-row.tsx",
+    ]);
   });
 });
 

@@ -20,15 +20,10 @@ import type { Translated } from "../translated";
 export const threadEn = {
   dayToday: "Today",
   dayYesterday: "Yesterday",
-  /* #228 — how many parts a text will send in. ONE and MANY are separate
-     keys, never one sentence with an "s" appended: French agrees the
-     noun with the count (1 partie, 2 parties). The tooltip pair is
-     web-only — the phones have no hover. */
-  mmsSegments: "MMS, sent in {count} parts",
-  sentInOnePart: "Sent in 1 part",
-  sentInParts: "Sent in {count} parts",
-  segmentTipOnePart: "Longer texts are sent in parts. This one's 1 part.",
-  segmentTipParts: "Longer texts are sent in parts. This one's {count} parts.",
+  /* #228 — how many of the plan's messages a text counts as. ONE and MANY
+     are separate keys, never one sentence with an "s" appended. */
+  countsAsOne: "Counts as 1 message",
+  countsAsMany: "Counts as {count} messages",
   /* #228 — why a file was refused. The name is INTERPOLATED rather than
      glued to the front: the subject is not where every language starts
      its sentence, and both phone catalogues carry the same note against
@@ -117,6 +112,8 @@ export const threadEn = {
   retry: "Retry",
   retrying: "Retrying…",
   sendAgain: "Send again",
+  outboxNotSent: "Not sent",
+  unsentDeleted: "Text deleted.",
   finishCurrentDraft: "Finish or clear your current draft first.",
   editFailedDraft: "Edit",
   pinnedOnTop: "Pinned to the top",
@@ -150,6 +147,8 @@ export const threadEn = {
   conversationPaneAria: "Conversation",
   newMessageAnnouncement: "New message from {name}: {body}",
   attachmentWord: "attachment",
+  oneAttachment: "1 attachment",
+  manyAttachments: "{count} attachments",
   aTeammate: "A teammate",
 
   // --- The pinned strip (pinned-banner.tsx) ---------------------------------
@@ -257,8 +256,6 @@ export const threadEn = {
   // --- The composer (composer.tsx) ------------------------------------------
   fileFallbackName: "File",
   removeAria: "Remove {name}",
-  unsentNotice:
-    "We couldn’t confirm this send. Press send to try again. It won’t send twice.",
   sendsAs: "Sends as:",
   draftWithLou: "Draft with Lou",
   finishWithLou: "Finish with Lou",
@@ -289,6 +286,10 @@ export const threadEn = {
   wrapUpSendFailed:
     "Couldn't send that recording. Check your connection, or type the note.",
   noteSaveFailed: "That note didn't save. Try again.",
+  noteNotSaved: "Not saved",
+  noteSaveAgain: "Save again",
+  noteFilesGone: "Add its photos and files again.",
+  unsavedNoteDeleted: "Note deleted.",
   noteFilesAllFailed:
     "Your note was saved, but its files didn't upload. Add them again from " +
     "the note's menu.",
@@ -300,7 +301,6 @@ export const threadEn = {
   noteFilesTitle: "Files on this note",
   fileReadFailed: "Couldn't read that file. Try attaching it again.",
   sendFailedConnection: "That didn't send. Check your connection and try again.",
-  scheduledFor: "Scheduled for {when}. You can cancel it any time before it goes.",
   scheduleFailed: "That could not be scheduled. Try again.",
   scheduledGoesOut: "Goes out {when}",
   scheduledGoingOut: "Going out now",
@@ -344,7 +344,7 @@ export const threadEn = {
   savedRepliesLoadFailed: "Couldn't load saved replies.",
   noSavedRepliesYet: "No saved replies yet.",
   ownerCanAddTemplates: "An owner or admin can add them in Settings.",
-  createOneInSettings: "Create one in Settings › Templates",
+  createOneInSettings: "Create one in Settings › Saved replies and tags",
   noSavedRepliesMatch: "No saved replies match.",
   savedReplies: "Saved replies",
   pickASavedReply: "Pick a saved reply to insert into your message.",
@@ -412,7 +412,7 @@ export const threadEn = {
   pickATime: "Pick a time…",
   sendLaterYours: "{time} for you",
   sendLater: "Send later",
-  pickWhichClock: "Pick which clock you mean. They are {delta}.",
+  hoursFromYou: "They are {delta}.",
   clocksSame: "on the same clock",
   clocksAheadOne: "an hour ahead of you",
   clocksAheadMany: "{count} hours ahead of you",
@@ -431,9 +431,9 @@ export const threadEn = {
   quietHoursNoHour: "That time is inside this customer's quiet hours.",
   quietHoursAround: "That is around {hour} for this customer.",
   theirTimeSet: "It's about {time} where they are.",
-  theirTimeAreaCode: "It's about {time} where they are, going by their area code.",
   theirTimeUnknown: "It's about {time} at your business. We don't know their time zone.",
   setTheirTimezone: "Set their time zone",
+  sendAtTime: "Send at {time}",
   quietHoursTail: "You can send it anyway, or pick a time in their morning.",
   pickAnotherTime: "Pick another time",
   scheduleItAnyway: "Schedule it anyway",
@@ -627,8 +627,7 @@ export const threadEn = {
    * in it. `paymentEventAmount` decides which (components/thread/payment-line.ts).
    *
    * ONE VOCABULARY WITH THE STRIP. "asked for" matches `payments.askFor`,
-   * "went back to" matches `payments.refundedBack`, and "pulled back" matches
-   * `payments.disputedNote` — the timeline is the same product speaking about
+   * and "pulled back" matches `payments.disputedNote` — the timeline is the same product speaking about
    * the same money, not a second glossary for it.
    */
   sysPaymentRequested: "{by} asked for {amount}",
@@ -838,11 +837,8 @@ export const threadEn = {
 export const threadFr: Translated<typeof threadEn> = {
   dayToday: "Aujourd'hui",
   dayYesterday: "Hier",
-  mmsSegments: "MMS, envoyé en {count} parties",
-  sentInOnePart: "Envoyé en 1 partie",
-  sentInParts: "Envoyé en {count} parties",
-  segmentTipOnePart: "Les longs textos sont envoyés en plusieurs parties. Celui-ci en compte 1.",
-  segmentTipParts: "Les longs textos sont envoyés en plusieurs parties. Celui-ci en compte {count}.",
+  countsAsOne: "Compte pour 1 message",
+  countsAsMany: "Compte pour {count} messages",
   thatFile: "Ce fichier",
   attachLimitText: "Vous pouvez joindre jusqu'à {max} fichiers par texto.",
   mmsUnsupportedFile: "{name} n'est pas quelque chose qu'un texto peut transporter. Essayez une photo, une vidéo, un clip audio, une fiche de contact ou un PDF.",
@@ -921,6 +917,8 @@ export const threadFr: Translated<typeof threadEn> = {
   retry: "Réessayer",
   retrying: "Nouvel essai…",
   sendAgain: "Renvoyer",
+  outboxNotSent: "Non envoyé",
+  unsentDeleted: "Texto supprimé.",
   finishCurrentDraft: "Terminez ou effacez d’abord votre brouillon.",
   editFailedDraft: "Modifier",
   pinnedOnTop: "Épinglé en haut",
@@ -952,6 +950,8 @@ export const threadFr: Translated<typeof threadEn> = {
   conversationPaneAria: "Conversation",
   newMessageAnnouncement: "Nouveau message de {name} : {body}",
   attachmentWord: "pièce jointe",
+  oneAttachment: "1 pièce jointe",
+  manyAttachments: "{count} pièces jointes",
   aTeammate: "Un membre de l'équipe",
 
   // --- The pinned strip -----------------------------------------------------
@@ -1055,9 +1055,6 @@ export const threadFr: Translated<typeof threadEn> = {
   // --- The composer ---------------------------------------------------------
   fileFallbackName: "Fichier",
   removeAria: "Retirer {name}",
-  unsentNotice:
-    "L’envoi n’a pas été confirmé. Appuyez sur Envoyer pour réessayer. " +
-    "Le message ne partira pas deux fois.",
   sendsAs: "Sera envoyé ainsi :",
   draftWithLou: "Rédiger avec Lou",
   finishWithLou: "Terminer avec Lou",
@@ -1089,6 +1086,10 @@ export const threadFr: Translated<typeof threadEn> = {
     "Impossible d'envoyer cet enregistrement. Vérifiez votre connexion, ou " +
     "tapez la note.",
   noteSaveFailed: "Cette note n'a pas été enregistrée. Réessayez.",
+  noteNotSaved: "Non enregistrée",
+  noteSaveAgain: "Enregistrer de nouveau",
+  noteFilesGone: "Ajoutez de nouveau ses photos et fichiers.",
+  unsavedNoteDeleted: "Note supprimée.",
   noteFilesAllFailed:
     "Votre note est enregistrée, mais ses fichiers n'ont pas été " +
     "téléversés. Ajoutez-les de nouveau depuis le menu de la note.",
@@ -1101,8 +1102,6 @@ export const threadFr: Translated<typeof threadEn> = {
   fileReadFailed: "Impossible de lire ce fichier. Joignez-le de nouveau.",
   sendFailedConnection:
     "L'envoi a échoué. Vérifiez votre connexion et réessayez.",
-  scheduledFor:
-    "Programmé pour {when}. Vous pouvez l'annuler à tout moment avant l'envoi.",
   scheduleFailed: "Impossible de programmer cet envoi. Réessayez.",
   scheduledGoesOut: "Part {when}",
   scheduledGoingOut: "Part maintenant",
@@ -1147,7 +1146,7 @@ export const threadFr: Translated<typeof threadEn> = {
   noSavedRepliesYet: "Aucune réponse enregistrée pour l'instant.",
   ownerCanAddTemplates:
     "Un propriétaire ou un administrateur peut en ajouter dans les paramètres.",
-  createOneInSettings: "Créez-en une dans Paramètres › Modèles",
+  createOneInSettings: "Créez-en une dans Paramètres › Réponses enregistrées et étiquettes",
   noSavedRepliesMatch: "Aucune réponse enregistrée ne correspond.",
   savedReplies: "Réponses enregistrées",
   pickASavedReply:
@@ -1219,7 +1218,7 @@ export const threadFr: Translated<typeof threadEn> = {
   pickATime: "Choisir une heure…",
   sendLaterYours: "{time} pour vous",
   sendLater: "Envoyer plus tard",
-  pickWhichClock: "Choisissez de quelle heure vous parlez. Elles sont {delta}.",
+  hoursFromYou: "Leur heure est {delta}.",
   clocksSame: "à la même heure",
   clocksAheadOne: "en avance d'une heure sur vous",
   clocksAheadMany: "en avance de {count} heures sur vous",
@@ -1238,10 +1237,10 @@ export const threadFr: Translated<typeof threadEn> = {
   quietHoursNoHour:
     "Cette heure tombe dans les heures de silence de ce client.",
   quietHoursAround: "Il sera environ {hour} chez ce client.",
-  theirTimeSet: "Il est environ {time} chez lui.",
-  theirTimeAreaCode: "Il est environ {time} chez lui, d'après son indicatif régional.",
+  theirTimeSet: "Il est environ {time} là-bas.",
   theirTimeUnknown: "Il est environ {time} à votre entreprise. Nous ne connaissons pas son fuseau horaire.",
   setTheirTimezone: "Régler son fuseau horaire",
+  sendAtTime: "Envoyer à {time}",
   quietHoursTail:
     "Vous pouvez l'envoyer quand même, ou choisir une heure le matin chez eux.",
   pickAnotherTime: "Choisir une autre heure",
@@ -1327,7 +1326,7 @@ export const threadFr: Translated<typeof threadEn> = {
   // --- The thread screen ----------------------------------------------------
   conversationNotFound: "Cette conversation n'existe pas ou a été supprimée.",
   conversationInfoForAria: "Détails de la conversation avec {name}",
-  resizePanelAria: "Redimensionner le panneau du contact",
+  resizePanelAria: "Redimensionner le panneau du client",
   panelWidthAria: "{pixels} pixels",
 
   // --- What was said, and the work behind it (D245) -------------------------
@@ -1407,7 +1406,7 @@ export const threadFr: Translated<typeof threadEn> = {
   sysNoteAttachmentAdded: "{by} a joint un fichier à une note",
   sysNoteAttachmentRemoved: "{by} a retiré un fichier d'une note",
   // #607 A3. « repris » is the verb `payments.disputedNote` already uses for a
-  // chargeback, and « remboursé » the one `payments.refundedBack` uses — the
+  // chargeback, and « remboursé » the one `payments.refundedPart` uses — the
   // French timeline speaks the French strip's vocabulary, not a translation of
   // the English one.
   sysPaymentRequested: "{by} a demandé {amount}",

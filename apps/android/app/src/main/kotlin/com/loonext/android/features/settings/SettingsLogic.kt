@@ -15,6 +15,7 @@ import com.loonext.android.core.model.Usage
 import com.loonext.android.core.model.readRejection
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.core.time.parseServerTime
+import com.loonext.android.features.compose.MergeFields
 import com.loonext.android.push.APP_ORIGIN
 import com.loonext.android.ui.common.absoluteTime
 import com.loonext.android.ui.common.formatPhone
@@ -334,45 +335,18 @@ fun describeCapChange(
 }
 
 // ---------------------------------------------------------------------------
-// Merge fields — byte-for-byte mirror of packages/shared/src/merge-fields.ts
-// (drop-empty semantics: unknown/empty tokens vanish and whitespace tidies)
+// Merge fields — the composer's own rule, so a preview here reads the same
 // ---------------------------------------------------------------------------
 
 /** The sample name used to show {first_name} resolving in a preview. */
 const val SAMPLE_FIRST_NAME = "Dana"
 
-private val TOKEN_PATTERN = Regex("\\{([a-zA-Z_][a-zA-Z0-9_]*)\\}")
-
-private fun firstNameOf(contactName: String?): String {
-    val trimmed = contactName?.trim().orEmpty()
-    if (trimmed.isEmpty()) return ""
-    return trimmed.split(Regex("\\s+")).firstOrNull().orEmpty()
-}
-
-private fun tidyDroppedTokens(text: String): String = text
-    .replace(Regex("[ \\t]+([,.;:!?])"), "$1")
-    .replace(Regex("[ \\t]{2,}"), " ")
-    .replace(Regex("[ \\t]+$", RegexOption.MULTILINE), "")
-    .replace(Regex("^[ \\t]+", RegexOption.MULTILINE), "")
-
 /**
  * Substitute {first_name}/{business_name}; unknown or empty tokens are
  * dropped cleanly — exactly what the server does at send time.
  */
-fun applyMergeFields(text: String, contactName: String?, businessName: String?): String {
-    if (!text.contains("{")) return text
-    var anyDropped = false
-    val substituted = TOKEN_PATTERN.replace(text) { match ->
-        val replacement = when (match.groupValues[1].lowercase()) {
-            "first_name" -> firstNameOf(contactName)
-            "business_name" -> businessName?.trim().orEmpty()
-            else -> ""
-        }
-        if (replacement.isEmpty()) anyDropped = true
-        replacement
-    }
-    return if (anyDropped) tidyDroppedTokens(substituted) else substituted
-}
+fun applyMergeFields(text: String, contactName: String?, businessName: String?): String =
+    MergeFields.applyMergeFields(text, contactName = contactName, businessName = businessName)
 
 // ---------------------------------------------------------------------------
 // Voicemail default — mirror of apps/api messaging/inbound-ring.ts
@@ -1960,10 +1934,7 @@ fun awayEmergencyNotice(
             AppStrings.translate(
                 locale,
                 "settings.awayEmergencyUnknownWord",
-                mapOf(
-                    "word" to unknown,
-                    "words" to emergencyWordList(keywords, locale),
-                ),
+                mapOf("word" to unknown),
             ),
         )
     }
@@ -1993,21 +1964,6 @@ fun awayEmergencyNotice(
  */
 val CompanyView.effectiveEmergencyWords: List<String>
     get() = emergency_effective_keywords.ifEmpty { EMERGENCY_KEYWORDS }
-
-/**
- * "URGENT, EMERGENCY, 911 or SOS" — an owner reads a list, not an array.
- * Mirror of `emergencyWordList` in shared; keep the joining identical or the
- * same switch reads differently on three phones.
- */
-fun emergencyWordList(words: List<String>, locale: String? = null): String = when {
-    words.isEmpty() -> AppStrings.translate(locale, "settings.wordListNothing")
-    words.size == 1 -> words[0]
-    // The conjunction is a key rather than " or ": French joins the last pair
-    // with "ou", and the spaces around it belong to the word.
-    else -> words.dropLast(1).joinToString(", ") +
-        AppStrings.translate(locale, "settings.wordListOr") +
-        words.last()
-}
 
 /**
  * #460 — why a keyword was refused, in the owner's terms, or null when it is

@@ -117,7 +117,7 @@ func timelineDetail(
             ? AppStrings.translate(
                 locale,
                 "contactsTasks.timelineTalkedFor",
-                ["duration": timelineTalkTime(seconds, locale: locale)]
+                ["duration": formatCallDuration(seconds, locale: locale)]
             )
             : AppStrings.translate(locale, "contactsTasks.timelineNoAnswer")
     default:
@@ -128,21 +128,6 @@ func timelineDetail(
                 : "contactsTasks.timelineOpen"
         )
     }
-}
-
-func timelineTalkTime(
-    _ seconds: Int,
-    locale: String = MessageLocale.en
-) -> String {
-    let minutes = seconds / 60
-    let rest = seconds % 60
-    return AppStrings.translate(
-        locale,
-        minutes > 0
-            ? "contactsTasks.timelineDurationMinutes"
-            : "contactsTasks.timelineDurationSeconds",
-        ["minutes": String(minutes), "seconds": String(rest)]
-    )
 }
 
 private func timelineDueLabel(

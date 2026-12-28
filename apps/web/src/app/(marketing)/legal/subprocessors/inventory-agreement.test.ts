@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { SUBPROCESSORS as VENDOR_LIST } from "@loonext/shared";
+import { FORMER_SUBPROCESSORS, SUBPROCESSORS as IN_USE } from "@loonext/shared";
 import { describe, expect, it } from "vitest";
 
 /**
@@ -56,25 +56,26 @@ const SUBPROCESSORS_COPY = readFileSync(
   "utf8",
 );
 const SUBPROCESSORS = SUBPROCESSORS_BODY + SUBPROCESSORS_COPY;
+const VENDOR_LIST = [...IN_USE, ...FORMER_SUBPROCESSORS];
 
 /**
  * Every third party, with the token each surface spells it with.
  *
- * The two spellings differ legitimately ("Supabase (on AWS)" vs
- * "Supabase / AWS us-east-1"), so the roster names the pairing rather than
+ * The two spellings differ legitimately ("Google" vs
+ * "Firebase Cloud Messaging"), so the roster names the pairing rather than
  * pretending the strings match. Declaring it here is the point: a NEW vendor added
  * to one document and not the other fails the count assertion below, and a vendor
  * added to neither fails nothing — which is correct, because it does not exist.
  */
 const VENDORS: { token: string; why: string }[] = [
   { token: "Telnyx", why: "the carrier: numbers, message content, call audio" },
-  { token: "Supabase", why: "database, auth, file storage" },
-  { token: "Cloudflare", why: "hosting, the Worker runtime, and Workers AI" },
+  { token: "Cloudflare", why: "hosting, the Worker runtime, stored files, and Workers AI" },
   { token: "Stripe", why: "payments" },
-  { token: "Amazon Web Services", why: "transactional email" },
-  { token: "Resend", why: "transactional email" },
+  { token: "Amazon Web Services", why: "database, sign-in, email" },
+  { token: "Resend", why: "keeps recent emails from before the move, until the account is closed" },
   { token: "Google", why: "push to Android" },
   { token: "PostHog", why: "product analytics and error monitoring, every client" },
+  { token: "Supabase", why: "keeps the copy from before the move, until it is deleted" },
 ];
 
 /** Rows in the inventory's third-party table, counted from its `| **Name**` shape. */

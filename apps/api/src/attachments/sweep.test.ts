@@ -13,7 +13,7 @@ import type { FetchRoute } from '../test/support';
 import { MMS_BUCKET } from "../messaging/media";
 import { VOICEMAILS_BUCKET } from "../messaging/inbound-ring";
 import { ATTACHMENTS_BUCKET } from "../routes/core/attachments";
-import { EXPORTS_BUCKET } from "../workspace/export";
+import { EXPORTS_BUCKET } from "../storage/buckets";
 import { SWEEP_BATCH, SWEEP_GRACE_MS, sweepDeletedAttachments } from "./sweep";
 
 const env = completeEnv();

@@ -812,6 +812,55 @@ begin
   end if;
 end $$;
 
+-- Accents are for reading: "cote" finds Jean Côté, in the list, in the global search and
+-- in the export, and so does his other address (20261231235200).
+do $$
+declare
+  company uuid := (select cid_b from gs_fixture);
+  person uuid := gen_random_uuid();
+  typed text;
+  listed uuid[];
+begin
+  insert into public.contacts (id, company_id, phone_e164, name, address, business_name, notes, custom_fields)
+  values (person, company, '+15145550187', 'Jean Côté', '12 rue Saint-André, Montréal',
+          'Rénovations Lévesque', 'Clé chez Hélène', '{"system":"Électrique"}');
+  insert into public.contact_addresses (company_id, contact_id, address, is_primary)
+  values (company, person, '4 chemin de l’Église', false);
+
+  foreach typed in array array['cote', 'COTE', 'Côté', 'saint-andre', 'montreal', 'levesque', 'renovations',
+                               'helene', 'electrique', 'l''eglise', 'l’Église', '555-0187'] loop
+    select array_agg(id) into listed from public.api_sorted_contacts(company, 'name', 50, typed);
+    if listed is distinct from array[person] then
+      raise exception 'Searching the list for % found %', typed, listed;
+    end if;
+    select array_agg(id) into listed from public.api_contacts_matching(company, typed);
+    if listed is distinct from array[person] then
+      raise exception 'The export of a search for % holds %', typed, listed;
+    end if;
+  end loop;
+  if (public.api_search_v2(company, 'cote', 0, 10, 0, 0, 0) -> 'contacts' -> 0 ->> 'id')::uuid is distinct from person then
+    raise exception 'The global search misses a name when its accents are left out';
+  end if;
+
+  -- And the same in tasks and saved replies, with the words shown around what was found.
+  insert into public.tasks (company_id, created_by_user_id, title, description)
+  select company, owner_user_id, 'Remplacer la fenêtre', 'Après l’évier bouché' from public.companies where id = company;
+  insert into public.templates (company_id, name, body) values (company, 'Arrivée', 'Le technicien arrivera bientôt');
+  if public.api_search_v2(company, 'fenetre', 0, 0, 10, 0, 0) -> 'tasks' -> 0 ->> 'title' is distinct from 'Remplacer la fenêtre'
+     or jsonb_array_length(public.api_search_v2(company, 'evier', 0, 0, 10, 0, 0) -> 'tasks') is distinct from 1
+     or public.api_search_v2(company, 'arrivee', 0, 0, 0, 0, 10) -> 'templates' -> 0 ->> 'name' is distinct from 'Arrivée'
+     or public.api_search_v2(company, 'bientot', 0, 0, 0, 0, 10) -> 'templates' -> 0 ->> 'snippet'
+          is distinct from 'Le technicien arrivera bientôt' then
+    raise exception 'Tasks or saved replies are missed when their accents are left out';
+  end if;
+
+  -- A sign that means "anything" to the database is still only that sign.
+  if exists (select 1 from public.api_contacts_matching(company, 'c%t'))
+     or exists (select 1 from public.api_contacts_matching((select cid_a from gs_fixture), 'cote')) then
+    raise exception 'The search takes a sign for a wildcard, or reaches another company';
+  end if;
+end $$;
+
 rollback;
 
 select 'ALL GLOBAL SEARCH TESTS PASSED' as result;

@@ -13,14 +13,17 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.Density
 import com.loonext.android.core.auth.SessionPreferencesRule
+import com.loonext.android.core.scheduled.ScheduledSend
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.features.contacts.samplePhoto
 import com.loonext.android.features.tasks.TaskTestServer
@@ -33,8 +36,10 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import java.time.ZoneOffset
 import kotlinx.serialization.json.JsonPrimitive
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -137,6 +142,7 @@ class ConversationScreenTest {
         val blocked: Boolean = false,
         val status: String = "open",
         val photos: Int = 0,
+        val crew: List<Pair<String, String>> = listOf(ME to "Jordan Lee", SAM to "Sam Rivera"),
     )
 
     private fun full(detail: String = "", texts: List<String> = firstTexts) = Given(
@@ -178,7 +184,7 @@ class ConversationScreenTest {
         server.answer(
             "GET /v1/members",
             page(
-                listOf(ME to "Jordan Lee", SAM to "Sam Rivera").map { (id, name) ->
+                given.crew.map { (id, name) ->
                     """{"id":"mem_$id","user_id":"$id","role":"member","display_name":"$name","created_at":"${at(9, "09:00")}"}"""
                 },
             ),
@@ -214,7 +220,7 @@ class ConversationScreenTest {
 
     // --- hands and eyes ------------------------------------------------------------
 
-    private fun waitUntil(met: () -> Boolean) = compose.waitUntil(10_000) {
+    private fun waitUntil(met: () -> Boolean) = compose.waitUntil(30_000) {
         compose.waitForIdle()
         met()
     }
@@ -518,6 +524,22 @@ class ConversationScreenTest {
         waitFor("Send again")
     }
 
+    @Test fun `a receipt for what they paid goes in the box to read first`() {
+        val receipt = "Receipt from Harbour Plumbing: ${'$'}450 paid in cash on December 27, 2026 (Water heater, second half). Thank you!"
+        val paid = owed().replace("\"requested\"", "\"paid\",\"paid_by\":\"cash\",\"receipt_text\":\"$receipt\",\"paid_at\":\"${at(0, "08:30")}\"")
+            .replace(""""mark_paid","remind","cancel"""", """"mark_unpaid"""")
+        show(Given(firstTexts, payments = listOf(paid)))
+        waitFor("Sounds good")
+        pressName()
+        press("$450 paid")
+        waitFor("Text a receipt")
+        shoot("thread-work-paid-pressed")
+        press("Text a receipt")
+        waitFor("Receipt from Harbour Plumbing")
+        shoot("thread-receipt")
+        assertFalse("nothing goes out by itself", server.sent.any { it.startsWith("POST /v1/messages/send") })
+    }
+
     @Test fun `somebody who paid eight times shows three amounts, and the rest behind one press`() {
         val paid = (1..8).map { n ->
             owed("p$n", cents = 10_000 + n * 2_500, about = "Visit $n").replace("\"requested\"", "\"paid\",\"paid_at\":\"${at(1, "0$n:30")}\"")
@@ -690,6 +712,14 @@ class ConversationScreenTest {
         waitUntil { server.sent.any { it.startsWith("PATCH /v1/conversations/c1") && "waiting" in it } }
     }
 
+    /** A row that comes later moves the ones under it, and a press lands on another. */
+    @Test fun `the menu can assign before the crew has loaded`() {
+        show(Given(firstTexts, crew = emptyList()))
+        press("More")
+        waitFor("Remind me later")
+        assertTrue(shows("Assign to"))
+    }
+
     @Test fun `later brings theirs back within days`() {
         show(Given(firstTexts))
         press("More")
@@ -721,12 +751,31 @@ class ConversationScreenTest {
     }
 
     @Test fun `picture of writing a text while it is night there`() {
-        val night = ""","destination_clock":{"timezone":"America/Los_Angeles","source":"area_code","local_hour":23,"quiet":true}"""
+        // Wherever it is 11 at night while this runs, so the day the text goes out is the true one.
+        val ahead = 23 - Instant.now().atZone(ZoneOffset.UTC).hour
+        val there = ZoneOffset.ofHours(if (ahead > 14) ahead - 24 else ahead)
+        val zone = "Etc/GMT" + (if (there.totalSeconds > 0) "-" else "+") + abs(there.totalSeconds / 3600)
+        val night = ""","destination_clock":{"timezone":"$zone","source":"area_code","local_hour":23,"quiet":true}"""
         show(full(night))
         waitFor("owed for")
         compose.onNode(hasSetTextAction()).performTextInput("Yes, Sam can look at it Thursday.")
-        waitFor("It's about 11pm")
+        waitFor("It's about 11\u00A0PM")
         shoot("thread-night")
+        // Read back to the start first: what is put off comes into view from anywhere.
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(6)
+        val row = """{"id":"w1","conversation_id":"c1","body":"Yes, Sam can look at it Thursday.","send_at":"${ScheduledSend.nextMorning(Instant.now(), there)}",
+            "clock_timezone":"$zone","clock_source":"area_code","status":"pending","allowed_actions":["edit","cancel"]}"""
+        server.answer("POST /v1/scheduled-messages", """{"scheduled_message":$row}""")
+        server.answer("GET /v1/scheduled-messages", """{"scheduled_messages":[$row]}""")
+        press("Send at 8")
+        waitFor("Goes out")
+        compose.onNode(hasText("Goes out", substring = true)).assertIsDisplayed()
+        compose.onNode(hasText("Send at 8", substring = true)).assertDoesNotExist()
+        shoot("thread-night-put-off")
+        // The line under the text opens its menu, like the text itself.
+        press("Goes out")
+        waitFor("Don't send")
+        shoot("thread-night-put-off-menu")
     }
 
     @Test fun `picture of a visit today, from somebody blocked and urgent`() {

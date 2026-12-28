@@ -8,6 +8,10 @@ Parameters:
     Type: String
     Default: loonext.com
     Description: The domain the emails come from.
+  SenderAddress:
+    Type: String
+    Default: noreply@loonext.com
+    Description: The one address the app may send from. The same as EMAIL_FROM in apps/api/wrangler.jsonc.
   EventsUrl:
     Type: String
     Default: https://api.loonext.com/webhooks/amazon-email
@@ -24,6 +28,10 @@ Resources:
     Type: AWS::SES::EmailIdentity
     Properties:
       EmailIdentity: !Ref Domain
+      MailFromAttributes:
+        MailFromDomain: !Sub "bounce.${Domain}"
+        # Until its two DNS records are there, Amazon uses its own domain.
+        BehaviorOnMxFailure: USE_DEFAULT_VALUE
 
   Sending:
     Type: AWS::SES::ConfigurationSet
@@ -93,7 +101,7 @@ Resources:
           Arn: !GetAtt EventsDestination.Arn
           RoleArn: !GetAtt EventsRole.Arn
 
-  # Its key goes to the Worker. It can send email from our domain and nothing else.
+  # Its key goes to the Worker. It can send email from one address and nothing else.
   Sender:
     Type: AWS::IAM::User
     Properties:
@@ -108,6 +116,9 @@ Resources:
                 Resource:
                   - !Sub "arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/${Domain}"
                   - !Sub "arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:configuration-set/loonext"
+                Condition:
+                  StringEquals:
+                    ses:FromAddress: !Ref SenderAddress
 
 Outputs:
   Region:
@@ -122,3 +133,9 @@ Outputs:
   Dns3:
     Description: CNAME record, name then value
     Value: !Sub "${Identity.DkimDNSTokenName3} ${Identity.DkimDNSTokenValue3}"
+  Dns4:
+    Description: MX record with priority 10, name then value
+    Value: !Sub "bounce.${Domain} feedback-smtp.${AWS::Region}.amazonses.com"
+  Dns5:
+    Description: TXT record, name then value
+    Value: !Sub "bounce.${Domain} v=spf1 include:amazonses.com ~all"

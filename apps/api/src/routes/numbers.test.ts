@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { identityBodySchema, numbersRoutes } from "./numbers";
 import type { AppEnv, MemberRole } from "../context";
 import { ApiError, errorResponse } from "../http/errors";
-import { FakeRest, registerProvisioningRpcs, resendRoute, telnyxError, TelnyxMock } from '../telnyx/test-support';
+import { emailRoute, FakeRest, registerProvisioningRpcs, telnyxError, TelnyxMock } from '../telnyx/test-support';
 import type { SentEmailCapture } from '../telnyx/test-support';
 import { completeEnv, stubFetch } from '../test/support';
 import type { FetchRoute } from '../test/support';
@@ -191,7 +191,7 @@ function buildHarness(
     );
   });
 
-  stubFetch(...extraRoutes, rest.route(), telnyx.route(), resendRoute(emails));
+  stubFetch(...extraRoutes, rest.route(), telnyx.route(), emailRoute(emails));
   return {
     env,
     rest,

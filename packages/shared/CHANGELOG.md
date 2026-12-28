@@ -1,5 +1,46 @@
 # Changelog
 
+## [0.30.0](https://github.com/BytechLabs/Texturion/compare/shared-v0.29.1...shared-v0.30.0) (2026-12-28)
+
+
+### Features
+
+* **clients:** invite a teammate with a link you text them ([#1492](https://github.com/BytechLabs/Texturion/issues/1492)) ([ab3cb1e](https://github.com/BytechLabs/Texturion/commit/ab3cb1e755b7ef30e8e52808ae9759b94adb86f6))
+* **clients:** what needs you now is one short list ([#1493](https://github.com/BytechLabs/Texturion/issues/1493)) ([efaa1cb](https://github.com/BytechLabs/Texturion/commit/efaa1cbbbee616844ed422644f2997661611c684))
+
+
+### Bug Fixes
+
+* **api:** overnight hours and your own emergency words count ([#1539](https://github.com/BytechLabs/Texturion/issues/1539)) ([6a711aa](https://github.com/BytechLabs/Texturion/commit/6a711aa944bc2c50e4dd60cef82c0288cd6fdb58))
+* **legal:** privacy pages say how long backups keep deleted data ([#1570](https://github.com/BytechLabs/Texturion/issues/1570)) ([a085f0a](https://github.com/BytechLabs/Texturion/commit/a085f0a697e65ba56b58490172bf952b70544066))
+
+## [0.29.1](https://github.com/BytechLabs/Texturion/compare/shared-v0.29.0...shared-v0.29.1) (2026-12-27)
+
+
+### Performance
+
+* **api:** room for many more people to be online at once ([#1519](https://github.com/BytechLabs/Texturion/issues/1519)) ([2a335c3](https://github.com/BytechLabs/Texturion/commit/2a335c37fd0a9f0df1c5449ce997bc684445a012))
+
+## [0.29.0](https://github.com/BytechLabs/Texturion/compare/shared-v0.28.0...shared-v0.29.0) (2026-12-27)
+
+
+### Features
+
+* **clients:** automatic texts read the way they are sent ([#1475](https://github.com/BytechLabs/Texturion/issues/1475)) ([968c45c](https://github.com/BytechLabs/Texturion/commit/968c45c0c31b74e034a93d90598fecbd9699ae3b))
+* **clients:** contacts, notifications and Lou as plain lists ([#1480](https://github.com/BytechLabs/Texturion/issues/1480)) ([f056882](https://github.com/BytechLabs/Texturion/commit/f0568828709c27628e4bc47bd60e61d082776723))
+* **clients:** numbers, templates and workspace as plain rows ([#1479](https://github.com/BytechLabs/Texturion/issues/1479)) ([cc06908](https://github.com/BytechLabs/Texturion/commit/cc0690810d39fbb021962cb8333b0cc83add7690))
+* **clients:** one contact to read and one row above each list ([#1495](https://github.com/BytechLabs/Texturion/issues/1495)) ([7540845](https://github.com/BytechLabs/Texturion/commit/7540845d1ed692637d6cc1081a79c0a69afa0923))
+* **clients:** one line says what a customer needs first ([#1484](https://github.com/BytechLabs/Texturion/issues/1484)) ([c30959d](https://github.com/BytechLabs/Texturion/commit/c30959d0649153c34296876109397d5b5e5f2e12))
+* **clients:** press a blocked number, key or device for more ([#1476](https://github.com/BytechLabs/Texturion/issues/1476)) ([4822bbf](https://github.com/BytechLabs/Texturion/commit/4822bbfdfb923707ea78dfb106a40e8a596643f8))
+* **clients:** see billing and usage at a glance ([#1474](https://github.com/BytechLabs/Texturion/issues/1474)) ([474a2d9](https://github.com/BytechLabs/Texturion/commit/474a2d98290ed626a29a188e50f1b801ccf265b9))
+* **clients:** set up your business one question at a time ([#1478](https://github.com/BytechLabs/Texturion/issues/1478)) ([48af482](https://github.com/BytechLabs/Texturion/commit/48af482aeb53b62bd2eae1fbcd2efd50b52e6c8a))
+
+
+### Bug Fixes
+
+* **api:** a new task gets its address and date from Lou again ([#1486](https://github.com/BytechLabs/Texturion/issues/1486)) ([edd2b53](https://github.com/BytechLabs/Texturion/commit/edd2b53f496b456b7c6f2ece119c624068681098))
+* **web:** search shows only what matches, best match first ([#1481](https://github.com/BytechLabs/Texturion/issues/1481)) ([b1d5af5](https://github.com/BytechLabs/Texturion/commit/b1d5af5eca58b9f575ab375241b30de7870cbf87))
+
 ## [0.28.0](https://github.com/BytechLabs/Texturion/compare/shared-v0.27.0...shared-v0.28.0) (2026-12-26)
 
 

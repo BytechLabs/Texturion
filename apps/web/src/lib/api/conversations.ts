@@ -1,6 +1,8 @@
 import { queryOptions, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { InfiniteData, QueryClient, QueryKey, UseMutationOptions } from '@tanstack/react-query';
+import { useRouter } from "next/navigation";
 import { useCallback, useMemo } from "react";
+import { toast } from "sonner";
 
 import type { DeferralKind, WorkPhase } from "@loonext/shared";
 
@@ -8,7 +10,12 @@ import { useActiveCompany, useCompanyId } from "@/lib/company/provider";
 
 import { changesSomething, findListRow, listApplyConversation, listPatchConversation, listSetUnread, pinMutationPatch, snippetFromMessage, threadMergePage, threadUpsertMessages } from './cache';
 import type { ConversationListData, ThreadData } from './cache';
+import { useT } from "@/i18n/provider";
+import { markTextFailed, removeUnansweredText } from "@/lib/messaging/composer-drafts";
+import { mentionAwareMessage } from "@/lib/messaging/mention-message";
+import { isNetworkError } from "@/lib/observability/errors";
 import { apiFetch } from "./client";
+import { ApiError } from "./error";
 import { conversationMatchesFilters, normalizeFilters } from './filters';
 import type { ConversationFilters } from './filters';
 import type {
@@ -766,11 +773,11 @@ export function useMarkConversationUnread() {
 /**
  * #293 — deferral. "Needs attention, but on Thursday."
  *
- * Both mutations move the row rather than invalidating: a thread deferred from
- * the inbox has to leave the list under the hand that deferred it, and the same
- * row has to appear in the Snoozed view if that view is open in another tab of
- * the same session. `listApplyConversation` re-runs each cached list's own
- * filters against the patched row, so one patch does both.
+ * Both mutations move the row at once: a thread deferred from the inbox has to
+ * leave the list under the hand that deferred it. `listApplyConversation`
+ * re-runs each cached list's own filters against the patched row. A list that
+ * doesn't hold the row has nothing to patch, so the one it moves INTO is read
+ * again (`refreshAfterSnooze`).
  */
 function applySnoozeToCaches(
   queryClient: QueryClient,
@@ -796,6 +803,11 @@ function applySnoozeToCaches(
     keys.conversations.detail(companyId, conversationId),
     (detail) => (detail ? { ...detail, ...patch } : detail),
   );
+}
+
+function refreshAfterSnooze(queryClient: QueryClient, companyId: string): void {
+  void queryClient.invalidateQueries({ queryKey: keys.conversations.lists(companyId) });
+  void queryClient.invalidateQueries({ queryKey: keys.conversations.pinnedRoot(companyId) });
 }
 
 export interface SnoozeConversationInput {
@@ -829,18 +841,16 @@ export function useSnoozeConversation() {
         snooze_kind: kind ?? "snooze",
       });
     },
-    onError: () => {
+    onError: (_error, { conversationId }) => {
       // The row was optimistically removed from the inbox. If the write did not
       // land, leaving it removed hides a live thread — the exact failure this
       // feature must never cause — so reconcile from the server rather than
-      // trusting a snapshot.
+      // trusting a snapshot. The header was told too.
       void queryClient.invalidateQueries({
-        queryKey: keys.conversations.lists(companyId),
-      });
-      void queryClient.invalidateQueries({
-        queryKey: keys.conversations.pinnedRoot(companyId),
+        queryKey: keys.conversations.detail(companyId, conversationId),
       });
     },
+    onSettled: () => refreshAfterSnooze(queryClient, companyId),
   });
 }
 
@@ -861,14 +871,12 @@ export function useUnsnoozeConversation() {
         snooze_kind: null,
       });
     },
-    onError: () => {
+    onError: (_error, conversationId) => {
       void queryClient.invalidateQueries({
-        queryKey: keys.conversations.lists(companyId),
-      });
-      void queryClient.invalidateQueries({
-        queryKey: keys.conversations.pinnedRoot(companyId),
+        queryKey: keys.conversations.detail(companyId, conversationId),
       });
     },
+    onSettled: () => refreshAfterSnooze(queryClient, companyId),
   });
 }
 
@@ -968,24 +976,32 @@ export function useMentionableMembers(conversationId: string, enabled: boolean) 
   });
 }
 
+/** Every text and note written in one conversation, while it is on its way. */
+export const writtenKey = (conversationId: string) => ["written", conversationId];
+
+/** What is written in one conversation goes one after the other, in the order it was sent. */
+export const writtenIn = (conversationId: string) => ({ id: `written-in:${conversationId}` });
+
 export function useCreateNote(conversationId: string) {
-  const companyId = useCompanyId();
+  const { companyId, userId } = useActiveCompany();
   const queryClient = useQueryClient();
+  const router = useRouter();
+  const t = useT();
   return useMutation({
-    mutationFn: (
-      input:
-        | string
-        | {
-            body: string;
-            mentionUserIds?: string[];
-            /** #294: before or after, for the photos arriving on this note. */
-            workPhase?: WorkPhase | null;
-          },
-    ) => {
-      const draft = typeof input === "string" ? { body: input } : input;
-      return apiFetch<Message>(`/v1/conversations/${conversationId}/notes`, {
+    mutationKey: writtenKey(conversationId),
+    scope: writtenIn(conversationId),
+    mutationFn: (draft: {
+      body: string;
+      /** The same one each time this note is tried, so it is never saved twice. */
+      idempotencyKey: string;
+      mentionUserIds?: string[];
+      /** #294: before or after, for the photos arriving on this note. */
+      workPhase?: WorkPhase | null;
+    }) =>
+      apiFetch<Message>(`/v1/conversations/${conversationId}/notes`, {
         method: "POST",
         companyId,
+        idempotencyKey: draft.idempotencyKey,
         body: {
           body: draft.body,
           // Omitted rather than sent empty: the server treats an absent list
@@ -996,9 +1012,19 @@ export function useCreateNote(conversationId: string) {
           // Same rule: absent means "neither", which is most notes.
           ...(draft.workPhase ? { work_phase: draft.workPhase } : {}),
         },
+      }),
+    // As a text does: a dropped connection often loses only the answer.
+    retry: (failures, error) => failures === 0 && isNetworkError(error),
+    onError: (error, { idempotencyKey }) => {
+      const reason = error instanceof ApiError ? mentionAwareMessage(error, t) : undefined;
+      const refused = error instanceof ApiError && !error.retryable ? true : undefined;
+      if (markTextFailed(userId, conversationId, idempotencyKey, reason, refused)) return;
+      toast.error(reason ?? t("thread.noteSaveFailed"), {
+        action: { label: t("misc.realtimeView"), onClick: () => router.push(`/inbox/${conversationId}`) },
       });
     },
-    onSuccess: (note) => {
+    onSuccess: (note, { idempotencyKey }) => {
+      removeUnansweredText(userId, conversationId, idempotencyKey);
       queryClient.setQueryData<ThreadData>(
         keys.thread(companyId, conversationId),
         (thread) => threadUpsertMessages(thread, [{ ...note, attachments: note.attachments ?? [] }]),

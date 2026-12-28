@@ -2,6 +2,7 @@ package com.loonext.android.features.contacts
 
 import com.loonext.android.ui.common.ActionMenu
 import com.loonext.android.ui.common.BlockedBadge
+import com.loonext.android.ui.common.OptedOutBadge
 import com.loonext.android.ui.common.LineAction
 import com.loonext.android.ui.common.PaperIconButton
 import com.loonext.android.ui.common.SecondaryButton
@@ -25,6 +26,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -68,9 +71,10 @@ import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.isCarrierEnforcedOptOut
 import com.loonext.android.core.model.BlockedSender
+import com.loonext.android.features.payments.PaymentsRepository
+import com.loonext.android.features.payments.moneyCurrency
 import com.loonext.android.features.quotes.QuoteCustomerSheet
 import com.loonext.android.features.settings.BillingCurrency
-import com.loonext.android.features.settings.billingCurrencyOrNull
 import com.loonext.android.features.tasks.TaskNotice
 import com.loonext.android.features.thread.AttachmentsGalleryScreen
 import com.loonext.android.features.thread.GalleryScope
@@ -90,9 +94,10 @@ import com.loonext.android.core.net.ApiErrorCode
 import com.loonext.android.core.net.ApiException
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.telephony.SoftphoneManager
+import com.loonext.android.ui.common.FormSaves
 import com.loonext.android.ui.common.LoadError
-import com.loonext.android.ui.common.DsChip
 import com.loonext.android.ui.common.LoadState
+import com.loonext.android.ui.common.MenuArrow
 import androidx.compose.ui.text.input.KeyboardType
 import com.loonext.android.ui.common.SkeletonBlock
 import com.loonext.android.features.tasks.NewTaskCustomer
@@ -135,6 +140,7 @@ internal fun ContactDetailScreen(
     modifier: Modifier = Modifier,
     /** Null hides their tasks. */
     onOpenTask: ((taskId: String) -> Unit)? = null,
+    onOpenCall: ((sessionId: String) -> Unit)? = null,
     callerIdName: String = "",
     /** #695: Unmerge is gated like merge (settings.manage); the line is for everyone. */
     canUnmerge: Boolean = false,
@@ -175,7 +181,10 @@ internal fun ContactDetailScreen(
     LaunchedEffect(companyId) {
         runCatching { graph.meRepo.me(companyId) }.onSuccess { me ->
             me.company?.locale?.let { liveCompanyLocale = it }
-            billingCurrencyOrNull(me.company?.billing_currency)?.let { currency = it }
+            currency = moneyCurrency(null, me.company?.country)
+            // Without `conversations.send` this is refused, and so is quoting.
+            runCatching { PaymentsRepository(graph.api).account(companyId) }
+                .onSuccess { currency = moneyCurrency(it, me.company?.country) }
         }
     }
 
@@ -282,6 +291,7 @@ internal fun ContactDetailScreen(
             },
             onSaved = { graph.storeCache.put(CacheKeys.contact(companyId, contactId), it) },
             onNewTag = ::readTags,
+            onNotice = { graph.taskNotices.tryEmit(TaskNotice(it)) },
             onDone = { editing = false },
             modifier = modifier,
         )
@@ -332,6 +342,7 @@ internal fun ContactDetailScreen(
                     onComposeNew = onComposeNew,
                     onComposeNumber = onComposeNumber,
                     onOpenTask = onOpenTask,
+                    onOpenCall = onOpenCall,
                     onOpenFiles = { galleryOpen = true },
                 )
             }
@@ -387,6 +398,7 @@ private fun ContactDetailBody(
     onComposeNew: ((String) -> Unit)?,
     onComposeNumber: ((String, String) -> Unit)?,
     onOpenTask: ((String) -> Unit)?,
+    onOpenCall: ((String) -> Unit)?,
     onOpenFiles: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -572,13 +584,7 @@ private fun ContactDetailBody(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (blockedSender != null) BlockedBadge()
-                        if (contact.opted_out) {
-                            DsChip(
-                                t("contactsTasks.optedOut"),
-                                container = MaterialTheme.colorScheme.errorContainer,
-                                content = MaterialTheme.colorScheme.onErrorContainer,
-                            )
-                        }
+                        if (contact.opted_out) OptedOutBadge()
                     }
                 }
             },
@@ -596,7 +602,7 @@ private fun ContactDetailBody(
                             onOpenConversation(conversation.id)
                         },
                     )
-                } else if (conversation == null && onComposeNew != null) {
+                } else if (conversation == null && onComposeNew != null && !contact.opted_out) {
                     ActionPill(
                         label = t("contactsTasks.textAction"),
                         container = MaterialTheme.colorScheme.primary,
@@ -607,32 +613,35 @@ private fun ContactDetailBody(
                         },
                     )
                 }
-                ActionPill(
-                    label = if (placingCall) {
-                        t("contactsTasks.calling")
-                    } else {
-                        t("contactsTasks.call")
-                    },
-                    container = MaterialTheme.colorScheme.surface,
-                    content = MaterialTheme.colorScheme.onSurface,
-                    enabled = !placingCall && !contact.opted_out,
-                    onClick = {
-                        haptics.tap()
-                        startCall()
-                    },
-                )
+                if (!contact.opted_out) {
+                    ActionPill(
+                        label = if (placingCall) {
+                            t("contactsTasks.calling")
+                        } else {
+                            t("contactsTasks.call")
+                        },
+                        container = MaterialTheme.colorScheme.surface,
+                        content = MaterialTheme.colorScheme.onSurface,
+                        enabled = !placingCall,
+                        onClick = {
+                            haptics.tap()
+                            startCall()
+                        },
+                    )
+                }
                 val canQuote = onOpenConversation != null && !contact.opted_out &&
                     MemberRole.has(role, Capability.CONVERSATIONS_SEND)
                 var newMenuOpen by remember { mutableStateOf(false) }
                 Box {
                     ActionPill(
-                        label = t("contactsTasks.new"),
+                        label = t(if (canQuote) "contactsTasks.new" else "thread.newTask"),
                         container = MaterialTheme.colorScheme.surface,
                         content = MaterialTheme.colorScheme.onSurface,
                         onClick = {
                             haptics.tap()
                             if (canQuote) newMenuOpen = true else newTaskOpen = true
                         },
+                        opensMenu = canQuote,
                     )
                     ActionMenu(
                         expanded = newMenuOpen,
@@ -742,7 +751,7 @@ private fun ContactDetailBody(
         if (gallery is LoadState.Failed || !gallery.valueOrNull()?.items.isNullOrEmpty()) {
             MoreRow(t("thread.photosAndFiles"), style = MaterialTheme.typography.titleSmall, side = CONTACT_SIDE, onOpen = onOpenFiles)
         }
-        ContactCallsFold(graph, mutations, companyId, contact.id, onOpenConversation)
+        ContactCallsFold(graph, mutations, companyId, contact.id, blocked = blockedSender != null, onOpenCall)
         if (onOpenConversation != null) ContactConversationsFold(conversations, onOpenConversation)
         ContactHistoryFold(graph, companyId, contact.id, memberNames(members)::get, onOpenConversation, onOpenTask)
 
@@ -941,6 +950,7 @@ private fun ActionPill(
     content: androidx.compose.ui.graphics.Color,
     onClick: () -> Unit,
     enabled: Boolean = true,
+    opensMenu: Boolean = false,
 ) {
     val interaction = remember { MutableInteractionSource() }
     Surface(
@@ -952,7 +962,7 @@ private fun ActionPill(
         interactionSource = interaction,
         modifier = Modifier.pressScale(interaction),
     ) {
-        Box(Modifier.padding(horizontal = 13.dp, vertical = 10.dp)) {
+        Row(Modifier.padding(horizontal = 13.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             AnimatedContent(targetState = label, label = "pillLabel") { text ->
                 Text(
                     text,
@@ -962,6 +972,7 @@ private fun ActionPill(
                     ),
                 )
             }
+            if (opensMenu) MenuArrow()
         }
     }
 }
@@ -983,6 +994,8 @@ internal fun AutosaveField(
     placeholder: String,
     singleLine: Boolean,
     save: suspend (String?) -> Unit,
+    /** The form this is part of, so that closing it waits for this field. */
+    saves: FormSaves,
     keyboard: KeyboardType = KeyboardType.Text,
     /**
      * #717: no visible border until focus and no floating label, for a field
@@ -1006,8 +1019,10 @@ internal fun AutosaveField(
             false
         }
     }
+    val place = remember { BringIntoViewRequester() }
+    LaunchedEffect(saves, autosave) { saves.join(label, place::bringIntoView, autosave::finish) }
 
-    Column(Modifier.fillMaxWidth()) {
+    Column(Modifier.fillMaxWidth().bringIntoViewRequester(place)) {
         OutlinedTextField(
             value = value,
             onValueChange = {

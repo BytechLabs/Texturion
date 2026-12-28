@@ -175,17 +175,17 @@ describe("terms — billing and cancellation facts survive", () => {
     expect(html).toContain("on the scheduled transfer date");
   });
 
-  it("keeps the 30-day number hold and the guarantee", () => {
+  it("keeps the 30-day number hold, and says payments aren't refunded", () => {
     expect(html).toContain("hold your number for 30 days");
-    expect(html).toContain("30-day money-back guarantee");
+    expect(html).toContain("Payments aren&#x27;t refunded");
   });
 });
 
 describe("privacy — the PIPEDA/Law 25 posture survives", () => {
   const [, {html}] = PAGES;
 
-  it("names US processing plainly (us-east-1) and the never-sold commitment", () => {
-    expect(html).toContain("us-east-1");
+  it("names US processing plainly (us-east-2) and the never-sold commitment", () => {
+    expect(html).toContain("us-east-2");
     expect(html).toContain(
       "never shared with, or sold to, third parties or affiliates",
     );
@@ -311,10 +311,8 @@ describe("privacy: the AI and sharing sections match the ledgers they summarize"
       const vendors = [
         "Telnyx",
         "Stripe",
-        "Supabase",
         "Cloudflare",
         "Amazon Web Services",
-        "Resend",
         "Firebase Cloud Messaging",
         "PostHog",
       ];
@@ -444,21 +442,36 @@ describe("subprocessors — the vendor ledger survives", () => {
   });
 });
 
-describe("refunds — the guarantee promise survives, word for word where it counts", () => {
-  const { 5: {html} } = PAGES;
+describe("refunds: what is refunded, and who keeps the old guarantee (D310)", () => {
+  const html = PAGES[5].html.replaceAll("&#x27;", "'");
 
-  it("keeps the full-refund-including-registration-fee language", () => {
-    expect(html).toContain("refund your first invoice in full");
-    expect(html).toContain(`one-time ${USD.fee} registration fee`);
+  it("says a payment isn't refunded, and names the exceptions", () => {
+    expect(html).toContain("What you already paid isn't refunded");
+    expect(html).toContain("charged you by mistake");
+    expect(html).toContain("the months you haven't used");
+    expect(html).toContain("The law where you are requires it");
   });
 
-  it("keeps the no-deductions and single-email process", () => {
-    expect(html).toContain("minus credits used");
-    expect(html).toContain("whole process");
+  it("still honours the guarantee for whoever signed up with it", () => {
+    expect(html).toContain("you still have it");
+    expect(html).toContain("refund your first invoice in full, the registration fee included");
   });
+});
 
-  it("keeps the bank settlement window in 'to' phrasing", () => {
-    expect(html).toContain("5 to 10 business days");
+describe("nothing else promises the money back (D310)", () => {
+  const SOURCES = import.meta.glob<string>(
+    ["/src/i18n/**/*.ts", "/src/app/**/*.mdx", "/src/lib/marketing/*.ts", "!/src/**/*.test.ts"],
+    { eager: true, query: "?raw", import: "default" },
+  );
+  const KEEPS_IT = /legal-(terms|refunds)\.ts$/;
+
+  it("only the terms and the refunds page mention the old guarantee", () => {
+    const files = Object.entries(SOURCES);
+    expect(files.length).toBeGreaterThan(50);
+    const promising = files
+      .filter(([path, text]) => !KEEPS_IT.test(path) && /money-back|garantie de remboursement|full refund|remboursement complet/i.test(text))
+      .map(([path]) => path);
+    expect(promising).toEqual([]);
   });
 });
 
@@ -527,7 +540,7 @@ describe("fair-use — the plain limits survive", () => {
  * #328 — the legal pages follow the visitor's country, like every other price
  * surface on the site.
  *
- * These three pages are the ones a customer reads when the invoice does not
+ * These two pages are the ones a customer reads when the invoice does not
  * match the pitch, which makes them the last place a stale figure should
  * survive. /legal/fair-use matters most: D34 names it the canonical home of the
  * allowance figures, so every other surface points here to be checked.
@@ -539,7 +552,6 @@ describe("fair-use — the plain limits survive", () => {
  */
 describe("#328 — the legal pages quote the reader's own currency", () => {
   const terms = ca(<TermsPage />);
-  const refunds = ca(<RefundsPage />);
   const fairUse = ca(<FairUsePage />);
 
   it("labels the USD plan prices on terms and fair use in Canada", () => {
@@ -551,7 +563,6 @@ describe("#328 — the legal pages quote the reader's own currency", () => {
 
   it("labels the USD registration fee in Canada", () => {
     expect(terms).toContain(`one-time ${CANADA.fee} fee`);
-    expect(refunds).toContain(`one-time ${CANADA.fee} registration fee`);
   });
 
   it("states the billing currency in the terms", () => {
@@ -657,11 +668,16 @@ describe("#357 — the deletion page is bound to the facts, not to prose", () =>
     // answers cannot drift into three different promises — D48's own
     // requirement, applied to the surface where a mismatch reads as dishonesty
     // rather than staleness.
-    expect(DELETION_GAPS).toEqual(["contact_form_message"]);
+    expect(DELETION_GAPS).toEqual(["contact_form_message", "backup_copies"]);
     // A distinctive fragment: the rendered HTML escapes apostrophes, so the
     // whole sentence would never match literally.
-    const [fragment] = legalDeleteMyDataEn.boundaryItem.split(",");
-    expect(page.html, `missing boundary: ${fragment}`).toContain(fragment);
+    for (const item of [
+      legalDeleteMyDataEn.boundaryItem,
+      legalDeleteMyDataEn.boundaryBackups,
+    ]) {
+      const [fragment] = item.split(/[,.]/u);
+      expect(page.html, `missing boundary: ${fragment}`).toContain(fragment);
+    }
   });
 
   it("quotes the same reversible window everything else does", () => {

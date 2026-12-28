@@ -67,6 +67,11 @@ func responseUnansweredLine(_ count: Int, _ locale: String? = nil) -> String {
         )
 }
 
+extension ResponseTimeReport {
+    /// Nobody new got in touch: nothing to say, so no panel.
+    var hasLeads: Bool { leads > 0 || (missed_callers?.total ?? 0) > 0 }
+}
+
 struct ReportWindowControl: View {
     let days: Int
     let onSelect: (Int) -> Void
@@ -110,32 +115,27 @@ struct ResponseTimeCard: View {
     /// for word against web and Android — it just lives where a translator can
     /// find it.
     @Environment(\.appLocale) private var appLocale
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            // #540: the SHARED heading, not a second copy of it. Two of the
-            // four measures inlined their own, which is how one screen ends up
-            // with two species of panel and a list nobody can put a finger on.
-            MeasureHeader(AppStrings.translate(appLocale, "inbox.responseTimeTitle")) {
-                ReportWindowControl(days: days, onSelect: onWindow)
-            }
-
-            PaperCard {
-                if let report {
-                    if report.leads == 0 && (report.missed_callers?.total ?? 0) == 0 {
-                        noLeadHeadline(report)
-                    } else {
-                        content(for: report)
-                    }
+        PanelSection(
+            AppStrings.translate(appLocale, "inbox.responseTimeTitle"),
+            glance: report?.median_seconds.map { plainText(ResponseTimeFormat.format($0)) },
+            action: { ReportWindowControl(days: days, onSelect: onWindow) }
+        ) {
+            if let report {
+                if report.hasLeads {
+                    content(for: report)
                 } else {
-                    Text(AppStrings.translate(appLocale, "inbox.responseLoading"))
-                        .font(.golos(13))
-                        .foregroundStyle(BrandColor.muted600)
-                        .padding(14)
+                    noLeadHeadline(report)
                 }
+            } else {
+                Text(AppStrings.translate(appLocale, "inbox.responseLoading"))
+                    .font(.golos(13))
+                    .foregroundStyle(BrandColor.muted600)
+                    .padding(14)
             }
         }
-        .padding(.top, 14)
     }
 
     private func noLeadHeadline(_ report: ResponseTimeReport) -> some View {
@@ -156,35 +156,10 @@ struct ResponseTimeCard: View {
             noLeadHeadline(report)
         } else {
             VStack(alignment: .leading, spacing: 3) {
-                HStack(alignment: .lastTextBaseline, spacing: 6) {
-                    // #540: how much of the week actually got answered, as a shape.
-                    // The laptop has had this since the dashboard overhaul and the
-                    // phones did not, which read as two different products. Absent
-                    // when there were no new customers in the window, because an
-                    // empty ring beside a dash is a picture of nothing.
-                    if report.leads > 0 {
-                        ProportionRing(
-                            value: Double(report.answered),
-                            total: Double(report.leads),
-                            label: AppStrings.translate(
-                                appLocale,
-                                "inbox.responseRingAria",
-                                [
-                                    "answered": String(report.answered),
-                                    "leads": String(report.leads),
-                                ]
-                            ),
-                            color: BrandColor.accentMark,
-                            // #540: the same mark web draws — 40, with the count
-                            // inside it. At 20 the arc is an icon, and there is no
-                            // room for the figure that says what it is counting.
-                            size: 40,
-                            centre: String(report.answered)
-                        )
-                    }
-                    Image(systemName: "clock")
-                        .font(.scaled(IconSize.small, weight: .medium))
-                        .foregroundStyle(BrandColor.muted500)
+                let headline = textSize.isAccessibilitySize
+                    ? AnyLayout(WrappingRows(spacing: 6))
+                    : AnyLayout(HStackLayout(alignment: .lastTextBaseline, spacing: 6))
+                headline {
                     Text(ResponseTimeFormat.format(report.median_seconds))
                         .font(.golos(24, weight: .semibold))
                         .monospacedDigit()
@@ -217,30 +192,6 @@ struct ResponseTimeCard: View {
             .padding(.horizontal, 14)
             .padding(.top, 13)
             .padding(.bottom, 10)
-        }
-
-        // #508: the leak, named, and a way to act on it. The chevron is the
-        // promise that the row goes somewhere, so it appears only because the
-        // destination now exists.
-        if report.unanswered > 0 {
-            Divider().overlay(BrandColor.muted250)
-            Button(action: onOpenUnanswered) {
-                HStack(spacing: 8) {
-                    Text(responseUnansweredLine(report.unanswered, appLocale))
-                        .font(.golos(13))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: "arrow.right")
-                        .font(.scaled(IconSize.small, weight: .medium))
-                        .foregroundStyle(BrandColor.muted500)
-                }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityHint(
-                AppStrings.translate(appLocale, "inbox.responseUnansweredHint")
-            )
         }
 
         Divider().overlay(BrandColor.muted250)
@@ -277,20 +228,14 @@ struct ResponseTimeCard: View {
         if open {
             Divider().overlay(BrandColor.muted250)
             VStack(alignment: .leading, spacing: 0) {
+                if report.unanswered > 0 {
+                    inboxRow(responseUnansweredLine(report.unanswered, appLocale))
+                }
                 if let missed = report.missed_callers, missed.total > 0 {
-                    Button(action: onOpenUnanswered) {
-                        HStack(spacing: 8) {
-                            Text(AppStrings.translate(appLocale, "inbox.responseMissedCallers", [
-                                "total": String(missed.total), "reached": String(missed.reached),
-                                "unreached": String(missed.unreached),
-                            ]))
-                            Spacer(minLength: 0)
-                            Image(systemName: "arrow.right").accessibilityHidden(true)
-                        }
-                        .font(.golos(13, weight: .medium))
-                        .padding(.vertical, 8)
-                    }
-                    .buttonStyle(.plain)
+                    inboxRow(AppStrings.translate(appLocale, "inbox.responseMissedCallers", [
+                        "total": String(missed.total), "reached": String(missed.reached),
+                        "unreached": String(missed.unreached),
+                    ]))
                 }
                 detailRow(
                     AppStrings.translate(appLocale, "inbox.responseSlowest"),
@@ -364,6 +309,22 @@ struct ResponseTimeCard: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 6)
         }
+    }
+
+    /// A figure somebody can act on. The leads themselves are in the list at the top of the page.
+    private func inboxRow(_ said: String) -> some View {
+        Button(action: onOpenUnanswered) {
+            HStack(spacing: 8) {
+                Text(said)
+                Spacer(minLength: 0)
+                Image(systemName: "arrow.right").accessibilityHidden(true)
+            }
+            .font(.golos(13, weight: .medium))
+            .padding(.vertical, 8)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(AppStrings.translate(appLocale, "inbox.responseUnansweredHint"))
     }
 
     @ViewBuilder

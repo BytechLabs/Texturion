@@ -695,4 +695,134 @@ begin
   end if;
 end $$;
 
+-- ===========================================================================
+-- A merge keeps what the survivor has something else for, where a person finds
+-- it: the address with the other addresses, the rest in the notes. The undo
+-- takes both away again, also for a merge made before this was so
+-- (20261231235100_a_merge_keeps_every_detail.sql).
+-- ===========================================================================
+do $$
+declare
+  company uuid := '55000000-0000-4000-8000-0000000000c2';
+  actor uuid := '55000000-0000-4000-8000-00000000000b';
+  source_id uuid := gen_random_uuid();
+  survivor_id uuid := gen_random_uuid();
+  survivor_before public.contacts;
+  source_before public.contacts;
+  row_now public.contacts;
+  copies int;
+begin
+  insert into public.contact_field_defs (company_id, key, label, kind, options, position) values
+    (company, 'system', 'Heating', 'text', null, 1),
+    (company, 'gate', 'Gate code', 'text', null, 0),
+    (company, 'dog', 'Dog', 'checkbox', null, 2);
+  insert into public.contacts (id, company_id, phone_e164, name, address, email, business_name, notes, custom_fields) values
+    (source_id, company, '+14155550531', 'Dana R', '9 Lake Rd', 'office@reyes.test', 'Reyes Roofing', 'Folded note',
+     '{"system":"Oil","gate":"17","dog":"yes","gone":"x"}'),
+    (survivor_id, company, '+14155550532', 'Dana Reyes', '1 Main St', 'dana@reyes.test', 'Reyes & Sons', 'Surviving note',
+     '{"system":"Gas","gate":"17","dog":"no","gone":"y"}');
+  select * into survivor_before from public.contacts where id = survivor_id;
+  select * into source_before from public.contacts where id = source_id;
+
+  perform public.api_merge_contacts(company, source_id, survivor_id, actor);
+  select * into row_now from public.contacts where id = survivor_id;
+  if row_now.address is distinct from '1 Main St' or row_now.email is distinct from 'dana@reyes.test'
+     or row_now.business_name is distinct from 'Reyes & Sons' then
+    raise exception 'The merge replaced what the survivor already had';
+  end if;
+  if row_now.notes is distinct from E'Surviving note\n\nFolded note\n\nReyes Roofing\noffice@reyes.test\nHeating: Oil' then
+    raise exception 'The merge lost a detail of the merged customer, notes are %', row_now.notes;
+  end if;
+  select count(*) into copies from public.contact_addresses
+   where contact_id = survivor_id and address = '9 Lake Rd' and not is_primary;
+  if copies is distinct from 1 then raise exception 'The merged address is on the survivor % times', copies; end if;
+  if not exists (select 1 from public.api_sorted_contacts(company, 'name', 10, 'Lake Rd') found where found.id = survivor_id) then
+    raise exception 'The merged address does not find the survivor';
+  end if;
+
+  perform public.api_unmerge_contact(company, source_id);
+  select * into row_now from public.contacts where id = survivor_id;
+  if public.contact_merge_profile(to_jsonb(row_now)) is distinct from public.contact_merge_profile(to_jsonb(survivor_before))
+     or exists (select 1 from public.contact_addresses where contact_id in (survivor_id, source_id)) then
+    raise exception 'The undo left something of the merged customer on the survivor';
+  end if;
+  select * into row_now from public.contacts where id = source_id;
+  if public.contact_merge_profile(to_jsonb(row_now)) is distinct from public.contact_merge_profile(to_jsonb(source_before)) then
+    raise exception 'The undo changed the merged customer';
+  end if;
+
+  -- Somebody named the copied address after the merge, so the undo leaves it.
+  perform public.api_merge_contacts(company, source_id, survivor_id, actor);
+  update public.contact_addresses set label = 'Cottage' where contact_id = survivor_id and address = '9 Lake Rd';
+  perform public.api_unmerge_contact(company, source_id);
+  if not exists (select 1 from public.contact_addresses
+                  where contact_id = survivor_id and label = 'Cottage' and merged_from_address_id is null) then
+    raise exception 'The undo removed an address somebody had named';
+  end if;
+  delete from public.contact_addresses where contact_id = survivor_id;
+
+  -- The merge before this change: only the notes joined, and no address copied.
+  perform public.api_merge_contacts(company, source_id, survivor_id, actor);
+  delete from public.contact_addresses where contact_id = survivor_id;
+  update public.contacts set notes = E'Surviving note\n\nFolded note' where id = survivor_id;
+  update public.contacts set merge_profile_delta =
+    jsonb_set(merge_profile_delta, '{after,notes}', to_jsonb(E'Surviving note\n\nFolded note'::text)) where id = source_id;
+  perform public.api_unmerge_contact(company, source_id);
+  select * into row_now from public.contacts where id = survivor_id;
+  if public.contact_merge_profile(to_jsonb(row_now)) is distinct from public.contact_merge_profile(to_jsonb(survivor_before)) then
+    raise exception 'A merge from before this change did not come apart again';
+  end if;
+
+  -- The same details, written another way, are not kept twice.
+  update public.contacts set address = ' 1 MAIN ST ', email = 'Dana@reyes.test', business_name = 'reyes & sons ',
+    notes = null, custom_fields = '{}' where id = source_id;
+  perform public.api_merge_contacts(company, source_id, survivor_id, actor);
+  if exists (select 1 from public.contact_addresses where contact_id = survivor_id)
+     or (select notes from public.contacts where id = survivor_id) is distinct from 'Surviving note' then
+    raise exception 'The merge kept a detail the survivor already had';
+  end if;
+end $$;
+
+-- Quotes, money and tags go along, and undoing takes the added tag off again.
+do $$
+declare
+  company constant uuid := '55000000-0000-4000-8000-0000000000c1';
+  actor constant uuid := '55000000-0000-4000-8000-00000000000a';
+  into_id constant uuid := '55000000-0000-4000-8000-0000000000a1';
+  from_id constant uuid := '55000000-0000-4000-8000-0000000000a2';
+  thread constant uuid := '55000000-0000-4000-8000-0000000000a3';
+  both_tag uuid;
+  one_tag uuid;
+begin
+  insert into public.contacts (id, company_id, phone_e164, name) values
+    (into_id, company, '+14155550701', 'Rosa'), (from_id, company, '+14155550702', null);
+  insert into public.conversations (id, company_id, contact_id, phone_number_id)
+  values (thread, company, from_id, '55000000-0000-4000-8000-0000000000f1');
+  insert into public.quotes (company_id, conversation_id, contact_id, amount_cents, currency, description, created_by, expires_at)
+  values (company, thread, from_id, 45000, 'usd', 'Tank', actor, now() + interval '30 days');
+  insert into public.payment_requests (company_id, conversation_id, contact_id, amount_cents, currency, description, created_by, expires_at)
+  values (company, thread, from_id, 45000, 'usd', 'Tank', actor, now() + interval '30 days');
+  insert into public.tags (company_id, name, color) values (company, 'Merge both', '#000000') returning id into both_tag;
+  insert into public.tags (company_id, name, color) values (company, 'Merge one', '#000000') returning id into one_tag;
+  insert into public.contact_tags (company_id, contact_id, tag_id) values
+    (company, into_id, both_tag), (company, from_id, both_tag), (company, from_id, one_tag);
+
+  perform public.api_merge_contacts(company, from_id, into_id, actor);
+  if exists (select 1 from public.quotes where contact_id = from_id)
+     or exists (select 1 from public.payment_requests where contact_id = from_id) then
+    raise exception 'A quote or a payment stayed with the record that went away';
+  end if;
+  if (select count(*) from public.contact_tags where contact_id = into_id) is distinct from 2 then
+    raise exception 'The merge lost a tag';
+  end if;
+
+  perform public.api_unmerge_contact(company, from_id);
+  if (select array_agg(tag_id) from public.contact_tags where contact_id = into_id) is distinct from array[both_tag] then
+    raise exception 'Undoing the merge kept a tag, or took one that was there before';
+  end if;
+  if (select count(*) from public.contact_tags where contact_id = from_id) is distinct from 2 then
+    raise exception 'The record that came back lost its tags';
+  end if;
+end $$;
+
 rollback;

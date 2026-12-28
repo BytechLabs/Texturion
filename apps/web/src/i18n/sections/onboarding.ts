@@ -122,7 +122,7 @@ export const onboardingEn = {
     "Optional. Turn on only what you need. Add or remove them any time.",
   sendingToCheckout: "Opening payment…",
   continueToCheckout: "Continue to payment",
-  moneyBack: "Not for you? Tell us within 30 days and get your whole first payment back.",
+  cancelAnyTime: "Cancel any time in Settings. Payments aren't refunded.",
   checkoutOpenFailed:
     "We couldn't open checkout. This is usually a brief connection hiccup. " +
     "Check your connection and try again.",
@@ -443,6 +443,12 @@ export const onboardingEn = {
   openingInvite: "Opening your invite…",
   invitedTitle: "You're invited",
   invitedBody: "Sign in with the email this invite was sent to.",
+  invitedByTo: "{name} invited you to join {company}",
+  createAccountToJoin: "Create an account to join",
+  haveAccountLogIn: "I have an account",
+  signupToJoin: "You join your team right after.",
+  inviteLinkGone: "It was used, replaced or ran out. Ask whoever sent it for a new one.",
+  loginToAccept: "Log in to accept",
   inviteLinkExpiredBody:
     "We can email you a code instead. Use the email this invite was sent to.",
   inviteEmailCode: "Email me a code",
@@ -618,8 +624,8 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
     "Facultatif. Activez seulement ce dont vous avez besoin. Ajoutez-les ou retirez-les quand vous voulez.",
   sendingToCheckout: "Ouverture du paiement…",
   continueToCheckout: "Continuer vers le paiement",
-  moneyBack:
-    "Ça ne vous convient pas ? Dites-le-nous dans les 30 jours et récupérez la totalité de votre premier paiement.",
+  cancelAnyTime:
+    "Annulez quand vous voulez dans Paramètres. Les paiements ne sont pas remboursés.",
   checkoutOpenFailed:
     "Impossible d'ouvrir le paiement. C'est habituellement un bref pépin de " +
     "connexion. Vérifiez votre connexion et réessayez.",
@@ -912,6 +918,12 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
   invitedTitle: "Vous êtes invité",
   invitedBody:
     "Connectez-vous avec l'adresse courriel à laquelle cette invitation a été envoyée.",
+  invitedByTo: "{name} vous invite à rejoindre {company}",
+  createAccountToJoin: "Créer un compte pour rejoindre",
+  haveAccountLogIn: "J'ai un compte",
+  signupToJoin: "Vous rejoignez votre équipe juste après.",
+  inviteLinkGone: "Il a été utilisé, remplacé ou a expiré. Demandez-en un nouveau à la personne qui vous l'a envoyé.",
+  loginToAccept: "Se connecter pour accepter",
   inviteLinkExpiredBody:
     "Nous pouvons plutôt vous envoyer un code. Utilisez l'adresse courriel à laquelle cette invitation a été envoyée.",
   inviteEmailCode: "M'envoyer un code",

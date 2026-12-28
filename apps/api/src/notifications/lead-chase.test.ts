@@ -20,6 +20,7 @@ import type { SupabaseStub } from '../test/routes-harness';
 import { completeEnv, stubFetch } from '../test/support';
 import type { FetchRoute } from '../test/support';
 import { inBusinessHours, runLeadChaseJob } from "./lead-chase";
+import { EMAIL_URL, sentEmail } from "../test/email-support";
 
 const env = completeEnv();
 const COMPANY_ID = "cccccccc-0000-4000-8000-00000000000c";
@@ -70,7 +71,7 @@ interface World {
   sb: SupabaseStub;
   claims: Record<string, unknown>[];
   pushes: Record<string, unknown>[];
-  resend: Record<string, unknown>[];
+  emails: Record<string, unknown>[];
   routes: FetchRoute[];
 }
 
@@ -99,20 +100,20 @@ function buildWorld(
   sb.on("GET", "/rest/v1/push_subscriptions", () => []);
 
   const pushes: Record<string, unknown>[] = [];
-  const resend: Record<string, unknown>[] = [];
+  const emails: Record<string, unknown>[] = [];
   const extra: FetchRoute = async (url, request) => {
-    if (url.href === "https://api.resend.com/emails") {
-      resend.push(await request.clone().json<Record<string, unknown>>());
-      return Response.json({ id: "email_1" });
+    if (url.href === EMAIL_URL) {
+      emails.push(await sentEmail(request));
+      return Response.json({ MessageId: "email_1" });
     }
     if (url.hostname.endsWith("googleapis.com")) {
-      pushes.push(await request.clone().json<Record<string, unknown>>());
+      pushes.push(await sentEmail(request));
       return Response.json({ name: "sent" });
     }
     return undefined;
   };
 
-  return { sb, claims, pushes, resend, routes: [sb.route, extra] };
+  return { sb, claims, pushes, emails, routes: [sb.route, extra] };
 }
 
 describe("business hours are a hard gate", () => {
@@ -155,6 +156,16 @@ describe("business hours are a hard gate", () => {
     // workspace that skipped the setting, which is most of them.
     expect(inBusinessHours(dueRow({ business_hours: {} }) as never, CLOSED)).toBe(true);
     expect(inBusinessHours(dueRow({ business_hours: null }) as never, CLOSED)).toBe(true);
+  });
+
+  it("holds everything on a date the shop said it is closed", async () => {
+    const holiday = (from: string, to = from) => ({ from, to, hours: null });
+    const day = (...dates: unknown[]) => dueRow({ business_hours_exceptions: dates }) as never;
+    expect(inBusinessHours(day(holiday("2026-07-27")), OPEN)).toBe(false);
+    expect(inBusinessHours(day(holiday("2026-07-28")), OPEN)).toBe(true);
+    // Shut all week, but open that Monday.
+    const monday = { from: "2026-07-27", to: "2026-07-27", hours: { open: "09:00", close: "17:00" } };
+    expect(inBusinessHours(day(holiday("2026-07-27", "2026-07-31"), monday), OPEN)).toBe(true);
   });
 
   it("reads the hours in the COMPANY's timezone, not the server's", async () => {
@@ -210,7 +221,7 @@ describe("push only", () => {
     // Email is the slow channel and this feature exists because of a
     // five-minute window. Keeping the ladder off email also keeps it outside
     // the #343 daily budget, so chasing a lead can never spend a workspace's
-    // Resend allowance on the least useful copy it sends all day.
+    // email allowance on the least useful copy it sends all day.
     const world = buildWorld([
       dueRow({ assigned_user_id: TECH, from_level: 0, to_level: 2 }),
     ]);
@@ -218,7 +229,7 @@ describe("push only", () => {
 
     await runLeadChaseJob(env, OPEN);
 
-    expect(world.resend).toHaveLength(0);
+    expect(world.emails).toHaveLength(0);
   });
 });
 

@@ -215,7 +215,7 @@ private let settingsContactFieldsEn: [String: String] = [
 ]
 
 private let settingsContactFieldsFr: [String: String] = [
-    "settings.contactFieldsHeading": "Vos propres champs de contact",
+    "settings.contactFieldsHeading": "Vos propres champs pour les clients",
     "settings.contactFieldsIntro":
         "Des détails de plus à garder pour chaque client, comme un code de "
         + "portail ou un modèle de chaudière.",
@@ -794,12 +794,12 @@ private let settingsBillingEn: [String: String] = [
 
     "settings.changePlanUpgradeTitle": "Upgrade to Pro?",
     "settings.changePlanUpgradeBody":
-        "The upgrade happens right away. You're charged the prorated difference for "
-        + "the rest of this period, and your allowances go up immediately.",
+        "You have Pro right away. Today you pay the difference for the rest of "
+        + "this billing period.",
     "settings.changePlanUpgradeAction": "Upgrade now",
     "settings.changePlanDowngradeTitle": "Switch to Starter?",
     "settings.changePlanDowngradeBody":
-        "Starter is smaller, so your workspace has to fit it first.",
+        "Starter has less texting, and your workspace has to fit it first.",
     "settings.changePlanDowngradeAction": "Schedule the switch",
     "settings.downgradeNumbersOkOne": "✓ 1 phone number. You're set.",
     "settings.downgradeNumbersOk": "✓ {numbers} phone numbers. You're set.",
@@ -816,8 +816,7 @@ private let settingsBillingEn: [String: String] = [
         "✗ Starter includes {seats} members; you have {have} active. Deactivate "
         + "{excess} under Settings › Team first.",
     "settings.downgradeTiming":
-        "The change happens at the end of your current period. You keep Pro until "
-        + "then, and nothing is refunded mid-period.",
+        "You keep Pro until this billing period ends. Nothing is refunded.",
 
     "settings.prepaidPaidUpFront": "Paid up front: {amount}",
     "settings.prepaidMonthsUsed": "Months used: {months} of 12",
@@ -828,8 +827,8 @@ private let settingsBillingEn: [String: String] = [
     "settings.moduleRow": "{name}, {price}/mo",
     "settings.moduleAddTitle": "Add {name}?",
     "settings.moduleAddBody":
-        "{price}/mo is added to your plan. You're charged a prorated amount for the "
-        + "rest of this period today, then the full price each month.",
+        "{price}/mo is added to your plan. Today you pay only for the rest of this "
+        + "billing period.",
     "settings.moduleAddAction": "Add it",
     "settings.moduleAdded": "{name} added.",
     "settings.moduleRemoveTitle": "Remove {name}?",
@@ -838,9 +837,8 @@ private let settingsBillingEn: [String: String] = [
     // delete and no credit is ever issued. The API does not tell us which
     // cohort a workspace is in, so this is the only sentence true for both.
     "settings.moduleRemoveBody":
-        "{name} comes off your plan now, and anything it unlocks stops working "
-        + "immediately. If this add-on is on your bill, the unused part of this "
-        + "period comes back as a prorated credit on your next invoice.",
+        "{name} stops working right away. If it's on your bill, what you paid for "
+        + "time you won't use comes back as a credit on your next invoice.",
     "settings.moduleRemoveAction": "Remove it",
     "settings.moduleRemoved": "{name} removed.",
 
@@ -864,6 +862,7 @@ private let settingsBillingEn: [String: String] = [
     "settings.offRampSaved":
         "Saved. We'll send this once to each customer who texts you.",
     "settings.offRampSaveFailed": "Couldn't save that. Try again.",
+
 
     "settings.cancelTitle": "Cancel",
     "settings.cancelWhyAsk": "Tell us why (optional)",
@@ -925,13 +924,12 @@ private let settingsBillingFr: [String: String] = [
 
     "settings.changePlanUpgradeTitle": "Passer à Pro ?",
     "settings.changePlanUpgradeBody":
-        "La mise à niveau se fait immédiatement. Vous êtes facturé la différence au "
-        + "prorata pour le reste de cette période, et vos allocations augmentent tout "
-        + "de suite.",
+        "Vous avez Pro tout de suite. Aujourd'hui, vous payez la différence pour "
+        + "le reste de cette période de facturation.",
     "settings.changePlanUpgradeAction": "Passer à Pro maintenant",
     "settings.changePlanDowngradeTitle": "Passer à Starter ?",
     "settings.changePlanDowngradeBody":
-        "Starter est plus petit : votre espace de travail doit d'abord y entrer.",
+        "Starter a moins de textos, et votre espace de travail doit d'abord y entrer.",
     "settings.changePlanDowngradeAction": "Planifier le changement",
     "settings.downgradeNumbersOkOne": "✓ 1 numéro de téléphone. Tout est bon.",
     "settings.downgradeNumbersOk": "✓ {numbers} numéros de téléphone. Tout est bon.",
@@ -949,8 +947,8 @@ private let settingsBillingFr: [String: String] = [
         "✗ Starter comprend {seats} membres ; vous en avez {have} actifs. "
         + "Désactivez-en {excess} sous Paramètres › Équipe d'abord.",
     "settings.downgradeTiming":
-        "Le changement prend effet à la fin de votre période en cours. Vous gardez "
-        + "Pro jusque-là, et rien n'est remboursé en cours de période.",
+        "Vous gardez Pro jusqu'à la fin de cette période de facturation. Rien "
+        + "n'est remboursé.",
 
     "settings.prepaidPaidUpFront": "Payé d'avance : {amount}",
     "settings.prepaidMonthsUsed": "Mois utilisés : {months} sur 12",
@@ -961,17 +959,15 @@ private let settingsBillingFr: [String: String] = [
     "settings.moduleRow": "{name}, {price}/mois",
     "settings.moduleAddTitle": "Ajouter {name} ?",
     "settings.moduleAddBody":
-        "{price}/mois s'ajoute à votre forfait. Vous êtes facturé aujourd'hui un "
-        + "montant au prorata pour le reste de cette période, puis le plein prix chaque "
-        + "mois.",
+        "{price}/mois s'ajoute à votre forfait. Aujourd'hui, vous payez seulement le "
+        + "reste de cette période de facturation.",
     "settings.moduleAddAction": "L'ajouter",
     "settings.moduleAdded": "{name} ajouté.",
     "settings.moduleRemoveTitle": "Retirer {name} ?",
     "settings.moduleRemoveBody":
-        "{name} est retiré de votre forfait dès maintenant, et tout ce qu'il "
-        + "débloque cesse de fonctionner immédiatement. Si ce module figure sur "
-        + "votre facture, la partie inutilisée de cette période revient en crédit "
-        + "au prorata sur votre prochaine facture.",
+        "{name} cesse de fonctionner immédiatement. Si ce module figure sur votre "
+        + "facture, ce que vous avez payé pour du temps non utilisé revient en crédit "
+        + "sur votre prochaine facture.",
     "settings.moduleRemoveAction": "Le retirer",
     "settings.moduleRemoved": "{name} retiré.",
 
@@ -1001,6 +997,7 @@ private let settingsBillingFr: [String: String] = [
     "settings.offRampSaved":
         "Enregistré. Nous l'enverrons une fois à chaque client qui vous écrit.",
     "settings.offRampSaveFailed": "Impossible d'enregistrer. Réessayez.",
+
 
     "settings.cancelTitle": "Résilier",
     "settings.cancelWhyAsk": "Dites-nous pourquoi (facultatif)",
@@ -1050,6 +1047,7 @@ private let settingsBillingFr: [String: String] = [
 /// the English table. Editing an English value below is editing what those
 /// guards compare against `packages/shared` — do it on purpose or not at all.
 private let settingsCoreEn: [String: String] = [
+    "misc.turnOn": "Turn on",
     "misc.ownershipDetailAcceptOffer":
         "You take on billing, the spending cap and your numbers, and the current owner becomes an admin. The offer expires {when}.",
     "misc.ownershipDetailBackupStanding":
@@ -1063,13 +1061,9 @@ private let settingsCoreEn: [String: String] = [
     "settings.awayEmergencyNotMentioned":
         "This message doesn't tell customers they can text {word} in an emergency.",
     "settings.awayEmergencyOff":
-        "Your away message tells customers to reply for an emergency, but "
-            + "nothing will treat that reply as one. Turn this back on, or take "
-            + "the offer out of the message.",
+        "Your reply when you're closed offers help in an emergency. Turn this on, or take that out of the reply.",
     "settings.awayEmergencyUnknownWord":
-        "Your away message tells customers to reply {word}, which nothing "
-            + "watches for. Use {words} instead, add {word} to your emergency "
-            + "words, or take the offer out of the message.",
+        "{word} in this reply alerts nobody. Add it to your emergency words, or take it out.",
     "settings.cancelExitAction": "Continue to cancel",
     "settings.cancelReasonMissingFeature": "Missing something I need",
     "settings.cancelReasonNotUsing": "Not using it",
@@ -1256,10 +1250,8 @@ private let settingsCoreEn: [String: String] = [
     "settings.reinstateAction": "Bring it back",
     "settings.reinstateAlready": "{number} was already back.",
     "settings.reinstateBody":
-        "{price} is added to your plan. You're charged a prorated amount "
-            + "for the rest of this period today, then the full price each "
-            + "month. The number can send and answer again as soon as it goes "
-            + "through.",
+        "{price} is added to your plan for this number. Today you pay only for the "
+            + "rest of this billing period. It sends and answers again straight away.",
     "settings.reinstateDone": "{number} is back. You can send and answer from it again.",
     "settings.reinstateStuck":
         "Your plan covers {number} now, and the charge went through, but "
@@ -1279,8 +1271,6 @@ private let settingsCoreEn: [String: String] = [
     "settings.textBackDefault":
         "Sorry we missed your call! This is {business_name}. Reply here "
             + "with your address and what you need, and we'll get you booked in.",
-    "settings.wordListNothing": "nothing",
-    "settings.wordListOr": " or ",
     "settingsMore.addressLabel": "Address",
     "settingsMore.aiNearLimit": "Close to this month's limit. It resets on the 1st.",
     "settingsMore.automatedLanguageDesc":
@@ -1418,6 +1408,7 @@ private let settingsCoreEn: [String: String] = [
 /// The French for the block above. Same keys, same {tokens} — `AppStringsTests`
 /// checks both, in both directions.
 private let settingsCoreFr: [String: String] = [
+    "misc.turnOn": "Activer",
     "misc.ownershipDetailAcceptOffer":
         "Vous prenez en charge la facturation, le plafond de dépenses et vos numéros, et le propriétaire actuel devient administrateur. L'offre expire {when}.",
     "misc.ownershipDetailBackupStanding":
@@ -1434,13 +1425,9 @@ private let settingsCoreFr: [String: String] = [
         "Ce message ne dit pas aux clients qu'ils peuvent texter {word} en cas "
         + "d'urgence.",
     "settings.awayEmergencyOff":
-        "Votre message d'absence dit aux clients de répondre en cas "
-            + "d'urgence, mais rien ne traitera cette réponse comme telle. "
-            + "Réactivez ce réglage, ou retirez cette offre du message.",
+        "Votre réponse quand vous êtes fermé propose de l'aide en cas d'urgence. Activez ceci, ou retirez cette offre de la réponse.",
     "settings.awayEmergencyUnknownWord":
-        "Votre message d'absence dit aux clients de répondre {word}, un "
-            + "mot que rien ne surveille. Utilisez plutôt {words}, ajoutez "
-            + "{word} à vos mots d'urgence, ou retirez cette offre du message.",
+        "{word} dans cette réponse n'alerte personne. Ajoutez-le à vos mots d'urgence, ou retirez-le.",
     "settings.cancelExitAction": "Continuer vers la résiliation",
     "settings.cancelReasonMissingFeature": "Il manque quelque chose dont j'ai besoin",
     "settings.cancelReasonNotUsing": "Je ne m'en sers pas",
@@ -1597,7 +1584,7 @@ private let settingsCoreFr: [String: String] = [
         "Vous serez facturé {price} par mois au lieu de votre forfait, à "
             + "compter de maintenant. Les textos et les appels s'arrêtent "
             + "immédiatement. Votre numéro, votre historique de messages et tout "
-            + "ce que vous aviez planifié restent exactement où ils sont, et les "
+            + "ce que vous aviez programmé restent exactement où ils sont, et les "
             + "textos que vos clients envoient continuent d'arriver. Rien de "
             + "tout cela n'a d'échéance. Reprenez quand vous voulez.",
     "settings.pauseOfferBody":
@@ -1606,7 +1593,7 @@ private let settingsCoreFr: [String: String] = [
             + "pause n'a aucun compte à rebours de {days} jours et rien ne "
             + "retourne à la compagnie de téléphone. Les textos et les appels "
             + "s'arrêtent ; les textos que vos clients envoient arrivent "
-            + "toujours et vous attendent, et tout ce que vous aviez planifié "
+            + "toujours et vous attendent, et tout ce que vous aviez programmé "
             + "est conservé plutôt qu'annulé.",
     "settings.pauseResume": "Reprendre",
     "settings.pauseResumeLabelNamed": "Reprendre le forfait {plan}",
@@ -1617,7 +1604,7 @@ private let settingsCoreFr: [String: String] = [
             + "reprise.",
     "settings.pausedLineArriving":
         "Les textos que vos clients envoient arrivent toujours, et tout ce "
-            + "que vous aviez planifié est conservé jusqu'à votre reprise. Rien "
+            + "que vous aviez programmé est conservé jusqu'à votre reprise. Rien "
             + "n'est perdu.",
     "settings.pausedLineNoDeadline":
         "Votre numéro et tout votre historique de messages restent "
@@ -1649,10 +1636,9 @@ private let settingsCoreFr: [String: String] = [
     "settings.reinstateAction": "Le ramener",
     "settings.reinstateAlready": "{number} était déjà de retour.",
     "settings.reinstateBody":
-        "{price} est ajouté à votre forfait. Un montant au prorata pour le "
-            + "reste de cette période vous est facturé aujourd'hui, puis le "
-            + "plein prix chaque mois. Le numéro pourra envoyer et répondre de "
-            + "nouveau dès que ce sera traité.",
+        "{price} s'ajoute à votre forfait pour ce numéro. Aujourd'hui, vous payez "
+            + "seulement le reste de cette période de facturation. Le numéro recommence "
+            + "immédiatement à envoyer et à répondre.",
     "settings.reinstateDone":
         "{number} est de retour. Vous pouvez de nouveau envoyer et "
             + "répondre à partir de lui.",
@@ -1678,8 +1664,6 @@ private let settingsCoreFr: [String: String] = [
         "Desole, nous avons manque votre appel. Ici {business_name}. "
             + "Repondez ici avec votre adresse et ce dont vous avez besoin, et "
             + "nous vous trouverons une place.",
-    "settings.wordListNothing": "rien",
-    "settings.wordListOr": " ou ",
     "settingsMore.addressLabel": "Adresse",
     "settingsMore.aiNearLimit": "Proche de la limite du mois. Elle se réinitialise le 1er.",
     "settingsMore.automatedLanguageDesc":
@@ -1781,7 +1765,7 @@ private let settingsCoreFr: [String: String] = [
     "settingsMore.usageExtraSoFar": "{amount} de plus jusqu'ici.",
     "settingsMore.usageExtraByEnd": "Environ {amount} de plus d'ici la fin de la période.",
     "settingsMore.usageDelivered": "Textos livrés",
-    "settingsMore.usageNotDelivered": "{count} ne sont pas passés",
+    "settingsMore.usageNotDelivered": "{count} en échec",
     "settingsMore.usageOnTheWay": "{count} encore en route",
     "settingsMore.usageMessagesCount": "{count} messages",
     "settingsMore.usageOnlyOwnerCap": "Seul le propriétaire peut changer ceci",

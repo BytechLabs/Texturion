@@ -1,7 +1,11 @@
 package com.loonext.android.ui.common
 
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -16,6 +20,12 @@ class LineAction(
     val destructive: Boolean = false,
     val onSelect: () -> Unit,
 )
+
+/** After the words of a button that opens a menu. */
+@Composable
+fun MenuArrow(modifier: Modifier = Modifier) {
+    Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = null, modifier = modifier.size(IconSize.Small))
+}
 
 /** What can be done with one line or one row, as a menu. */
 @Composable

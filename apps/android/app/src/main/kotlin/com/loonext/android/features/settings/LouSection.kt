@@ -30,6 +30,7 @@ import com.loonext.android.core.model.BUSINESS_DESCRIPTION_MAX
 import com.loonext.android.core.model.CompanyAiSettings
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.features.compose.NoteAmber
+import com.loonext.android.features.tasks.TaskNotice
 import com.loonext.android.ui.common.InlineError
 import com.loonext.android.ui.common.ItemRow
 import com.loonext.android.ui.common.LoadError
@@ -219,7 +220,13 @@ private fun BusinessDescription(
     // Null until something is typed, then whether it went through.
     var isSaved by remember { mutableStateOf<Boolean?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
-    val autosave = rememberDebouncedTextSave(companyId, graph.appScope, saved) { words ->
+    val lost = t("contactsTasks.saveFailed")
+    val autosave = rememberDebouncedTextSave(
+        companyId,
+        graph.appScope,
+        saved,
+        onLost = { graph.taskNotices.tryEmit(TaskNotice(lost)) },
+    ) { words ->
         isSaved = false
         try {
             onSave(words)

@@ -48,16 +48,18 @@ export function isOngoingCall(call: Pick<Call, "outcome" | "state">): boolean {
   return call.outcome === null && !call.state?.startsWith("ended");
 }
 
-/** "0:07" / "4:32" / "61:05" — the live mm:ss tick. Pure: (anchor, now) in,
+/** "0:07", "4:32" or "1:01:05", as the phones count it. Pure: (anchor, now) in,
  *  label out; clamped so clock skew never renders a negative. */
 export function liveDurationLabel(sinceIso: string, nowMs: number): string {
   const elapsed = Math.max(
     0,
     Math.floor((nowMs - Date.parse(sinceIso)) / 1000),
   );
-  const minutes = Math.floor(elapsed / 60);
-  const seconds = elapsed % 60;
-  return `${minutes}:${String(seconds).padStart(2, "0")}`;
+  const two = (part: number) => String(part).padStart(2, "0");
+  const hours = Math.floor(elapsed / 3600);
+  const minutes = Math.floor(elapsed / 60) % 60;
+  const seconds = two(elapsed % 60);
+  return hours > 0 ? `${hours}:${two(minutes)}:${seconds}` : `${minutes}:${seconds}`;
 }
 
 /**

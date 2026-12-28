@@ -95,7 +95,7 @@ describe(sweepWebhookEvents, () => {
     expect(query.get("received_at")).toMatch(/^lt\./);
     expect(query.get("or")).toMatch(/claimed_at\.is\.null,claimed_at\.lt\./);
     expect(query.get("or")).toContain("next_attempt_at.is.null,next_attempt_at.lte.");
-    expect(query.get("or")).toContain("attempts.lte.5,provider.in.(stripe,resend),event_type.like.message.*");
+    expect(query.get("or")).toContain("attempts.lte.5,provider.eq.stripe,event_type.like.message.*");
     expect(query.get("order")).toBe("next_attempt_at.asc.nullsfirst,received_at.asc");
 
     // The row went through the REAL message.sent pipeline...
@@ -315,7 +315,6 @@ describe(nextWebhookAttempt, () => {
     { provider: "telnyx", eventType: "porting_order.status_changed" },
     { provider: "telnyx", eventType: "portout.status_changed" },
     { provider: "stripe", eventType: "invoice.paid" },
-    { provider: "resend", eventType: "email.bounced" },
   ] as const)("backs off $provider $eventType through 24 hours", (event) => {
     expect(minutes.map((_, index) => nextWebhookAttempt(event, index + 1, now)))
       .toEqual(minutes.map((delay) => new Date(now + delay * 60_000).toISOString()));

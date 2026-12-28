@@ -1,7 +1,7 @@
 /**
  * D31 launch-pass harness — orchestration.
  *
- * Boots the four fake vendor servers (Telnyx, Stripe, Resend, JWKS), resolves the
+ * Boots the four fake vendor servers (Telnyx, Stripe, Amazon, JWKS), resolves the
  * REAL local Supabase from `supabase status`, and wires the REAL loonext-api
  * Worker (`app.fetch`) at them. Provides:
  *   - buildEnv()      → the Bindings object the Worker validates (env.ts)
@@ -34,8 +34,8 @@ import { createCallSessions } from './call-sessions';
 import type { CallSessionsDouble } from './call-sessions';
 import { startFakeJwks } from './fake-jwks';
 import type { JwksAuth } from './fake-jwks';
-import { startFakeResend } from './fake-resend';
-import type { FakeResend, SentEmail } from './fake-resend';
+import { startFakeAmazon } from './fake-amazon';
+import type { FakeAmazon, SentEmail } from './fake-amazon';
 import { startFakeStripe } from './fake-stripe';
 import type { FakeStripe } from './fake-stripe';
 import { startFakeTelnyx } from './fake-telnyx';
@@ -95,7 +95,7 @@ export interface CallResult {
   text: string;
 }
 
-export type { SentEmail } from "./fake-resend";
+export type { SentEmail } from "./fake-amazon";
 
 export interface Harness {
   env: Record<string, unknown>;
@@ -103,13 +103,13 @@ export interface Harness {
   db: SupabaseClient;
   telnyx: FakeTelnyx;
   stripe: FakeStripe;
-  resend: FakeResend;
+  amazon: FakeAmazon;
   jwks: JwksAuth;
   /** What `env.CALL_SESSIONS` is: one real CallSessionDO per session id. */
   sessions: CallSessionsDouble;
   /**
-   * Emails the Worker sent, as the fake Resend received them (the same array
-   * as `resend.emails`). Reached through `RESEND_API_BASE`, so fetch is
+   * Emails the Worker sent, as the fake Amazon received them (the same array
+   * as `amazon.emails`). Reached through `SES_API_BASE`, so fetch is
    * never patched.
    */
   emails: SentEmail[];
@@ -190,12 +190,61 @@ async function signTelnyx(
   return { signature: Buffer.from(sig).toString("base64"), timestamp };
 }
 
+/** Where Node's fetch looks for the client that makes its requests. */
+const NODE_HTTP_CLIENT = Symbol.for("undici.globalDispatcher.1");
+
+const API_ORIGIN = "https://api.loonext.com";
+
+/**
+ * With LOONEXT_E2E_DATABASE_URL and LOONEXT_E2E_SIGN_IN_DATABASE_URL set, the server
+ * signs in to Postgres itself, keeps files in R2 (a local one) and signs people in.
+ */
+async function startDirect(): Promise<{
+  bindings: Record<string, unknown>;
+  close: () => Promise<void>;
+}> {
+  const connectionString = process.env.LOONEXT_E2E_DATABASE_URL;
+  const signInDatabase = process.env.LOONEXT_E2E_SIGN_IN_DATABASE_URL;
+  if (!connectionString || !signInDatabase) return { bindings: {}, close: async () => {} };
+  // Loading Miniflare puts its own HTTP client behind every fetch in this
+  // process, and that one refuses Stripe's requests. Put Node's back.
+  await fetch("data:,");
+  const fetchedBy = Reflect.get(globalThis, NODE_HTTP_CLIENT) as unknown;
+  const { Miniflare } = await import("miniflare");
+  Reflect.set(globalThis, NODE_HTTP_CLIENT, fetchedBy);
+  const local = new Miniflare({
+    workers: [
+      {
+        config: {
+          name: "files",
+          compatibilityDate: "2026-06-01",
+          manifest: {
+            mainModule: "index.mjs",
+            modulesRoot: "/",
+            modules: { "index.mjs": { type: "esm", contents: "export default {}" } },
+          },
+          env: { FILES: { type: "r2", name: "files" } },
+        },
+      },
+    ],
+  });
+  return {
+    bindings: {
+      SUPABASE_URL: API_ORIGIN,
+      DB: { connectionString },
+      FILES: await local.getR2Bucket("FILES"),
+      AUTH_DB: { connectionString: signInDatabase },
+    },
+    close: () => local.dispose(),
+  };
+}
+
 export async function startHarness(): Promise<Harness> {
   const { apiUrl, secretKey, dbContainer } = resolveSupabase();
-  const [telnyx, stripe, resend, jwks] = await Promise.all([
+  const [telnyx, stripe, amazon, jwks] = await Promise.all([
     startFakeTelnyx(),
     startFakeStripe(),
-    startFakeResend(),
+    startFakeAmazon(),
     startFakeJwks(),
   ]);
 
@@ -207,20 +256,26 @@ export async function startHarness(): Promise<Harness> {
   // are the completeEnv()-style literals; vendor bases point at the fakes.
   // The VAPID pair is generated per run (vapid-keys.ts), not a committed literal.
   const vapid = generateVapidPair();
+  const direct = await startDirect();
   const env: Record<string, unknown> = {
     SUPABASE_URL: apiUrl,
+    ...direct.bindings,
     SUPABASE_SECRET_KEY: secretKey,
     SUPABASE_JWKS_URL: jwks.jwksUrl,
+    SIGN_IN_KEYS: jwks.signInKeys,
+    SIGN_IN_SECRET: `${crypto.randomUUID()} signs nobody in anywhere else`,
     TELNYX_API_KEY: "KEY_E2E_TELNYX",
     TELNYX_PUBLIC_KEY: telnyx.publicKeyB64,
     TELNYX_VOICE_CONNECTION_ID: "2000000000000000001",
     TELNYX_WEBRTC_CONNECTION_ID: "3000000000000000002",
     STRIPE_SECRET_KEY: "sk_test_e2e",
     STRIPE_WEBHOOK_SECRET,
-    RESEND_API_KEY: "re_e2e",
+    SES_REGION: "us-east-2",
+    SES_ACCESS_KEY_ID: "e2e-sample-id",
+    SES_SECRET_ACCESS_KEY: "e2e-sample-secret",
     APP_ORIGIN: "https://app.loonext.com",
-    API_ORIGIN: "https://api.loonext.com",
-    RESEND_FROM: "Loonext <notifications@loonext.com>",
+    API_ORIGIN,
+    EMAIL_FROM: "Loonext <notifications@loonext.com>",
     VAPID_PUBLIC_KEY: vapid.publicKey,
     VAPID_PRIVATE_KEY: vapid.privateKey,
     STRIPE_STARTER_PRICE_ID: "price_starter_licensed_0001",
@@ -231,7 +286,7 @@ export async function startHarness(): Promise<Harness> {
     STRIPE_SMS_METER_EVENT_NAME: "sms_segments",
     TELNYX_API_BASE: telnyx.origin,
     STRIPE_API_BASE: stripe.origin,
-    RESEND_API_BASE: resend.origin,
+    SES_API_BASE: amazon.origin,
   };
   const sessions = createCallSessions(env);
   env.CALL_SESSIONS = sessions.namespace;
@@ -244,7 +299,7 @@ export async function startHarness(): Promise<Harness> {
     },
   });
 
-  const issuer = expectedIssuer(apiUrl);
+  const issuer = expectedIssuer(env.SUPABASE_URL as string);
   const stripeSigner = new Stripe("sk_test_e2e_signer");
 
   async function call(
@@ -369,14 +424,14 @@ export async function startHarness(): Promise<Harness> {
 
   return {
     env,
-    supabaseUrl: apiUrl,
+    supabaseUrl: env.SUPABASE_URL as string,
     db,
     telnyx,
     stripe,
-    resend,
+    amazon,
     jwks,
     sessions,
-    emails: resend.emails,
+    emails: amazon.emails,
     runId,
     token: (sub: string) => jwks.token({ sub, issuer }),
     seedUserSql: (id, email, displayName = "E2E User") =>
@@ -409,8 +464,9 @@ export async function startHarness(): Promise<Harness> {
       await Promise.allSettled([
         telnyx.close(),
         stripe.close(),
-        resend.close(),
+        amazon.close(),
         jwks.close(),
+        direct.close(),
       ]);
     },
   };

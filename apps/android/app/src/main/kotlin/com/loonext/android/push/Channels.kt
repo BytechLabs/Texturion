@@ -9,6 +9,13 @@ import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.UiLocale
 
 /**
+ * The call you are in. Its own channel, so that turning missed calls off doesn't also hide
+ * the way back to a call. Not in [ChannelIds], because no push is ever sent to it: the app
+ * posts this one itself, and an iPhone shows the call without a notification.
+ */
+const val ONGOING_CALLS_CHANNEL = "ongoing_calls"
+
+/**
  * Notification channel ids. Kept in their own pure object so payload parsing
  * (and its JVM unit tests) can reference them without touching the Android
  * framework classes in this file.
@@ -114,6 +121,15 @@ fun ensureChannels(context: Context, locale: String? = null) {
         description = say("push.channelMissedCallsDesc")
     }
 
+    val ongoingCalls = NotificationChannel(
+        ONGOING_CALLS_CHANNEL,
+        say("push.channelOngoingCallsName"),
+        NotificationManager.IMPORTANCE_DEFAULT,
+    ).apply {
+        description = say("push.channelOngoingCallsDesc")
+        setSound(null, null)
+    }
+
     val taskReminders = NotificationChannel(
         ChannelIds.TASK_REMINDERS,
         say("push.channelTaskRemindersName"),
@@ -176,6 +192,7 @@ fun ensureChannels(context: Context, locale: String? = null) {
         listOf(
             messages,
             missedCalls,
+            ongoingCalls,
             taskReminders,
             assignments,
             emergency,

@@ -17,6 +17,7 @@ import { supabaseStub } from "../test/routes-harness";
 import { completeEnv, stubFetch } from '../test/support';
 import type { FetchRoute } from '../test/support';
 import { isNewCancellation, noticeCancellation } from "./cancellation-notice";
+import { EMAIL_URL, sentEmail } from "../test/email-support";
 
 const env = completeEnv();
 const COMPANY_ID = "8a1b3c5d-7e9f-4a2b-8c4d-6e8f0a2b4c6d";
@@ -111,12 +112,12 @@ describe("the notice itself", () => {
       email: "owner@acme.test",
     }));
     const emails: Record<string, unknown>[] = [];
-    const resend: FetchRoute = async (url, request) => {
-      if (url.href !== "https://api.resend.com/emails") return undefined;
-      emails.push(await request.clone().json<Record<string, unknown>>());
-      return Response.json({ id: "email_1" });
+    const emailRoute: FetchRoute = async (url, request) => {
+      if (url.href !== EMAIL_URL) return undefined;
+      emails.push(await sentEmail(request));
+      return Response.json({ MessageId: "email_1" });
     };
-    return { sb, audits, audiences, emails, routes: [sb.route, resend] };
+    return { sb, audits, audiences, emails, routes: [sb.route, emailRoute] };
   }
 
   const company = { id: COMPANY_ID, name: "Acme Plumbing", owner_user_id: OWNER_ID };
@@ -178,6 +179,15 @@ describe("the notice itself", () => {
     expect(email.text).toContain("undo");
     // And why they got it, since it may not have been them.
     expect(email.text).toContain("Admins can manage");
+  });
+
+  it("shows a workspace name as text, whatever is in it", async () => {
+    const w = world();
+    stubFetch(...w.routes);
+
+    await noticeCancellation(env, getDb(env), { ...company, name: "Smith & <b>Sons</b>" }, subscription);
+
+    expect(w.emails[0].html).toContain("Smith &amp; &lt;b&gt;Sons&lt;/b&gt;");
   });
 
   it("records it in the log that cannot be rewritten", async () => {

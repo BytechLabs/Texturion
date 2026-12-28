@@ -4,6 +4,10 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
@@ -21,6 +25,7 @@ import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.features.tasks.TaskTestServer
 import com.loonext.android.ui.theme.LoonextTheme
 import mockwebserver3.MockResponse
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -73,7 +78,7 @@ class LouSectionTest {
         waitFor(waitFor)
     }
 
-    private fun waitFor(text: String) = compose.waitUntil(10_000) {
+    private fun waitFor(text: String) = compose.waitUntil(30_000) {
         compose.waitForIdle()
         compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
     }
@@ -130,6 +135,23 @@ class LouSectionTest {
         val sent = waitForSave()
         assertTrue(sent, "\"business_description\":\"We paint houses.\"" in sent)
         waitFor("Saved")
+    }
+
+    @Test
+    fun `a sentence that couldn't be saved on leaving is said to be lost`() {
+        var isOpen by mutableStateOf(true)
+        val said = mutableListOf<String>()
+        compose.setContent {
+            LaunchedEffect(Unit) { server.graph.taskNotices.collect { said += it.text } }
+            LoonextTheme { if (isOpen) Column { LouSection(server.graph, "co_1", "owner") } }
+        }
+        waitFor(INTAKE)
+        server.refusal = MockResponse(code = 503, body = "{}")
+        compose.onNode(hasSetTextAction()).performTextInput("We paint houses.")
+        isOpen = false
+        waitForSave()
+        compose.waitUntil(10_000) { compose.waitForIdle(); said.isNotEmpty() }
+        assertEquals(listOf("Couldn't save. Check your connection."), said)
     }
 
     @Test

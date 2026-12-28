@@ -60,8 +60,8 @@ phones, which is exactly as confusing as it sounds.
 
 **What that costs.** Migrations sit on `main` unapplied until you merge. A batch
 of work reaches production at once, so a bad release has a wider blast radius
-than a bad commit did — `wrangler rollback` is still seconds, `supabase db push`
-still is not.
+than a bad commit did — `wrangler rollback` is still seconds, a migration still
+is not.
 
 **One thing worth running afterwards (#586):**
 
@@ -83,14 +83,16 @@ honouring the default. #586 existed because that gap was never measured.
 
 ## Reading the Actions tab (#493)
 
-Three checks run on every push to `main`, and only the last one reaches
-customers. The names say which is which:
+These run on every push to `main`, and only the two that ship reach
+anybody. The names say which is which:
 
 | Check | What a green tick means | Did it ship? |
 |---|---|---|
-| **Gate** | Everything passed: SQL suites from zero, e2e, typecheck, lint, unit tests, both Workers built, both phone apps compiled. | No |
+| **Gate** | Everything but the iPhone app passed: SQL suites from zero, e2e, typecheck, lint, unit tests, both Workers built, the Android app compiled. | No |
+| **iPhone** | The iPhone app compiles and passes its tests. When GitHub had no Mac it says "not acquired by Runner": start the failed jobs again, and they ask for another kind of Mac. | No |
 | **Version & changelog** | `release-please` rewrote the open release pull request. On the one push that IS that PR merging, it also cut the versions, tags and GitHub Releases. | Almost always no |
-| **Ship to production** | Migrations applied, both Workers deployed, phone builds attached. | **Yes** |
+| **Ship to production** | Migrations applied, both Workers deployed, the Android app built and sent. | **Yes** |
+| **Ship the iPhone app** | The app is in App Store Connect. It waits for **iPhone**, and nothing else does (D318). | To testers |
 
 **Version & changelog** used to be called just "Release", which read as "this
 went live" on every push when it almost never means that. It now writes a
@@ -203,13 +205,15 @@ regression detection and suspect-commits work.
 
 ## What runs when
 
-Three workflow files, and each name is what it does.
+Five workflow files, and each name is what it does.
 
 | File | When | What it is |
 |---|---|---|
-| **`checks.yml`** | every pull request, and called by `main.yml` on every push to `main` | **the gate.** SQL suites from zero, e2e golden paths, typecheck, lint, unit tests, both Workers built, both phone apps compiled and tested. Deploys nothing |
+| **`checks.yml`** | every pull request, and called by `main.yml` on every push to `main` | **the gate.** SQL suites from zero, e2e golden paths, typecheck, lint, unit tests, both Workers built, the Android app compiled and tested. On a pull request it calls `iphone.yml` too. Deploys nothing |
+| **`iphone.yml`** | called by `checks.yml` on a pull request and by `main.yml` on `main` | **the iPhone app**, compiled and tested on a Mac. Only the iPhone app waits for it |
 | **`main.yml`** | every push to `main` | **the pipeline.** `gate` → `release` → `ship`, in that order, ordered by `needs:` |
-| **`ship.yml`** | called by `main.yml`, only when the release PR merged | **production.** Migrations, api Worker, web Worker, cache purge, and both phone release builds |
+| **`ship.yml`** | called by `main.yml`, only when the release PR merged | **production.** Migrations, api Worker, web Worker, cache purge, and the Android release build |
+| **`ship-iphone.yml`** | called by `main.yml` for a release, once `iphone.yml` passed on that commit | **the iPhone app**, sent to App Store Connect |
 
 So there is one question per file: *is this ok?* (checks), *what happens on main?* (main), *what reaches customers?* (ship).
 
@@ -433,6 +437,6 @@ A Worker rolls back in seconds — this is what makes shipping a batch safe:
 pnpm --filter @loonext/api exec wrangler rollback
 ```
 
-A **migration does not roll back**. That asymmetry is why `supabase db push` is
+A **migration does not roll back**. That asymmetry is why migrating is
 the one genuinely irreversible step in the pipeline, and why destructive
 migrations get their own guard (see docs/ENVIRONMENTS.md).

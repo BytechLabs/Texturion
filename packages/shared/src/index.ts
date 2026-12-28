@@ -386,6 +386,14 @@ export {
 } from "./lead-chase";
 
 export {
+  contactFileDelimiter,
+  contactFileText,
+  vcardLines,
+  vcardValue,
+  type VCardLine,
+} from "./contact-files";
+
+export {
   CONTACT_IMPORT_COLUMN_SAMPLE_LIMIT,
   CONTACT_IMPORT_COLUMN_VALUE_CEILING,
   contactImportAllColumnValues,
@@ -503,6 +511,7 @@ export {
   WEBHOOK_TIMEOUT_MS,
   WEBHOOK_TIMESTAMP_TOLERANCE_SECONDS,
   isDeliverableWebhookUrl,
+  isOurOwnHost,
   isWebhookEventType,
   parseWebhookSignatureHeader,
   webhookEventLabelKey,
@@ -529,6 +538,38 @@ export {
   isApiKeyScope,
 } from "./api-keys";
 export type { ApiKeyScope } from "./api-keys";
+export {
+  APP_LIMITS,
+  appLimit,
+  appLimitProblems,
+  EDGE_STEPS_PER_MINUTE,
+  effectiveAppLimit,
+} from "./app-limits";
+export type { AppLimit, AppLimitId, EffectiveAppLimit } from "./app-limits";
+export {
+  APP_NEVER,
+  APP_SCOPE_KINDS,
+  APP_SCOPES,
+  appMayHold,
+  appScopeKind,
+  appScopeProblems,
+  grantableAppScopes,
+  PERSON_APP_DRAFT_SCOPE,
+} from "./app-scopes";
+export type { AppHolder, AppScopeKind, AppScopeRow } from "./app-scopes";
+export {
+  appNameSkeleton,
+  isReservedAppName,
+  REGISTERED_APPS,
+  registeredApp,
+  registeredAppOfId,
+  registeredAppProblems,
+  registeredAppRedirects,
+  registeredAppWebhookHost,
+  RESERVED_APP_NAMES,
+  reservedAppNameProblems,
+} from "./registered-apps";
+export type { RegisteredApp, ReservedAppName } from "./registered-apps";
 
 export {
   SUPPORT_EMAIL,
@@ -654,7 +695,6 @@ export {
 export type { DeviceContactListRow } from "./device-contacts";
 
 export {
-  MONEY_BACK_DAYS,
   REFERRAL_CODE_ALPHABET,
   REFERRAL_CODE_LENGTH,
   REFERRAL_REWARDS_PER_YEAR,
@@ -846,6 +886,7 @@ export {
   SCHEDULED_PRESET_HOUR,
   SCHEDULED_SEND_COPY,
   isScheduledMessageLive,
+  nextMorning,
   schedulePresets,
   type SchedulePresetKey,
   scheduledClockProvenance,
@@ -1015,6 +1056,8 @@ export {
 export {
   paymentAmountProblemCopy,
   paymentReminderSms,
+  paidOn,
+  paymentReceiptSms,
   paymentRequestSms,
   type PaymentAmountKey,
   type SayPaymentAmount,
@@ -1070,15 +1113,14 @@ export {
 } from "./porting";
 
 
-// #540: which queue the For you page leads with, on the laptop and both phones.
-export { AGED_MILLIS, queueOrder, type QueueId, type QueueOrderInput, type QueueRow } from "./queue-order";
+// D262: what needs the member, as one list, on the website and both phones.
+export { firstNeeds, type Need, type NeedKind, needsInOrder, NEEDS_SHOWN } from "./needs-you";
 
 // #540: which panels a member has put away, and the line between a preference
 // and missing a customer — the queue is not in the hideable set.
 export {
   DASHBOARD_PANEL_IDS,
   DASHBOARD_PANEL_LABELS,
-  DASHBOARD_PANEL_NOTES,
   DASHBOARD_PANELS_DEFAULT,
   type DashboardPanelId,
   isPanelVisible,
@@ -1088,25 +1130,21 @@ export {
 // #736: the For you page as panels a member arranges, packed without holes.
 export {
   type DashboardLayout,
-  defaultDashboardLayout,
+  DEFAULT_DASHBOARD_LAYOUT,
   LAYOUT_PANEL_IDS,
   type LayoutEntry,
   type LayoutPanelId,
-  addPanel,
-  movePanel,
   movePanelTo,
-  nextPanelSize,
   normaliseDashboardLayout,
   PANEL_SIZES,
   PANEL_SPAN,
   type PanelBox,
   type PanelPlacement,
   type PanelSize,
-  panelsNotInLayout,
   placePanels,
-  QUEUE_PANEL_IDS,
   removePanel,
-  resizePanel,
+  showPanel,
+  STORED_PANEL_IDS,
 } from "./dashboard-layout";
 
 // #539: one instant, two wall clocks — say both, but only when they differ.
@@ -1177,6 +1215,8 @@ export {
   HANDOVER_CONFIRM_FIELD,
   HANDOVER_CONFIRM_REJECTED,
   HANDOVER_CONFIRM_RESEND,
+  HANDOVER_CONFIRM_RESENT,
+  HANDOVER_RESENT_SECONDS,
   HANDOVER_CONFIRM_SUBMIT,
   HANDOVER_CONFIRM_SUBMITTING,
   HANDOVER_CONFIRM_TITLE,
@@ -1326,5 +1366,5 @@ export {
 export * as stateMachines from "./state-machines/index";
 
 export { formatPhone } from "./phone-format";
-export { SUBPROCESSORS } from "./subprocessors";
+export { FORMER_SUBPROCESSORS, SUBPROCESSORS } from "./subprocessors";
 export { foldTapbacks, parseTapback, type Tapback } from "./tapback";

@@ -4,8 +4,8 @@ import { X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
-import { currencyForCountry, formatMoney, parseMoneyInputToCents, PAYMENT_DESCRIPTION_MAX, paymentAmountProblem, paymentAmountProblemCopy, paymentRequestSms, resolveLocale, roleHasCapability } from '@loonext/shared';
-import type { BillingCurrency, PaidByHand } from '@loonext/shared';
+import { formatMoney, parseMoneyInputToCents, PAYMENT_DESCRIPTION_MAX, paymentAmountProblem, paymentAmountProblemCopy, paymentRequestSms, resolveLocale, roleHasCapability } from '@loonext/shared';
+import type { PaidByHand } from '@loonext/shared';
 
 import { MarkPaidMenu } from "@/components/thread/mark-paid-menu";
 import { Button } from "@/components/ui/button";
@@ -16,11 +16,7 @@ import { makeTranslate } from "@/i18n/translate";
 import { ApiError } from "@/lib/api/error";
 import { useCompany } from "@/lib/api/companies";
 import { useActiveCompany } from "@/lib/company/provider";
-import {
-  useCreatePaymentRequest,
-  usePayoutAccount,
-  useRecordPayment,
-} from "@/lib/api/payments";
+import { useCreatePaymentRequest, useMoneyCurrency, usePayoutAccount, useRecordPayment } from "@/lib/api/payments";
 
 /**
  * #224 — "that'll be $250 for the deposit", asked in the thread.
@@ -84,7 +80,7 @@ export function AskForPayment({
   useEffect(() => {
     if (!prefill) return;
     setAmount(String(prefill.amountCents / 100));
-    setDescriptionDraft(prefill.description);
+    setDescriptionDraft(prefill.description.slice(0, PAYMENT_DESCRIPTION_MAX));
     onOpenChange(true);
     onPrefillUsed?.();
   }, [prefill, onPrefillUsed, onOpenChange]);
@@ -110,10 +106,7 @@ export function AskForPayment({
   const record = useRecordPayment(conversationId);
   const canCharge = account.data?.readiness === "ready";
 
-  const currency: BillingCurrency =
-    account.data?.currency === "cad" || account.data?.currency === "usd"
-      ? account.data.currency
-      : currencyForCountry(company.data?.country);
+  const currency = useMoneyCurrency(canAsk);
   const messageLocale = resolveLocale(contactLocale, company.data?.locale);
   const messageT = makeTranslate(messageLocale);
   const description = descriptionDraft ?? messageT(canCharge ? "payments.deposit" : "payments.workDone");

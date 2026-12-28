@@ -21,6 +21,9 @@ object PaymentsStrings : AppStrings.Section {
         "payments.paidCheque" to "Paid by cheque",
         "payments.paidTransfer" to "Paid by transfer",
         "payments.paidOther" to "Paid another way",
+        "payments.openConversation" to "Open the conversation",
+        "payments.forDay" to "Overdue, 1 day",
+        "payments.forDays" to "Overdue, {days} days",
         "payments.owes" to "{amount} owed",
         "payments.lineIs" to "{state}, {amount}",
         "payments.cancelRequest" to "No longer owed",
@@ -34,8 +37,10 @@ object PaymentsStrings : AppStrings.Section {
         "payments.byOther" to "Another way",
         "payments.markedPaid" to "{amount} marked as paid.",
         "payments.notPaid" to "Mark not paid",
+        "payments.textReceipt" to "Text a receipt",
         "payments.recorded" to "{amount} recorded.",
         "payments.changeFailed" to "That didn't save. Try again.",
+        "payments.owedTitle" to "Money you're owed",
         "payments.amountLabel" to "Amount",
         "payments.descriptionLabel" to "What for",
         "payments.theyWillReceive" to "They will receive:",
@@ -45,7 +50,7 @@ object PaymentsStrings : AppStrings.Section {
         "payments.requestSms" to
             "{business}: {amount} for {description}.\nPay securely here:\n{url}",
         "payments.stripeNeeds" to "Stripe still needs:",
-        "payments.refundedBack" to "{amount} went back to them.",
+        "payments.refundedPart" to "{refunded} of {amount} refunded",
         "payments.disputedNote" to
             "Their bank has pulled this back. Stripe has emailed you what it needs.",
 
@@ -136,6 +141,9 @@ object PaymentsStrings : AppStrings.Section {
         "payments.paidCheque" to "Payé par chèque",
         "payments.paidTransfer" to "Payé par virement",
         "payments.paidOther" to "Payé autrement",
+        "payments.openConversation" to "Ouvrir la conversation",
+        "payments.forDay" to "En retard, 1 jour",
+        "payments.forDays" to "En retard, {days} jours",
         "payments.owes" to "{amount} à payer",
         "payments.lineIs" to "{state}, {amount}",
         "payments.cancelRequest" to "N'est plus dû",
@@ -149,8 +157,10 @@ object PaymentsStrings : AppStrings.Section {
         "payments.byOther" to "Autre moyen",
         "payments.markedPaid" to "{amount}, c'est payé.",
         "payments.notPaid" to "Marquer non payé",
+        "payments.textReceipt" to "Envoyer un reçu",
         "payments.recorded" to "{amount} noté.",
         "payments.changeFailed" to "L'enregistrement a échoué. Réessayez.",
+        "payments.owedTitle" to "On vous doit",
         "payments.amountLabel" to "Montant",
         "payments.descriptionLabel" to "Pour quoi",
         "payments.theyWillReceive" to "Le client recevra :",
@@ -160,7 +170,7 @@ object PaymentsStrings : AppStrings.Section {
         "payments.requestSms" to
             "{business} : {amount} pour {description}.\nPayez en toute sécurité ici :\n{url}",
         "payments.stripeNeeds" to "Stripe a encore besoin de :",
-        "payments.refundedBack" to "{amount} leur a été remboursé.",
+        "payments.refundedPart" to "{refunded} sur {amount} remboursés",
         "payments.disputedNote" to
             "Leur banque a repris ce paiement. Stripe vous a écrit pour la suite.",
 

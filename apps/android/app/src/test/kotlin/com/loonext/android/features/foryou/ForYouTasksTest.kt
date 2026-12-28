@@ -46,6 +46,7 @@ class ForYouTasksTest {
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     private var opened: String? = null
+    private var switchedTo: String? = null
 
     private fun open() {
         server.answer("GET /v1/for-you", ONE_TASK)
@@ -61,6 +62,8 @@ class ForYouTasksTest {
                         onOpenSettings = {},
                         onOpenLeadSources = {},
                         onOpenUnanswered = {},
+                        onOpenTasks = {},
+                        onSwitchWorkspace = { switchedTo = it },
                     )
                 }
             }
@@ -79,6 +82,29 @@ class ForYouTasksTest {
         compose.onNodeWithText(PLACE).assertExists()
         compose.onNodeWithText(TITLE).performClick()
         assertEquals("t1", opened)
+    }
+
+    @Test
+    fun `an invite from another business is accepted here and opens it`() {
+        server.answer(
+            "GET /v1/invites/mine",
+            """{"data":[{"id":"i1","company_id":"co_2","invited_by":"u9","email":"sam@example.test","role":"member",
+                "expires_at":"2020-01-01T00:00:00Z","created_at":"2020-01-01T00:00:00Z","company_name":"Pine Plumbing"}]}""",
+        )
+        open()
+        waitFor("Join Pine Plumbing")
+        compose.onNodeWithText("Join Pine Plumbing").performClick()
+        // Nothing answers the accept yet, so it has to say so and stay.
+        compose.waitUntil(WAIT_MS) { compose.waitForIdle(); server.sent.any { "invites/accept" in it } }
+        waitFor("Join Pine Plumbing")
+        assertEquals(null, switchedTo)
+
+        server.answer(
+            "POST /v1/invites/accept",
+            """{"id":"m9","user_id":"u1","role":"member","created_at":"2020-01-01T00:00:00Z","company_id":"co_2"}""",
+        )
+        compose.onNodeWithText("Join Pine Plumbing").performClick()
+        compose.waitUntil(WAIT_MS) { compose.waitForIdle(); switchedTo == "co_2" }
     }
 
     @Test
@@ -104,5 +130,22 @@ class ForYouTasksTest {
         compose.onNodeWithContentDescription("Mark done").performClick()
         waitFor("You can't change this task.")
         waitFor(TITLE)
+    }
+
+    @Test
+    fun `an answer about spam that can't be saved says why`() {
+        server.answer(
+            "GET /v1/spam-review",
+            """{"data":[{"conversation_id":"c7","contact":{"id":"p7","name":"Dana Whitcomb","phone_e164":"+14165550134"},
+               "marked_at":"2026-12-20T14:00:00Z","inbound_since":3,"last_inbound_at":"2026-12-26T14:00:00Z"}]}""",
+        )
+        open()
+        waitFor("Marked spam, still texting")
+        compose.onNodeWithText("Marked spam, still texting").performClick()
+        waitFor("Dana Whitcomb")
+        compose.onNodeWithText("Dana Whitcomb").performClick()
+        server.refusal = MockResponse(code = 403, body = """{"error":{"code":"forbidden","message":"You can't change this conversation."}}""")
+        compose.onNodeWithText("Not spam").performClick()
+        waitFor("You can't change this conversation.")
     }
 }

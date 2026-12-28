@@ -8,7 +8,7 @@ export const legalFairUseEn = {
     "Loonext's flat-rate texting fair-use policy, in one place: what each plan includes, overage rates under a spending cap you control, and free storage.",
   title: "Fair use policy",
   breadcrumbLabel: "Fair use",
-  lastUpdated: "December 25, 2026",
+  lastUpdated: "December 28, 2026",
   summary:
     "Loonext is a flat monthly price with texting included under an automated fair-use policy, and this page is the one place the concrete mechanics live. Starter includes 500 texts a month and Pro includes 2,500, and only the texts you send count because receiving is always free; extra texts are billed at 3¢ (Starter) or 2.5¢ (Pro) each up to a monthly spending cap you control, which pauses sending before a bill can surprise you. Calling is included on every plan and works the same way: 2,500 calling minutes on Starter and 6,000 on Pro, both directions, extra minutes at 1¢ each under the same cap. Storage is free, up to a ceiling no ordinary business reaches. We reserve a narrow right to step in only when usage stops looking like one business texting its own customers.",
 
@@ -27,7 +27,6 @@ export const legalFairUseEn = {
   termsLink: "terms of service",
   aupLink: "acceptable use policy",
   pricingLink: "pricing page",
-  refundsLink: "30-day money-back guarantee",
   why:
     "Loonext charges one flat price for the whole crew, with a set number of texts included. That only works when usage looks like a business texting its own customers. So this page tells you exactly what is included, what happens when you go past it, and the one line we hold, with no surprises. It is part of our {terms} and sits next to the {aup}, which covers who you may text and what you may say.",
   included:
@@ -53,7 +52,7 @@ export const legalFairUseEn = {
   storage:
     "Storage is free, with no storage add-on. The files your crew adds to notes, comments, and tasks can fill up to 100 GB on Starter and 400 GB on Pro, which is tens of thousands of photos. Files in the Trash count until they are erased. The pictures customers send you do not count and are never refused because of space. We email you well before a workspace gets near its ceiling, and if you need more room, tell us and we will work it out person to person.",
   enforcement:
-    "Depending on severity, we may rate-limit an account, ask you to upgrade, pause a feature, or, for serious or repeated abuse, suspend or end the account to protect recipients, delivery, and the network we all share. Where we reasonably can, we give notice and a reasonable period to put things right first. This policy is enforced consistently with our {terms} and {aup}, and if you decide Loonext is not for you, the {refunds} still applies.",
+    "Depending on severity, we may rate-limit an account, ask you to upgrade, pause a feature, or, for serious or repeated abuse, suspend or end the account to protect recipients, delivery, and the network we all share. Where we reasonably can, we give notice and a reasonable period to put things right first. This policy is enforced consistently with our {terms} and {aup}.",
   contact:
     "Expecting a busy month, or not sure whether a use fits? Tell us first and we will help you land on the right plan: {supportEmail}.",
 } as const;
@@ -64,7 +63,7 @@ export const legalFairUseFr: Translated<typeof legalFairUseEn> = {
     "La politique d'utilisation équitable des textos à tarif fixe de Loonext : ce que chaque forfait comprend, les frais d'utilisation excédentaire sous un plafond que vous contrôlez et le stockage gratuit.",
   title: "Politique d'utilisation équitable",
   breadcrumbLabel: "Utilisation équitable",
-  lastUpdated: "25 décembre 2026",
+  lastUpdated: "28 décembre 2026",
   summary:
     "Loonext offre un prix mensuel fixe qui comprend les textos selon une politique automatisée d'utilisation équitable, et cette page rassemble tous les mécanismes concrets. Le forfait Starter comprend 500 textos par mois et Pro en comprend 2 500; seuls les textos envoyés comptent, puisque la réception est toujours gratuite. Chaque texto supplémentaire coûte 3 ¢ avec Starter ou 2,5 ¢ avec Pro, jusqu'à un plafond mensuel que vous contrôlez et qui interrompt les envois avant qu'une facture vous surprenne. Les appels sont compris dans chaque forfait et fonctionnent de la même façon : 2 500 minutes avec Starter et 6 000 avec Pro, dans les deux directions, puis 1 ¢ la minute sous le même plafond. Le stockage est gratuit, jusqu'à un plafond qu'aucune entreprise ordinaire n'atteint. Nous nous réservons un droit d'intervention restreint uniquement lorsque l'utilisation ne ressemble plus à celle d'une entreprise qui écrit à ses propres clients.",
 
@@ -83,7 +82,6 @@ export const legalFairUseFr: Translated<typeof legalFairUseEn> = {
   termsLink: "conditions d'utilisation",
   aupLink: "politique d'utilisation acceptable",
   pricingLink: "page des tarifs",
-  refundsLink: "garantie de remboursement de 30 jours",
   why:
     "Loonext facture un prix fixe pour toute l'équipe, avec un nombre déterminé de textos compris. Cela fonctionne lorsque l'utilisation ressemble à celle d'une entreprise qui écrit à ses propres clients. Cette page explique donc exactement ce qui est compris, ce qui arrive lorsque vous le dépassez et la seule limite que nous imposons, sans surprise. Elle fait partie de nos {terms} et accompagne la {aup}, qui précise à qui vous pouvez écrire et ce que vous pouvez envoyer.",
   included:
@@ -109,7 +107,7 @@ export const legalFairUseFr: Translated<typeof legalFairUseEn> = {
   storage:
     "Le stockage est gratuit, sans option payante. Les fichiers que votre équipe ajoute aux notes, aux commentaires et aux tâches peuvent occuper jusqu'à 100 Go avec Starter et 400 Go avec Pro, soit des dizaines de milliers de photos. Les fichiers dans la corbeille comptent jusqu'à leur suppression définitive. Les photos envoyées par vos clients ne comptent pas et ne sont jamais refusées faute d'espace. Nous vous écrivons bien avant qu'un espace de travail approche de son plafond, et s'il vous faut plus de place, dites-le-nous et nous réglerons la situation de personne à personne.",
   enforcement:
-    "Selon la gravité, nous pouvons limiter le débit d'un compte, vous demander de changer de forfait, interrompre une fonction ou, en cas d'abus grave ou répété, suspendre ou fermer le compte afin de protéger les destinataires, la livraison et le réseau que nous partageons. Lorsque c'est raisonnablement possible, nous donnons d'abord un avis et un délai raisonnable pour corriger la situation. Cette politique est appliquée conformément à nos {terms} et à notre {aup}; si vous décidez que Loonext ne vous convient pas, la {refunds} s'applique toujours.",
+    "Selon la gravité, nous pouvons limiter le débit d'un compte, vous demander de changer de forfait, interrompre une fonction ou, en cas d'abus grave ou répété, suspendre ou fermer le compte afin de protéger les destinataires, la livraison et le réseau que nous partageons. Lorsque c'est raisonnablement possible, nous donnons d'abord un avis et un délai raisonnable pour corriger la situation. Cette politique est appliquée conformément à nos {terms} et à notre {aup}.",
   contact:
     "Vous prévoyez un mois occupé ou vous ne savez pas si une utilisation convient? Dites-le-nous d'abord et nous vous aiderons à choisir le bon forfait : {supportEmail}.",
 };

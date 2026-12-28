@@ -16,7 +16,7 @@ import type { SupabaseStub } from '../test/routes-harness';
 import { completeEnv, createTestAuth, jwksRoute, stubFetch } from '../test/support';
 import type { TestAuth } from '../test/support';
 import { ownershipRoutes } from "./ownership";
-import { resendAnswer, sentTogether } from "../test/resend-support";
+import { addSent, EMAIL_URL, sentEmail } from "../test/email-support";
 
 const env = completeEnv();
 const COMPANY_ID = "8a1b3c5d-7e9f-4a2b-8c4d-6e8f0a2b4c6d";
@@ -105,14 +105,13 @@ function stub(options: StubOptions = {}): SupabaseStub {
   return sb;
 }
 
-/** Every Resend send this test made. */
+/** Every email this test made. */
 function mailStub(): { sent: { to: string[]; subject: string }[]; route: ReturnType<typeof vi.fn> } {
-  const sent: { to: string[]; subject: string }[] = [];
+  const sent: { to: string[]; subject: string; text: string }[] = [];
   const route = vi.fn(async (url: URL, request: Request) => {
-    if (!url.href.startsWith("https://api.resend.com/emails")) return undefined;
-    const body = await request.json<(typeof sent)[number] | typeof sent>();
-    sent.push(sentTogether(body));
-    return Response.json(resendAnswer(body));
+    if (url.href !== EMAIL_URL) return undefined;
+    addSent(sent, await sentEmail(request));
+    return Response.json({ MessageId: "email_1" });
   });
   return { sent, route: route as never };
 }
@@ -307,10 +306,11 @@ describe("POST /v1/company/ownership/offer", () => {
     // A handover nobody was told about is indistinguishable from a takeover,
     // and the people best placed to notice a wrong one are the colleagues.
     expect(mail.sent).toHaveLength(1);
-    expect(mail.sent[0].to).toEqual([
+    // Each gets their own email, in either order.
+    expect(mail.sent[0].to.toSorted()).toEqual([
       `${auth.subject}@crew.example`,
       `${PARTNER_USER_ID}@crew.example`,
-    ]);
+    ].toSorted());
     expect(sb.find("POST", "/rest/v1/audit_log")[0].body).toMatchObject({
       action: "ownership.offered",
     });
@@ -822,5 +822,80 @@ describe("#537 — proving it is you before the business moves", () => {
     );
     expect(res.status).toBe(200);
     await expect(res.json()).resolves.toEqual({ sent: true });
+  });
+});
+
+describe("the code asked for before deleting", () => {
+  const post = async (path: string, body: unknown, sb: SupabaseStub, ...rest: never[]) => {
+    stubFetch(jwksRoute(auth), sb.route, ...rest);
+    return apiRequest(app, env, await auth.token(), `/v1/company/ownership/${path}`, {
+      method: "POST", companyId: COMPANY_ID, body,
+    });
+  };
+
+  it.each([
+    ["en", "Founder Plumbing: your code to delete", "somebody else is using your account"],
+    ["fr-CA", "Founder Plumbing : votre code pour supprimer", "utilise votre compte"],
+  ])("says in %s what it is for, to the person who asked", async (locale, subject, warning) => {
+    const sb = stub({ role: "admin" });
+    sb.on("POST", "/rest/v1/rpc/api_issue_proof_code", () => "424242");
+    sb.on("GET", "/rest/v1/profiles", () => ({ locale }));
+    const mail = mailStub();
+    const res = await post("confirm-code", { action: "delete_records" }, sb, mail.route as never);
+    expect(res.status).toBe(200);
+    expect(mail.sent).toHaveLength(1);
+    expect(mail.sent[0]).toMatchObject({
+      subject,
+      text: expect.stringContaining("424242"),
+    });
+    expect([mail.sent[0].to].flat()).toEqual([`${auth.subject}@crew.example`]);
+    expect(JSON.stringify(mail.sent[0])).toContain(warning);
+    expect(sb.find("POST", "/rest/v1/rpc/api_issue_proof_code")[0].body).toEqual({
+      p_user_id: auth.subject, p_session_id: auth.sessionId,
+    });
+  });
+
+  it("names the other thing it can be for", async () => {
+    const sb = stub({ role: "admin" });
+    sb.on("POST", "/rest/v1/rpc/api_issue_proof_code", () => "424242");
+    const mail = mailStub();
+    await post("confirm-code", { action: "make_admin" }, sb, mail.route as never);
+    expect(mail.sent[0]).toMatchObject({
+      subject: "Founder Plumbing: your code to add an admin",
+      text: expect.stringContaining("If you are not adding an admin, somebody else is using your account."),
+    });
+  });
+
+  it("emails nothing once a sign-in had its codes for the day", async () => {
+    const sb = stub({ role: "admin" });
+    sb.on("POST", "/rest/v1/rpc/api_issue_proof_code", () => null);
+    const mail = mailStub();
+    const res = await post("confirm-code", { action: "make_admin" }, sb, mail.route as never);
+    expect(res.status).toBe(429);
+    expect(mail.sent).toEqual([]);
+  });
+
+  it("proves it for the sign-in that gave it", async () => {
+    const sb = stub({ role: "admin" });
+    sb.on("POST", "/rest/v1/rpc/api_prove_sign_in", () => true);
+    const res = await post("confirm", { action: "delete_records", code: "424242" }, sb);
+    await expect(res.json()).resolves.toEqual({ confirmed: true });
+    expect(sb.find("POST", "/rest/v1/rpc/api_prove_sign_in")[0].body).toEqual({
+      p_user_id: auth.subject,
+      p_session_id: auth.sessionId,
+      p_code: "424242",
+    });
+  });
+
+  it("says one thing about a code that did not work, and proves nothing else", async () => {
+    const sb = stub({ role: "admin" });
+    sb.on("POST", "/rest/v1/rpc/api_prove_sign_in", () => false);
+    const wrong = await post("confirm", { action: "delete_records", code: "000000" }, sb);
+    expect(wrong.status).toBe(403);
+    await expect(wrong.json()).resolves.toMatchObject({
+      error: { code: "confirmation_code_required" },
+    });
+    const other = await post("confirm", { action: "close_workspace", code: "424242" }, sb);
+    expect(other.status).toBe(422);
   });
 });

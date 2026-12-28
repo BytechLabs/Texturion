@@ -248,7 +248,7 @@ class HeldNumbersTest {
      */
     @Test
     fun `the reason values are pinned against the route that serves them`() {
-        val route = apiSource("routes/billing.ts")
+        val route = apiSource("apps/api/src/routes/billing.ts")
         listOf(
             HeldNumberReason.OVER_PLAN_ALLOWANCE,
             HeldNumberReason.SUBSCRIPTION_INACTIVE,
@@ -805,13 +805,13 @@ class HeldNumbersTest {
      * quietly passes because it could not find the other language reads as
      * protection in the file and provides none.
      */
-    private fun apiSource(relative: String): String {
+    private fun apiSource(path: String): String {
         listOf("", "../../", "../../../").forEach { prefix ->
-            val f = File("${prefix}apps/api/src/$relative")
+            val f = File("$prefix$path")
             if (f.exists()) return f.readText()
         }
         fail(
-            "apps/api/src/$relative not found from ${File(".").absolutePath}. This " +
+            "$path not found from ${File(".").absolutePath}. This " +
                 "guard compares the Kotlin client against the route it renders, so it " +
                 "fails rather than skipping",
         )

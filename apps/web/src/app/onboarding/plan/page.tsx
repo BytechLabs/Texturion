@@ -379,11 +379,9 @@ function PlanStep() {
               ? t("onboarding.continueToCheckout")
               : t("onboarding.sendingToCheckout")}
           </Button>
-          {beforeFirstCheckout ? (
-            <p className="text-center text-[13px] text-muted-foreground">
-              {t("onboarding.moneyBack")}
-            </p>
-          ) : null}
+          <p className="text-center text-[13px] text-muted-foreground">
+            {t("onboarding.cancelAnyTime")}
+          </p>
         </div>
       </div>
     </StepShell>

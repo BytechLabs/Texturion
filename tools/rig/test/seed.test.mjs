@@ -46,7 +46,7 @@ test("the tenants cover every standing role exactly once", () => {
   }
 });
 
-test("generated ids are random UUIDs, never the dev seed's, and mail goes to Resend's test sink", () => {
+test("generated ids are random UUIDs, never the dev seed's, and mail goes to Amazon's test addresses", () => {
   const a = generateTenantIds();
   const b = generateTenantIds();
   for (const tenant of TENANTS) {
@@ -54,20 +54,20 @@ test("generated ids are random UUIDs, never the dev seed's, and mail goes to Res
     assert.notEqual(a[tenant.key].company_id, b[tenant.key].company_id);
     assert.notEqual(a[tenant.key].company_id, "11111111-1111-4111-8111-111111111111");
     for (const member of Object.values(a[tenant.key].members)) {
-      assert.match(member.email, /^delivered\+rig-[a-z-]+@resend\.dev$/);
+      assert.match(member.email, /^success\+rig-[a-z-]+@simulator\.amazonses\.com$/);
       assert.ok(member.password.length >= 20);
     }
   }
 });
 
-test("a stored member address off Resend's test domain is refused before any user is written", () => {
+test("a stored member address off Amazon's test domain is refused before any user is written", () => {
   const ids = generateTenantIds();
   assert.doesNotThrow(() => checkTenantIds(ids));
   const edited = structuredClone(ids);
   edited["qa-c"].members.owner.email = "owner@rig.invalid";
-  assert.throws(() => checkTenantIds(edited), /qa-c owner's email in tenants\.json is not a Resend test address/);
-  edited["qa-c"].members.owner.email = "owner@resend.dev.example";
-  assert.throws(() => checkTenantIds(edited), /not a Resend test address/);
+  assert.throws(() => checkTenantIds(edited), /qa-c owner's email in tenants\.json is not an Amazon test address/);
+  edited["qa-c"].members.owner.email = "owner@simulator.amazonses.com.example";
+  assert.throws(() => checkTenantIds(edited), /not an Amazon test address/);
   const older = structuredClone(ids);
   delete older.robot;
   assert.throws(() => checkTenantIds(older), /tenants\.json has no entry for robot/);
@@ -86,7 +86,7 @@ test("a store made before a tenant or member existed gains them and keeps every 
   assert.deepEqual(older["qa-w"].members.owner, before["qa-w"].members.owner);
   assert.equal(older["qa-a"].company_id, before["qa-a"].company_id);
   assert.notEqual(older.robot.company_id, before.robot.company_id);
-  assert.match(older["qa-w"].members["mfa-member"].email, /@resend\.dev$/);
+  assert.match(older["qa-w"].members["mfa-member"].email, /@simulator\.amazonses\.com$/);
   assert.doesNotThrow(() => checkTenantIds(older));
 });
 

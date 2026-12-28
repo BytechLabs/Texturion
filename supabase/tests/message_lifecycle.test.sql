@@ -85,4 +85,47 @@ begin
   end if;
 end $$;
 
+-- A failed text that is deleted takes its warning along, and Undo brings it back.
+do $$
+declare
+  v_company constant uuid := '72200000-0000-4000-8000-000000000101';
+  v_owner constant uuid := '72200000-0000-4000-8000-000000000102';
+  v_conversation constant uuid := '72200000-0000-4000-8000-000000000103';
+  v_older constant uuid := '72200000-0000-4000-8000-000000000112';
+  v_newer constant uuid := '72200000-0000-4000-8000-000000000113';
+begin
+  insert into public.messages
+    (id, company_id, conversation_id, direction, body, status, sent_by_user_id, created_at)
+  values (v_older, v_company, v_conversation, 'outbound', 'hi', 'queued', v_owner, now() + interval '1 minute'),
+         (v_newer, v_company, v_conversation, 'outbound', 'hi', 'queued', v_owner, now() + interval '2 minutes');
+  update public.messages set status = 'failed' where id in (v_older, v_newer);
+
+  update public.messages set deleted_at = now() where id = v_newer;
+  if (select last_outbound_failed_at from public.conversations where id = v_conversation)
+      is distinct from now() + interval '1 minute' then
+    raise exception 'The other failed text lost its warning';
+  end if;
+  update public.messages set deleted_at = now() where id = v_older;
+  if (select last_outbound_failed_at from public.conversations where id = v_conversation) is not null then
+    raise exception 'A deleted failed text left its warning behind';
+  end if;
+  update public.messages set deleted_at = null where id = v_newer;
+  if (select last_outbound_failed_at from public.conversations where id = v_conversation)
+      is distinct from now() + interval '2 minutes' then
+    raise exception 'Undo did not bring the warning back';
+  end if;
+
+  -- One that went out later settles it, also once that one is deleted.
+  insert into public.messages
+    (company_id, conversation_id, direction, body, status, sent_by_user_id, telnyx_message_id, created_at)
+  values (v_company, v_conversation, 'outbound', 'hi', 'sent', v_owner, 'test-later-text', now() + interval '3 minutes');
+  update public.messages set deleted_at = now()
+   where conversation_id = v_conversation and telnyx_message_id = 'test-later-text';
+  update public.messages set deleted_at = now() where id = v_newer;
+  update public.messages set deleted_at = null where id = v_newer;
+  if (select last_outbound_failed_at from public.conversations where id = v_conversation) is not null then
+    raise exception 'An old failure came back although a later text went out';
+  end if;
+end $$;
+
 rollback;

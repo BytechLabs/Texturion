@@ -51,12 +51,77 @@ final class AccessibilityAuditUITests: XCTestCase {
 
     func testThreadAndComposer() throws { try audit("thread") }
 
+    func testAFieldTakesWhatIsTyped() {
+        for (surface, label, words) in [
+            ("signUp", "Your name", "Sam Rivera"), ("signUp", "Email", "sam@example.com"),
+            ("login", "Email", "sam@example.com"), ("login", "Password", "shown once"),
+            ("forgot", "Email", "sam@example.com"),
+        ] {
+            let app = launchEvidence(surface, "light")
+            let isSecret = label == "Password"
+            let field = isSecret ? app.secureTextFields[label] : app.textFields[label]
+            XCTAssertTrue(field.waitForExistence(timeout: 20), "\(label) missing on \(surface)")
+            field.tap()
+            if app.keyboards.firstMatch.waitForExistence(timeout: 15) {
+                field.typeText(words)
+                if !isSecret {
+                    // The last letters can still be on their way when typing returns.
+                    let arrived = XCTNSPredicateExpectation(
+                        predicate: NSPredicate(format: "value == %@", words), object: field
+                    )
+                    _ = XCTWaiter.wait(for: [arrived], timeout: 10)
+                    XCTAssertEqual(field.value as? String, words)
+                }
+            } else {
+                XCTFail("\(label) on \(surface) opens no keyboard")
+            }
+            attach(app, "\(surface) \(label) typed", "light")
+            app.terminate()
+        }
+    }
+
+    func testSigningUpGoesFromTheFirstFieldToTheButton() {
+        let app = launchEvidence("signUp", "light")
+        defer { app.terminate() }
+        let name = app.textFields["Your name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 20))
+        name.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 15))
+        // Return goes on to the next field, so nobody has to look for it under the keyboard.
+        name.typeText("Sam Rivera\n")
+        app.textFields["Email"].typeText("sam@example.com\n")
+        app.secureTextFields["Password"].typeText("shown once 26")
+
+        let create = app.buttons["Create account"]
+        XCTAssertTrue(create.waitForExistence(timeout: 10))
+        for _ in 0..<4 where !create.isHittable { app.scrollViews.firstMatch.swipeUp() }
+        attach(app, "signUp filled in", "light")
+        // Not whether it is on: the simulator covers a new password with its own suggestion.
+        XCTAssertTrue(create.isHittable, "The keyboard keeps Create account out of reach")
+    }
+
+    func testAnEmailAndPasswordTurnSignInOn() {
+        let app = launchEvidence("login", "light")
+        defer { app.terminate() }
+        let email = app.textFields["Email"]
+        XCTAssertTrue(email.waitForExistence(timeout: 20))
+        email.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 15))
+        email.typeText("sam@example.com\n")
+        app.secureTextFields["Password"].typeText("shown once 26")
+        let isOn = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "enabled == true"), object: app.buttons["Sign in"]
+        )
+        let result = XCTWaiter.wait(for: [isOn], timeout: 15)
+        attach(app, "login filled in", "light")
+        XCTAssertEqual(result, .completed, "Sign in stays off with an email and a password")
+    }
+
     func testDenseCardsKeepComposerReachable() {
         let app = launchEvidence("threadActionCards", "light")
         defer { app.terminate() }
         let composer = app.buttons["Add to message"]
         XCTAssertTrue(composer.waitForExistence(timeout: 20))
-        XCTAssertTrue(composer.isHittable)
 
         let cards = app.scrollViews.firstMatch
         XCTAssertTrue(cards.waitForExistence(timeout: 20))
@@ -65,7 +130,9 @@ final class AccessibilityAuditUITests: XCTestCase {
             cards.swipeUp()
         }
         XCTAssertTrue(lastText.isHittable)
-        XCTAssertTrue(composer.isHittable)
+        // iOS 17 says this menu can't be pressed (`isHittable`) while it can, so press it.
+        composer.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(app.buttons["Saved reply"].waitForExistence(timeout: 10))
     }
 
     func testTimelineNamesTheSenderOnEachMessage() {
@@ -119,7 +186,7 @@ final class AccessibilityAuditUITests: XCTestCase {
             let row = app.descendants(matching: .any)
                 .matching(NSPredicate(
                     format: "label CONTAINS %@ AND NOT (label BEGINSWITH %@) AND NOT (label BEGINSWITH %@)",
-                    "Dana Whitcomb", "Call back", "Message"
+                    "Maria Alvarez", "Call back", "Text"
                 ))
                 .firstMatch
             XCTAssertTrue(row.waitForExistence(timeout: 20), "the first call row never appeared")
@@ -444,11 +511,15 @@ final class AccessibilityAuditUITests: XCTestCase {
     private func evidenceCallingSettings(_ theme: String) {
         let app = launchEvidence("callingSettings", theme)
         defer { app.terminate() }
-        let note = element(app, labelContains: "chose this on")
-        for _ in 0..<14 where !note.exists {
+        let card = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Send to voicemail")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 20), "the after-hours card never appeared")
+        attach(app, "callingSettings shut", theme)
+        for _ in 0..<14 where !card.isHittable {
             app.swipeUp()
             sleep(1)
         }
+        card.tap()
+        let note = element(app, labelContains: "chose this on")
         XCTAssertTrue(note.waitForExistence(timeout: 20), "the choice note never appeared")
         attach(app, "callingSettings", theme)
     }
@@ -511,25 +582,23 @@ final class AccessibilityAuditUITests: XCTestCase {
             XCTAssertTrue(app.frame.contains(filter.frame), "\(filter.label) extends outside the display")
         }
         filters[1].tap()
-        let row = element(app, labelContains: "Dana Whitcomb")
+        let row = element(app, labelContains: "Maria Alvarez")
         XCTAssertTrue(row.waitForExistence(timeout: 20))
         XCTAssertGreaterThanOrEqual(row.frame.minX, app.frame.minX)
         XCTAssertLessThanOrEqual(row.frame.maxX, app.frame.maxX)
         attach(app, "Call history at largest text", "light")
     }
 
-    func testLargestTextWaitingCallActionsFit() {
+    func testLargestTextHeldCallFits() {
         let app = launchEvidence("inCall", "light", contentSize: "UICTContentSizeCategoryAccessibilityXXXL")
         defer { app.terminate() }
-        let decline = app.buttons["Decline"].firstMatch
-        let answer = app.buttons["Answer"].firstMatch
-        for _ in 0..<4 where !answer.isHittable { app.swipeUp() }
-        XCTAssertTrue(decline.isHittable)
-        XCTAssertTrue(answer.isHittable)
-        XCTAssertLessThan(decline.frame.maxY, answer.frame.minY)
-        XCTAssertGreaterThan(decline.frame.width, 85)
-        XCTAssertGreaterThan(answer.frame.width, 100)
-        attach(app, "Waiting call actions at largest text", "light")
+        let swap = app.buttons["Swap"].firstMatch
+        for _ in 0..<4 where !swap.isHittable { app.swipeUp() }
+        XCTAssertTrue(swap.isHittable)
+        XCTAssertGreaterThan(swap.frame.width, 85)
+        XCTAssertLessThanOrEqual(swap.frame.maxX, app.frame.maxX)
+        XCTAssertFalse(app.buttons["Answer"].exists, "the iPhone's own calling system rings")
+        attach(app, "Held call at largest text", "light")
     }
 
     // MARK: Dark theme
@@ -610,6 +679,9 @@ final class AccessibilityAuditUITests: XCTestCase {
             for control in controls {
                 let button = app.buttons[control].firstMatch
                 XCTAssertTrue(button.waitForExistence(timeout: 10), "\(control) missing on inbox")
+                // iOS 17 says a menu can't be pressed (`isHittable`) while it can. That this
+                // one opens is checked by `evidenceInboxPicker`.
+                if control == controls[0], #unavailable(iOS 18.0) { continue }
                 XCTAssertTrue(button.isHittable, "\(control) not hittable on inbox")
             }
         }
@@ -706,9 +778,12 @@ final class AccessibilityAuditUITests: XCTestCase {
         let frame = issue.element?.frame ?? .zero
         // The words of a row cut off by the bottom edge aren't drawn, and the audit reads what is left.
         if frame.midY > app.frame.maxY { return true }
-        // A row that scrolls under the round button is read through it.
+        // A row that scrolls under the round button is read through it, or through its shadow.
         let mainAction = app.buttons["main-action"]
-        if mainAction.exists, mainAction.frame.intersects(frame) { return true }
+        if mainAction.exists {
+            let shadow = mainAction.frame.insetBy(dx: -14, dy: -14).offsetBy(dx: 0, dy: 8)
+            if mainAction.frame.union(shadow).intersects(frame) { return true }
+        }
         // WCAG exempts a control that is switched off from the contrast minimum,
         // and the audit does not know the label belongs to one.
         let button = app.buttons.matching(NSPredicate(format: "label == %@", label)).firstMatch

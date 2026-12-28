@@ -12,13 +12,15 @@ to route around.
 
 ---
 
-## 1. Contain it (seconds, no deploy)
+## 1. Contain it (two minutes, no deploy)
 
-Kill switches take effect within the Worker's **10-second flag cache**. Every
-one of them is reversible by the same command with `--on`.
+The command runs beside the database at Amazon, so it takes about two minutes, and the
+Worker's flag cache another 10 seconds. It needs `aws` signed in to the database's account.
+Without that, run **Actions → Ops** on GitHub with `apply` ticked. Every switch is
+reversible by the same command with `--on`.
 
 ```bash
-node scripts/ops/set-flag.mjs --list
+bash scripts/amazon/build.sh main set-flag --list
 ```
 
 | Switch | Turning it OFF means | What still works |
@@ -29,7 +31,7 @@ node scripts/ops/set-flag.mjs --list
 | `kill:outbound-send` | **All outbound SMS stops**, at the one dispatch choke point | Everything inbound. Nothing queued is lost |
 
 ```bash
-node scripts/ops/set-flag.mjs --key kill:calls --off --note "telnyx 5xx storm" --apply
+bash scripts/amazon/build.sh main set-flag --key kill:calls --off --note "telnyx 5xx storm" --apply
 ```
 
 `kill:outbound-send` is the most serious switch we have — it silences the
@@ -40,9 +42,25 @@ a deploy lands.
 **One workspace only** (a runaway tenant, or a bug only they trigger):
 
 ```bash
-node scripts/ops/set-flag.mjs --key kill:ai --company <uuid> --off --note "why" --apply
-node scripts/ops/set-flag.mjs --key kill:ai --company <uuid> --clear --apply   # undo
+bash scripts/amazon/build.sh main set-flag --key kill:ai --company <uuid> --off --note "why" --apply
+bash scripts/amazon/build.sh main set-flag --key kill:ai --company <uuid> --clear --apply   # undo
 ```
+
+**Connected apps** (D275) have switches of their own, read on an app's every
+request. One app off for every workspace, or every app at once while people go
+on working in Loonext. Nothing is disconnected, so an app carries on once it is
+back on:
+
+```bash
+bash scripts/amazon/build.sh main app-switch --app <id> --off --note "why" --apply
+bash scripts/amazon/build.sh main app-switch --everything --off --note "why" --apply
+bash scripts/amazon/build.sh main app-switch --app <id> --on --note "why" --apply   # back on
+```
+
+Off is the server's to press too; back on is the database owner's alone, which
+is why it runs beside the database. If a press says lock timeout, a press or a
+back on of the same switch was left unfinished: if it was not ours, end the
+server's database sessions, then press again.
 
 A per-workspace override beats the global switch in **both** directions, which
 is also how a fix ships to the founder's workspace first.
@@ -69,7 +87,7 @@ comes before §2.
 
 ## 3. The migration question
 
-**This is the one that catches people.** `supabase db push` runs **before**
+**This is the one that catches people.** The database is migrated **before**
 `wrangler deploy`. So by the time a bad Worker is live, its migration already
 is too — and reverting the Worker does not revert the schema.
 
@@ -117,9 +135,9 @@ the function count.)
 Once there is a fix, it does not have to go to everyone at once.
 
 ```bash
-node scripts/ops/set-flag.mjs --key rollout:x --internal --apply       # internal cohort
-node scripts/ops/set-flag.mjs --key rollout:x --percent 10 --apply     # then 10%
-node scripts/ops/set-flag.mjs --key rollout:x --percent 100 --apply    # then everyone
+bash scripts/amazon/build.sh main set-flag --key rollout:x --internal --apply       # internal cohort
+bash scripts/amazon/build.sh main set-flag --key rollout:x --percent 10 --apply     # then 10%
+bash scripts/amazon/build.sh main set-flag --key rollout:x --percent 100 --apply    # then everyone
 ```
 
 Buckets are **stable**: a workspace's position for a given flag never moves, so
@@ -137,6 +155,63 @@ different 10% rollouts do not land on the same tenth of the customer base.
 - If a rollout flag is now permanent, delete it and its branches. `removeBy` in
   `registry.ts` fails CI once the date passes, on purpose: permanent flags are
   how a codebase becomes untestable.
+
+## Deleted files (D312)
+
+An API Worker from before D312 deletes files at once, without the copy kept for 90 days. After
+a rollback to one, go forward again soon. The keeper Worker can stay as it is.
+
+## The database at Amazon (D274)
+
+A release brings Amazon's database up to date in its own step, before the Worker goes out,
+so §3 counts there too.
+
+**Which database is in use** is one Worker secret. `SUPABASE_URL` equal to `API_ORIGIN`
+means Amazon, R2, our own sign-in and the live rooms. Supabase's address means the old way.
+
+**Going back to Supabase is only for the first minutes after the switch.** Its copy stops
+at the switch: whatever was written since is only at Amazon and would be missing.
+
+```bash
+cd apps/api
+npx wrangler secret put SUPABASE_URL   # Supabase's address again
+```
+
+It takes effect at once, without a deploy. Everybody signs in again, because each side only
+knows its own sign-ins. Later than that, mend it at Amazon.
+
+**Data was lost or damaged at Amazon.** The database can go back to any minute of the last
+35 days. That makes a second database beside the first, so nothing is overwritten:
+
+```bash
+aws rds restore-db-instance-to-point-in-time --region us-east-2 \
+  --source-db-instance-identifier loonext \
+  --target-db-instance-identifier loonext-restored \
+  --restore-time <2026-01-31T12:00:00Z> \
+  --db-parameter-group-name <the first one's> --vpc-security-group-ids <the first one's> \
+  --publicly-accessible --enable-iam-database-authentication --deletion-protection \
+  --enable-cloudwatch-logs-exports '["postgresql"]'
+```
+
+**From before those 35 days** there is a copy of every Sunday, kept for 90 days. List them, and use the ARN of the one you want:
+
+```bash
+aws backup list-recovery-points-by-backup-vault --region us-east-2 --backup-vault-name loonext \
+  --query 'RecoveryPoints[].[CreationDate,RecoveryPointArn]' --output table
+aws rds restore-db-instance-from-db-snapshot --region us-east-2 \
+  --db-snapshot-identifier <that ARN> \
+  --db-instance-identifier loonext-restored --db-instance-class db.t4g.micro \
+  --db-parameter-group-name <the first one's> --vpc-security-group-ids <the first one's> \
+  --publicly-accessible --enable-iam-database-authentication --deletion-protection \
+  --enable-cloudwatch-logs-exports '["postgresql"]'
+```
+
+Leave nothing out: the new one doesn't take the first one's settings, it takes Amazon's
+defaults. Then copy back the rows that are missing, or put it in the first one's place
+(`docs/DISASTER-RECOVERY.md` §3). Delete whichever is left over, because both count towards
+the spend limit.
+
+---
 
 ## Related
 

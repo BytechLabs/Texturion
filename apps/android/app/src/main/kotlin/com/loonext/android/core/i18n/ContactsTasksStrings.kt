@@ -406,7 +406,6 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.sortAdded" to "Recently added",
         "contactsTasks.sortRemoveAria" to "Stop sorting by {label}",
         "contactsTasks.noMatchesFor" to "No matches for \"{query}\".",
-        "contactsTasks.optedOut" to "Opted out",
         "contactsTasks.contactGone" to "This contact doesn't exist or was removed.",
         "contactsTasks.backToContacts" to "Back to contacts",
         "contactsTasks.copyNumber" to "Copy number",
@@ -569,8 +568,6 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.noVoicemails" to "No voicemails.",
         "contactsTasks.noCallsYetLog" to
             "No calls yet. When customers call your number, they land here.",
-        "contactsTasks.missedCallAutoText" to
-            "Missed calls text the customer back automatically",
         "contactsTasks.dialANumber" to "Dial a number",
         "contactsTasks.readyToRing" to "Ready to ring",
         "contactsTasks.offlineRetry" to "Offline. Tap to retry.",
@@ -1008,9 +1005,9 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.notifTaskAssignedFrom" to "Tâche assignée pour {who}",
         "contactsTasks.notifMissedCall" to "Appel manqué",
         "contactsTasks.notifMissedCallFrom" to "Appel manqué de {who}",
-        "contactsTasks.notifMention" to "Vous avez été mentionné",
+        "contactsTasks.notifMention" to "On vous a mentionné",
         "contactsTasks.notifWebhookDisabled" to "Loonext a mis un webhook en pause",
-        "contactsTasks.notifMentionFrom" to "Vous avez été mentionné au sujet de {who}",
+        "contactsTasks.notifMentionFrom" to "On vous a mentionné au sujet de {who}",
         "contactsTasks.notifUpdate" to "Mise à jour",
         "contactsTasks.notifUpdateFrom" to "Nouveauté au sujet de {who}",
         "contactsTasks.notifPaused" to
@@ -1225,7 +1222,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.addContact" to "Ajouter le client",
         "contactsTasks.adding" to "Ajout…",
         "contactsTasks.add" to "Ajouter",
-        "contactsTasks.new" to "Nouveau",
+        "contactsTasks.new" to "Créer",
         "contactsTasks.done" to "Terminé",
         "contactsTasks.working" to "Traitement…",
         "contactsTasks.saveFailed" to
@@ -1252,7 +1249,6 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.sortAdded" to "Ajouts récents",
         "contactsTasks.sortRemoveAria" to "Ne plus trier par {label}",
         "contactsTasks.noMatchesFor" to "Aucun résultat pour « {query} ».",
-        "contactsTasks.optedOut" to "Désabonné",
         "contactsTasks.contactGone" to "Ce client n'existe pas ou a été supprimé.",
         "contactsTasks.backToContacts" to "Retour aux clients",
         "contactsTasks.copyNumber" to "Copier le numéro",
@@ -1408,14 +1404,12 @@ object ContactsTasksStrings : AppStrings.Section {
         // ── Appels : le journal, le clavier, la sonnerie et l'appel ──────
         "contactsTasks.filterAll" to "Tous",
         "contactsTasks.filterMissed" to "Manqués",
-        "contactsTasks.filterVoicemail" to "Messages vocaux",
+        "contactsTasks.filterVoicemail" to "Boîte vocale",
         "contactsTasks.noMissedCalls" to "Aucun appel manqué.",
         "contactsTasks.noVoicemails" to "Aucun message vocal.",
         "contactsTasks.noCallsYetLog" to
             "Aucun appel pour l'instant. Quand des clients appellent votre numéro, " +
             "les appels arrivent ici.",
-        "contactsTasks.missedCallAutoText" to
-            "Les appels manqués renvoient un texto au client automatiquement",
         "contactsTasks.dialANumber" to "Composer un numéro",
         "contactsTasks.readyToRing" to "Prêt à sonner",
         "contactsTasks.offlineRetry" to "Hors ligne. Touchez pour réessayer.",

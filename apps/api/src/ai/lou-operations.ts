@@ -1,5 +1,5 @@
 /**
- * Everything Lou may propose, and everything it may never touch (D264).
+ * Everything Lou may propose, and everything it may never touch (D267).
  *
  * Lou changes nothing by itself. It writes down a request to one of the routes below,
  * a person presses, and the server sends that request through the route as that person,
@@ -358,7 +358,6 @@ export const LOU_NEVER: readonly string[] = [
   "POST /v1/billing/confirm-checkout",
   "POST /v1/billing/cancellation-reason",
   "POST /v1/billing/dismiss-winback",
-  "POST /v1/billing/money-back",
   "POST /v1/billing/portal",
   "POST /v1/billing/change-plan",
   "POST /v1/billing/cancel-plan-change",
@@ -403,6 +402,7 @@ export const LOU_NEVER: readonly string[] = [
   "POST /v1/dispatch/preview",
   "POST /v1/exports",
   "POST /v1/exports/usage",
+  "POST /v1/lou/answers",
   "POST /v1/calls/live/decline-mine",
   "POST /v1/calls/live/:sessionId/transfer",
   "POST /v1/calls/live/:sessionId/transfer/ring-me",
@@ -436,6 +436,7 @@ export const LOU_NEVER: readonly string[] = [
   "POST /v1/on-call/alerts/:id/acknowledge",
   "POST /v1/company/ownership/backup",
   "POST /v1/company/ownership/confirm-code",
+  "POST /v1/company/ownership/confirm",
   "POST /v1/company/ownership/offer",
   "POST /v1/company/ownership/claim",
   "POST /v1/company/ownership/accept",

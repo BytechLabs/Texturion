@@ -8,14 +8,14 @@ import {
 import { RATING_ASK_DELAY_HOURS, RATING_ASK_HORIZON_HOURS } from "./job-ratings";
 
 describe("automatic text settings", () => {
-  it("defaults to the behaviour workspaces had before these were settings", () => {
+  it("holds a text back until told otherwise, and asks nothing by itself (D316)", () => {
     expect(AUTOMATIC_TEXT_DEFAULTS.rating_ask_delay_hours).toBe(RATING_ASK_DELAY_HOURS);
     expect(AUTOMATIC_TEXT_DEFAULTS.rating_ask_expiry_hours).toBe(RATING_ASK_HORIZON_HOURS);
     expect(AUTOMATIC_TEXT_DEFAULTS.hold_scheduled_on_reply).toBe(true);
     expect(AUTOMATIC_TEXT_DEFAULTS.hold_reminders_on_reply).toBe(true);
     expect(AUTOMATIC_TEXT_DEFAULTS.hold_rating_ask_on_reply).toBe(true);
     expect(AUTOMATIC_TEXT_DEFAULTS.hold_reminders_unverified_calendar).toBe(true);
-    expect(AUTOMATIC_TEXT_DEFAULTS.rating_ask_enabled).toBe(true);
+    expect(AUTOMATIC_TEXT_DEFAULTS.rating_ask_enabled).toBe(false);
   });
 
   it("keeps every default inside its own bounds", () => {

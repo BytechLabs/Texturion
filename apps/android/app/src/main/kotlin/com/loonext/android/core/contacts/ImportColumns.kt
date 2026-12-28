@@ -125,7 +125,14 @@ object ImportColumns {
             "^contactname$|^customername$|^clientname$",
             "^contact$|^customer$|^client$",
         ),
-        "address" to listOf("^address$", "address", "^addr", "street"),
+        "address" to listOf(
+            "^address$",
+            // Google writes the label ("Home") before the address itself.
+            "^address[0-9]*formatted$",
+            "^(?!email)(?!.*(label|type)$).*address",
+            "^addr(?!ess)",
+            "street",
+        ),
         "notes" to listOf("^notes?$", "comment", "memo", "description"),
     )
 
@@ -387,7 +394,7 @@ object ImportColumns {
      * client must not do with a gate the server owns.
      */
     fun plan(csv: ByteArray): Plan? {
-        val rows = parseRows(String(csv, Charsets.UTF_8))
+        val rows = parseRows(ContactFile.text(csv))
         if (rows.size < 2) return null
         val dataRows = rows.drop(1)
         return Plan(rowCount = dataRows.size, columns = defaultColumns(rows[0], dataRows))
@@ -399,7 +406,8 @@ object ImportColumns {
 
     /**
      * Minimal RFC 4180 parse — the port of `parseCsvRows`. Quoted fields,
-     * embedded commas and newlines, doubled quotes, CRLF or LF, and a UTF-8 BOM.
+     * embedded commas and newlines, doubled quotes, CRLF or LF, a UTF-8 BOM, and semicolons
+     * or tabs in place of the commas.
      * Entirely blank rows are dropped, exactly as the server drops them, so the
      * first row here is the header the server will read.
      */
@@ -409,6 +417,7 @@ object ImportColumns {
     /** Every row, the blank ones too, so a row's place is the number the server knows it by. */
     internal fun parseLines(text: String): List<List<String>> {
         val input = if (text.startsWith("﻿")) text.substring(1) else text
+        val delimiter = ContactFile.delimiter(input)
         val rows = mutableListOf<List<String>>()
         var row = mutableListOf<String>()
         val field = StringBuilder()
@@ -448,7 +457,7 @@ object ImportColumns {
                     inQuotes = true
                     i += 1
                 }
-                char == ',' -> {
+                char == delimiter -> {
                     endField()
                     i += 1
                 }

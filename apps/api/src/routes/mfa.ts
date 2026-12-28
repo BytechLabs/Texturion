@@ -29,12 +29,13 @@ import { requireStepUpForEnrolled } from "../auth/step-up";
 import { sendWorkspaceMfaNotices } from "../auth/workspace-mfa-notices";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
-import { sendEmail } from "../email/resend";
+import { sendEmail } from "../email/send";
 import { renderEmailHtml } from "../email/html";
 import { getEnv } from '../env';
 import type { Env } from '../env';
 import { reportHandledFailure } from "../observability/capture";
 import { errorResponse } from "../http/errors";
+import { keyedHash, signInOf, toHex } from "../sign-in/secrets";
 import { parseJsonBody } from "./core/http";
 
 export const mfaRoutes = new Hono<AppEnv>();
@@ -73,14 +74,18 @@ function normalise(code: string): string {
   return code.trim().toUpperCase().replaceAll(/[^0-9A-Z]/g, "");
 }
 
-async function hash(code: string): Promise<string> {
+/**
+ * With our own sign-in the hash needs SIGN_IN_SECRET too: fifty random bits are few
+ * enough to try them all against a copy of the database.
+ */
+async function hash(env: Env, code: string): Promise<string> {
   const digest = await crypto.subtle.digest(
     "SHA-256",
     new TextEncoder().encode(normalise(code)),
   );
-  return [...new Uint8Array(digest)]
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
+  const plain = toHex(new Uint8Array(digest));
+  const signIn = signInOf(env);
+  return signIn === null ? plain : `keyed1:${toHex(await keyedHash(signIn, "recovery-code", plain))}`;
 }
 
 interface FactorRow {
@@ -171,7 +176,7 @@ mfaRoutes.post("/mfa/recovery-codes", async (c) => {
   }
 
   const codes = generateCodes();
-  const hashes = await Promise.all(codes.map(hash));
+  const hashes = await Promise.all(codes.map(async (code) => hash(env, code)));
   const { error: storeError } = await db.rpc("api_mfa_set_recovery_codes", {
     p_user_id: userId,
     p_hashes: hashes,
@@ -206,7 +211,7 @@ mfaRoutes.post("/mfa/recover", async (c) => {
 
   const { data, error } = await db.rpc("api_mfa_consume_recovery_code", {
     p_user_id: userId,
-    p_hash: await hash(body.code),
+    p_hash: await hash(env, body.code),
   });
   if (error) throw new Error(`recovery code consume failed: ${error.message}`);
   const result = data as { outcome: string; remaining?: number };
@@ -353,7 +358,7 @@ mfaRoutes.put("/company/mfa", requireCapability("workspace.own"), async (c) => {
  * goes to them and nobody else — not the owner, not the workspace.
  *
  * Best-effort: the action has already happened by the time this runs, and a
- * Resend outage must not turn a completed recovery into a 500 that invites
+ * mail outage must not turn a completed recovery into a 500 that invites
  * somebody to burn a second code.
  */
 async function notifyAccount(

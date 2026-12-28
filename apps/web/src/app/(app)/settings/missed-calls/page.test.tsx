@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CompanyView } from "@/lib/api/types";
+import { renderOpen } from "@/test/open-cards";
 import CallingSettingsPage from "./page";
 import type * as VoicemailGreetings from "@/lib/api/voicemail-greetings";
 
@@ -128,7 +129,7 @@ describe("/settings/missed-calls — D43 Calling surface", () => {
   });
 
   it("offers the three screening choices with the divert-to-voicemail promise", () => {
-    const html = render();
+    const html = renderOpen(withClient(<CallingSettingsPage />)).container.innerHTML;
     expect(html).toContain("Ring with a warning");
     expect(html).toContain("Send to voicemail");
     expect(html).toContain("flagged by mistake can still leave a message");

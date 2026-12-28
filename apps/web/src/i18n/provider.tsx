@@ -5,6 +5,7 @@ import { createContext, useContext, useEffect, useMemo } from "react";
 import { DEFAULT_LOCALE, resolveUiLocale } from '@loonext/shared';
 import type { Locale } from '@loonext/shared';
 
+import { publishReaderTranslate } from './reader';
 import { makeTranslate } from './translate';
 import type { Translate } from './translate';
 
@@ -88,6 +89,7 @@ export function LocaleProvider({
   useEffect(() => {
     document.documentElement.lang = value.locale;
   }, [value.locale]);
+  useEffect(() => publishReaderTranslate(value.t), [value.t]);
 
   return (
     <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider>

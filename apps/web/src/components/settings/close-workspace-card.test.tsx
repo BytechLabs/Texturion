@@ -316,7 +316,7 @@ describe("CloseWorkspaceCard, when the server asks who is doing this", () => {
     refuseOnce("confirmation_code_required");
     pressClose();
 
-    // A dialog whose only working control is "Send it again" has wasted a trip.
+    // A dialog whose only working control is "Send a new code" has wasted a trip.
     expect(requestCode).toHaveBeenCalledWith("close_workspace");
     await answer("123456");
 

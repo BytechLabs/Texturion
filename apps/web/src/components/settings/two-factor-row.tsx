@@ -44,21 +44,6 @@ import { getSupabaseBrowser } from "@/lib/supabase/browser";
  */
 
 /**
- * What `mfa.verify` wants for a passkey's `credential_response`.
- *
- * Named here because the SDK does not re-export the type and reaching into
- * `@supabase/auth-js` directly would depend on a package this app does not
- * declare. See the cast site for why an instance needs describing at all.
- */
-type SdkCredentialResponse = Parameters<
-  ReturnType<typeof getSupabaseBrowser>["auth"]["mfa"]["verify"]
-> extends [infer P]
-  ? P extends { webauthn: { credential_response: infer C } }
-    ? C
-    : never
-  : never;
-
-/**
  * GoTrue keeps a setup that was started and closed, and refuses a second one
  * with the same name.
  */
@@ -128,118 +113,6 @@ export function TwoFactorRow({
         error_ instanceof Error
           ? error_.message
           : t("settingsMore.tfaStartFailed"),
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  /**
-   * #473 — enrol a passkey, which is the same protection without typing digits.
-   *
-   * #314 shipped codes from an authenticator app and said in its own words that
-   * passkeys suit these users better. It is right: a tradesperson holds ONE
-   * phone, and the authenticator sits on the same screen as the app asking for
-   * the six digits. A passkey is Face ID or a fingerprint instead.
-   *
-   * A SECOND FACTOR AND NEVER THE PASSWORD (D125). The credential lives on the
-   * device, so a phone in a skip would otherwise be an account nobody can reach
-   * except through the recovery codes — which turns the last resort into the
-   * primary key.
-   *
-   * Four steps against GoTrue. `challenge` hands back credential options with
-   * real ArrayBuffers and `verify` serialises the authenticator's answer itself,
-   * so there is no base64url plumbing here to get wrong — the two casts below are
-   * a disagreement about type vintages, explained where they are. The vendor
-   * marks these methods experimental, which is survivable for
-   * an ADDITIONAL factor — a broken ceremony falls back to an authenticator app
-   * or the codes — and is the second reason D125 refuses to let it stand alone.
-   */
-  async function beginPasskey() {
-    setBusy(true);
-    setError(null);
-    try {
-      await removeUnfinishedFactors();
-      const supabase = getSupabaseBrowser();
-      const { data: factor, error: enrolError } = await supabase.auth.mfa.enroll({
-        factorType: "webauthn",
-        friendlyName: t("settingsMore.tfaPasskeyFactorName", {
-          date: new Date().toLocaleDateString(t.locale),
-        }),
-      });
-      if (enrolError || !factor) throw enrolError ?? new Error("enrol failed");
-
-      const { data: challenge, error: challengeError } =
-        await supabase.auth.mfa.challenge({
-          factorId: factor.id,
-          webauthn: {
-            rpId: window.location.hostname,
-            rpOrigins: [window.location.origin],
-          },
-        });
-      if (challengeError || !challenge) {
-        throw challengeError ?? new Error("challenge failed");
-      }
-      if (challenge.webauthn.type !== "create") {
-        // Enrolling a fresh factor can only be a creation ceremony. If the
-        // server asks for an assertion instead, something is being replayed and
-        // the honest move is to stop rather than sign whatever was sent.
-        throw new Error(t("settingsMore.tfaUnexpectedStep"));
-      }
-
-      // TWO CASTS, ONE REASON, AND IT IS A TYPE VINTAGE RATHER THAN A DOUBT.
-      //
-      // The SDK models WebAuthn Level 3 (`…OptionsFuture`, credentials carrying
-      // `parseCreationOptionsFromJSON`); the TypeScript DOM library we compile
-      // against models Level 2. The RUNTIME values are exactly what each side
-      // wants — the browser accepts the options the server sent, and the SDK
-      // serialises the credential the browser returned — so the disagreement is
-      // between two descriptions of the same object, one written later than the
-      // other. Casting here, at the DOM boundary, is narrower and more honest
-      // than widening either type or reaching for the SDK's undeclared
-      // experimental wrapper.
-      const credential = await navigator.credentials.create({
-        publicKey: challenge.webauthn.credential_options
-          .publicKey as unknown as PublicKeyCredentialCreationOptions,
-      });
-      if (!credential) {
-        // The browser returns null when the person dismisses the sheet. Not an
-        // error to shout about — they simply changed their mind.
-        setStep({ kind: "idle" });
-        return;
-      }
-
-      const { error: verifyError } = await supabase.auth.mfa.verify({
-        factorId: factor.id,
-        challengeId: challenge.id,
-        webauthn: {
-          rpId: window.location.hostname,
-          rpOrigins: [window.location.origin],
-          type: "create",
-          // The other half, and its own flavour of the same thing: the SDK's
-          // parameter names the credential CLASS, whose Level 3 typing carries
-          // static `parse…FromJSON` helpers, where what it wants is an instance.
-          // An instance therefore does not satisfy it, and no runtime difference
-          // exists — this is the object the browser just produced.
-          credential_response: credential as unknown as SdkCredentialResponse,
-        },
-      });
-      if (verifyError) throw verifyError;
-
-      // The SAME rule as the authenticator path, and it is the one that matters:
-      // codes only after the factor is proven, and shown before anything else.
-      // A passkey armed with no spare key is a lock on a business phone line
-      // whose only key is inside a phone.
-      const { codes } = await issueCodes.mutateAsync();
-      showCodes(codes);
-    } catch (error_) {
-      setError(
-        error_ instanceof Error
-          ? // The browser's own message is better than ours here: "the operation
-            // either timed out or was not allowed" is what a person needs to
-            // read when their fingerprint was not recognised.
-            error_.message
-          : t("settingsMore.tfaPasskeyFailed"),
       );
     } finally {
       setBusy(false);
@@ -339,11 +212,6 @@ export function TwoFactorRow({
   const factorTypes = factors.map((factor) => factor.type);
   const missing = missingMfaFactorTypes(factorTypes);
 
-  // A browser without passkeys would show a button that opens nothing.
-  const passkeysAvailable =
-    typeof window !== "undefined" &&
-    typeof window.PublicKeyCredential === "function";
-
   const problem = error && step.kind === "idle" && (
     <p role="alert" className="text-sm text-destructive">{error}</p>
   );
@@ -353,26 +221,11 @@ export function TwoFactorRow({
       {isOnlyTask && !enrolled ? (
         <SettingRow
           label={label}
-          hint={
-            passkeysAvailable
-              ? `${t("account.twoFactorHint")} ${t("account.passkeyHint")}`
-              : t("account.twoFactorHint")
-          }
+          hint={t("account.twoFactorHint")}
         >
-          <div className="flex flex-wrap gap-2">
-            {passkeysAvailable && (
-              <Button disabled={busy} onClick={() => { void beginPasskey(); }}>
-                {t("settingsMore.tfaUsePasskey")}
-              </Button>
-            )}
-            <Button
-              variant={passkeysAvailable ? "outline" : "default"}
-              disabled={busy}
-              onClick={() => { void beginEnrolment(); }}
-            >
-              {t("settingsMore.tfaUseAuthenticator")}
-            </Button>
-          </div>
+          <Button disabled={busy} onClick={() => { void beginEnrolment(); }}>
+            {t("settingsMore.tfaUseAuthenticator")}
+          </Button>
           {problem}
         </SettingRow>
       ) : (
@@ -411,14 +264,6 @@ export function TwoFactorRow({
           </DialogHeader>
           {enrolled ? (
             <div className="divide-y divide-border-subtle">
-              {/* #473: only the kind that is missing is offered. */}
-              {missing.includes("webauthn") && passkeysAvailable && (
-                <ItemRow
-                  title={t("settingsMore.tfaAddPasskey")}
-                  disabled={busy}
-                  onOpen={() => { void beginPasskey(); }}
-                />
-              )}
               {missing.includes("totp") && (
                 <ItemRow
                   title={t("settingsMore.tfaAddAuthenticator")}
@@ -451,14 +296,6 @@ export function TwoFactorRow({
             </div>
           ) : (
             <div className="divide-y divide-border-subtle">
-              {passkeysAvailable && (
-                <ItemRow
-                  title={t("settingsMore.tfaUsePasskey")}
-                  detail={t("account.passkeyHint")}
-                  disabled={busy}
-                  onOpen={() => { void beginPasskey(); }}
-                />
-              )}
               <ItemRow
                 title={t("settingsMore.tfaUseAuthenticator")}
                 disabled={busy}
@@ -518,13 +355,6 @@ export function TwoFactorRow({
                 </div>
               </div>
               <DialogFooter>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={closeScan}
-                >
-                  {t("common.cancel")}
-                </Button>
                 <Button
                   type="button"
                   disabled={busy || code.replaceAll(/\D/g, "").length < 6}
@@ -634,7 +464,7 @@ export function TwoFactorRow({
       </Dialog>
 
       <Dialog open={confirmOff} onOpenChange={setConfirmOff}>
-        <DialogContent>
+        <DialogContent showCloseButton={false}>
           <DialogHeader>
             <DialogTitle>{t("settingsMore.tfaTurnOffTitle")}</DialogTitle>
             <DialogDescription>

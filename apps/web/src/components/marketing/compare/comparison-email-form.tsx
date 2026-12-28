@@ -18,9 +18,7 @@ import { CONSENT_LABEL, CONSENT_LABEL_FR } from "./comparison-consent";
  * #312 — the one thing a non-converting visitor can do besides leave.
  *
  * Somebody who reads this page and closes the tab is invisible: no account, no
- * email, no signal. Everything else #312 asked for was already shipped — the
- * 30-day money-back guarantee is the trial, and /contact already lets somebody
- * raise their hand. This is the population in between: interested enough to
+ * email, no signal. /contact already lets somebody raise their hand. This is the population in between: interested enough to
  * compare, not ready to buy.
  *
  * ---------------------------------------------------------------------------

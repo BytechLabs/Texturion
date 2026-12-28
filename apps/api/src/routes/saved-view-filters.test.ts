@@ -64,6 +64,7 @@ const NOT_A_FILTER: Record<string, string> = {
   conversation_id:
     "scopes the task list to one thread, which is how the thread screen " +
     "embeds it — not a lens somebody chooses",
+  keys: "which of the caller's own sends the server already has",
   surface: "which saved-view surface is being asked about, not a filter on it",
   scope:
     "#693: 'this one' or 'this and future' on a repeating task's tag or " +

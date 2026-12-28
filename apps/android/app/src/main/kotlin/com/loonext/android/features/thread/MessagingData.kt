@@ -1122,14 +1122,13 @@ fun threadSummaryRefusal(reason: String, standing: CarrierStanding?): ThreadSumm
  * Returns null when it is daytime there, because a clock that sits on screen
  * all day is furniture and furniture is not read.
  *
- * It says when the time is a guess: a phone keeps its area code when its owner
- * moves, and a clock read off our own workspace is not theirs at all.
+ * "About" covers a time read off their area code. A clock read off our own
+ * workspace is not theirs at all, so that one says so.
  */
 fun theirTimeLine(clock: DestinationClock?, locale: String? = null): String? {
     if (clock == null || !clock.quiet) return null
     val key = when (clock.source) {
-        "contact" -> "thread.theirTimeSet"
-        "area_code" -> "thread.theirTimeAreaCode"
+        "contact", "area_code" -> "thread.theirTimeSet"
         else -> "thread.theirTimeUnknown"
     }
     return AppStrings.translate(

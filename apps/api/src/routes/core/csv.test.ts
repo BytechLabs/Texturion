@@ -1,4 +1,7 @@
+import { contactFileText } from "@loonext/shared";
 import { describe, expect, it } from "vitest";
+
+import cases from "../../../../../packages/shared/vectors/contact-files.json";
 
 import {
   csvField,
@@ -8,6 +11,12 @@ import {
   parseCsv,
   serializeCsv,
 } from "./csv";
+
+describe("the files every app reads the same way", () => {
+  it.each(cases.csv)("$name", ({ file, rows }) => {
+    expect(parseCsv(contactFileText(Buffer.from(file, "base64")))).toEqual(rows);
+  });
+});
 
 describe("parseCsv (RFC 4180 subset)", () => {
   it("parses plain rows with LF and CRLF endings", () => {

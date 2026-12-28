@@ -8,9 +8,10 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
+import androidx.core.app.Person
 import androidx.core.app.ServiceCompat
 import com.loonext.android.R
-import com.loonext.android.push.ChannelIds
+import com.loonext.android.push.ONGOING_CALLS_CHANNEL
 import com.loonext.android.push.ensureChannels
 
 /**
@@ -53,17 +54,20 @@ class CallForegroundService : Service() {
         private const val EXTRA_TITLE = "title"
         private const val EXTRA_TEXT = "text"
         private const val EXTRA_SINCE = "since"
+        private const val EXTRA_ONGOING = "ongoing"
 
         private var startRequested = false
 
         /** Hold the process + mic for a call, and post/UPDATE its notification.
-         *  Idempotent — call it again to change the title/status. */
+         *  Idempotent — call it again to change the title/status. [ongoing] is a call the
+         *  user is in, not one still ringing. */
         @Synchronized
         fun start(
             context: Context,
             title: String,
             text: String? = null,
             sinceMs: Long? = null,
+            ongoing: Boolean = false,
         ) {
             runCatching {
                 val intent = Intent(context, CallForegroundService::class.java)
@@ -71,6 +75,7 @@ class CallForegroundService : Service() {
                     .putExtra(EXTRA_TITLE, title)
                     .putExtra(EXTRA_TEXT, text ?: deviceCopy("telephony.callInProgress"))
                     .putExtra(EXTRA_SINCE, sinceMs ?: 0L)
+                    .putExtra(EXTRA_ONGOING, ongoing)
                 if (context.startForegroundService(intent) != null) startRequested = true
             }
         }
@@ -110,7 +115,8 @@ class CallForegroundService : Service() {
             deviceCopy("telephony.callInProgress")
         }
         val since = intent?.getLongExtra(EXTRA_SINCE, 0L) ?: 0L
-        val notification = buildNotification(title, text, since.takeIf { it > 0L })
+        val ongoing = intent?.getBooleanExtra(EXTRA_ONGOING, false) ?: false
+        val notification = buildNotification(title, text, since.takeIf { it > 0L }, ongoing)
         // We were started with startForegroundService, so we MUST reach a successful
         // startForeground or the system kills the app ("did not then call
         // Service.startForeground"). Declaring the `microphone` type REQUIRES
@@ -152,9 +158,14 @@ class CallForegroundService : Service() {
         // no-op by design (see class docs); stopWithTask="false" backs this up.
     }
 
-    private fun buildNotification(title: String, text: String, sinceMs: Long?): Notification {
+    /**
+     * A call the user is in takes the system's own call notice, which Android also shows as
+     * a timer in the status bar while another app is open. The style is allowed because this
+     * is a foreground service's notification.
+     */
+    private fun buildNotification(title: String, text: String, sinceMs: Long?, ongoing: Boolean): Notification {
         ensureChannels(this)
-        val builder = NotificationCompat.Builder(this, ChannelIds.MISSED_CALLS)
+        val builder = NotificationCompat.Builder(this, ONGOING_CALLS_CHANNEL)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle(title)
             .setContentText(text)
@@ -165,6 +176,10 @@ class CallForegroundService : Service() {
             .setContentIntent(CallNotifier.openCallScreenIntent(this))
         if (sinceMs != null) {
             builder.setWhen(sinceMs).setUsesChronometer(true).setShowWhen(true)
+        }
+        if (ongoing) {
+            val caller = Person.Builder().setName(title).setImportant(true).build()
+            builder.setStyle(NotificationCompat.CallStyle.forOngoingCall(caller, CallNotifier.hangUpIntent(this)))
         }
         return builder.build()
     }

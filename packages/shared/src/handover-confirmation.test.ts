@@ -6,6 +6,7 @@ import {
   HANDOVER_CONFIRM_FIELD,
   HANDOVER_CONFIRM_REJECTED,
   HANDOVER_CONFIRM_RESEND,
+  HANDOVER_CONFIRM_RESENT,
   HANDOVER_CONFIRM_SUBMIT,
   HANDOVER_CONFIRM_SUBMITTING,
   HANDOVER_CONFIRM_TITLE,
@@ -194,18 +195,17 @@ describe("what the dialog says (#537)", () => {
     );
   });
 
-  it("mentions the email code's limits where somebody can act on them", () => {
-    // Ten minutes and one use are the two things that turn "it didn't work" into
-    // "ask for another", which is the next thing they need to do.
-    expect(say(HANDOVER_CONFIRM_WHERE.email)).toContain("once");
-    expect(say(HANDOVER_CONFIRM_WHERE.email)).toContain("ten minutes");
+  it("tells somebody whose code failed how to go on", () => {
+    // The email says how long a code lasts. Here it only has to lead to the button.
+    expect(say(HANDOVER_CONFIRM_REJECTED)).toContain("new one");
+    expect(say(HANDOVER_CONFIRM_RESEND)).toContain("new code");
   });
 
   it("never promises to resend an authenticator code", () => {
     // There is nothing to resend — the app generates them. A Resend button on
     // that path would imply we could send one, which we cannot.
-    expect(say(HANDOVER_CONFIRM_RESEND).toLowerCase()).toContain("again");
-    expect(say(HANDOVER_CONFIRM_WHERE.authenticator)).not.toContain("again");
+    expect(say(HANDOVER_CONFIRM_RESEND)).toContain("Send");
+    expect(say(HANDOVER_CONFIRM_WHERE.authenticator)).not.toMatch(/sen[dt]/);
   });
 
   it("says one thing when a code is refused, inventing no distinction", () => {
@@ -250,6 +250,7 @@ describe("#228 the handover challenge reads in both languages", () => {
       HANDOVER_CONFIRM_SUBMIT,
       HANDOVER_CONFIRM_SUBMITTING,
       HANDOVER_CONFIRM_RESEND,
+      HANDOVER_CONFIRM_RESENT,
       HANDOVER_CONFIRM_REJECTED,
       ...Object.values(HANDOVER_CONFIRM_WHERE),
     ];
@@ -267,12 +268,5 @@ describe("#228 the handover challenge reads in both languages", () => {
     expect(sayFr(HANDOVER_CONFIRM_WHERE.authenticator)).not.toBe(
       sayFr(HANDOVER_CONFIRM_WHERE.email),
     );
-  });
-
-  it("keeps the email code's limits in the French too", () => {
-    // "Once, and expires in ten minutes" is the part somebody acts on. A
-    // translation that dropped it would leave a French reader waiting on a code
-    // that died while they looked for it.
-    expect(sayFr(HANDOVER_CONFIRM_WHERE.email)).toMatch(/dix minutes|10 minutes/i);
   });
 });

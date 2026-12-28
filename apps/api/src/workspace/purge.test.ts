@@ -16,6 +16,7 @@ import type { FetchRoute } from '../test/support';
 import { releaseCompanyNumbers } from "../telnyx/provisioning";
 import { deactivateCampaign } from "../telnyx/registration";
 import { purgeClosedWorkspaces } from "./purge";
+import { EMAIL_URL, sentEmail } from "../test/email-support";
 
 vi.mock(import("../observability/capture"), async () =>
   (await import("../test/capture-mock")).captureModuleMock(),
@@ -117,17 +118,13 @@ function world(options: WorldOptions = {}): {
 
   const emails: { to: string[]; subject: string; text: string }[] = [];
   const resendRoute: FetchRoute = async (url, request) => {
-    if (url.href !== "https://api.resend.com/emails") return undefined;
+    if (url.href !== EMAIL_URL) return undefined;
     emails.push(
-      await request.clone().json<{
-        to: string[];
-        subject: string;
-        text: string;
-      }>(),
+      await sentEmail(request),
     );
     return options.mailFails
-      ? Response.json({ message: "boom" }, { status: 500 })
-      : Response.json({ id: "email_1" });
+      ? Response.json({ message: "boom" }, { status: 400 })
+      : Response.json({ MessageId: "email_1" });
   };
 
   // Storage first: the Supabase stub claims every URL on that origin,

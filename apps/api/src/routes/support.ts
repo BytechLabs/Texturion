@@ -10,7 +10,7 @@ import { recordAuditFromRequest } from "../audit/log";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { emailLayout, toHtml } from "../email/html";
-import { sendEmail } from "../email/resend";
+import { sendEmail } from "../email/send";
 import { getEnv } from "../env";
 import { errorResponse } from "../http/errors";
 import { parseJsonBody } from "./core/http";
@@ -111,6 +111,7 @@ supportRoutes.post("/support", async (c) => {
     subject: body.about ? `Problem: ${body.about.replaceAll("_", " ")}` : `Message from ${workspace}`,
     text,
     html: emailLayout(toHtml(text)),
+    orThrow: true,
   });
   return c.json({ reply_to: email }, 201);
 });

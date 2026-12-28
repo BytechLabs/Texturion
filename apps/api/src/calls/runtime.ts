@@ -215,6 +215,7 @@ export interface SessionRuntime {
     companyId: string;
     userIds: string[];
     caller: string | null;
+    callerName: string | null;
     sessionId: string;
   }): Promise<{ unreachableUserIds: string[] }>;
   pushCallEnd(input: {
@@ -295,6 +296,7 @@ async function legAlive(env: Env, ccid: string): Promise<boolean> {
     const response = await telnyxRequest<{ data?: { is_alive?: boolean } }>(env, {
       method: "GET",
       path: `/v2/calls/${ccid}`,
+      once: true,
     });
     return response.data?.is_alive === true;
   } catch (error) {
@@ -383,6 +385,29 @@ function sipCallerName(value: string | null | undefined): string | null {
   return name ? Array.from(name).slice(0, 80).join("") : null;
 }
 
+/**
+ * The caller, in the one field a phone's wake-up push carries: "Dana Smith
+ * +16045550109", or the number alone. An iPhone that is asleep has to say who
+ * is calling before it can reach us, and the push's number is always our own
+ * line. The number at the end is also how the app tells a caller from the
+ * network's name for that line.
+ *
+ * Telnyx takes letters, digits, spaces and -_~!.+ and at most 128 characters.
+ * Anything else would refuse the whole dial, and the phone would not ring, so
+ * accents are taken off and the rest is left out. The full name follows in
+ * X-Loonext-Caller-Name.
+ */
+export function pushCallerLabel(caller: string, name: string | null): string {
+  const plain = (name ?? "")
+    .normalize("NFD")
+    .replaceAll(/\p{M}+/gu, "")
+    .replaceAll(/['\u2019]/gu, "")
+    .replaceAll(/[^A-Za-z0-9 \-_~!.]+/gu, " ")
+    .replaceAll(/ +/gu, " ")
+    .trim();
+  return /[A-Za-z0-9]/u.test(plain) ? `${plain} ${caller}` : caller;
+}
+
 async function resolveInboundCallerName(
   db: SupabaseClient,
   companyId: string,
@@ -438,6 +463,9 @@ export function createSessionRuntime(env: Env, waitUntil?: WaitUntil): SessionRu
               connection_id: env.TELNYX_VOICE_CONNECTION_ID,
               to: input.sipTarget,
               from: input.fromE164,
+              ...(input.caller && /^\+[1-9]\d{6,14}$/u.test(input.caller)
+                ? { from_display_name: pushCallerLabel(input.caller, name) }
+                : {}),
               // Makes the ONE non-idempotent command in the journal safe to
               // replay: Telnyx returns 202 + the original call_control_id
               // instead of ringing a second billable leg. Omitted only if a
@@ -1259,6 +1287,7 @@ export function createSessionRuntime(env: Env, waitUntil?: WaitUntil): SessionRu
           companyId: input.companyId,
           userIds: input.userIds,
           caller: input.caller,
+          callerName: input.callerName,
           callSessionId: input.sessionId,
         },
       );

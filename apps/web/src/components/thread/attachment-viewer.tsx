@@ -86,7 +86,8 @@ export function AttachmentViewer({
           event.preventDefault();
           focusBeforeOpen.current.focus();
         }}
-        className="max-w-[calc(100%-1rem)] gap-0 overflow-hidden border-app-line bg-app-paper p-0 text-app-ink sm:max-w-4xl"
+        className="max-w-[calc(100%-1rem)] border-app-line bg-app-paper text-app-ink sm:max-w-4xl"
+        bodyClassName="gap-0 p-0"
       >
         <DialogTitle className="px-4 py-4 pr-14 text-base">
           {title ?? (kind === "image" ? t("thread.photo") : t("thread.mediaVideo"))}

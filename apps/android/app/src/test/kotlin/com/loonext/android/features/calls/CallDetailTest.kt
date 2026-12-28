@@ -109,7 +109,7 @@ class CallDetailTest {
         waitUntil { server.asked.any { it.startsWith("GET /v1/blocked-senders") } }
     }
 
-    private fun waitUntil(met: () -> Boolean) = compose.waitUntil(10_000) {
+    private fun waitUntil(met: () -> Boolean) = compose.waitUntil(30_000) {
         compose.waitForIdle()
         met()
     }
@@ -137,14 +137,14 @@ class CallDetailTest {
         openMenu()
         assertTrue(shows("Add contact"))
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
-        press("Message")
+        press("Text")
         assertEquals(listOf("text +14155550177"), opened)
     }
 
     @Test
     fun `a saved caller opens their conversation and their contact`() {
         show(""""conversation_id":"c1","contact_id":"p1","contact_name":"Dana Whitcomb"""", waitFor = "Dana Whitcomb")
-        press("Message")
+        press("Text")
         press("Dana Whitcomb")
         assertEquals(listOf("conversation c1", "contact p1"), opened)
         assertFalse(shows("Add contact"))

@@ -64,16 +64,11 @@ enum ThreadStrings {
             "quotes.statusExpired":
                 "Expired",
             "quotes.outstandingTitle":
-                "Waiting on an answer",
-            "quotes.chase":
-                "Chase",
-            "quotes.chasing":
-                "Chasing",
-            "quotes.chaseNote":
-                "Chase the {amount} quote: {description}",
+                "Quotes with no answer",
             "quotes.showAll": "Show all {count}",
             "quotes.remind": "Send a reminder",
             "quotes.reminded": "Reminded",
+            "quotes.opened": "Opened",
             "quotes.change": "Change",
             "quotes.quoteAgain": "Quote again",
             "quotes.replaces": "Sending this withdraws the quote they have now.",
@@ -431,10 +426,7 @@ enum ThreadStrings {
             "thread.savedReplies": "Saved replies",
             "thread.noTemplates": "No saved replies yet. Add them in Settings.",
             "thread.nothingMatches": "Nothing matches.",
-            "thread.templateHint":
-                "Type / in the composer to open these inline. They are shared with the crew.",
             "thread.searchTemplates": "Search saved replies…",
-            "thread.insert": "Insert",
 
             // --- Send later (#233 / #539) --------------------------------------------------
             "thread.sendAt": "Send at",
@@ -581,10 +573,8 @@ enum ThreadStrings {
             "thread.mergeBusinessName": "Business",
             "thread.mergeOurNumber": "Our number",
             "thread.serverOnlyTokensNote": "The day and time fill in when you send.",
-            "thread.mmsSegments": "MMS, sent in {count} parts",
-            "thread.sentInOnePart": "Sent in 1 part",
-            "thread.sentInParts": "Sent in {count} parts",
-            "thread.scheduledConfirm": "Sending {when}.",
+            "thread.countsAsOne": "Counts as 1 message",
+            "thread.countsAsMany": "Counts as {count} messages",
             "thread.scheduledEditText": "Edit text",
             "thread.scheduledChangeTime": "Change time",
             "thread.scheduledUpdateFailed": "That scheduled text could not be updated. Try again.",
@@ -603,11 +593,10 @@ enum ThreadStrings {
             "thread.clockHoursAhead": "{count} hours ahead of you",
             "thread.clockHoursBehind": "{count} hours behind you",
             "thread.theirTimeSet": "It's about {time} where they are.",
-            "thread.theirTimeAreaCode":
-                "It's about {time} where they are, going by their area code.",
             "thread.theirTimeUnknown":
                 "It's about {time} at your business. We don't know their time zone.",
             "thread.setTheirTimezone": "Set their time zone",
+            "thread.sendAtTime": "Send at {time}",
             "thread.duplicateReplyNamed": "{name} replied {ago}.",
             "thread.duplicateReplyAuto": "An automatic reply went out {ago}.",
             "thread.agoJustNow": "just now",
@@ -888,16 +877,11 @@ enum ThreadStrings {
             "quotes.statusExpired":
                 "Expiré",
             "quotes.outstandingTitle":
-                "En attente d'une réponse",
-            "quotes.chase":
-                "Relancer",
-            "quotes.chasing":
-                "Relance prévue",
-            "quotes.chaseNote":
-                "Relancer le devis de {amount} : {description}",
+                "Devis sans réponse",
             "quotes.showAll": "Tout afficher ({count})",
             "quotes.remind": "Envoyer un rappel",
             "quotes.reminded": "Rappel envoyé",
+            "quotes.opened": "Ouvert",
             "quotes.change": "Modifier",
             "quotes.quoteAgain": "Refaire le devis",
             "quotes.replaces": "L'envoi de ce devis retire celui que le client a déjà.",
@@ -1259,18 +1243,14 @@ enum ThreadStrings {
             "thread.savedReplies": "Réponses enregistrées",
             "thread.noTemplates": "Aucune réponse enregistrée. Ajoutez-en dans les paramètres.",
             "thread.nothingMatches": "Aucun résultat.",
-            "thread.templateHint":
-                "Tapez / dans la zone de rédaction pour les ouvrir. Ils sont partagés avec "
-                + "l'équipe",
             "thread.searchTemplates": "Rechercher dans les réponses enregistrées…",
-            "thread.insert": "Insérer",
 
             // --- Send later (#233 / #539) --------------------------------------------------
             "thread.sendAt": "Envoyer à",
             "thread.schedule": "Programmer",
             "thread.whichClock": "Quelle heure",
             "thread.workspaceTime": "L'heure de votre espace de travail",
-            "thread.quietHoursTitle": "Ça arrive tard chez lui",
+            "thread.quietHoursTitle": "Ça arrive tard là-bas",
             "thread.scheduleAnyway": "Programmer quand même",
             "thread.pickAnotherTime": "Choisir une autre heure",
 
@@ -1287,19 +1267,19 @@ enum ThreadStrings {
             "thread.recipientPlaceholder": "Nom ou numéro de téléphone",
             "thread.clearRecipient": "Effacer le destinataire",
             "thread.noContactMatch":
-                "Aucune correspondance dans les contacts. Ceci démarre une nouvelle "
+                "Aucun client ne correspond. Ceci démarre une nouvelle "
                 + "conversation.",
             "thread.willText": "Textera {number}",
             "thread.fromNumber": "De : {number}",
             "thread.fromNumberLabel": "Envoyer depuis",
             "thread.sendText": "Envoyer le texto",
-            "thread.lateThereTitle": "Il est tard chez lui",
+            "thread.lateThereTitle": "Il est tard là-bas",
             "thread.lateThereBody": "Il est {time} à ce numéro. Envoyer quand même ?",
             "thread.lateThereUnknown": "entre 20 h et 8 h",
             "thread.wait": "Attendre",
             "thread.theirTimeAskFirst":
                 "Il est {time} chez ce client. Nous demanderons avant d'envoyer.",
-            "thread.theirTime": "Il est {time} chez lui.",
+            "thread.theirTime": "Il est {time} là-bas.",
 
             // ── #228 pass 2: the composer, the timeline's system lines,
             //    the catch-up and the wrap-up ─────────────────────────────
@@ -1420,10 +1400,8 @@ enum ThreadStrings {
             "thread.mergeOurNumber": "Notre numéro",
             "thread.serverOnlyTokensNote":
                 "Le jour et l'heure se remplissent à l'envoi.",
-            "thread.mmsSegments": "MMS, envoyé en {count} parties",
-            "thread.sentInOnePart": "Envoyé en 1 partie",
-            "thread.sentInParts": "Envoyé en {count} parties",
-            "thread.scheduledConfirm": "Envoi {when}.",
+            "thread.countsAsOne": "Compte pour 1 message",
+            "thread.countsAsMany": "Compte pour {count} messages",
             "thread.scheduledEditText": "Modifier le texte",
             "thread.scheduledChangeTime": "Changer l’heure",
             "thread.scheduledUpdateFailed": "Impossible de modifier ce texto programmé. Réessayez.",
@@ -1442,12 +1420,11 @@ enum ThreadStrings {
             "thread.clockAnHourBehind": "une heure en retard sur vous",
             "thread.clockHoursAhead": "{count} heures en avance sur vous",
             "thread.clockHoursBehind": "{count} heures en retard sur vous",
-            "thread.theirTimeSet": "Il est environ {time} chez lui.",
-            "thread.theirTimeAreaCode":
-                "Il est environ {time} chez lui, d'après son indicatif régional.",
+            "thread.theirTimeSet": "Il est environ {time} là-bas.",
             "thread.theirTimeUnknown":
                 "Il est environ {time} à votre entreprise. Nous ne connaissons pas son fuseau horaire.",
             "thread.setTheirTimezone": "Régler son fuseau horaire",
+            "thread.sendAtTime": "Envoyer à {time}",
             "thread.duplicateReplyNamed": "{name} a répondu {ago}.",
             "thread.duplicateReplyAuto": "Une réponse automatique est partie {ago}.",
             "thread.agoJustNow": "à l'instant",
@@ -1687,10 +1664,10 @@ enum ThreadStrings {
                 "Aucun résumé cette fois-ci. Réessayez, ou lisez la "
                 + "conversation.",
             "thread.summaryStopNotice":
-                "Ce contact a texté STOP. Rien ne peut lui être envoyé, peu importe "
+                "Ce client a texté STOP. Rien ne peut lui être envoyé, peu importe "
                 + "ce qui est écrit ici.",
             "thread.summaryOptedOutNotice":
-                "Ce contact est désabonné. Rien ne peut lui être envoyé, peu "
+                "Ce client est désabonné. Rien ne peut lui être envoyé, peu "
                 + "importe ce qui est écrit ici.",
             "thread.summaryLeftAloneNotice":
                 "Quelqu'un ici a demandé à ne plus être contacté. Vérifiez la "

@@ -117,7 +117,12 @@ for this contract to disclose to one.
 
 ## 6. Sub-processors
 
-Current list, kept public and current: **Telnyx, Stripe, Supabase, Cloudflare, Amazon Web Services, Resend, Google, PostHog**
+Current list, kept public and current: **Telnyx, Stripe, Amazon Web Services, Cloudflare, Google, PostHog**
+
+Supabase was used before. It keeps a full copy of the data from before our
+move, in the United States, until we delete it. Resend was our email service
+before. It keeps recent emails it sent for us, in the United States, until we
+close the account.
 
 Web and Android maps load tiles from the OpenStreetMap Foundation. Automatic
 lookup of saved street addresses is paused.
@@ -153,12 +158,15 @@ the regulator.
 
 ## 9. Deletion and return
 
-- A customer can delete their workspace. Deletion is reversible for **30 days**
-  and irreversible after that.
+- A customer can delete their workspace. They can undo it for **30 days**, and
+  not after that.
 - **Deletion is not complete in every store, and the exceptions are enumerated
-  rather than implied.** Today that is one: a message sent through the website
-  contact form is held outside any workspace, is deleted on its own schedule
-  after a year, and can be removed sooner on request.
+  rather than implied.** Today there are two. A message sent through the
+  website contact form is held outside any workspace, is deleted on its own
+  schedule after a year, and can be removed sooner on request. Backup copies of
+  our database and of deleted files can still hold deleted data for about three
+  months. We only use them to recover the database or a customer's account after something
+  goes wrong, and each copy deletes itself.
 - A user with the `records.delete` permission can delete a message, conversation,
   call, voicemail or contact. Deleted records move to the Trash for **30 days**,
   where the customer can restore them. Purging a message, conversation, call or
@@ -185,7 +193,7 @@ promise this whole document is written to avoid.
 
 ## 11. International transfers
 
-Our database and file storage are in the **United States**. This states where
+Our database is in the **United States**, and stored files are in eastern North America. This states where
 they are and is **not a residency guarantee**. AI inference cannot be confined
 to a country. The OpenStreetMap Foundation's map tiles use a global delivery
 network. The privacy page contains the cross-border disclosure

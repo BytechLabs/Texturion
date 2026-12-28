@@ -21,7 +21,8 @@ struct CallRecord {
                 canOpenDetails: canOpenDetails,
                 canBlock: MemberRole.has(role, Capability.conversationsNote),
                 blocked: blocked.contains { $0.phone_e164 == call.caller_e164 },
-                allowedActions: call.allowed_actions
+                allowedActions: call.allowed_actions,
+                isOutbound: call.direction == "outbound"
             )
         )
     }

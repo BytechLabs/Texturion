@@ -56,6 +56,7 @@ import { notifyDueTasksJob } from "./tasks/due-notice";
 import { runTaskRepeatsJob } from "./tasks/repeat-job";
 import { notifyOverdueTasksJob } from "./tasks/overdue-notice";
 import { notifyVisitsJob } from "./tasks/visit-notice";
+import { sendWaitingEmails } from "./email/send";
 import {
   ApiError,
   errorResponse,
@@ -94,6 +95,11 @@ import { marketingRoutes } from "./routes/marketing";
 import { widgetRoutes } from "./routes/widget";
 import { contactsRoutes } from "./routes/contacts";
 import { conversationsRoutes } from "./routes/conversations";
+import { connectLive, LIVE_PATH, wayOf } from "./live/connect";
+import { passOn } from "./moving";
+import { sweepLiveUpdates, withLiveUpdates } from "./live/outbox";
+import { settleStoredFilesTotal } from "./storage/ceiling";
+import { matchStoredFiles } from "./storage/match";
 import { trashRoutes } from "./routes/trash";
 import { purgeTrash } from "./trash/purge";
 import { processCustomerErasures } from "./trash/customer-erasure";
@@ -125,6 +131,7 @@ import { searchRoutes } from "./routes/search";
 import { sessionsRoutes } from "./routes/sessions";
 import { pruneAuditLog } from "./audit/retention";
 import { pruneUserSessions } from "./auth/session-retention";
+import { sweepAppCounts, sweepAppTokens } from "./connected-apps/sweeps";
 import { prunePublicLinkAccess } from "./crons/retention-prunes";
 import { buildDataExports, pruneExpiredExports } from "./workspace/export";
 import { purgeClosedWorkspaces } from "./workspace/purge";
@@ -133,6 +140,7 @@ import { appReleaseRoutes } from "./routes/app-release";
 import { appReturnRoutes } from "./routes/app-return";
 import { customerDocumentPageRoutes, customerDocumentRoutes } from "./routes/customer-document";
 import { exportDownloadRoutes } from "./routes/export-download";
+import { fileRoutes } from "./routes/files";
 import { exportsRoutes } from "./routes/exports";
 import { auditLogRoutes } from "./routes/audit-log";
 import { settingChoicesRoutes } from "./routes/setting-choices";
@@ -166,7 +174,9 @@ import { templatesRoutes } from "./routes/templates";
 import { textEnablementRoutes } from "./routes/text-enablement";
 import { reportsRoutes } from "./routes/reports";
 import { rigRoutes } from "./routes/rig";
+import { louRoutes } from "./routes/lou";
 import { usageRoutes } from "./routes/usage";
+import { signInRoutes } from "./sign-in/routes";
 import { startNextVisits } from "./crons/next-visits";
 import { expirePaymentRequests } from "./crons/payment-requests";
 import { pollPortRequests } from "./telnyx/porting";
@@ -181,7 +191,6 @@ import {
   retryCampaignAssignments,
 } from "./telnyx/registration";
 import { amazonEmailWebhookRoute } from "./webhooks/amazon-email";
-import { resendWebhookRoute } from "./webhooks/resend";
 import { stripeWebhookRoute } from "./webhooks/stripe";
 import { telnyxWebhookRoute } from "./webhooks/telnyx";
 
@@ -239,6 +248,12 @@ function reportUnexpected(
 
 /** Outermost, so every request runs in its own database-pressure scope. */
 app.use("*", databasePressure(allowedOriginsOf));
+
+/** What a request saves reaches the people looking without holding up its answer. */
+app.use("*", async (c, next) => {
+  const waitUntil = waitUntilOf(c);
+  await (waitUntil === undefined ? next() : withLiveUpdates(waitUntil, next));
+});
 
 /**
  * #586 — security headers on EVERY response, before anything else is mounted.
@@ -344,6 +359,7 @@ app.get("/health/db", async (c) => {
  * Nothing here is sensitive: three version strings and a store URL, which
  * every copy of the app learns on first launch anyway.
  */
+app.route("/", signInRoutes);
 app.route("/", appReleaseRoutes);
 app.route("/", appReturnRoutes);
 // #294 — the page a customer opens with no account. Mounted at the ROOT, not
@@ -358,6 +374,7 @@ app.route("/", publicPaymentRoutes);
 // The page somebody opens from an invite link, before they have an account (D225).
 app.route("/", publicInviteRoutes);
 app.route("/", exportDownloadRoutes);
+app.route("/", fileRoutes);
 app.route("/", customerDocumentPageRoutes);
 
 /**
@@ -371,6 +388,7 @@ app.route("/v1", meRoutes);
 app.route("/v1", companiesRoutes);
 app.route("/v1/billing", billingRoutes);
 app.route("/v1", usageRoutes);
+app.route("/v1", louRoutes);
 // #245: a member manages their OWN schedule feed. The feed itself is public
 // and mounted below — these are the session-bound half.
 app.route("/v1", calendarRoutes);
@@ -463,7 +481,6 @@ app.route("/v1", ringBeaconsRoutes); // D142 ring beacons: device-side ring stag
 app.route("/webhooks/telnyx", telnyxWebhookRoute);
 app.route("/webhooks/stripe", stripeWebhookRoute);
 // #386: delivery outcomes for the eighteen places this product sends email.
-app.route("/webhooks/resend", resendWebhookRoute);
 app.route("/webhooks/amazon-email", amazonEmailWebhookRoute);
 
 /**
@@ -661,6 +678,7 @@ export const CRON_JOBS: Record<CronSchedule, readonly CronEntry[]> = {
   // The scan is a partial index over live clocks only, so a quiet minute costs
   // one indexed lookup returning nothing.
   "* * * * *": [
+    job("job:live-updates", sweepLiveUpdates),
     job("job:lead-chase", runLeadChaseJob),
     // #233: send later. Every minute for the same reason as the ladder above —
     // a coarser cadence would make "8:00am" mean "some time between 8:00 and
@@ -709,6 +727,7 @@ export const CRON_JOBS: Record<CronSchedule, readonly CronEntry[]> = {
     job("job:calendar-sync", runCalendarSyncJob),
     job("job:customer-erasure", processCustomerErasures),
     job("job:webhook-disable-emails", runWebhookDisableEmails),
+    job("job:waiting-emails", sendWaitingEmails),
     job("job:second-factor-notices", sendSecondFactorNotices),
     job("job:close-ended-sessions", closeEndedSessions),
     job("job:deliver-state-transitions", deliverStateTransitions),
@@ -818,9 +837,13 @@ export const CRON_JOBS: Record<CronSchedule, readonly CronEntry[]> = {
   "25 * * * *": [
     job("job:carrier-ceiling", runCarrierCeilingJob),
     job("job:daily-call-spend", runDailyCallSpendJob),
+    job("job:stored-files-total", settleStoredFilesTotal),
+    // D275: ended tokens of connected apps. Hourly, because a token lasts an hour.
+    job("job:sweep-app-tokens", sweepAppTokens),
   ],
   "30 15 * * *": [
     job("job:prune-webhook-events", pruneWebhookEvents),
+    job("job:match-stored-files", matchStoredFiles),
     // #581: the widget's proof-of-number rows. Beside the others because it is
     // the same kind of obligation — except these are strangers' numbers and
     // IPs rather than a customer's, which is the half nobody had a caller for.
@@ -838,6 +861,8 @@ export const CRON_JOBS: Record<CronSchedule, readonly CronEntry[]> = {
     // the tail of this trigger is the notice→enforce pair whose order is
     // load-bearing and must not be pushed around by unrelated arrivals.
     job("job:prune-public-link-access", prunePublicLinkAccess),
+    // D275: what connected apps counted, two days after its day ended.
+    job("job:sweep-app-counts", sweepAppCounts),
     // #691: what has sat in the Trash 30 days, with its storage objects. Beside
     // the workspace purge because it is the same kind of promise, narrower.
     job("job:purge-trash", purgeTrash),
@@ -882,6 +907,14 @@ export const handler = {
     try {
       const unready = await rigUnreadyResponse(env);
       if (unready !== null) return unready;
+      if (new URL(request.url).pathname === LIVE_PATH) {
+        const validated = getEnv(env);
+        const way = wayOf(validated);
+        if (way === null) {
+          return (await passOn(request, validated)) ?? new Response(null, { status: 404 });
+        }
+        return await connectLive(request, validated, way);
+      }
       return await appFor(request, env).fetch(request, env, ctx);
     } catch (error) {
       const rayId = request.headers.get("cf-ray") ?? undefined;
@@ -966,7 +999,9 @@ export const handler = {
     const rigRefusal = await rigDatabaseRefusal(validated);
     if (rigRefusal !== null) throw new Error(`rig cron not run: ${rigRefusal}`);
 
-    await runScheduledJobs(validated, cron, CRON_JOBS[cron], now, waitUntil);
+    await withLiveUpdates(waitUntil, () =>
+      runScheduledJobs(validated, cron, CRON_JOBS[cron], now, waitUntil),
+    );
   },
 } satisfies ExportedHandler<Bindings>;
 
@@ -1025,3 +1060,4 @@ export default handler;
  * wrapper (D146).
  */
 export { CallSessionDO } from "./calls/session-do";
+export { LiveRoomDO } from "./live/room";

@@ -25,7 +25,7 @@ const SIGN_UP_USER = "33333333-4444-4555-8666-777777777777";
 const NOW = Date.UTC(2026, 9, 31, 15);
 /** RFC 4226's test key, in base32. */
 const rfcSeed = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
-const SIGN_UP_EMAIL = "delivered+rig-s35-n0nce@resend.dev";
+const SIGN_UP_EMAIL = "success+rig-s35-n0nce@simulator.amazonses.com";
 
 const jwt = (claims: Record<string, unknown>) => `h.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.s`;
 const rest = (table: string) => `${SUPABASE}/rest/v1/${table}`;
@@ -38,8 +38,8 @@ function probeWith(routes: Record<string, Route>, stateDir?: string) {
     [`GET ${SUPABASE}/auth/v1/admin/users`]: () =>
       json({
         users: [
-          { id: OWNER, email: "delivered+rig-qa-w-owner@resend.dev" },
-          { id: TECH, email: "Delivered+rig-qa-w-technician@resend.dev" },
+          { id: OWNER, email: "success+rig-qa-w-owner@simulator.amazonses.com" },
+          { id: TECH, email: "Success+rig-qa-w-technician@simulator.amazonses.com" },
           { id: SIGN_UP_USER, email: SIGN_UP_EMAIL },
         ],
       }),
@@ -50,9 +50,9 @@ function probeWith(routes: Record<string, Route>, stateDir?: string) {
       "qa-w": {
         company_id: COMPANY,
         members: {
-          owner: { email: "delivered+rig-qa-w-owner@resend.dev", password: "pw" },
-          technician: { email: "delivered+rig-qa-w-technician@resend.dev", password: "pw" },
-          "mfa-member": { email: "delivered+rig-qa-w-mfa-member@resend.dev", password: "pw", totp_secret: rfcSeed },
+          owner: { email: "success+rig-qa-w-owner@simulator.amazonses.com", password: "pw" },
+          technician: { email: "success+rig-qa-w-technician@simulator.amazonses.com", password: "pw" },
+          "mfa-member": { email: "success+rig-qa-w-mfa-member@simulator.amazonses.com", password: "pw", totp_secret: rfcSeed },
         },
       },
     },
@@ -564,7 +564,7 @@ describe("the app probe's sign-ins and mail", () => {
   it("asks local auth to mail a member's reset to the seed's address", async () => {
     const { probe, requests } = probeWith({ [`POST ${SUPABASE}/auth/v1/recover`]: () => json({}, 200) });
     await expect(probe.sendPasswordReset({ member: "qa-w-technician" })).resolves.toBe(200);
-    expect(JSON.parse(requests[0]!.body!)).toEqual({ email: "delivered+rig-qa-w-technician@resend.dev" });
+    expect(JSON.parse(requests[0]!.body!)).toEqual({ email: "success+rig-qa-w-technician@simulator.amazonses.com" });
     expect(requests[0]!.headers.apikey).toBe("publishable");
   });
 
@@ -597,10 +597,10 @@ describe("the app probe's workspaces", () => {
   });
 
   it("removes only a sign-up scenario's own user and workspace, never a seeded member", async () => {
-    expect(SIGN_UP_ADDRESS.test("delivered+rig-qa-w-owner@resend.dev")).toBe(false);
-    expect(SIGN_UP_ADDRESS.test("delivered+rig-s32-x@resend.dev.evil.example")).toBe(false);
+    expect(SIGN_UP_ADDRESS.test("success+rig-qa-w-owner@simulator.amazonses.com")).toBe(false);
+    expect(SIGN_UP_ADDRESS.test("success+rig-s32-x@simulator.amazonses.com.evil.example")).toBe(false);
     const seeded = probeWith({});
-    await expect(seeded.probe.deleteSignUp({ email: "delivered+rig-qa-w-owner@resend.dev" })).rejects.toThrow(/sign-up scenario's own address/);
+    await expect(seeded.probe.deleteSignUp({ email: "success+rig-qa-w-owner@simulator.amazonses.com" })).rejects.toThrow(/sign-up scenario's own address/);
     expect(seeded.requests).toEqual([]);
 
     const workspace: Record<string, Route> = {
@@ -620,7 +620,7 @@ describe("the app probe's workspaces", () => {
     expect(JSON.parse(remove!.body!)).toEqual({ should_soft_delete: true });
 
     const gone = probeWith({ [`DELETE ${rest("email_suppressions")}`]: noContent });
-    await gone.probe.deleteSignUp({ email: "delivered+rig-s35-other@resend.dev" });
+    await gone.probe.deleteSignUp({ email: "success+rig-s35-other@simulator.amazonses.com" });
     expect(gone.requests.map((r) => r.method)).toEqual(["GET", "DELETE"]);
 
     const failed = probeWith({ ...workspace, [`DELETE ${SUPABASE}/auth/v1/admin/users/`]: () => json({}, 500) });
@@ -631,11 +631,11 @@ describe("the app probe's workspaces", () => {
   it("makes and removes a confirmed account only at S34's own sub-address, never a seeded member's", async () => {
     const mine = "rig-robot+s34-acct-n0nce@example.invalid";
     expect(MAIL_ACCOUNT_ADDRESS.test(mine)).toBe(true);
-    for (const other of ["delivered+rig-qa-w-owner@resend.dev", SIGN_UP_EMAIL, "rig-robot@example.invalid", "rig-robot+s34-acct-x@example.invalid.", "a+s34-acct-x@localhost"]) {
+    for (const other of ["success+rig-qa-w-owner@simulator.amazonses.com", SIGN_UP_EMAIL, "rig-robot@example.invalid", "rig-robot+s34-acct-x@example.invalid.", "a+s34-acct-x@localhost"]) {
       expect(MAIL_ACCOUNT_ADDRESS.test(other)).toBe(false);
     }
     const seeded = probeWith({});
-    const elsewhere = ["delivered+rig-qa-w-owner@resend.dev", "someone+s34-acct-x@example.invalid", "rig-robot+s34-acct-x@other.invalid", "rig-robot+s34-acct-x@sub.example.invalid"];
+    const elsewhere = ["success+rig-qa-w-owner@simulator.amazonses.com", "someone+s34-acct-x@example.invalid", "rig-robot+s34-acct-x@other.invalid", "rig-robot+s34-acct-x@sub.example.invalid"];
     for (const email of elsewhere) {
       await expect(seeded.probe.createMailAccount({ email })).rejects.toThrow(/own sub-address/);
       await expect(seeded.probe.deleteMailAccount({ email })).rejects.toThrow(/own sub-address/);
@@ -695,7 +695,7 @@ describe("the app probe's workspaces", () => {
   });
 
   it("gives an unpaid Canadian sign-up a fictional fixture number, trying the next on a clash", async () => {
-    const owner = "delivered+rig-s32-run-1@resend.dev";
+    const owner = "success+rig-s32-run-1@simulator.amazonses.com";
     let posts = 0;
     const company = { id: "company-new", subscription_status: "incomplete", stripe_subscription_id: null, stripe_customer_id: null, country: "CA", requested_area_code: "416" };
     const { probe, requests } = probeWith({
@@ -716,7 +716,7 @@ describe("the app probe's workspaces", () => {
     expect(inserts[1]).toMatchObject({ company_id: "company-new", status: "active", country: "CA", telnyx_phone_number_id: null, provisioning_key: fixture.provisioning_key });
     expect(inserts[0].number_e164).not.toBe(inserts[1].number_e164);
 
-    await expect(probe.assignSignUpNumber({ ownerEmail: "delivered+rig-qa-w-owner@resend.dev", nonce: "x" })).rejects.toThrow(/sign-up scenario/);
+    await expect(probe.assignSignUpNumber({ ownerEmail: "success+rig-qa-w-owner@simulator.amazonses.com", nonce: "x" })).rejects.toThrow(/sign-up scenario/);
     for (const { changed, reason } of [
       { changed: { subscription_status: "active" }, reason: "workspace is already active" },
       { changed: { country: "US" }, reason: "Canadian workspace only" },
@@ -762,7 +762,7 @@ describe("the app probe's workspaces", () => {
       [`GET ${rest("companies")}`]: () => json([{ id: "company-new" }]),
       [`GET ${rest("webhook_events")}`]: () => json([{ session_id: "cs_test_1", processed_at: "2026-10-31T15:00:00Z", last_error: null }]),
     });
-    await expect(probe.muteSignUpMail({ email: "delivered+rig-qa-w-owner@resend.dev" })).rejects.toThrow(/sign-up scenario/);
+    await expect(probe.muteSignUpMail({ email: "success+rig-qa-w-owner@simulator.amazonses.com" })).rejects.toThrow(/sign-up scenario/);
     await probe.muteSignUpMail({ email: SIGN_UP_EMAIL });
     expect(JSON.parse(requests.at(-1)!.body!)).toEqual({ email: SIGN_UP_EMAIL, reason: "hard_bounce", cleared_at: null });
     await expect(probe.checkoutEvent({ ownerEmail: SIGN_UP_EMAIL })).resolves.toEqual({ session_id: "cs_test_1", processed: true, last_error: null });

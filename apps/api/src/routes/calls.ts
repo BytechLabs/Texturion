@@ -60,12 +60,15 @@ import { buildOutboundState, companyOverDialCap, companyOverVoiceCap, OUTBOUND_C
 import type { CompanyVoiceState } from '../messaging/voice-webhook';
 import { TelnyxApiError, telnyxRequest } from "../telnyx/client";
 import {
+  executionCtxOf,
+  expectOk,
   parseCursor,
   parseJsonBody,
   parseLimit,
   parseWith,
   unwrap,
 } from "./core/http";
+import { optedOutPhones } from "./core/opt-outs";
 import { normalizeNanpPhone } from "./core/phone";
 import { selectedContactNumber } from "./core/contact-number";
 
@@ -130,26 +133,61 @@ export interface CallRow {
   started_at: string;
   /** Somebody has talked to them since this missed call or voicemail, so nobody has to call back. */
   returned: boolean;
+  /** Somebody on the crew has played this voicemail, or read its words on the call's page. */
+  voicemail_heard: boolean;
+  /** They asked us to stop contacting them, so there is no calling back either. */
+  opted_out: boolean;
 }
 
 /**
  * #722: what this member may do to a call row now, from the shared machine and
  * the row's state mirror. A legacy row with no state has no state to read, so
- * it carries no list and clients keep their own behaviour.
+ * it carries no list and clients keep their own behaviour. Somebody who opted
+ * out can't be called, so every app stops offering it.
  */
 function callAllowedActions(
   state: string | null,
   role: MemberRole,
+  optedOut: boolean,
 ): readonly string[] | undefined {
-  if (!state) return undefined;
-  return stateMachines.allowedActions(
-    stateMachines.callMachine,
-    state as stateMachines.CallState,
-    role,
-  );
+  const allowed: readonly string[] | undefined = state
+    ? stateMachines.allowedActions(
+        stateMachines.callMachine,
+        state as stateMachines.CallState,
+        role,
+      )
+    : undefined;
+  return optedOut ? (allowed ?? []).filter((action) => action !== "call_back") : allowed;
 }
 
 export const callsRoutes = new Hono<AppEnv>();
+
+/**
+ * The first time counts. Marked here rather than by the apps, because these two
+ * reads are the only ways to hear a voicemail or open its words. A mark that is
+ * lost leaves it new for the next person, which is safe.
+ */
+async function markVoicemailHeard(c: Context<AppEnv>, callId: string): Promise<void> {
+  const env = getEnv(c.env);
+  const mark = async () => {
+    try {
+      expectOk(
+        await getDb(env)
+          .from("calls")
+          .update({ voicemail_heard_at: new Date().toISOString() })
+          .eq("company_id", c.get("companyId"))
+          .eq("id", callId)
+          .is("voicemail_heard_at", null),
+        "voicemail heard mark",
+      );
+    } catch (error) {
+      await reportHandledFailure(env, "voicemail-heard-mark", error);
+    }
+  };
+  const ctx = executionCtxOf(c);
+  if (ctx) ctx.waitUntil(mark());
+  else await mark();
+}
 
 /**
  * #725: how many calls each reason touched in the last 30 days, for the
@@ -187,7 +225,7 @@ callsRoutes.get("/calls", requireCapability("conversations.read"), async (c) => 
     userId: c.get("userId"),
     role: c.get("role"),
   });
-  const rows = unwrap<Omit<CallRow, "answered_by_name">[]>(
+  const rows = unwrap<Omit<CallRow, "answered_by_name" | "opted_out">[]>(
     await db.rpc("api_list_calls", {
       p_company_id: c.get("companyId"),
       p_limit: limit + 1,
@@ -205,16 +243,24 @@ callsRoutes.get("/calls", requireCapability("conversations.read"), async (c) => 
   // #191 attribution: name the acting member — the placer of an outbound call, the
   // answerer of an inbound one (both land in answered_by_user_id). One batched
   // profiles lookup for the page; a row with no actor / blank profile stays null.
-  const actorNames = await resolveActorNames(
-    db,
-    rows.map((r) => r.answered_by_user_id),
-  );
+  const [actorNames, optedOut] = await Promise.all([
+    resolveActorNames(
+      db,
+      rows.map((r) => r.answered_by_user_id),
+    ),
+    optedOutPhones(
+      db,
+      c.get("companyId"),
+      rows.flatMap((r) => r.caller_e164 ?? []),
+    ),
+  ]);
   const enriched: CallRow[] = rows.map((r) => ({
     ...r,
     answered_by_name: r.answered_by_user_id
       ? actorNames.get(r.answered_by_user_id) ?? null
       : null,
-    allowed_actions: callAllowedActions(r.state, c.get("role")),
+    opted_out: optedOut.has(r.caller_e164 ?? ""),
+    allowed_actions: callAllowedActions(r.state, c.get("role"), optedOut.has(r.caller_e164 ?? "")),
   }));
   return c.json(buildPage(enriched, limit, "started_at"));
 });
@@ -251,7 +297,7 @@ callsRoutes.get("/calls/:sessionId", requireCapability("conversations.read"), as
         "id,call_session_id,caller_e164,contact_id,caller_name,phone_number_id," +
           "conversation_id,outcome,forward_seconds,screening_result,routing,ended_reason," +
           "stir_attestation,voicemail_seconds,voicemail_transcript,voicemail_intake," +
-          "voicemail_transcript_attempted_at,voicemail_path,voicemail_deleted_at," +
+          "voicemail_transcript_attempted_at,voicemail_path,voicemail_deleted_at,voicemail_heard_at," +
           "answered_by_user_id,state,answered_at,started_at,ended_at,direction," +
           "contacts(id,name,phone_e164)",
       )
@@ -261,7 +307,8 @@ callsRoutes.get("/calls/:sessionId", requireCapability("conversations.read"), as
       .is("deleted_at", null)
       .limit(1),
     "call detail",
-  ) as (Omit<CallRow, "answered_by_name" | "returned"> & {
+  ) as (Omit<CallRow, "answered_by_name" | "returned" | "voicemail_heard" | "opted_out"> & {
+    voicemail_heard_at: string | null;
     ended_at: string | null;
     direction: string;
     voicemail_path: string | null;
@@ -272,7 +319,7 @@ callsRoutes.get("/calls/:sessionId", requireCapability("conversations.read"), as
   const [call] = rows;
   if (!call) return errorResponse(c, "not_found", "No such call.");
 
-  const [, actorNames, returned] = await Promise.all([
+  const [, actorNames, returned, optedOut] = await Promise.all([
     assertNumberLevel(db, {
       companyId: c.get("companyId"),
       userId: c.get("userId"),
@@ -282,11 +329,16 @@ callsRoutes.get("/calls/:sessionId", requireCapability("conversations.read"), as
     }),
     resolveActorNames(db, [call.answered_by_user_id]),
     db.rpc("api_call_returned", { p_call_id: call.id }),
+    optedOutPhones(db, c.get("companyId"), call.caller_e164 ? [call.caller_e164] : []),
   ]);
-  const { voicemail_path, voicemail_deleted_at, contacts, ...rest } = call;
+  const { voicemail_path, voicemail_deleted_at, voicemail_heard_at, contacts, ...rest } = call;
   // #691: a voicemail in the Trash is a voicemail that is not there.
   const voicemailGone = voicemail_deleted_at != null;
   const hasVoicemail = voicemail_path !== null && !voicemailGone;
+  // Without words there is nothing to read here, so only playing it counts.
+  if (hasVoicemail && voicemail_heard_at === null && call.voicemail_transcript !== null) {
+    await markVoicemailHeard(c, call.id);
+  }
   return c.json({
     ...rest,
     ...(voicemailGone
@@ -299,10 +351,13 @@ callsRoutes.get("/calls/:sessionId", requireCapability("conversations.read"), as
       : {}),
     contact_name: contacts?.name ?? null,
     returned: unwrap<boolean>(returned, "call returned"),
+    // How it was when they opened it, so the page can still say that it was new.
+    voicemail_heard: voicemail_heard_at !== null,
     answered_by_name: call.answered_by_user_id
       ? actorNames.get(call.answered_by_user_id) ?? null
       : null,
-    allowed_actions: callAllowedActions(call.state, c.get("role")),
+    opted_out: optedOut.size > 0,
+    allowed_actions: callAllowedActions(call.state, c.get("role"), optedOut.size > 0),
     // The path itself never leaves the server — it is a storage key, and the
     // signed URL is minted by the voicemail endpoint on demand. What a client
     // needs to know is only whether there is anything to play.
@@ -328,7 +383,7 @@ callsRoutes.get("/calls/:sessionId/voicemail", requireCapability("conversations.
     await db
       .from("calls")
       .select(
-        "phone_number_id,voicemail_path,voicemail_seconds,voicemail_transcript," +
+        "id,phone_number_id,voicemail_path,voicemail_seconds,voicemail_transcript,voicemail_heard_at," +
           "voicemail_transcript_attempted_at,voicemail_intake,voicemail_intake_at",
       )
       .eq("company_id", c.get("companyId"))
@@ -338,6 +393,8 @@ callsRoutes.get("/calls/:sessionId/voicemail", requireCapability("conversations.
       .limit(1),
     "call lookup",
   ) as {
+    id: string;
+    voicemail_heard_at: string | null;
     phone_number_id: string | null;
     voicemail_path: string | null;
     voicemail_seconds: number | null;
@@ -505,6 +562,8 @@ callsRoutes.get("/calls/:sessionId/voicemail", requireCapability("conversations.
           settings,
         })
       : null);
+
+  if (call.voicemail_heard_at === null) await markVoicemailHeard(c, call.id);
 
   return c.json({
     url: signed.data.signedUrl,

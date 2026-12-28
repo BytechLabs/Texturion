@@ -136,7 +136,7 @@ export function PrivacyPageBody({ locale = "en" }: { locale?: MarketingLocale })
         <p>
           <LegalRichText
             text={copy.whereOne}
-            slots={{ region: <span className="fr-mono-data">us-east-1</span> }}
+            slots={{ region: <span className="fr-mono-data">us-east-2</span> }}
           />
         </p>
         <p>
@@ -230,6 +230,7 @@ export function PrivacyPageBody({ locale = "en" }: { locale?: MarketingLocale })
         <p><LegalRichText text={copy.retentionThree} /></p>
         <p><LegalRichText text={copy.retentionFour} /></p>
         <p><LegalRichText text={copy.retentionFive} slots={{ privacyEmail }} /></p>
+        <p>{copy.retentionBackups}</p>
       </LegalSectionBlock>
 
       <LegalSectionBlock id="your-rights" number="9" heading={copy.sectionRights}>

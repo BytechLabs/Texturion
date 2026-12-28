@@ -10,7 +10,7 @@ import { roleHasCapability, suggestExistingTag } from "@loonext/shared";
 import { SECTION_LABEL_CLASS } from "@/components/ui/section-label";
 import { useMemberNames } from "@/components/inbox/member-avatar";
 import { StatusPill } from "@/components/inbox/status-pill";
-import { Badge } from "@/components/ui/badge";
+import { OptedOutBadge } from "@/components/blocked/blocked-badge";
 import { Button } from "@/components/ui/button";
 import { CopyablePhoneNumber } from "@/components/ui/copyable-phone-number";
 import {
@@ -46,6 +46,7 @@ import { useTags } from "@/lib/api/tags";
 import { flattenPages } from "@/lib/api/pagination";
 import { isCarrierEnforcedOptOut } from "@/lib/api/types";
 import type { ContactDetail, ConversationDetail } from "@/lib/api/types";
+import { sendEach } from "@/lib/api/send-each";
 import { Timestamp } from "@/components/ui/timestamp";
 import { formatTimestamp } from "@/lib/format/time";
 import { cn } from "@/lib/utils";
@@ -177,7 +178,7 @@ export function ContactPanel({
           </p>
           {contact.opted_out && (
             <div className="flex flex-wrap items-center gap-2 px-2 pt-1.5">
-              <Badge variant="destructive">{t("contacts.optedOut")}</Badge>
+              <OptedOutBadge />
               {/* #407: a STOP the customer sent is a carrier block that only
                   they can lift, so it gets an explanation instead of a
                   button. */}
@@ -191,7 +192,7 @@ export function ContactPanel({
                   size="sm"
                   disabled={revoke.isPending}
                   onClick={() =>
-                    revoke.mutate(contact.id, {
+                    sendEach(revoke, contact.id, {
                       onSuccess: () =>
                         toast.success(t("contacts.optedInAgain")),
                       onError: (e) =>
@@ -364,7 +365,7 @@ function ConversationTags({
           <button
             type="button"
             onClick={() =>
-              detach.mutate(tag.id, {
+              sendEach(detach, tag.id, {
                 onError: (e) => onApiError(e, t("contacts.tagRemoveFailed")),
               })
             }
@@ -420,7 +421,7 @@ function ConversationTags({
                     key={tag.id}
                     value={tag.name}
                     onSelect={() => {
-                      attach.mutate(
+                      sendEach(attach,
                         { tag_id: tag.id },
                         {
                           onError: (e) =>
@@ -452,7 +453,7 @@ function ConversationTags({
                   <CommandItem
                     value={`suggest-${suggested.tag.id}`}
                     onSelect={() => {
-                      attach.mutate(
+                      sendEach(attach,
                         { tag_id: suggested.tag.id },
                         {
                           onError: (e) =>
@@ -470,7 +471,7 @@ function ConversationTags({
                   <CommandItem
                     value={`create-${trimmed}`}
                     onSelect={() => {
-                      attach.mutate(
+                      sendEach(attach,
                         { name: trimmed },
                         {
                           onError: (e) =>

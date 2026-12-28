@@ -50,14 +50,14 @@ export function MobileTabBar() {
                   ? inboxCount
                   : 0);
             const showCount = count > 0;
-            const label = t(item.labelKey);
+            const label = t(item.tabKey ?? item.labelKey);
             return (
               <Link
                 key={item.href}
                 href={item.href}
                 aria-current={active ? "page" : undefined}
                 aria-label={
-                  showCount ? t("shell.navCount", { label, count }) : undefined
+                  showCount ? t("shell.navCount", { label, count: cap(count) }) : undefined
                 }
                 // The label comes first in the markup and the column is
                 // reversed, so the tab's text reads "For you 3" in the order its

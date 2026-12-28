@@ -55,7 +55,7 @@ pre='(^|[^A-Za-z0-9_-])'
 # shellcheck disable=SC2086
 hits=$(git diff --cached -U0 -- $staged \
   | grep -E '^\+' \
-  | grep -Ei "${pre}(sb_secret_[A-Za-z0-9_-]{20,}|lnx_[A-Za-z0-9_-]{40,}|KEY[0-9A-F]{24,}|re_[A-Za-z0-9_-]{20,}|rk_live_[A-Za-z0-9]{20,}|sk_live_[A-Za-z0-9]{20,})" \
+  | grep -Ei "(lnx_app|loonext_(at|rt|ac|cs))_[0-9]{1,4}_[A-Za-z0-9]{65}|${pre}(sb_secret_[A-Za-z0-9_-]{20,}|lnx_[A-Za-z0-9_-]{40,}|KEY[0-9A-F]{24,}|re_[A-Za-z0-9_-]{20,}|rk_live_[A-Za-z0-9]{20,}|sk_live_[A-Za-z0-9]{20,})" \
   | grep -v 'sb_secret_N7UND0UgjKTVK-Uodkm0Hg_xSvEMPvz' \
   || true)
 

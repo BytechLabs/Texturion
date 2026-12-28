@@ -81,20 +81,20 @@ final class CallKitBridge: NSObject {
 
     /// Register an outgoing call with the system (CXStartCallAction); the
     /// dial itself already happened (authorize-then-dial, like Android
-    /// reports to telecom after the SDK leg exists).
+    /// reports to telecom after the SDK leg exists). A call in progress is put
+    /// on hold in the same step, or the system refuses the second one.
     func startOutgoing(
         uuid: UUID,
         number: String,
         displayName: String,
+        holding: UUID?,
         onFailure: @escaping @MainActor () -> Void
     ) {
         let handle = CXHandle(type: .phoneNumber, value: number)
         let action = CXStartCallAction(call: uuid, handle: handle)
         action.contactIdentifier = displayName
-        controller.request(CXTransaction(action: action)) { error in
-            guard error != nil else { return }
-            Task { @MainActor in onFailure() }
-        }
+        let hold = holding.map { CXSetHeldCallAction(call: $0, onHold: true) }
+        request([hold, action].compactMap { $0 }, onFailure: onFailure)
     }
 
     func reportOutgoingConnecting(uuid: UUID) {
@@ -111,17 +111,21 @@ final class CallKitBridge: NSObject {
 
     // MARK: - Requests (user intent -> system -> callbacks)
 
-    func requestAnswer(uuid: UUID, onFailure: @escaping @MainActor () -> Void) {
-        let action = CXAnswerCallAction(call: uuid)
-        controller.request(CXTransaction(action: action)) { error in
-            guard error != nil else { return }
-            Task { @MainActor in onFailure() }
-        }
+    func requestEnd(uuid: UUID, onFailure: @escaping @MainActor () -> Void) {
+        request([CXEndCallAction(call: uuid)], onFailure: onFailure)
     }
 
-    func requestEnd(uuid: UUID, onFailure: @escaping @MainActor () -> Void) {
-        let action = CXEndCallAction(call: uuid)
-        controller.request(CXTransaction(action: action)) { error in
+    func requestMuted(uuid: UUID, muted: Bool, onFailure: @escaping @MainActor () -> Void) {
+        request([CXSetMutedCallAction(call: uuid, muted: muted)], onFailure: onFailure)
+    }
+
+    /// Several at once is a swap: one call goes on hold as the other comes back.
+    func requestHeld(_ changes: [(uuid: UUID, held: Bool)], onFailure: @escaping @MainActor () -> Void) {
+        request(changes.map { CXSetHeldCallAction(call: $0.uuid, onHold: $0.held) }, onFailure: onFailure)
+    }
+
+    private func request(_ actions: [CXCallAction], onFailure: @escaping @MainActor () -> Void) {
+        controller.request(CXTransaction(actions: actions)) { error in
             guard error != nil else { return }
             Task { @MainActor in onFailure() }
         }

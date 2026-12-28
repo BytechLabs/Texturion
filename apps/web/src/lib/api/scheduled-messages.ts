@@ -8,6 +8,7 @@ import type { ScheduledMessageStatus } from "@loonext/shared";
 
 import { undoableToast } from "@/components/ui/optimistic-undo";
 import { useT } from "@/i18n/provider";
+import type { Translate } from "@/i18n/translate";
 
 import { apiFetch } from "./client";
 import type { ApiError } from "./error";
@@ -77,9 +78,9 @@ export function scheduledQuietHour(error: ApiError): number | null {
 }
 
 /** "2 photos", or null when the text is only words. */
-export function scheduledMediaLabel(row: ScheduledMessage): string | null {
+export function scheduledMediaLabel(row: ScheduledMessage, t: Translate): string | null {
   const kinds = (row.media ?? []).map((file) => mmsMediaKind(file.content_type));
-  return kinds.length === 0 ? null : attachmentLabel(sharedMediaKind(kinds), kinds.length);
+  return kinds.length === 0 ? null : attachmentLabel(sharedMediaKind(kinds), kinds.length, t);
 }
 
 /** The customer's name, their number, or an honest fallback. */
@@ -234,6 +235,11 @@ export function useCancelScheduledMessage() {
         undoLabel: t("thread.undo"),
         onUndo: () => restore.mutate({ id, canceled_at: receipt.canceled_at }),
       });
+    },
+    onError: () => {
+      // It still goes out, or already did, so show where it stands.
+      void refresh();
+      toast.error(t("thread.scheduledUpdateFailed"));
     },
   });
 }

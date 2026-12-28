@@ -17,8 +17,7 @@ Section IDs (§H1–§H13, §PR, §P, §F) match BLUEPRINT.md references.
 **Primary CTA (site-wide):** Get your number
 **Secondary CTA (site-wide):** See pricing
 **Nav links:** Product · Pricing · Who it's for · Compare · Log in
-**Guarantee microcopy (appears under pricing CTAs):** 30-day money-back guarantee. Full refund,
-including the registration fee. No fine print.
+**Leaving:** "Cancel any time." There is no money-back guarantee, and no page promises one (D310).
 
 ---
 
@@ -257,8 +256,6 @@ For crews up to ten — and a second number.
   approve you.
 - Prices in USD, plus sales tax where it applies. That's the whole list.
 
-**Guarantee line:** 30-day money-back guarantee — full refund, including the registration fee.
-
 **Crew-size slider (moved to the home page — the converting interaction):**
 Slide from 1 to 10 people and watch a typical per-user tool climb past Loonext's flat line.
 - Loonext: **${29|79}/mo** — flat, whatever your crew size
@@ -387,12 +384,11 @@ pay it at all.
 
 **H2:** One number for the whole crew. No strings attached.
 
-**Sub:** See the price, pay, and start answering customers today — with a full refund in your first 30 days
-if it's not for you. Month to month, the whole time.
+**Sub:** See the price, pay, and start answering customers today. Month to month, the whole time.
 
 **CTA:** Get your number
 
-**Microcopy:** $29/mo flat · Month to month · 30-day money-back guarantee
+**Microcopy:** $29 a month. Cancel any time.
 
 **Founder line (real names from ops — ship without names rather than invent them):**
 We're {Founder} and {Founder}, and we built Loonext because we watched small shops run their
@@ -416,7 +412,7 @@ Pricing · Security · Loonext in Canada
 **Who it's for:** Plumbers · Landscapers · Cleaners · HVAC · Salons · Contractors
 **Compare:** Loonext vs Podium · Loonext vs Heymarket · Loonext vs Quo
 **Company & legal:** Terms of service · Privacy policy · Acceptable use · SMS messaging
-policy · Sub-processors · 30-day guarantee · Security · Status · Contact us
+policy · Sub-processors · Refunds · Security · Status · Contact us
 
 **Identity line:** {Registered legal entity} · {Mailing address} — supplied by ops before
 launch; never fabricated, never omitted.
@@ -432,8 +428,7 @@ launch; never fabricated, never omitted.
 **Meta title:** Pricing — $29/mo flat for the whole crew
 **Meta description (#121):** Build your plan and see the total before you pay: Starter $29/mo
 for up to 3 people, Pro $79/mo for up to 15. Texting and pictures included under automated fair
-use, storage free. One-time $29 US registration fee, month to month, 30-day money-back
-guarantee. No per-user fees, no quote calls.
+use, storage free. One-time $29 US registration fee, month to month. No per-user fees, no quote calls.
 
 ## Hero
 
@@ -546,23 +541,17 @@ billing.
 **Widget output:** {n} text{s} ({chars} characters, {plain | includes emoji}){, splits into n
 parts if >1}
 
-## Guarantee
+## Cancel any time
 
-**H2:** Try it for a month, on us if it's not for you.
-
-**Body:** If Loonext isn't right for your crew, email us within 30 days of signing up and
-we'll refund your first invoice in full — subscription and registration fee included. No
-"minus credits used," no forms, no retention call. We'd rather have your trust than your $29.
-
-[Read the whole policy — it's three paragraphs]
+What the card says is in `apps/web/src/i18n/marketing/pricing.ts` (`leave…`).
 
 ## Pricing FAQ
 
 **Q: Is there a free trial?**
 A: No — and here's why. A texting number can't really be "free": the moment we give you one, the
 phone companies charge for it, and free numbers attract spammers, which wrecks message delivery
-for everyone. So Loonext is paid from day one, with a 30-day full money-back guarantee instead.
-You get a real trial; we keep the network clean.
+for everyone. So Loonext is paid from day one, a month at a time, and you can cancel
+any time.
 
 **Q: Do texts customers send me count against my plan? (#121)**
 A: No. Receiving texts and photos is free and unlimited on every plan. Only what you send
@@ -614,7 +603,7 @@ comparison pages say so honestly.
 
 **H2:** You've seen the whole price list. That's the point.
 **CTA:** Get your number
-**Microcopy:** Live in minutes · Month to month · 30-day money-back guarantee
+**Microcopy:** Live in minutes. Month to month.
 
 ---
 
@@ -730,8 +719,8 @@ pings, push notifications are per-person, so only the on-call tech gets buzzed.
 **Body (#121):** Starter covers 3 people, 1 local number, and texting included on a fair-use
 basis, not a hard cap: almost every 2 or 3 person shop stays comfortably inside it (the composer
 shows the count as you type). Receiving texts and photos is always free; sending photos is
-included too. Bigger crew? Pro is $79 for up to 15 people and 2 numbers. Month to month, 30-day
-money-back guarantee, and for US shops the only other cost is a one-time $29 to register with
+included too. Bigger crew? Pro is $79 for up to 15 people and 2 numbers. Month to month,
+and for US shops the only other cost is a one-time $29 to register with
 the phone companies — charged once, ever, so your first month is $58 and every month after
 is $29.
 
@@ -772,4 +761,4 @@ handle the rest. We file it all for you.
 **H2:** Get the texts off your personal cell.
 **Sub:** A local number and a shared inbox for the whole crew, live in minutes.
 **CTA:** Get your number
-**Microcopy:** $29/mo flat · Month to month · 30-day money-back guarantee
+**Microcopy:** $29 a month. Cancel any time.

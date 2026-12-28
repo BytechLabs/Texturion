@@ -30,7 +30,7 @@ plugins {
 val loonextVersionCode = providers.gradleProperty("loonextVersionCode")
     .orNull?.toIntOrNull() ?: 1
 val loonextVersionName = providers.gradleProperty("loonextVersionName")
-    .orNull ?: "0.32.0" // x-release-please-version
+    .orNull ?: "0.34.0" // x-release-please-version
 
 /**
  * D146: the PostHog project key, public like the Supabase key below but passed
@@ -115,7 +115,7 @@ android {
         buildConfigField(
             "String",
             "SUPABASE_URL",
-            "\"https://qoruyuxcgkdqpcgclgzs.supabase.co\"",
+            "\"https://api.loonext.com\"",
         )
         buildConfigField(
             "String",
@@ -247,7 +247,15 @@ android {
         // test rule cannot launch its host activity at all.
         unitTests.isIncludeAndroidResources = true
         // The suite shares one process and has outgrown Gradle's default of 512 MB.
-        unitTests.all { it.maxHeapSize = "2g" }
+        unitTests.all {
+            it.maxHeapSize = "2g"
+            // A test that forgets to answer a request must not ask the live server. Nothing
+            // listens on port 9, so whatever isn't on this machine fails at once. Robolectric
+            // still fetches its Android jars.
+            it.systemProperty("https.proxyHost", "127.0.0.1")
+            it.systemProperty("https.proxyPort", "9")
+            it.systemProperty("http.nonProxyHosts", "localhost|127.*|[::1]|*.maven.org|*.maven.apache.org")
+        }
     }
 }
 

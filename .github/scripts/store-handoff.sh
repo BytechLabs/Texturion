@@ -1,18 +1,20 @@
 #!/usr/bin/env bash
 # File (or update) the one to-do that stands between a built artifact and a
-# shipped app. Called by ship.yml's `handoff` job. See #443.
+# shipped app. Called by main.yml's `handoff` job. See #443.
 #
 # In a script rather than inline YAML because it has real branching, and a shell
 # heredoc nested inside a YAML block scalar is where release tooling goes to die.
 set -euo pipefail
 
-ANDROID_TAG=$(git tag --points-at HEAD | grep '^android-v' | head -1 || true)
-IOS_TAG=$(git tag --points-at HEAD | grep '^ios-v' | head -1 || true)
+# The tags this run cut. They stay on the commit that merged the release, and a commit on
+# top of it may be the one that ships (D318), so they aren't read from HEAD.
+ANDROID_TAG="${ANDROID_TAG:-}"
+IOS_TAG="${IOS_TAG:-}"
 
 # No mobile tag means no mobile release: a manual dispatch, or a release that
 # touched only the API and web. Nothing for a human to upload, so nothing to file.
 if [ -z "$ANDROID_TAG" ] && [ -z "$IOS_TAG" ]; then
-  echo "::notice::No android-v* or ios-v* tag on this commit — no store handoff needed."
+  echo "::notice::This run cut no android-v* or ios-v* tag, so no store handoff is needed."
   exit 0
 fi
 

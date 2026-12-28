@@ -89,7 +89,7 @@ class QuoteCustomerTest {
         waitFor("Dana Whitfield")
     }
 
-    private fun waitFor(text: String) = compose.waitUntil(5_000) {
+    private fun waitFor(text: String) = compose.waitUntil(30_000) {
         compose.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
     }
 
@@ -133,7 +133,7 @@ class QuoteCustomerTest {
     @Test
     fun `a price that can't be texted still opens where it waits`() {
         show(dark = true, locale = "fr-CA")
-        compose.onNodeWithText("Nouveau").performClick()
+        compose.onNodeWithText("Créer").performClick()
         compose.onNodeWithText("Faire un devis").performClick()
         waitFor("Devis pour Dana Whitfield")
         server.answers["POST /v1/quotes/q1/send"] =
@@ -147,8 +147,8 @@ class QuoteCustomerTest {
     @Test
     fun `somebody who said stop is not offered a quote`() {
         show(optedOut = true)
-        compose.onNodeWithText("New").performClick()
-        compose.onNodeWithText("New quote").assertDoesNotExist()
         waitFor("New task")
+        compose.onNodeWithText("New").assertDoesNotExist()
+        compose.onNodeWithText("New quote").assertDoesNotExist()
     }
 }

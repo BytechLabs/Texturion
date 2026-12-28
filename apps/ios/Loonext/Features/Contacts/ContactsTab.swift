@@ -71,6 +71,7 @@ struct ContactsTab: View {
     /// #695: narrow to one workspace tag, and the tags the chips come from.
     @State private var tagFilter: String?
     @State private var workspaceTags: [Tag] = []
+    @State private var blockedPhones: Set<String> = []
     @State private var noticeUndo: NoticeUndo?
     /// The ids being picked, or nil outside of picking.
     @State private var selection: Set<String>?
@@ -293,6 +294,9 @@ struct ContactsTab: View {
         .task(id: "tags|\(companyId)|\(refreshKey)") {
             if let page = try? await mutations.tags(companyId: companyId) {
                 workspaceTags = page.data
+            }
+            if let blocked = try? await MessagingRepository(api: graph.api).blockedSenders(companyId: companyId) {
+                blockedPhones = Set(blocked.map(\.phone_e164))
             }
         }
         .task(id: companyId) {
@@ -728,7 +732,10 @@ struct ContactsTab: View {
 
     private func listRow(_ contact: Contact) -> some View {
         let isPicked = selection?.contains(contact.id) == true
-        return ContactRow(contact: contact, isPicked: isSelecting ? isPicked : nil)
+        return ContactRow(
+            contact: contact, isPicked: isSelecting ? isPicked : nil,
+            isBlocked: blockedPhones.contains(contact.phone_e164)
+        )
             .background(isPicked ? PickedMark.rowTint : Color.clear)
             .contentShape(Rectangle())
             .onTapGesture {
@@ -847,7 +854,8 @@ struct ContactsTab: View {
                     ? try await mutations.exportCsv(
                         companyId: companyId,
                         q: debouncedQ.isEmpty ? nil : debouncedQ,
-                        tagId: tagFilter
+                        tagId: tagFilter,
+                        field: fieldFilter
                     )
                     : try await mutations.exportPicked(companyId: companyId, ids: ids)
                 exportedCsv = try ExportedCsv(csv, name: "contacts.csv")
@@ -1032,6 +1040,7 @@ private struct ContactRow: View {
     let contact: Contact
     /// Nil outside of picking, when the row opens the contact.
     var isPicked: Bool?
+    var isBlocked = false
 
     /// The rest are counted: "+2".
     private static let tagsShown = 2
@@ -1065,6 +1074,8 @@ private struct ContactRow: View {
     @ViewBuilder
     private var signs: some View {
         let tags = contact.tags ?? []
+        if isBlocked { BlockedBadge() }
+        if contact.opted_out { OptedOutBadge() }
         ForEach(tags.prefix(Self.tagsShown)) { tag in
             DsChip(text: tag.name, container: BrandColor.inset, content: BrandColor.muted700)
         }
@@ -1074,13 +1085,6 @@ private struct ContactRow: View {
             ))
             .font(.golos(10.5))
             .foregroundStyle(BrandColor.muted500)
-        }
-        if contact.opted_out {
-            DsChip(
-                text: AppStrings.translate(appLocale, "contactsTasks.optedOut"),
-                container: BrandColor.destructiveContainer,
-                content: BrandColor.destructive
-            )
         }
     }
 
@@ -1172,7 +1176,7 @@ struct CreateContactSheet: View {
                             .foregroundStyle(phoneFocused ? BrandColor.muted600 : BrandColor.destructive)
                     }
                 } header: {
-                    Text(t("contactsTasks.phoneField"))
+                    FormHeading(t("contactsTasks.phoneField"))
                 }
                 Section {
                     TextField(t("contactsTasks.optional"), text: $name)
@@ -1182,7 +1186,7 @@ struct CreateContactSheet: View {
                             }
                         }
                 } header: {
-                    Text(t("contactsTasks.nameField"))
+                    FormHeading(t("contactsTasks.nameField"))
                 }
                 Section {
                     TextField(t("contactsTasks.optional"), text: $address)
@@ -1192,7 +1196,7 @@ struct CreateContactSheet: View {
                             }
                         }
                 } header: {
-                    Text(t("contactsTasks.address"))
+                    FormHeading(t("contactsTasks.address"))
                 }
                 Section {
                     TextField(t("contactsTasks.optional"), text: $notes, axis: .vertical)
@@ -1203,7 +1207,7 @@ struct CreateContactSheet: View {
                             }
                         }
                 } header: {
-                    Text(t("contactsTasks.notesField"))
+                    FormHeading(t("contactsTasks.notesField"))
                 }
                 if let error {
                     Text(error)
@@ -1613,7 +1617,9 @@ private struct ContactsAuditScreen: View {
 
     private func row(_ contact: Contact) -> some View {
         let isPicked = picked?.contains(contact.id) == true
-        return ContactRow(contact: contact, isPicked: picked == nil ? nil : isPicked)
+        return ContactRow(
+            contact: contact, isPicked: picked == nil ? nil : isPicked, isBlocked: contact.id == "0108"
+        )
             .background(isPicked ? PickedMark.rowTint : Color.clear)
     }
 }

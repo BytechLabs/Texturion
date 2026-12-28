@@ -16,6 +16,7 @@ import type { ReactNode } from "react";
 
 import { useMemberNames } from "@/components/inbox/member-avatar";
 import { Skeleton } from "@/components/ui/skeleton";
+import { showNoticesAtTopOf } from "@/components/ui/sonner";
 import { useT } from "@/i18n/provider";
 import { useConversationEvents } from "@/lib/api/conversations";
 import {
@@ -24,6 +25,7 @@ import {
   useThreadAnchor,
 } from "@/lib/api/messages";
 import { flattenPages } from "@/lib/api/pagination";
+import type { ScheduledMessage } from "@/lib/api/scheduled-messages";
 import { useConversationTasks } from "@/lib/api/tasks";
 import type { Message } from "@/lib/api/types";
 import { useActiveCompany } from "@/lib/company/provider";
@@ -39,6 +41,7 @@ import type { ThreadItem } from './clusters';
 import { AnchorMissingNotice } from "./anchor-missing-notice";
 import { taskOf } from "./message-actions";
 import { MessageBubble } from "./message-bubble";
+import { sendAtLabel } from "./scheduled-strip";
 import {
   PinnedStack,
   sortPinned,
@@ -116,6 +119,7 @@ export function MessageList({
   findHit,
   allowFailureActions = false,
   waiting,
+  justScheduled = null,
 }: {
   conversationId: string;
   contact: { name: string | null; phone_e164: string };
@@ -139,6 +143,8 @@ export function MessageList({
   };
   /** The texts that go out later, at the end of what was said. */
   waiting?: ReactNode;
+  /** The text this reader has just put off. It comes into view, and is read out. */
+  justScheduled?: ScheduledMessage | null;
 }) {
   const t = useT();
   const messagesQuery = useMessages(conversationId);
@@ -264,6 +270,16 @@ export function MessageList({
     el.scrollTop = el.scrollHeight;
     didInitialScroll.current = true;
   }, [items.length, liveAnchor, listPending]);
+  // Back from an old message to the newest: it opens at the bottom, as if for the first time.
+  useLayoutEffect(() => {
+    if (!listPending || liveAnchor || !didInitialScroll.current) return;
+    didInitialScroll.current = false;
+    openedAtTarget.current = null;
+    settle.current = null;
+    prevLastMessageId.current = undefined;
+    atBottomRef.current = true;
+    setAtBottom(true);
+  }, [listPending, liveAnchor]);
 
   const scrollToBottom = useCallback(
     (behavior: ScrollBehavior = "auto") => {
@@ -492,6 +508,10 @@ export function MessageList({
     return () => watcher.disconnect();
   }, [listPending]);
 
+  useEffect(() => {
+    if (!listPending && scrollRef.current) return showNoticesAtTopOf(scrollRef.current);
+  }, [listPending]);
+
   // A window shorter than the viewport never scrolls, so it asks on its own.
   useEffect(() => {
     loadNewerIfNear();
@@ -503,7 +523,7 @@ export function MessageList({
   const lastText = messages.findLast((message) => message.direction !== "note");
   const lastTextId = lastText?.direction === "outbound" ? lastText.id : undefined;
   const lastMessageId = lastMessage?.id;
-  const prevLastMessageId = useRef(lastMessageId);
+  const prevLastMessageId = useRef<string | undefined>(lastMessageId);
   const [announcement, setAnnouncement] = useState("");
   // The just-arrived message gets the G2 200ms fade + 4px rise — arrivals
   // only, never replayed as virtual rows re-mount while scrolling.
@@ -536,6 +556,18 @@ export function MessageList({
     }
     return () => clearTimeout(timer);
   }, [lastMessageId, lastMessage, contact, scrollToBottom, t, userId]);
+
+  // What you put off comes into view like what you send, wherever you had scrolled to.
+  const shownScheduled = useRef<ScheduledMessage | null>(null);
+  useEffect(() => {
+    if (!justScheduled || shownScheduled.current === justScheduled) return;
+    shownScheduled.current = justScheduled;
+    if (hasNewer) onJumpToLatest?.();
+    // The row lands after the refetch, and the end stays in view through that.
+    atBottomRef.current = true;
+    scrollToBottom("smooth");
+    setAnnouncement(t("thread.scheduledGoesOut", { when: sendAtLabel(justScheduled, t) }));
+  }, [justScheduled, hasNewer, onJumpToLatest, scrollToBottom, t]);
 
   // --- Render ----------------------------------------------------------------
 

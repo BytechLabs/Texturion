@@ -23,6 +23,8 @@ export function errorResponse(
   code: ErrorCode,
   message: string,
   reference?: ErrorMessageReference,
+  /** What a client has to prove before it repeats the request (auth/confirm-action.ts). */
+  prove?: string,
 ) {
   return c.json(
     {
@@ -35,6 +37,7 @@ export function errorResponse(
               ...(reference.vars ? { message_vars: reference.vars } : {}),
             }
           : {}),
+        ...(prove ? { prove } : {}),
       },
     },
     ERROR_CODE_STATUS[code],

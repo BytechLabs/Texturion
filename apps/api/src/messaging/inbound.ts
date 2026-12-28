@@ -24,7 +24,7 @@ import { capture } from "../analytics/posthog";
 import { recordAudit } from "../audit/log";
 import { getDb } from "../db";
 import { renderEmailHtml } from "../email/html";
-import { sendEmail } from "../email/resend";
+import { sendEmail } from "../email/send";
 import type { Env } from "../env";
 import { deadline } from "../http/deadline";
 import { ApiError } from "../http/errors";
@@ -456,6 +456,7 @@ export async function finishThreadedInbound(
       await confirmAppointmentFromReply(db, {
         companyId,
         conversationId: threaded.conversation_id,
+        messageId: threaded.message_id,
         body,
       });
     } catch (error_) {
@@ -626,6 +627,7 @@ export async function finishThreadedInbound(
         conversationId: threaded.conversation_id,
         fromE164,
         triggerBody: body,
+        emergency,
         atUtc: new Date(),
       });
     } catch (error_) {
@@ -655,6 +657,7 @@ export async function finishThreadedInbound(
       from: toE164,
       to: fromE164,
       triggerBody: body,
+      emergency,
     });
   }
 

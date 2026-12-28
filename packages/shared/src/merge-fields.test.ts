@@ -74,6 +74,19 @@ describe("applyMergeFields — graceful degradation", () => {
     ).toBe("Call");
   });
 
+  it.each([
+    ["{first_name}, we're on our way.", "We're on our way."],
+    ["{first_name} - your job is done", "Your job is done"],
+    ["{business_name}: élagage demain", "Élagage demain"],
+    ["{first_name}! {business_name}, see you soon", "See you soon"],
+    ["Hi,\n{first_name}, thanks", "Hi,\nThanks"],
+    ["{first_name}: https://example.com/a", "https://example.com/a"],
+    ["{job_time}, 18 Rosewood Ave", "18 Rosewood Ave"],
+    ["Thanks {first_name}. see you", "Thanks. see you"],
+  ])("tidies a line that a missing token opened: %s", (text, expected) => {
+    expect(applyMergeFields(text, {})).toBe(expected);
+  });
+
   it("drops unknown tokens without rendering the literal braces", () => {
     expect(
       applyMergeFields("Hi {first_name}, your {gizmo} is ready", {

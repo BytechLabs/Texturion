@@ -1,8 +1,8 @@
 "use client";
 
-import { HANDOVER_CONFIRM_FIELD, HANDOVER_CONFIRM_REJECTED, HANDOVER_CONFIRM_RESEND, HANDOVER_CONFIRM_SUBMIT, HANDOVER_CONFIRM_SUBMITTING, HANDOVER_CONFIRM_TITLE, HANDOVER_CONFIRM_WHERE, isHandoverCode } from '@loonext/shared';
+import { HANDOVER_CONFIRM_FIELD, HANDOVER_CONFIRM_REJECTED, HANDOVER_CONFIRM_RESEND, HANDOVER_CONFIRM_RESENT, HANDOVER_CONFIRM_SUBMIT, HANDOVER_CONFIRM_SUBMITTING, HANDOVER_CONFIRM_TITLE, HANDOVER_CONFIRM_WHERE, isHandoverCode } from '@loonext/shared';
 import type { HandoverConfirmationKind } from '@loonext/shared';
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -59,6 +59,8 @@ export function HandoverConfirmDialog({
   kind,
   pending,
   rejected,
+  resent = false,
+  deletes = false,
   onConfirm,
   onResend,
   onCancel,
@@ -68,6 +70,10 @@ export function HandoverConfirmDialog({
   pending: boolean;
   /** True after a code came back refused, so the copy can say so once. */
   rejected: boolean;
+  /** A new code has just gone out. */
+  resent?: boolean;
+  /** What the right code does is delete, so the button says that. */
+  deletes?: boolean;
   onConfirm: (code: string) => void;
   onResend: () => void;
   onCancel: () => void;
@@ -77,6 +83,7 @@ export function HandoverConfirmDialog({
   // them in the reader's language.
   const say = sayWith(t);
   const [code, setCode] = useState("");
+  const field = useRef<HTMLInputElement>(null);
 
   // Cleared whenever the dialog opens for a new demand. Without this, a second
   // attempt starts pre-filled with the digits that were just refused — which
@@ -91,14 +98,21 @@ export function HandoverConfirmDialog({
   // authenticator code has rotated by then, so pressing it again was guaranteed to fail
   // — and on the emailed path it spent another of the five attempts doing so.
   useEffect(() => {
-    if (rejected && !pending) setCode("");
+    if (!rejected || pending) return;
+    setCode("");
+    field.current?.focus();
   }, [rejected, pending]);
+
+  // The next thing typed is the new code.
+  useEffect(() => {
+    if (resent) field.current?.focus();
+  }, [resent]);
 
   const valid = isHandoverCode(code);
 
   return (
     <Dialog open={kind !== null} onOpenChange={(open) => !open && onCancel()}>
-      <DialogContent className="sm:max-w-sm">
+      <DialogContent className="sm:max-w-sm" asksForProof>
         <DialogHeader>
           <DialogTitle>{say(HANDOVER_CONFIRM_TITLE)}</DialogTitle>
           <DialogDescription>
@@ -110,6 +124,7 @@ export function HandoverConfirmDialog({
           <Label htmlFor="handover-code">{say(HANDOVER_CONFIRM_FIELD)}</Label>
           <Input
             id="handover-code"
+            ref={field}
             // `text` with a numeric keypad rather than `number`: a number input
             // strips leading zeros, and a code beginning 0 is one in ten.
             type="text"
@@ -129,27 +144,23 @@ export function HandoverConfirmDialog({
               {say(HANDOVER_CONFIRM_REJECTED)}
             </p>
           )}
+          {kind === "email" && (
+            <Button variant="outline" size="sm" onClick={onResend} disabled={pending || resent}>
+              {say(resent ? HANDOVER_CONFIRM_RESENT : HANDOVER_CONFIRM_RESEND)}
+            </Button>
+          )}
         </div>
 
-        <DialogFooter className="sm:justify-between">
-          {kind === "email" ? (
-            <Button variant="ghost" onClick={onResend} disabled={pending}>
-              {say(HANDOVER_CONFIRM_RESEND)}
-            </Button>
-          ) : (
-            <span />
-          )}
-          <span className="flex gap-2">
-            <Button variant="ghost" onClick={onCancel} disabled={pending}>
-              {t("common.cancel")}
-            </Button>
-            <Button
-              disabled={!valid || pending}
-              onClick={() => onConfirm(code)}
-            >
-              {say(pending ? HANDOVER_CONFIRM_SUBMITTING : HANDOVER_CONFIRM_SUBMIT)}
-            </Button>
-          </span>
+        <DialogFooter>
+          <Button
+            variant={deletes ? "destructive" : "default"}
+            disabled={!valid || pending}
+            onClick={() => onConfirm(code)}
+          >
+            {deletes
+              ? t("common.delete")
+              : say(pending ? HANDOVER_CONFIRM_SUBMITTING : HANDOVER_CONFIRM_SUBMIT)}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

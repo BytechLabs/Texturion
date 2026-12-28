@@ -67,15 +67,12 @@ export const settingsEn = {
   keywordCarrierOwned:
     "{word} is answered by the phone carrier before it reaches us, so it can't be an emergency word.",
   awayEmergencyOff:
-    "Your away message tells customers to reply for an emergency, but nothing will treat that reply as one. Turn this back on, or take the offer out of the message.",
+    "Your reply when you're closed offers help in an emergency. Turn this on, or take that out of the reply.",
   awayEmergencyUnknownWord:
-    "Your away message tells customers to reply {word}, which nothing watches for. Use {words} instead, add {word} to your emergency words, or take the offer out of the message.",
+    "{word} in this reply alerts nobody. Add it to your emergency words, or take it out.",
   awayEmergencyNotMentioned:
     "This message doesn't tell customers they can text {word} in an " +
     "emergency.",
-  wordListNothing: "nothing",
-  /* The spaces belong to the word: French joins the last pair with "ou". */
-  wordListOr: " or ",
 
   /*
    * #228 — the cancel card's answers, which packages/shared names.
@@ -166,6 +163,7 @@ export const settingsEn = {
   aiUsageBarAria: "{label}: {used} of {cap} used this month",
   aiUsageBarAriaOff: "{label}: turned off",
   aiUsageNearCap: "Close to this month’s limit. It resets on the 1st.",
+
 
   /* Cancelling (#277).
 
@@ -468,12 +466,6 @@ export const settingsEn = {
   leaveWorkspaceFailed: "Couldn't leave. Try again.",
 
   /* What one member reaches, and why (#348). */
-  memberAccessTitle: "Numbers {name} can reach",
-  memberAccessDescription:
-    "What they can do on each number, and the rule that decided it.",
-  memberAccessChecking: "Checking…",
-  memberAccessLoadFailed: "Couldn't load their access. Try again.",
-  memberAccessNoNumbers: "This workspace has no numbers yet.",
   memberAccessUnnamedNumber: "Number",
 
   /* Calls that arrived while the line was off (#490). */
@@ -520,12 +512,9 @@ export const settingsEn = {
   planUpgradeTitle: "Upgrade to Pro?",
   planSwitchTitle: "Switch to Starter?",
   planUpgradeBody:
-    "Pro is {price}/mo: a bigger fair-use texting allowance, {seats} seats, " +
-    "and a second phone number. You're charged the prorated difference for " +
-    "the rest of this period today.",
-  planSwitchBody:
-    "Starter is {price}/mo: texting for a small crew under fair use, {seats} " +
-    "seats, 1 number.",
+    "Pro is {price}/mo, with more texting, {seats} members and a second phone " +
+    "number. Today you pay the difference for the rest of this billing period.",
+  planSwitchBody: "Starter is {price}/mo, with less texting than Pro.",
   planNumbersOk: "1 phone number. You're set.",
   planNumbersOver: "Starter includes 1 phone number; you have {count}.",
   planReleaseOne: "one",
@@ -536,8 +525,7 @@ export const settingsEn = {
   planDeactivate: "Remove {count}",
   planFirstWord: "first.",
   planDowngradeTiming:
-    "The change happens at the end of your current period. You keep Pro until " +
-    "then, and nothing is refunded mid-period.",
+    "You keep Pro until this billing period ends. Nothing is refunded.",
   planPrepaidPaid: "Paid up front",
   planPrepaidMonthsUsed: "Months used",
   planPrepaidOfTwelve: "{used} of 12",
@@ -598,7 +586,7 @@ export const settingsFr: Translated<typeof settingsEn> = {
   handoverPromptAsked: "Vous avez demandé à reprendre cet espace de travail.",
   handoverPromptBackup: "Vous êtes le propriétaire de relève.",
   handoverWithdraw: "Retirer ma demande",
-  contactFieldsHeading: "Vos propres champs de contact",
+  contactFieldsHeading: "Vos propres champs pour les clients",
   contactFieldsIntro:
     "Des détails de plus à garder pour chaque client, comme un code de " +
     "portail ou un modèle de chaudière.",
@@ -619,14 +607,12 @@ export const settingsFr: Translated<typeof settingsEn> = {
   keywordCarrierOwned:
     "{word} reçoit une réponse du fournisseur avant de nous parvenir : ce mot ne peut donc pas servir d'urgence.",
   awayEmergencyOff:
-    "Votre message d'absence dit aux clients de répondre en cas d'urgence, mais rien ne traitera cette réponse comme telle. Réactivez ce réglage, ou retirez cette offre du message.",
+    "Votre réponse quand vous êtes fermé propose de l'aide en cas d'urgence. Activez ceci, ou retirez cette offre de la réponse.",
   awayEmergencyUnknownWord:
-    "Votre message d'absence dit aux clients de répondre {word}, un mot que rien ne surveille. Utilisez plutôt {words}, ajoutez {word} à vos mots d'urgence, ou retirez cette offre du message.",
+    "{word} dans cette réponse n'alerte personne. Ajoutez-le à vos mots d'urgence, ou retirez-le.",
   awayEmergencyNotMentioned:
     "Ce message ne dit pas aux clients qu'ils peuvent texter {word} en cas " +
     "d'urgence.",
-  wordListNothing: "rien",
-  wordListOr: " ou ",
 
   offerComeBackOnStarter: "Revenir sur Starter",
   offerGetHelp: "Obtenir de l'aide",
@@ -706,6 +692,7 @@ export const settingsFr: Translated<typeof settingsEn> = {
   aiUsageNearCap:
     "Proche de la limite de ce mois-ci. Elle est réinitialisée le 1er.",
 
+
   cancelTitle: "Résilier",
   cancelPortalFailed:
     "Impossible d'ouvrir le portail de facturation. Réessayez.",
@@ -724,7 +711,7 @@ export const settingsFr: Translated<typeof settingsEn> = {
   cancelConsequence:
     "Votre forfait se poursuit jusqu'à la fin de la période de facturation. Nous gardons votre numéro {days} jours après la fin du forfait, puis il est libéré définitivement.",
   cancelQuestion: "Dites-nous pourquoi (facultatif)",
-  cancelExportAction: "Exporter les contacts",
+  cancelExportAction: "Exporter les clients",
   cancelAction: "Continuer vers la résiliation",
   cancelAdminConsequence:
     "Seul le propriétaire peut résilier. Le forfait se poursuit alors jusqu'à la fin de la période de facturation, et nous gardons le numéro {days} jours après la fin du forfait.",
@@ -994,14 +981,6 @@ export const settingsFr: Translated<typeof settingsEn> = {
     "Vous êtes parti. Votre travail en cours est retourné à l'équipe.",
   leaveWorkspaceFailed: "Impossible de partir. Réessayez.",
 
-  memberAccessTitle: "Numéros que {name} peut joindre",
-  memberAccessDescription:
-    "Ce que cette personne peut faire sur chaque numéro, et la règle qui l'a " +
-    "décidé.",
-  memberAccessChecking: "Vérification…",
-  memberAccessLoadFailed: "Impossible de charger son accès. Réessayez.",
-  memberAccessNoNumbers:
-    "Cet espace de travail n'a pas encore de numéros.",
   memberAccessUnnamedNumber: "Numéro",
 
   missedWhileOffOne:
@@ -1049,12 +1028,9 @@ export const settingsFr: Translated<typeof settingsEn> = {
   planUpgradeTitle: "Passer à Pro ?",
   planSwitchTitle: "Passer à Starter ?",
   planUpgradeBody:
-    "Pro coûte {price}/mois : une plus grande allocation de textos en usage " +
-    "raisonnable, {seats} sièges et un deuxième numéro. La différence au " +
-    "prorata pour le reste de cette période vous est facturée aujourd'hui.",
-  planSwitchBody:
-    "Starter coûte {price}/mois : les textos pour une petite équipe en usage " +
-    "raisonnable, {seats} sièges, 1 numéro.",
+    "Pro coûte {price}/mois, avec plus de textos, {seats} membres et un " +
+    "deuxième numéro. Aujourd'hui, vous payez la différence pour le reste de cette période de facturation.",
+  planSwitchBody: "Starter coûte {price}/mois, avec moins de textos que Pro.",
   planNumbersOk: "1 numéro de téléphone. Tout est en règle.",
   planNumbersOver:
     "Starter inclut 1 numéro de téléphone ; vous en avez {count}.",
@@ -1067,8 +1043,8 @@ export const settingsFr: Translated<typeof settingsEn> = {
   planDeactivate: "Retirez-en {count}",
   planFirstWord: "d'abord.",
   planDowngradeTiming:
-    "Le changement prend effet à la fin de votre période en cours. Vous gardez " +
-    "Pro jusque-là, et rien n'est remboursé en cours de période.",
+    "Vous gardez Pro jusqu'à la fin de cette période de facturation. Rien " +
+    "n'est remboursé.",
   planPrepaidPaid: "Payé d'avance",
   planPrepaidMonthsUsed: "Mois utilisés",
   planPrepaidOfTwelve: "{used} sur 12",

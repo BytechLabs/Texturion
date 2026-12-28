@@ -1,5 +1,6 @@
 package com.loonext.android
 
+import com.loonext.android.features.foryou.needsYou
 import com.loonext.android.ui.common.AppSnackbarHost
 import com.loonext.android.ui.common.PaperIconButton
 import com.loonext.android.ui.common.IconSize
@@ -106,8 +107,10 @@ import com.loonext.android.features.inbox.InboundMessageToastHost
 import com.loonext.android.features.inbox.InboxDestination
 import com.loonext.android.features.notifications.NotificationsScreen
 import com.loonext.android.features.onboarding.MemberOrientation
+import com.loonext.android.features.onboarding.MicrophoneAsk
 import com.loonext.android.features.onboarding.NotificationPrimer
 import com.loonext.android.features.onboarding.shouldShowOrientation
+import com.loonext.android.features.settings.ProofPrompt
 import com.loonext.android.features.settings.RegistrationScreen
 import com.loonext.android.features.settings.LEAD_SOURCES_ANCHOR
 import com.loonext.android.features.settings.NEEDS_YOU_ANCHOR
@@ -149,6 +152,7 @@ import com.loonext.android.ui.common.ResyncOnResume
 import com.loonext.android.ui.common.contentMaxWidth
 import com.loonext.android.ui.common.imeHost
 import com.loonext.android.ui.theme.LoonextTheme
+import java.time.ZonedDateTime
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -569,11 +573,13 @@ private fun Root(graph: AppGraph, deepLinks: MutableStateFlow<DeepLink?>) {
         }
 
         is RootState.Ready -> key(current.companyId) {
-            ReadyShell(
-                graph, current.me, current.companyId, root, deepLinks,
-                staleWorkspace = current.stale,
-                justPaid = paidCompanyId == current.companyId,
-            )
+            ProofPrompt(graph, current.me.user_id) {
+                ReadyShell(
+                    graph, current.me, current.companyId, root, deepLinks,
+                    staleWorkspace = current.stale,
+                    justPaid = paidCompanyId == current.companyId,
+                )
+            }
         }
     }
 }
@@ -711,6 +717,7 @@ private fun ReadyShell(
     // navigation they no longer remember making.
     var inboxDestination by remember { mutableStateOf<InboxDestination?>(null) }
     var destinationSeq by remember { mutableLongStateOf(0L) }
+    var tasksFor by remember { mutableStateOf<String?>(null) }
     var hydratedMe by remember(companyId) { mutableStateOf(me) }
 
     // #201: the avatar dot and the account sheet badge collect the SAME
@@ -888,7 +895,7 @@ private fun ReadyShell(
         currentCoroutineContext().ensureActive()
         workspace?.let { hydratedMe = it }
         counts = counts.updating(
-            forYou = forYou?.let { it.waiting_on_you.size + it.my_tasks.size },
+            forYou = forYou?.needsYou(ZonedDateTime.now())?.size,
             unread = badges?.unread_conversations,
             openTasks = openTasks,
         )
@@ -1036,6 +1043,7 @@ private fun ReadyShell(
                     // duplicate route.
                     onOpenCalls = { tab = ShellTab.Calls },
                     onOpenCall = { push(Overlay.Call(it)) },
+                    onSwitchWorkspace = root::switchWorkspace,
                     // #508: the response-time card's unanswered row. Arms the
                     // destination BEFORE the tab switch so the inbox reads it
                     // on the composition that switch causes, and bumps the
@@ -1050,6 +1058,12 @@ private fun ReadyShell(
                     },
                     inboxDestination = inboxDestination,
                     onInboxDestinationConsumed = { inboxDestination = null },
+                    tasksFor = tasksFor,
+                    onOpenTasks = { assignee ->
+                        tasksFor = assignee
+                        tab = ShellTab.Tasks
+                    },
+                    onTasksShown = { tasksFor = null },
                     onViewedConversationChanged = { tabViewedConversation = it },
                     selectedLine = selectedPhoneLine(hydratedMe.company?.numbers.orEmpty(), rememberedLineId),
                     onSelectLine = { id ->
@@ -1082,6 +1096,12 @@ private fun ReadyShell(
             // Not after the orientation either: that carries the same ask.
             NotificationPrimer(
                 suppressed = wasWelcomed || shouldShowOrientation(role, oriented) || routeStack.isNotEmpty(),
+            )
+            MicrophoneAsk(
+                canBeCalled = MemberRole.has(role, Capability.CONVERSATIONS_SEND) &&
+                    hydratedMe.company?.numbers.orEmpty().isNotEmpty(),
+                // Not known yet counts as not seen, or this would jump in front of it.
+                suppressed = shouldShowOrientation(role, oriented ?: false) || routeStack.isNotEmpty() || sheetOpen,
             )
 
             // The persistent call chip (renders nothing while idle). Mounting it is
@@ -1205,6 +1225,7 @@ private fun ReadyShell(
                         onComposeNew = { push(Overlay.Compose(it)) },
                         onComposeNumber = { contactId, number -> push(Overlay.Compose(contactId, prefillPhone = number)) },
                         onOpenTask = { push(Overlay.Task(it)) },
+                        onOpenCall = { push(Overlay.Call(it)) },
                     )
 
                     is Overlay.Call -> OverlayScaffold(
@@ -1304,11 +1325,6 @@ private fun ReadyShell(
                         }
                         BackHandler(enabled = section != null, onBack = ::closeSection)
                         OverlayScaffold(
-                            // #228: `section.title` resolves with a null locale —
-                            // it exists so the guards comparing this app against
-                            // packages/shared read the English — so a French
-                            // phone showed an English HEADER over a French
-                            // section. The key is public for exactly this.
                             title = section?.let { t(it.titleKey) } ?: t("shell.settings"),
                             onBack = when {
                                 section != null -> ::closeSection

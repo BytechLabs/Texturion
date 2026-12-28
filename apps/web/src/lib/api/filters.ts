@@ -91,7 +91,11 @@ export function conversationMatchesFilters(
     const deferred = isSnoozed(item);
     if (deferred !== (filters.snoozed === "only")) return false;
   }
-  if (filters.status !== undefined && item.status !== filters.status) {
+  // "Open" is what needs somebody now, so a new customer is in it, as on the server.
+  if (
+    filters.status !== undefined && item.status !== filters.status &&
+    !(filters.status === "open" && item.status === "new")
+  ) {
     return false;
   }
   if (

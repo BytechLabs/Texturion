@@ -20,6 +20,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useActionsAfterClose } from "@/components/ui/record-menu";
 import { useT } from "@/i18n/provider";
 import { usePaymentRequests, usePayoutAccount } from "@/lib/api/payments";
 import { useQuotes } from "@/lib/api/quotes";
@@ -33,6 +34,8 @@ export interface LineAction {
   short?: string;
   onSelect: () => void;
   destructive?: boolean;
+  /** It puts the cursor somewhere, so it waits until the menu is gone. */
+  afterClose?: boolean;
 }
 
 /** The one thing to do next about something, or the ways to do it. */
@@ -89,11 +92,14 @@ export function useMoney({
   conversationId,
   contactLocale,
   onOpenForm,
+  onWrite,
 }: {
   conversationId: string;
   contactLocale: string | null;
   /** A form is about to open, in the panel. */
   onOpenForm: () => void;
+  /** Puts words in the message box. Left out where the customer can't be texted. */
+  onWrite?: (text: string) => void;
 }): Money {
   const t = useT();
   const { role } = useActiveCompany();
@@ -107,7 +113,7 @@ export function useMoney({
     setForm(next);
     onOpenForm();
   };
-  const payments = usePaymentLines(conversationId);
+  const payments = usePaymentLines(conversationId, onWrite);
   const quotes = useQuoteLines({
     conversationId,
     canSend,
@@ -200,6 +206,7 @@ function Line({ line, lead }: { line: MoneyLine; lead?: Pressing }) {
   // it in the menu unless the conversation leads with it.
   const showsStep = lead?.action !== undefined || line.toBook !== undefined;
   const more = showsStep ? line.more : [...(line.main?.actions ?? []), ...line.more];
+  const menu = useActionsAfterClose(more);
   const look = cn(
     "flex min-w-0 flex-1 basis-52 items-center gap-2.5 px-4 py-2 text-left",
     more.length > 0 && !tone && "transition-colors hover:bg-app-hover",
@@ -235,8 +242,8 @@ function Line({ line, lead }: { line: MoneyLine; lead?: Pressing }) {
           <DropdownMenuTrigger asChild>
             <button type="button" className={look}>{words}</button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="start">
-            {more.map((action) => (
+          <DropdownMenuContent align="start" onCloseAutoFocus={(event) => { menu.closed(event); }}>
+            {menu.actions.map((action) => (
               <DropdownMenuItem
                 key={action.id}
                 variant={action.destructive ? "destructive" : "default"}
@@ -278,6 +285,7 @@ export function NextStep({ label, busy = false, heading, actions, tone }: NextAc
       <DropdownMenuTrigger asChild>
         <Button type="button" {...look} size="sm" disabled={busy}>
           {label}
+          <ChevronDown strokeWidth={1.75} aria-hidden />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="max-w-64">

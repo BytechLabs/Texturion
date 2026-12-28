@@ -41,6 +41,10 @@ object ShellStrings : AppStrings.Section {
             "Missed calls",
         "push.channelMissedCallsDesc" to
             "Calls to your business number that nobody picked up.",
+        "push.channelOngoingCallsName" to
+            "Call in progress",
+        "push.channelOngoingCallsDesc" to
+            "The call you are in, with a way back to it.",
         "push.channelTaskRemindersName" to
             "Task reminders",
         "push.channelTaskRemindersDesc" to
@@ -64,10 +68,10 @@ object ShellStrings : AppStrings.Section {
         // ── The nav pill, and what a screen reader calls it ───────────────────
         "shell.navForYou" to "For you",
         "shell.navInbox" to "Inbox",
+        "shell.navInboxTab" to "Inbox",
         "shell.navLou" to "Lou",
         "shell.navMore" to "More",
         "shell.phoneLine" to "Phone line",
-        "shell.allPhoneLines" to "All phone lines",
         "shell.louDescription" to "Lou writes drafts and notes for your crew. It never texts a customer by itself.",
         "shell.louLimitReached" to "This month’s limit is used up. It starts again on the 1st.",
         "shell.louNearLimit" to "{used} of {cap} used this month.",
@@ -156,7 +160,7 @@ object ShellStrings : AppStrings.Section {
             "you. You can change this in Settings.",
 
         // ── The FAB and the one route header that is ours ─────────────────────
-        "shell.newConversation" to "New conversation",
+        "shell.newConversation" to "New text",
 
         "shell.regBusinessDetailsNeeded" to "Enter your business details for US texting",
         "shell.regTextingDetailsNeeded" to "Finish your US texting setup",
@@ -279,7 +283,6 @@ object ShellStrings : AppStrings.Section {
         "shell.callRoutingOverCap" to "Calling limit reached",
         "shell.callRoutingNobodyReachable" to "Nobody could be rung",
         "shell.navTrash" to "Trash",
-        "shell.callActionMessage" to "Message",
         "shell.copyTranscript" to "Copy transcript",
         "shell.transcriptCopied" to "Transcript copied.",
         "shell.callActionCallBack" to "Call back",
@@ -297,15 +300,20 @@ object ShellStrings : AppStrings.Section {
         "shell.outcomeAnswered" to "Answered",
         "shell.outcomeNoAnswer" to "Called, no answer",
         "shell.outcomeMissed" to "Missed",
+        "shell.outcomeNoAnswerTimes" to "Called {count} times, no answer",
+        "shell.outcomeMissedTimes" to "Missed {count} times",
+        "shell.textBackOfferBody" to "When nobody answers, the caller gets this text.",
+        "shell.textBackOn" to "Missed calls get a text now",
+        "shell.callHistoryNewVoicemail" to "New voicemail",
         "shell.spamLikely" to "Spam likely",
         "shell.callHistoryVoicemail" to "Voicemail",
         "shell.callHistoryYouCalled" to "You called",
         "shell.callHistoryPlacedBy" to "{name} called",
         "shell.callHistoryAnsweredBy" to "Answered by {name}",
         "shell.callHistoryCalling" to "Calling…",
-        "shell.callDurationHours" to "{count}h",
-        "shell.callDurationMinutes" to "{count}m",
-        "shell.callDurationSeconds" to "{count}s",
+        "shell.callDurationHours" to "{count} hr",
+        "shell.callDurationMinutes" to "{count} min",
+        "shell.callDurationSeconds" to "{count} sec",
         "shell.transcriptRecordingLost" to "They started leaving a voicemail, but the recording didn't save.",
         "shell.transcriptNoWords" to "We couldn't make out any words in this one. The recording still plays.",
         "shell.transcriptNotYet" to "This voicemail hasn't been written down yet. Playing it will do that.",
@@ -337,6 +345,10 @@ object ShellStrings : AppStrings.Section {
             "Appels manqués",
         "push.channelMissedCallsDesc" to
             "Appels à votre numéro d'affaires que personne n'a pris.",
+        "push.channelOngoingCallsName" to
+            "Appel en cours",
+        "push.channelOngoingCallsDesc" to
+            "L'appel auquel vous participez, pour y revenir.",
         "push.channelTaskRemindersName" to
             "Rappels de tâches",
         "push.channelTaskRemindersDesc" to
@@ -359,10 +371,11 @@ object ShellStrings : AppStrings.Section {
             "Appels en sonnerie vers votre numéro d'affaires.",
         "shell.navForYou" to "Pour vous",
         "shell.navInbox" to "Boîte de réception",
+        // One word, because the tab is a quarter of a phone wide.
+        "shell.navInboxTab" to "Réception",
         "shell.navLou" to "Lou",
         "shell.navMore" to "Plus",
         "shell.phoneLine" to "Ligne téléphonique",
-        "shell.allPhoneLines" to "Toutes les lignes",
         "shell.louDescription" to "Lou rédige des brouillons et des notes pour votre équipe. Il n’écrit jamais à un client de lui-même.",
         "shell.louLimitReached" to "La limite de ce mois-ci est atteinte. Le compte repart le 1er.",
         "shell.louNearLimit" to "{used} sur {cap} utilisés ce mois-ci.",
@@ -384,7 +397,7 @@ object ShellStrings : AppStrings.Section {
         "shell.louWrapupHow" to "Seule votre voix est enregistrée.",
         "shell.navCalls" to "Appels",
         "shell.navTasks" to "Tâches",
-        "shell.navContacts" to "Contacts",
+        "shell.navContacts" to "Clients",
         "shell.account" to "Compte",
         "shell.accountUnread" to "Compte, {count} notifications non lues",
 
@@ -433,7 +446,7 @@ object ShellStrings : AppStrings.Section {
             "tâches qui vous sont assignées. Vous pouvez changer cela dans les " +
             "paramètres.",
 
-        "shell.newConversation" to "Nouvelle conversation",
+        "shell.newConversation" to "Nouveau texto",
 
         "shell.regBusinessDetailsNeeded" to "Fournissez les renseignements sur votre entreprise pour les textos vers les États-Unis",
         "shell.regTextingDetailsNeeded" to "Terminez la configuration des textos vers les États-Unis",
@@ -528,12 +541,11 @@ object ShellStrings : AppStrings.Section {
         "shell.callRoutingOverCap" to "Limite d'appels atteinte",
         "shell.callRoutingNobodyReachable" to "Aucun téléphone n'a pu sonner",
         "shell.navTrash" to "Corbeille",
-        "shell.callActionMessage" to "Texto",
         "shell.copyTranscript" to "Copier la transcription",
         "shell.transcriptCopied" to "Transcription copiée.",
         "shell.callActionCallBack" to "Rappeler",
         "shell.callActionContact" to "Contact",
-        "shell.callActionAddContact" to "Ajouter le contact",
+        "shell.callActionAddContact" to "Ajouter le client",
         "shell.callActionTask" to "Créer une tâche",
         "shell.callActionDetails" to "Détails",
         "shell.callActionCallBackFor" to "Rappeler {name}",
@@ -546,6 +558,11 @@ object ShellStrings : AppStrings.Section {
         "shell.outcomeAnswered" to "Répondu",
         "shell.outcomeNoAnswer" to "Appel effectué, sans réponse",
         "shell.outcomeMissed" to "Manqué",
+        "shell.outcomeNoAnswerTimes" to "Appelé {count} fois, sans réponse",
+        "shell.outcomeMissedTimes" to "Manqué {count} fois",
+        "shell.textBackOfferBody" to "Quand personne ne répond, l'appelant reçoit ce texto.",
+        "shell.textBackOn" to "Les appels manqués reçoivent maintenant un texto",
+        "shell.callHistoryNewVoicemail" to "Nouveau message vocal",
         "shell.spamLikely" to "Probablement du pourriel",
         "shell.callHistoryVoicemail" to "Message vocal",
         "shell.callHistoryYouCalled" to "Vous avez appelé",

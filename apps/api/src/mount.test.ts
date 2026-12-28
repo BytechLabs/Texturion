@@ -25,7 +25,7 @@ import { expirePaymentRequests } from "./crons/payment-requests";
 import { sendSecondFactorNotices } from "./auth/account-notices";
 import { closeEndedSessions } from "./auth/revoke-sessions";
 import { sendWorkspaceMfaNotices } from "./auth/workspace-mfa-notices";
-import { buildDataExports,pruneExpiredExports } from "./workspace/export";
+import { buildDataExports, pruneExpiredExports } from "./workspace/export";
 import { runGraceJob } from "./billing/grace";
 import { runLeadChaseJob } from "./notifications/lead-chase";
 import { runScheduledSendJob } from "./messaging/scheduled-send";
@@ -42,6 +42,7 @@ import { sweepDeletedAttachments } from "./attachments/sweep";
 import { sweepUncreditedConversions } from "./billing/prepay";
 import { pruneAuditLog } from "./audit/retention";
 import { pruneUserSessions } from "./auth/session-retention";
+import { sweepAppCounts, sweepAppTokens } from "./connected-apps/sweeps";
 import { prunePublicLinkAccess } from "./crons/retention-prunes";
 import { purgeClosedWorkspaces } from "./workspace/purge";
 import { purgeTrash } from "./trash/purge";
@@ -53,7 +54,11 @@ import { notifyOverdueTasksJob } from "./tasks/overdue-notice";
 import { notifyVisitsJob } from "./tasks/visit-notice";
 import { runTaskRepeatsJob } from "./tasks/repeat-job";
 import { runCalendarSyncJob } from "./calendar/worker";
+import { sweepLiveUpdates } from "./live/outbox";
+import { settleStoredFilesTotal } from "./storage/ceiling";
+import { matchStoredFiles } from "./storage/match";
 import { app, CRON_JOBS } from "./index";
+import { publicApiRoutes } from "./routes/public-api";
 import {
   failStuckOutboundSends,
   pruneWebhookEvents,
@@ -63,12 +68,10 @@ import {
   sweepStaleCalls,
   sweepWebhookEvents,
 } from "./messaging/crons";
+import { sendWaitingEmails } from "./email/send";
 import { runWebhookDisableEmails } from "./webhooks/disable-notice";
 import { deliverStateTransitions } from "./analytics/state-transition-outbox";
-import {
-  deliverOutboundWebhooks,
-  pruneWebhookDeliveries,
-} from "./webhooks/outbound-deliver";
+import { deliverOutboundWebhooks, pruneWebhookDeliveries } from "./webhooks/outbound-deliver";
 import { runReferralMonthsJob } from "./referrals/referrals";
 import { composeRoutes } from "./routes/compose";
 import { conversationsRoutes } from "./routes/conversations";
@@ -81,8 +84,8 @@ import {
   pollRegistrations,
   retryCampaignAssignments,
 } from "./telnyx/registration";
-import { authorizeRoute, completeEnv, createTestAuth, jwksRoute, stubFetch } from './test/support';
-import type { CapturedRequest, TestAuth } from './test/support';
+import { authorizeRoute, completeEnv, createTestAuth, jwksRoute, stubFetch } from "./test/support";
+import type { CapturedRequest, TestAuth } from "./test/support";
 
 const env = completeEnv();
 const ORIGIN = env.APP_ORIGIN;
@@ -114,10 +117,7 @@ afterEach(() => {
 describe("middleware order on /v1/* (CORS → JWT → company context)", () => {
   it("full chain: valid JWT + active membership reaches the handler with full context", async () => {
     const captured: CapturedRequest = {};
-    stubFetch(
-      jwksRoute(auth),
-      authorizeRoute(env, { id: MEMBER_ID, role: "owner" }, { captured }),
-    );
+    stubFetch(jwksRoute(auth), authorizeRoute(env, { id: MEMBER_ID, role: "owner" }, { captured }));
     const res = await app.request(
       "/v1/__test__/context",
       {
@@ -216,23 +216,14 @@ describe("CORS (SPEC §7: exact origin, enumerated methods/headers, none on /web
       expect(methods).toContain(method);
     }
     const headers = res.headers.get("access-control-allow-headers") ?? "";
-    for (const header of [
-      "Authorization",
-      "X-Company-Id",
-      "Idempotency-Key",
-      "Content-Type",
-    ]) {
+    for (const header of ["Authorization", "X-Company-Id", "Idempotency-Key", "Content-Type"]) {
       expect(headers).toContain(header);
     }
   });
 
   it("echoes the allowed origin on actual /v1 responses (even auth failures)", async () => {
     stubFetch();
-    const res = await app.request(
-      "/v1/__test__/context",
-      { headers: { Origin: ORIGIN } },
-      env,
-    );
+    const res = await app.request("/v1/__test__/context", { headers: { Origin: ORIGIN } }, env);
     expect(res.status).toBe(401);
     expect(res.headers.get("access-control-allow-origin")).toBe(ORIGIN);
   });
@@ -292,6 +283,21 @@ describe("CORS (SPEC §7: exact origin, enumerated methods/headers, none on /web
   });
 });
 
+describe("the public API's own path", () => {
+  it("holds only the routes of its one router, so a bot is refused on every route nobody opened to it", () => {
+    // routes/public-api-bot.test.ts asks every route of that router as a bot.
+    // A second router under the same path would be a way round that walk.
+    const own = new Set(publicApiRoutes.routes.map((route) => `${route.method} ${route.path}`));
+    // Every route whose first part is "public", or could stand for it.
+    const under = app.routes
+      .filter((route) => /^\/?(?:public\b|[:*])/.test(route.path))
+      .map((route) => `${route.method} ${route.path}`);
+    expect(under.filter((route) => own.has(route)).length).toBeGreaterThanOrEqual(10);
+    // The rest is what runs in front of every request, and nothing that answers one.
+    expect([...new Set(under.filter((route) => !own.has(route)))]).toEqual(["ALL /*"]);
+  });
+});
+
 describe("route inventory (SPEC §7: every built sub-app mounted under /v1)", () => {
   /** Registered (method, path) pairs, trailing slash normalized. */
   const registered = new Set(
@@ -313,6 +319,8 @@ describe("route inventory (SPEC §7: every built sub-app mounted under /v1)", ()
     ["POST", "/v1/billing/portal"],
     ["POST", "/v1/billing/change-plan"],
     ["GET", "/v1/usage"],
+    // Lou (D267)
+    ["POST", "/v1/lou/answers"],
     // calendar: member-owned management + public OAuth/provider callbacks
     ["GET", "/v1/calendar/connections"],
     ["POST", "/v1/calendar/connections/:provider/authorize"],
@@ -494,8 +502,7 @@ describe("scheduled jobs (SPEC §11: cron map ↔ wrangler.jsonc lockstep)", () 
   });
 
   /** The job functions on a schedule, in order. */
-  const runs = (schedule: keyof typeof CRON_JOBS) =>
-    CRON_JOBS[schedule].map((entry) => entry.run);
+  const runs = (schedule: keyof typeof CRON_JOBS) => CRON_JOBS[schedule].map((entry) => entry.run);
 
   it("each schedule dispatches to the §11 job(s), by identity", () => {
     // #388: the only per-minute schedule in the product, and it carries one
@@ -519,6 +526,7 @@ describe("scheduled jobs (SPEC §11: cron map ↔ wrangler.jsonc lockstep)", () 
     // #297 joins them between the two, for the same reason: it pushes only to
     // the crew's own phones, so the carrier-bound send goes last.
     expect(runs("* * * * *")).toEqual([
+      sweepLiveUpdates,
       runLeadChaseJob,
       runEscalationSweep,
       runBatchFlush,
@@ -537,6 +545,7 @@ describe("scheduled jobs (SPEC §11: cron map ↔ wrangler.jsonc lockstep)", () 
       runCalendarSyncJob,
       processCustomerErasures,
       runWebhookDisableEmails,
+      sendWaitingEmails,
       sendSecondFactorNotices,
       closeEndedSessions,
       deliverStateTransitions,
@@ -559,6 +568,8 @@ describe("scheduled jobs (SPEC §11: cron map ↔ wrangler.jsonc lockstep)", () 
       reconcileTextEnablement,
       reconcileVoiceEnablement,
     ]);
+    expect(runs("25 * * * *")).toContain(settleStoredFilesTotal);
+    expect(runs("25 * * * *")).toContain(sweepAppTokens);
     expect(runs("0 * * * *")).toEqual([
       sweepStaleCalls,
       reportUnreportedUsage,
@@ -585,15 +596,13 @@ describe("scheduled jobs (SPEC §11: cron map ↔ wrangler.jsonc lockstep)", () 
     ]);
     expect(runs("10 13 * * *")).toEqual([pollPortRequests]);
     expect(runs("0 14 * * *")).toEqual([runGraceJob]);
-    expect(runs("0 15 * * *")).toEqual([
-      runSubscriptionReconcileJob,
-      runReferralMonthsJob,
-    ]);
+    expect(runs("0 15 * * *")).toEqual([runSubscriptionReconcileJob, runReferralMonthsJob]);
     // #331: our opt-out list against the carrier's.
     expect(runs("45 15 * * *")).toEqual([reconcileOptOuts]);
     // Both ledger retentions ride the same daily slot (#231).
     expect(runs("30 15 * * *")).toEqual([
       pruneWebhookEvents,
+      matchStoredFiles,
       // #581: strangers' numbers and IPs from the website widget. Its prune
       // function shipped with the table, granted to service_role, and had no
       // caller anywhere — which is why this roster is asserted by identity
@@ -609,6 +618,8 @@ describe("scheduled jobs (SPEC §11: cron map ↔ wrangler.jsonc lockstep)", () 
       // nothing at all, while PERSONAL-DATA-INVENTORY.md published a 30-day
       // window for it. Registered here is what makes the published window true.
       prunePublicLinkAccess,
+      // D275: what connected apps counted. Its tokens go hourly, see below.
+      sweepAppCounts,
       // #691: the Trash's 30 days, with the storage objects.
       purgeTrash,
       purgeClosedWorkspaces,
@@ -631,9 +642,7 @@ describe("scheduled jobs (SPEC §11: cron map ↔ wrangler.jsonc lockstep)", () 
   });
 
   it("names every job distinctly, so an exception says which one failed", () => {
-    const all = Object.values(CRON_JOBS).flatMap((entries) =>
-      entries.map((entry) => entry.key),
-    );
+    const all = Object.values(CRON_JOBS).flatMap((entries) => entries.map((entry) => entry.key));
     expect(new Set(all).size, `duplicate job name among ${all.length} jobs`).toBe(all.length);
   });
 
@@ -645,9 +654,10 @@ describe("scheduled jobs (SPEC §11: cron map ↔ wrangler.jsonc lockstep)", () 
     expect(bound.length, "wrangler.jsonc binds no Durable Object at all").toBeGreaterThan(0);
     const worker = (await import("./index")) as Record<string, unknown>;
     for (const name of bound) {
-      expect(worker[name], `wrangler binds "${name}" but the Worker exports no such name`).toBeTypeOf(
-        "function",
-      );
+      expect(
+        worker[name],
+        `wrangler binds "${name}" but the Worker exports no such name`,
+      ).toBeTypeOf("function");
     }
   });
 

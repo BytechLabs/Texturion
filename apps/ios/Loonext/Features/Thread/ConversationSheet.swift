@@ -83,7 +83,6 @@ struct ConversationSheet: View {
                 blocked: controller.blockedSender != nil,
                 optOut: optOut,
                 viewer: RecordViewer(canWrite: canWrite, canDelete: onDeleteConversation != nil),
-                hasMembers: !controller.members.isEmpty,
                 surface: ConversationSurface(canOpen: false, hasCatchUp: onCatchUp != nil),
                 laterChoices: laterChoices(kind, locale: appLocale) + [pickADate],
                 allowedActions: detail.allowed_actions

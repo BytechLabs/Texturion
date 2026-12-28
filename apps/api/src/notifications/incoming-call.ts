@@ -59,6 +59,8 @@ interface IncomingCallPush {
   companyId: string;
   userIds: string[];
   caller: string | null;
+  /** The contact's name, else the network's. */
+  callerName?: string | null;
   callSessionId: string;
   transfer?: { id: string; senderUserId: string };
 }
@@ -238,6 +240,14 @@ async function deliverIncomingCallPush(
       title: transfer ? copy.transfer.title(senderName) : copy.incoming.title,
       body: input.caller ?? (transfer ? copy.transfer.body : copy.incoming.body),
       url: `/calls?${query.toString()}`,
+      // The caller in two parts, for a phone that puts the name on the ring.
+      ...(input.caller ? { caller_number: input.caller } : {}),
+      ...(input.caller && input.callerName ? { caller_name: input.callerName } : {}),
+      // An iPhone rings through its own calling system, woken by the phone
+      // network. A banner of ours beside that ring could not answer it.
+      ...("platform" in target && target.platform === "ios" && !transfer
+        ? { silent: "true" }
+        : {}),
     });
   };
 

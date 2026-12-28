@@ -76,6 +76,7 @@ import com.loonext.android.features.calls.CallsScreen
 import com.loonext.android.features.contacts.ContactsTab
 import com.loonext.android.features.foryou.ForYouTab
 import com.loonext.android.features.inbox.InboxDestination
+import com.loonext.android.features.inbox.InboxKeeper
 import com.loonext.android.features.inbox.InboxTab
 import com.loonext.android.features.settings.SettingsSection
 import com.loonext.android.features.tasks.TasksTab
@@ -99,7 +100,7 @@ import com.loonext.android.ui.theme.isDarkTheme
  */
 enum class ShellTab(val labelKey: String) {
     ForYou("shell.navForYou"),
-    Inbox("shell.navInbox"),
+    Inbox("shell.navInboxTab"),
     Calls("shell.navCalls"),
     Tasks("shell.navTasks"),
     Lou("shell.navLou"),
@@ -474,7 +475,7 @@ private fun NavSlot(
     }
 }
 
-/** Live nav counts feeding screen headers ("5 things need you"). The avatar's
+/** Live nav counts. The avatar's
  *  coral dot is NOT here: it reads the shared CacheKeys.unreadNotifications
  *  predicate the notifications screen maintains (#201), never a parallel
  *  count that read mutations can't reach. */
@@ -527,15 +528,21 @@ fun ShellContent(
      * arrived at differently.
      */
     onOpenUnanswered: () -> Unit,
+    onSwitchWorkspace: (String) -> Unit,
     /** #508: the filter the inbox should land on, and the way to report it applied. */
     inboxDestination: InboxDestination?,
     onInboxDestinationConsumed: () -> Unit,
+    /** Whose tasks the Tasks tab should land on, then null once it has. */
+    tasksFor: String?,
+    onOpenTasks: (assignee: String) -> Unit,
+    onTasksShown: () -> Unit,
     onViewedConversationChanged: (conversationId: String?) -> Unit,
     selectedLine: PhoneNumberSummary? = null,
     onSelectLine: (String?) -> Unit = {},
     onSelectConversationsTab: (ShellTab) -> Unit = {},
 ) {
     var scheduledOpen by rememberSaveable { mutableStateOf(false) }
+    val inboxKeeper = remember { InboxKeeper() }
     when (tab) {
         ShellTab.Inbox, ShellTab.Calls -> Column(modifier) {
             ConversationsHeader(
@@ -554,12 +561,14 @@ fun ShellContent(
                     onOpenThread = onOpenThread,
                     onOpenTask = onOpenTask,
                     onComposeNew = onComposeNew,
+                    onOpenContact = onOpenContact,
                     onOpenTeam = { onOpenSettings(SettingsSection.Team) },
                     modifier = Modifier.weight(1f),
                     phoneLineId = selectedLine?.id,
                     onSelectPhoneLine = onSelectLine,
                     scheduledOpen = scheduledOpen,
                     onCloseScheduled = { scheduledOpen = false },
+                    keeper = inboxKeeper,
                 )
             } else {
                 CallsScreen(
@@ -580,6 +589,8 @@ fun ShellContent(
             onOpenTask = onOpenTask,
             onOpenNotifications = onOpenNotifications,
             onOpenUnanswered = onOpenUnanswered,
+            onOpenTasks = onOpenTasks,
+            onSwitchWorkspace = onSwitchWorkspace,
             // #503: the waiting-room card's three setup buttons. Contacts is a
             // TAB and the other two are settings sections, which is why this is
             // two callbacks rather than one.
@@ -593,6 +604,8 @@ fun ShellContent(
         ShellTab.Tasks -> TasksTab(
             graph, companyId, me, modifier,
             onOpenTask = onOpenTask,
+            startWith = tasksFor,
+            onStarted = onTasksShown,
         )
 
         ShellTab.Contacts -> ContactsTab(

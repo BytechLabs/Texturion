@@ -61,6 +61,9 @@ function routeSources(): { name: string; src: string }[] {
  * out loud why a write is safe for an observer.
  */
 const SELF_SCOPED_WRITES = new Set([
+  // D267: asking Lou changes no record. It reads what the asker may already
+  // read, and counts what the question cost.
+  "POST /lou/answers",
   // Your own notification settings and delivery targets.
   "PUT /notification-prefs",
   "POST /push-subscriptions",
@@ -132,6 +135,7 @@ const SELF_SCOPED_WRITES = new Set([
   // a named backup starting a claim is routinely a plain member, and a recipient
   // accepting is by definition not the owner yet.
   "POST /company/ownership/confirm-code",
+  "POST /company/ownership/confirm",
   // A read sent as POST because its ids are a body: the batch form of
   // GET /attachments/:id/url, behind the same gate, writing only the egress
   // ledger that GET also writes.

@@ -581,7 +581,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.sectionWorkspace" to "Workspace",
         "settingsMore.sectionHours" to "Business hours",
         "settingsMore.sectionCalling" to "Calling",
-        "settingsMore.sectionTemplates" to "Templates & tags",
+        "settingsMore.sectionTemplates" to "Saved replies and tags",
         "settingsMore.sectionTeam" to "Team",
         "settingsMore.sectionNumbers" to "Numbers",
         "settingsMore.sectionBlockedNumbers" to "Blocked numbers",
@@ -659,8 +659,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.tagLockSupporting" to "Everyone can still use the tags you have.",
 
         // -- The team --------------------------------------------------------
-        "settingsMore.members" to "Members",
-        "settingsMore.removedHeading" to "Removed teammates",
+        "settingsMore.removedCount" to "Removed ({count})",
         "settingsMore.onlyAdminsInvite" to
             "Only owners and admins can invite or remove teammates.",
         "settingsMore.roleOwner" to "Owner",
@@ -695,42 +694,47 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.email" to "Email",
         "settingsMore.inviteAddNote" to "Add a note",
         "settingsMore.inviteNoteLabel" to "Note",
-        "settingsMore.inviteNotePlaceholder" to
-            "You'll be running the Bathurst jobs. Text Dave before quoting anything big.",
         "settingsMore.inviteNoteOneShot" to "They see it once, when they join.",
         "settingsMore.enterTeammateEmail" to "Enter the teammate's email address.",
         "settingsMore.inviteEmailFailed" to
             "We couldn't email {email}. The invite link is copied, so you can send it " +
             "yourself.",
+        "settingsMore.shareInviteLink" to "Share a link",
+        "settingsMore.shareNewLink" to "Share a new link",
+        "settingsMore.inviteByEmail" to "Invite by email",
+        "settingsMore.useLinkInstead" to "Use a link instead",
+        "settingsMore.linkRules" to "Text them the link. It works once, for 7 days.",
+        "settingsMore.sendInvite" to "Send invite",
+        "settingsMore.inviteShareText" to "Join {company} on Loonext: {link}",
         "settingsMore.inviteSentTo" to "Invite sent to {email}.",
-        "settingsMore.inviting" to "Inviting…",
-        "settingsMore.invite" to "Invite",
         "settingsMore.seatsFull" to "All {limit} seats are in use.",
         "settingsMore.seatsFullTopPlan" to
             "All {limit} seats are in use. Remove a teammate or cancel an invite first.",
-        "settingsMore.pendingInvites" to "Not joined yet",
+        "settingsMore.inviteWaiting" to "Waiting",
         "settingsMore.inviteExpired" to "Expired",
+        "settingsMore.inviteWorksUntil" to "Works until {when}.",
+        "settingsMore.linkWorksUntil" to "The link works once, until {when}.",
+        "settingsMore.inviteName" to "Name",
+        "settingsMore.inviteNameRequired" to "Enter their name.",
+        "settingsMore.newLinkStops" to "A new link stops this one.",
+        "settingsMore.noNumbersInWorkspace" to "This workspace has no numbers yet.",
+        "settingsMore.inviteExpiredOn" to "Expired on {when}.",
         "settingsMore.inviteLinkClipLabel" to "Invite link",
-        "settingsMore.inviteLinkCopied" to "Invite link copied.",
+        "settingsMore.inviteLinkCopied" to "Link copied. Text it to them.",
         "settingsMore.copyLink" to "Copy link",
         "settingsMore.inviteRevoked" to "Invite cancelled.",
-        "settingsMore.resendInvite" to "Resend",
-        "settingsMore.inviteResent" to "Invite resent.",
+        "settingsMore.resendInvite" to "Send again",
+        "settingsMore.inviteResent" to "Invite sent again.",
         "settingsMore.revoke" to "Cancel invite",
-        "settingsMore.done" to "Done",
-        "settingsMore.memberNumbersTitle" to "Numbers {name} can reach",
-        "settingsMore.memberNumbersDesc" to
-            "What they can do on each number, and the rule that decided it.",
-        "settingsMore.memberAccessFailed" to "Couldn't load their access. Try again.",
-        "settingsMore.noNumbersInWorkspace" to "This workspace has no numbers yet.",
+        "settingsMore.numberAccessDiffers" to "Different for {names}.",
 
         // -- Saved replies ---------------------------------------------------
         // The merge-field chips are `MergeFields.VARIABLES`', in the composer.
         "settingsMore.noTemplatesYet" to
-            "No templates yet. Save a reply you type all the time.",
-        "settingsMore.newTemplate" to "New template",
-        "settingsMore.editTemplate" to "Edit template",
-        "settingsMore.createTemplate" to "Create template",
+            "No saved replies yet. Save one you type all the time.",
+        "settingsMore.newTemplate" to "New saved reply",
+        "settingsMore.editTemplate" to "Edit saved reply",
+        "settingsMore.createTemplate" to "Save reply",
         "settingsMore.templateName" to "Name",
         "settingsMore.templateNameSample" to "On my way",
         "settingsMore.templateMessage" to "Message",
@@ -738,14 +742,13 @@ object SettingsMoreStrings : AppStrings.Section {
             "On our way. See you in about 20 minutes.",
         "settingsMore.templateCategory" to "Category (optional)",
         "settingsMore.previewFor" to "Preview for {name}",
-        "settingsMore.templateCreated" to "Template created.",
-        "settingsMore.templateSaved" to "Template saved.",
+        "settingsMore.templateCreated" to "Reply saved.",
+        "settingsMore.templateSaved" to "Reply saved.",
         "settingsMore.deleteTemplateTitle" to "Delete \"{name}\"?",
         "settingsMore.deleteTemplateBody" to
-            "It disappears from the composer's Templates picker for the whole crew. " +
-            "This can't be undone.",
+            "It disappears for the whole team. This can't be undone.",
         "settingsMore.keepIt" to "Keep it",
-        "settingsMore.templateDeleted" to "Template deleted.",
+        "settingsMore.templateDeleted" to "Saved reply deleted.",
 
         // -- Text-enabling a landline ----------------------------------------
         // The two ways a sentence above continues once the carrier's own reason
@@ -1311,7 +1314,7 @@ object SettingsMoreStrings : AppStrings.Section {
             "propriétaires ou admins.",
         "settingsMore.teammate" to "Coéquipier",
         "settingsMore.levelText" to "Peut texter",
-        "settingsMore.levelNote" to "Consultation et notes seulement",
+        "settingsMore.levelNote" to "Lecture et notes",
         "settingsMore.pickAtLeastOne" to
             "Choisissez au moins une personne, ou sélectionnez Tout le monde.",
         "settingsMore.accessUpdated" to "L'accès à {number} a été mis à jour.",
@@ -1708,7 +1711,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.sectionWorkspace" to "Espace de travail",
         "settingsMore.sectionHours" to "Heures d'ouverture",
         "settingsMore.sectionCalling" to "Appels",
-        "settingsMore.sectionTemplates" to "Modèles et étiquettes",
+        "settingsMore.sectionTemplates" to "Réponses enregistrées et étiquettes",
         "settingsMore.sectionTeam" to "Équipe",
         "settingsMore.sectionNumbers" to "Numéros",
         "settingsMore.sectionBlockedNumbers" to "Numéros bloqués",
@@ -1786,8 +1789,7 @@ object SettingsMoreStrings : AppStrings.Section {
             "Tout le monde peut encore utiliser les étiquettes existantes.",
 
         // -- The team --------------------------------------------------------
-        "settingsMore.members" to "Membres",
-        "settingsMore.removedHeading" to "Anciens coéquipiers",
+        "settingsMore.removedCount" to "Retirés ({count})",
         "settingsMore.onlyAdminsInvite" to
             "Seuls les propriétaires et les administrateurs peuvent inviter ou retirer " +
             "des collègues.",
@@ -1823,48 +1825,49 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.email" to "Courriel",
         "settingsMore.inviteAddNote" to "Ajouter une note",
         "settingsMore.inviteNoteLabel" to "Note",
-        "settingsMore.inviteNotePlaceholder" to
-            "Tu t'occuperas des chantiers de Bathurst. Écris à Dave avant de " +
-            "donner un gros prix.",
         "settingsMore.inviteNoteOneShot" to "Affichée une seule fois, à son arrivée.",
         "settingsMore.enterTeammateEmail" to
             "Entrez l'adresse courriel du coéquipier.",
         "settingsMore.inviteEmailFailed" to
             "Nous n'avons pas pu écrire à {email}. Le lien d'invitation est copié, vous " +
             "pouvez l'envoyer vous-même.",
+        "settingsMore.shareInviteLink" to "Partager un lien",
+        "settingsMore.shareNewLink" to "Partager un nouveau lien",
+        "settingsMore.inviteByEmail" to "Inviter par courriel",
+        "settingsMore.useLinkInstead" to "Utiliser plutôt un lien",
+        "settingsMore.linkRules" to "Envoyez-lui le lien par texto. Il fonctionne une seule fois, pendant 7 jours.",
+        "settingsMore.sendInvite" to "Envoyer l'invitation",
+        "settingsMore.inviteShareText" to "Rejoignez {company} sur Loonext : {link}",
         "settingsMore.inviteSentTo" to "Invitation envoyée à {email}.",
-        "settingsMore.inviting" to "Invitation…",
-        "settingsMore.invite" to "Inviter",
         "settingsMore.seatsFull" to "Les {limit} places sont toutes occupées.",
         "settingsMore.seatsFullTopPlan" to
             "Les {limit} places sont toutes occupées. Retirez d'abord un coéquipier ou " +
             "annulez une invitation.",
-        "settingsMore.pendingInvites" to "Pas encore arrivés",
+        "settingsMore.inviteWaiting" to "En attente",
         "settingsMore.inviteExpired" to "Expirée",
+        "settingsMore.inviteWorksUntil" to "Valide jusqu'au {when}.",
+        "settingsMore.linkWorksUntil" to "Le lien est valide une seule fois, jusqu'au {when}.",
+        "settingsMore.inviteName" to "Nom",
+        "settingsMore.inviteNameRequired" to "Entrez son nom.",
+        "settingsMore.newLinkStops" to "Un nouveau lien remplace celui-ci.",
+        "settingsMore.noNumbersInWorkspace" to "Cet espace de travail n'a encore aucun numéro.",
+        "settingsMore.inviteExpiredOn" to "Expirée depuis le {when}.",
         "settingsMore.inviteLinkClipLabel" to "Lien d'invitation",
-        "settingsMore.inviteLinkCopied" to "Lien d'invitation copié.",
+        "settingsMore.inviteLinkCopied" to "Lien copié. Envoyez-le par texto.",
         "settingsMore.copyLink" to "Copier le lien",
         "settingsMore.inviteRevoked" to "Invitation annulée.",
         "settingsMore.resendInvite" to "Renvoyer",
         "settingsMore.inviteResent" to "Invitation renvoyée.",
         "settingsMore.revoke" to "Annuler l'invitation",
-        "settingsMore.done" to "Terminé",
-        "settingsMore.memberNumbersTitle" to "Numéros que {name} peut joindre",
-        "settingsMore.memberNumbersDesc" to
-            "Ce que cette personne peut faire sur chaque numéro, et la règle qui " +
-            "l'a décidé.",
-        "settingsMore.memberAccessFailed" to
-            "Impossible de charger son accès. Réessayez.",
-        "settingsMore.noNumbersInWorkspace" to
-            "Cet espace de travail n'a encore aucun numéro.",
+        "settingsMore.numberAccessDiffers" to "Différent pour {names}.",
 
         // -- Saved replies ---------------------------------------------------
         "settingsMore.noTemplatesYet" to
-            "Aucun modèle pour l'instant. Enregistrez une réponse que vous écrivez " +
+            "Aucune réponse enregistrée pour l'instant. Enregistrez celle que vous écrivez " +
             "tout le temps.",
-        "settingsMore.newTemplate" to "Nouveau modèle",
-        "settingsMore.editTemplate" to "Modifier le modèle",
-        "settingsMore.createTemplate" to "Créer le modèle",
+        "settingsMore.newTemplate" to "Nouvelle réponse enregistrée",
+        "settingsMore.editTemplate" to "Modifier la réponse enregistrée",
+        "settingsMore.createTemplate" to "Enregistrer la réponse",
         "settingsMore.templateName" to "Nom",
         "settingsMore.templateNameSample" to "En route",
         "settingsMore.templateMessage" to "Message",
@@ -1872,14 +1875,14 @@ object SettingsMoreStrings : AppStrings.Section {
             "Nous sommes en route. On arrive dans une vingtaine de minutes.",
         "settingsMore.templateCategory" to "Catégorie (facultatif)",
         "settingsMore.previewFor" to "Aperçu pour {name}",
-        "settingsMore.templateCreated" to "Modèle créé.",
-        "settingsMore.templateSaved" to "Modèle enregistré.",
+        "settingsMore.templateCreated" to "Réponse enregistrée.",
+        "settingsMore.templateSaved" to "Réponse enregistrée.",
         "settingsMore.deleteTemplateTitle" to "Supprimer « {name} » ?",
         "settingsMore.deleteTemplateBody" to
-            "Il disparaît du sélecteur Modèles du composeur pour toute l'équipe. " +
+            "Elle disparaît pour toute l'équipe. " +
             "Cette action est irréversible.",
         "settingsMore.keepIt" to "Le garder",
-        "settingsMore.templateDeleted" to "Modèle supprimé.",
+        "settingsMore.templateDeleted" to "Réponse enregistrée supprimée.",
 
         // -- Text-enabling a landline ----------------------------------------
         "settingsMore.plainBillUploaded" to "Facture téléversée.",
@@ -2058,7 +2061,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.usageExtraSoFar" to "{amount} de plus jusqu'ici.",
         "settingsMore.usageExtraByEnd" to "Environ {amount} de plus d'ici la fin de la période.",
         "settingsMore.usageDelivered" to "Textos livrés",
-        "settingsMore.usageNotDelivered" to "{count} ne sont pas passés",
+        "settingsMore.usageNotDelivered" to "{count} en échec",
         "settingsMore.usageOnTheWay" to "{count} encore en route",
         "settingsMore.usageMessagesCount" to "{count} messages",
         "settingsMore.usageOnlyOwnerCap" to "Seul le propriétaire peut changer ceci",

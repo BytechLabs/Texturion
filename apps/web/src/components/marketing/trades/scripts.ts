@@ -58,7 +58,7 @@ export interface TradeCallBeat {
   kind: "call";
   direction: "inbound" | "outbound";
   outcome: "answered" | "missed" | "voicemail";
-  /** Talk time, rendered as the app's "· 4m 12s" tail. Answered calls only. */
+  /** Talk time, rendered as the app's "· 4 min" tail. Answered calls only. */
   seconds?: number;
   /** D43: the caller left a message, so the player and its words render. */
   voicemail?: { seconds: number; transcript: string };

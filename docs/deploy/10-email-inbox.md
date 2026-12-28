@@ -4,7 +4,7 @@
 
 Loonext's site and legal pages reference three human inboxes: `support@loonext.com`,
 `privacy@loonext.com`, and `security@loonext.com`. Transactional SENDING (auth emails,
-usage alerts) is already covered by Resend (06-env-reference `RESEND_*`). This page is
+usage alerts) goes through Amazon ([12](./12-amazon-email.md)). This page is
 about RECEIVING those addresses and replying from them, on the founder's budget.
 
 ## A. Receive: Cloudflare Email Routing (free, unlimited aliases)
@@ -17,16 +17,16 @@ You already run DNS on Cloudflare, so receiving costs nothing:
 2. **Destination addresses**: add your real inbox (e.g. your Gmail) and click the
    verification link Cloudflare emails you.
 3. **Custom addresses**: create five routes, all forwarding to that destination:
-   - `support@loonext.com` — the human support inbox, and the address Resend stamps
+   - `support@loonext.com` — the human support inbox, and the address stamped
      as `Reply-To` on every transactional send. **Route it: the code now defaults to
      this address, so it is where replies land whether or not the secret below is
-     set.** Setting `RESEND_REPLY_TO` only changes WHICH inbox:
+     set.** Setting `EMAIL_REPLY_TO` only changes WHICH inbox:
      ```
      printf '%s' 'Loonext Support <support@loonext.com>' | \
-       wrangler secret put RESEND_REPLY_TO --config apps/api/wrangler.jsonc
+       wrangler secret put EMAIL_REPLY_TO --config apps/api/wrangler.jsonc
      ```
-     `RESEND_REPLY_TO` is optional in the schema; since #252, leaving it unset does
-     NOT mean replies go nowhere — `resend.ts` falls back to `support@loonext.com`,
+     `EMAIL_REPLY_TO` is optional in the schema; since #252, leaving it unset does
+     NOT mean replies go nowhere — `send.ts` falls back to `support@loonext.com`,
      so the "reply to this email" copy reaches a human on every deploy, including
      one where this step was skipped. Setting it here is how you point replies at a
      DIFFERENT inbox; the route below is still what makes that address deliver.
@@ -39,21 +39,8 @@ You already run DNS on Cloudflare, so receiving costs nothing:
      > the copy was true depended on whether somebody had wired a secret.
    - `privacy@loonext.com`
    - `security@loonext.com`
-   - **The `RESEND_FROM` sender.** Route whichever address production actually sends
-     as, so bounces and stray replies reach a person instead of bouncing into the
-     void. **Check before creating it:** this repo says `notifications@loonext.com`
-     in most places (`apps/api/src/env.ts`, `PRODUCTION.md`, the test stubs) while
-     the live value recorded in [08-operations](./08-operations.md) is
-     `noreply@loonext.com`. Route the live one.
-
-     > Two follow-ups the founder owns, both out of scope for a code change:
-     > reconcile that discrepancy so the repo states the sender once, and decide
-     > whether the live sender should stay `noreply@`. A Reply-To makes a reply
-     > ROUTE correctly, but the From line is what the reader sees first, and
-     > `noreply@` is the most widely understood "your reply is not read" signal
-     > in email. Every transactional footer now invites a reply, and the
-     > workspace-deletion email's only stated way to undo an irreversible close
-     > is to reply. Sending that from `noreply@` argues with it.
+   - `noreply@loonext.com` — the sender (`EMAIL_FROM` in `apps/api/wrangler.jsonc`), so
+     that stray replies reach a person instead of bouncing.
    - `dmarc@loonext.com` — receives the DMARC aggregate (`rua`) reports below. Keep it
      separate from `support@` so the daily XML reports never clutter the human inbox
      (a Gmail filter can archive them straight to a `DMARC` label).
@@ -63,36 +50,33 @@ You already run DNS on Cloudflare, so receiving costs nothing:
 Mail to those addresses now lands in your personal inbox. Filters/labels in Gmail
 ("to: support@loonext.com → label Support") keep them sorted.
 
-## B. Reply AS support@loonext.com from Gmail (free, uses Resend SMTP)
+## B. Reply AS support@loonext.com from Gmail
 
 Replying from your personal address looks amateur; wire Gmail's "Send mail as":
 
-1. Gmail → Settings → **Accounts and Import → Send mail as → Add another email address**.
-2. Name: `Loonext Support`, address `support@loonext.com`, untick "treat as alias".
-3. SMTP server: `smtp.resend.com`, port `587`, username `resend`,
-   password = a Resend API key (create a dedicated key named `gmail-send-as`).
-4. Verify with the code Gmail sends (it arrives via the Email Routing forward).
-5. Repeat for `privacy@` / `security@` if you want distinct From names, or just
-   reply from support@ for everything at launch.
-
-Resend's free tier (3,000 emails/month) is far above any support volume you'll see
-at launch, and it signs with your already-verified DKIM, so replies land in inboxes.
+1. In the AWS email project ([12](./12-amazon-email.md)), **SES → SMTP settings → Create
+   SMTP credentials**. In IAM, let that user send only from `support@loonext.com`: copy
+   the policy of `loonext-email-sender` and change the address. The key of the app sends
+   from `noreply@` only, so it can't be used here.
+2. Gmail → Settings → **Accounts and Import → Send mail as → Add another email address**.
+3. Name: `Loonext Support`, address `support@loonext.com`, untick "treat as alias".
+4. SMTP server: the one on the SES page, port `587`, with the username and password of
+   step 1.
+5. Verify with the code Gmail sends (it arrives via the Email Routing forward).
 
 ## C. DNS records checklist (deliverability + anti-spoofing, industry standard)
 
 After A and B, the zone should have:
 
 - **MX** → Cloudflare Email Routing (added automatically in step A).
-- **SPF** on the root → Cloudflare's include (added automatically). Resend sends from
-  its own verified subdomain (see the Resend dashboard's DNS panel from 04-resend
-  setup), so the two do not conflict.
-- **DKIM** → the three CNAME/TXT records from Resend's domain verification (already
-  required for transactional sending; verify they are green in Resend).
-- **DMARC** (add manually, TXT on `_dmarc.loonext.com`):
+- **SPF** on the root → Cloudflare's include (added automatically). Amazon's
+  envelope sender is `bounce.loonext.com`, so the two do not conflict.
+- **DKIM** → the three CNAME records from Amazon ([12](./12-amazon-email.md), step 4).
+- **DMARC** (live since 2026-12-27, TXT on `_dmarc.loonext.com`):
   `v=DMARC1; p=quarantine; rua=mailto:dmarc@loonext.com; fo=1`
   The `rua` points at the routed `dmarc@loonext.com` address (section A) so aggregate
-  reports stay out of the support inbox. Start with `p=none` for the first week if you
-  want to observe reports before enforcement, then move to `p=quarantine`.
+  reports stay out of the support inbox. The rules for a new sender are in
+  [08-operations.md](08-operations.md), section 4b.
 
 ## D. What this deliberately avoids paying for
 
@@ -104,49 +88,25 @@ After A and B, the zone should have:
 
 Total: **$0/month**, and every address on the site actually works.
 
-## Email authentication, verified 2026-07-28 (#386 ask 5)
+## Email authentication, verified 2026-12-27 (#386 ask 5)
 
 Queried live over DNS-over-HTTPS. This is what the internet actually returns
 for `loonext.com`, not what the setup guide says it should:
 
 | Record | State | Value |
 |---|---|---|
-| SPF (root `loonext.com`) | present, **does not authorize Resend** | `v=spf1 include:_spf.mx.cloudflare.net ~all` |
-| SPF (`send.loonext.com`) | present, correct for Resend | `v=spf1 include:amazonses.com ~all` |
-| DKIM (`resend._domainkey.loonext.com`) | **present at the root**, 1024-bit RSA | published |
-| DMARC (`_dmarc.loonext.com`) | **MISSING** | — |
-| DMARC (`_dmarc.send.loonext.com`) | **MISSING** | — |
+| SPF (root `loonext.com`) | present, for incoming mail only | `v=spf1 include:_spf.mx.cloudflare.net ~all` |
+| SPF (`bounce.loonext.com`) | present, correct for Amazon | `v=spf1 include:amazonses.com ~all` |
+| DKIM (three CNAME records under `_domainkey.loonext.com`) | present | published by Amazon |
+| DMARC (`_dmarc.loonext.com`, covers its subdomains) | present since 2026-12-27 | `v=DMARC1; p=quarantine; rua=mailto:dmarc@loonext.com; fo=1` |
 
-### Two findings, both operator actions (DNS is not changed from code)
+### Our own mail passes
 
-**1. No DMARC record anywhere.** This is the significant one. Gmail and Yahoo's
-bulk-sender rules require a DMARC policy of at least `p=none`, and without a
-record we also receive no aggregate reports — so we have no visibility into
-whether our mail authenticates, or into anyone spoofing the domain. That
-absence is the #386/D55 shape exactly: nothing fails loudly, and "authenticating
-fine" and "stopped authenticating" look identical from here.
+Checked on 2026-12-27 in the headers of an email from Amazon that Gmail received:
 
-Suggested first step, deliberately the non-destructive one:
-
-```
-_dmarc.loonext.com  TXT  "v=DMARC1; p=none; rua=mailto:dmarc@loonext.com"
-```
-
-`p=none` changes no delivery behaviour and starts the reports. Tighten to
-`quarantine` only after the reports show alignment is clean.
-
-**2. `RESEND_FROM` sends from the root domain, whose SPF does not include
-Resend.** The root SPF is Cloudflare Email Routing's (that is inbound routing,
-which is correct and should stay). The Resend SPF is published on
-`send.loonext.com`, which the sender does not use. DKIM is published at the
-root and signs with `d=loonext.com`, so mail should still authenticate on DKIM
-alone — but it authenticates on one leg instead of two, and once DMARC exists
-SPF will fail alignment.
-
-Either is a fix; the first is less invasive:
-
-- point `RESEND_FROM` at `send.loonext.com` (already configured correctly), or
-- add Resend's include to the root SPF alongside Cloudflare's.
+- **DKIM** passes, signed for `loonext.com`.
+- **SPF** passes for `bounce.loonext.com`, the envelope sender. DMARC accepts a
+  subdomain of `loonext.com`, so the root SPF doesn't need to list Amazon.
 
 Re-verify with:
 

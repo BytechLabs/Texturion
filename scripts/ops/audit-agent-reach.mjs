@@ -72,7 +72,7 @@ const BY_NAME = [
   [/^(?:AGENT_LOGS_READ_TOKEN|CLOUDFLARE_LOGS_READ_TOKEN)$/, "production-read", "read-only Workers logs"],
   [/^SUPABASE_ACCESS_TOKEN$/, "production-write", "a Supabase platform token: manages the project"],
   [/^SUPABASE_DB_PASSWORD$/, "production-write", "the production database's postgres password"],
-  [/^RESEND_API_KEY$/, "production-write", "sends mail as loonext.com from the one Resend team"],
+  [/^SES_(?:ACCESS_KEY_ID|SECRET_ACCESS_KEY)$/, "production-write", "sends mail as noreply@loonext.com from the one Amazon account"],
   [/^(?:FCM_SERVICE_ACCOUNT|FIREBASE_SERVICE_ACCOUNT|GOOGLE_APPLICATION_CREDENTIALS)(?:_JSON)?$/, "production-write", "pushes to every app in the one Firebase project"],
   [/^(?:GITHUB_TOKEN|GH_TOKEN|GITHUB_PAT)$/, "production-write", "can merge to main, which deploys; its scopes are not probed"],
   [/^TURNSTILE_SECRET_KEY$/, "production-read", "verifies captcha answers for the production site; changes nothing"],
@@ -185,8 +185,8 @@ export function classify(name, value, { commented = false, devVars = false, cont
     if (localSupabaseUrl(context)) return { tier: "nonprod", reason: "a Supabase secret key beside a local SUPABASE_URL" };
     return { tier: "production-write", reason: "a Supabase secret key: bypasses RLS on the project" };
   }
-  if (/^re_[A-Za-z0-9_-]{8,}/.test(raw)) {
-    return { tier: "production-write", reason: "a Resend key for the one team, which sends as loonext.com" };
+  if (/^A(?:KIA|SIA)[A-Z2-7]{16}$/.test(raw)) {
+    return { tier: "production-write", reason: "an Amazon access key id" };
   }
   if (/^(?:ghp|gho|ghu|ghs|github_pat)_/.test(raw)) {
     return { tier: "production-write", reason: "a GitHub token: can merge to main, which deploys; its scopes are not probed" };

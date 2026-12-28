@@ -45,8 +45,8 @@ export const navEn = {
   contactsDesc: "Every text, call and job for one customer, on one timeline.",
   compliance: "Compliance built in",
   complianceDesc: "Registration, opt-outs, and consent, handled for you.",
-  templatesAndTags: "Templates and tags",
-  templatesAndTagsDesc: "Saved replies and tags that match how you sell.",
+  templatesAndTags: "Saved replies and tags",
+  templatesAndTagsDesc: "The texts you send all the time, ready to pick.",
 
   plumbers: "Plumbers",
   plumbersDesc: "Photo triage and on-my-way texts, off your personal cell.",
@@ -111,8 +111,8 @@ export const navFr: Translated<typeof navEn> = {
   contactsDesc: "Chaque texto, appel et travail d'un client, sur une seule ligne du temps.",
   compliance: "La conformité intégrée",
   complianceDesc: "L'inscription, les désabonnements et le consentement, gérés pour vous.",
-  templatesAndTags: "Modèles et étiquettes",
-  templatesAndTagsDesc: "Des réponses enregistrées et des étiquettes qui suivent votre façon de vendre.",
+  templatesAndTags: "Réponses enregistrées et étiquettes",
+  templatesAndTagsDesc: "Les textos que vous envoyez tout le temps, prêts à choisir.",
 
   plumbers: "Plombiers",
   plumbersDesc: "Le tri par photo et les textos « en route », sans votre cellulaire personnel.",

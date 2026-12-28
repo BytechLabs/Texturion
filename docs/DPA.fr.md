@@ -106,7 +106,13 @@ divulguer dans le cadre du présent contrat.
 
 ## 6. Sous-traitants ultérieurs
 
-Liste actuelle, tenue publique et à jour : **Telnyx, Stripe, Supabase, Cloudflare, Amazon Web Services, Resend, Google, PostHog**
+Liste actuelle, tenue publique et à jour : **Telnyx, Stripe, Amazon Web Services, Cloudflare, Google, PostHog**
+
+Supabase était utilisée auparavant. Elle garde, aux États-Unis, une copie
+complète des données d’avant notre déménagement, jusqu’à ce que nous la
+supprimions. Resend était notre service de courriel. Il garde, aux États-Unis,
+les courriels récents qu’il a envoyés pour nous, jusqu’à ce que nous fermions le
+compte.
 
 Sur le Web et Android, les cartes chargent des tuiles de l’OpenStreetMap
 Foundation. La recherche automatique d’adresses postales enregistrées est suspendue.
@@ -146,13 +152,17 @@ de réglementation.
 
 ## 9. Suppression et restitution
 
-- Un client peut supprimer son espace de travail. La suppression est réversible
-  pendant **30 jours** et irréversible par la suite.
+- Un client peut supprimer son espace de travail. Il peut l'annuler
+  pendant **30 jours**, et plus par la suite.
 - **La suppression n'est pas complète dans tous les magasins de données, et les
   exceptions sont énumérées plutôt que sous-entendues.** Aujourd'hui, il y en a
-  une : un message envoyé par le formulaire de contact du site est conservé hors
+  deux. Un message envoyé par le formulaire de contact du site est conservé hors
   de tout espace de travail, est supprimé selon son propre calendrier au bout
-  d'un an, et peut être retiré plus tôt sur demande.
+  d'un an, et peut être retiré plus tôt sur demande. Les copies de sauvegarde de
+  notre base de données et des fichiers supprimés peuvent encore contenir des données supprimées pendant
+  environ trois mois. Nous les utilisons uniquement pour récupérer la
+  base de données ou le compte d'un client après un problème, et chaque copie se
+  supprime d'elle-même.
 - Un utilisateur qui détient la permission `records.delete` peut supprimer un
   message, une conversation, un appel, un message vocal ou un contact. Les
   éléments supprimés passent **30 jours** dans la corbeille, où le client peut
@@ -183,7 +193,7 @@ serait le genre de promesse que tout ce document est écrit pour éviter.
 
 ## 11. Transferts internationaux
 
-Notre base de données et notre stockage de fichiers se trouvent aux **États-Unis**.
+Notre base de données se trouve aux **États-Unis**, et les fichiers stockés dans l'est de l'Amérique du Nord.
 C'est une indication de leur emplacement, **et non une garantie de résidence**.
 L’inférence de l’IA ne peut pas être confinée à un pays. Les tuiles cartographiques
 de l’OpenStreetMap Foundation utilisent un réseau de diffusion mondial. La page

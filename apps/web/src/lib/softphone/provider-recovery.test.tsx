@@ -51,6 +51,8 @@ const api = vi.hoisted(() => {
   const state = {
     mintError: null as Error | null,
     mints: [] as string[],
+    /** What the server says about each session; nothing for one it can't answer for. */
+    calls: {} as Record<string, string>,
   };
   return {
     state,
@@ -68,6 +70,11 @@ const api = vi.hoisted(() => {
       call_session_id: "v3:placed-1",
     })),
     resolve: vi.fn(async () => ({ call_session_id: "v3:customer" })),
+    readState: vi.fn(async (_companyId: string, sessionId: string) => {
+      const callState = state.calls[sessionId];
+      if (!callState) throw new Error("no answer");
+      return callState;
+    }),
   };
 });
 
@@ -75,6 +82,8 @@ vi.mock("@/lib/api/calls", () => ({
   useWebrtcToken: () => ({ mutateAsync: api.mint }),
   useAuthorizeBrowserCall: () => ({ mutateAsync: api.authorize }),
   useResolveLiveSession: () => ({ mutateAsync: api.resolve }),
+  declineIncomingCall: vi.fn(async () => {}),
+  readCallState: api.readState,
 }));
 
 vi.mock("@/lib/company/provider", () => ({
@@ -181,8 +190,8 @@ function ring(client: FakeClient, id: string, session?: string): FakeCall {
   return call;
 }
 
-async function answered(client: FakeClient, id: string): Promise<FakeCall> {
-  const call = ring(client, id);
+async function answered(client: FakeClient, id: string, session?: string): Promise<FakeCall> {
+  const call = ring(client, id, session);
   await act(() => phone!.answer(id));
   notify(client, call);
   return call;
@@ -213,6 +222,8 @@ beforeEach(() => {
   sdk.clients.length = 0;
   api.state.mints.length = 0;
   api.state.mintError = null;
+  api.state.calls = {};
+  api.readState.mockClear();
   api.mint.mockReset();
   api.authorize.mockClear();
   company.id = "company-1";
@@ -573,24 +584,218 @@ describe("a live call", () => {
     expect(audio.srcObject).toBeNull();
   });
 
-  it("tags its ring notification with the server session, so every tab shows one", async () => {
-    const tags: (string | undefined)[] = [];
+  it("acts on the call the line carries on with after a reconnect", async () => {
+    render(tree());
+    const client = await registered(1);
+    emit(client, "telnyx.ready");
+    const before = await answered(client, "sdk-1", "v3:ring-1");
+    const oldHangup = vi.spyOn(before, "hangup");
+    const oldMute = vi.spyOn(before, "muteAudio");
+
+    // The SDK lets go of its object and carries on in a new one with the same id.
+    before.state = "recovering";
+    notify(client, before);
+    const after: FakeCall = {
+      ...before,
+      state: "recovering",
+      muteAudio: vi.fn(),
+      hangup: vi.fn(() => { after.state = "hangup"; }),
+      remoteStream: new MediaStream(),
+    };
+    notify(client, after);
+    after.state = "active";
+    notify(client, after);
+    expect(document.querySelector("audio")!.srcObject).toBe(after.remoteStream);
+
+    act(() => phone!.toggleMute("sdk-1"));
+    expect(after.muteAudio).toHaveBeenCalledOnce();
+    expect(oldMute).not.toHaveBeenCalled();
+    hangUp(client, after);
+    expect(after.hangup).toHaveBeenCalledOnce();
+    expect(oldHangup).not.toHaveBeenCalled();
+    expect(phone!.activeCall).toBeNull();
+  });
+
+  it("ends when the server says it is over, though its hang-up never arrived", async () => {
+    render(tree());
+    const client = await registered(1);
+    emit(client, "telnyx.ready");
+    const call = await answered(client, "sdk-1", "v3:ring-1");
+    const other = ring(client, "sdk-2", "v3:ring-2");
+
+    act(() => realtime.onEnded("company-1", "v3:ring-1"));
+    expect(call.state).toBe("hangup");
+    expect(other.state).toBe("ringing");
+    notify(client, call);
+    expect(phone!.activeCall).toBeNull();
+    expect(phone!.calls.find(({ id }) => id === "sdk-2")?.phase).toBe("ringing");
+  });
+
+  it("asks about its call when the tab comes back, and keeps one the server still has", async () => {
+    render(tree());
+    const client = await registered(1);
+    emit(client, "telnyx.ready");
+    const call = await answered(client, "sdk-1", "v3:ring-1");
+
+    api.state.calls["v3:ring-1"] = "answered";
+    foreground();
+    await vi.waitFor(() => expect(api.readState).toHaveBeenCalledOnce());
+    expect(call.state).toBe("active");
+
+    api.state.calls["v3:ring-1"] = "ended_answered";
+    foreground();
+    await vi.waitFor(() => expect(call.state).toBe("hangup"));
+  });
+
+  it("still asks its own workspace after the app moved to another", async () => {
+    const view = render(tree());
+    const client = await registered(1);
+    emit(client, "telnyx.ready");
+    const call = await answered(client, "sdk-1", "v3:ring-1");
+    company.id = "company-2";
+    view.rerender(tree());
+
+    api.state.calls["v3:ring-1"] = "ended_answered";
+    foreground();
+    await vi.waitFor(() => expect(call.state).toBe("hangup"));
+    expect(api.readState).toHaveBeenCalledWith("company-1", "v3:ring-1");
+    notify(client, call);
+    await registered(2);
+    expect(api.state.mints).toEqual(["company-1", "company-2"]);
+  });
+
+  it("ends for the teammate it was handed to", async () => {
+    render(tree());
+    const client = await registered(1);
+    emit(client, "telnyx.ready");
+    const call = ring(client, "sdk-1", "v3:ring-1");
+    const handed: FakeCall = {
+      ...call,
+      id: "sdk-2",
+      hangup: vi.fn(),
+      options: {
+        ...call.options,
+        customHeaders: [
+          { name: "X-Loonext-Session", value: "v3:ring-2" },
+          { name: "X-Loonext-Leg", value: "consult-t" },
+        ],
+      },
+    };
+    notify(client, handed);
+
+    act(() => realtime.onEnded("company-1", "v3:ring-2"));
+    expect(handed.hangup).toHaveBeenCalledOnce();
+    expect(call.state).toBe("ringing");
+  });
+
+  it("keeps asking while the line is down, and a new phone registers once the call is over", async () => {
+    render(tree());
+    const client = await registered(1);
+    emit(client, "telnyx.ready");
+    const call = await answered(client, "sdk-1", "v3:ring-1");
+    emit(client, "telnyx.socket.close");
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(api.readState).toHaveBeenCalledOnce();
+    expect(call.state).toBe("active");
+
+    api.state.calls["v3:ring-1"] = "ended_answered";
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(call.state).toBe("hangup");
+    notify(client, call);
+    await act(() => vi.advanceTimersByTimeAsync(4000));
+    await expect(registered(2)).resolves.not.toBe(client);
+  });
+});
+
+describe("a ring's notification", () => {
+  function allowNotifications() {
+    const shown: { title: string; options?: NotificationOptions; close: () => void }[] = [];
     vi.stubGlobal(
       "Notification",
       class {
         static permission = "granted";
-        onclick: (() => void) | null = null;
-        constructor(_title: string, options?: NotificationOptions) {
-          tags.push(options?.tag);
-        }
         close = vi.fn();
+        addEventListener = vi.fn();
+        constructor(title: string, options?: NotificationOptions) {
+          shown.push({ title, options, close: this.close });
+        }
       },
     );
+    return shown;
+  }
+
+  function serviceWorker() {
+    const cards: { tag: string; data: unknown; close: () => void }[] = [];
+    const registration = {
+      active: {},
+      showNotification: vi.fn(async (_title: string, options: NotificationOptions) => {
+        const tag = options.tag!;
+        const card = { tag, data: options.data, close: () => { cards.splice(cards.indexOf(card), 1); } };
+        const same = cards.findIndex((shown) => shown.tag === tag);
+        if (same !== -1) cards.splice(same, 1);
+        cards.push(card);
+      }),
+      getNotifications: async ({ tag }: { tag: string }) => cards.filter((card) => card.tag === tag),
+    };
+    Object.defineProperty(navigator, "serviceWorker", {
+      configurable: true,
+      value: { getRegistration: async () => registration },
+    });
+    return { cards, registration };
+  }
+
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, "serviceWorker");
+  });
+
+  it("is the one a push for the same call uses, and stays until the call is answered", async () => {
+    allowNotifications();
+    const { cards, registration } = serviceWorker();
     render(tree());
     const client = await registered(1);
-    ring(client, "sdk-1", "v3:ring-1");
+    const call = ring(client, "sdk-1", "v3:ring-1");
+    await vi.waitFor(() => expect(cards).toHaveLength(1));
+    expect(registration.showNotification).toHaveBeenCalledWith(
+      "shell.incomingCall",
+      expect.objectContaining({
+        tag: "loonext:call:v3:ring-1",
+        body: "(613) 555-0100",
+        requireInteraction: true,
+      }),
+    );
 
-    expect(tags).toEqual(["call-v3:ring-1"]);
+    await act(() => phone!.answer("sdk-1"));
+    notify(client, call);
+    await vi.waitFor(() => expect(cards).toHaveLength(0));
+  });
+
+  it("leaves the card that says how the call ended", async () => {
+    allowNotifications();
+    const { cards, registration } = serviceWorker();
+    render(tree());
+    const client = await registered(1);
+    const call = ring(client, "sdk-1", "v3:ring-1");
+    await vi.waitFor(() => expect(cards).toHaveLength(1));
+    await registration.showNotification("Answered by Sam", {
+      tag: "loonext:call:v3:ring-1",
+      data: { url: "/calls" },
+    });
+
+    hangUp(client, call);
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(cards).toEqual([expect.objectContaining({ data: { url: "/calls" } })]);
+  });
+
+  it("comes from the page itself where no service worker runs", async () => {
+    const shown = allowNotifications();
+    render(tree());
+    const client = await registered(1);
+    const call = ring(client, "sdk-1", "v3:ring-1");
+    await vi.waitFor(() => expect(shown).toHaveLength(1));
+    expect(shown[0].options?.tag).toBe("loonext:call:v3:ring-1");
+
+    hangUp(client, call);
+    expect(shown[0].close).toHaveBeenCalledOnce();
   });
 });
 

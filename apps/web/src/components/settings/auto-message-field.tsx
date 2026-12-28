@@ -14,11 +14,11 @@ export function customMessage(draft: string, defaultText: string): string | null
   return text === "" || text === defaultText.trim() ? null : text;
 }
 
-/** The message as it arrives. */
-export function MessagePreview({ label, text }: { label: string; text: string }) {
+/** The message as it arrives, under a label where nothing above it says what it is. */
+export function MessagePreview({ label, text }: { label?: string; text: string }) {
   return (
     <div className="space-y-1.5">
-      <p className="text-xs font-medium text-muted-foreground">{label}</p>
+      {label && <p className="text-xs font-medium text-muted-foreground">{label}</p>}
       <div
         aria-live="polite"
         className="rounded-md border border-border-subtle bg-accent/40 px-3 py-2.5 text-sm whitespace-pre-wrap"

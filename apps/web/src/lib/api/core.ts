@@ -1,10 +1,11 @@
-import { DEFAULT_LOCALE, INTERNAL_ERROR_CODE } from "@loonext/shared";
+import { DEFAULT_LOCALE, handoverConfirmationKind, INTERNAL_ERROR_CODE } from "@loonext/shared";
 
 import { makeTranslate } from '@/i18n/translate';
 import type { Translate } from '@/i18n/translate';
 import { recordClientError } from "@/lib/observability/recent-errors";
 
 import { ApiError, parseErrorBody } from "./error";
+import type { ProofAnswer, ProofDemand } from "./proof";
 
 /**
  * Environment-free API client factory (G12). The singleton in `client.ts`
@@ -25,17 +26,17 @@ export interface ApiClientConfig {
   renewAccessToken?: (refused: string) => Promise<string | null>;
   /** The API will not accept this session again. */
   onSessionEnded?: () => void;
+  /** Asks for the proof a refusal names. */
+  askForProof?: (demand: ProofDemand) => Promise<ProofAnswer | null>;
   /** Injectable fetch for tests; defaults to the global. */
   fetch?: typeof fetch;
   /**
    * #228 — the reader's words, injected like everything else this client
-   * needs. It reaches exactly two sentences: the refusal raised before a
-   * request is sent (no session), and the one for a failed response with no
-   * server message in it. Every other sentence a failure carries is the
-   * SERVER's, rendered verbatim (see `parseErrorBody`).
+   * needs. Every sentence a failure carries comes through it: the server's own
+   * key, or its code when the reader doesn't read English (`parseErrorBody`).
    *
-   * Optional because the client is constructed once at module load, outside
-   * React, where no member's locale exists yet.
+   * It has to follow the reader, because the client is constructed once at
+   * module load, before anybody's locale is known (`i18n/reader.ts`).
    */
   t?: Translate;
 }
@@ -60,13 +61,25 @@ export type ApiRequest = <T>(path: string, options?: RequestOptions) => Promise<
 /** A `.` or `..` path segment, which the URL parser would resolve into another route. */
 const DOT_SEGMENT = /(?:^|\/)(?:\.|%2e){1,2}(?:\/|$)/i;
 
+/** Whose token this is, or null when it can't be read. */
+function personOf(token: string): string | null {
+  try {
+    const claims = (token.split(".")[1] ?? "").replaceAll("-", "+").replaceAll("_", "/");
+    const { sub } = JSON.parse(atob(claims)) as { sub?: unknown };
+    return typeof sub === "string" ? sub : null;
+  } catch {
+    return null;
+  }
+}
+
 export function createApiClient(config: ApiClientConfig): ApiRequest {
   const fetchImpl = config.fetch ?? fetch;
   const baseUrl = config.baseUrl.replace(/\/$/, "");
 
-  return async function request<T>(
+  async function send<T>(
     path: string,
-    options: RequestOptions = {},
+    options: RequestOptions,
+    asker: { person?: string | null },
   ): Promise<T> {
     // Resolved per request, never at module load: `makeTranslate` comes from a
     // `"use client"` module, and calling a client reference while rendering on
@@ -88,6 +101,12 @@ export function createApiClient(config: ApiClientConfig): ApiRequest {
       throw error;
     }
     if (!token) {
+      throw new ApiError("unauthorized", t("misc.apiSignedOut"), 401);
+    }
+    // Another tab may have signed somebody else in while the code was being entered.
+    const person = personOf(token);
+    asker.person ??= person;
+    if (asker.person !== person) {
       throw new ApiError("unauthorized", t("misc.apiSignedOut"), 401);
     }
 
@@ -127,7 +146,7 @@ export function createApiClient(config: ApiClientConfig): ApiRequest {
       body = JSON.stringify(options.body);
     }
 
-    const send = (accessToken: string) =>
+    const sendAs = (accessToken: string) =>
       fetchImpl(url.toString(), {
         method: options.method ?? "GET",
         headers: { ...headers, Authorization: `Bearer ${accessToken}` },
@@ -135,7 +154,7 @@ export function createApiClient(config: ApiClientConfig): ApiRequest {
         signal: options.signal,
       });
 
-    let response = await send(token);
+    let response = await sendAs(token);
     if (response.status === 401 && config.renewAccessToken) {
       // Also what a device with a slow clock gets for an expired token, so one
       // renewal decides whether the session itself is over. The API refused
@@ -146,7 +165,7 @@ export function createApiClient(config: ApiClientConfig): ApiRequest {
       } catch {
         // Offline. The next request asks again.
       }
-      if (renewed) response = await send(renewed);
+      if (renewed) response = await sendAs(renewed);
       if (renewed === null || (renewed && response.status === 401)) config.onSessionEnded?.();
     }
 
@@ -177,5 +196,28 @@ export function createApiClient(config: ApiClientConfig): ApiRequest {
       throw error;
     }
     return payload as T;
+  }
+
+  return async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+    let given: string | undefined;
+    const asker = {};
+    for (;;) {
+      try {
+        return await send<T>(path, options, asker);
+      } catch (error) {
+        if (!(error instanceof ApiError) || !error.prove || !options.companyId) throw error;
+        const kind = handoverConfirmationKind(error.code);
+        // The proof just given was not enough. Asking for the same one again would never end.
+        if (kind === null || kind === given) throw error;
+        const answer = await config.askForProof?.({
+          kind,
+          action: error.prove,
+          companyId: options.companyId,
+        });
+        if (!answer) throw error;
+        if (answer !== true) throw new ApiError(error.code, answer, error.status);
+        given = kind;
+      }
+    }
   };
 }

@@ -64,6 +64,12 @@ fun EmergencyCard(
         onByDefault = true,
         label = t("settings.emergencyAlertLabel"),
         supporting = t("settings.emergencyAlertHelp"),
+        // What the customer gets, as on the other cards. The words, while they get nothing.
+        summary = if (company.emergency_reply_enabled) {
+            company.emergency_effective_message
+        } else {
+            company.effectiveEmergencyWords.joinToString(", ")
+        },
         onCompanyUpdated = onCompanyUpdated,
     ) { alerting ->
         if (!alerting) {
@@ -85,7 +91,7 @@ fun EmergencyCard(
             scope = scope,
             settingKey = "emergency_reply_enabled",
             saved = company.emergency_reply_enabled,
-            onByDefault = true,
+            onByDefault = false,
             label = t("settings.emergencyTextBack"),
             supporting = t("settings.emergencyTextBackHelp"),
             onCompanyUpdated = onCompanyUpdated,
@@ -124,6 +130,7 @@ private fun EmergencyWords(
     val saved = company.effectiveEmergencyWords
     var words by remember(saved) { mutableStateOf(saved) }
     var draft by remember { mutableStateOf("") }
+    KeepsCardOpen(draft.isNotBlank())
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 

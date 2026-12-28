@@ -27,12 +27,32 @@
   // answering, still holding whatever bug the release fixed.
   "workers_dev": false,
   "preview_urls": false,
-  // Run beside the database (Supabase, AWS us-east-1). A request makes 2 to 13
+  // Run beside the database (Amazon, us-east-2). A request makes 2 to 13
   // database round trips one after another; run at the caller's edge, each one
-  // crossed the continent. Checked against this account on 2026-11-13: the
-  // smart mode's hint takes only Cloudflare regions, targeted takes this one.
-  // The rig drops the key (tools/rig/src/wrangler-config.mjs).
-  "placement": { "mode": "targeted", "region": "aws:us-east-1" },
+  // crossed the continent. Smart mode's hint takes only Cloudflare regions,
+  // targeted takes this one. The rig drops the key (tools/rig/src/wrangler-config.mjs).
+  "placement": { "mode": "targeted", "region": "aws:us-east-2" },
+  // The database, once as api_server and once as auth_server, which can only
+  // sign people in. Query caching is off for both, or a screen would show what
+  // was there before a change: scripts/ops/verify-hyperdrive.mjs refuses a
+  // release while it is on. The local strings are the Supabase CLI's database.
+  "hyperdrive": [
+    {
+      "binding": "DB",
+      "id": "3702f05a8c2544498c4964e5320e7c62",
+      "localConnectionString": "postgres://api_server:local@127.0.0.1:54322/postgres"
+    },
+    {
+      "binding": "AUTH_DB",
+      "id": "d589255c0315492ca5da8b91e6f13b4a",
+      "localConnectionString": "postgres://auth_server:local@127.0.0.1:54322/postgres"
+    }
+  ],
+  // Every stored file. The bucket is private, and links come from src/storage/files.ts.
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "loonext-files" }],
+  // Files to delete go to the keeper Worker, which copies them into locked storage first
+  // (wrangler.keeper.jsonc). That storage is not bound here, and must never be.
+  "queues": { "producers": [{ "binding": "REMOVED_FILES", "queue": "loonext-removed-files" }] },
   // Observability pinned to match the dashboard so `wrangler deploy` (local and
   // CI) never resets it — Cloudflare's "keep settings consistent across
   // deployments" prompt. Net effect: Workers Logs ON (persisted invocation logs
@@ -355,12 +375,44 @@
         // 60/60s is generous for anything event-driven — a connector needing
         // more than one request a second is polling, and polling is what the
         // webhooks in this same issue exist to replace. Local dev/tests run
-        // without the binding (optional in src/env.ts) → the gate is skipped,
-        // which is safe because this bounds COST rather than authority.
+        // without the binding (optional in src/env.ts) → the gate is skipped.
+        // Production does not answer a public API request without it.
         "name": "PUBLIC_API_RATE_LIMITER",
         "type": "ratelimit",
         "namespace_id": "1012",
         "simple": { "limit": 60, "period": 60 }
+      },
+      {
+        // D275: connected apps are counted where the request arrives, in the
+        // four steps `EDGE_STEPS_PER_MINUTE` names in packages/shared. A limit's
+        // number comes from packages/shared/data/app-limits.json, and it picks
+        // the counter with that step: a number here is never a limit by
+        // itself. The key says which limit and for whom, so one counter serves
+        // every limit of its step. connected-apps/edge-count.ts holds the
+        // names, and a test holds these four to the steps. Production does not
+        // answer a connected app without them.
+        "name": "APP_COUNT_10_PER_MINUTE",
+        "type": "ratelimit",
+        "namespace_id": "1701",
+        "simple": { "limit": 10, "period": 60 }
+      },
+      {
+        "name": "APP_COUNT_60_PER_MINUTE",
+        "type": "ratelimit",
+        "namespace_id": "1702",
+        "simple": { "limit": 60, "period": 60 }
+      },
+      {
+        "name": "APP_COUNT_300_PER_MINUTE",
+        "type": "ratelimit",
+        "namespace_id": "1703",
+        "simple": { "limit": 300, "period": 60 }
+      },
+      {
+        "name": "APP_COUNT_600_PER_MINUTE",
+        "type": "ratelimit",
+        "namespace_id": "1704",
+        "simple": { "limit": 600, "period": 60 }
       },
       {
         // D142: the ring-beacon relay, keyed on company + user. Each beacon is
@@ -398,6 +450,30 @@
         "type": "ratelimit",
         "namespace_id": "1403",
         "simple": { "limit": 5, "period": 60 }
+      },
+      {
+        // GET /storage/v1/object/sign/…, keyed on the file. A player that seeks
+        // through a voicemail asks for many small parts of it.
+        "name": "FILE_LINK_RATE_LIMITER",
+        "type": "ratelimit",
+        "namespace_id": "1404",
+        "simple": { "limit": 300, "period": 60 }
+      },
+      {
+        // GET /realtime/v1/websocket, keyed on the address. A crew on one
+        // office network all come back together after the network drops.
+        "name": "LIVE_CONNECT_RATE_LIMITER",
+        "type": "ratelimit",
+        "namespace_id": "1405",
+        "simple": { "limit": 120, "period": 60 }
+      },
+      {
+        // Passwords, codes and emails asked for under /auth/v1, keyed on the
+        // address. The limits per account are in src/sign-in/request.ts.
+        "name": "SIGN_IN_RATE_LIMITER",
+        "type": "ratelimit",
+        "namespace_id": "1406",
+        "simple": { "limit": 60, "period": 60 }
       }
     ]
   },
@@ -412,17 +488,26 @@
   // provisioned). The class is resolved from src/index.ts's NAMED export
   // (wrangler reads DO classes from `main`'s named exports).
   "durable_objects": {
-    "bindings": [{ "name": "CALL_SESSIONS", "class_name": "CallSessionDO" }]
+    "bindings": [
+      { "name": "CALL_SESSIONS", "class_name": "CallSessionDO" },
+      { "name": "LIVE_ROOMS", "class_name": "LiveRoomDO" }
+    ]
   },
-  "migrations": [{ "tag": "calls-v3-1", "new_sqlite_classes": ["CallSessionDO"] }],
+  "migrations": [
+    { "tag": "calls-v3-1", "new_sqlite_classes": ["CallSessionDO"] },
+    { "tag": "live-1", "new_sqlite_classes": ["LiveRoomDO"] }
+  ],
   // Only non-secret plain-text configuration belongs in "vars". Every credential
   // this Worker needs (SPEC §10) is a Worker encrypted secret — `wrangler secret put`
   // in production, `.dev.vars` locally. See .dev.vars.example for the full list,
-  // including the billing bindings (API_ORIGIN, RESEND_FROM, the
+  // including the billing bindings (API_ORIGIN, the
   // STRIPE_*_PRICE_ID set printed by `pnpm stripe:setup`, and
   // STRIPE_SMS_METER_EVENT_NAME) and the §8 Web Push VAPID pair
   // (VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY) — kept as secrets alongside the
   // rest so the whole binding set has one injection path from GitHub Actions
   // (SPEC §10).
-  "vars": {}
+  "vars": {
+    // Amazon's key may send from this address and no other (D266).
+    "EMAIL_FROM": "Loonext <noreply@loonext.com>"
+  }
 }

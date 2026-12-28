@@ -10,7 +10,7 @@ export const legalSubprocessorsEn = {
   breadcrumbLabel: "Sub-processors",
   lastUpdated: "December 27, 2026",
   summary:
-    "{vendorCount} vendors process data on our behalf so Loonext can run, from the SMS carrier to payments, hosting, email, and analytics. Each is limited to what its job requires, and message content stays out of our error and analytics tools. {featureCount} features send message content or voicemail audio to an AI model, and they are named in full below. Data lives in the United States, with one named exception: AI inference runs on Cloudflare's global network and cannot be confined to a country. When this list changes, this page and the date above change with it.",
+    "{vendorCount} vendors process data on our behalf so Loonext can run, from the SMS carrier to payments, hosting, email, and analytics. Each is limited to what its job requires, and message content stays out of our error and analytics tools. {featureCount} features send message content or voicemail audio to an AI model, and they are named in full below. The database is in the United States, and stored files are in eastern North America. Supabase and Resend, which we used before, keep copies until we delete them. AI inference runs on Cloudflare's global network and cannot be confined to a country. When this list changes, this page and the date above change with it.",
   sectionList: "Current sub-processors",
   sectionAi: "AI features",
   sectionChanges: "Changes",
@@ -27,22 +27,16 @@ export const legalSubprocessorsEn = {
   stripeData:
     "Billing contact, subscription and payment identifiers, tax location",
   stripeRegion: "United States",
-  supabasePurpose: "Database, authentication, and file storage",
-  supabaseData: "All account, contact, and message data; MMS attachments",
-  supabaseRegion: "United States. AWS us-east-1",
   cloudflareNote: "including Workers AI",
   cloudflarePurpose:
-    "Application hosting, CDN, network security, and AI features",
+    "Application hosting, file storage, CDN, network security, and AI features",
   cloudflareData:
-    "Request metadata (IP, headers); message content and voicemail audio sent to Workers AI for the features listed below",
+    "Request metadata (IP, headers); attachments, photos, and voicemail recordings; message content and voicemail audio sent to Workers AI for the features listed below",
   cloudflareRegion:
-    "Global edge network. AI inference is not confined to any one country (see below)",
-  amazonPurpose: "Transactional email (notifications, billing, invites)",
-  amazonData: "Recipient email address and email content",
-  amazonRegion: "United States",
-  resendPurpose: "Transactional email, including sign-in codes",
-  resendData: "Recipient email address and email content",
-  resendRegion: "United States",
+    "Global edge network. Stored files are kept in eastern North America",
+  amazonPurpose: "Database, sign-in, and email",
+  amazonData: "All account, contact, and message data; recipient email address and email content",
+  amazonRegion: "United States. AWS us-east-2",
   firebaseNote: "Firebase Cloud Messaging",
   firebasePurpose: "Push notifications to the Android and iPhone apps",
   firebaseData:
@@ -53,9 +47,16 @@ export const legalSubprocessorsEn = {
   posthogData:
     "Event names, counts, and UUIDs, no message content; cookieless on marketing pages. Error and crash diagnostics from the website, the API and the Android and iPhone apps, with PII scrubbed: no message bodies, names, email addresses or phone numbers",
   posthogRegion: "United States",
+  formerHeading: "No longer used, but still holding copies",
+  supabasePurpose: "Our database and file storage before we moved",
+  supabaseData: "A full copy of the data from before the move, until we delete it",
+  supabaseRegion: "United States. AWS us-east-1",
+  resendPurpose: "Our email service before we moved",
+  resendData: "Recent emails it sent for us, until we close the account",
+  resendRegion: "United States",
   openStreetMap: "On the web and Android, maps load tiles from the OpenStreetMap Foundation. Automatic lookup of saved street addresses is paused.",
   listNote:
-    "Data lives primarily in the United States (Supabase on AWS `us-east-1`). We keep message content out of PostHog by design, see our {security} and {privacy}.",
+    "We keep message content out of PostHog by design, see our {security} and {privacy}.",
   securityLink: "security page",
   privacyLink: "privacy policy",
   aiIntro:
@@ -64,6 +65,8 @@ export const legalSubprocessorsEn = {
   columnSends: "What it sends",
   columnModel: "Model",
   columnDefault: "On by default",
+  onByDefault: "On by default",
+  offByDefault: "Off by default",
   yes: "Yes",
   no: "No",
   modelVendorPrefix: "Models by publisher:",
@@ -71,12 +74,12 @@ export const legalSubprocessorsEn = {
     "They run on Cloudflare's infrastructure under Cloudflare's terms; we do not send your data to those companies directly. We name them because who wrote the model is something you would reasonably want to know before a customer's voicemail is transcribed by it.",
   whereLabel: "Where this happens.",
   whereAfter:
-    "Everything else on the list above stays where its row says: your database, files and backups are in the United States. {source} is the source, read {verifiedDate}.",
+    "{source} is the source, read {verifiedDate}.",
   sourceLink: "Cloudflare's compatibility list",
   verifiedDate: "2026-07-30",
   trainingBefore: "On training, Cloudflare's published Workers AI policy states:",
   trainingAfter:
-    "We do not use message content or voicemail audio to train anything either. Transcripts and drafts are stored in your workspace like any other message data, and are deleted with it.",
+    "We do not use message content or voicemail audio to train anything either.",
   trainingGloss: "",
   aiControls:
     "Every one of these features can be turned off for your whole workspace in Settings, and each has a monthly ceiling.",
@@ -94,7 +97,7 @@ export const legalSubprocessorsFr: Translated<typeof legalSubprocessorsEn> = {
   breadcrumbLabel: "Sous-traitants",
   lastUpdated: "27 décembre 2026",
   summary:
-    "{vendorCount} fournisseurs traitent des données en notre nom pour faire fonctionner Loonext, du transport des textos aux paiements, à l'hébergement, au courriel et aux analyses. Chacun est limité à ce que son travail exige, et le contenu des messages reste hors de nos outils d'erreurs et d'analyse. {featureCount} fonctions envoient du contenu de message ou de l'audio de messagerie vocale à un modèle d'IA; elles sont toutes nommées ci-dessous. Les données résident aux États-Unis, à une exception près : l'inférence de l'IA s'exécute sur le réseau mondial de Cloudflare et ne peut pas être confinée à un pays. Lorsque cette liste change, cette page et la date ci-dessus changent aussi.",
+    "{vendorCount} fournisseurs traitent des données en notre nom pour faire fonctionner Loonext, du transport des textos aux paiements, à l'hébergement, au courriel et aux analyses. Chacun est limité à ce que son travail exige, et le contenu des messages reste hors de nos outils d'erreurs et d'analyse. {featureCount} fonctions envoient du contenu de message ou de l'audio de messagerie vocale à un modèle d'IA; elles sont toutes nommées ci-dessous. La base de données est aux États-Unis et les fichiers stockés sont dans l'est de l'Amérique du Nord. Supabase et Resend, que nous utilisions auparavant, gardent des copies jusqu'à ce que nous les supprimions. L'inférence de l'IA s'exécute sur le réseau mondial de Cloudflare et ne peut pas être confinée à un pays. Lorsque cette liste change, cette page et la date ci-dessus changent aussi.",
   sectionList: "Sous-traitants actuels",
   sectionAi: "Fonctions d'IA",
   sectionChanges: "Modifications",
@@ -111,23 +114,16 @@ export const legalSubprocessorsFr: Translated<typeof legalSubprocessorsEn> = {
   stripeData:
     "Coordonnées de facturation, identifiants d'abonnement et de paiement, et lieu fiscal",
   stripeRegion: "États-Unis",
-  supabasePurpose: "Base de données, authentification et stockage de fichiers",
-  supabaseData:
-    "Toutes les données de compte, de contact et de message; pièces jointes MMS",
-  supabaseRegion: "États-Unis. AWS us-east-1",
   cloudflareNote: "y compris Workers AI",
   cloudflarePurpose:
-    "Hébergement de l'application, réseau de diffusion, sécurité réseau et fonctions d'IA",
+    "Hébergement de l'application, stockage de fichiers, réseau de diffusion, sécurité réseau et fonctions d'IA",
   cloudflareData:
-    "Métadonnées des requêtes (adresse IP et en-têtes); contenu des messages et audio de messagerie vocale envoyés à Workers AI pour les fonctions ci-dessous",
+    "Métadonnées des requêtes (adresse IP et en-têtes); pièces jointes, photos et messages vocaux; contenu des messages et audio de messagerie vocale envoyés à Workers AI pour les fonctions ci-dessous",
   cloudflareRegion:
-    "Réseau périphérique mondial. L'inférence de l'IA n'est confinée à aucun pays (voir ci-dessous)",
-  amazonPurpose: "Courriels transactionnels (avis, facturation et invitations)",
-  amazonData: "Adresse du destinataire et contenu du courriel",
-  amazonRegion: "États-Unis",
-  resendPurpose: "Courriels transactionnels, y compris les codes de connexion",
-  resendData: "Adresse du destinataire et contenu du courriel",
-  resendRegion: "États-Unis",
+    "Réseau périphérique mondial. Les fichiers stockés sont dans l'est de l'Amérique du Nord",
+  amazonPurpose: "Base de données, authentification et courriels",
+  amazonData: "Toutes les données de compte, de contact et de message; adresse du destinataire et contenu du courriel",
+  amazonRegion: "États-Unis. AWS us-east-2",
   firebaseNote: "Firebase Cloud Messaging",
   firebasePurpose: "Notifications poussées vers les applications Android et iPhone",
   firebaseData:
@@ -138,9 +134,17 @@ export const legalSubprocessorsFr: Translated<typeof legalSubprocessorsEn> = {
   posthogData:
     "Noms d'événements, quantités et UUID, sans contenu de message; sans témoins sur les pages publiques. Diagnostics d'erreur et de plantage du site Web, de l'API et des applications Android et iPhone, dont les renseignements personnels ont été retirés : sans corps de message, nom, adresse courriel ni numéro de téléphone",
   posthogRegion: "États-Unis",
+  formerHeading: "Ne sont plus utilisés, mais gardent des copies",
+  supabasePurpose: "Notre base de données et nos fichiers avant notre déménagement",
+  supabaseData:
+    "Une copie complète des données d'avant le déménagement, jusqu'à ce que nous la supprimions",
+  supabaseRegion: "États-Unis. AWS us-east-1",
+  resendPurpose: "Notre service de courriel avant notre déménagement",
+  resendData: "Les courriels récents qu'il a envoyés pour nous, jusqu'à ce que nous fermions le compte",
+  resendRegion: "États-Unis",
   openStreetMap: "Sur le Web et Android, les cartes chargent des tuiles de l’OpenStreetMap Foundation. La recherche automatique d’adresses postales enregistrées est suspendue.",
   listNote:
-    "Les données résident principalement aux États-Unis (Supabase sur AWS `us-east-1`). Nous gardons volontairement le contenu des messages hors de PostHog; consultez notre {security} et notre {privacy}.",
+    "Nous gardons volontairement le contenu des messages hors de PostHog; consultez notre {security} et notre {privacy}.",
   securityLink: "page sur la sécurité",
   privacyLink: "politique de confidentialité",
   aiIntro:
@@ -149,6 +153,8 @@ export const legalSubprocessorsFr: Translated<typeof legalSubprocessorsEn> = {
   columnSends: "Ce qu'elle envoie",
   columnModel: "Modèle",
   columnDefault: "Activée par défaut",
+  onByDefault: "Activée par défaut",
+  offByDefault: "Désactivée par défaut",
   yes: "Oui",
   no: "Non",
   modelVendorPrefix: "Modèles par éditeur :",
@@ -156,13 +162,13 @@ export const legalSubprocessorsFr: Translated<typeof legalSubprocessorsEn> = {
     "Ces modèles s'exécutent sur l'infrastructure de Cloudflare selon ses conditions; nous n'envoyons pas directement vos données aux entreprises qui les ont publiés. Nous les nommons parce qu'il est raisonnable de vouloir savoir qui a créé le modèle avant qu'il transcrive la messagerie vocale d'un client.",
   whereLabel: "Où cela se produit.",
   whereAfter:
-    "Tout le reste de la liste demeure dans la région indiquée à sa ligne : votre base de données, vos fichiers et vos sauvegardes sont aux États-Unis. La {source} est notre source, consultée le {verifiedDate}.",
+    "La {source} est notre source, consultée le {verifiedDate}.",
   sourceLink: "liste de compatibilité de Cloudflare",
   verifiedDate: "30 juillet 2026",
   trainingBefore:
     "Concernant l'entraînement, la politique publiée de Cloudflare sur Workers AI affirme, en anglais :",
   trainingAfter:
-    "Nous n'utilisons pas non plus le contenu des messages ni l'audio de messagerie vocale pour entraîner quoi que ce soit. Les transcriptions et les brouillons sont conservés dans votre espace de travail comme les autres données de message, puis supprimés avec lui.",
+    "Nous n'utilisons pas non plus le contenu des messages ni l'audio de messagerie vocale pour entraîner quoi que ce soit.",
   trainingGloss:
     "En français : Cloudflare n'utilise pas le contenu de ses clients pour entraîner les modèles offerts dans Workers AI ni pour améliorer ses services ou ceux de tiers.",
   aiControls:

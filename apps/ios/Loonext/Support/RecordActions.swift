@@ -170,7 +170,6 @@ struct ConversationActionsInput: Sendable {
     /// Nil where the surface does not know the contact's opt-out state.
     let optOut: OptOutState?
     let viewer: RecordViewer
-    let hasMembers: Bool
     let surface: ConversationSurface
     var assignChoices: [RecordSubAction] = []
     var laterChoices: [RecordSubAction] = []
@@ -226,7 +225,7 @@ func conversationActions(_ input: ConversationActionsInput) -> [RecordAction] {
     ))
     list.append(RecordAction(
         id: ConversationActionId.assign, labelKey: "recordMenu.assign",
-        group: .state, allowed: viewer.canWrite && input.hasMembers,
+        group: .state, allowed: viewer.canWrite,
         submenu: input.assignChoices
     ))
     list.append(
@@ -452,13 +451,15 @@ struct CallActionsInput: Sendable {
     var blocked: Bool = false
     /// #722: the server's call_back for this member; nil keeps the checks above alone.
     var allowedActions: [String]? = nil
+    /// One we made is called again, not back.
+    var isOutbound: Bool = false
 }
 
 func callActions(_ input: CallActionsInput) -> [RecordAction] {
     let hasNumber = !(input.callerE164?.isBlank ?? true)
     return [
         RecordAction(
-            id: CallActionId.callBack, labelKey: "recordMenu.callBack",
+            id: CallActionId.callBack, labelKey: input.isOutbound ? "recordMenu.call" : "recordMenu.callBack",
             group: .primary,
             allowed: (input.hasConversation || input.hasContact || hasNumber)
                 && input.allowedActions.allows("call_back")

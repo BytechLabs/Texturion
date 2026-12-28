@@ -24,12 +24,12 @@
  *   node scripts/db-test-all.mjs
  *   node scripts/db-test-all.mjs --from bulk_conversations   # skip ahead
  *   node scripts/db-test-all.mjs --only ai_outcomes,marketing_contacts
+ *   node scripts/db-test-all.mjs --container loonext_plain_pg   # plain Postgres
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const CONTAINER = "supabase_db_Loonext";
 const DIR = "supabase/tests";
 
 /**
@@ -167,6 +167,7 @@ const SUITES = [
   "thread_summary",
   "dashboard_panels",
   "ownership_codes",
+  "proof_before_deleting",
   "work_phase",
   "referral_months",
   "referral_payout",
@@ -194,6 +195,11 @@ const SUITES = [
   "rig_destination_gate",
   // D142: agent_diag reads the non-personal views and nothing else.
   "agent_diag",
+  // The server's own sign-in is service_role and nothing more.
+  "api_server",
+  "our_own_sign_in",
+  "stored_files_total",
+  "live_updates_leave_with_the_server",
   // D146: posthog_reader, PostHog's Postgres source login, reads ops_metrics
   // and nothing else.
   "posthog_reader",
@@ -220,6 +226,8 @@ const SUITES = [
   "for_you_unread",
   // Who For you lists: customers who need an answer, and nobody else.
   "for_you_needs_answer",
+  // Create pressed twice makes one task.
+  "task_made_once",
   // #693: task priority, labels and repeating jobs.
   "task_priority_labels_repeats",
   // #689 C: more than one person on a task.
@@ -266,8 +274,19 @@ const SUITES = [
   "repeating_visits",
   "task_checklist",
   "persons_numbers",
+  // D275: what another app may do in a workspace.
+  "connected_apps",
+  "connected_app_grants",
+  "connected_own_apps",
+  "connected_app_counts",
+  "connected_app_switches",
+  "lou_reader",
+  "lou_search",
+  "lou_spend",
+  "lou_asking",
   "email_sends",
   "alert_email_days",
+  "waiting_emails",
 ];
 
 const args = process.argv.slice(2);
@@ -297,9 +316,7 @@ function assertNoneMissed() {
       );
     }
     if (ghosts.length > 0) {
-      console.error(
-        `\nThese are in the list and not on disk:\n  ${ghosts.join("\n  ")}\n`,
-      );
+      console.error(`\nThese are in the list and not on disk:\n  ${ghosts.join("\n  ")}\n`);
     }
     process.exit(2);
   }
@@ -307,7 +324,10 @@ function assertNoneMissed() {
 
 assertNoneMissed();
 
-const only = flag("only")?.split(",").map((s) => s.trim());
+const CONTAINER = flag("container") ?? "supabase_db_Loonext";
+const only = flag("only")
+  ?.split(",")
+  .map((s) => s.trim());
 const from = flag("from");
 let selected = only ?? SUITES;
 if (from) {
@@ -333,8 +353,20 @@ for (const suite of selected) {
     // ON_ERROR_STOP so the first failing assertion aborts that suite.
     execFileSync(
       "docker",
-      ["exec", "-i", CONTAINER, "psql", "-U", "postgres", "-d", "postgres",
-       "-v", "ON_ERROR_STOP=1", "-f", "-"],
+      [
+        "exec",
+        "-i",
+        CONTAINER,
+        "psql",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-f",
+        "-",
+      ],
       { input: readFileSync(path), stdio: ["pipe", "pipe", "inherit"], encoding: "utf8" },
     );
     ran += 1;
@@ -344,7 +376,12 @@ for (const suite of selected) {
     // is obvious which file to open, then stop — a schema break cascades, and
     // burying the first failure under forty more is how it gets missed.
     console.error(`\n  FAILED  ${suite}  (${path})`);
-    console.error(String(error.stdout ?? "").split("\n").slice(-12).join("\n"));
+    console.error(
+      String(error.stdout ?? "")
+        .split("\n")
+        .slice(-12)
+        .join("\n"),
+    );
     process.exit(1);
   }
 }

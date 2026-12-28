@@ -209,6 +209,7 @@ export const miscEn = {
      cases where no server sentence exists: the client refused before sending,
      and the body came back unreadable. */
   apiSignedOut: "You're signed out. Sign in again.",
+  codeNotEntered: "Nothing changed. The code wasn't entered.",
   apiServerError: "Something went wrong on our end. Try again in a moment.",
 
   /* ── Un-blocking notifications, per browser (lib/push/support.ts) ─────────
@@ -257,17 +258,20 @@ export const miscEn = {
    * who did not pick up is "Called, no answer", never "Missed" — nothing was missed
    * by the crew. */
   callNoAnswer: "Called, no answer",
+  callNoAnswerTimes: "Called {count} times, no answer",
   callMissed: "Missed",
+  callMissedTimes: "Missed {count} times",
   callVoicemail: "Voicemail",
+  callNewVoicemail: "New voicemail",
   callYouCalled: "You called",
   callPlacedBy: "{name} called",
   callAnswered: "Answered",
   callAnsweredBy: "Answered by {name}",
   callCalling: "Calling…",
   callInProgress: "In progress",
-  callDurationHours: "{count}h",
-  callDurationMinutes: "{count}m",
-  callDurationSeconds: "{count}s",
+  callDurationHours: "{count} hr",
+  callDurationMinutes: "{count} min",
+  callDurationSeconds: "{count} sec",
   /** #721: why no phone rang, after the outcome of a missed call or voicemail. */
   callRoutingBlocked: "Blocked number",
   callRoutingLineBusy: "Number busy",
@@ -387,7 +391,7 @@ export const miscFr: Translated<typeof miscEn> = {
   notifAssigned: "{name} vous a été assigné",
   notifTaskAssigned: "Tâche assignée pour {name}",
   notifMissedCall: "Appel manqué de {name}",
-  notifMention: "Vous avez été mentionné au sujet de {name}",
+  notifMention: "On vous a mentionné au sujet de {name}",
   notifWebhookDisabled: "Loonext a mis un webhook en pause",
   notifLoadFailed: "Impossible de charger vos notifications.",
   notifAllCaughtUp: "Vous êtes à jour.",
@@ -471,6 +475,7 @@ export const miscFr: Translated<typeof miscEn> = {
 
   // --- Les deux phrases du client API ---------------------------------------
   apiSignedOut: "Vous êtes déconnecté. Connectez-vous de nouveau.",
+  codeNotEntered: "Rien n’a changé, car le code n’a pas été entré.",
   apiServerError:
     "Une erreur s'est produite de notre côté. Réessayez dans un moment.",
 
@@ -506,8 +511,11 @@ export const miscFr: Translated<typeof miscEn> = {
   timeTomorrowAt: "Demain {time}",
   timeElsewhere: "{time} pour {whose}",
   callNoAnswer: "Appel effectué, sans réponse",
+  callNoAnswerTimes: "Appelé {count} fois, sans réponse",
   callMissed: "Manqué",
+  callMissedTimes: "Manqué {count} fois",
   callVoicemail: "Message vocal",
+  callNewVoicemail: "Nouveau message vocal",
   callYouCalled: "Vous avez appelé",
   callPlacedBy: "{name} a appelé",
   callAnswered: "Pris",

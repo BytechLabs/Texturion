@@ -156,6 +156,58 @@ struct DuplicateReplyContext {
     let meUserId: String
 }
 
+/// The words between their buttons while they fit on one line, and over them, as wide
+/// as the box, once they need more. Its three parts: the buttons before, the words, the
+/// buttons after.
+private struct WritingRow: Layout {
+    let line: CGFloat
+    private let gap: CGFloat = 4
+
+    private struct Parts {
+        let left: CGSize
+        let right: CGSize
+        let text: CGSize
+        let isOver: Bool
+    }
+
+    private func measure(_ width: CGFloat, _ subviews: Subviews) -> Parts {
+        let left = subviews[0].sizeThatFits(.unspecified)
+        let right = subviews[2].sizeThatFits(.unspecified)
+        let beside = max(0, width - left.width - right.width - gap * 2)
+        let short = subviews[1].sizeThatFits(ProposedViewSize(width: beside, height: nil))
+        // Its padding above and below is less than one line.
+        guard short.height > line * 2.5 else {
+            return Parts(left: left, right: right, text: CGSize(width: beside, height: short.height), isOver: false)
+        }
+        let wide = max(0, width - 16)
+        let text = subviews[1].sizeThatFits(ProposedViewSize(width: wide, height: nil))
+        return Parts(left: left, right: right, text: CGSize(width: wide, height: text.height), isOver: true)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
+        let width = proposal.replacingUnspecifiedDimensions().width
+        let parts = measure(width, subviews)
+        let buttons = max(parts.left.height, parts.right.height)
+        return CGSize(
+            width: width,
+            height: parts.isOver ? parts.text.height + buttons : max(parts.text.height, buttons)
+        )
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal _: ProposedViewSize, subviews: Subviews, cache _: inout ()) {
+        let parts = measure(bounds.width, subviews)
+        subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.maxY), anchor: .bottomLeading, proposal: .unspecified)
+        subviews[1].place(
+            at: CGPoint(
+                x: bounds.minX + (parts.isOver ? 8 : parts.left.width + gap),
+                y: parts.isOver ? bounds.minY : bounds.maxY - parts.text.height
+            ),
+            proposal: ProposedViewSize(parts.text)
+        )
+        subviews[2].place(at: CGPoint(x: bounds.maxX, y: bounds.maxY), anchor: .bottomTrailing, proposal: .unspecified)
+    }
+}
+
 @MainActor
 struct ThreadComposerView: View {
     @Bindable var state: ComposerState
@@ -620,22 +672,32 @@ struct ThreadComposerView: View {
     }
 
     private func theirNight(_ line: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: "moon")
-                .font(.scaled(IconSize.small))
-                .accessibilityHidden(true)
-            theirTime(line)
-                .font(.golos(13))
+        HStack(spacing: 12) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: "moon")
+                    .font(.scaled(IconSize.small))
+                    .accessibilityHidden(true)
+                theirTime(line)
+                    .font(.golos(13))
+            }
+            .foregroundStyle(BrandColor.ink)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if onScheduleSend != nil {
+                Button(t("thread.sendAtTime", ["time": TimestampFormat.compactWallHour(ScheduledSend.presetHour, locale: appLocale)])) {
+                    if let morning = nextMorning(in: destinationZone(destinationClock)) { scheduleFor(morning) }
+                }
+                .buttonStyle(.secondary)
+                .controlSize(.small)
+                .disabled(!canScheduleLater)
+            }
         }
-        .foregroundStyle(BrandColor.ink)
-        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 20)
         .padding(.top, 10)
     }
 
     @ViewBuilder
     private func theirTime(_ line: String) -> some View {
-        if let onSetTheirTimezone, destinationClock?.rung != "contact" {
+        if let onSetTheirTimezone, destinationClock?.rung == "company" {
             Button(action: onSetTheirTimezone) {
                 Text("\(line) \(Text(t("thread.setTheirTimezone")).underline())")
                     .multilineTextAlignment(.leading)
@@ -711,10 +773,7 @@ struct ThreadComposerView: View {
                             RoundedRectangle(cornerRadius: 14, style: .continuous)
                                 .fill(BrandColor.paper)
                         )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .stroke(BrandColor.insetDeep, lineWidth: 1)
-                        )
+                        .edge(RoundedRectangle(cornerRadius: 14, style: .continuous), BrandColor.insetDeep)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -734,75 +793,80 @@ struct ThreadComposerView: View {
         .padding(.bottom, 6)
     }
 
+    /// How tall a line of what they write is, at their text size.
+    @ScaledMetric private var textLine: CGFloat = 20
+
     private var composerPill: some View {
-        HStack(alignment: .bottom, spacing: 4) {
-            if !isNote {
-                Menu {
-                    attachmentSourceActions.disabled(state.photos.count >= maxPhotos)
-                    Button {
-                        state.mode = .note
-                    } label: {
-                        Label(t("thread.noteForTheCrew"), systemImage: "note.text")
-                    }
-                    Button {
-                        templatePickerOpen = true
-                    } label: {
-                        Label(t("thread.savedReply"), systemImage: "text.badge.plus")
-                    }
-                    if let onNewQuote {
-                        Button(action: onNewQuote) {
-                            Label(t("quotes.newQuote"), systemImage: "doc.text")
+        WritingRow(line: textLine) {
+            HStack(spacing: 4) {
+                if !isNote {
+                    Menu {
+                        attachmentSourceActions.disabled(state.photos.count >= maxPhotos)
+                        Button {
+                            state.mode = .note
+                        } label: {
+                            Label(t("thread.noteForTheCrew"), systemImage: "note.text")
                         }
-                    }
-                    if let onAskForPayment {
-                        Button(action: onAskForPayment) {
-                            Label(t("payments.recordAction"), systemImage: "banknote")
+                        Button {
+                            templatePickerOpen = true
+                        } label: {
+                            Label(t("thread.savedReply"), systemImage: "text.badge.plus")
                         }
-                    }
-                } label: {
-                    Image(systemName: "plus")
-                        .font(.scaled(IconSize.standard, weight: .medium))
-                        .foregroundStyle(BrandColor.muted500)
-                        .frame(width: 44, height: 44)
-                }
-                .accessibilityLabel(t("thread.addToMessage"))
-
-                // Lou sits in the pill, not inside the overflow: asking for a
-                // draft was two taps and a menu, which is more work than
-                // typing the reply.
-                if suggestReplies != nil {
-                    Button {
-                        askForSuggestions()
+                        if let onNewQuote {
+                            Button(action: onNewQuote) {
+                                Label(t("quotes.newQuote"), systemImage: "doc.text")
+                            }
+                        }
+                        if let onAskForPayment {
+                            Button(action: onAskForPayment) {
+                                Label(t("payments.recordAction"), systemImage: "banknote")
+                            }
+                        }
                     } label: {
-                        AiOrb(state: suggesting ? .thinking : .idle, size: 20)
-                            .frame(width: 36, height: 36)
+                        Image(systemName: "plus")
+                            .font(.scaled(IconSize.standard, weight: .medium))
+                            .foregroundStyle(BrandColor.muted500)
+                            .frame(width: 44, height: 44)
                     }
-                    .buttonStyle(.plain)
-                    .disabled(suggesting)
-                    .accessibilityLabel(
-                        state.text.isBlank
-                            ? t("thread.draftWithLou")
-                            : t("thread.finishWithLou")
-                    )
-                }
-            } else {
-                Menu {
-                    attachmentSourceActions.disabled(state.files.count >= maxNoteFiles)
-                } label: {
-                    Image(systemName: "paperclip")
-                        .font(.scaled(IconSize.standard, weight: .medium))
-                        .foregroundStyle(BrandColor.noteInk)
-                        .frame(width: 44, height: 44)
-                }
-                .disabled(state.files.count >= maxNoteFiles)
-                .accessibilityLabel(t("thread.attachFilesToNote"))
+                    .accessibilityLabel(t("thread.addToMessage"))
 
-                // #507: in the pill beside the paperclip rather than behind a
-                // menu, for the same reason Lou's orb is in text mode — this is
-                // used in the thirty seconds after hanging up, and two taps and
-                // a menu is more work than typing the sentence.
-                if wrapUp != nil {
-                    wrapUpButton
+                    // Lou sits in the pill, not inside the overflow: asking for a
+                    // draft was two taps and a menu, which is more work than
+                    // typing the reply.
+                    if suggestReplies != nil {
+                        Button {
+                            askForSuggestions()
+                        } label: {
+                            AiOrb(state: suggesting ? .thinking : .idle, size: 20)
+                                .frame(width: 36, height: 36)
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(suggesting)
+                        .accessibilityLabel(
+                            state.text.isBlank
+                                ? t("thread.draftWithLou")
+                                : t("thread.finishWithLou")
+                        )
+                    }
+                } else {
+                    Menu {
+                        attachmentSourceActions.disabled(state.files.count >= maxNoteFiles)
+                    } label: {
+                        Image(systemName: "paperclip")
+                            .font(.scaled(IconSize.standard, weight: .medium))
+                            .foregroundStyle(BrandColor.noteInk)
+                            .frame(width: 44, height: 44)
+                    }
+                    .disabled(state.files.count >= maxNoteFiles)
+                    .accessibilityLabel(t("thread.attachFilesToNote"))
+
+                    // #507: in the pill beside the paperclip rather than behind a
+                    // menu, for the same reason Lou's orb is in text mode — this is
+                    // used in the thirty seconds after hanging up, and two taps and
+                    // a menu is more work than typing the sentence.
+                    if wrapUp != nil {
+                        wrapUpButton
+                    }
                 }
             }
 
@@ -818,57 +882,56 @@ struct ThreadComposerView: View {
             .font(.golos(16))
             .padding(.vertical, 8)
 
-            // #233: send later, as a visible control beside Send rather than a
-            // long-press on it. It appears only when there are words to
-            // schedule and hides again the moment the box is empty, so it is
-            // never furniture; Send keeps the filled circle and stays the
-            // single primary. *Applying: Zen of Clarity & Relationship
-            // Strength.*
-            if canScheduleLater {
-                Button {
-                    sendLaterOpen = true
-                } label: {
-                    Image(systemName: "clock")
-                        .font(.scaled(IconSize.standard))
-                        .foregroundStyle(BrandColor.muted500)
-                        .frame(width: 34, height: 34)
+            HStack(spacing: 4) {
+                // #233: send later, as a visible control beside Send rather than a
+                // long-press on it. It appears only when there are words to
+                // schedule and hides again the moment the box is empty, so it is
+                // never furniture; Send keeps the filled circle and stays the
+                // single primary. *Applying: Zen of Clarity & Relationship
+                // Strength.*
+                if canScheduleLater {
+                    Button {
+                        sendLaterOpen = true
+                    } label: {
+                        Image(systemName: "clock")
+                            .font(.scaled(IconSize.standard))
+                            .foregroundStyle(BrandColor.muted500)
+                            .frame(width: 34, height: 34)
+                    }
+                    .accessibilityLabel(t("thread.sendLater"))
                 }
-                .accessibilityLabel(t("thread.sendLater"))
-            }
 
-            Button {
-                requestSend()
-            } label: {
-                Image(systemName: "arrow.up")
-                    .font(.scaled(IconSize.standard, weight: .semibold))
-                    .foregroundStyle(
-                        canSend
-                            ? (isNote ? BrandColor.note : BrandColor.onLime)
-                            : BrandColor.muted500
-                    )
-                    .frame(width: 34, height: 34)
-                    .background(
-                        Circle().fill(
+                Button {
+                    requestSend()
+                } label: {
+                    Image(systemName: "arrow.up")
+                        .font(.scaled(IconSize.standard, weight: .semibold))
+                        .foregroundStyle(
                             canSend
-                                ? (isNote ? BrandColor.noteInk : BrandColor.lime)
-                                : BrandColor.insetDeep
+                                ? (isNote ? BrandColor.note : BrandColor.onLime)
+                                : BrandColor.muted500
                         )
-                    )
+                        .frame(width: 34, height: 34)
+                        .background(
+                            Circle().fill(
+                                canSend
+                                    ? (isNote ? BrandColor.noteInk : BrandColor.lime)
+                                    : BrandColor.insetDeep
+                            )
+                        )
+                }
+                .disabled(!canSend)
+                .accessibilityLabel(isNote ? t("thread.saveNote") : t("thread.sendMessage"))
+                .padding(.vertical, 3)
             }
-            .disabled(!canSend)
-            .accessibilityLabel(isNote ? t("thread.saveNote") : t("thread.sendMessage"))
-            .padding(.vertical, 3)
         }
         .padding(.horizontal, 6)
         .background(
             RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .fill(isNote ? BrandColor.noteField : BrandColor.paper)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 24, style: .continuous)
-                        .strokeBorder(
-                            isNote ? BrandColor.noteInk.opacity(0.3) : BrandColor.insetDeep,
-                            lineWidth: 1
-                        )
+                .edge(
+                    RoundedRectangle(cornerRadius: 24, style: .continuous),
+                    isNote ? BrandColor.noteInk.opacity(0.3) : BrandColor.insetDeep
                 )
         )
         .padding(.horizontal, 12)
@@ -1224,22 +1287,6 @@ struct ThreadComposerView: View {
                 quietConfirmFor = nil
                 state.clearForSend()
                 templateUse = nil
-                // #539: the confirmation names the clock too. It used to render
-                // the customer's time unlabelled, so the one sentence telling
-                // somebody what they had just scheduled was the same trap as the
-                // queued row it was confirming.
-                let when = TwoClocks.bothClocks(
-                    sendAtLabel(at, in: destinationZone(destinationClock)),
-                    sendAtLabel(at, in: .current),
-                    locale: appLocale
-                )
-                onNotice(
-                    t("thread.scheduledConfirm", ["when": when])
-                        + " "
-                        + ScheduledSend.copyLine(
-                            "picker_reassurance", locale: appLocale
-                        )
-                )
             case .needsQuietHoursConfirm(let localHour):
                 quietConfirmFor = ScheduleQuietHoursConfirmation(sendAt: at, localHour: localHour)
             // The caller has already said what went wrong, in the API's own
@@ -1490,31 +1537,27 @@ let mmsImporterContentTypes: [UTType] = {
     return types
 }()
 
-/// A staged item with no thumbnail: its kind icon, its name, and its size.
+/// A staged item with no thumbnail: its kind icon and its name.
 struct StagedMediaChip: View {
     let media: StagedPhoto
+
+    @Environment(\.appLocale) private var appLocale
 
     var body: some View {
         VStack(spacing: 2) {
             Image(systemName: media.kind.symbolName)
                 .font(.scaled(IconSize.standard))
                 .foregroundStyle(BrandColor.muted600)
-            Text(media.name ?? attachmentLabel(kind: media.kind, count: 1))
+            Text(media.name ?? attachmentLabel(kind: media.kind, count: 1, locale: appLocale))
                 .font(.golos(8.5, weight: .semibold))
                 .foregroundStyle(BrandColor.muted600)
                 .lineLimit(1)
                 .truncationMode(.middle)
-            Text(stagedSizeLabel(media.sizeBytes))
-                .font(.golos(8))
-                .foregroundStyle(BrandColor.muted300)
         }
         .padding(.horizontal, 4)
         .frame(width: 56, height: 56)
         .background(BrandColor.inset, in: RoundedRectangle(cornerRadius: 8))
-        .overlay(
-            RoundedRectangle(cornerRadius: 8)
-                .strokeBorder(BrandColor.insetDeep, lineWidth: 0.5)
-        )
+        .edge(RoundedRectangle(cornerRadius: 8), BrandColor.insetDeep, lineWidth: 0.5)
         .accessibilityElement(children: .combine)
     }
 }
@@ -1538,10 +1581,7 @@ struct PhotoChipsRow: View {
                                 .aspectRatio(contentMode: .fill)
                                 .frame(width: 56, height: 56)
                                 .clipShape(RoundedRectangle(cornerRadius: 8))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 8)
-                                        .strokeBorder(BrandColor.insetDeep, lineWidth: 0.5)
-                                )
+                                .edge(RoundedRectangle(cornerRadius: 8), BrandColor.insetDeep, lineWidth: 0.5)
                         } else {
                             // No thumbnail to show, so say what it is instead of
                             // staging an anonymous grey square.
@@ -1610,10 +1650,7 @@ struct FileChipsRow: View {
                     }
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 16)
-                            .strokeBorder(BrandColor.insetDeep, lineWidth: 1)
-                    )
+                    .edge(RoundedRectangle(cornerRadius: 16), BrandColor.insetDeep)
                 }
             }
             .padding(.horizontal, 16)
@@ -1689,24 +1726,16 @@ struct TemplatePickerSheet: View {
                                 Button {
                                     onPick(template.body, template.id)
                                 } label: {
-                                    HStack(alignment: .top, spacing: 11) {
-                                        VStack(alignment: .leading, spacing: 2) {
-                                            Text(template.name)
-                                                .font(.golos(13.5, weight: .bold))
-                                                .foregroundStyle(BrandColor.ink)
-                                            Text(MergeFields.nameMergeFields(template.body, locale: appLocale))
-                                                .font(.golos(12))
-                                                .foregroundStyle(BrandColor.muted600)
-                                                .lineLimit(2)
-                                        }
-                                        Spacer(minLength: 11)
-                                        Text(t("thread.insert"))
-                                            .font(.golos(11, weight: .semibold))
-                                            .foregroundStyle(BrandColor.muted900)
-                                            .padding(.horizontal, 13)
-                                            .padding(.vertical, 7)
-                                            .background(Capsule().fill(BrandColor.inset))
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(template.name)
+                                            .font(.golos(13.5, weight: .bold))
+                                            .foregroundStyle(BrandColor.ink)
+                                        Text(MergeFields.nameMergeFields(template.body, locale: appLocale))
+                                            .font(.golos(12))
+                                            .foregroundStyle(BrandColor.muted600)
+                                            .lineLimit(2)
                                     }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
                                     .padding(.horizontal, 15)
                                     .padding(.vertical, 13)
                                     .contentShape(Rectangle())
@@ -1720,12 +1749,6 @@ struct TemplatePickerSheet: View {
                     }
                 }
                 .scrollDismissesKeyboard(.interactively)
-                Text(t("thread.templateHint"))
-                    .font(.golos(11))
-                    .foregroundStyle(BrandColor.muted300)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity)
-                    .padding(.bottom, 10)
             }
         }
     }

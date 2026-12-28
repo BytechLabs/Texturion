@@ -31,7 +31,7 @@ function world(newestInbound: string | null, company: Record<string, unknown> = 
       contacts: { timezone: "America/Toronto", locale: null },
     },
   }));
-  sb.on("GET", "/rest/v1/companies", () => [company]);
+  sb.on("GET", "/rest/v1/companies", () => [{ rating_ask_enabled: true, ...company }]);
   sb.on("POST", "/rest/v1/rpc/api_claim_job_rating", () => ({ outcome: "claimed" }));
   sb.on("GET", "/rest/v1/messages", () =>
     newestInbound ? [{ created_at: newestInbound }] : [],
@@ -80,8 +80,8 @@ describe("the rating ask's inbound watermark", () => {
 });
 
 describe("the rating ask follows the workspace's settings", () => {
-  it("asks nothing, and records no claim, when the workspace turned it off", async () => {
-    const { env, sb } = world(null, { rating_ask_enabled: false });
+  it("asks nothing, and records no claim, until somebody turns it on (D316)", async () => {
+    const { env, sb } = world(null, { rating_ask_enabled: undefined });
 
     const result = await askForJobRating(getDb(env), {
       companyId: COMPANY,
@@ -116,7 +116,7 @@ describe("the rating ask follows the workspace's settings", () => {
     expect(Date.parse(row.expires_at) - Date.parse(row.send_at)).toBe(48 * 3_600_000);
   });
 
-  it("keeps today's four hour delay and 24 hour expiry when nothing was changed", async () => {
+  it("waits four hours and gives up after 24 when nothing else was changed", async () => {
     const { env, sb } = world(null);
 
     await askForJobRating(getDb(env), {

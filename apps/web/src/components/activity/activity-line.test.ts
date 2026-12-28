@@ -64,10 +64,10 @@ describe("#725 call steps", () => {
 
   it("says how long the call lasted and why it ended", () => {
     expect(say(step("call_ended", { reason: "caller_hung_up", seconds: 12 }))).toBe(
-      `Call ended, after 12s. ${t("misc.callEndedCallerHungUp")}`,
+      `Call ended, after 12 sec. ${t("misc.callEndedCallerHungUp")}`,
     );
     expect(say(step("call_ended", { reason: "answered", seconds: 0 }))).toBe("Call ended");
-    expect(say(step("call_ended", { reason: "answered", seconds: 66 }), tFr)).toContain("après 1 min 6 s");
+    expect(say(step("call_ended", { reason: "answered", seconds: 66 }), tFr)).toContain("après 1 min");
   });
 });
 
@@ -119,6 +119,19 @@ describe("a change to a task", () => {
   it("says it in French too", () => {
     expect(say(edit("customer", maria, none), tFr)).toBe("Client retiré");
     expect(say(edit("status", "open", "closed"), tFr)).not.toContain("open");
+  });
+
+  // The field can be feminine or plural, so nothing in the sentence agrees with it.
+  it.each([
+    [{ field: "address", from: "1 Elm St", to: "2 Oak Ave" }, "Adresse : 2 Oak Ave (avant : 1 Elm St)"],
+    [{ field: "address", from: null, to: "2 Oak Ave" }, "Adresse : 2 Oak Ave"],
+    [{ field: "address", from: "1 Elm St", to: null }, "Adresse : vide (avant : 1 Elm St)"],
+    [{ field: "notes", from: "Old", to: "New" }, "Modification : Notes"],
+    [{ field: "other_address", change: "added", to: "2 Oak Ave" }, "Ajout : Adresse supplémentaire, 2 Oak Ave"],
+    [{ field: "other_address", change: "updated", to: "2 Oak Ave" }, "Adresse supplémentaire : 2 Oak Ave"],
+    [{ field: "other_address", change: "removed" }, "Retrait : Adresse supplémentaire"],
+  ])("says a field in French without agreeing with it: %j", (payload, said) => {
+    expect(say({ ...step("edited", payload), category: "change" }, tFr)).toBe(said);
   });
 });
 

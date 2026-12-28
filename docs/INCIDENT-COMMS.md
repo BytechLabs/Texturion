@@ -130,8 +130,8 @@ happening again, say that instead of inventing something.
 
 **Never bill for an incident you caused.** If a customer paid for segments that
 did not arrive, refund them without being asked and say so in the closing
-message — `docs/DECISIONS.md` D34 and the money-back posture make that the
-cheaper choice anyway.
+message. A charge for something that never arrived is a charge made by mistake,
+and those are refunded (`docs/DECISIONS.md` D310).
 
 ## 5. Publishing while everything is broken: settled
 
@@ -161,7 +161,7 @@ So KV buys the whole acceptance criterion for zero new vendors, zero
 subscriptions, and zero recurring cost, on infrastructure already in the critical
 path.
 
-**Subscribe-by-email: none (D147).** The list, its double opt-in, the Resend
+**Subscribe-by-email: none (D147).** The list, its double opt-in, the email
 mailer and its fan-out were ours (D105) and are removed: an incident email
 system of our own is the homemade monitoring D147 rules out, and no vendor we
 already use offers subscribe-by-email. Direct email to affected owners (§2) is

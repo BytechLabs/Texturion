@@ -2,9 +2,12 @@ import { API_KEY_PREFIX, API_KEY_REQUESTS_PER_MINUTE, apiKeyAllows, PUBLIC_API_V
 import type { ApiKeyScope, MemberRole } from '@loonext/shared';
 import { defineMiddleware } from "hono/handler";
 
+import { notForApps } from "../connected-apps/request";
+import { hasAppTokenShape } from "../connected-apps/token";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { getEnv } from "../env";
+import { requiresRequestCounters } from "../environments/policy";
 import { errorResponse } from "../http/errors";
 
 /**
@@ -39,6 +42,12 @@ import { errorResponse } from "../http/errors";
  * device. A key is not a phone somebody signed in on, and reporting it as one
  * would train the account holder to ignore the alert that matters.
  */
+
+/**
+ * The minute `API_KEY_REQUESTS_PER_MINUTE` is counted over, which is the
+ * period wrangler.jsonc gives the counter.
+ */
+export const API_KEY_LIMIT_WINDOW_SECONDS = 60;
 
 /** SHA-256 hex of the presented token. Matches `api_keys.token_hash`. */
 async function hashToken(token: string): Promise<string> {
@@ -78,6 +87,9 @@ function presentedToken(header: string | undefined): string | null {
   // Long enough to be one of ours, bounded so a megabyte of "Bearer aaaa…"
   // cannot make us hash it.
   if (token.length < 20 || token.length > 200) return null;
+  // A connected app's own token also starts `lnx_`. It is never a key, so it is
+  // never looked up as one.
+  if (hasAppTokenShape(token, "app")) return null;
   return token;
 }
 
@@ -118,9 +130,17 @@ export function apiKeyAuth() {
     // #243 item 4: an integration that polls every second must cost the
     // workspace something or it costs us. Keyed on the KEY rather than the
     // company, so one runaway connector cannot starve the workspace's others.
+    if (!env.PUBLIC_API_RATE_LIMITER && requiresRequestCounters(env)) {
+      // A request that cannot be counted is not answered. Thrown rather than
+      // returned, so it is reported like any other broken deployment.
+      throw new Error("PUBLIC_API_RATE_LIMITER is not bound");
+    }
     if (env.PUBLIC_API_RATE_LIMITER) {
       const { success } = await env.PUBLIC_API_RATE_LIMITER.limit({ key: key.id });
       if (!success) {
+        // The counter says only yes or no, so this is the whole window: the
+        // longest a client can have to wait, never too short.
+        c.header("Retry-After", String(API_KEY_LIMIT_WINDOW_SECONDS));
         return errorResponse(
           c,
           "rate_limited",
@@ -187,6 +207,8 @@ export function apiKeyAuth() {
  */
 export function requireScope(scope: ApiKeyScope) {
   return defineMiddleware<AppEnv>(async (c, next) => {
+    // A connected app is not a key. Only a route written for apps answers one.
+    if (c.get("connectedApp") !== undefined) return notForApps(c);
     const granted = c.get("apiKeyScopes") ?? [];
     if (!apiKeyAllows(granted, scope)) {
       return errorResponse(

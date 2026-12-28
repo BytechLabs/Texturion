@@ -322,7 +322,7 @@ function TeamDevices() {
 
       <Dialog open={target !== null && !isAsking} onOpenChange={close}>
         <DialogContent
-          className="max-h-[85vh] overflow-y-auto sm:max-w-sm"
+          className="sm:max-w-sm"
           aria-describedby={undefined}
         >
           <DialogHeader>

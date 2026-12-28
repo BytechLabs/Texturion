@@ -6,6 +6,7 @@ import com.loonext.android.features.tasks.BulkLabelSheet
 import com.loonext.android.ui.common.ActionGroup
 import com.loonext.android.ui.common.AppSnackbarHost
 import com.loonext.android.ui.common.BlockedBadge
+import com.loonext.android.ui.common.OptedOutBadge
 import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.PaperIconButton
 import com.loonext.android.ui.common.SecondaryButton
@@ -52,14 +53,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
-import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.Check
@@ -87,6 +86,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -147,6 +147,7 @@ import com.loonext.android.core.model.isConversationFlaggedUrgent
 import com.loonext.android.core.model.Me
 import com.loonext.android.core.model.Member
 import com.loonext.android.core.model.SearchContactHit
+import com.loonext.android.core.model.SearchConversationHit
 import com.loonext.android.core.model.SearchResult
 import com.loonext.android.core.model.ScheduledMessage
 import com.loonext.android.core.model.Tag
@@ -203,6 +204,7 @@ import com.loonext.android.ui.common.SelectAction
 import com.loonext.android.ui.common.asToggleButton
 import com.loonext.android.ui.common.cappedAtLargeText
 import com.loonext.android.ui.common.phoneNumberCopyAction
+import com.loonext.android.ui.common.rememberListFromTop
 import com.loonext.android.ui.common.selectableRow
 import com.loonext.android.ui.common.stepsAside
 import kotlinx.serialization.json.JsonObject
@@ -300,6 +302,7 @@ fun InboxTab(
     onOpenThread: (conversationId: String, highlightMessageId: String?, findQuery: String?) -> Unit,
     onOpenTask: (taskId: String) -> Unit,
     onComposeNew: (prefillContactId: String?) -> Unit,
+    onOpenContact: (contactId: String) -> Unit,
     onOpenTeam: () -> Unit,
     modifier: Modifier = Modifier,
     phoneLineId: String? = null,
@@ -307,6 +310,8 @@ fun InboxTab(
     /** The workspace's queued texts, over the list. */
     scheduledOpen: Boolean = false,
     onCloseScheduled: () -> Unit = {},
+    /** Held above the tabs, so the inbox is as it was left when somebody comes back to it. */
+    keeper: InboxKeeper = remember { InboxKeeper() },
 ) {
     // Threads and compose are ROUTES above the shell now (founder mandate:
     // nothing pushed shows the pill nav) — this tab is only ever the list, so
@@ -322,20 +327,30 @@ fun InboxTab(
         onOpenTask = onOpenTask,
         onCompose = { onComposeNew(null) },
         onTextContact = { contactId -> onComposeNew(contactId) },
+        onOpenContact = onOpenContact,
         onOpenTeam = onOpenTeam,
         modifier = modifier,
         phoneLineId = phoneLineId,
         onSelectPhoneLine = onSelectPhoneLine,
         scheduledOpen = scheduledOpen,
         onCloseScheduled = onCloseScheduled,
+        keeper = keeper,
     )
+}
+
+/** The inbox's filters, search and rows while another tab is on screen. */
+class InboxKeeper {
+    private var kept: Pair<Any, InboxController>? = null
+
+    internal fun controller(of: Any, make: () -> InboxController): InboxController =
+        kept?.takeIf { it.first == of }?.second ?: make().also { kept = of to it }
 }
 
 /**
  * One-shot snackbar payload for swipe outcomes (#185) — the id makes repeats
  * re-fire the LaunchedEffect, same grammar as ThreadNotice.
  */
-private data class InboxNotice(
+internal data class InboxNotice(
     val id: Long,
     val text: String,
     val actionLabel: String? = null,
@@ -357,7 +372,7 @@ private object BulkMenu {
 }
 
 @Stable
-private class InboxController(
+internal class InboxController(
     private val repo: MessagingRepository,
     private val cache: StoreCache,
     private val companyId: String,
@@ -735,12 +750,24 @@ private class InboxController(
     // --- #280 saved views -------------------------------------------------
 
     fun shareView(id: String, shared: Boolean) {
-        scope.launch {
-            runCatching { repo.shareSavedView(companyId, id, shared) }
-                .onSuccess { loadSavedViews() }
+        changeViews {
+            repo.shareSavedView(companyId, id, shared)
+            loadSavedViews()
         }
     }
 
+    /** Says why when it doesn't go through, and what is shown stays as it was. */
+    private fun changeViews(change: suspend () -> Unit) {
+        scope.launch {
+            try {
+                change()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (cause: Exception) {
+                notify(cause.userMessage(locale))
+            }
+        }
+    }
 
     /** The arrangement currently on screen, in the shape a view stores. */
     internal val currentSelection: ViewSelection
@@ -831,27 +858,28 @@ private class InboxController(
             }.onSuccess {
                 loadSavedViews()
                 onDone(null)
-            }.onFailure { onDone(it.message ?: say("inbox.viewSaveFailed")) }
+            }.onFailure { onDone(it.userMessage(locale)) }
         }
     }
 
     fun renameView(id: String, name: String) {
-        scope.launch {
-            runCatching { repo.renameSavedView(companyId, id, name.trim()) }
-                .onSuccess { loadSavedViews() }
+        changeViews {
+            repo.renameSavedView(companyId, id, name.trim())
+            loadSavedViews()
         }
     }
 
     fun deleteView(id: String) {
-        scope.launch {
-            runCatching { repo.deleteSavedView(companyId, id) }.onSuccess { loadSavedViews() }
+        changeViews {
+            repo.deleteSavedView(companyId, id)
+            loadSavedViews()
         }
     }
 
     fun setDefaultView(id: String?) {
-        scope.launch {
-            runCatching { repo.setDefaultSavedView(companyId, id) }
-                .onSuccess { defaultViewId = id }
+        changeViews {
+            repo.setDefaultSavedView(companyId, id)
+            defaultViewId = id
         }
     }
 
@@ -862,6 +890,8 @@ private class InboxController(
      * never-fetched filter may show the pane spinner.
      */
     private fun showPane() {
+        // What was picked, or "all matching", belonged to the list that is going away.
+        clearSelection()
         val snapshot = cache.flowOf<InboxSnapshot>(cacheKey).value
         if (snapshot == null) {
             reload(showLoading = true)
@@ -1055,6 +1085,16 @@ private class InboxController(
                 val page = fetchPage(cursor = null, pinned = "exclude")
                 val pinnedPage = runCatching { fetchPage(null, pinned = "only") }
                 if (seq != loadSeq) return@launch
+                val known = rows.mapTo(HashSet()) { it.id }
+                if (page.next_cursor != null && page.data.none { it.id in known }) {
+                    // So much is new that between this page and the rows from before there
+                    // are others: start again from here, or nobody would see those.
+                    rows = page.data
+                    cursor = page.next_cursor
+                    pinnedPage.getOrNull()?.let { pinnedRows = it.data }
+                    persist()
+                    return@launch
+                }
                 val merged = mergeFirstPage(
                     rows,
                     page.data,
@@ -1128,6 +1168,12 @@ private class InboxController(
 
     fun clearSelection() {
         selection = BulkSelection.EMPTY
+    }
+
+    /** Another tab is on screen: the filters and the search stay, what was picked doesn't. */
+    fun leave() {
+        clearSelection()
+        notice = null
     }
 
     /**
@@ -1402,7 +1448,6 @@ private class InboxController(
                 optOut = null,
                 viewer = viewer,
                 allowedActions = row.allowed_actions,
-                hasMembers = people.isNotEmpty(),
                 surface = ConversationSurface(
                     // Pressing the row already opens it.
                     canOpen = false,
@@ -1540,12 +1585,14 @@ private fun InboxList(
     onOpenTask: (taskId: String) -> Unit,
     onCompose: () -> Unit,
     onTextContact: (String) -> Unit,
+    onOpenContact: (String) -> Unit,
     onOpenTeam: () -> Unit,
     modifier: Modifier = Modifier,
     phoneLineId: String?,
     onSelectPhoneLine: ((String?) -> Unit)?,
     scheduledOpen: Boolean,
     onCloseScheduled: () -> Unit,
+    keeper: InboxKeeper,
 ) {
     val repo = remember(graph) { MessagingRepository(graph.api) }
     val compact by graph.prefs.inboxCompact.collectAsState(initial = false)
@@ -1564,8 +1611,11 @@ private fun InboxList(
     // controller kept across a language change would keep saying the old one.
     val locale = LocalAppLocale.current
     val controller = remember(companyId, locale) {
-        InboxController(repo, graph.storeCache, companyId, me.user_id, graph.appScope, locale, phoneLineId)
+        keeper.controller(of = companyId to locale) {
+            InboxController(repo, graph.storeCache, companyId, me.user_id, graph.appScope, locale, phoneLineId)
+        }
     }
+    DisposableEffect(controller) { onDispose(controller::leave) }
     LaunchedEffect(controller) { controller.start() }
     LaunchedEffect(controller, phoneLineId) { controller.selectShellLine(phoneLineId) }
     // #508: land on the filter another surface asked for. Keyed on the token so
@@ -1619,7 +1669,7 @@ private fun InboxList(
             .collect { controller.runSearch() }
     }
 
-    var searchOpen by rememberSaveable(companyId) { mutableStateOf(false) }
+    var searchOpen by rememberSaveable(companyId) { mutableStateOf(controller.query.isNotEmpty()) }
     var filtersOpen by remember { mutableStateOf(false) }
     LaunchedEffect(controller, scheduledOpen) { if (scheduledOpen) controller.refreshScheduled() }
     val haptics = rememberHaptics()
@@ -1658,6 +1708,7 @@ private fun InboxList(
                 },
                 onOpenTask = onOpenTask,
                 onTextContact = onTextContact,
+                onOpenContact = onOpenContact,
             )
         } else {
             Column(
@@ -2040,7 +2091,9 @@ private fun ConversationListPane(
     barHeight: Dp,
     onOpen: (String) -> Unit,
 ) {
-    val listState = rememberLazyListState()
+    val pinned = controller.pinnedRows
+    val rows = controller.rows
+    val listState = rememberListFromTop(if (pinned.isEmpty()) rows.firstOrNull()?.id else "pinned")
     LaunchedEffect(listState, controller) {
         snapshotFlow {
             val info = listState.layoutInfo
@@ -2052,7 +2105,7 @@ private fun ConversationListPane(
             }
     }
 
-    val empty = controller.rows.isEmpty() && controller.pinnedRows.isEmpty()
+    val empty = rows.isEmpty() && pinned.isEmpty()
     if (empty) {
         EmptyState(
             title = when {
@@ -2088,18 +2141,17 @@ private fun ConversationListPane(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = maxOf(24.dp, barHeight)),
     ) {
-        val hasPinned = controller.pinnedRows.isNotEmpty()
-        if (hasPinned) {
+        if (pinned.isNotEmpty()) {
             item(key = "pinned-header") {
-                SectionHeader(t("inbox.sectionPinned"), count = controller.pinnedRows.size)
+                SectionHeader(t("inbox.sectionPinned"))
             }
             itemsIndexed(
-                controller.pinnedRows,
+                pinned,
                 key = { _, row -> "pin:${row.id}" },
             ) { index, row ->
                 GroupedRow(
                     first = index == 0,
-                    last = index == controller.pinnedRows.lastIndex,
+                    last = index == pinned.lastIndex,
                     // Realtime arrivals fade in; re-sorts glide instead of jump.
                     modifier = Modifier.animateItem()
                         .then(if (selecting) Modifier else conversationRowActions(row, controller)),
@@ -2122,17 +2174,17 @@ private fun ConversationListPane(
                     }
                 }
             }
-            if (controller.rows.isNotEmpty()) {
+            if (rows.isNotEmpty()) {
                 item(key = "rest-header") {
                     Spacer(Modifier.height(14.dp))
                     SectionHeader(t("inbox.sectionConversations"))
                 }
             }
         }
-        itemsIndexed(controller.rows, key = { _, row -> row.id }) { index, row ->
+        itemsIndexed(rows, key = { _, row -> row.id }) { index, row ->
             GroupedRow(
                 first = index == 0,
-                last = index == controller.rows.lastIndex,
+                last = index == rows.lastIndex,
                 modifier = Modifier.animateItem()
                     .then(if (selecting) Modifier else conversationRowActions(row, controller)),
                 // #275: in selection mode a tap toggles rather than opens. That is
@@ -2374,25 +2426,16 @@ private fun ConversationRow(
             // that is only text. The clip shows whenever there is an attachment,
             // including alongside a caption, where the label alone would not
             // appear at all.
-            if (snippet.isNotEmpty() || row.last_outbound_failed_at != null) Row(
+            // In front of the words only when they are the ones that failed. Beside
+            // the customer's own words it would read as theirs.
+            val hasFailedText = row.last_outbound_failed_at != null
+            val failedIsLast = hasFailedText && row.last_message?.direction == "outbound"
+            if (snippet.isNotEmpty() || failedIsLast) Row(
                 Modifier.padding(top = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (row.last_outbound_failed_at != null) {
-                    Icon(
-                        Icons.Outlined.WarningAmber,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(IconSize.Small),
-                    )
-                    Text(
-                        t("inbox.rowNotDelivered"),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.error,
-                        maxLines = 1,
-                    )
-                }
+                if (failedIsLast) FailedTextLabel(t("inbox.rowNotDelivered"))
                 if (row.last_message?.has_attachments == true) {
                     Icon(
                         Icons.Outlined.AttachFile,
@@ -2417,6 +2460,11 @@ private fun ConversationRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            if (hasFailedText && !failedIsLast && outboxBlocked == null) Row(
+                Modifier.padding(top = 3.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) { FailedTextLabel(t("inbox.rowTextNotDelivered")) }
             if (outboxBlocked != null) {
                 Text(
                     if (outboxBlocked) t("thread.outboxNotSent") else t("thread.outboxQueued"),
@@ -2440,7 +2488,7 @@ private fun ConversationRow(
                         ?.let { "$back, $it" } ?: back
                 }
             if ((!compact && (row.tags.isNotEmpty() || assigneeName != null)) || row.is_spam ||
-                snoozeLabel != null || row.muted || blocked
+                snoozeLabel != null || row.muted || blocked || row.opted_out
             ) {
                 FlowRow(
                     Modifier.padding(top = 6.dp),
@@ -2449,6 +2497,7 @@ private fun ConversationRow(
                     itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (blocked) BlockedBadge()
+                    if (row.opted_out) OptedOutBadge()
                     // #694: muted by me. It still counts as unread; it only
                     // stops making noise.
                     if (row.muted) {
@@ -2500,6 +2549,17 @@ private fun ConversationRow(
             }
         }
     }
+}
+
+@Composable
+private fun FailedTextLabel(words: String) {
+    Icon(
+        Icons.Outlined.WarningAmber,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.error,
+        modifier = Modifier.size(IconSize.Small),
+    )
+    Text(words, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
 }
 
 @Composable
@@ -2855,6 +2915,7 @@ private fun SearchSurface(
     onOpenMessage: (conversationId: String, messageId: String) -> Unit,
     onOpenTask: (taskId: String) -> Unit,
     onTextContact: (String) -> Unit,
+    onOpenContact: (String) -> Unit,
 ) {
     var scope by rememberSaveable { mutableStateOf(SearchScope.All) }
     val focusRequester = remember { FocusRequester() }
@@ -2916,6 +2977,7 @@ private fun SearchSurface(
                 onOpenMessage = onOpenMessage,
                 onOpenTask = onOpenTask,
                 onTextContact = onTextContact,
+                onOpenContact = onOpenContact,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -2931,6 +2993,7 @@ private fun SearchResultsPane(
     onOpenMessage: (conversationId: String, messageId: String) -> Unit,
     onOpenTask: (taskId: String) -> Unit,
     onTextContact: (String) -> Unit,
+    onOpenContact: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val showTexts = scope == SearchScope.All || scope == SearchScope.Texts
@@ -2955,10 +3018,7 @@ private fun SearchResultsPane(
     LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(bottom = 24.dp)) {
         if (showTexts && result.conversations.isNotEmpty()) {
             item(key = "sh-conv") {
-                SectionHeader(
-                    t("inbox.searchHeadingConversations"),
-                    count = result.conversations.size,
-                )
+                SectionHeader(t("inbox.searchHeadingConversations"))
             }
             val hasMore = result.next_cursor != null
             itemsIndexed(
@@ -2972,51 +3032,7 @@ private fun SearchResultsPane(
                     // route carries the id so the thread scrolls + flashes it.
                     onClick = { onOpenMessage(hit.id, hit.matched_message_id) },
                 ) {
-                    val name = hit.contact.name ?: formatPhone(hit.contact.phone_e164)
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 15.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.Top,
-                    ) {
-                        SearchAvatar(name, size = 40.dp)
-                        Spacer(Modifier.width(11.dp))
-                        Column(Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    name,
-                                    style = MaterialTheme.typography.titleSmall.copy(
-                                        fontSize = 13.5.sp,
-                                    ),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Timestamp(
-                                    hit.matched_at,
-                                    textStyle = MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = 11.sp,
-                                    ),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        .copy(alpha = 0.7f),
-                                )
-                            }
-                            val snippet = highlightSnippet(hit.snippet)
-                            val notePrefix = t("inbox.searchNotePrefix")
-                            Text(
-                                buildAnnotatedString {
-                                    if (hit.direction == "note") append(notePrefix)
-                                    append(snippet)
-                                },
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(top = 2.dp),
-                            )
-                        }
-                    }
+                    SearchConversationRow(hit, blocked = hit.contact.phone_e164 in controller.blockedPhones)
                 }
             }
             if (hasMore) {
@@ -3046,7 +3062,7 @@ private fun SearchResultsPane(
 
         if (showTasks && result.tasks.isNotEmpty()) {
             item(key = "sh-tasks") {
-                SectionHeader(t("inbox.searchHeadingTasks"), count = result.tasks.size)
+                SectionHeader(t("inbox.searchHeadingTasks"))
                 PaperCard {
                     result.tasks.forEachIndexed { index, task ->
                         Row(
@@ -3086,16 +3102,20 @@ private fun SearchResultsPane(
 
         if (showContacts && result.contacts.isNotEmpty()) {
             item(key = "sh-contacts") {
-                SectionHeader(t("inbox.searchHeadingContacts"), count = result.contacts.size)
+                SectionHeader(t("inbox.searchHeadingContacts"))
                 PaperCard {
                     result.contacts.forEachIndexed { index, contact ->
                         val threadId = contact.conversation?.id
                         SearchContactRow(
                             contact,
+                            blocked = contact.phone_e164 in controller.blockedPhones,
                             onClick = {
-                                if (threadId == null) onTextContact(contact.id) else onOpen(threadId)
+                                when {
+                                    threadId != null -> onOpen(threadId)
+                                    contact.opted_out -> onOpenContact(contact.id)
+                                    else -> onTextContact(contact.id)
+                                }
                             },
-                            onText = threadId?.let { { onTextContact(contact.id) } },
                         )
                         if (index != result.contacts.lastIndex) RowDivider()
                     }
@@ -3106,10 +3126,7 @@ private fun SearchResultsPane(
 
         if (showExtras && result.attachments.isNotEmpty()) {
             item(key = "sh-att") {
-                SectionHeader(
-                    t("inbox.searchHeadingAttachments"),
-                    count = result.attachments.size,
-                )
+                SectionHeader(t("inbox.searchHeadingAttachments"))
                 PaperCard {
                     result.attachments.forEachIndexed { index, hit ->
                         Column(
@@ -3156,7 +3173,7 @@ private fun SearchResultsPane(
         // does not.
         if (showExtras && result.voicemails.isNotEmpty()) {
             item(key = "sh-voicemails") {
-                SectionHeader(t("inbox.searchHeadingVoicemails"), count = result.voicemails.size)
+                SectionHeader(t("inbox.searchHeadingVoicemails"))
                 PaperCard {
                     result.voicemails.forEachIndexed { index, hit ->
                         Column(
@@ -3188,7 +3205,7 @@ private fun SearchResultsPane(
 
         if (showExtras && result.templates.isNotEmpty()) {
             item(key = "sh-templates") {
-                SectionHeader(t("inbox.searchHeadingTemplates"), count = result.templates.size)
+                SectionHeader(t("inbox.searchHeadingTemplates"))
                 PaperCard {
                     result.templates.forEachIndexed { index, hit ->
                         Column(
@@ -3254,48 +3271,93 @@ private fun TaskRing(done: Boolean) {
 }
 
 @Composable
-private fun SearchContactRow(
+internal fun SearchConversationRow(hit: SearchConversationHit, blocked: Boolean) {
+    val name = hit.contact.name ?: formatPhone(hit.contact.phone_e164)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 15.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        SearchAvatar(name, size = 40.dp)
+        Spacer(Modifier.width(11.dp))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        name,
+                        style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.5.sp),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (blocked) BlockedBadge()
+                    if (hit.opted_out) OptedOutBadge()
+                }
+                Spacer(Modifier.width(8.dp))
+                Timestamp(
+                    hit.matched_at,
+                    textStyle = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 11.sp,
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                        .copy(alpha = 0.7f),
+                )
+            }
+            val snippet = highlightSnippet(hit.snippet)
+            val notePrefix = t("inbox.searchNotePrefix")
+            Text(
+                buildAnnotatedString {
+                    if (hit.direction == "note") append(notePrefix)
+                    append(snippet)
+                },
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
+    }
+}
+
+@Composable
+internal fun SearchContactRow(
     contact: SearchContactHit,
+    blocked: Boolean,
     onClick: () -> Unit,
-    onText: (() -> Unit)?,
 ) {
     val name = contact.name ?: formatPhone(contact.phone_e164)
     Row(
-        Modifier.fillMaxWidth(),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 15.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            Modifier.weight(1f).clickable(onClick = onClick).padding(horizontal = 15.dp, vertical = 11.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SearchAvatar(name, size = 38.dp)
-            Spacer(Modifier.width(11.dp))
-            Column {
+        SearchAvatar(name, size = 40.dp)
+        Spacer(Modifier.width(11.dp))
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     name,
                     style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.5.sp),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
                 )
-                Text(
-                    contact.matched_line ?: formatPhone(contact.phone_e164),
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 1.dp),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                if (blocked) BlockedBadge()
+                if (contact.opted_out) OptedOutBadge()
             }
-        }
-        if (onText != null) {
-            IconButton(onClick = onText) {
-                Icon(
-                    Icons.AutoMirrored.Outlined.Chat,
-                    contentDescription = t("inbox.contactTextAria", "name" to name),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(IconSize.Small),
-                )
-            }
+            Text(
+                contact.matched_line ?: formatPhone(contact.phone_e164),
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 1.dp),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
@@ -3339,7 +3401,7 @@ private fun BoxScope.BulkSelectionBar(
             RecordAction(ConversationActionId.MARK_READ, "inbox.bulkMarkRead", ActionGroup.STATE),
             RecordAction(
                 ConversationActionId.ASSIGN, "recordMenu.assign", ActionGroup.STATE,
-                allowed = viewer.canWrite && controller.members.isNotEmpty(),
+                allowed = viewer.canWrite,
                 submenu = controller.assignChoices(),
             ),
             tagsAction,

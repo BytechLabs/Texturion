@@ -12,7 +12,7 @@ import { schemaViolationResponse } from "../test/schema-columns";
 import { postgrestScalarText } from "../test/support";
 import type { FetchRoute } from "../test/support";
 import type { Env } from "../env";
-import { resendAnswer, sentTogether } from "../test/resend-support";
+import { EMAIL_URL, sentEmail } from "../test/email-support";
 
 type Row = Record<string, unknown>;
 
@@ -584,7 +584,8 @@ export class TelnyxMock {
       }
       return Response.json(
         { errors: [{ code: "test_unhandled", title: `no handler for ${request.method} ${url.pathname}` }] },
-        { status: 500 },
+        // Not a 500: a read would be asked again, and wait between the tries.
+        { status: 501 },
       );
     };
   }
@@ -596,7 +597,7 @@ export function telnyxError(status: number, code: string, title = "error"): Resp
 }
 
 // ---------------------------------------------------------------------------
-// Resend capture (billing's sendEmail is a real fetch to this endpoint)
+// Email capture (billing's sendEmail is a real fetch to this endpoint)
 // ---------------------------------------------------------------------------
 
 export interface SentEmailCapture {
@@ -607,11 +608,10 @@ export interface SentEmailCapture {
   from: string;
 }
 
-export function resendRoute(sent: SentEmailCapture[]): FetchRoute {
+export function emailRoute(sent: SentEmailCapture[]): FetchRoute {
   return async (url, request) => {
-    if (!url.href.startsWith("https://api.resend.com/emails")) return undefined;
-    const body = await request.clone().json<SentEmailCapture | SentEmailCapture[]>();
-    sent.push(sentTogether(body));
-    return Response.json(resendAnswer(body, `email_${sent.length}`));
+    if (url.href !== EMAIL_URL) return undefined;
+    sent.push(await sentEmail(request));
+    return Response.json({ MessageId: `email_${sent.length}` });
   };
 }

@@ -60,6 +60,24 @@ package com.loonext.android.core.i18n
  */
 object DomainStrings : AppStrings.Section {
     override val en = mapOf(
+        // What an attachment is called in a one-line preview.
+        "domain.attachmentImageOne" to "Photo",
+        "domain.attachmentImageMany" to "{count} photos",
+        "domain.attachmentAudioOne" to "Audio message",
+        "domain.attachmentAudioMany" to "{count} audio messages",
+        "domain.attachmentVideoOne" to "Video",
+        "domain.attachmentVideoMany" to "{count} videos",
+        "domain.attachmentContactOne" to "Contact card",
+        "domain.attachmentContactMany" to "{count} contact cards",
+        "domain.attachmentCalendarOne" to "Calendar invite",
+        "domain.attachmentCalendarMany" to "{count} calendar invites",
+        "domain.attachmentDocumentOne" to "PDF",
+        "domain.attachmentDocumentMany" to "{count} PDFs",
+        "domain.attachmentTextOne" to "Text file",
+        "domain.attachmentTextMany" to "{count} text files",
+        "domain.attachmentFileOne" to "Attachment",
+        "domain.attachmentFileMany" to "{count} attachments",
+
         // ── What a caller said, pulled out of a voicemail (#367) ─────────────
         // The provenance line says WHERE this was read, which is the half a
         // person can check against the transcript underneath.
@@ -94,6 +112,7 @@ object DomainStrings : AppStrings.Section {
 
         // ── What one member reaches on one number, and why (#348/#286) ───────
         "domain.numberAccessCanText" to "Can text",
+        "domain.numberAccessCanRead" to "Can read",
         "domain.numberAccessNoteOnly" to "Read and notes only",
         "domain.numberAccessHidden" to "Hidden",
         // `{role}` is the wire value the rule named — a role, never translated,
@@ -354,6 +373,7 @@ object DomainStrings : AppStrings.Section {
         "domain.onCallBannerWaiting" to "Nobody has picked this up yet",
         "domain.onCallBannerClaim" to "I have this",
         "domain.onCallBannerTaken" to "has this",
+        "domain.onCallSomebodyElse" to "Somebody else",
         "domain.onCallTakenLine" to "{name} has this",
         "domain.onCallBannerYours" to "You have this. The rest of the crew has been told.",
 
@@ -489,10 +509,10 @@ object DomainStrings : AppStrings.Section {
         "domain.clockTheirTimeContact" to "their time, set on their contact",
         "domain.clockTheirTimeAreaCode" to "their time, from their area code",
         "domain.clockWorkspaceTime" to "your workspace's time, because we don't know theirs",
-        "domain.scheduledPresetTomorrow" to "Tomorrow, 8:00 AM",
+        "domain.scheduledPresetTomorrow" to "Tomorrow, 8 AM",
         "domain.contactConversationOne" to "1 conversation",
         "domain.contactConversationMany" to "{count} conversations",
-        "domain.scheduledPresetMonday" to "Monday, 8:00 AM",
+        "domain.scheduledPresetMonday" to "Monday, 8 AM",
         "domain.scheduledPresetCustom" to "Pick a time",
 
         // ── Referring another business (#288/#399) ───────────────────────────
@@ -522,19 +542,10 @@ object DomainStrings : AppStrings.Section {
         // The label has to be the heading shown on the screen, or the switch is
         // a guess.
         "domain.panelResponseTime" to "Response time",
-        "domain.panelPipeline" to "Quotes",
+        "domain.panelPipeline" to "Quotes won",
         "domain.panelSatisfaction" to "Satisfaction",
         "domain.panelLeadSources" to "Where your customers come from",
         "domain.panelRecentCalls" to "Recent calls",
-        "domain.panelResponseTimeNote" to
-            "How fast new customers got an answer this week.",
-        "domain.panelPipelineNote" to
-            "What you quoted this month, and how much of it landed.",
-        "domain.panelSatisfactionNote" to
-            "Whether the people you answered were happy.",
-        "domain.panelLeadSourcesNote" to
-            "Which channels are actually bringing work in.",
-        "domain.panelRecentCallsNote" to "The last few calls, in and out.",
         // ── Confirming a handover of the business (#537) ─────────────────────
         "domain.handoverTitle" to "Confirm it's you",
         // Two sentences rather than one that covers both: "enter your code" is
@@ -542,11 +553,11 @@ object DomainStrings : AppStrings.Section {
         "domain.handoverWhereAuthenticator" to
             "Open your authenticator app and enter the six-digit code it shows.",
         "domain.handoverWhereEmail" to
-            "We've emailed a six-digit code to the address on your account. " +
-            "It works once, and expires in ten minutes.",
+            "We emailed a code to the address on your account.",
         "domain.handoverField" to "Six-digit code",
         "domain.handoverSubmit" to "Confirm",
-        "domain.handoverResend" to "Send it again",
+        "domain.handoverResend" to "Send a new code",
+        "domain.handoverResent" to "New code sent",
         // ONE message for wrong, expired, already used, and out of attempts —
         // the server refuses to distinguish them, so the client must not invent
         // a distinction it declined to make.
@@ -604,9 +615,6 @@ object DomainStrings : AppStrings.Section {
         "domain.twoClocksThere" to "their time",
         "domain.twoClocksHere" to "yours",
         "domain.twoClocksLine" to "{there} their time, {here} yours",
-        // A middot is announced as "middle dot" or skipped entirely, so the
-        // spoken form spells the two facts out.
-        "domain.twoClocksSpoken" to "{there} their time, which is {here} yours",
         "domain.twoClocksChoiceTheirs" to "Their time",
         "domain.twoClocksChoiceYours" to "Your time",
 
@@ -634,6 +642,23 @@ object DomainStrings : AppStrings.Section {
     )
 
     override val frCA = mapOf(
+        "domain.attachmentImageOne" to "Photo",
+        "domain.attachmentImageMany" to "{count} photos",
+        "domain.attachmentAudioOne" to "Message audio",
+        "domain.attachmentAudioMany" to "{count} messages audio",
+        "domain.attachmentVideoOne" to "Vidéo",
+        "domain.attachmentVideoMany" to "{count} vidéos",
+        "domain.attachmentContactOne" to "Fiche de contact",
+        "domain.attachmentContactMany" to "{count} fiches de contact",
+        "domain.attachmentCalendarOne" to "Invitation au calendrier",
+        "domain.attachmentCalendarMany" to "{count} invitations au calendrier",
+        "domain.attachmentDocumentOne" to "PDF",
+        "domain.attachmentDocumentMany" to "{count} PDF",
+        "domain.attachmentTextOne" to "Fichier texte",
+        "domain.attachmentTextMany" to "{count} fichiers texte",
+        "domain.attachmentFileOne" to "Pièce jointe",
+        "domain.attachmentFileMany" to "{count} pièces jointes",
+
         // ── What a caller said, pulled out of a voicemail (#367) ─────────────
         "domain.voicemailIntakeSource" to "Tiré du message vocal",
         "domain.voicemailIntakeProblem" to "Problème",
@@ -663,7 +688,8 @@ object DomainStrings : AppStrings.Section {
 
         // ── What one member reaches on one number, and why (#348/#286) ───────
         "domain.numberAccessCanText" to "Peut texter",
-        "domain.numberAccessNoteOnly" to "Consultation et notes seulement",
+        "domain.numberAccessCanRead" to "Peut lire",
+        "domain.numberAccessNoteOnly" to "Lecture et notes",
         "domain.numberAccessHidden" to "Masqué",
         "domain.numberAccessRuleNamingYou" to "Une règle qui vous nomme",
         "domain.numberAccessRuleNamingThem" to "Une règle qui nomme cette personne",
@@ -939,6 +965,7 @@ object DomainStrings : AppStrings.Section {
         "domain.onCallBannerWaiting" to "Personne ne s'en est encore occupé",
         "domain.onCallBannerClaim" to "Je m'en occupe",
         "domain.onCallBannerTaken" to "s'en occupe",
+        "domain.onCallSomebodyElse" to "Quelqu'un d'autre",
         "domain.onCallTakenLine" to "{name} s'en occupe",
         "domain.onCallBannerYours" to
             "Vous vous en occupez. Le reste de l'équipe a été prévenu.",
@@ -976,7 +1003,7 @@ object DomainStrings : AppStrings.Section {
         "domain.categoryTasks" to "Changements aux tâches que je suis",
         "domain.categoryMissedCalls" to "Appels manqués",
         "domain.categoryVoicemails" to "Messages vocaux",
-        "domain.categoryScheduledTexts" to "Textos planifiés retenus ou non envoyés",
+        "domain.categoryScheduledTexts" to "Textos programmés retenus ou non envoyés",
         "domain.categorySendFailures" to "Textos qui n’ont pas pu être livrés",
         // ── Réglages des textos automatiques (#689) ──────────────────────────
         "domain.autoTextsTitle" to "Textos automatiques",
@@ -989,7 +1016,7 @@ object DomainStrings : AppStrings.Section {
         "domain.autoTextsHoldTitle" to "Si le client répond avant",
         "domain.autoTextsHoldIntro" to
             "Un texto rédigé avant sa réponse attend que vous l'envoyiez, pour ne jamais lui couper la parole.",
-        "domain.autoTextsHoldScheduled" to "Retenir les textos que j'ai planifiés",
+        "domain.autoTextsHoldScheduled" to "Retenir les textos que j'ai programmés",
         "domain.autoTextsHoldReminders" to "Retenir les rappels de rendez-vous",
         "domain.autoTextsHoldRating" to "Retenir la question « Comment ça s'est passé ? »",
         "domain.autoTextsHoldUnverified" to
@@ -1002,7 +1029,7 @@ object DomainStrings : AppStrings.Section {
         "domain.autoTextsRatingExpiry" to "Cesser de demander comment ça s'est passé après",
         "domain.autoTextsRatingCooldown" to "Redemander au même client après",
         "domain.autoTextsWaitTitle" to "Combien de temps les textos attendent",
-        "domain.autoTextsScheduledExpiry" to "Garder les textos planifiés retenus pendant",
+        "domain.autoTextsScheduledExpiry" to "Garder les textos programmés retenus pendant",
         "domain.autoTextsReminderExpiry" to "Après le rendez-vous, garder les rappels retenus pendant",
         "domain.autoTextsReplyCooldown" to "Répondre de nouveau par texto au même client après",
         "domain.autoTextsFixedRules" to
@@ -1114,31 +1141,21 @@ object DomainStrings : AppStrings.Section {
 
         // ── Which measures a member may put away (#540) ──────────────────────
         "domain.panelResponseTime" to "Temps de réponse",
-        "domain.panelPipeline" to "Devis",
+        "domain.panelPipeline" to "Devis acceptés",
         "domain.panelSatisfaction" to "Satisfaction",
         "domain.panelLeadSources" to "D'où viennent vos clients",
         "domain.panelRecentCalls" to "Appels récents",
-        "domain.panelResponseTimeNote" to
-            "À quelle vitesse les nouveaux clients ont eu une réponse cette semaine.",
-        "domain.panelPipelineNote" to
-            "Ce que vous avez proposé en devis ce mois-ci, et quelle part vous avez " +
-            "décrochée.",
-        "domain.panelSatisfactionNote" to
-            "Si les personnes à qui vous avez répondu étaient satisfaites.",
-        "domain.panelLeadSourcesNote" to
-            "Quels canaux amènent réellement du travail.",
-        "domain.panelRecentCallsNote" to "Les derniers appels, entrants et sortants.",
         // ── Confirming a handover of the business (#537) ─────────────────────
         "domain.handoverTitle" to "Confirmez votre identité",
         "domain.handoverWhereAuthenticator" to
             "Ouvrez votre application d'authentification et entrez le code à six " +
             "chiffres qu'elle affiche.",
         "domain.handoverWhereEmail" to
-            "Nous avons envoyé un code à six chiffres par courriel à l'adresse de " +
-            "votre compte. Il fonctionne une seule fois et expire dans dix minutes.",
+            "Nous avons envoyé un code par courriel à l'adresse de votre compte.",
         "domain.handoverField" to "Code à six chiffres",
         "domain.handoverSubmit" to "Confirmer",
-        "domain.handoverResend" to "Envoyer de nouveau",
+        "domain.handoverResend" to "Envoyer un nouveau code",
+        "domain.handoverResent" to "Nouveau code envoyé",
         "domain.handoverRejected" to
             "Ce code n'a pas fonctionné. Demandez-en un nouveau et réessayez.",
 
@@ -1183,8 +1200,6 @@ object DomainStrings : AppStrings.Section {
         "domain.twoClocksThere" to "à leur heure",
         "domain.twoClocksHere" to "à la vôtre",
         "domain.twoClocksLine" to "{there} à leur heure, {here} à la vôtre",
-        "domain.twoClocksSpoken" to
-            "{there} à leur heure, ce qui fait {here} à la vôtre",
         "domain.twoClocksChoiceTheirs" to "Son heure locale",
         "domain.twoClocksChoiceYours" to "Votre heure locale",
 

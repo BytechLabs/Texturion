@@ -74,6 +74,24 @@ enum DomainStrings {
     static let section = AppStrings.Section(
         name: "DomainStrings",
         en: [
+            // What an attachment is called in a one-line preview.
+            "domain.attachmentImageOne": "Photo",
+            "domain.attachmentImageMany": "{count} photos",
+            "domain.attachmentAudioOne": "Audio message",
+            "domain.attachmentAudioMany": "{count} audio messages",
+            "domain.attachmentVideoOne": "Video",
+            "domain.attachmentVideoMany": "{count} videos",
+            "domain.attachmentContactOne": "Contact card",
+            "domain.attachmentContactMany": "{count} contact cards",
+            "domain.attachmentCalendarOne": "Calendar invite",
+            "domain.attachmentCalendarMany": "{count} calendar invites",
+            "domain.attachmentDocumentOne": "PDF",
+            "domain.attachmentDocumentMany": "{count} PDFs",
+            "domain.attachmentTextOne": "Text file",
+            "domain.attachmentTextMany": "{count} text files",
+            "domain.attachmentFileOne": "Attachment",
+            "domain.attachmentFileMany": "{count} attachments",
+
             // ── What a caller said, pulled out of a voicemail (#367) — Model/Calls.swift ───
             "domain.voicemailIntakeSource": "From the voicemail",
             "domain.voicemailIntakeProblem": "Problem",
@@ -94,6 +112,7 @@ enum DomainStrings {
             "domain.spamWhyCount": "{count} messages since it was marked",
             // ── What one member reaches on a number, and why (#348/#286) — Model/NumberAccessExplained.swift ───
             "domain.numberAccessCanText": "Can text",
+            "domain.numberAccessCanRead": "Can read",
             "domain.numberAccessNoteOnly": "Read and notes only",
             "domain.numberAccessHidden": "Hidden",
             "domain.numberAccessRuleNamingYou": "A rule naming you",
@@ -301,6 +320,7 @@ enum DomainStrings {
             "domain.onCallBannerWaiting": "Nobody has picked this up yet",
             "domain.onCallBannerClaim": "I have this",
             "domain.onCallBannerTaken": "has this",
+            "domain.onCallSomebodyElse": "Somebody else",
             "domain.onCallTakenLine": "{name} has this",
             "domain.onCallBannerYours": "You have this. The rest of the crew has been told.",
             "domain.quietHoursHeading": "Quiet hours",
@@ -427,11 +447,11 @@ enum DomainStrings {
             "domain.clockTheirTimeContact": "their time, set on their contact",
             "domain.clockTheirTimeAreaCode": "their time, from their area code",
             "domain.clockWorkspaceTime": "your workspace's time, because we don't know theirs",
-            "domain.scheduledPresetTomorrow": "Tomorrow, 8:00 AM",
+            "domain.scheduledPresetTomorrow": "Tomorrow, 8 AM",
             // #228 — the relationship line and its months.
             "domain.contactConversationOne": "1 conversation",
             "domain.contactConversationMany": "{count} conversations",
-            "domain.scheduledPresetMonday": "Monday, 8:00 AM",
+            "domain.scheduledPresetMonday": "Monday, 8 AM",
             "domain.scheduledPresetCustom": "Pick a time",
             // ── Recommending us to another business (#288) — ReferralShare.swift ────
             "domain.referralNote":
@@ -454,26 +474,20 @@ enum DomainStrings {
             "domain.referralAskHeadlineMany": "You replied to {count} customers this month.",
             // ── The measures on the For You tab (#268) — DashboardPanels.swift ──────
             "domain.panelResponseTime": "Response time",
-            "domain.panelPipeline": "Quotes",
+            "domain.panelPipeline": "Quotes won",
             "domain.panelSatisfaction": "Satisfaction",
             "domain.panelLeadSources": "Where your customers come from",
             "domain.panelRecentCalls": "Recent calls",
-            "domain.panelResponseTimeNote": "How fast new customers got an answer this week.",
-            "domain.panelPipelineNote":
-                "What you quoted this month, and how much of it landed.",
-            "domain.panelSatisfactionNote": "Whether the people you answered were happy.",
-            "domain.panelLeadSourcesNote": "Which channels are actually bringing work in.",
-            "domain.panelRecentCallsNote": "The last few calls, in and out.",
             // ── Proving it is you before handing the workspace over — HandoverConfirmation.swift ───
             "domain.handoverTitle": "Confirm it's you",
             "domain.handoverWhereAuthenticator":
                 "Open your authenticator app and enter the six-digit code it shows.",
             "domain.handoverWhereEmail":
-                "We've emailed a six-digit code to the address on your account. It "
-                + "works once, and expires in ten minutes.",
+                "We emailed a code to the address on your account.",
             "domain.handoverField": "Six-digit code",
             "domain.handoverSubmit": "Confirm",
-            "domain.handoverResend": "Send it again",
+            "domain.handoverResend": "Send a new code",
+            "domain.handoverResent": "New code sent",
             "domain.handoverRejected":
                 "That code didn't work. Ask for a new one and try again.",
             // ── An arrow and a circle on a photo — PhotoMarkup.swift ────────────────
@@ -513,7 +527,6 @@ enum DomainStrings {
             "domain.twoClocksThere": "their time",
             "domain.twoClocksHere": "yours",
             "domain.twoClocksLine": "{there} their time, {here} yours",
-            "domain.twoClocksSpoken": "{there} their time, which is {here} yours",
             "domain.twoClocksChoiceTheirs": "Their time",
             "domain.twoClocksChoiceYours": "Your time",
             // ── Taking your own access away (#315) — SelfDowngrade.swift ────────────
@@ -532,6 +545,23 @@ enum DomainStrings {
             "domain.and": "and",
         ],
         frCA: [
+            "domain.attachmentImageOne": "Photo",
+            "domain.attachmentImageMany": "{count} photos",
+            "domain.attachmentAudioOne": "Message audio",
+            "domain.attachmentAudioMany": "{count} messages audio",
+            "domain.attachmentVideoOne": "Vidéo",
+            "domain.attachmentVideoMany": "{count} vidéos",
+            "domain.attachmentContactOne": "Fiche de contact",
+            "domain.attachmentContactMany": "{count} fiches de contact",
+            "domain.attachmentCalendarOne": "Invitation au calendrier",
+            "domain.attachmentCalendarMany": "{count} invitations au calendrier",
+            "domain.attachmentDocumentOne": "PDF",
+            "domain.attachmentDocumentMany": "{count} PDF",
+            "domain.attachmentTextOne": "Fichier texte",
+            "domain.attachmentTextMany": "{count} fichiers texte",
+            "domain.attachmentFileOne": "Pièce jointe",
+            "domain.attachmentFileMany": "{count} pièces jointes",
+
             // ── What a caller said, pulled out of a voicemail (#367) — Model/Calls.swift ───
             "domain.voicemailIntakeSource": "Tiré du message vocal",
             "domain.voicemailIntakeProblem": "Problème",
@@ -552,7 +582,8 @@ enum DomainStrings {
             "domain.spamWhyCount": "{count} messages depuis le marquage",
             // ── What one member reaches on a number, and why (#348/#286) — Model/NumberAccessExplained.swift ───
             "domain.numberAccessCanText": "Peut texter",
-            "domain.numberAccessNoteOnly": "Consultation et notes seulement",
+            "domain.numberAccessCanRead": "Peut lire",
+            "domain.numberAccessNoteOnly": "Lecture et notes",
             "domain.numberAccessHidden": "Masqué",
             "domain.numberAccessRuleNamingYou": "Une règle qui vous nomme",
             "domain.numberAccessRuleNamingThem": "Une règle qui nomme cette personne",
@@ -787,6 +818,7 @@ enum DomainStrings {
             "domain.onCallBannerWaiting": "Personne ne s'en est encore occupé",
             "domain.onCallBannerClaim": "Je m'en occupe",
             "domain.onCallBannerTaken": "s'en occupe",
+            "domain.onCallSomebodyElse": "Quelqu'un d'autre",
             "domain.onCallTakenLine": "{name} s'en occupe",
             "domain.onCallBannerYours":
                 "Vous vous en occupez. Le reste de l'équipe a été prévenu.",
@@ -820,7 +852,7 @@ enum DomainStrings {
             "domain.categoryTasks": "Changements aux tâches que je suis",
             "domain.categoryMissedCalls": "Appels manqués",
             "domain.categoryVoicemails": "Messages vocaux",
-            "domain.categoryScheduledTexts": "Textos planifiés retenus ou non envoyés",
+            "domain.categoryScheduledTexts": "Textos programmés retenus ou non envoyés",
             "domain.categorySendFailures": "Textos qui n’ont pas pu être livrés",
             // ── Automatic texts settings (#689) — Settings/AutomaticTextsSection.swift ─────
             "domain.autoTextsTitle": "Textos automatiques",
@@ -833,7 +865,7 @@ enum DomainStrings {
             "domain.autoTextsHoldTitle": "Si le client répond avant",
             "domain.autoTextsHoldIntro":
                 "Un texto rédigé avant sa réponse attend que vous l'envoyiez, pour ne jamais lui couper la parole.",
-            "domain.autoTextsHoldScheduled": "Retenir les textos que j'ai planifiés",
+            "domain.autoTextsHoldScheduled": "Retenir les textos que j'ai programmés",
             "domain.autoTextsHoldReminders": "Retenir les rappels de rendez-vous",
             "domain.autoTextsHoldRating": "Retenir la question « Comment ça s'est passé ? »",
             "domain.autoTextsHoldUnverified":
@@ -846,7 +878,7 @@ enum DomainStrings {
             "domain.autoTextsRatingExpiry": "Cesser de demander comment ça s'est passé après",
             "domain.autoTextsRatingCooldown": "Redemander au même client après",
             "domain.autoTextsWaitTitle": "Combien de temps les textos attendent",
-            "domain.autoTextsScheduledExpiry": "Garder les textos planifiés retenus pendant",
+            "domain.autoTextsScheduledExpiry": "Garder les textos programmés retenus pendant",
             "domain.autoTextsReminderExpiry": "Après le rendez-vous, garder les rappels retenus pendant",
             "domain.autoTextsReplyCooldown": "Répondre de nouveau par texto au même client après",
             "domain.autoTextsFixedRules":
@@ -952,32 +984,21 @@ enum DomainStrings {
             "domain.referralAskHeadlineMany": "Vous avez répondu à {count} clients ce mois-ci.",
             // ── The measures on the For You tab (#268) — DashboardPanels.swift ──────
             "domain.panelResponseTime": "Temps de réponse",
-            "domain.panelPipeline": "Devis",
+            "domain.panelPipeline": "Devis acceptés",
             "domain.panelSatisfaction": "Satisfaction",
             "domain.panelLeadSources": "D'où viennent vos clients",
             "domain.panelRecentCalls": "Appels récents",
-            "domain.panelResponseTimeNote":
-                "À quelle vitesse les nouveaux clients ont eu une réponse cette "
-                + "semaine.",
-            "domain.panelPipelineNote":
-                "Ce que vous avez proposé en devis ce mois-ci, et quelle part vous "
-                + "avez décrochée.",
-            "domain.panelSatisfactionNote":
-                "Si les personnes à qui vous avez répondu étaient satisfaites.",
-            "domain.panelLeadSourcesNote": "Quels canaux amènent réellement du travail.",
-            "domain.panelRecentCallsNote": "Les derniers appels, entrants et sortants.",
             // ── Proving it is you before handing the workspace over — HandoverConfirmation.swift ───
             "domain.handoverTitle": "Confirmez votre identité",
             "domain.handoverWhereAuthenticator":
                 "Ouvrez votre application d'authentification et entrez le code à six "
                 + "chiffres qu'elle affiche.",
             "domain.handoverWhereEmail":
-                "Nous avons envoyé un code à six chiffres par courriel à l'adresse de "
-                + "votre compte. Il fonctionne une seule fois et expire dans dix "
-                + "minutes.",
+                "Nous avons envoyé un code par courriel à l'adresse de votre compte.",
             "domain.handoverField": "Code à six chiffres",
             "domain.handoverSubmit": "Confirmer",
-            "domain.handoverResend": "Envoyer de nouveau",
+            "domain.handoverResend": "Envoyer un nouveau code",
+            "domain.handoverResent": "Nouveau code envoyé",
             "domain.handoverRejected":
                 "Ce code n'a pas fonctionné. Demandez-en un nouveau et réessayez.",
             // ── An arrow and a circle on a photo — PhotoMarkup.swift ────────────────
@@ -1018,7 +1039,6 @@ enum DomainStrings {
             "domain.twoClocksThere": "à leur heure",
             "domain.twoClocksHere": "à la vôtre",
             "domain.twoClocksLine": "{there} à leur heure, {here} à la vôtre",
-            "domain.twoClocksSpoken": "{there} à leur heure, ce qui fait {here} à la vôtre",
             "domain.twoClocksChoiceTheirs": "Son heure locale",
             "domain.twoClocksChoiceYours": "Votre heure locale",
             // ── Taking your own access away (#315) — SelfDowngrade.swift ────────────

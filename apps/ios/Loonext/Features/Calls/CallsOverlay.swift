@@ -3,8 +3,9 @@ import SwiftUI
 /// The app-wide calls layer the integrator overlays ABOVE the tab bar (one
 /// line in the shell, e.g. `.overlay(alignment: .bottom) { CallsOverlay(...) }`
 /// with bottom padding clearing the bar): the persistent call chip (live
-/// duration / incoming answer-decline / held count) and the full-screen
-/// `InCallView` it expands into. Mounting this is also what registers the
+/// duration / held count) and the full-screen `InCallView` it expands into.
+/// Neither ever rings: the iPhone's own calling system does, and takes the
+/// answer. Mounting this is also what registers the
 /// softphone on app open, so the member is ring-eligible even before ever
 /// visiting the calls surface.
 @MainActor
@@ -40,7 +41,7 @@ struct CallsOverlay: View {
     var body: some View {
         VStack(spacing: 0) {
             // #168A/D: a softphone error with NO call presenting it (idle line)
-            // — "Loonext needs the microphone to answer calls" after the ring
+            // — "Loonext needs the microphone to answer calls" after the call
             // already ended, say. The in-call screen renders `error` too, but it
             // is not on screen for these, so the message had nowhere to land and
             // the tap simply did nothing. One calm dismissible line, the shape
@@ -106,16 +107,15 @@ private struct SoftphoneNotice: View {
         .padding(.leading, 14)
         .padding(.trailing, 4)
         .padding(.vertical, 6)
-        .glassEffect(.regular)
+        .floatingNotice()
         .padding(.horizontal, 12)
         .padding(.bottom, 4)
     }
 }
 
 /// The persistent chip above the tab bar. Nothing renders while the line is
-/// idle. Ringing (no active call) shows Answer/Decline inline; a live call
-/// shows identity + ticking duration + hang up; an ended call flashes
-/// "Call ended" briefly, then dismisses itself.
+/// idle or only ringing. A live call shows identity + ticking duration + hang
+/// up; an ended call flashes "Call ended" briefly, then dismisses itself.
 @MainActor
 struct CallChip: View {
     let manager: CallsManager
@@ -126,13 +126,10 @@ struct CallChip: View {
     var body: some View {
         let snapshot = manager.state
         let ended = snapshot.calls.filter { $0.phase == .ended }
-        let ringing = snapshot.calls.first { $0.phase == .ringing }
         let featured = snapshot.activeCall
             ?? snapshot.liveCalls.first { $0.phase != .ringing }
-        let endedChip = (featured == nil && ringing == nil) ? ended.last : nil
 
-        if let call = featured ?? ringing ?? endedChip {
-            let isRingingChip = featured == nil && ringing != nil
+        if let call = featured ?? ended.last {
             let heldCount = snapshot.liveCalls.count { $0.phase == .held }
 
             HStack(spacing: 8) {
@@ -144,7 +141,7 @@ struct CallChip: View {
                     }
                     .buttonStyle(.plain)
                 }
-                chipActions(call: call, isRingingChip: isRingingChip)
+                chipAction(call)
             }
             .padding(.leading, 10)
             .padding(.trailing, 6)
@@ -203,31 +200,8 @@ struct CallChip: View {
     }
 
     @ViewBuilder
-    private func chipActions(call: CallSnapshot, isRingingChip: Bool) -> some View {
-        if isRingingChip {
-            Button {
-                manager.hangup(call.id)
-            } label: {
-                Image(systemName: "phone.down")
-                    .font(.scaled(IconSize.standard, weight: .semibold))
-                    .foregroundStyle(BrandColor.destructive)
-                    .frame(width: 44, height: 44)
-                    .background(BrandColor.destructiveContainer, in: Circle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(AppStrings.translate(appLocale, "contactsTasks.decline"))
-            Button {
-                answerWithMicPreflight(call.id)
-            } label: {
-                Image(systemName: "phone")
-                    .font(.scaled(IconSize.standard, weight: .semibold))
-                    .foregroundStyle(BrandColor.onLime)
-                    .frame(width: 44, height: 44)
-                    .background(BrandColor.lime, in: Circle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(AppStrings.translate(appLocale, "contactsTasks.answer"))
-        } else if call.phase == .ended {
+    private func chipAction(_ call: CallSnapshot) -> some View {
+        if call.phase == .ended {
             Button {
                 manager.dismiss(call.id)
             } label: {
@@ -251,25 +225,6 @@ struct CallChip: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(AppStrings.translate(appLocale, "contactsTasks.hangUp"))
-        }
-    }
-
-    private func answerWithMicPreflight(_ id: String) {
-        if manager.hasMicPermission {
-            manager.answer(id)
-            return
-        }
-        Task {
-            if await manager.requestMicPermission() {
-                manager.answer(id)
-            } else {
-                // A denial used to do NOTHING: the caller kept ringing, Answer
-                // kept looking tappable, and nothing said why. (The place-call
-                // paths already report this; the answer paths did not.)
-                manager.reportUiError(
-                    AppStrings.translate(appLocale, "contactsTasks.micNeededToAnswer")
-                )
-            }
         }
     }
 }

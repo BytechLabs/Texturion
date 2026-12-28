@@ -9,12 +9,12 @@ import {
   usTextingApprovedWhilePausedCopy,
   usTextingLiveCopy,
 } from "./emails";
-import { FakeRest, resendRoute, telnyxError, TelnyxMock } from './test-support';
+import { emailRoute, FakeRest, telnyxError, TelnyxMock } from './test-support';
 import type { SentEmailCapture } from './test-support';
 import { POSTHOG_CAPTURE_URL } from "../analytics/posthog";
 import { getDb } from "../db";
 import type { Env } from "../env";
-import { completeEnv, stubFetch } from '../test/support';
+import { completeEnv, stubFetch, withoutRetryWaits } from '../test/support';
 import type { FetchRoute } from '../test/support';
 import { exceptionsCaptured, noticesCaptured, resetCaptures } from "../test/capture-mock";
 
@@ -194,7 +194,7 @@ function setup(companyOverrides: Record<string, unknown> = {}) {
   // campaign STATUS should not have to double the content PUT to say so.
   telnyx.fallback("PUT", /^\/v2\/10dlc\/campaign\/[^/]+$/, () => ({}));
   const emails: SentEmailCapture[] = [];
-  stubFetch(rest.route(), telnyx.route(), resendRoute(emails));
+  stubFetch(rest.route(), telnyx.route(), emailRoute(emails));
   return { env, rest, telnyx, emails };
 }
 
@@ -401,7 +401,7 @@ describe("handle10dlcEvent — §4.4 webhook mapping", () => {
       }
       return undefined;
     };
-    stubFetch(spy, rest.route(), telnyx.route(), resendRoute(emails));
+    stubFetch(spy, rest.route(), telnyx.route(), emailRoute(emails));
 
     await handle10dlcEvent(env, brandEvent({ identityStatus: "VERIFIED" }));
 
@@ -445,7 +445,7 @@ describe("handle10dlcEvent — §4.4 webhook mapping", () => {
       }
       return undefined;
     };
-    stubFetch(raceLoser, rest.route(), telnyx.route(), resendRoute(emails));
+    stubFetch(raceLoser, rest.route(), telnyx.route(), emailRoute(emails));
 
     await handle10dlcEvent(env, brandEvent({ identityStatus: "VERIFIED" }));
 
@@ -1661,7 +1661,7 @@ describe("#51 brand-create write-ahead marker + orphan adoption", () => {
       telnyxError(500, "internal", "boom"),
     );
 
-    await expect(submitRegistration(env, COMPANY_ID)).rejects.toThrow(
+    await expect(withoutRetryWaits(() => submitRegistration(env, COMPANY_ID))).rejects.toThrow(
       "Telnyx 500",
     );
     expect(telnyx.callsTo("POST", /^\/v2\/10dlc\/brand$/)).toHaveLength(0);
@@ -1903,7 +1903,7 @@ describe("PostHog north-star events (§12 step 18)", () => {
       posthog.push(await request.clone().json<PosthogCapture>());
       return Response.json({ status: 1 });
     };
-    stubFetch(rest.route(), telnyx.route(), resendRoute(emails), posthogRoute);
+    stubFetch(rest.route(), telnyx.route(), emailRoute(emails), posthogRoute);
     return { env, rest, telnyx, emails, posthog };
   }
 

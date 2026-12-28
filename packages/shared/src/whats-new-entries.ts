@@ -3,6 +3,42 @@ import type { WhatsNewEntry } from "./whats-new";
 
 export const WHATS_NEW_ENTRIES: WhatsNewEntry[] = [
   {
+    date: "2026-12-28",
+    title: "whatsNew.automaticTextsStartOffTitle",
+    body: "whatsNew.automaticTextsStartOffBody",
+    href: "/settings/automatic-texts",
+  },
+  {
+    date: "2026-12-27",
+    title: "whatsNew.codeBeforeDeletingTitle",
+    body: "whatsNew.codeBeforeDeletingBody",
+    href: "/trash",
+  },
+  {
+    date: "2026-12-27",
+    title: "whatsNew.forYouInOneListTitle",
+    body: "whatsNew.forYouInOneListBody",
+    href: "/for-you",
+  },
+  {
+    date: "2026-12-27",
+    title: "whatsNew.inviteWithALinkTitle",
+    body: "whatsNew.inviteWithALinkBody",
+    href: "/settings/team",
+  },
+  {
+    date: "2026-12-27",
+    title: "whatsNew.textsThatDidNotSendTitle",
+    body: "whatsNew.textsThatDidNotSendBody",
+    href: "/inbox",
+  },
+  {
+    date: "2026-12-27",
+    title: "whatsNew.olderIphonesTitle",
+    body: "whatsNew.olderIphonesBody",
+    href: null,
+  },
+  {
     date: "2026-12-26",
     title: "whatsNew.whatTheyNeedFirstTitle",
     body: "whatsNew.whatTheyNeedFirstBody",
@@ -37,41 +73,5 @@ export const WHATS_NEW_ENTRIES: WhatsNewEntry[] = [
     title: "whatsNew.tasksOneListTitle",
     body: "whatsNew.tasksOneListBody",
     href: "/tasks",
-  },
-  {
-    date: "2026-12-24",
-    title: "whatsNew.plannerOneWeekTitle",
-    body: "whatsNew.plannerOneWeekBody",
-    href: "/tasks/planner",
-  },
-  {
-    date: "2026-12-24",
-    title: "whatsNew.bookedVisitsReachCustomersTitle",
-    body: "whatsNew.bookedVisitsReachCustomersBody",
-    href: "/tasks/planner",
-  },
-  {
-    date: "2026-12-24",
-    title: "whatsNew.leadSourcesCardTitle",
-    body: "whatsNew.leadSourcesCardBody",
-    href: "/settings/numbers",
-  },
-  {
-    date: "2026-12-24",
-    title: "whatsNew.setupInTheAppTitle",
-    body: "whatsNew.setupInTheAppBody",
-    href: "/settings/numbers",
-  },
-  {
-    date: "2026-12-24",
-    title: "whatsNew.moreOnThePhoneTitle",
-    body: "whatsNew.moreOnThePhoneBody",
-    href: "/inbox",
-  },
-  {
-    date: "2026-12-24",
-    title: "whatsNew.teamJoinAndLeaveTitle",
-    body: "whatsNew.teamJoinAndLeaveBody",
-    href: "/settings/team",
   },
 ];

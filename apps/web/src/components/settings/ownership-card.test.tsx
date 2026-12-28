@@ -123,9 +123,12 @@ const render = () => renderToStaticMarkup(<OwnershipCard members={members} />);
 describe(OwnershipCard, () => {
   it("tells an owner what a backup owner is for", () => {
     state = { ...state, i_am_owner: true, backup_member_id: null };
-    const html = render();
-    expect(html).toContain("Backup owner");
-    expect(html).toContain("only this person can ask to take over");
+    mount(<OwnershipCard members={members} />);
+    fireEvent.click(screen.getByRole("button", { name: "Backup owner Nobody" }));
+    expect(screen.getByText(/only this person can ask to take over/)).toBeInstanceOf(Element);
+    chooseOption(screen.getByRole("combobox", { name: "Backup owner" }), "m-partner");
+    expect(mutate.mock.calls[0][0]).toEqual({ action: "backup", memberId: "m-partner" });
+    cleanup();
   });
 
   it("draws nothing for somebody with nothing to do or to notice", () => {
@@ -435,7 +438,7 @@ describe("…and when the server asks who is doing this", () => {
     mount(<OwnershipCard members={members} />);
     fireEvent.click(screen.getByRole("button", { name: "Accept ownership" }));
 
-    // A dialog whose only working control is "Send it again" has wasted a trip.
+    // A dialog whose only working control is "Send a new code" has wasted a trip.
     expect(requestCode).toHaveBeenCalledWith("accept");
     await answer("123456");
 

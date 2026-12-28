@@ -202,6 +202,9 @@ class ThreadController(
     var scheduled by mutableStateOf<List<ScheduledMessage>>(emptyList())
         private set
 
+    /** The text this reader has just put off, until the screen has shown it and read it out. */
+    var justScheduled by mutableStateOf<ScheduledMessage?>(null)
+
     var quoteChangedTick by mutableStateOf(0)
         private set
 
@@ -542,10 +545,11 @@ class ThreadController(
     ): ScheduleOutcome {
         val attempt = scheduleAttempt?.takeIf { it.body == body && it.media == media && it.sendAt == sendAtIso }
             ?: ScheduleAttempt(body, media, sendAtIso, UUID.randomUUID().toString()).also { scheduleAttempt = it }
-        try {
+        val row = try {
             repo.scheduleMessage(companyId, conversationId, body, sendAtIso, quietHoursConfirmed, attempt.key, media)
         } catch (cause: ApiDecodeException) {
             // A decode failure follows a successful write.
+            null
         } catch (cause: Exception) {
             return quietHoursOutcome(cause) ?: run {
                 notify(cause.userMessageForReader())
@@ -554,6 +558,7 @@ class ThreadController(
         }
         if (scheduleAttempt == attempt) scheduleAttempt = null
         runCatching { refreshScheduled() }
+        justScheduled = row ?: scheduled.maxByOrNull { it.created_at.orEmpty() }
         return ScheduleOutcome.Scheduled
     }
 
@@ -627,7 +632,7 @@ class ThreadController(
                 val result = repo.acknowledgeAlert(companyId, alertId)
                 notify(
                     if (result.outcome == "already_acknowledged") {
-                        OnCall.alertTakenLine("Somebody else", locale)
+                        OnCall.alertTakenLine(say("domain.onCallSomebodyElse"), locale)
                     } else {
                         say(OnCall.BANNER_YOURS_KEY)
                     },

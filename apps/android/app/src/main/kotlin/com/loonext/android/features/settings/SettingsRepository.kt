@@ -4,7 +4,7 @@ import com.loonext.android.core.net.apiUrl
 import com.loonext.android.core.net.pathSegment
 import com.loonext.android.core.roles.SelfDowngrade
 import com.loonext.android.BuildConfig
-import com.loonext.android.core.auth.await
+import com.loonext.android.core.auth.awaitText
 import com.loonext.android.core.diag.RecentErrors
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.model.AcceptedInvite
@@ -23,6 +23,8 @@ import com.loonext.android.core.model.ReinstateResult
 import com.loonext.android.core.model.Member
 import com.loonext.android.core.model.MemberHoldings
 import com.loonext.android.core.model.MemberNumberAccess
+import com.loonext.android.core.model.NewcomerNumbers
+import com.loonext.android.core.model.NumberAccessExplanation
 import com.loonext.android.core.model.Page
 import com.loonext.android.core.model.PhoneNumberSummary
 import com.loonext.android.core.model.Usage
@@ -345,6 +347,16 @@ class SettingsRepository(
     suspend fun memberNumberAccess(companyId: String, userId: String): MemberNumberAccess =
         api.get("/v1/numbers/access/explain/${pathSegment(userId)}", companyId = companyId)
 
+    /** D237: what somebody joining in [role] would reach, before anything is chosen for them. */
+    suspend fun newcomerNumbers(companyId: String, role: String): List<NumberAccessExplanation> =
+        api.get<NewcomerNumbers>("/v1/numbers/access/newcomer", query = mapOf("role" to role), companyId = companyId).numbers
+
+    suspend fun setMemberNumber(companyId: String, userId: String, numberId: String, level: String) {
+        api.put<JsonObject, Map<String, String>>(
+            "/v1/numbers/${pathSegment(numberId)}/access/people/${pathSegment(userId)}", mapOf("level" to level), companyId = companyId,
+        )
+    }
+
     /**
      * #286: what I reach, and why — INCLUDING the numbers I do not.
      *
@@ -551,6 +563,18 @@ class SettingsRepository(
         )
     }
 
+    /** Proves [action] for this sign-in, for a request that carries no code of its own. */
+    suspend fun confirmAction(companyId: String, action: String, code: String) {
+        api.post<JsonObject, JsonObject>(
+            "/v1/company/ownership/confirm",
+            buildJsonObject {
+                put("action", action)
+                put("code", code)
+            },
+            companyId = companyId,
+        )
+    }
+
     /** The owner's veto and the recipient's decline are the same call. */
     suspend fun cancelOwnershipTransfer(companyId: String): Ownership =
         api.post("/v1/company/ownership/cancel", companyId = companyId)
@@ -634,23 +658,35 @@ class SettingsRepository(
      */
     suspend fun createInvite(
         companyId: String,
-        email: String,
+        /** Null makes a link to pass on instead of an email. */
+        email: String?,
+        /** Who the link is for. */
+        name: String?,
         role: String,
         note: String? = null,
+        numbers: Map<String, String> = emptyMap(),
     ): Invite =
         api.post(
             "/v1/invites",
             buildJsonObject {
-                put("email", email)
+                email?.let { put("email", it) }
+                name?.let { put("name", it) }
                 put("role", role)
                 note?.trim()?.takeIf { it.isNotEmpty() }?.let { put("note", it) }
+                if (numbers.isNotEmpty()) put("numbers", JsonObject(numbers.mapValues { JsonPrimitive(it.value) }))
             },
             companyId = companyId,
         )
 
-    suspend fun resendInvite(companyId: String, inviteId: String) {
-        api.post<Invite>("/v1/invites/${pathSegment(inviteId)}/resend", companyId = companyId)
-    }
+    suspend fun resendInvite(companyId: String, inviteId: String): Invite =
+        api.post("/v1/invites/${pathSegment(inviteId)}/resend", companyId = companyId)
+
+    /** The role somebody will join with. */
+    suspend fun changeInviteRole(companyId: String, inviteId: String, role: String): Invite =
+        api.patch("/v1/invites/${pathSegment(inviteId)}", mapOf("role" to role), companyId = companyId)
+
+    suspend fun changeInviteNumbers(companyId: String, inviteId: String, numbers: Map<String, String>): Invite =
+        api.patch("/v1/invites/${pathSegment(inviteId)}", mapOf("numbers" to numbers), companyId = companyId)
 
     /** The signed-in person's own open invites, from every company. */
     suspend fun myInvites(): Page<Invite> = api.get("/v1/invites/mine", companyId = null)
@@ -1245,8 +1281,8 @@ class SettingsRepository(
             .header("X-Company-Id", companyId)
             .put(body)
             .build()
-        val response = try {
-            api.http.newCall(request).await()
+        val answer = try {
+            api.http.newCall(request).awaitText()
         } catch (_: IOException) {
             throw ApiException(
                 ApiErrorCode.NETWORK,
@@ -1254,8 +1290,6 @@ class SettingsRepository(
                 0,
             )
         }
-        return response.use {
-            ApiClient.RawResponse(it.code, it.body.string()).expectSuccess(api.json)
-        }
+        return ApiClient.RawResponse(answer.status, answer.text).expectSuccess(api.json)
     }
 }

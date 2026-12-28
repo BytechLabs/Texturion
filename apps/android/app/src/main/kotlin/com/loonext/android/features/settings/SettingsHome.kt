@@ -71,7 +71,6 @@ import androidx.compose.ui.unit.sp
 import com.loonext.android.AppGraph
 import com.loonext.android.BuildConfig
 import com.loonext.android.core.data.CacheKeys
-import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.Capability
@@ -124,8 +123,7 @@ enum class SettingsSection(
      *
      * An enum constant is built once, at class-init, long before anybody has a
      * locale — so a section that stored its own sentence could only ever store
-     * one language's. The key is stable, and [title] below resolves it for the
-     * one caller that cannot reach the reader's language from where it stands.
+     * one language's.
      */
     val titleKey: String,
     val needs: String = Capability.SETTINGS_MANAGE,
@@ -210,18 +208,6 @@ enum class SettingsSection(
      * opposite ends, and somebody setting up an integration needs both.
      */
     ApiKeys("apiKeys.navApiKeys", Capability.SETTINGS_MANAGE),
-    ;
-
-    /**
-     * The English title, for the ONE reader of it that is not in composition:
-     * `MainActivity` sets the hosted header from here (#200 gives the route a
-     * single header slot), and it stands outside this file's slice.
-     *
-     * Resolved from the catalogue rather than stored beside the key, so there
-     * is still exactly one place the words live. Passing `null` asks for the
-     * English table by the same rule a missing locale always has.
-     */
-    val title: String get() = AppStrings.translate(null, titleKey)
 }
 
 /** Everything a section needs, threaded once instead of eight parameters. */
@@ -234,6 +220,14 @@ class SettingsScope(
     /** Reads the signed-in person again, after changing something about them. */
     val reloadMe: suspend () -> Unit = {},
     val showMessage: (String) -> Unit,
+)
+
+/** PATCH /v1/company answers with plain columns only, so the rest is kept from the last read. */
+internal fun CompanyView.withPartsOf(last: CompanyView): CompanyView = copy(
+    numbers = last.numbers,
+    enabled_modules = last.enabled_modules,
+    registration = last.registration,
+    needs_you = last.needs_you,
 )
 
 /**
@@ -319,18 +313,8 @@ fun SettingsHome(
             is LoadState.Ready -> {
                 val company = current.value
                 val onCompanyUpdated: (CompanyView) -> Unit = { patched ->
-                    // PATCH /v1/company returns scalar columns only — keep the
-                    // embedded numbers/registration/modules from the last GET.
                     // Written straight into the cache so every visit sees it.
-                    graph.storeCache.put(
-                        CacheKeys.settingsHome(companyId),
-                        patched.copy(
-                            numbers = company.numbers,
-                            enabled_modules = company.enabled_modules,
-                            registration = company.registration,
-                            needs_you = company.needs_you,
-                        ),
-                    )
+                    graph.storeCache.put(CacheKeys.settingsHome(companyId), patched.withPartsOf(company))
                 }
                 val openHours = { onOpenSetting(SettingsSection.Hours, "business-hours") }
                 when (val active = section) {

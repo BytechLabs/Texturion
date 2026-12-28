@@ -86,6 +86,8 @@ class ContactSelectionTest {
         pick("Dana Whitcomb", "Priya Nair")
         server.answer("POST /v1/contacts/bulk", applied("2"))
 
+        // The tags load after the contacts.
+        waitFor("Tags")
         compose.onNodeWithText("Tags").performClick()
         waitFor("VIP")
         compose.onNodeWithText("VIP").performClick()
@@ -167,5 +169,17 @@ class ContactSelectionTest {
 
         assertEquals("name,phone\r\nDana,+14155550101\r\nDana,+14155550101", file)
         assertTrue(server.sent.isEmpty())
+    }
+
+    @Test
+    fun `an export keeps the search, the tag and the custom field of the list`() {
+        server.answer("GET /v1/contacts/export", "name,phone")
+
+        runBlocking { ContactMutations(server.graph.api, "").exportCsv("co_1", "smith", "tag_1", "system" to "Oil") }
+
+        assertEquals(
+            listOf("GET /v1/contacts/export?q=smith&tag_id=tag_1&field=system&value=Oil"),
+            server.asked.filter { "/export" in it },
+        )
     }
 }
