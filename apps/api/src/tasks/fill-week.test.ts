@@ -155,12 +155,12 @@ describe(fillWeek, () => {
     });
   });
 
-  it("tells the customers who get texts, when there is time to", () => {
+  it("asks about every customer, also one whose reminders are off", () => {
     const customer_text = { customer: "Ana", on: true };
     const stored = plan({
       soon: { ...sam, customer_text }, later: { ...sam, customer_text, due_on: TUESDAY },
       quiet: { ...sam, customer_text: { ...customer_text, on: false }, due_on: TUESDAY },
     });
-    expect(fillWeek(stored, [], undefined, NOW).texts).toEqual(["later"]);
+    expect(fillWeek(stored, [], undefined, NOW).texts).toEqual(["later", "quiet", "soon"]);
   });
 });

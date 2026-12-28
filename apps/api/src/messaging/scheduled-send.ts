@@ -102,7 +102,12 @@ interface ScheduledRow {
   /** 'pending' or 'held' as claimed; a held row is retried every minute. */
   status?: string;
   held_reason_key?: string | null;
+  /** When somebody pressed Send on a text the product had written. It is theirs from then on. */
+  approved_at?: string | null;
 }
+
+/** A text somebody meant to send, as opposed to one a setting sends. */
+const isTheirOwn = (row: ScheduledRow) => row.origin === "human" || row.approved_at != null;
 
 interface Destination {
   from: string;
@@ -239,7 +244,8 @@ async function resolveDestination(
  * person wrote, reminders and the rating question each have their own switch.
  */
 function holdsOnReply(row: ScheduledRow, settings: AutomaticTextSettings): boolean {
-  if (row.origin === "reminder" || row.origin === "correction") return settings.hold_reminders_on_reply;
+  if (isTheirOwn(row)) return settings.hold_scheduled_on_reply;
+  if (row.origin === "reminder") return settings.hold_reminders_on_reply;
   if (row.origin === "rating") return settings.hold_rating_ask_on_reply;
   return settings.hold_scheduled_on_reply;
 }
@@ -346,7 +352,8 @@ async function linkedCalendarsVerifiedRecently(
   row: ScheduledRow,
   now: Date,
 ): Promise<boolean> {
-  if ((row.origin !== "reminder" && row.origin !== "correction") || !row.task_id) return true;
+  // What somebody sends themselves is their word, whatever the calendar says.
+  if (isTheirOwn(row) || row.origin !== "reminder" || !row.task_id) return true;
 
   // A recent provider round trip proves only the last agreed snapshot. A live
   // outbox row means a newer local schedule is still being created, patched,
@@ -692,7 +699,7 @@ export async function runScheduledSendJob(
         continue;
       }
 
-      if (row.origin !== "human" || now.getTime() - Date.parse(row.send_at) > LATE_SEND_MS) {
+      if (!isTheirOwn(row) || now.getTime() - Date.parse(row.send_at) > LATE_SEND_MS) {
         const clock = await resolveDestinationClock(db, {
           companyId: row.company_id,
           phoneE164: destination.to,

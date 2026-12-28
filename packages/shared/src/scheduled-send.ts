@@ -144,6 +144,12 @@ export const SCHEDULED_HOLD_REASONS = {
    */
   author_lost_access:
     "The person who scheduled this can no longer text from this number. Change the time to send it yourself.",
+
+  /**
+   * D312: a change somebody made would text the customer, and nobody has pressed Send yet.
+   * Nothing is wrong and nobody is notified: it waits for a yes, or lapses.
+   */
+  needs_yes: "Nobody has sent this yet.",
 } as const;
 
 export type ScheduledHoldReason = keyof typeof SCHEDULED_HOLD_REASONS;
@@ -190,6 +196,7 @@ export const SCHEDULED_HOLD_REASON_KEYS = {
   workspace_closed: "domain.scheduledHoldWorkspaceClosed",
   job_no_longer_scheduled: "domain.scheduledHoldJobUnscheduled",
   author_lost_access: "domain.scheduledHoldAuthorLostAccess",
+  needs_yes: "domain.scheduledHoldNeedsYes",
 } as const satisfies Record<ScheduledHoldReason, string>;
 
 export type ScheduledHoldReasonKey =
@@ -244,6 +251,7 @@ export function scheduledReasonRecovers(reason: ScheduledHoldReason): boolean {
     reason === "opt_out_unresolved" ||
     reason === "calendar_unverified" ||
     reason === "author_lost_access" ||
+    reason === "needs_yes" ||
     reason === "customer_replied"
   );
 }

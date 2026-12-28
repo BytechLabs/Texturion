@@ -32,6 +32,8 @@ import { resolveNumberAccess } from "../auth/number-access";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { getEnv } from "../env";
+import { withOffers } from "../messaging/offers";
+import type { StoredOffer } from "../messaging/offers";
 import { ApiError, errorResponse } from "../http/errors";
 import { buildPage } from "../http/pagination";
 import { purgeTrashItem, TRASH_KINDS } from "../trash/purge";
@@ -396,8 +398,8 @@ trashRoutes.post(
       outcome: string;
       scheduled_restored?: number;
       scheduled_missed?: number;
-      /** What the customer is about to be told, because a visit they had been told about is on again. */
-      correction?: { id: string; body: string; recipient: string | null } | null;
+      /** The customer had been told that the visit was off. */
+      offers?: StoredOffer[];
     }>(
       await who.db.rpc("api_restore_trash", {
         p_company_id: who.companyId,
@@ -430,7 +432,7 @@ trashRoutes.post(
         scheduled_restored: result.scheduled_restored ?? 0,
         scheduled_missed: result.scheduled_missed ?? 0,
       }),
-      ...(result.correction && { correction: result.correction }),
+      ...(await withOffers(who.db, who.companyId, result.offers)),
     });
   },
 );

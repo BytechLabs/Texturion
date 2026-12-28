@@ -93,6 +93,8 @@ import { doneToggleAction, taskAllowedActions } from "./task-actions";
 import { ApiError, errorResponse } from "../http/errors";
 import { reportHandledFailure, workerEnv } from "../observability/capture";
 import { captureUnusableModelOutput } from "../ai/output";
+import { storedOffers, withOffers } from "../messaging/offers";
+import type { StoredOffer } from "../messaging/offers";
 import { syncTaskReminders } from "../messaging/appointment-reminders";
 import { mayHoldReference, syncReferences } from "../tasks/references";
 import { assigneeIdsSchema, MAX_ASSIGNEES, requestedAssignees } from "../tasks/assignees";
@@ -771,12 +773,6 @@ const STATUS_VALUES = ["open", "done"] as const;
  * error/HTTP surface. `task` is left untyped (it is `to_jsonb(tasks)` — the
  * TASK_COLUMNS shape) and returned to the client as-is.
  */
-const taskCorrectionSchema = z.object({
-  id: z.uuid(),
-  body: z.string(),
-  recipient: z.string().nullable(),
-});
-
 const taskOutcomeSchema = z.object({
   outcome: z.enum([
     "created",
@@ -802,7 +798,8 @@ const taskOutcomeSchema = z.object({
     "unscheduled",
     "bad_due_precision",
   ]),
-  correction: taskCorrectionSchema.nullish(),
+  /** Texts this change would send a customer, for somebody to send or leave. */
+  offers: storedOffers.optional(),
   task: z.record(z.string(), z.unknown()).nullable().optional(),
 });
 
@@ -1895,6 +1892,7 @@ interface TaskBulkResult {
   capped?: boolean;
   error?: string;
   completed_tasks?: TaskCompletion[];
+  offers?: StoredOffer[];
 }
 
 export const taskBulkSchema = z
@@ -2061,7 +2059,7 @@ tasksRoutes.post(
     if (result.error === "tag_not_found") {
       throw new ApiError("validation_failed", "tag_id: no such tag in this company.");
     }
-    const { completed_tasks: completed, ...response } = result;
+    const { completed_tasks: completed, offers, ...response } = result;
     if (completed?.length) {
       await afterTasksCompleted(c, { companyId, userId, tasks: completed });
     }
@@ -2071,22 +2069,9 @@ tasksRoutes.post(
         companyId, actorUserId: userId, people, applied: result.applied ?? [],
       });
     }
-    const told = body.action === "delete"
-      ? await customersTold(db, companyId, (result.applied ?? []).map(({ id }) => id))
-      : 0;
-    return c.json({ ...response, ...(told > 0 && { customers_told: told }) });
+    return c.json({ ...response, ...(await withOffers(db, companyId, offers)) });
   },
 );
-
-/** How many customers get a text because these tasks were deleted. */
-async function customersTold(db: Db, companyId: string, taskIds: string[]): Promise<number> {
-  if (taskIds.length === 0) return 0;
-  const { data } = await db.from("scheduled_messages").select("conversation_id")
-    .eq("company_id", companyId).eq("origin", "correction").eq("status", "pending").in("task_id", taskIds);
-  // The tasks are deleted by now, so failing to count is no reason to say that it failed.
-  if (!data) console.warn("bulk delete: couldn't count the customers who are told");
-  return new Set((data ?? []).map((row) => row.conversation_id)).size;
-}
 
 tasksRoutes.get("/tasks/geocode-progress", requireCapability("conversations.read"), async (c) => {
   const db = getDb(getEnv(c.env));
@@ -2990,7 +2975,7 @@ tasksRoutes.patch("/tasks/:id", requireCapability("conversations.note"), async (
     "due_at" in body ||
     "address" in body;
   const touchesCustomer = "contact_id" in body || "conversation_id" in body;
-  let correction: z.infer<typeof taskCorrectionSchema> | null | undefined;
+  let offers: StoredOffer[] = [];
   const desiredCrew = requestedAssignees(body);
   const touchesAssignee = desiredCrew !== undefined;
 
@@ -3070,7 +3055,7 @@ tasksRoutes.patch("/tasks/:id", requireCapability("conversations.note"), async (
     }
     found = true;
     latest = result.task ?? latest;
-    ({ correction } = result);
+    offers = result.offers ?? [];
   }
 
   // #689 D: "time changed" needs the value that is about to be overwritten,
@@ -3102,7 +3087,7 @@ tasksRoutes.patch("/tasks/:id", requireCapability("conversations.note"), async (
     }
     found = true;
     if (result.task) latest = result.task;
-    if ("due_at" in body) ({ correction } = result);
+    if ("due_at" in body) offers = result.offers ?? [];
     if (
       result.outcome === "updated" &&
       before &&
@@ -3251,7 +3236,7 @@ tasksRoutes.patch("/tasks/:id", requireCapability("conversations.note"), async (
     if (body.due_at) changes.due_at = body.due_at;
     if (body.due_on) changes.due_on = body.due_on;
     if (Object.keys(changes).length > 0) {
-      await editTaskSeries(db, { companyId, taskId: id, userId, changes });
+      offers = [...offers, ...await editTaskSeries(db, { companyId, taskId: id, userId, changes })];
     }
   }
 
@@ -3264,7 +3249,7 @@ tasksRoutes.patch("/tasks/:id", requireCapability("conversations.note"), async (
   if (latest) {
     return c.json(await withLabelsAndRepeatOne(db, companyId, withSource({
       ...latest,
-      ...(correction ? { correction } : {}),
+      ...(await withOffers(db, companyId, offers)),
     })));
   }
   if (found) {
@@ -3285,7 +3270,7 @@ async function editTaskSeries(
     userId: string;
     changes: Record<string, unknown>;
   },
-): Promise<void> {
+): Promise<StoredOffer[]> {
   const { data, error } = await db.rpc("api_edit_task_series", {
     p_company_id: input.companyId,
     p_task_id: input.taskId,
@@ -3293,7 +3278,7 @@ async function editTaskSeries(
     p_changes: input.changes,
   });
   if (error) throw new Error(`api_edit_task_series failed: ${error.message}`);
-  const outcome = (data as { outcome?: string } | null)?.outcome;
+  const { outcome, offers = [] } = (data ?? {}) as { outcome?: string; offers?: StoredOffer[] };
   if (outcome === "not_member") {
     throw new ApiError(
       "validation_failed",
@@ -3309,6 +3294,7 @@ async function editTaskSeries(
   if (outcome === "bad_priority" || outcome === "invalid") {
     throw new ApiError("validation_failed", "That edit is not valid.");
   }
+  return offers;
 }
 
 export const taskTagBodySchema = z
@@ -3561,6 +3547,6 @@ tasksRoutes.delete("/tasks/:id", requireCapability("records.delete"), async (c) 
   // soft-deleted task, so this is the same call every other write makes.
   await syncRemindersAfterWrite(c, { companyId, taskId: id, userId });
 
-  if (result.correction) return c.json({ correction: result.correction });
+  if (result.offers?.length) return c.json(await withOffers(db, companyId, result.offers));
   return c.body(null, 204);
 });

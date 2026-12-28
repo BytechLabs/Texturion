@@ -20,6 +20,7 @@ import { restMatch, rpcMatch, stubRoute } from '../test/messaging-support';
 import type { Stub } from '../test/messaging-support';
 import { authorizeRoute, completeEnv, createTestAuth, jwksRoute, stubFetch as stubFetchBase } from '../test/support';
 import type { FetchRoute, TestAuth } from '../test/support';
+import { textOffer } from "../test/text-offer";
 import { notifyTaskChangeSafely } from "../tasks/notify";
 import type * as TaskNotifications from "../tasks/notify";
 import { tasksRoutes } from "./tasks";
@@ -2378,14 +2379,6 @@ describe("POST /v1/tasks/bulk (#478)", () => {
     capped: false,
   };
 
-  /** The texts that wait to tell these conversations' customers. */
-  const toldRoute = (conversationIds: string[]): FetchRoute => (url) => {
-    if (!url.pathname.endsWith("/rest/v1/scheduled_messages")) return undefined;
-    expect(url.searchParams.get("origin")).toBe("eq.correction");
-    expect(url.searchParams.get("status")).toBe("eq.pending");
-    return Response.json(conversationIds.map((conversation_id) => ({ conversation_id })));
-  };
-
   it("bulk delete needs records.delete; the other actions do not (#691)", async () => {
     const rpc = rpcStub({ ...ok, action: "delete" });
     stubFetch(jwksRoute(auth), membersRoute("member"), numberAccessRoute(), rpc.route);
@@ -2405,7 +2398,7 @@ describe("POST /v1/tasks/bulk (#478)", () => {
 
   it("an admin can bulk delete (#691)", async () => {
     const rpc = rpcStub({ ...ok, action: "delete" });
-    stubFetch(jwksRoute(auth), membersRoute("admin"), numberAccessRoute(), rpc.route, toldRoute([]));
+    stubFetch(jwksRoute(auth), membersRoute("admin"), numberAccessRoute(), rpc.route);
     const response = await request("POST", "/v1/tasks/bulk", {
       action: "delete",
       ids: ["11111111-1111-4111-8111-111111111111"],
@@ -2414,13 +2407,15 @@ describe("POST /v1/tasks/bulk (#478)", () => {
     expect(rpc.calls).toHaveLength(1);
   });
 
-  it("a bulk delete says how many customers are told", async () => {
-    const ids = [1, 2, 3].map((n) => `${String(n).repeat(8)}-1111-4111-8111-111111111111`);
-    const rpc = rpcStub({ ...ok, action: "delete", applied: ids.map((id) => ({ id, previous: {} })) });
-    // Two visits at one customer, and one at another.
-    stubFetch(jwksRoute(auth), membersRoute("admin"), numberAccessRoute(), rpc.route, toldRoute(["c1", "c1", "c2"]));
+  it("a bulk delete offers the texts its customers would get, and sends none", async () => {
+    const ids = [1, 2].map((n) => `${String(n).repeat(8)}-1111-4111-8111-111111111111`);
+    const offers = ids.map((task_id) => textOffer({ task_id }));
+    const rpc = rpcStub({ ...ok, action: "delete", applied: ids.map((id) => ({ id, previous: {} })), offers });
+    stubFetch(jwksRoute(auth), membersRoute("admin"), numberAccessRoute(), rpc.route);
     const response = await request("POST", "/v1/tasks/bulk", { action: "delete", ids });
-    await expect(response.json()).resolves.toMatchObject({ customers_told: 2 });
+    await expect(response.json()).resolves.toMatchObject({
+      offers: ids.map((task_id) => ({ task_id, recipient: "Ana", body: offers[0].body })),
+    });
   });
 
   it("hands explicit ids straight to the RPC", async () => {
