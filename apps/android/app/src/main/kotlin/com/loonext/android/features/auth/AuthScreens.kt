@@ -334,14 +334,18 @@ class AuthViewModel(private val authManager: AuthManager) : ViewModel() {
      * result (cancel, or a redirect that stranded in the browser). The 2s
      * grace lets an in-flight buffered redirect win the race (onNewIntent
      * runs before onResume on singleTask, but delivery hops coroutines).
+     *
+     * They may still be signing in over there, so this only says so. The handoff
+     * stays good until it expires, and finishing in the browser signs them in.
      */
     fun onAuthScreenResumed() {
         viewModelScope.launch {
             kotlinx.coroutines.delay(2_000)
             if (_state.value.busy || _state.value.googleLaunchUrl != null) return@launch
             val pending = authManager.peekPendingOAuth() ?: return@launch
-            if (System.currentTimeMillis() - pending.createdAtMillis > 10_000) {
-                authManager.clearPendingOAuth()
+            val age = System.currentTimeMillis() - pending.createdAtMillis
+            if (age > 10_000) {
+                if (age > OAUTH_PENDING_TTL_MILLIS) authManager.clearPendingOAuth()
                 _state.value = _state.value.copy(
                     error = AuthError.Ours("auth.googleUnfinished"),
                 )
