@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "codeBeforeDeleting",
+      "date": "2026-12-27",
+      "href": "/trash",
+      "en": {
+        "title": "A code before anything is gone for good",
+        "body": "“Delete forever” and erasing a customer now ask for a code from your email or your authenticator app. So does deleting more than 50 things in an hour. One code lasts ten minutes."
+      },
+      "fr": {
+        "title": "Un code avant de supprimer pour de bon",
+        "body": "« Supprimer définitivement » et l’effacement d’un client demandent un code, reçu par courriel ou donné par votre application d’authentification. Au-delà de 50 suppressions en une heure aussi. Il vaut dix minutes."
+      }
+    },
+    {
       "id": "forYouInOneList",
       "date": "2026-12-27",
       "href": "/for-you",

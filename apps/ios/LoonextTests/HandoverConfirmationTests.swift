@@ -220,21 +220,20 @@ final class HandoverConfirmationTests: XCTestCase {
         )
     }
 
-    func testTheEmailSentenceSaysHowLongTheCodeLasts() {
-        // Ten minutes and one use turn "it didn't work" into "ask for another", which
-        // is the next thing somebody needs to do.
-        let email = HandoverConfirmation.whereToLook(.email)
-        XCTAssertTrue(email.contains("once"))
-        XCTAssertTrue(email.contains("ten minutes"))
+    func testARefusedCodeSaysWhatToDoNext() {
+        // Used, ten minutes old or mistyped: the answer is the same, so the question itself
+        // stays one line. The email says how long its code lasts.
+        XCTAssertTrue(HandoverConfirmation.rejected.contains("Ask for a new one"))
+        XCTAssertTrue(HandoverConfirmation.whereToLook(.email).contains("emailed"))
     }
 
     func testNoClientPromisesToResendAnAuthenticatorCode() {
         // There is nothing to resend — the app generates them. True of `.reprove`
         // for the same reason, and the resend button must stay off both.
-        XCTAssertTrue(HandoverConfirmation.resend.lowercased().contains("again"))
+        XCTAssertTrue(HandoverConfirmation.resend.contains("Send"))
         for kind in [HandoverConfirmation.Kind.authenticator, .reprove] {
             XCTAssertFalse(
-                HandoverConfirmation.whereToLook(kind).contains("again"),
+                HandoverConfirmation.whereToLook(kind).contains("send"),
                 kind.rawValue
             )
         }

@@ -300,26 +300,25 @@ class HandoverConfirmationTest {
     }
 
     @Test
-    fun `the email sentence says how long the code lasts`() {
-        // Ten minutes and one use turn "it didn't work" into "ask for another", which
-        // is the next thing somebody needs to do.
-        val email = HandoverConfirmation.where(HandoverConfirmation.Kind.EMAIL)
-        assertTrue(email.contains("once"))
-        assertTrue(email.contains("ten minutes"))
+    fun `a refused code says what to do next`() {
+        // Used, ten minutes old or mistyped: the answer is the same, so the question itself
+        // stays one line. The email says how long its code lasts.
+        assertTrue(HandoverConfirmation.REJECTED.contains("Ask for a new one"))
+        assertTrue(HandoverConfirmation.where(HandoverConfirmation.Kind.EMAIL).contains("emailed"))
     }
 
     @Test
     fun `no client promises to resend an authenticator code`() {
         // There is nothing to resend — the app generates them. True of the stale
         // factor for the same reason: nobody is sending that person anything.
-        assertTrue(HandoverConfirmation.RESEND.lowercase().contains("again"))
+        assertTrue(HandoverConfirmation.RESEND.contains("Send"))
         for (kind in listOf(
             HandoverConfirmation.Kind.AUTHENTICATOR,
             HandoverConfirmation.Kind.REPROVE,
         )) {
             assertTrue(
                 kind.name,
-                !HandoverConfirmation.where(kind).contains("again"),
+                !HandoverConfirmation.where(kind).contains("send"),
             )
         }
     }

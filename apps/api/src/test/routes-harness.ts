@@ -142,6 +142,9 @@ export function supabaseStub(env: Env): SupabaseStub {
     // Nobody holds an authenticator, and one that is held was set up long ago.
     { method: "POST", matcher: "/rest/v1/rpc/user_has_verified_mfa", respond: () => false },
     { method: "POST", matcher: "/rest/v1/rpc/second_factor_timing", respond: () => "before" },
+    // Nobody has deleted much, and whoever deletes for good gave their code.
+    { method: "POST", matcher: "/rest/v1/rpc/api_count_deletes", respond: () => true },
+    { method: "POST", matcher: "/rest/v1/rpc/api_deleting_proved", respond: () => true },
     { method: "POST", matcher: "/rest/v1/rpc/api_contact_number_owners", respond: () => [] },
     {
       // #714: a route that changes a record also records its activity. The

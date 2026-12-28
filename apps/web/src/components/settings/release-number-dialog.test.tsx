@@ -235,7 +235,7 @@ describe("ReleaseNumberDialog — answering the proof the server asks for", () =
     refuseOnce("confirmation_code_required");
     attemptRelease();
 
-    // A dialog whose only working control is "Send it again" has wasted a trip.
+    // A dialog whose only working control is "Send a new code" has wasted a trip.
     expect(requestCode).toHaveBeenCalledWith("release_number");
     await answer("123456");
 

@@ -564,6 +564,18 @@ class SettingsRepository(
         )
     }
 
+    /** Proves [action] for this sign-in, for a request that carries no code of its own. */
+    suspend fun confirmAction(companyId: String, action: String, code: String) {
+        api.post<JsonObject, JsonObject>(
+            "/v1/company/ownership/confirm",
+            buildJsonObject {
+                put("action", action)
+                put("code", code)
+            },
+            companyId = companyId,
+        )
+    }
+
     /** The owner's veto and the recipient's decline are the same call. */
     suspend fun cancelOwnershipTransfer(companyId: String): Ownership =
         api.post("/v1/company/ownership/cancel", companyId = companyId)

@@ -13,15 +13,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.loonext.android.AppGraph
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.MessageLocale
 import com.loonext.android.core.net.ApiException
 import com.loonext.android.core.ownership.HandoverConfirmation
+import com.loonext.android.ui.common.InlineError
 import com.loonext.android.ui.common.SecondaryButton
+import com.loonext.android.ui.common.announcesChanges
 import com.loonext.android.ui.common.userMessage
+import kotlinx.coroutines.CancellationException
 
 /**
  * #537 — the code the server wants before a business changes hands.
@@ -135,6 +141,28 @@ internal suspend fun attemptHandover(
     }
 }
 
+/** Answers the sign-in service with [code] and keeps the newer session it gives back. */
+internal suspend fun proveFactor(graph: AppGraph, repo: SettingsRepository, code: String) {
+    val token = graph.api.freshSession()?.accessToken ?: error("signed out")
+    val digits = code.filter { it.isDigit() }
+    var failure: Exception = IllegalStateException("no factor")
+    // GET /v1/mfa returns verified factors only. Somebody with several may read the code
+    // from any of them.
+    for (factor in repo.mfa().factors) {
+        try {
+            val challenge = graph.supabaseAuth.challengeFactor(token, factor.id)
+            val next = graph.supabaseAuth.verifyFactor(token, factor.id, challenge, digits)
+            graph.sessionStore.save(next.toSession())
+            return
+        } catch (cause: CancellationException) {
+            throw cause
+        } catch (cause: Exception) {
+            failure = cause
+        }
+    }
+    throw failure
+}
+
 /**
  * Prove the factor here, then run the action again carrying NO code.
  *
@@ -160,14 +188,7 @@ private suspend fun proveFactorThenRetry(
     locale: String,
 ): HandoverOutcome {
     try {
-        val token = scope.graph.api.freshSession()?.accessToken ?: error("signed out")
-        // GET /v1/mfa returns verified factors only, so the first one is a real one.
-        val id = scope.repo.mfa().factors.firstOrNull()?.id ?: error("no factor")
-        val challenge = scope.graph.supabaseAuth.challengeFactor(token, id)
-        val next = scope.graph.supabaseAuth.verifyFactor(
-            token, id, challenge, code.filter { it.isDigit() },
-        )
-        scope.graph.sessionStore.save(next.toSession())
+        proveFactor(scope.graph, scope.repo, code)
     } catch (_: Exception) {
         // The same one message our own API would have given, for the same reason:
         // telling a wrong code apart from an expired one helps whoever is guessing
@@ -228,6 +249,10 @@ internal fun HandoverConfirmDialog(
     onConfirm: (String) -> Unit,
     onResend: () -> Unit,
     onDismiss: () -> Unit,
+    /** A new code has just gone out. */
+    resent: Boolean = false,
+    /** What the right code does is delete, so the button says that. */
+    deletes: Boolean = false,
 ) {
     // Keyed on the kind so a second demand starts empty. Digits left in the field
     // from a refused attempt read as though the app were retrying by itself.
@@ -238,15 +263,20 @@ internal fun HandoverConfirmDialog(
     // nothing re-keyed and the rejected digits stayed there with Confirm still enabled.
     // An authenticator code has rotated by then, so pressing it again was certain to
     // fail — and on the emailed path it spent another of the five attempts doing so.
-    LaunchedEffect(rejected, pending) { if (rejected && !pending) code = "" }
+    val field = remember { FocusRequester() }
+    LaunchedEffect(rejected, pending) {
+        if (pending) return@LaunchedEffect
+        if (rejected) code = ""
+        field.requestFocus()
+    }
 
     ConfirmDialog(
         title = t(HandoverConfirmation.TITLE_KEY),
         body = HandoverConfirmation.where(kind, LocalAppLocale.current),
-        confirmLabel = t(HandoverConfirmation.SUBMIT_KEY),
+        confirmLabel = t(if (deletes) "common.delete" else HandoverConfirmation.SUBMIT_KEY),
+        destructive = deletes,
         confirmEnabled = HandoverConfirmation.isCode(code),
         pending = pending,
-        error = if (rejected) t(HandoverConfirmation.REJECTED_KEY) else null,
         onDismiss = onDismiss,
         onConfirm = { onConfirm(code) },
         extraContent = {
@@ -255,17 +285,23 @@ internal fun HandoverConfirmDialog(
                 onValueChange = { code = it },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 10.dp),
+                    .padding(top = 10.dp)
+                    .focusRequester(field),
                 singleLine = true,
                 enabled = !pending,
+                isError = rejected,
                 label = { Text(t(HandoverConfirmation.FIELD_KEY)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+            )
+            InlineError(
+                if (rejected) t(HandoverConfirmation.REJECTED_KEY) else null,
+                Modifier.announcesChanges(),
             )
             // Only on the email path. There is nothing to resend to somebody whose
             // app is generating the codes, and the button would imply otherwise.
             if (kind == HandoverConfirmation.Kind.EMAIL) {
-                SecondaryButton(onClick = onResend, enabled = !pending, compact = true) {
-                    Text(t(HandoverConfirmation.RESEND_KEY))
+                SecondaryButton(onClick = onResend, enabled = !pending && !resent, compact = true) {
+                    Text(t(if (resent) HandoverConfirmation.RESENT_KEY else HandoverConfirmation.RESEND_KEY))
                 }
             }
         },

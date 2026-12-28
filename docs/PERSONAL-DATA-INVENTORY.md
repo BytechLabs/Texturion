@@ -233,7 +233,7 @@ read.
 ## 6. No personal data
 
 `alert_email_days`, `app_release_policy`, `app_switches`, `company_modules`, `conversation_reads`,
-`conversation_tags`, `feature_flags`, `feature_flag_overrides`, `grace_notices`,
+`conversation_tags`, `delete_counts`, `delete_proofs`, `feature_flags`, `feature_flag_overrides`, `grace_notices`,
 `high_priority_push_budget`, `high_priority_push_days`,
 `inbound_notification_days`, `live_updates_taken`, `message_mentions`,
 `outbound_call_authorizations`, `outbound_dial_leases`, `ownership_confirmations`,
@@ -250,7 +250,10 @@ that was emailed. It is a CREDENTIAL rather than personal data, which is why it 
 here and not in section 5: nothing in it describes a person. It is also
 short-lived by construction — a row is spent on first use and dead after ten
 minutes either way — so there is nothing to retain and nothing an export would
-usefully contain.
+usefully contain. `delete_proofs` (D308) is the same for deleting, per sign-in, with when
+the right code was given; a row goes a day after its code ran out, at that person's next
+code. `delete_counts` holds how many things one person deleted in the last hour and the
+last day, as numbers.
 
 `template_uses` (#475) is here for the same conditional reason, and the
 condition is the shape of the table: it holds a template id, a boolean, and a

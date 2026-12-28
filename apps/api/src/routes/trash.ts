@@ -27,6 +27,7 @@ import { z } from "zod";
 import { assertEgressWithinAllowance, assertMintRateWithinLimit } from "../attachments/egress";
 import { recordAuditFromRequest } from "../audit/log";
 import { requireCapability, roleRefused } from "../auth/company";
+import { countAlsoDeleted, requireDeletingProof, requireProofForMany } from "../auth/confirm-action";
 import { resolveNumberAccess } from "../auth/number-access";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
@@ -117,7 +118,11 @@ trashRoutes.delete(
   async (c) => {
     const id = pathUuid(c, "id");
     if (!(await mayMoveMessage(c, id, false))) return roleRefused(c);
+    const refused = await requireProofForMany(c, 1);
+    if (refused) return refused;
     const who = await whoIs(c);
+    const withTasks = c.req.query("include_tasks") === "true"
+      && roleHasCapability(c.get("role"), "records.delete");
 
     const result = unwrap<{
       outcome: string;
@@ -130,14 +135,14 @@ trashRoutes.delete(
         p_user_id: who.userId,
         p_message_id: id,
         p_hidden_number_ids: who.hidden,
-        p_include_tasks: c.req.query("include_tasks") === "true"
-          && roleHasCapability(c.get("role"), "records.delete"),
+        p_include_tasks: withTasks,
       }),
       "message trash",
     );
     if (result.outcome !== "trashed") {
       return errorResponse(c, "not_found", "No such message.");
     }
+    if (withTasks) await countAlsoDeleted(c, result.linked_tasks?.length ?? 0);
 
     await recordAuditFromRequest(who.db, c, {
       companyId: who.companyId,
@@ -192,6 +197,8 @@ trashRoutes.delete(
   requireCapability("records.delete"),
   async (c) => {
     const id = pathUuid(c, "id");
+    const refused = await requireProofForMany(c, 1);
+    if (refused) return refused;
     const trashed = await trashConversations(c, [id]);
     if (trashed.length === 0) {
       return errorResponse(c, "not_found", "No such conversation.");
@@ -210,13 +217,17 @@ trashRoutes.post(
   requireCapability("records.delete"),
   async (c) => {
     const body = await parseJsonBody(c, bulkDeleteSchema);
-    const trashed = await trashConversations(c, [...new Set(body.ids)]);
+    const ids = [...new Set(body.ids)];
+    const refused = await requireProofForMany(c, ids.length);
+    if (refused) return refused;
+    const trashed = await trashConversations(c, ids);
     return c.json({ deleted: trashed });
   },
 );
 
 async function trashCall(c: Ctx, id: string, voicemailOnly: boolean) {
   const who = await whoIs(c);
+  const withTasks = !voicemailOnly && c.req.query("include_tasks") === "true";
   const result = unwrap<{ outcome: string; linked_tasks?: LinkedTrashTask[] }>(
     await who.db.rpc("api_trash_call", {
       p_company_id: who.companyId,
@@ -224,11 +235,12 @@ async function trashCall(c: Ctx, id: string, voicemailOnly: boolean) {
       p_call_id: id,
       p_voicemail_only: voicemailOnly,
       p_hidden_number_ids: who.hidden,
-      p_include_tasks: !voicemailOnly && c.req.query("include_tasks") === "true",
+      p_include_tasks: withTasks,
     }),
     "call trash",
   );
   if (result.outcome !== "trashed") return null;
+  if (withTasks) await countAlsoDeleted(c, result.linked_tasks?.length ?? 0);
   await recordAuditFromRequest(who.db, c, {
     companyId: who.companyId,
     action: "record.deleted",
@@ -249,6 +261,8 @@ trashRoutes.delete(
   requireCapability("records.delete"),
   async (c) => {
     const id = pathUuid(c, "id");
+    const refused = await requireProofForMany(c, 1);
+    if (refused) return refused;
     if (!(await trashCall(c, id, true))) {
       return errorResponse(c, "not_found", "No voicemail on this call.");
     }
@@ -262,6 +276,8 @@ trashRoutes.delete(
   requireCapability("records.delete"),
   async (c) => {
     const id = pathUuid(c, "id");
+    const refused = await requireProofForMany(c, 1);
+    if (refused) return refused;
     const result = await trashCall(c, id, false);
     if (!result) {
       return errorResponse(c, "not_found", "No such call.");
@@ -432,6 +448,8 @@ trashRoutes.delete(
   async (c) => {
     const kind = parseWith(kindSchema, c.req.param("kind"));
     const id = pathUuid(c, "id");
+    const refused = await requireDeletingProof(c);
+    if (refused) return refused;
     const who = await whoIs(c);
 
     const result = await purgeTrashItem(who.db, kind, id, who.userId, {

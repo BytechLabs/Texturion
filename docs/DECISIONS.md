@@ -11972,3 +11972,14 @@ The website's settings offered a passkey as the second step, and the sign-in pag
 - **When somebody waits to try a mend on their own iPhone**, `.github/workflows/testflight.yml` sends a branch to TestFlight. It is built from the last release plus the mend, so it asks nothing of the server that isn't live yet.
 - **It skips the checks a release runs**, and it is only for testers. Customers get what a person submits in App Store Connect, and that comes from a release.
 - **The mend goes to main as well**, or the next release would take it away.
+
+## D308 - a code before anything is deleted for good
+
+Most of what somebody deletes can be put back from the Trash for 30 days. What is deleted for good can't, so that takes proof that it is really the person who signed in.
+
+- **It asks before "Delete forever", before a customer is erased, and once somebody has deleted more than 50 things in an hour or 150 in a day.** Customers, conversations, texts, calls, voicemails, tasks, comments and files count, and so do merged customers. Small things around them, such as tags and saved replies, don't. Ordinary deleting asks nothing.
+- **The proof is the one that already guards closing a workspace**: the authenticator app for somebody who has had one for a week and since before this sign-in, and otherwise a code sent to the email address on the account.
+- **One proof lasts ten minutes**, for that sign-in and for deleting only, so that emptying the Trash asks once. The codes are each sign-in's own as well.
+- **No screen handles it.** The server's refusal names what it wants proved, the app's one request path asks for it, and the same request goes out again. A new way to delete is covered once its route asks.
+- **The typed word is gone from "Delete forever".** A code proves more than a word anybody can type, and two questions for one act are one too many. "ERASE" stays for erasing a customer, because one press there takes everything about a customer at once.
+- An app from before this shows the server's sentence, which says to update.

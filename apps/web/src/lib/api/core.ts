@@ -1,10 +1,11 @@
-import { DEFAULT_LOCALE, INTERNAL_ERROR_CODE } from "@loonext/shared";
+import { DEFAULT_LOCALE, handoverConfirmationKind, INTERNAL_ERROR_CODE } from "@loonext/shared";
 
 import { makeTranslate } from '@/i18n/translate';
 import type { Translate } from '@/i18n/translate';
 import { recordClientError } from "@/lib/observability/recent-errors";
 
 import { ApiError, parseErrorBody } from "./error";
+import type { ProofAnswer, ProofDemand } from "./proof";
 
 /**
  * Environment-free API client factory (G12). The singleton in `client.ts`
@@ -25,6 +26,8 @@ export interface ApiClientConfig {
   renewAccessToken?: (refused: string) => Promise<string | null>;
   /** The API will not accept this session again. */
   onSessionEnded?: () => void;
+  /** Asks for the proof a refusal names. */
+  askForProof?: (demand: ProofDemand) => Promise<ProofAnswer | null>;
   /** Injectable fetch for tests; defaults to the global. */
   fetch?: typeof fetch;
   /**
@@ -64,10 +67,7 @@ export function createApiClient(config: ApiClientConfig): ApiRequest {
   const fetchImpl = config.fetch ?? fetch;
   const baseUrl = config.baseUrl.replace(/\/$/, "");
 
-  return async function request<T>(
-    path: string,
-    options: RequestOptions = {},
-  ): Promise<T> {
+  async function send<T>(path: string, options: RequestOptions): Promise<T> {
     // Resolved per request, never at module load: `makeTranslate` comes from a
     // `"use client"` module, and calling a client reference while rendering on
     // the server is a build failure rather than a fallback.
@@ -127,7 +127,7 @@ export function createApiClient(config: ApiClientConfig): ApiRequest {
       body = JSON.stringify(options.body);
     }
 
-    const send = (accessToken: string) =>
+    const sendAs = (accessToken: string) =>
       fetchImpl(url.toString(), {
         method: options.method ?? "GET",
         headers: { ...headers, Authorization: `Bearer ${accessToken}` },
@@ -135,7 +135,7 @@ export function createApiClient(config: ApiClientConfig): ApiRequest {
         signal: options.signal,
       });
 
-    let response = await send(token);
+    let response = await sendAs(token);
     if (response.status === 401 && config.renewAccessToken) {
       // Also what a device with a slow clock gets for an expired token, so one
       // renewal decides whether the session itself is over. The API refused
@@ -146,7 +146,7 @@ export function createApiClient(config: ApiClientConfig): ApiRequest {
       } catch {
         // Offline. The next request asks again.
       }
-      if (renewed) response = await send(renewed);
+      if (renewed) response = await sendAs(renewed);
       if (renewed === null || (renewed && response.status === 401)) config.onSessionEnded?.();
     }
 
@@ -177,5 +177,27 @@ export function createApiClient(config: ApiClientConfig): ApiRequest {
       throw error;
     }
     return payload as T;
+  }
+
+  return async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+    let given: string | undefined;
+    for (;;) {
+      try {
+        return await send<T>(path, options);
+      } catch (error) {
+        if (!(error instanceof ApiError) || !error.prove || !options.companyId) throw error;
+        const kind = handoverConfirmationKind(error.code);
+        // The proof just given was not enough. Asking for the same one again would never end.
+        if (kind === null || kind === given) throw error;
+        const answer = await config.askForProof?.({
+          kind,
+          action: error.prove,
+          companyId: options.companyId,
+        });
+        if (!answer) throw error;
+        if (answer !== true) throw new ApiError(error.code, answer, error.status);
+        given = kind;
+      }
+    }
   };
 }

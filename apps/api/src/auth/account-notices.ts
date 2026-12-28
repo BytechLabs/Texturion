@@ -173,6 +173,46 @@ async function workspaceNamed(
   return { ...company, name: company.name.replaceAll(/\s+/g, " ").trim() };
 }
 
+/** The code asked for before deleting for good, or deleting a lot at once. */
+export async function sendDeletingCode(
+  env: Env,
+  db: Db,
+  userId: string,
+  companyId: string,
+  code: string,
+): Promise<void> {
+  const [person, { name }] = await Promise.all([
+    accountHolder(db, userId),
+    workspaceNamed(db, companyId),
+  ]);
+  if (!person) return;
+  await send(
+    env,
+    person,
+    person.locale === "fr-CA"
+      ? {
+          subject: `${name} : votre code pour supprimer`,
+          body:
+            `Votre code est ${code}\n\n` +
+            `Entrez-le dans Loonext pour supprimer dans ${name}. Il fonctionne une fois, ` +
+            "pendant 10 minutes.\n\n" +
+            "Si vous n’êtes pas en train de supprimer quelque chose, quelqu’un d’autre " +
+            "utilise votre compte. Ne donnez ce code à personne, changez votre mot de passe " +
+            "et déconnectez vos autres appareils.",
+          path: "/settings/devices",
+        }
+      : {
+          subject: `${name}: your code to delete`,
+          body:
+            `Your code is ${code}\n\n` +
+            `Enter it in Loonext to delete in ${name}. It works once, for 10 minutes.\n\n` +
+            "If you are not deleting anything, somebody else is using your account. Don't " +
+            "give this code to anyone, change your password, and sign your other devices out.",
+          path: "/settings/devices",
+        },
+  );
+}
+
 /** Tell the owner that another app can now reach the workspace, whoever set it up. */
 export function announceAppAccess(c: Context<AppEnv>, access: AppAccess): void {
   const env = getEnv(c.env);

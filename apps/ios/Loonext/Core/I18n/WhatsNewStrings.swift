@@ -3,6 +3,8 @@ enum WhatsNewStrings {
     static let section = AppStrings.Section(
         name: "WhatsNewStrings",
         en: [
+            "whatsNew.codeBeforeDeletingTitle": "A code before anything is gone for good",
+            "whatsNew.codeBeforeDeletingBody": "“Delete forever” and erasing a customer now ask for a code from your email or your authenticator app. So does deleting more than 50 things in an hour. One code lasts ten minutes.",
             "whatsNew.forYouInOneListTitle": "For you is one short list",
             "whatsNew.forYouInOneListBody": "What needs you now is on top: a text that didn’t go, today’s visits, a new customer, a late task, somebody who called. Everything else is one line, such as the money you’re owed. Press a line to open it.",
             "whatsNew.inviteWithALinkTitle": "Invite somebody with a link",
@@ -25,10 +27,10 @@ enum WhatsNewStrings {
             "whatsNew.plannerOneWeekBody": "See who’s doing what this week. Pick a task, the people and the days, and it’s booked and on their list. Don’t know who yet? Book the day and choose later. When plans change, move one visit or the whole day.",
             "whatsNew.bookedVisitsReachCustomersTitle": "Customers hear about booked visits",
             "whatsNew.bookedVisitsReachCustomersBody": "When you book a visit, choose “Text Maria about this visit” and Loonext sends the day and time. Your reminders follow if you use them, and if the visit moves the customer gets a text you can edit or stop.",
-            "whatsNew.leadSourcesCardTitle": "See where your customers come from",
-            "whatsNew.leadSourcesCardBody": "In Settings, Numbers, press a number and say whether it's on the truck, in the ad or somewhere else. Its calls and texts are counted for you, and For you shows which source brings the most customers.",
         ],
         frCA: [
+            "whatsNew.codeBeforeDeletingTitle": "Un code avant de supprimer pour de bon",
+            "whatsNew.codeBeforeDeletingBody": "« Supprimer définitivement » et l’effacement d’un client demandent un code, reçu par courriel ou donné par votre application d’authentification. Au-delà de 50 suppressions en une heure aussi. Il vaut dix minutes.",
             "whatsNew.forYouInOneListTitle": "Pour vous tient en une courte liste",
             "whatsNew.forYouInOneListBody": "Ce qui vous attend est en haut : un texto non envoyé, les visites du jour, un nouveau client, une tâche en retard, un appel manqué. Le reste tient en une ligne, comme l’argent qu’on vous doit. Touchez-la pour l’ouvrir.",
             "whatsNew.inviteWithALinkTitle": "Invitez quelqu’un avec un lien",
@@ -51,8 +53,6 @@ enum WhatsNewStrings {
             "whatsNew.plannerOneWeekBody": "Choisissez une tâche, les personnes et les jours : c’est planifié et dans leur liste. Pas encore sûr? Réservez le jour et choisissez plus tard. Si les plans changent, déplacez une visite ou toute la journée.",
             "whatsNew.bookedVisitsReachCustomersTitle": "Vos clients sont avisés des visites",
             "whatsNew.bookedVisitsReachCustomersBody": "Une visite planifiée peut être annoncée au client par texto, avec la date et l’heure. Vos rappels suivent si vous en utilisez, et si elle change, il reçoit un texto que vous pouvez modifier ou arrêter.",
-            "whatsNew.leadSourcesCardTitle": "Sachez d’où viennent vos clients",
-            "whatsNew.leadSourcesCardBody": "Dans Paramètres, Numéros, choisissez un numéro et dites s’il est sur le camion ou dans la publicité. Ses appels et ses textos sont comptés pour vous, et l’onglet Pour vous montre la source qui amène le plus de clients.",
         ]
     )
 }

@@ -6,7 +6,7 @@ import { useRef, useState } from "react";
 
 import { ApiError } from "@/lib/api/error";
 import { useRequestHandoverCode } from "@/lib/api/ownership";
-import { getSupabaseBrowser } from "@/lib/supabase/browser";
+import { proveFactor } from "@/lib/supabase/prove-factor";
 
 /**
  * #537 — proof of identity in front of the things that cannot be undone.
@@ -66,7 +66,8 @@ export type ConfirmableAction =
   | "accept"
   | "close_workspace"
   | "release_number"
-  | "relax_mfa";
+  | "relax_mfa"
+  | "delete_records";
 
 interface Held {
   kind: HandoverConfirmationKind;
@@ -167,31 +168,13 @@ export function useActionConfirmation(): ActionConfirmation {
    */
   const verifyToken = useRef<object | null>(null);
 
-  /**
-   * Prove a factor to Supabase in this browser, then re-run the action with nothing.
-   *
-   * Same dance as the sign-in wall (`components/auth/mfa-challenge.tsx`): list the
-   * factors, take the TOTP one, challenge and verify it. `challengeAndVerify` saves
-   * the refreshed session before it resolves, so the retry's very next request
-   * already carries a token whose proof time is seconds old.
-   */
+  /** Prove a factor in this browser, then re-run the action with nothing. */
   async function proveFactorThenRetry(holding: Held, code: string) {
     const token = {};
     verifyToken.current = token;
     setVerifying(true);
     try {
-      const supabase = getSupabaseBrowser();
-      const { data, error: listError } = await supabase.auth.mfa.listFactors();
-      if (listError) throw listError;
-      // Only VERIFIED factors land in `totp`, and the server only asks for a
-      // reprove of somebody it can already see enrolled — so the first is the one.
-      const factor = data?.totp?.[0];
-      if (!factor) throw new Error("no verified authenticator on this account");
-      const { error: verifyError } = await supabase.auth.mfa.challengeAndVerify({
-        factorId: factor.id,
-        code,
-      });
-      if (verifyError) throw verifyError;
+      await proveFactor(code);
       if (verifyToken.current !== token) return;
       // NO code. The server never wanted one here — it wanted a recent proof, and
       // the session now has one. Passing the digits on would be harmless to the
@@ -234,7 +217,7 @@ export function useActionConfirmation(): ActionConfirmation {
       setHeld(heldRef.current);
       if (!alreadyOpen && kind === "email") {
         // Asked for on open rather than behind a button: a dialog whose only
-        // working control is "Send it again" has wasted somebody's time. Once only:
+        // working control is "Send a new code" has wasted somebody's time. Once only:
         // a second code minted behind somebody still reading the first is how a
         // correct code becomes a wrong one.
         requestCode.mutate(action);

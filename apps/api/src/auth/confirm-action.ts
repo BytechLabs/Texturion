@@ -66,6 +66,13 @@ export type ConfirmableAction = (typeof CONFIRMABLE_ACTIONS)[number];
  */
 const REPROVE_WINDOW_SECONDS = 5 * 60;
 
+/** One proof covers a whole round of deleting, so it lasts longer than for a single act. */
+const DELETING_WINDOW_SECONDS = 10 * 60;
+
+/** Past this many in an hour or a day, moving things to the Trash asks for proof too. */
+const DELETES_AN_HOUR = 50;
+const DELETES_A_DAY = 150;
+
 /** Long enough to sign in and find the delete button again. */
 const RECENT_SIGN_IN_SECONDS = 10 * 60;
 
@@ -202,4 +209,76 @@ export async function requireRecentProof(c: Context<AppEnv>): Promise<Response |
     "To delete your account, sign out, sign in again, and delete it within 10 minutes.",
     { key: "apiRefusals.accountDeleteSignInAgain" },
   );
+}
+
+type Proof = "given" | "authenticator" | "email";
+
+/** Whether this sign-in proved in the last ten minutes who is deleting, and if not, how it can. */
+async function deletingProof(c: Context<AppEnv>): Promise<Proof> {
+  // The same rule as above: an authenticator somebody already had is the only proof
+  // that counts for them, and one added during this sign-in needs the email as well.
+  const timing = (await hasVerifiedFactor(c)) ? await secondFactorTiming(c) : "none";
+  if (timing === "before" || timing === "both") {
+    if (!within(c.get("factorProvedAt"), DELETING_WINDOW_SECONDS)) return "authenticator";
+    if (timing === "before") return "given";
+  }
+  const { data, error } = await getDb(getEnv(c.env)).rpc("api_deleting_proved", {
+    p_company_id: c.get("companyId"),
+    p_user_id: c.get("userId"),
+    p_session_id: c.get("sessionId") ?? null,
+  });
+  if (error) throw new Error(`api_deleting_proved failed: ${error.message}`);
+  return data === true ? "given" : "email";
+}
+
+/**
+ * The refusal names the action, which tells an app to ask for the code itself, send
+ * it to POST /v1/company/ownership/confirm and repeat the same request. An app from
+ * before that shows the sentence.
+ */
+function askForProof(c: Context<AppEnv>, proof: Exclude<Proof, "given">): Response {
+  return errorResponse(
+    c,
+    proof === "authenticator" ? "mfa_reprove_required" : "confirmation_code_required",
+    "This needs a code to make sure it's you. Update the app or reload the page, then try again.",
+    undefined,
+    "delete_records",
+  );
+}
+
+/** Before something is deleted for good. Null when this sign-in has given proof. */
+export async function requireDeletingProof(c: Context<AppEnv>): Promise<Response | null> {
+  const proof = await deletingProof(c);
+  return proof === "given" ? null : askForProof(c, proof);
+}
+
+/** False when `count` more would go past a limit. With proof they are always counted. */
+async function countDeletes(c: Context<AppEnv>, count: number, proved: boolean): Promise<boolean> {
+  const { data, error } = await getDb(getEnv(c.env)).rpc("api_count_deletes", {
+    p_company_id: c.get("companyId"),
+    p_user_id: c.get("userId"),
+    p_count: count,
+    p_hour_limit: DELETES_AN_HOUR,
+    p_day_limit: DELETES_A_DAY,
+    p_proved: proved,
+  });
+  if (error) throw new Error(`api_count_deletes failed: ${error.message}`);
+  return data === true;
+}
+
+/** Before `count` things are deleted. Asks for proof once somebody deletes a lot in an hour or a day. */
+export async function requireProofForMany(
+  c: Context<AppEnv>,
+  count: number,
+): Promise<Response | null> {
+  if (await countDeletes(c, count, false)) return null;
+  const proof = await deletingProof(c);
+  if (proof !== "given") return askForProof(c, proof);
+  await countDeletes(c, count, true);
+  return null;
+}
+
+/** What went along with something already deleted, such as the tasks of a conversation. */
+export async function countAlsoDeleted(c: Context<AppEnv>, count: number): Promise<void> {
+  if (count > 0) await countDeletes(c, count, true);
 }

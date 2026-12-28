@@ -73,6 +73,7 @@ import {
   loadAiSettings,
 } from "../ai/settings";
 import { requireCapability } from "../auth/company";
+import { countAlsoDeleted, requireProofForMany } from "../auth/confirm-action";
 import { alarmOnBulkContactAccess } from "../audit/bulk-contact-alarm";
 import { recordAuditFromRequest } from "../audit/log";
 import { taskSheet } from "../workspace/tasks-export";
@@ -800,6 +801,7 @@ const taskOutcomeSchema = z.object({
   ]),
   correction: taskCorrectionSchema.nullish(),
   task: z.record(z.string(), z.unknown()).nullable().optional(),
+  also_removed: z.number().optional(),
 });
 
 /** Validate a task-RPC jsonb result (garbage → 500 via the thrown error). */
@@ -2023,6 +2025,12 @@ tasksRoutes.post(
           capped: false,
         });
       }
+    }
+
+    if (body.action === "delete") {
+      // The function below deletes at most 500 at a time.
+      const refused = await requireProofForMany(c, Math.min(ids.length, 500));
+      if (refused) return refused;
     }
 
     access ??= await resolveNumberAccess(db, accessScope);
@@ -3462,6 +3470,8 @@ tasksRoutes.delete("/tasks/:id", requireCapability("records.delete"), async (c) 
   if (!scope.success) {
     throw new ApiError("validation_failed", "scope must be this or future.");
   }
+  const refused = await requireProofForMany(c, 1);
+  if (refused) return refused;
   if (scope.data === "future" && current.series_id) {
     const { data, error } = await db.rpc("api_delete_task_series", {
       p_company_id: companyId,
@@ -3473,6 +3483,7 @@ tasksRoutes.delete("/tasks/:id", requireCapability("records.delete"), async (c) 
     if (result.outcome === "not_found") {
       return errorResponse(c, "not_found", "No such task.");
     }
+    await countAlsoDeleted(c, result.also_removed ?? 0);
     await syncRemindersAfterWrite(c, { companyId, taskId: id, userId });
     if (result.correction) return c.json({ correction: result.correction });
     return c.body(null, 204);

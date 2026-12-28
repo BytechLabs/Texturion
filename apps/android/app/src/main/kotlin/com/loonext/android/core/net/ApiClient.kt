@@ -10,9 +10,14 @@ import com.loonext.android.core.data.SavedTick
 import com.loonext.android.core.data.isOfflineRead
 import com.loonext.android.core.data.showSavedTicks
 import com.loonext.android.core.diag.RecentErrors
+import com.loonext.android.core.ownership.HandoverConfirmation
+import com.loonext.android.core.ownership.ProofDemand
+import com.loonext.android.core.ownership.ProofDesk
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.sync.Mutex
@@ -43,6 +48,8 @@ class ApiClient(
     private val isOffline: () -> Boolean = { false },
     /** D226: ticks still waiting for a signal, shown in everything that is read. */
     private val savedTicks: suspend () -> List<SavedTick> = { emptyList() },
+    /** Where a request waits while the person types the code the server wants first. */
+    val proofs: ProofDesk = ProofDesk(CoroutineScope(SupervisorJob() + Dispatchers.Default)),
 ) {
     companion object {
         /**
@@ -237,9 +244,8 @@ class ApiClient(
     ): T = decodeBody(path, raw("DELETE", path, query = query, companyId = companyId))
 
     /**
-     * Execute a request and return the response body text. 401 triggers ONE
-     * single-flight refresh + retry; a second 401 (or a failed refresh) signs
-     * the user out.
+     * Execute a request and return the response body text. When the server wants a code first,
+     * the person is asked for it and the same request goes out again.
      */
     suspend fun raw(
         method: String,
@@ -249,6 +255,52 @@ class ApiClient(
         companyId: String? = null,
         idempotencyKey: String? = null,
         expectedUserId: String? = null,
+    ): String = try {
+        send(method, path, query, body, companyId, idempotencyKey, expectedUserId)
+    } catch (refusal: ApiException) {
+        val userId = sessionStore.current()?.userId
+        if (refusal.prove == null || companyId == null || userId == null) throw refusal
+        proofs.outlastingTheScreen {
+            prove(refusal, companyId, userId)
+            // An authenticator set up during this sign-in is followed by the emailed code.
+            try {
+                send(method, path, query, body, companyId, idempotencyKey, userId)
+            } catch (next: ApiException) {
+                if (next.prove == null || next.code == refusal.code) throw next
+                prove(next, companyId, userId)
+                send(method, path, query, body, companyId, idempotencyKey, userId)
+            }
+        }
+    }
+
+    /** Returns once the person proved it. Throws [refusal] when nobody can be asked. */
+    private suspend fun prove(refusal: ApiException, companyId: String, userId: String) {
+        val kind = HandoverConfirmation.kindOf(refusal.code) ?: throw refusal
+        val action = refusal.prove ?: throw refusal
+        val given = proofs.ask(ProofDemand(kind, action, companyId, userId)) ?: throw refusal
+        if (!given) {
+            throw ApiException(
+                refusal.code,
+                refusal.message,
+                refusal.httpStatus,
+                messageKey = "common.errNotDeletedNoCode",
+            )
+        }
+    }
+
+    /**
+     * One request, as the signed-in person. 401 triggers ONE
+     * single-flight refresh + retry; a second 401 (or a failed refresh) signs
+     * the user out.
+     */
+    private suspend fun send(
+        method: String,
+        path: String,
+        query: Map<String, String?>,
+        body: String?,
+        companyId: String?,
+        idempotencyKey: String?,
+        expectedUserId: String?,
     ): String {
         val session = freshSession() ?: throw ApiException(
             ApiErrorCode.UNAUTHORIZED,
@@ -383,6 +435,7 @@ class ApiClient(
                 messageKey = parsed?.error?.message_key
                     ?: if (serverMessage == null) "common.somethingWentWrong" else null,
                 messageVars = parsed?.error?.message_vars.orEmpty(),
+                prove = parsed?.error?.prove,
             )
         }
     }

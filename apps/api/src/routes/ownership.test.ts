@@ -824,3 +824,59 @@ describe("#537 — proving it is you before the business moves", () => {
     await expect(res.json()).resolves.toEqual({ sent: true });
   });
 });
+
+describe("the code asked for before deleting", () => {
+  const post = async (path: string, body: unknown, sb: SupabaseStub, ...rest: never[]) => {
+    stubFetch(jwksRoute(auth), sb.route, ...rest);
+    return apiRequest(app, env, await auth.token(), `/v1/company/ownership/${path}`, {
+      method: "POST", companyId: COMPANY_ID, body,
+    });
+  };
+
+  it.each([
+    ["en", "Founder Plumbing: your code to delete", "somebody else is using your account"],
+    ["fr-CA", "Founder Plumbing : votre code pour supprimer", "utilise votre compte"],
+  ])("says in %s what it is for, to the person who asked", async (locale, subject, warning) => {
+    const sb = stub({ role: "admin" });
+    sb.on("POST", "/rest/v1/rpc/api_issue_delete_code", () => "424242");
+    sb.on("GET", "/rest/v1/profiles", () => ({ locale }));
+    const mail = mailStub();
+    const res = await post("confirm-code", { action: "delete_records" }, sb, mail.route as never);
+    expect(res.status).toBe(200);
+    expect(mail.sent).toHaveLength(1);
+    expect(mail.sent[0]).toMatchObject({
+      subject,
+      text: expect.stringContaining("424242"),
+    });
+    expect([mail.sent[0].to].flat()).toEqual([`${auth.subject}@crew.example`]);
+    expect(JSON.stringify(mail.sent[0])).toContain(warning);
+    expect(sb.find("POST", "/rest/v1/rpc/api_issue_delete_code")[0].body).toEqual({
+      p_company_id: COMPANY_ID, p_user_id: auth.subject, p_session_id: auth.sessionId,
+    });
+  });
+
+  it("proves it for the sign-in that gave it", async () => {
+    const sb = stub({ role: "admin" });
+    sb.on("POST", "/rest/v1/rpc/api_prove_deleting", () => true);
+    const res = await post("confirm", { action: "delete_records", code: "424242" }, sb);
+    await expect(res.json()).resolves.toEqual({ confirmed: true });
+    expect(sb.find("POST", "/rest/v1/rpc/api_prove_deleting")[0].body).toEqual({
+      p_company_id: COMPANY_ID,
+      p_user_id: auth.subject,
+      p_session_id: auth.sessionId,
+      p_code: "424242",
+    });
+  });
+
+  it("says one thing about a code that did not work, and proves nothing else", async () => {
+    const sb = stub({ role: "admin" });
+    sb.on("POST", "/rest/v1/rpc/api_prove_deleting", () => false);
+    const wrong = await post("confirm", { action: "delete_records", code: "000000" }, sb);
+    expect(wrong.status).toBe(403);
+    await expect(wrong.json()).resolves.toMatchObject({
+      error: { code: "confirmation_code_required" },
+    });
+    const other = await post("confirm", { action: "close_workspace", code: "424242" }, sb);
+    expect(other.status).toBe(422);
+  });
+});

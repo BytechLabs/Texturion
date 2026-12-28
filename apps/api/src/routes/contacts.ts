@@ -50,6 +50,7 @@ import { alarmOnBulkContactAccess } from "../audit/bulk-contact-alarm";
 import { resolveDestinationClock } from "../messaging/destination-clock";
 import { assertMintRateWithinLimit } from "../attachments/egress";
 import { requireCapability } from "../auth/company";
+import { requireDeletingProof, requireProofForMany } from "../auth/confirm-action";
 import { NOTE_ONLY_MESSAGE, resolveNumberAccess } from "../auth/number-access";
 import type { AppEnv } from "../context";
 import { answerersByCall } from "../calls/answerers";
@@ -2527,7 +2528,11 @@ async function customerErasure(c: Context<AppEnv>, start: boolean) {
   const db = getDb(getEnv(c.env));
   const companyId = c.get("companyId");
   const userId = c.get("userId");
-  if (start) await parseJsonBody(c, customerErasureConfirmation);
+  if (start) {
+    await parseJsonBody(c, customerErasureConfirmation);
+    const refused = await requireDeletingProof(c);
+    if (refused) return refused;
+  }
   const { hiddenNumberIds } = await resolveNumberAccess(db, { companyId, userId, role: c.get("role") });
   const result = unwrap<{ state: string }>(
     await db.rpc("api_contact_erasure", {
@@ -2557,6 +2562,8 @@ contactsRoutes.post("/contacts/:id/erase", requireCapability("records.delete"), 
  */
 contactsRoutes.delete("/contacts/:id", requireCapability("records.delete"), async (c) => {
   const id = pathUuid(c, "id");
+  const refused = await requireProofForMany(c, 1);
+  if (refused) return refused;
   const db = getDb(getEnv(c.env));
   const rows = unwrap<{ id: string }[]>(
     await db
@@ -3465,6 +3472,8 @@ contactsRoutes.post(
   async (c) => {
     const from = pathUuid(c, "id");
     const body = await parseJsonBody(c, mergeSchema);
+    const refused = await requireProofForMany(c, 1);
+    if (refused) return refused;
     const companyId = c.get("companyId");
     const db = getDb(getEnv(c.env));
 
@@ -3795,6 +3804,8 @@ contactsRoutes.post(
     const applied: { id: string; previous: Record<string, unknown> }[] = [];
 
     if (body.action === "delete") {
+      const refused = await requireProofForMany(c, liveIds.length);
+      if (refused) return refused;
       for (let i = 0; i < liveIds.length; i += IMPORT_CHUNK) {
         const rows = unwrap<{ id: string }[]>(
           await db
