@@ -34,6 +34,7 @@ import { z } from "zod";
 
 import { recordAuditFromRequest } from "../audit/log";
 import { requireAnyCapability, requireCapability } from "../auth/company";
+import { requireSignInProof } from "../auth/confirm-action";
 import { assertNumberLevel } from "../auth/number-access";
 import { assertCanCharge, connectCountryFor, createConnectAccount, createDashboardLink, createOnboardingLink, isConnectPlatformNotReady, loadConnectAccount, readinessOf, refreshConnectAccount } from '../billing/connect';
 import type { ConnectAccountRow } from '../billing/connect';
@@ -291,6 +292,8 @@ paymentAccountRoutes.post(
   // an admin is untrusted, but because it is not theirs to answer for.
   requireCapability("workspace.own"),
   async (c) => {
+    const unproved = await requireSignInProof(c, "open_payments");
+    if (unproved) return unproved;
     const env = getEnv(c.env);
     const db = getDb(env);
     const companyId = c.get("companyId");
@@ -356,6 +359,8 @@ paymentAccountRoutes.get(
   "/payments/account/dashboard",
   requireCapability("billing.manage"),
   async (c) => {
+    const unproved = await requireSignInProof(c, "open_payments");
+    if (unproved) return unproved;
     const env = getEnv(c.env);
     const db = getDb(env);
     const row = await loadConnectAccount(db, c.get("companyId"));

@@ -22,6 +22,9 @@ final class WorkspaceExportCardTests: XCTestCase {
         let server = AnsweringServer([
             "GET /v1/exports": #"{"data":[],"next_cursor":null}"#,
             "POST /v1/exports": #"{"export_id":"e1","already_building":false}"#,
+            "GET /v1/exports/e1": row(
+                status: "ready", files: #"{"name":"a.zip","url":"https://files.test/fresh","size_bytes":1}"#
+            ),
         ])
         let store = signedInStore()
         let repo = SettingsRepository(
@@ -31,6 +34,8 @@ final class WorkspaceExportCardTests: XCTestCase {
         XCTAssertEqual(started.export_id, "e1")
         let page = try await repo.dataExports("c1", kind: "workspace")
         XCTAssertTrue(page.data.isEmpty)
+        let linked = try await repo.exportWithLinks("c1", id: "e1")
+        XCTAssertEqual(linked.files.map(\.url), ["https://files.test/fresh"])
     }
 
     func testOnlyOwnersAndAdminsMayTakeACopy() {

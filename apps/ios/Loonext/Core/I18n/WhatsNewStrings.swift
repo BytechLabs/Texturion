@@ -25,8 +25,8 @@ enum WhatsNewStrings {
             "whatsNew.quotesFollowUpBody": "Tick “Remind them after 3 and 7 days” when you write a quote. The reminders stop when the customer answers. If they say yes in a call, press the quote and choose “They said yes”.",
             "whatsNew.automaticTextsStartOffTitle": "Automatic texts are off until you turn them on",
             "whatsNew.automaticTextsStartOffBody": "“Text the customer back” in an emergency and “Ask how it went after a task” are now off, unless you had set them yourself. Your team still gets the emergency alert. Turn on what you want in Settings.",
-            "whatsNew.codeBeforeDeletingTitle": "A code before anything is gone for good",
-            "whatsNew.codeBeforeDeletingBody": "Deleting forever, erasing a customer, deleting more than 50 things in an hour, making somebody an admin and changing two-factor now ask for a code from your email or authenticator app. One code lasts ten minutes.",
+            "whatsNew.codeBeforeDeletingTitle": "A code before what matters most",
+            "whatsNew.codeBeforeDeletingBody": "Deleting for good, exporting, payment details, two-factor changes and making somebody an admin now ask for a code from your email or authenticator app. One code lasts ten minutes.",
         ],
         frCA: [
             "whatsNew.doneSaysWhenTitle": "Voyez quand le travail a été terminé",
@@ -51,8 +51,8 @@ enum WhatsNewStrings {
             "whatsNew.quotesFollowUpBody": "Cochez « Envoyer un rappel après 3 et 7 jours » en écrivant un devis. Les rappels s’arrêtent quand le client répond. S’il dit oui au téléphone, touchez le devis et choisissez « Le client a dit oui ».",
             "whatsNew.automaticTextsStartOffTitle": "Les textos automatiques sont désactivés au départ",
             "whatsNew.automaticTextsStartOffBody": "La réponse au client en cas d’urgence et « Demander comment ça s’est passé » sont désactivées, sauf si vous les aviez réglées. Votre équipe reçoit toujours l’alerte. Activez ce que vous voulez dans les paramètres.",
-            "whatsNew.codeBeforeDeletingTitle": "Un code avant de supprimer pour de bon",
-            "whatsNew.codeBeforeDeletingBody": "Un code de votre courriel ou de votre application d’authentification est demandé pour supprimer pour de bon, supprimer plus de 50 choses en une heure, nommer un administrateur ou modifier la double authentification.",
+            "whatsNew.codeBeforeDeletingTitle": "Un code avant ce qui compte le plus",
+            "whatsNew.codeBeforeDeletingBody": "Supprimer pour de bon, exporter, ouvrir les informations de paiement, modifier la double authentification ou nommer un administrateur demande un code, valable dix minutes.",
         ]
     )
 }

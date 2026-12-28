@@ -54,6 +54,8 @@ export interface RequestOptions {
   /** Query string parameters; undefined values are dropped. */
   searchParams?: Record<string, string | number | boolean | undefined>;
   signal?: AbortSignal;
+  /** The answer is a file, so it comes back as the Response itself. */
+  isFile?: boolean;
 }
 
 export type ApiRequest = <T>(path: string, options?: RequestOptions) => Promise<T>;
@@ -169,6 +171,7 @@ export function createApiClient(config: ApiClientConfig): ApiRequest {
       if (renewed === null || (renewed && response.status === 401)) config.onSessionEnded?.();
     }
 
+    if (options.isFile && response.ok) return response as T;
     if (response.status === 204) {
       return undefined as T;
     }

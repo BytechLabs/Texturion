@@ -96,6 +96,7 @@ vi.mock("@/lib/hooks/use-action-confirmation", () => ({
 vi.mock("@/lib/api/exports", () => ({
   useDataExports: () => ({ isPending: false, data: { data: [] } }),
   useRequestDataExport: () => ({ isPending: false, mutate: vi.fn() }),
+  useExportLinks: () => ({ isPending: false, mutate: vi.fn() }),
 }));
 
 

@@ -45,6 +45,7 @@ import {
   CONFIRMABLE_ACTIONS,
   PROVED_ACTIONS,
   requireActionConfirmation,
+  requireSignInProof,
 } from "../auth/confirm-action";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
@@ -165,6 +166,8 @@ ownershipRoutes.post(
   requireCapability("workspace.own"),
   async (c) => {
     const body = await parseJsonBody(c, backupSchema);
+    const unproved = await requireSignInProof(c, "name_backup");
+    if (unproved) return unproved;
     const companyId = c.get("companyId");
     const db = getDb(getEnv(c.env));
 

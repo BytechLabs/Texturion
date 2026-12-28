@@ -7,15 +7,17 @@ import type { DataExport } from "@/lib/api/types";
 
 import { ExportDataCard } from "./export-data-card";
 
-const { newest, start } = vi.hoisted(() => ({
+const { newest, start, links } = vi.hoisted(() => ({
   newest: { current: undefined as DataExport | undefined },
   start: vi.fn(),
+  links: vi.fn(),
 }));
 
 vi.mock("@/lib/api/exports", async (original) => ({
   ...(await original<typeof ExportsApi>()),
   useDataExports: () => ({ isPending: false, data: { data: newest.current ? [newest.current] : [] } }),
   useRequestDataExport: () => ({ isPending: false, mutate: start }),
+  useExportLinks: () => ({ isPending: false, mutate: links }),
 }));
 
 function row(overrides: Partial<DataExport>): DataExport {
@@ -42,6 +44,7 @@ const zip = (number: number, bytes: number) => ({
 beforeEach(() => {
   newest.current = undefined;
   start.mockReset();
+  links.mockReset();
 });
 
 afterEach(cleanup);
@@ -73,8 +76,11 @@ describe("the export row", () => {
     render(<ExportDataCard />);
     screen.getByText("Made on Dec 3, 2026. We delete it on Dec 10, 2026.");
     open();
-    expect(screen.getByRole("link", { name: "Download (46 MB)" }).getAttribute("href"))
-      .toBe("https://files.test/1");
+    const goTo = vi.spyOn(window.location, "assign").mockReturnValue();
+    fireEvent.click(screen.getByRole("button", { name: "Download (46 MB)" }));
+    expect(links).toHaveBeenCalledExactlyOnceWith("e1", expect.anything());
+    links.mock.calls[0]?.[1].onSuccess(row({ files: [{ ...zip(1, 0), url: "https://files.test/fresh" }] }));
+    expect(goTo).toHaveBeenCalledExactlyOnceWith("https://files.test/fresh");
     expect(screen.queryByText(/One zip file/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Make a new export" }));
     expect(start).toHaveBeenCalledOnce();
@@ -84,17 +90,19 @@ describe("the export row", () => {
     newest.current = row({ files: [zip(1, 0)] });
     render(<ExportDataCard />);
     open();
-    expect(screen.getByRole("link").textContent).toBe("Download");
+    expect(screen.getByRole("button", { name: "Download" })).toBeInstanceOf(Element);
   });
 
   it("lists the parts of a workspace too big for one zip", () => {
     newest.current = row({ files: [zip(1, 1_200_000_000), zip(2, 700_000_000)] });
     render(<ExportDataCard />);
     open();
-    expect(screen.getAllByRole("link").map((part) => part.textContent))
+    expect(screen.getAllByRole("button", { name: /^Download/ }).map((part) => part.textContent))
       .toEqual(["Download 1 of 2 (1.1 GB)", "Download 2 of 2 (668 MB)"]);
-    expect(screen.getAllByRole("link").map((part) => part.getAttribute("href")))
-      .toEqual(["https://files.test/1", "https://files.test/2"]);
+    const goTo = vi.spyOn(window.location, "assign").mockReturnValue();
+    fireEvent.click(screen.getByRole("button", { name: /^Download 2 of 2/ }));
+    links.mock.calls[0]?.[1].onSuccess(newest.current);
+    expect(goTo).toHaveBeenCalledExactlyOnceWith("https://files.test/2");
   });
 
   it("says when the last one failed, and lets them try again", () => {

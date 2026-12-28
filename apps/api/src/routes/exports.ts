@@ -17,6 +17,7 @@ import type { Context } from "hono";
 import { alarmOnBulkContactAccess } from "../audit/bulk-contact-alarm";
 import { recordAuditFromRequest } from "../audit/log";
 import { requireCapability } from "../auth/company";
+import { requireSignInProof } from "../auth/confirm-action";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { getEnv } from "../env";
@@ -116,6 +117,8 @@ function startBuilding(c: Context<AppEnv>): void {
 }
 
 exportsRoutes.post("/exports", requireCapability("contacts.bulk"), async (c) => {
+  const unproved = await requireSignInProof(c, "export_data");
+  if (unproved) return unproved;
   const companyId = c.get("companyId");
   const db = getDb(getEnv(c.env));
 
@@ -263,7 +266,7 @@ exportsRoutes.get("/exports", requireCapability("workspace.access"), async (c) =
       requested_at: row.requested_at,
       completed_at: row.completed_at,
       expires_at: row.expires_at,
-      files: await signFiles(c, row),
+      files: await signFiles(c, row, false),
     })),
   );
   return c.json({ data, next_cursor: null });
@@ -290,16 +293,21 @@ function exportActions(
   };
 }
 
-/** An expired export lists nothing, because its files are gone. */
+/**
+ * An expired export lists nothing, because its files are gone. The copy of a workspace
+ * gets its links only once somebody has proved who they are, when it is downloaded. Until
+ * then they lead to a page that says the link has ended, which older apps can show.
+ */
 async function signFiles(
   c: Context<AppEnv>,
   row: ExportRow,
+  isProved: boolean,
 ): Promise<{ name: string; url: string; size_bytes?: number }[]> {
   if (!exportActions(row, c.get("role")).allowed_actions.includes("download")) return [];
   const env = getEnv(c.env);
   const db = getDb(env);
   if (row.kind === "workspace") {
-    return exportZipLinks(env, db, row, Date.now() + DOWNLOAD_TTL_SECONDS * 1000);
+    return exportZipLinks(env, db, row, isProved ? Date.now() + DOWNLOAD_TTL_SECONDS * 1000 : 0);
   }
   const prefix = row.storage_prefix;
   if (!prefix) return [];
@@ -328,6 +336,7 @@ async function signFiles(
   return links;
 }
 
+/** One export with links that download it. */
 exportsRoutes.get("/exports/:id", requireCapability("workspace.access"), async (c) => {
   const db = getDb(getEnv(c.env));
   const rows = unwrap<ExportRow[]>(
@@ -346,6 +355,10 @@ exportsRoutes.get("/exports/:id", requireCapability("workspace.access"), async (
   );
   const [row] = rows;
   if (!row) return errorResponse(c, "not_found", "No such export.");
+  if (row.kind === "workspace") {
+    const unproved = await requireSignInProof(c, "export_data");
+    if (unproved) return unproved;
+  }
   const role = c.get("role");
   return c.json({
     ...exportActions(row, role),
@@ -357,6 +370,6 @@ exportsRoutes.get("/exports/:id", requireCapability("workspace.access"), async (
     requested_at: row.requested_at,
     completed_at: row.completed_at,
     expires_at: row.expires_at,
-    files: await signFiles(c, row),
+    files: await signFiles(c, row, true),
   });
 });
