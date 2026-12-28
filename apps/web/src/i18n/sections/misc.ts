@@ -192,8 +192,7 @@ export const miscEn = {
   /* The workspace gate (lib/company/provider.tsx). Same note as the error
      boundaries: these three render ABOVE the LocaleProvider this file's own
      component mounts, so they read English until one sits higher. */
-  workspaceLoadFailed:
-    "We couldn't load your workspace. Check your connection and try again.",
+  workspaceLoadFailed: "We couldn't load your workspace. Check your connection.",
   workspaceTakingYouToSetup: "Taking you to setup…",
   workspaceLoading: "Loading your workspace…",
 
@@ -464,9 +463,7 @@ export const miscFr: Translated<typeof miscEn> = {
   showPassword: "Afficher le mot de passe",
   hidePassword: "Masquer le mot de passe",
 
-  workspaceLoadFailed:
-    "Impossible de charger votre espace de travail. Vérifiez votre connexion " +
-    "et réessayez.",
+  workspaceLoadFailed: "Impossible de charger votre espace de travail. Vérifiez votre connexion.",
   workspaceTakingYouToSetup: "Ouverture de la configuration…",
   workspaceLoading: "Chargement de votre espace de travail…",
 
