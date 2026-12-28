@@ -58,8 +58,8 @@ object SetupStrings : AppStrings.Section {
         "setup.startsWhenMoved" to
             "Your number keeps working with your current carrier until it moves, usually in a few business days to about two weeks.",
         "setup.pay" to "Continue to payment",
-        "setup.moneyBack" to
-            "Not for you? Tell us within 30 days and get your whole first payment back.",
+        "setup.cancelAnyTime" to
+            "Cancel any time in Settings. Payments aren't refunded.",
         "setup.paid" to "Opening your workspace",
     )
 
@@ -121,9 +121,9 @@ object SetupStrings : AppStrings.Section {
         "setup.startsWhenMoved" to
             "Votre numéro continue de fonctionner chez votre fournisseur actuel jusqu'au transfert, généralement de quelques jours ouvrables à environ deux semaines.",
         "setup.pay" to "Continuer vers le paiement",
-        "setup.moneyBack" to
-            "Ça ne vous convient pas ? Dites-le-nous dans les 30 jours et récupérez la totalité " +
-            "de votre premier paiement.",
+        "setup.cancelAnyTime" to
+            "Annulez quand vous voulez dans Paramètres. " +
+            "Les paiements ne sont pas remboursés.",
         "setup.paid" to "Ouverture de votre espace de travail",
     )
 }

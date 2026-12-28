@@ -316,7 +316,7 @@ begin
   select count(*) into n_trig from pg_trigger
   where tgrelid='public.attachments'::regclass and not tgisinternal
     and tgname <> 'attachments_note_file_broadcast'
-    and tgfoid <> 'public.same_company()'::regprocedure;
+    and tgfoid not in ('public.same_company()'::regprocedure, 'public.company_never_changes()'::regprocedure);
   if n_trig is distinct from 0 then
     raise exception 'A9 FAILED: attachments must have no trigger that rewrites it (append-only; no moddatetime), found %', n_trig;
   end if;

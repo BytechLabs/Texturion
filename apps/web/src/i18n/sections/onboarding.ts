@@ -122,7 +122,7 @@ export const onboardingEn = {
     "Optional. Turn on only what you need. Add or remove them any time.",
   sendingToCheckout: "Opening payment…",
   continueToCheckout: "Continue to payment",
-  moneyBack: "Not for you? Tell us within 30 days and get your whole first payment back.",
+  cancelAnyTime: "Cancel any time in Settings. Payments aren't refunded.",
   checkoutOpenFailed:
     "We couldn't open checkout. This is usually a brief connection hiccup. " +
     "Check your connection and try again.",
@@ -624,8 +624,8 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
     "Facultatif. Activez seulement ce dont vous avez besoin. Ajoutez-les ou retirez-les quand vous voulez.",
   sendingToCheckout: "Ouverture du paiement…",
   continueToCheckout: "Continuer vers le paiement",
-  moneyBack:
-    "Ça ne vous convient pas ? Dites-le-nous dans les 30 jours et récupérez la totalité de votre premier paiement.",
+  cancelAnyTime:
+    "Annulez quand vous voulez dans Paramètres. Les paiements ne sont pas remboursés.",
   checkoutOpenFailed:
     "Impossible d'ouvrir le paiement. C'est habituellement un bref pépin de " +
     "connexion. Vérifiez votre connexion et réessayez.",

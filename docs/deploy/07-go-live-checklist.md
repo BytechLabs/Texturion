@@ -98,8 +98,7 @@ Sourced from `docs/marketing/BLUEPRINT.md:979-985` and `docs/marketing/COPY.md:3
       (Instatus / BetterStack free tier) and link it in the footer; a
       deliverability-gated SMS product cannot launch without one
       (`docs/marketing/BLUEPRINT.md:984-985,1050`).
-- [ ] **Refund-guarantee wording + one-line Stripe refund runbook**
-      (`docs/marketing/BLUEPRINT.md:982`).
+- [ ] **Refunds page + one-line Stripe refund runbook** (D310).
 - [ ] Legal set published: Terms, Privacy, AUP, DPA + sub-processors, Security, Status
       (`docs/marketing/competitor-site-teardowns.md:191`).
 

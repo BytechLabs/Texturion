@@ -57,20 +57,20 @@ enum MediaKind: String, Sendable {
 /// row only had a `has_attachments` boolean and every client guessed a noun.
 /// This is the one place that turns a kind plus a count into words.
 /// Mirrors `attachmentLabel` in apps/web/src/lib/attachments/media-label.ts.
-func attachmentLabel(kind: MediaKind?, count: Int) -> String {
-    let n = max(count, 1)
-    let many = n > 1
-    switch kind {
-    case .image: return many ? "\(n) photos" : "Photo"
-    case .audio: return many ? "\(n) audio messages" : "Audio message"
-    case .video: return many ? "\(n) videos" : "Video"
-    case .contact: return many ? "\(n) contact cards" : "Contact card"
-    case .calendar: return many ? "\(n) calendar invites" : "Calendar invite"
-    case .document: return many ? "\(n) PDFs" : "PDF"
-    case .text: return many ? "\(n) text files" : "Text file"
+func attachmentLabel(kind: MediaKind?, count: Int, locale: String?) -> String {
+    let many = count > 1
+    let key = switch kind {
+    case .image: many ? "domain.attachmentImageMany" : "domain.attachmentImageOne"
+    case .audio: many ? "domain.attachmentAudioMany" : "domain.attachmentAudioOne"
+    case .video: many ? "domain.attachmentVideoMany" : "domain.attachmentVideoOne"
+    case .contact: many ? "domain.attachmentContactMany" : "domain.attachmentContactOne"
+    case .calendar: many ? "domain.attachmentCalendarMany" : "domain.attachmentCalendarOne"
+    case .document: many ? "domain.attachmentDocumentMany" : "domain.attachmentDocumentOne"
+    case .text: many ? "domain.attachmentTextMany" : "domain.attachmentTextOne"
     // Unknown kind, or a message carrying a MIXED set: the honest noun.
-    case .file, .none: return many ? "\(n) attachments" : "Attachment"
+    case .file, .none: many ? "domain.attachmentFileMany" : "domain.attachmentFileOne"
     }
+    return AppStrings.translate(locale, key, ["count": String(count)])
 }
 
 /// The kind every attachment shares, or nil when they disagree (a mixed set

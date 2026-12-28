@@ -219,6 +219,8 @@ async function resolveDestination(
     .eq("company_id", row.company_id)
     .eq("conversation_id", row.conversation_id)
     .eq("direction", "inbound")
+    // A thumbs-up on an earlier text answers nothing.
+    .is("reaction_to_message_id", null)
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();

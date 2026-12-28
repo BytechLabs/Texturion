@@ -188,6 +188,17 @@ describe("GettingStartedCard reads only what it still needs", () => {
       window.localStorage.getItem("loonext:getting-started-replied:c-1"),
     ).toBeNull();
   });
+
+  it("GS-6: a conversation that ends with their text counts, also when a new month has no texts yet", () => {
+    setUpOwnerData(0);
+    useConversations.mockReturnValue({
+      data: { pages: [{ data: [{ id: "conv-1", last_message: { direction: "outbound" } }] }] },
+    });
+
+    render("owner");
+
+    expect(screen.getByRole("button", { name: "Next: Invite a teammate" })).toBeInstanceOf(HTMLElement);
+  });
 });
 
 describe("GettingStartedCard while it loads", () => {

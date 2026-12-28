@@ -270,6 +270,16 @@ export function MessageList({
     el.scrollTop = el.scrollHeight;
     didInitialScroll.current = true;
   }, [items.length, liveAnchor, listPending]);
+  // Back from an old message to the newest: it opens at the bottom, as if for the first time.
+  useLayoutEffect(() => {
+    if (!listPending || liveAnchor || !didInitialScroll.current) return;
+    didInitialScroll.current = false;
+    openedAtTarget.current = null;
+    settle.current = null;
+    prevLastMessageId.current = undefined;
+    atBottomRef.current = true;
+    setAtBottom(true);
+  }, [listPending, liveAnchor]);
 
   const scrollToBottom = useCallback(
     (behavior: ScrollBehavior = "auto") => {
@@ -513,7 +523,7 @@ export function MessageList({
   const lastText = messages.findLast((message) => message.direction !== "note");
   const lastTextId = lastText?.direction === "outbound" ? lastText.id : undefined;
   const lastMessageId = lastMessage?.id;
-  const prevLastMessageId = useRef(lastMessageId);
+  const prevLastMessageId = useRef<string | undefined>(lastMessageId);
   const [announcement, setAnnouncement] = useState("");
   // The just-arrived message gets the G2 200ms fade + 4px rise — arrivals
   // only, never replayed as virtual rows re-mount while scrolling.

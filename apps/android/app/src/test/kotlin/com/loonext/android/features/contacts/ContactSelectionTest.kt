@@ -170,4 +170,16 @@ class ContactSelectionTest {
         assertEquals("name,phone\r\nDana,+14155550101\r\nDana,+14155550101", file)
         assertTrue(server.sent.isEmpty())
     }
+
+    @Test
+    fun `an export keeps the search, the tag and the custom field of the list`() {
+        server.answer("GET /v1/contacts/export", "name,phone")
+
+        runBlocking { ContactMutations(server.graph.api, "").exportCsv("co_1", "smith", "tag_1", "system" to "Oil") }
+
+        assertEquals(
+            listOf("GET /v1/contacts/export?q=smith&tag_id=tag_1&field=system&value=Oil"),
+            server.asked.filter { "/export" in it },
+        )
+    }
 }

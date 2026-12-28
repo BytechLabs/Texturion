@@ -41,6 +41,7 @@ export const BLOG_POSTS: BlogPost[] = [
     dateline: "GUIDE",
     datePublished: "July 10, 2026",
     datePublishedIso: "2026-07-10",
+    dateModifiedIso: "2026-12-28",
     readingMinutes: 6,
   },
   {
@@ -51,7 +52,7 @@ export const BLOG_POSTS: BlogPost[] = [
     dateline: "GUIDE",
     datePublished: "July 10, 2026",
     datePublishedIso: "2026-07-10",
-    dateModifiedIso: "2026-11-27",
+    dateModifiedIso: "2026-12-28",
     readingMinutes: 6,
   },
   {
@@ -63,6 +64,7 @@ export const BLOG_POSTS: BlogPost[] = [
     dateline: "GUIDE",
     datePublished: "July 10, 2026",
     datePublishedIso: "2026-07-10",
+    dateModifiedIso: "2026-12-28",
     readingMinutes: 6,
   },
   {
@@ -73,7 +75,7 @@ export const BLOG_POSTS: BlogPost[] = [
     dateline: "PRICING",
     datePublished: "July 10, 2026",
     datePublishedIso: "2026-07-10",
-    dateModifiedIso: "2026-11-27",
+    dateModifiedIso: "2026-12-28",
     readingMinutes: 8,
   },
   {
@@ -130,7 +132,7 @@ export const BLOG_POSTS: BlogPost[] = [
     dateline: "NUMBERS",
     datePublished: "July 10, 2026",
     datePublishedIso: "2026-07-10",
-    dateModifiedIso: "2026-11-27",
+    dateModifiedIso: "2026-12-28",
     readingMinutes: 5,
   },
   {

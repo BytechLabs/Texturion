@@ -7,6 +7,8 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.forYouInOneListBody" to "What needs you now is on top: a text that didn’t go, today’s visits, a new customer, a late task, somebody who called. Everything else is one line, such as the money you’re owed. Press a line to open it.",
         "whatsNew.inviteWithALinkTitle" to "Invite somebody with a link",
         "whatsNew.inviteWithALinkBody" to "On the Team page, type a name and text them the link, no email needed. Choose their role and which numbers they can use before they join, and change it any time by pressing their name.",
+        "whatsNew.textsThatDidNotSendTitle" to "A text that didn't go out stays where you wrote it",
+        "whatsNew.textsThatDidNotSendBody" to "On the website, a text now shows in the conversation as you send it. Lost your signal? It says \"Not sent\" there and in the inbox, and one press sends it again. The customer never gets it twice.",
         "whatsNew.olderIphonesTitle" to "Loonext runs on iPhones with iOS 17 and later",
         "whatsNew.olderIphonesBody" to "The app used to need iOS 26. Now a crew member with an older iPhone, such as an XS or XR, can install it too.",
         "whatsNew.whatTheyNeedFirstTitle" to "See what a customer needs first",
@@ -25,8 +27,6 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.plannerOneWeekBody" to "See who’s doing what this week. Pick a task, the people and the days, and it’s booked and on their list. Don’t know who yet? Book the day and choose later. When plans change, move one visit or the whole day.",
         "whatsNew.bookedVisitsReachCustomersTitle" to "Customers hear about booked visits",
         "whatsNew.bookedVisitsReachCustomersBody" to "When you book a visit, choose “Text Maria about this visit” and Loonext sends the day and time. Your reminders follow if you use them, and if the visit moves the customer gets a text you can edit or stop.",
-        "whatsNew.leadSourcesCardTitle" to "See where your customers come from",
-        "whatsNew.leadSourcesCardBody" to "In Settings, Numbers, press a number and say whether it's on the truck, in the ad or somewhere else. Its calls and texts are counted for you, and For you shows which source brings the most customers.",
     )
 
     override val frCA = mapOf(
@@ -34,6 +34,8 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.forYouInOneListBody" to "Ce qui vous attend est en haut : un texto non envoyé, les visites du jour, un nouveau client, une tâche en retard, un appel manqué. Le reste tient en une ligne, comme l’argent qu’on vous doit. Touchez-la pour l’ouvrir.",
         "whatsNew.inviteWithALinkTitle" to "Invitez quelqu’un avec un lien",
         "whatsNew.inviteWithALinkBody" to "Dans Équipe, entrez un nom et textez-lui le lien, sans courriel. Choisissez son rôle et les numéros qu’il peut utiliser avant son arrivée, et changez-les quand vous voulez en touchant son nom.",
+        "whatsNew.textsThatDidNotSendTitle" to "Un texto qui n’est pas parti reste où vous l’avez écrit",
+        "whatsNew.textsThatDidNotSendBody" to "Sur le site, un texto s’affiche dans la conversation dès l’envoi. Plus de réseau ? « Non envoyé » s’affiche là et dans la boîte de réception, et une touche le renvoie. Le client ne le reçoit jamais deux fois.",
         "whatsNew.olderIphonesTitle" to "Loonext marche sur les iPhone dès iOS 17",
         "whatsNew.olderIphonesBody" to "L’app exigeait iOS 26. Quelqu’un de l’équipe qui a un iPhone plus ancien, comme un XS ou un XR, peut maintenant l’installer aussi.",
         "whatsNew.whatTheyNeedFirstTitle" to "Voyez d’abord ce qu’il faut au client",
@@ -52,7 +54,5 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.plannerOneWeekBody" to "Choisissez une tâche, les personnes et les jours : c’est planifié et dans leur liste. Pas encore sûr? Réservez le jour et choisissez plus tard. Si les plans changent, déplacez une visite ou toute la journée.",
         "whatsNew.bookedVisitsReachCustomersTitle" to "Vos clients sont avisés des visites",
         "whatsNew.bookedVisitsReachCustomersBody" to "Une visite planifiée peut être annoncée au client par texto, avec la date et l’heure. Vos rappels suivent si vous en utilisez, et si elle change, il reçoit un texto que vous pouvez modifier ou arrêter.",
-        "whatsNew.leadSourcesCardTitle" to "Sachez d’où viennent vos clients",
-        "whatsNew.leadSourcesCardBody" to "Dans Paramètres, Numéros, choisissez un numéro et dites s’il est sur le camion ou dans la publicité. Ses appels et ses textos sont comptés pour vous, et l’onglet Pour vous montre la source qui amène le plus de clients.",
     )
 }

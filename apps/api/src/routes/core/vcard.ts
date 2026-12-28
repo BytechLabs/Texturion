@@ -2,10 +2,10 @@
  * Minimal hand-rolled vCard parser for `POST /v1/contacts/import-vcard`
  * (D20 / APP-FEATURES-V2 §3.2).
  *
- * Handles vCard 3.0 AND 4.0 (the formats phones / Google / Apple export):
+ * Handles vCard 2.1, 3.0 AND 4.0 (the formats phones / Google / Apple export):
  *   - one or many `BEGIN:VCARD … END:VCARD` blocks per file;
  *   - RFC 6350 / 2426 line folding (a CRLF followed by a space/tab continues
- *     the previous line);
+ *     the previous line), and the quoted-printable values of 2.1;
  *   - property parameters (`TEL;TYPE=CELL:…`, `TEL;VALUE=uri:tel:+1…`) — the
  *     part before the first unescaped `:` is name+params, the rest is the value;
  *   - grouped properties (`item1.TEL:…`) by stripping the leading `group.`;
@@ -15,7 +15,7 @@
  * The parser preserves TEL order and enumerates properties and parameters so
  * the route can require declarations before importing a contact.
  */
-import { vcardParameterProperty } from "@loonext/shared";
+import { vcardLines, vcardParameterProperty, vcardValue } from "@loonext/shared";
 
 /** One card’s profile and numbers in file order. */
 export interface ParsedVCard {
@@ -75,53 +75,6 @@ export class VCardMalformedError extends Error {
   }
 }
 
-/** One logical content line, and the file line it started on. */
-interface LogicalLine {
-  text: string;
-  /** 1-based, for a message somebody can act on. */
-  line: number;
-}
-
-/**
- * Unfold RFC-folded lines: a line starting with SPACE or TAB continues prior.
- *
- * #528: the line NUMBER travels with the text now. Unfolding collapses several
- * file lines into one logical line, so an index into the result is not a place
- * in the file — and a refusal that cannot say where to look is a refusal
- * somebody has to bisect a phone book to act on.
- */
-function unfold(text: string): LogicalLine[] {
-  // Normalize CRLF/CR → LF first so folding detection is uniform.
-  const normalized = text.replaceAll(/\r\n?/g, "\n");
-  const rawLines = normalized.split("\n");
-  const lines: LogicalLine[] = [];
-  for (const [index, line] of rawLines.entries()) {
-    if ((line.startsWith(" ") || line.startsWith("\t")) && lines.length > 0) {
-      // #528: A LEADING SPACE BEFORE A DELIMITER MERGES TWO PEOPLE.
-      //
-      // The fold rule itself is correct — RFC 6350 says a line beginning with
-      // whitespace continues the previous one — and that is exactly what makes
-      // this dangerous. ` BEGIN:VCARD` after a card's `END:VCARD` joins to it as
-      // `END:VCARDBEGIN:VCARD`, which matches neither delimiter, so the first
-      // card never closes and swallows the second card's lines. One person
-      // silently becomes another: their name, with somebody else's phone number.
-      //
-      // Detected HERE, on the continuation itself, rather than by looking for a
-      // delimiter inside a joined line. That looser test would refuse a file
-      // whose NOTE happens to quote the word BEGIN:VCARD — a legitimate import,
-      // rejected for a substring. This one fires only on the shape that is
-      // actually a swallowed delimiter.
-      if (/^(BEGIN|END):VCARD$/i.test(line.trim())) {
-        throw new VCardMalformedError("merged-card", index + 1);
-      }
-      lines[lines.length - 1].text += line.slice(1);
-    } else {
-      lines.push({ text: line, line: index + 1 });
-    }
-  }
-  return lines;
-}
-
 /**
  * Split a content line into `{ name, params, value }`. The value begins after
  * the first `:` that is not inside a quoted parameter. Parameter and property
@@ -167,7 +120,7 @@ function parseContentLine(line: string): ContentLine | null {
   }
 
   const namePart = colon === -1 ? line : line.slice(0, colon);
-  const value = colon === -1 ? null : line.slice(colon + 1);
+  const value = colon === -1 ? null : vcardValue(line, line.slice(colon + 1));
 
   // name;PARAM=x;PARAM2=y → the property is the segment before the first ';',
   // and each segment after it is a PARAMETER this parser does not read.
@@ -204,7 +157,7 @@ function structuredParts(value: string): string[] {
 }
 
 function nameFromN(value: string): string | null {
-  const parts = value.split(";").map((part) => unescapeText(part));
+  const parts = value.split(/(?<!\\);/).map((part) => unescapeText(part));
   const [family = "", given = "", additional = ""] = parts;
   const assembled = [given, additional, family]
     .map((part) => part.trim())
@@ -227,7 +180,19 @@ function cleanTel(raw: string): string {
  * a card with no TEL yields `tels: []` (the route reports it as skipped).
  */
 export function parseVCards(text: string): ParsedVCard[] {
-  const lines = unfold(text);
+  const lines = vcardLines(text);
+  // #528: A LEADING SPACE BEFORE A DELIMITER MERGES TWO PEOPLE.
+  //
+  // Joining a line that starts with a space is correct, and that is what makes this
+  // dangerous. ` BEGIN:VCARD` after a card's `END:VCARD` joins to it as
+  // `END:VCARDBEGIN:VCARD`, which matches neither delimiter, so the first card never
+  // closes and swallows the second card's lines. One person silently becomes another:
+  // their name, with somebody else's phone number.
+  //
+  // It is found on the joined line itself rather than by looking for a delimiter inside
+  // the text, which would refuse a file whose NOTE happens to quote BEGIN:VCARD.
+  const merged = lines.find((line) => line.swallowed !== null);
+  if (merged?.swallowed) throw new VCardMalformedError("merged-card", merged.swallowed);
   const cards: ParsedVCard[] = [];
 
   let inCard = false;

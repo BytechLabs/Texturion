@@ -1323,6 +1323,7 @@ describe("POST /v1/invites/accept (company-exempt)", () => {
     });
     sb.on("POST", "/rest/v1/notification_prefs", () => new Response(null, { status: 201 }));
     sb.on("PATCH", "/rest/v1/invites", () => new Response(null, { status: 204 }));
+    sb.on("POST", "/rest/v1/rpc/api_forget_member_numbers", () => null);
     stubFetch(jwksRoute(auth), sb.route);
 
     const res = await apiRequest(
@@ -1334,6 +1335,8 @@ describe("POST /v1/invites/accept (company-exempt)", () => {
     );
 
     expect(res.status).toBe(201);
+    expect(sb.find("POST", "/rest/v1/rpc/api_forget_member_numbers").map((call) => call.body))
+      .toEqual([{ p_company_id: COMPANY_ID, p_user_id: auth.subject }]);
     // The mark is cleared, and the role comes from THIS invite — a returning
     // admin does not silently regain admin because they once had it.
     expect(patched).toMatchObject({ deactivated_at: null, role: "member" });

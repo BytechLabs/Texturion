@@ -316,5 +316,19 @@ class ActivityLineTest {
         assertEquals("Changed priority from Normal to Urgent", edit("priority", JsonPrimitive("normal"), JsonPrimitive("urgent")))
         assertEquals("Changed status from Open to Closed", edit("status", JsonPrimitive("open"), JsonPrimitive("closed")))
         assertEquals("Client retiré", edit("customer", maria, none, fr))
+
+        // The field can be feminine or plural, so nothing in the sentence agrees with it.
+        val old = JsonPrimitive("1 Elm St")
+        val new = JsonPrimitive("2 Oak Ave")
+        assertEquals("Adresse : 2 Oak Ave (avant : 1 Elm St)", edit("address", old, new, fr))
+        assertEquals("Adresse : 2 Oak Ave", edit("address", JsonNull, new, fr))
+        assertEquals("Adresse : vide (avant : 1 Elm St)", edit("address", old, JsonNull, fr))
+        assertEquals("Modification : Notes", edit("notes", old, new, fr))
+        fun secondAddress(change: String) = say(
+            item("edited", obj("field" to JsonPrimitive("other_address"), "change" to JsonPrimitive(change), "to" to new)), fr,
+        )
+        assertEquals("Ajout : Adresse supplémentaire, 2 Oak Ave", secondAddress("added"))
+        assertEquals("Adresse supplémentaire : 2 Oak Ave", secondAddress("updated"))
+        assertEquals("Retrait : Adresse supplémentaire", secondAddress("removed"))
     }
 }

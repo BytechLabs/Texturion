@@ -203,9 +203,7 @@ describe("plan cards (#70 unit-language guard, ported from night/pricing.test.ts
     expect(PAGE).toContain(USD.starter);
     expect(PAGE).toContain(USD.pro);
     expect(PAGE).toContain(`your first month is ${USD.firstMonth}`);
-    expect(PAGE).toContain(
-      "30-day money-back guarantee. Full refund, including the registration fee. No fine print.",
-    );
+    expect(PAGE).toContain("Cancel any time.");
   });
 });
 
@@ -388,7 +386,6 @@ describe("country branching: the home never pairs the two stories (owner ruling 
     const usD = us(<TheDeal />);
     expect(usD).toContain(`your first month is ${USD.firstMonth}`);
     expect(usD).toContain(`one-time ${USD.fee}`);
-    expect(usD).toContain("including the registration fee");
 
     const caD = ca(<TheDeal />);
     // Neither currency's version of the US story reaches a Canadian: not the
@@ -397,7 +394,6 @@ describe("country branching: the home never pairs the two stories (owner ruling 
     expect(caD).not.toContain(USD.firstMonth);
     expect(caD).not.toContain(CANADA.firstMonth);
     expect(caD).not.toContain("one-time");
-    expect(caD).not.toContain("including the registration fee");
   });
 
   it("the deal: the plan cards quote the price the reader will be charged", () => {

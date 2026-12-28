@@ -108,6 +108,10 @@ data class PayoutAccount(
         get() = billingCurrencyOrNull(currency) ?: currencyForCountry(country)
 }
 
+/** What a new quote or payment is written in: their Stripe account's currency, or their country's. */
+fun moneyCurrency(account: PayoutAccount?, country: String?): BillingCurrency =
+    if (account?.connected == true) account.billingCurrency else currencyForCountry(country)
+
 /**
  * One ask, as it stands right now.
  *
@@ -131,6 +135,8 @@ data class PaymentRequest(
     val paid_at: String? = null,
     /** How the money came: card, or one of [PAID_BY_HAND]. Null from an older API. */
     val paid_by: String? = null,
+    /** Once it is paid: what to text them as a receipt, in their language. */
+    val receipt_text: String? = null,
     val refunded_at: String? = null,
     /** Null unless refunded; a PARTIAL refund is less than [amount_cents]. */
     val amount_refunded_cents: Int? = null,

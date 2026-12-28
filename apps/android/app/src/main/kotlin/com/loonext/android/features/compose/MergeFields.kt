@@ -1,6 +1,7 @@
 package com.loonext.android.features.compose
 
 import com.loonext.android.core.i18n.AppStrings
+import java.util.Locale
 
 /**
  * Merge-field substitution — an exact Kotlin port of
@@ -201,13 +202,25 @@ object MergeFields {
         val jobTime: String? = null,
     )
 
+    /** Marks where a token was dropped until the line around it is tidied. */
+    private const val DROPPED = "\uE000"
+
+    /** MIRROR of DROPPED_OPENING in packages/shared/src/merge-fields.ts. */
+    private val DROPPED_OPENING = Regex(
+        """^[ \t]*\uE000[ \t\uE000,.:;!?–—-]*(?=[^\s\uE000])(\p{Ll}(?=[\p{L}'’-]*(?:[,;!?]|\.?(?:\s|$))))?""",
+        RegexOption.MULTILINE,
+    )
+
     /**
      * Collapse the whitespace/punctuation artifacts left when a token resolves
      * to "" — "Hi {first_name}, thanks" with no name becomes "Hi, thanks", not
-     * "Hi , thanks". Only runs when at least one token was dropped, so text
+     * "Hi , thanks". When the token opened the line, what followed it goes too:
+     * "{first_name}, we're on our way" becomes "We're on our way". Only runs when at least one token was dropped, so text
      * with no empty tokens is returned byte-for-byte unchanged.
      */
     private fun tidyDroppedTokens(text: String): String = text
+        .replace(DROPPED_OPENING) { it.groupValues[1].uppercase(Locale.ROOT) }
+        .replace(DROPPED, "")
         // " ," / " ." etc. left by a dropped token before punctuation.
         .replace(Regex("""[ \t]+([,.;:!?])"""), "$1")
         // Collapse runs of intra-line spaces/tabs to a single space.
@@ -228,8 +241,12 @@ object MergeFields {
         val substituted = TOKEN_PATTERN.replace(text) { match ->
             val token = match.groupValues[1].lowercase()
             val replacement = resolveToken(token, values)
-            if (replacement.isEmpty()) anyDropped = true
-            replacement
+            if (replacement.isEmpty()) {
+                anyDropped = true
+                DROPPED
+            } else {
+                replacement
+            }
         }
         return if (anyDropped) tidyDroppedTokens(substituted) else substituted
     }

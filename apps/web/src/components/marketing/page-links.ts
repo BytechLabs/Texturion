@@ -46,7 +46,7 @@ export const COMPARE = (copy: FooterCopy): FooterLinkItem[] => [
 
 export const COMPANY = (copy: FooterCopy): FooterLinkItem[] => [
   { label: copy.blog, href: LIVE_ROUTES.blog },
-  { label: copy.guarantee, href: LIVE_ROUTES.refunds },
+  { label: copy.refunds, href: LIVE_ROUTES.refunds },
   { label: copy.security, href: LIVE_ROUTES.security },
   { label: copy.status, href: LIVE_ROUTES.status, prefetch: false },
   { label: copy.contact, href: LIVE_ROUTES.contact },

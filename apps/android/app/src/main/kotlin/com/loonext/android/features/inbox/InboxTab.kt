@@ -86,6 +86,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -309,6 +310,8 @@ fun InboxTab(
     /** The workspace's queued texts, over the list. */
     scheduledOpen: Boolean = false,
     onCloseScheduled: () -> Unit = {},
+    /** Held above the tabs, so the inbox is as it was left when somebody comes back to it. */
+    keeper: InboxKeeper = remember { InboxKeeper() },
 ) {
     // Threads and compose are ROUTES above the shell now (founder mandate:
     // nothing pushed shows the pill nav) — this tab is only ever the list, so
@@ -331,14 +334,23 @@ fun InboxTab(
         onSelectPhoneLine = onSelectPhoneLine,
         scheduledOpen = scheduledOpen,
         onCloseScheduled = onCloseScheduled,
+        keeper = keeper,
     )
+}
+
+/** The inbox's filters, search and rows while another tab is on screen. */
+class InboxKeeper {
+    private var kept: Pair<Any, InboxController>? = null
+
+    internal fun controller(of: Any, make: () -> InboxController): InboxController =
+        kept?.takeIf { it.first == of }?.second ?: make().also { kept = of to it }
 }
 
 /**
  * One-shot snackbar payload for swipe outcomes (#185) — the id makes repeats
  * re-fire the LaunchedEffect, same grammar as ThreadNotice.
  */
-private data class InboxNotice(
+internal data class InboxNotice(
     val id: Long,
     val text: String,
     val actionLabel: String? = null,
@@ -360,7 +372,7 @@ private object BulkMenu {
 }
 
 @Stable
-private class InboxController(
+internal class InboxController(
     private val repo: MessagingRepository,
     private val cache: StoreCache,
     private val companyId: String,
@@ -738,12 +750,24 @@ private class InboxController(
     // --- #280 saved views -------------------------------------------------
 
     fun shareView(id: String, shared: Boolean) {
-        scope.launch {
-            runCatching { repo.shareSavedView(companyId, id, shared) }
-                .onSuccess { loadSavedViews() }
+        changeViews {
+            repo.shareSavedView(companyId, id, shared)
+            loadSavedViews()
         }
     }
 
+    /** Says why when it doesn't go through, and what is shown stays as it was. */
+    private fun changeViews(change: suspend () -> Unit) {
+        scope.launch {
+            try {
+                change()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (cause: Exception) {
+                notify(cause.userMessage(locale))
+            }
+        }
+    }
 
     /** The arrangement currently on screen, in the shape a view stores. */
     internal val currentSelection: ViewSelection
@@ -834,27 +858,28 @@ private class InboxController(
             }.onSuccess {
                 loadSavedViews()
                 onDone(null)
-            }.onFailure { onDone(it.message ?: say("inbox.viewSaveFailed")) }
+            }.onFailure { onDone(it.userMessage(locale)) }
         }
     }
 
     fun renameView(id: String, name: String) {
-        scope.launch {
-            runCatching { repo.renameSavedView(companyId, id, name.trim()) }
-                .onSuccess { loadSavedViews() }
+        changeViews {
+            repo.renameSavedView(companyId, id, name.trim())
+            loadSavedViews()
         }
     }
 
     fun deleteView(id: String) {
-        scope.launch {
-            runCatching { repo.deleteSavedView(companyId, id) }.onSuccess { loadSavedViews() }
+        changeViews {
+            repo.deleteSavedView(companyId, id)
+            loadSavedViews()
         }
     }
 
     fun setDefaultView(id: String?) {
-        scope.launch {
-            runCatching { repo.setDefaultSavedView(companyId, id) }
-                .onSuccess { defaultViewId = id }
+        changeViews {
+            repo.setDefaultSavedView(companyId, id)
+            defaultViewId = id
         }
     }
 
@@ -865,6 +890,8 @@ private class InboxController(
      * never-fetched filter may show the pane spinner.
      */
     private fun showPane() {
+        // What was picked, or "all matching", belonged to the list that is going away.
+        clearSelection()
         val snapshot = cache.flowOf<InboxSnapshot>(cacheKey).value
         if (snapshot == null) {
             reload(showLoading = true)
@@ -1058,6 +1085,16 @@ private class InboxController(
                 val page = fetchPage(cursor = null, pinned = "exclude")
                 val pinnedPage = runCatching { fetchPage(null, pinned = "only") }
                 if (seq != loadSeq) return@launch
+                val known = rows.mapTo(HashSet()) { it.id }
+                if (page.next_cursor != null && page.data.none { it.id in known }) {
+                    // So much is new that between this page and the rows from before there
+                    // are others: start again from here, or nobody would see those.
+                    rows = page.data
+                    cursor = page.next_cursor
+                    pinnedPage.getOrNull()?.let { pinnedRows = it.data }
+                    persist()
+                    return@launch
+                }
                 val merged = mergeFirstPage(
                     rows,
                     page.data,
@@ -1131,6 +1168,12 @@ private class InboxController(
 
     fun clearSelection() {
         selection = BulkSelection.EMPTY
+    }
+
+    /** Another tab is on screen: the filters and the search stay, what was picked doesn't. */
+    fun leave() {
+        clearSelection()
+        notice = null
     }
 
     /**
@@ -1549,6 +1592,7 @@ private fun InboxList(
     onSelectPhoneLine: ((String?) -> Unit)?,
     scheduledOpen: Boolean,
     onCloseScheduled: () -> Unit,
+    keeper: InboxKeeper,
 ) {
     val repo = remember(graph) { MessagingRepository(graph.api) }
     val compact by graph.prefs.inboxCompact.collectAsState(initial = false)
@@ -1567,8 +1611,11 @@ private fun InboxList(
     // controller kept across a language change would keep saying the old one.
     val locale = LocalAppLocale.current
     val controller = remember(companyId, locale) {
-        InboxController(repo, graph.storeCache, companyId, me.user_id, graph.appScope, locale, phoneLineId)
+        keeper.controller(of = companyId to locale) {
+            InboxController(repo, graph.storeCache, companyId, me.user_id, graph.appScope, locale, phoneLineId)
+        }
     }
+    DisposableEffect(controller) { onDispose(controller::leave) }
     LaunchedEffect(controller) { controller.start() }
     LaunchedEffect(controller, phoneLineId) { controller.selectShellLine(phoneLineId) }
     // #508: land on the filter another surface asked for. Keyed on the token so
@@ -1622,7 +1669,7 @@ private fun InboxList(
             .collect { controller.runSearch() }
     }
 
-    var searchOpen by rememberSaveable(companyId) { mutableStateOf(false) }
+    var searchOpen by rememberSaveable(companyId) { mutableStateOf(controller.query.isNotEmpty()) }
     var filtersOpen by remember { mutableStateOf(false) }
     LaunchedEffect(controller, scheduledOpen) { if (scheduledOpen) controller.refreshScheduled() }
     val haptics = rememberHaptics()
@@ -2379,25 +2426,16 @@ private fun ConversationRow(
             // that is only text. The clip shows whenever there is an attachment,
             // including alongside a caption, where the label alone would not
             // appear at all.
-            if (snippet.isNotEmpty() || row.last_outbound_failed_at != null) Row(
+            // In front of the words only when they are the ones that failed. Beside
+            // the customer's own words it would read as theirs.
+            val hasFailedText = row.last_outbound_failed_at != null
+            val failedIsLast = hasFailedText && row.last_message?.direction == "outbound"
+            if (snippet.isNotEmpty() || failedIsLast) Row(
                 Modifier.padding(top = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (row.last_outbound_failed_at != null) {
-                    Icon(
-                        Icons.Outlined.WarningAmber,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(IconSize.Small),
-                    )
-                    Text(
-                        t("inbox.rowNotDelivered"),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.error,
-                        maxLines = 1,
-                    )
-                }
+                if (failedIsLast) FailedTextLabel(t("inbox.rowNotDelivered"))
                 if (row.last_message?.has_attachments == true) {
                     Icon(
                         Icons.Outlined.AttachFile,
@@ -2422,6 +2460,11 @@ private fun ConversationRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            if (hasFailedText && !failedIsLast && outboxBlocked == null) Row(
+                Modifier.padding(top = 3.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) { FailedTextLabel(t("inbox.rowTextNotDelivered")) }
             if (outboxBlocked != null) {
                 Text(
                     if (outboxBlocked) t("thread.outboxNotSent") else t("thread.outboxQueued"),
@@ -2506,6 +2549,17 @@ private fun ConversationRow(
             }
         }
     }
+}
+
+@Composable
+private fun FailedTextLabel(words: String) {
+    Icon(
+        Icons.Outlined.WarningAmber,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.error,
+        modifier = Modifier.size(IconSize.Small),
+    )
+    Text(words, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
 }
 
 @Composable

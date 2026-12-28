@@ -1,12 +1,15 @@
 /** @vitest-environment happy-dom */
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { LocaleProvider } from "@/i18n/provider";
 import { keys } from "@/lib/api/keys";
 import type { ConversationListItem } from "@/lib/api/types";
 
+import {
+  addUnansweredText, closeComposerDrafts, markTextFailed, openComposerDraftsFor, removeUnansweredText,
+} from "@/lib/messaging/composer-drafts";
 import { ConversationRow } from "./conversation-row";
 
 vi.mock("@/lib/company/provider", () => ({ useCompanyId: () => "company-1" }));
@@ -76,6 +79,26 @@ it("shows a blocked number as one", () => {
   expect(screen.getByRole("link").getAttribute("aria-label")).toContain(", blocked");
 });
 
+it("shows a text that is stuck here in place of the last message", () => {
+  localStorage.clear();
+  openComposerDraftsFor("user-1");
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <LocaleProvider userLocale="en">
+        <ConversationRow conversation={{ ...ROW, emergency_at: null }} active={false} spamView={false} />
+      </LocaleProvider>
+    </QueryClientProvider>,
+  );
+  const label = () => screen.getByRole("link").getAttribute("aria-label");
+  act(() => { addUnansweredText("user-1", ROW.id, { key: "k", body: "On my way.", media: [] }); });
+  expect(label()).not.toContain("Not sent");
+  act(() => { markTextFailed("user-1", ROW.id, "k"); });
+  expect(label()).toContain(". Not sent. On my way.");
+  act(() => removeUnansweredText("user-1", ROW.id, "k"));
+  expect(label()).not.toContain("Not sent");
+  act(closeComposerDrafts);
+});
+
 it("says when a first text is due", () => {
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -118,8 +141,8 @@ const conversation: ConversationListItem = {
 };
 
 describe("ConversationRow delivery state", () => {
-  it.each([["en", "Not delivered"], ["fr-CA", "Non livré"]])(
-    "shows the failed send alongside a newer incoming preview in %s",
+  it.each([["en", "A text wasn't delivered"], ["fr-CA", "Un texto n'a pas été livré"]])(
+    "says that a text of ours failed under a newer one from the customer in %s",
     (locale, label) => {
       const queryClient = new QueryClient();
       const row = (lastOutboundFailedAt: string | null) => (
@@ -142,6 +165,24 @@ describe("ConversationRow delivery state", () => {
       expect(screen.queryByText(label)).toBeNull();
     },
   );
+
+  it("stands in front of the words when they are the ones that failed", () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ConversationRow
+          conversation={{
+            ...conversation,
+            last_outbound_failed_at: timestamp,
+            last_message: { ...conversation.last_message!, direction: "outbound", body: "On our way" },
+          }}
+          active={false}
+          spamView={false}
+        />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByText("Not delivered")).toBeInstanceOf(Element);
+    expect(screen.queryByText("A text wasn't delivered")).toBeNull();
+  });
 });
 
 describe("a row beside the conversation it is for", () => {

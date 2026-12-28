@@ -225,6 +225,8 @@ const SUITES = [
   "for_you_unread",
   // Who For you lists: customers who need an answer, and nobody else.
   "for_you_needs_answer",
+  // Create pressed twice makes one task.
+  "task_made_once",
   // #693: task priority, labels and repeating jobs.
   "task_priority_labels_repeats",
   // #689 C: more than one person on a task.

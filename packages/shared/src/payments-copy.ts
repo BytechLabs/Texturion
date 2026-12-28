@@ -19,7 +19,7 @@ import { formatMoney } from './billing-currency';
 import type { BillingCurrency } from './billing-currency';
 import type { Locale } from "./locale";
 import { PAYMENT_MAX_CENTS, PAYMENT_MIN_CENTS } from './payments';
-import type { PaymentAmountProblem } from './payments';
+import type { PaidBy, PaymentAmountProblem } from './payments';
 
 /** The sentence a crew member reads when the amount is refused. */
 /** Every catalogue key this module names. */
@@ -151,4 +151,36 @@ export function paymentReminderSms(
   return args.url === null
     ? PAYMENT_REMINDER_WITHOUT_LINK_SMS[args.locale](business, amount, description)
     : PAYMENT_REMINDER_SMS[args.locale](business, amount, description, args.url);
+}
+
+const RECEIPT_WAY: Record<Locale, Partial<Record<PaidBy, string>>> = {
+  en: { card: "by card", cash: "in cash", cheque: "by cheque", transfer: "by transfer" },
+  "fr-CA": { card: "par carte", cash: "en argent comptant", cheque: "par chèque", transfer: "par virement" },
+};
+
+const RECEIPT_SMS: Record<Locale, (business: string, amount: string, description: string, paid: string) => string> = {
+  en: (business, amount, description, paid) =>
+    `Receipt from ${business}: ${amount} paid ${paid} (${description}). Thank you!`,
+  "fr-CA": (business, amount, description, paid) =>
+    `Reçu de ${business} : ${amount} payés ${paid} (${description}). Merci!`,
+};
+
+/** The day money came in, where the business is. */
+export function paidOn(paidAt: string, timeZone: string, locale: Locale): string {
+  return new Date(paidAt).toLocaleDateString(locale === "en" ? "en-US" : locale, { dateStyle: "long", timeZone });
+}
+
+/** What a business texts a customer who asks for a receipt. */
+export function paymentReceiptSms(
+  args: Omit<Parameters<typeof paymentRequestSms>[0], "url"> & { paidBy: PaidBy | null; paidAt: string; timeZone: string },
+): string {
+  const way = args.paidBy ? RECEIPT_WAY[args.locale][args.paidBy] : undefined;
+  const day = paidOn(args.paidAt, args.timeZone, args.locale);
+  const on = args.locale === "en" ? `on ${day}` : `le ${day}`;
+  return RECEIPT_SMS[args.locale](
+    args.businessName.trim(),
+    formatMoney(args.amountCents, args.currency, args.currency, args.locale),
+    args.description.trim(),
+    way ? `${way} ${on}` : on,
+  );
 }

@@ -21,6 +21,7 @@ import mockwebserver3.SocketEffect
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -185,6 +186,23 @@ class OutboxWorkTest {
         assertTrue(store.rows.isEmpty())
         assertEquals("note-1", requests.single { it.path.endsWith("/notes") }.key)
         assertTrue(uploads.last().body.contains("two.txt"))
+    }
+
+    @Test
+    fun `a note waits when the answer to it or to its file is cut off halfway`() = runTest {
+        fun cutShort() = MockResponse.Builder().body("{}".padEnd(4_000)).onResponseBody(SocketEffect.CloseSocket()).build()
+        outbox.keep(note(), files("one.txt"))
+        answer = { cutShort() }
+        outbox.flush()
+        assertFalse(store.rows.single().blocked)
+
+        answer = { request -> if (uploads.isEmpty()) ok(request) else cutShort() }
+        outbox.flush()
+        assertFalse(store.rows.single().blocked)
+
+        answer = ::ok
+        outbox.flush()
+        assertTrue(store.rows.isEmpty())
     }
 
     @Test

@@ -310,8 +310,9 @@ class ContactPageTest {
         // Closing the form saves the field that was still being typed in.
         compose.onNodeWithText("Done").performClick()
         compose.waitUntil(5_000) { server.sent.any { it.startsWith("PATCH /v1/contacts/k1") && "Ring twice" in it } }
+        // The form closes once it is saved.
+        waitFor("Edit")
         waitFor("Ring twice")
-        compose.onNodeWithText("Edit").assertExists()
     }
 
     @Test

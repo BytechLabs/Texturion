@@ -23,6 +23,8 @@ import com.loonext.android.features.compose.AiOutcome
 import com.loonext.android.ui.common.formatPhone
 import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 
 private const val SEEDED_TITLE_MAX = 120
@@ -249,6 +251,7 @@ private data class CallIdRef(val id: String)
 internal class NewTaskLinks(private val api: ApiClient, private val companyId: String) {
     private val callIds = mutableMapOf<String, String>()
     private val conversationIds = mutableMapOf<String, String?>()
+    private val looking = Mutex()
 
     suspend fun callId(source: NewTaskSource.Call): String = source.callId ?: source.sessionId.orEmpty().let { session ->
         callIds.getOrPut(session) {
@@ -261,14 +264,17 @@ internal class NewTaskLinks(private val api: ApiClient, private val companyId: S
         if (customer.conversationId != null) return customer.conversationId
         val contactId = customer.contactId ?: return null
         val phone = customer.phone ?: return null
-        if (contactId !in conversationIds) conversationIds[contactId] = findConversation(api, companyId, contactId, phone)
-        return conversationIds[contactId]
+        // The form looks as it opens. A quick press on "Create task" waits for that answer.
+        return looking.withLock {
+            if (contactId !in conversationIds) conversationIds[contactId] = findConversation(api, companyId, contactId, phone)
+            conversationIds[contactId]
+        }
     }
 }
 
 internal suspend fun findConversation(api: ApiClient, companyId: String, contactId: String, phone: String): String? =
     try {
-        api.get<Page<Conversation>>("/v1/conversations", query = mapOf("q" to phone), companyId = companyId)
+        api.get<Page<Conversation>>("/v1/conversations", query = mapOf("q" to phone, "snoozed" to "all"), companyId = companyId)
             .data.firstOrNull { it.contact_id == contactId && !it.is_spam }?.id
     } catch (cancelled: CancellationException) {
         throw cancelled

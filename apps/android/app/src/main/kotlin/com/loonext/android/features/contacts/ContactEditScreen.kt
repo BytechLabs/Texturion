@@ -16,7 +16,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,7 +40,11 @@ import com.loonext.android.ui.common.SelectOption
 import com.loonext.android.ui.common.asHeading
 import com.loonext.android.ui.common.choicesBesideDefault
 import com.loonext.android.ui.common.formatPhone
+import com.loonext.android.ui.common.rememberFormSaves
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 
 /** Everything about a customer that can be changed, in one form. Each field saves by itself. */
 @Composable
@@ -55,16 +61,28 @@ internal fun ContactEditScreen(
     /** Puts the saved customer on the page behind the form. */
     onSaved: (Contact) -> Unit,
     onNewTag: suspend () -> Unit,
+    /** Says something once the form is gone. */
+    onNotice: (String) -> Unit,
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val focus = LocalFocusManager.current
-    // A field saves when it is left, and closing the form leaves it.
-    val close = {
+    val scope = rememberCoroutineScope()
+    val lost = t("contactsTasks.saveFailed")
+    val saves = rememberFormSaves(appScope) { onNotice(lost) }
+    var isClosing by remember { mutableStateOf(false) }
+
+    // Whatever didn't save says so where it was typed, and the form stays.
+    fun finish() {
         focus.clearFocus()
-        onDone()
+        isClosing = true
+        scope.launch {
+            val unsaved = appScope.async(Dispatchers.Main.immediate) { saves.finish() }.await()
+            isClosing = false
+            if (unsaved == null) onDone() else unsaved.show()
+        }
     }
-    BackHandler(onBack = close)
+    BackHandler(onBack = onDone)
 
     suspend fun save(field: String, value: String?) = onSaved(mutations.updateField(companyId, contact.id, field, value))
 
@@ -93,6 +111,7 @@ internal fun ContactEditScreen(
         placeholder = placeholder,
         singleLine = singleLine,
         keyboard = keyboard,
+        saves = saves,
         save = { save(field, it) },
     )
 
@@ -106,7 +125,7 @@ internal fun ContactEditScreen(
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.weight(1f).asHeading(),
             )
-            Button(onClick = close) { Text(t("contactsTasks.done")) }
+            Button(onClick = ::finish, enabled = !isClosing) { Text(t("contactsTasks.done")) }
         }
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = CONTACT_SIDE, vertical = 8.dp),
@@ -147,6 +166,7 @@ internal fun ContactEditScreen(
                 defs = fields,
                 values = contact.custom_fields,
                 onCommit = { onSaved(mutations.updateCustomFields(companyId, contact.id, it)) },
+                saves = saves,
             )
             ContactTagsField(
                 tags = contact.tags,

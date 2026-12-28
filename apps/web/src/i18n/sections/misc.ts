@@ -390,7 +390,7 @@ export const miscFr: Translated<typeof miscEn> = {
   notifAssigned: "{name} vous a été assigné",
   notifTaskAssigned: "Tâche assignée pour {name}",
   notifMissedCall: "Appel manqué de {name}",
-  notifMention: "Vous avez été mentionné au sujet de {name}",
+  notifMention: "On vous a mentionné au sujet de {name}",
   notifWebhookDisabled: "Loonext a mis un webhook en pause",
   notifLoadFailed: "Impossible de charger vos notifications.",
   notifAllCaughtUp: "Vous êtes à jour.",

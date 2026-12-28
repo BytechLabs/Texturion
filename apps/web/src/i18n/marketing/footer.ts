@@ -78,7 +78,7 @@ export const footerEn = {
   messaging: "SMS messaging policy",
   subprocessors: "Sub-processors",
   deleteData: "Delete your data",
-  guarantee: "30-day guarantee",
+  refunds: "Refunds",
   status: "Status",
   contact: "Contact us",
 
@@ -134,7 +134,7 @@ export const footerFr: Translated<typeof footerEn> = {
   messaging: "Politique sur les textos",
   subprocessors: "Sous-traitants",
   deleteData: "Supprimer vos données",
-  guarantee: "Garantie de 30 jours",
+  refunds: "Remboursements",
   status: "État du service",
   contact: "Nous joindre",
 

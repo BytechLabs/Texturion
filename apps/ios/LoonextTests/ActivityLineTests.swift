@@ -178,6 +178,18 @@ final class ActivityLineTests: XCTestCase {
         XCTAssertEqual(edit("priority", "normal", "urgent"), "Changed priority from Normal to Urgent")
         XCTAssertEqual(edit("status", "open", "closed"), "Changed status from Open to Closed")
         XCTAssertEqual(edit("customer", maria, none, fr), "Client retiré")
+
+        // The field can be feminine or plural, so nothing in the sentence agrees with it.
+        XCTAssertEqual(edit("address", "1 Elm St", "2 Oak Ave", fr), "Adresse : 2 Oak Ave (avant : 1 Elm St)")
+        XCTAssertEqual(edit("address", nil, "2 Oak Ave", fr), "Adresse : 2 Oak Ave")
+        XCTAssertEqual(edit("address", "1 Elm St", nil, fr), "Adresse : vide (avant : 1 Elm St)")
+        XCTAssertEqual(edit("notes", "Old", "New", fr), "Modification : Notes")
+        func secondAddress(_ change: String) -> String {
+            say(item("edited", ["field": "other_address", "change": .string(change), "to": "2 Oak Ave"]), fr)
+        }
+        XCTAssertEqual(secondAddress("added"), "Ajout : Adresse supplémentaire, 2 Oak Ave")
+        XCTAssertEqual(secondAddress("updated"), "Adresse supplémentaire : 2 Oak Ave")
+        XCTAssertEqual(secondAddress("removed"), "Retrait : Adresse supplémentaire")
     }
 
     func testNamesTheTeammateInAnAssignmentAndAMentionAndFallsBackForOneWhoLeft() {

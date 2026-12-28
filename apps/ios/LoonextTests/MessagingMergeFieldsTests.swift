@@ -77,6 +77,22 @@ final class MessagingMergeFieldsTests: XCTestCase {
         )
     }
 
+    func testTidiesALineThatAMissingTokenOpened() {
+        let cases = [
+            ("{first_name}, we're on our way.", "We're on our way."),
+            ("{first_name} - your job is done", "Your job is done"),
+            ("{business_name}: élagage demain", "Élagage demain"),
+            ("{first_name}! {business_name}, see you soon", "See you soon"),
+            ("Hi,\n{first_name}, thanks", "Hi,\nThanks"),
+            ("{first_name}: https://example.com/a", "https://example.com/a"),
+            ("{job_time}, 18 Rosewood Ave", "18 Rosewood Ave"),
+            ("Thanks {first_name}. see you", "Thanks. see you"),
+        ]
+        for (text, expected) in cases {
+            XCTAssertEqual(MergeFields.applyMergeFields(text), expected)
+        }
+    }
+
     func testDropsUnknownTokensWithoutRenderingTheLiteralBraces() {
         XCTAssertEqual(
             MergeFields.applyMergeFields(

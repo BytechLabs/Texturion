@@ -24,6 +24,7 @@ import { z } from "zod";
 import { louBegin, louHolding } from "../ai/lou-asking";
 import { LOU_SAID_CHARS, LOU_SAID_TURNS, louAnswer } from "../ai/lou-answer";
 import type { LouAnswer, LouAnswerOutcome, LouAsker } from "../ai/lou-answer";
+import { louScreenWords } from "../ai/lou-facts";
 import { requireCapability } from "../auth/company";
 import { hasLiveSubscription, PLAN_IDS, SUBSCRIPTION_STATUSES } from "../billing/plans";
 import type { LocalSubscriptionStatus, PlanId } from "../billing/plans";
@@ -47,9 +48,22 @@ const bodySchema = z.strictObject({
 /** How a question ended, for the screen. `busy` is the route's own: the question was not let in. */
 export type LouShownOutcome = LouAnswerOutcome | "busy";
 
-/** What a screen is given. What the answer cost and which tools ran stay on the server. */
-function shownTo(answer: Pick<LouAnswer, "answer" | "parts" | "lookedAt"> & { readonly outcome: LouShownOutcome }) {
-  return { outcome: answer.outcome, answer: answer.answer, parts: answer.parts, looked_at: answer.lookedAt };
+/**
+ * What a screen is given. What the answer cost and which tools ran stay on the server. With an
+ * answer come the server's own words for drawing it, in the answer's language: a screen writes
+ * neither the line over a draft nor the mark beside Lou's own working itself.
+ */
+function shownTo(
+  answer: Pick<LouAnswer, "answer" | "parts" | "lookedAt"> & { readonly outcome: LouShownOutcome },
+  locale: LouAsker["locale"] = "en",
+) {
+  return {
+    outcome: answer.outcome,
+    answer: answer.answer,
+    parts: answer.parts,
+    looked_at: answer.lookedAt,
+    words: answer.parts.length > 0 ? louScreenWords(locale) : null,
+  };
 }
 
 const nothing = (outcome: LouShownOutcome) => shownTo({ outcome, answer: null, parts: [], lookedAt: [] });
@@ -117,7 +131,7 @@ louRoutes.post("/lou/answers", requireCapability("conversations.read"), async (c
   // it took from the workspace's purse never put back and its place still counted.
   const work = (async () => {
     try {
-      return shownTo(await louAnswer(env, db, who, said, { holding }));
+      return shownTo(await louAnswer(env, db, who, said, { holding }), who.locale);
     } finally {
       await holding.close();
     }

@@ -25,6 +25,7 @@ import { useAddContactTag, useRemoveContactTag } from "@/lib/api/contacts";
 import { ApiError } from "@/lib/api/error";
 import { useTags } from "@/lib/api/tags";
 import type { ContactDetail } from "@/lib/api/types";
+import { sendEach } from "@/lib/api/send-each";
 import { useActiveCompany } from "@/lib/company/provider";
 
 function onApiError(error: unknown, fallback: string) {
@@ -66,7 +67,7 @@ export function ContactTags({ contact }: { contact: ContactDetail }) {
     roleHasCapability(role, "settings.manage");
 
   function attach(input: { tag_id: string } | { name: string }, failure: string) {
-    add.mutate(input, { onError: (cause) => onApiError(cause, failure) });
+    sendEach(add, input, { onError: (cause) => onApiError(cause, failure) });
     setOpen(false);
   }
 
@@ -83,7 +84,7 @@ export function ContactTags({ contact }: { contact: ContactDetail }) {
             <button
               type="button"
               onClick={() =>
-                remove.mutate(tag.id, {
+                sendEach(remove, tag.id, {
                   onError: (cause) =>
                     onApiError(cause, t("contacts.tagRemoveFailed")),
                 })

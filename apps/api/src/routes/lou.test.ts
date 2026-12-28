@@ -119,13 +119,13 @@ describe("POST /v1/lou/answers", () => {
     lou.on = false;
     const response = await harness().ask(QUESTION);
     expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toEqual({ outcome: "not_set_up", answer: null, parts: [], looked_at: [] });
+    await expect(response.json()).resolves.toEqual({ outcome: "not_set_up", answer: null, parts: [], looked_at: [], words: null });
     expect([lou.begun, lou.asked, lou.ended]).toEqual([[], [], []]);
   });
 
   it("is off with the AI switch, whatever the workspace has", async () => {
     lou.killed = true;
-    await expect((await harness().ask(QUESTION)).json()).resolves.toEqual({ outcome: "not_set_up", answer: null, parts: [], looked_at: [] });
+    await expect((await harness().ask(QUESTION)).json()).resolves.toEqual({ outcome: "not_set_up", answer: null, parts: [], looked_at: [], words: null });
     expect(lou.asked).toEqual([]);
   });
 
@@ -190,17 +190,34 @@ describe("POST /v1/lou/answers", () => {
 
   it("tells a screen the answer and what was looked at, and nothing of what it cost", async () => {
     const body = await (await harness().ask(QUESTION)).json<Record<string, unknown>>();
-    expect(body).toEqual({ outcome: "answered", answer: ANSWER.answer, parts: ANSWER.parts, looked_at: [] });
-    expect(Object.keys(body).toSorted()).toEqual(["answer", "looked_at", "outcome", "parts"]);
+    expect(body).toEqual({
+      outcome: "answered",
+      answer: ANSWER.answer,
+      parts: ANSWER.parts,
+      looked_at: [],
+      words: {
+        draft: "Draft, written by Lou. Lou's own words in it are not from your records. Check it before you send it:",
+        own: "(my own working, not read from your records)",
+        quote: ["“", "”"],
+      },
+    });
+    expect(Object.keys(body).toSorted()).toEqual(["answer", "looked_at", "outcome", "parts", "words"]);
+  });
+
+  it("gives a screen the server's own words in the language of the answer", async () => {
+    const body = await (await harness("member", {}, { locale: "fr-CA" }).ask(QUESTION)).json<{ words: { draft: string; own: string; quote: string[] } }>();
+    expect(body.words.draft).toBe("Brouillon, rédigé par Lou. Les mots de Lou n'y viennent pas de vos dossiers. Vérifiez-le avant de l'envoyer :");
+    expect(body.words.own).toBe("(mon propre raisonnement, pas lu dans vos données)");
+    expect(body.words.quote).toEqual(["« ", " »"]);
   });
 
   it("runs nothing when this person or this workspace has no room, or the count cannot be asked", async () => {
     lou.room = { allowed: false, why: "busy" };
     const busy: unknown = await (await harness().ask(QUESTION)).json();
-    expect(busy).toEqual({ outcome: "busy", answer: null, parts: [], looked_at: [] });
+    expect(busy).toEqual({ outcome: "busy", answer: null, parts: [], looked_at: [], words: null });
     lou.room = { allowed: false, why: "unknown" };
     const unknown: unknown = await (await harness().ask(QUESTION)).json();
-    expect(unknown).toEqual({ outcome: "stepped_back", answer: null, parts: [], looked_at: [] });
+    expect(unknown).toEqual({ outcome: "stepped_back", answer: null, parts: [], looked_at: [], words: null });
     expect([lou.asked, lou.ended]).toEqual([[], []]);
     expect(lou.begun).toHaveLength(2);
   });

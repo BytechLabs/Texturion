@@ -131,6 +131,7 @@ import { searchRoutes } from "./routes/search";
 import { sessionsRoutes } from "./routes/sessions";
 import { pruneAuditLog } from "./audit/retention";
 import { pruneUserSessions } from "./auth/session-retention";
+import { sweepAppCounts, sweepAppTokens } from "./connected-apps/sweeps";
 import { prunePublicLinkAccess } from "./crons/retention-prunes";
 import { buildDataExports, pruneExpiredExports } from "./workspace/export";
 import { purgeClosedWorkspaces } from "./workspace/purge";
@@ -837,6 +838,8 @@ export const CRON_JOBS: Record<CronSchedule, readonly CronEntry[]> = {
     job("job:carrier-ceiling", runCarrierCeilingJob),
     job("job:daily-call-spend", runDailyCallSpendJob),
     job("job:stored-files-total", settleStoredFilesTotal),
+    // D275: ended tokens of connected apps. Hourly, because a token lasts an hour.
+    job("job:sweep-app-tokens", sweepAppTokens),
   ],
   "30 15 * * *": [
     job("job:prune-webhook-events", pruneWebhookEvents),
@@ -858,6 +861,8 @@ export const CRON_JOBS: Record<CronSchedule, readonly CronEntry[]> = {
     // the tail of this trigger is the notice→enforce pair whose order is
     // load-bearing and must not be pushed around by unrelated arrivals.
     job("job:prune-public-link-access", prunePublicLinkAccess),
+    // D275: what connected apps counted, two days after its day ended.
+    job("job:sweep-app-counts", sweepAppCounts),
     // #691: what has sat in the Trash 30 days, with its storage objects. Beside
     // the workspace purge because it is the same kind of promise, narrower.
     job("job:purge-trash", purgeTrash),

@@ -61,7 +61,6 @@ describe("sweep verify: each newly-gated surface is clean in both modes", () => 
     expect(u).toContain(
       "texting US numbers turns on once the phone companies approve you",
     );
-    expect(u).toContain("registration fee included");
     expect(u).not.toContain(
       "Texting Canadian customers works the day you sign up, with no registration to wait on",
     );
@@ -70,41 +69,35 @@ describe("sweep verify: each newly-gated surface is clean in both modes", () => 
     expect(c).toContain(
       "Texting Canadian customers works the day you sign up, with no registration to wait on",
     );
-    expect(c).not.toContain("registration fee included");
     expect(c).not.toContain("texting US numbers turns on once the phone");
   });
 
   it("compare/heymarket", () => {
     const u = us(<HeymarketPage />);
     expect(u).toContain("US texting turns on in 3 to 7 business days");
-    expect(u).toContain("registration fee included");
 
     const c = ca(<HeymarketPage />);
     expect(c).toContain("Texting Canadian customers works the day you sign up");
     expect(c).not.toContain("US carrier registration applies at every provider");
     expect(c).not.toContain("US texting turns on in 3 to 7 business days");
-    expect(c).not.toContain("registration fee included");
   });
 
   it("compare/quo", () => {
     const u = us(<QuoPage />);
     expect(u).toContain("rather one flat bill than per-user math");
-    expect(u).toContain("registration fee included");
 
     const c = ca(<QuoPage />);
     expect(c).toContain(
       "Canadian texting works the day you sign up, with no registration wait",
     );
-    expect(c).not.toContain("registration fee included");
     expect(c).not.toContain("rather one flat bill than per-user math");
   });
 
   it("pricing", () => {
     const u = us(<PricingPage />);
-    expect(u).toContain("subscription and registration fee included");
+    expect(u).toContain("First month, US shops");
 
     const c = ca(<PricingPage />);
-    expect(c).toContain("the whole subscription included");
-    expect(c).not.toContain("subscription and registration fee included");
+    expect(c).not.toContain("First month, US shops");
   });
 });

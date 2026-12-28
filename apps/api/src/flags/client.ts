@@ -34,6 +34,17 @@ import type { FlagKey } from "./registry";
 const CLIENT_FLAGS: FlagKey[] = ["kill:realtime"];
 
 /**
+ * Rollouts whose screen lives in the client, so the client has to know that
+ * the workspace has them. They are told only where they are on: a workspace
+ * without one gets the same answer it got before the rollout existed, and
+ * nothing in it says a rollout is under way.
+ *
+ * Knowing the switch opens nothing. `rollout:lou` is checked again by the
+ * route that answers, which is the only place that can refuse.
+ */
+const CLIENT_ROLLOUTS: FlagKey[] = ["rollout:lou"];
+
+/**
  * Evaluate the client-visible flags for one workspace.
  *
  * Never throws: `isFlagOn` already resolves every failure to the code default,
@@ -44,8 +55,9 @@ export async function clientFlags(
   companyId: string,
   db?: SupabaseClient,
 ): Promise<Record<string, boolean>> {
-  const entries = await Promise.all(
-    CLIENT_FLAGS.map(async (key) => [key, await isFlagOn(env, key, companyId, db)] as const),
-  );
-  return Object.fromEntries(entries);
+  const [entries, rollouts] = await Promise.all([
+    Promise.all(CLIENT_FLAGS.map(async (key) => [key, await isFlagOn(env, key, companyId, db)] as const)),
+    Promise.all(CLIENT_ROLLOUTS.map(async (key) => [key, await isFlagOn(env, key, companyId, db)] as const)),
+  ]);
+  return Object.fromEntries([...entries, ...rollouts.filter(([, isOn]) => isOn)]);
 }

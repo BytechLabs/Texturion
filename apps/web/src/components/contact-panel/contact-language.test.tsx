@@ -22,13 +22,13 @@ vi.mock("@/lib/api/companies", () => ({
   useCompany: () => ({ data: companyData.current }),
 }));
 vi.mock("@/lib/api/contacts", () => ({
-  useUpdateContact: () => ({ isPending: false, mutate: updateMutate }),
+  useUpdateContact: () => ({ isPending: false, mutateAsync: updateMutate }),
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 
 beforeEach(() => {
-  updateMutate.mockReset();
+  updateMutate.mockReset().mockResolvedValue({});
   companyData.current = { locale: "en" };
 });
 afterEach(cleanup);
@@ -65,19 +65,13 @@ describe("#228 a customer's language", () => {
     // stop tracking a later switch to French.
     render(<ContactLanguage id="language" contact={contact({ locale: "fr-CA" })} />);
     chooseOption(field(), "inherit");
-    expect(updateMutate).toHaveBeenCalledWith(
-      { locale: null },
-      expect.anything(),
-    );
+    expect(updateMutate).toHaveBeenCalledWith({ locale: null });
   });
 
   it("CL-4: choosing a language sends it, and shows it at once", () => {
     render(<ContactLanguage id="language" contact={contact()} />);
     chooseOption(field(), "fr-CA");
-    expect(updateMutate).toHaveBeenCalledWith(
-      { locale: "fr-CA" },
-      expect.anything(),
-    );
+    expect(updateMutate).toHaveBeenCalledWith({ locale: "fr-CA" });
     expect(field().textContent).toBe("Français (Canada)");
   });
 

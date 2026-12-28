@@ -1,86 +1,51 @@
-import {
-  LegalLink,
-  LegalPage,
-  LegalSectionBlock,
-} from "@/components/marketing/legal/legal-page";
-import { RegistrationFee } from "@/components/marketing/pricing/plan-price";
+import { LegalLink, LegalPage, LegalSectionBlock } from "@/components/marketing/legal/legal-page";
+import { LegalRichText } from "@/components/marketing/legal/legal-rich-text";
 import type { MarketingLocale } from "@/i18n/marketing/footer";
 import { legalRefundsCopy } from "@/i18n/marketing/legal-refunds";
 import { SUPPORT_EMAIL } from "@/lib/marketing/business";
-import { localizedPath } from "@/lib/marketing/translated-pages";
 
 const PATH = "/legal/refunds";
-const LAST_UPDATED_ISO = "2026-07-03";
+const LAST_UPDATED_ISO = "2026-12-28";
 
-/**
- * The 30-day guarantee, composed once for both languages.
- *
- * The links to `/legal/terms` follow the reader's language: since D157 the
- * Terms have a French twin, and `localizedPath` sends a French reader to it.
- */
-export function RefundsPageBody({
-  locale = "en",
-}: {
-  locale?: MarketingLocale;
-}) {
+/** When a payment is refunded (D310), composed once for both languages. */
+export function RefundsPageBody({ locale = "en" }: { locale?: MarketingLocale }) {
   const copy = legalRefundsCopy(locale);
   const french = locale === "fr-CA";
-  const lastUpdated = french ? "3 juillet 2026" : "July 3, 2026";
-
-  const sections = [
-    { id: "guarantee", number: "1", heading: copy.sectionGuarantee },
-    { id: "request", number: "2", heading: copy.sectionRequest },
-    { id: "after", number: "3", heading: copy.sectionAfter },
-    { id: "contact", number: "4", heading: copy.sectionContact },
-  ];
 
   return (
     <LegalPage
       title={copy.title}
       summary={copy.summary}
-      lastUpdated={lastUpdated}
+      lastUpdated={french ? "28 décembre 2026" : "December 28, 2026"}
       lastUpdatedIso={LAST_UPDATED_ISO}
       breadcrumbLabel={copy.breadcrumbLabel}
       path={french ? "/fr/remboursements" : PATH}
-      sections={sections}
+      sections={[
+        { id: "exceptions", number: "1", heading: copy.sectionExceptions },
+        { id: "guarantee", number: "2", heading: copy.sectionBefore },
+        { id: "request", number: "3", heading: copy.sectionRequest },
+      ]}
       locale={locale}
     >
-      <LegalSectionBlock id="guarantee" number="1" heading={copy.sectionGuarantee}>
-        <p>
-          {copy.guaranteeBefore} <RegistrationFee /> {copy.guaranteeAfter}{" "}
-          <LegalLink href={localizedPath("/legal/terms", locale)}>{copy.guaranteeTermsLink}</LegalLink>
-          {copy.guaranteeEnd}
-        </p>
-        <p>{copy.guaranteeYear}</p>
-        <p>{copy.guaranteeAfterThirty}</p>
+      <LegalSectionBlock id="exceptions" number="1" heading={copy.sectionExceptions}>
+        <ul>
+          <li>{copy.mistake}</li>
+          <li>{copy.year}</li>
+          <li>{copy.law}</li>
+        </ul>
       </LegalSectionBlock>
 
-      <LegalSectionBlock id="request" number="2" heading={copy.sectionRequest}>
-        <p>
-          {copy.requestBefore}{" "}
-          <LegalLink href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</LegalLink>{" "}
-          {copy.requestAfter}
-        </p>
+      <LegalSectionBlock id="guarantee" number="2" heading={copy.sectionBefore}>
+        <p>{copy.beforeOne}</p>
+        <p>{copy.beforeTwo}</p>
       </LegalSectionBlock>
 
-      <LegalSectionBlock id="after" number="3" heading={copy.sectionAfter}>
-        <p>{copy.afterRefund}</p>
+      <LegalSectionBlock id="request" number="3" heading={copy.sectionRequest}>
         <p>
-          {copy.afterNumberBefore}{" "}
-          <LegalLink href={localizedPath("/legal/terms", locale)}>{copy.afterNumberLink}</LegalLink>
-          {copy.afterNumberAfter}
-        </p>
-      </LegalSectionBlock>
-
-      <LegalSectionBlock id="contact" number="4" heading={copy.sectionContact}>
-        <p>
-          {copy.contactBefore}{" "}
-          <LegalLink href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</LegalLink>{" "}
-          {copy.contactMiddle}{" "}
-          <LegalLink href={french ? "/fr/contact" : "/contact"}>
-            {copy.contactLink}
-          </LegalLink>
-          {copy.contactAfter}
+          <LegalRichText
+            text={copy.request}
+            slots={{ supportEmail: <LegalLink href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</LegalLink> }}
+          />
         </p>
       </LegalSectionBlock>
     </LegalPage>

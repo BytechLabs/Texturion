@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { toast } from "sonner";
 
 import {
   copyFor,
@@ -13,7 +12,6 @@ import {
 import type { NextAction } from "@/components/thread/use-money";
 import { useT } from "@/i18n/provider";
 import { useCompany } from "@/lib/api/companies";
-import { ApiError } from "@/lib/api/error";
 import { useSendMessage } from "@/lib/api/messages";
 
 /**
@@ -38,11 +36,11 @@ export function useOnMyWay(conversationId: string, contactLocale: string | null)
     try {
       await send.mutateAsync({
         body: onMyWayText(minutes, copyFor(resolveLocale(contactLocale, company.data?.locale ?? null)).onMyWay),
+        idempotencyKey: crypto.randomUUID(),
       });
       setSent(true);
-    } catch (error) {
-      // A refusal is usually a rule (they opted out), and the server says which.
-      toast.error(error instanceof ApiError ? error.message : t("thread.sendFailed"));
+    } catch {
+      // `useSendMessage` says why: usually a rule (they opted out), and the server says which.
     }
   }
 

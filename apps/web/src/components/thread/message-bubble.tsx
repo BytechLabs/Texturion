@@ -196,13 +196,22 @@ function messageDetails(message: Message, author: string, t: Translate, elsewher
   return parts.join(", ");
 }
 
+/** They never got it, so it isn't one of ours in the talk. */
+export const FAILED_FILL =
+  "border-2 border-dashed border-destructive/60 bg-app-paper text-app-ink [border-bottom-right-radius:5px]";
+
+// The utility carries its own theme-paired text color (#26).
+const OUTBOUND_FILL = "app-bubble-out [border-bottom-right-radius:5px]";
+
+/** Paler than one that went, so nobody drives off thinking it did. */
+export const SENDING_FILL = `${OUTBOUND_FILL} opacity-60`;
+
 const FILL = {
   inbound: "bg-app-bubble-in text-app-ink [border-bottom-left-radius:5px]",
-  // The utility carries its own theme-paired text color (#26).
-  outbound: "app-bubble-out [border-bottom-right-radius:5px]",
+  outbound: OUTBOUND_FILL,
   note: "w-full bg-app-note text-app-note-ink",
-  /** They never got it, so it isn't one of ours in the talk. */
-  failed: "border-2 border-dashed border-destructive/60 bg-app-paper text-app-ink [border-bottom-right-radius:5px]",
+  failed: FAILED_FILL,
+  queued: SENDING_FILL,
 } as const;
 
 /**
@@ -259,7 +268,7 @@ function MessageBubbleView({
   const attachments = message.attachments ?? [];
   const done = isDone(message);
   const madeTask = done || task?.done ? null : taskOf(message);
-  const unsent = outbound && (message.status === "failed" || message.status === "queued");
+  const unsent = outbound && (message.status === "failed" || message.status === "queued") ? message.status : null;
 
   let line: ReactNode = null;
   if (unsent || (showsArrival && madeTask === null)) {
@@ -311,7 +320,7 @@ function MessageBubbleView({
           <div
             className={cn(
               "max-w-full whitespace-pre-wrap break-words rounded-[18px] px-3.5 py-2.5 text-[16px] leading-[1.45] md:text-[14px]",
-              FILL[message.status === "failed" ? "failed" : direction],
+              FILL[unsent ?? direction],
               // Which one the open menu is about.
               "group-data-[state=open]/message:ring-2 group-data-[state=open]/message:ring-app-ink/40",
               done && "opacity-75",

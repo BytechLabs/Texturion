@@ -234,7 +234,7 @@ fun TasksTab(
         say(
             when (cause) {
                 null -> translate("contactsTasks.tasksExported")
-                is ApiException -> cause.message
+                is ApiException -> cause.userMessage(locale)
                 else -> translate("contactsTasks.exportFailed")
             },
         )

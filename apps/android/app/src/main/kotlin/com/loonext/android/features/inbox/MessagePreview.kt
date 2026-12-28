@@ -1,6 +1,7 @@
 package com.loonext.android.features.inbox
 
 import androidx.compose.runtime.Composable
+import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.ConversationSnippet
 import com.loonext.android.features.compose.attachmentLabel
@@ -12,7 +13,7 @@ internal fun messagePreview(last: ConversationSnippet?): String {
     if (last == null) return ""
     // Name what arrived: a voice message is not a "Photo".
     val body = if (last.body.isBlank() && last.has_attachments) {
-        attachmentLabel(mmsKindFromName(last.attachment_kind), last.attachment_count ?: 1)
+        attachmentLabel(mmsKindFromName(last.attachment_kind), last.attachment_count ?: 1, LocalAppLocale.current)
     } else {
         last.body
     }

@@ -42,6 +42,7 @@ import { ApiError } from "@/lib/api/error";
 import { useMe } from "@/lib/api/me";
 import { useDeleteMessage } from "@/lib/api/trash";
 import type { Message, MessageTaskLink } from "@/lib/api/types";
+import { sendEach } from "@/lib/api/send-each";
 import { useActiveCompany } from "@/lib/company/provider";
 import {
   useCanDeleteRecords,
@@ -315,7 +316,7 @@ export function MessageMenuScope({
   const [deleteOpen, setDeleteOpen] = useState(false);
 
   const deleteSource = (includeTasks: boolean) => {
-    deleteMessage.mutate({ id: message.id, includeTasks }, {
+    sendEach(deleteMessage, { id: message.id, includeTasks }, {
       onSuccess: () => {
         setDeleteOpen(false);
         announceDeleted(t(deletedMessageKey(message)), [{ kind: "message", id: message.id }]);

@@ -79,6 +79,19 @@ describe("fetchContactsExport (GET /v1/contacts/export, D20 §3.1)", () => {
     expect(url.searchParams.get("ids")).toBe("c-1,c-2");
   });
 
+  it.each(["Oil", ""])("narrows the export to a custom field answered %j", async (value) => {
+    const fetchSpy = vi.fn(async () => csvResponse("name,phone"));
+    await fetchContactsExport(
+      "company-1",
+      "",
+      { fetch: fetchSpy, getToken: async () => "test-token", baseUrl: BASE },
+      { field: { key: "system", value } },
+    );
+    const url = new URL((fetchSpy.mock.calls[0] as unknown as [string])[0]);
+    expect(url.searchParams.get("field")).toBe("system");
+    expect(url.searchParams.get("value")).toBe(value);
+  });
+
   it("throws unauthorized without a session (never fetches)", async () => {
     const fetchSpy = vi.fn(async () => csvResponse("x"));
     await expect(

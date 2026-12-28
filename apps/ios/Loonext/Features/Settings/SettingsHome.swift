@@ -99,9 +99,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
     }
 
     /// #228: the CATALOGUE KEY for the row's name, and the same key Android's
-    /// `SettingsSection.titleKey` holds. Two properties rather than one
-    /// translated string, because this enum is reached from places that have no
-    /// reader — see `title` below.
+    /// `SettingsSection.titleKey` holds. The view that shows it knows the reader's language.
     var titleKey: String {
         switch self {
         case .workspace: "settingsMore.sectionWorkspace"
@@ -126,12 +124,6 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         case .apiKeys: "apiKeys.navApiKeys"
         }
     }
-
-    /// The English words, for callers with no reader to ask — previews, and any
-    /// guard that compares this enum against the shared tables. A View shows
-    /// `t(section.titleKey)` instead, which is the reader's language. Android
-    /// keeps exactly this pair for exactly this reason.
-    var title: String { AppStrings.translate(nil, titleKey) }
 
     /// Outline SF Symbol in front of the row's name.
     var icon: String {
@@ -740,6 +732,8 @@ private struct CopyNumberRow: View {
 /// #180 responsive matrix — fixed frames prove every row stays reachable via
 /// scroll at each ratio.
 private struct SettingsIndexPreview: View {
+    @Environment(\.appLocale) private var appLocale
+
     /// The marker by the real rule, for a workspace that arrived 200 days ago.
     private var showWhatsNewMarker: Bool {
         hasUnseenWhatsNew(
@@ -751,11 +745,11 @@ private struct SettingsIndexPreview: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 13) {
-                ScreenTitle(text: AppStrings.translate(nil, "shell.settings"))
+                ScreenTitle(text: AppStrings.translate(appLocale, "shell.settings"))
                 // Under the same group headings as the real index (#727).
                 ForEach(groupSettingsSections(Array(SettingsSection.allCases))) { entry in
                     VStack(alignment: .leading, spacing: 0) {
-                        SectionHeader(label: AppStrings.translate(nil, entry.group.titleKey))
+                        SectionHeader(label: AppStrings.translate(appLocale, entry.group.titleKey))
                             .accessibilityAddTraits(.isHeader)
                         PaperCard {
                             ForEach(Array(entry.sections.enumerated()), id: \.element.id) { index, section in

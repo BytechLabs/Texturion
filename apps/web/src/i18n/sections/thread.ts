@@ -112,6 +112,8 @@ export const threadEn = {
   retry: "Retry",
   retrying: "Retrying…",
   sendAgain: "Send again",
+  outboxNotSent: "Not sent",
+  unsentDeleted: "Text deleted.",
   finishCurrentDraft: "Finish or clear your current draft first.",
   editFailedDraft: "Edit",
   pinnedOnTop: "Pinned to the top",
@@ -145,6 +147,8 @@ export const threadEn = {
   conversationPaneAria: "Conversation",
   newMessageAnnouncement: "New message from {name}: {body}",
   attachmentWord: "attachment",
+  oneAttachment: "1 attachment",
+  manyAttachments: "{count} attachments",
   aTeammate: "A teammate",
 
   // --- The pinned strip (pinned-banner.tsx) ---------------------------------
@@ -252,8 +256,6 @@ export const threadEn = {
   // --- The composer (composer.tsx) ------------------------------------------
   fileFallbackName: "File",
   removeAria: "Remove {name}",
-  unsentNotice:
-    "We couldn’t confirm this send. Press send to try again. It won’t send twice.",
   sendsAs: "Sends as:",
   draftWithLou: "Draft with Lou",
   finishWithLou: "Finish with Lou",
@@ -284,6 +286,10 @@ export const threadEn = {
   wrapUpSendFailed:
     "Couldn't send that recording. Check your connection, or type the note.",
   noteSaveFailed: "That note didn't save. Try again.",
+  noteNotSaved: "Not saved",
+  noteSaveAgain: "Save again",
+  noteFilesGone: "Add its photos and files again.",
+  unsavedNoteDeleted: "Note deleted.",
   noteFilesAllFailed:
     "Your note was saved, but its files didn't upload. Add them again from " +
     "the note's menu.",
@@ -621,8 +627,7 @@ export const threadEn = {
    * in it. `paymentEventAmount` decides which (components/thread/payment-line.ts).
    *
    * ONE VOCABULARY WITH THE STRIP. "asked for" matches `payments.askFor`,
-   * "went back to" matches `payments.refundedBack`, and "pulled back" matches
-   * `payments.disputedNote` — the timeline is the same product speaking about
+   * and "pulled back" matches `payments.disputedNote` — the timeline is the same product speaking about
    * the same money, not a second glossary for it.
    */
   sysPaymentRequested: "{by} asked for {amount}",
@@ -912,6 +917,8 @@ export const threadFr: Translated<typeof threadEn> = {
   retry: "Réessayer",
   retrying: "Nouvel essai…",
   sendAgain: "Renvoyer",
+  outboxNotSent: "Non envoyé",
+  unsentDeleted: "Texto supprimé.",
   finishCurrentDraft: "Terminez ou effacez d’abord votre brouillon.",
   editFailedDraft: "Modifier",
   pinnedOnTop: "Épinglé en haut",
@@ -943,6 +950,8 @@ export const threadFr: Translated<typeof threadEn> = {
   conversationPaneAria: "Conversation",
   newMessageAnnouncement: "Nouveau message de {name} : {body}",
   attachmentWord: "pièce jointe",
+  oneAttachment: "1 pièce jointe",
+  manyAttachments: "{count} pièces jointes",
   aTeammate: "Un membre de l'équipe",
 
   // --- The pinned strip -----------------------------------------------------
@@ -1046,9 +1055,6 @@ export const threadFr: Translated<typeof threadEn> = {
   // --- The composer ---------------------------------------------------------
   fileFallbackName: "Fichier",
   removeAria: "Retirer {name}",
-  unsentNotice:
-    "L’envoi n’a pas été confirmé. Appuyez sur Envoyer pour réessayer. " +
-    "Le message ne partira pas deux fois.",
   sendsAs: "Sera envoyé ainsi :",
   draftWithLou: "Rédiger avec Lou",
   finishWithLou: "Terminer avec Lou",
@@ -1080,6 +1086,10 @@ export const threadFr: Translated<typeof threadEn> = {
     "Impossible d'envoyer cet enregistrement. Vérifiez votre connexion, ou " +
     "tapez la note.",
   noteSaveFailed: "Cette note n'a pas été enregistrée. Réessayez.",
+  noteNotSaved: "Non enregistrée",
+  noteSaveAgain: "Enregistrer de nouveau",
+  noteFilesGone: "Ajoutez de nouveau ses photos et fichiers.",
+  unsavedNoteDeleted: "Note supprimée.",
   noteFilesAllFailed:
     "Votre note est enregistrée, mais ses fichiers n'ont pas été " +
     "téléversés. Ajoutez-les de nouveau depuis le menu de la note.",
@@ -1396,7 +1406,7 @@ export const threadFr: Translated<typeof threadEn> = {
   sysNoteAttachmentAdded: "{by} a joint un fichier à une note",
   sysNoteAttachmentRemoved: "{by} a retiré un fichier d'une note",
   // #607 A3. « repris » is the verb `payments.disputedNote` already uses for a
-  // chargeback, and « remboursé » the one `payments.refundedBack` uses — the
+  // chargeback, and « remboursé » the one `payments.refundedPart` uses — the
   // French timeline speaks the French strip's vocabulary, not a translation of
   // the English one.
   sysPaymentRequested: "{by} a demandé {amount}",

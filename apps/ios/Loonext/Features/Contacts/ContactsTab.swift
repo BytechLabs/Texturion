@@ -854,7 +854,8 @@ struct ContactsTab: View {
                     ? try await mutations.exportCsv(
                         companyId: companyId,
                         q: debouncedQ.isEmpty ? nil : debouncedQ,
-                        tagId: tagFilter
+                        tagId: tagFilter,
+                        field: fieldFilter
                     )
                     : try await mutations.exportPicked(companyId: companyId, ids: ids)
                 exportedCsv = try ExportedCsv(csv, name: "contacts.csv")

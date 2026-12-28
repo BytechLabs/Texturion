@@ -14,11 +14,13 @@
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { currencyForCountry, isBillingCurrency } from "@loonext/shared";
 import type { BillingCurrency, PaidBy, PaidByHand, PaymentRequestState, PayoutReadiness } from "@loonext/shared";
 
 import { useCompanyId } from "@/lib/company/provider";
 
 import { apiFetch } from "./client";
+import { useCompany } from "./companies";
 import { keys } from "./keys";
 
 export interface PayoutAccount {
@@ -72,6 +74,8 @@ export interface PaymentRequest {
   paid_at: string | null;
   /** How the money came. Absent from an older server. */
   paid_by?: PaidBy | null;
+  /** Once it is paid: what to text them as a receipt, in their language. */
+  receipt_text?: string | null;
   refunded_at: string | null;
   amount_refunded_cents: number | null;
   disputed_at: string | null;
@@ -100,6 +104,14 @@ export function usePayoutAccount(
     staleTime: 10 * 60_000,
     refetchOnMount,
   });
+}
+
+/** What a new quote or payment is written in: their Stripe account's currency, or their country's. */
+export function useMoneyCurrency(enabled = true): BillingCurrency {
+  const account = usePayoutAccount(enabled);
+  const company = useCompany();
+  const paidIn = account.data?.currency;
+  return isBillingCurrency(paidIn) ? paidIn : currencyForCountry(company.data?.country);
 }
 
 /** POST /v1/payments/account/onboarding — the hosted flow, one link per click. */

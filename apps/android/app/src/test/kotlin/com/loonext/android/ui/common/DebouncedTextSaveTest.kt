@@ -2,10 +2,13 @@ package com.loonext.android.ui.common
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -43,5 +46,45 @@ class DebouncedTextSaveTest {
         finishFirst.complete(Unit)
         advanceUntilIdle()
         assertEquals(listOf("first edit", "latest"), writes)
+    }
+
+    @Test
+    fun `a text that did not save is kept and goes with the next try`() = runTest {
+        val writes = mutableListOf<String>()
+        var signal = false
+        val autosave = DebouncedTextSave(this, "old") {
+            writes.add(it)
+            signal
+        }
+        autosave.schedule("gate code 0110")
+        assertFalse(autosave.finish())
+        advanceUntilIdle()
+        assertEquals(listOf("gate code 0110"), writes)
+        assertFalse(autosave.acceptServerValue("old"))
+
+        signal = true
+        assertTrue(autosave.finish())
+        assertEquals(listOf("gate code 0110", "gate code 0110"), writes)
+        assertTrue(autosave.finish())
+        assertEquals(2, writes.size)
+    }
+
+    @Test
+    fun `finishing waits for the save on its way and does not repeat it`() = runTest {
+        val answer = CompletableDeferred<Boolean>()
+        var writes = 0
+        val autosave = DebouncedTextSave(this, "old") {
+            writes++
+            answer.await()
+        }
+        autosave.schedule("new")
+        autosave.flush()
+        runCurrent()
+        val finished = async { autosave.finish() }
+        runCurrent()
+        assertFalse(finished.isCompleted)
+        answer.complete(false)
+        assertFalse(finished.await())
+        assertEquals(1, writes)
     }
 }
