@@ -247,6 +247,7 @@ export const miscEn = {
   unknownContact: "Unknown",
   /** The freshest a relative timestamp gets. */
   timeNow: "now",
+  timeMinutesAgo: "{count}m",
   /** #720: a date one day either side of today, alone and with its time. */
   timeYesterday: "Yesterday",
   timeTomorrow: "Tomorrow",
@@ -505,6 +506,7 @@ export const miscFr: Translated<typeof miscEn> = {
   // --- Les formateurs partagés ----------------------------------------------
   unknownContact: "Inconnu",
   timeNow: "maintenant",
+  timeMinutesAgo: "{count}\u00A0min",
   timeYesterday: "Hier",
   timeTomorrow: "Demain",
   timeYesterdayAt: "Hier {time}",
