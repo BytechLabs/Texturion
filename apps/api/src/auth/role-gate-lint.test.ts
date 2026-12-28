@@ -174,6 +174,8 @@ const UNGATED_WRITES: Record<string, string> = {
     "Public quote acceptance requires a single-use quote_accept credential from the customer page.",
   "POST /q/:token/decline":
     "Public quote decline requires a separate single-use quote_decline credential from the customer page.",
+  "POST /not-me/:token":
+    "Public: the single-use link in an email to somebody who runs the workspace is the credential (D331).",
   "POST /widget/verify":
     "#232: public — the same surface as /widget/start, one step later. The " +
     "code it answers is the authorisation: nothing lands in an inbox until a " +

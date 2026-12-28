@@ -21,7 +21,7 @@ enum Telemetry {
     // The API's public links carry their secret in the path, so cutting at the
     // query string leaves it intact; the Worker's scrubber names the same four.
     nonisolated(unsafe) private static let tokenPath =
-        try? NSRegularExpression(pattern: #"(?<=/(?:photos|invite|pay|q)/)[^/?#\s]+"#)
+        try? NSRegularExpression(pattern: #"(?<=/(?:photos|invite|pay|q|not-me)/)[^/?#\s]+"#)
     nonisolated(unsafe) private static let urlQuery =
         try? NSRegularExpression(pattern: #"(https?://[^\s?#]*)[?#]\S*"#)
 

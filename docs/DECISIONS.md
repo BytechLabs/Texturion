@@ -12383,3 +12383,18 @@ The proof of D308 now also guards what would do the most harm in somebody else's
 - **A number its owner releases goes back to the phone company at once.** Holding it for somebody who may never want it back costs rent every month, and the owner of Loonext decided against that.
 - **What protects it is the question before it goes:** the number typed out, a warning that the same one can't be had again, and a code of its own.
 - The 30 days after a canceled subscription stay as they are.
+
+## D331 - "This wasn't me"
+
+- **An email says so when a workspace is closed, a number is released, the workspace is offered to a new owner, claimed by the backup owner or taken over, or a lot is deleted.** It names who did it and what can still be undone. It has one button, "This wasn't me".
+- **It goes to the owner, the admins and the backup owner who already were that a week ago, at the address they had then.** Somebody who gets into an account can't add an address of their own, and can't take the others' away first: whoever stops running the workspace is still told for a week, and coming back within it changes nothing.
+- **The button signs everybody out and stops changes for 72 hours**: deleting, closing, exporting, connecting apps and calendars, releasing a number, handing over, setting up payments, and changing the team. What was about to go for good waits, in the Trash too. Whoever could have pressed, and the owner, gets an email that somebody did.
+- **It also ends what somebody could have left behind to come back with**: open invites, and the API keys, webhooks, connected apps and calendars of the last 7 days. An hourly job looks again while changes are stopped. Older ones may be what the business runs on, so the email asks to check them.
+- **A handover that was offered ends.** What the backup owner asked for ends only when the owner presses, or the backup owner whose account asked. For anybody else it waits 72 hours, because the owner may really be gone.
+- **Whoever ran the workspace before can still send away somebody who is new this week**, or make their role smaller. That may be who got in.
+- **The first press uses up every link of the workspace**, so one trouble stops changes once.
+- **Deleting an account waits 72 hours when its owner just closed a workspace or handed one over**, because the button must still find the account it was done with. Whoever asks is signed out at once and gets an email with the day. Signing in before then keeps the account.
+- **Customers notice nothing.** Texts and calls keep arriving, and the team keeps answering once it has signed in again. Paying and setting up two-factor stay possible too.
+- **It can't be taken back early in the app.** Whoever got in could do that as well. Support can.
+- **Opening the link changes nothing, only the press does**, because mail programs open links by themselves. It works once, for 30 days, and without signing in. Somebody who no longer runs the workspace has a week, unless it was taken over.
+- **Deleting a lot is told once a day for each person**, when they pass the limit of D308. Deleting one thing for good counts as fifteen.

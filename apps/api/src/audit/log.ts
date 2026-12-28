@@ -197,6 +197,8 @@ export type AuditAction =
   // The end of the account (#341). The most consequential thing anyone does
   // here, and the one an owner is most likely to ask us about afterwards.
   | "workspace.closed"
+  // Somebody pressed "This wasn't me" in an email about a big change (D331).
+  | "workspace.changes_stopped"
   | "workspace.reopened"
   // #294: a job's photos handed to the customer as a page. Recorded because it
   // is the moment a record of the inside of somebody's home became reachable

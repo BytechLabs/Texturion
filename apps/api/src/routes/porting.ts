@@ -5,6 +5,7 @@ import type { Context } from 'hono';
 import { z } from "zod";
 
 import { requireCapability } from "../auth/company";
+import { notWhileStopped } from "../auth/not-me";
 import { PENDING_PLAN_NUMBER_LIMIT } from "../billing/pending-plan";
 import { PLAN_LIMITS } from '../billing/plans';
 import type { PlanId } from '../billing/plans';
@@ -1023,7 +1024,7 @@ portingRoutes.post("/:id/resubmit", requireCapability("numbers.manage"), async (
  * port (§3.8). → cancel-pending; the linked phone_numbers row is released on
  * completion. 409 conflict if already ported/cancelled.
  */
-portingRoutes.post("/:id/cancel", requireCapability("workspace.own"), async (c) => {
+portingRoutes.post("/:id/cancel", requireCapability("workspace.own"), notWhileStopped, async (c) => {
   const env = getEnv(c.env);
   const db = getDb(env);
   const id = pathUuid(c, "id");

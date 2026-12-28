@@ -3,6 +3,8 @@ enum WhatsNewStrings {
     static let section = AppStrings.Section(
         name: "WhatsNewStrings",
         en: [
+            "whatsNew.thisWasNotMeTitle": "“This wasn’t me” stops big changes",
+            "whatsNew.thisWasNotMeBody": "When a workspace is closed, a number released, a lot deleted or a new owner offered, whoever runs it gets an email. One button signs everybody out and stops changes like that for 72 hours.",
             "whatsNew.askedBeforeTextingTitle": "You decide if a customer hears about it",
             "whatsNew.askedBeforeTextingBody": "Move, delete or restore a visit and nothing goes to the customer by itself. You see the text first and can change it. Then press Send or Don’t send. If you do neither, it waits in the conversation.",
             "whatsNew.doneSaysWhenTitle": "See when work was finished",
@@ -25,10 +27,10 @@ enum WhatsNewStrings {
             "whatsNew.plannerOpensAheadBody": "Open it on a Friday evening or a Sunday and you see Monday, not a week that is over. Every visit says whose it is and the street. Book all keeps weekends free until you say you work them.",
             "whatsNew.quotesFollowUpTitle": "Quotes follow up for you",
             "whatsNew.quotesFollowUpBody": "Tick “Remind them after 3 and 7 days” when you write a quote. The reminders stop when the customer answers. If they say yes in a call, press the quote and choose “They said yes”.",
-            "whatsNew.automaticTextsStartOffTitle": "Automatic texts are off until you turn them on",
-            "whatsNew.automaticTextsStartOffBody": "“Text the customer back” in an emergency and “Ask how it went after a task” are now off, unless you had set them yourself. Your team still gets the emergency alert. Turn on what you want in Settings.",
         ],
         frCA: [
+            "whatsNew.thisWasNotMeTitle": "« Ce n’était pas moi » bloque les gros changements",
+            "whatsNew.thisWasNotMeBody": "Fermeture, numéro libéré, suppressions en masse, nouveau propriétaire : ceux qui gèrent l’espace reçoivent un courriel. Un bouton déconnecte tout le monde et bloque ces changements pendant 72 heures.",
             "whatsNew.askedBeforeTextingTitle": "Vous décidez si le client est averti",
             "whatsNew.askedBeforeTextingBody": "Déplacez, supprimez ou restaurez une visite : rien ne part tout seul. Vous voyez le texto et pouvez le modifier, puis touchez Envoyer ou Ne pas envoyer. Sans réponse, il attend dans la conversation.",
             "whatsNew.doneSaysWhenTitle": "Voyez quand le travail a été terminé",
@@ -51,8 +53,6 @@ enum WhatsNewStrings {
             "whatsNew.plannerOpensAheadBody": "Ouvrez-le un vendredi soir ou un dimanche : vous voyez lundi. Chaque visite dit pour qui elle est et la rue. « Tout planifier » garde la fin de semaine libre tant que vous n’y inscrivez pas d’heures.",
             "whatsNew.quotesFollowUpTitle": "Les devis font leur propre suivi",
             "whatsNew.quotesFollowUpBody": "Cochez « Envoyer un rappel après 3 et 7 jours » en écrivant un devis. Les rappels s’arrêtent quand le client répond. S’il dit oui au téléphone, touchez le devis et choisissez « Le client a dit oui ».",
-            "whatsNew.automaticTextsStartOffTitle": "Les textos automatiques sont désactivés au départ",
-            "whatsNew.automaticTextsStartOffBody": "La réponse au client en cas d’urgence et « Demander comment ça s’est passé » sont désactivées, sauf si vous les aviez réglées. Votre équipe reçoit toujours l’alerte. Activez ce que vous voulez dans les paramètres.",
         ]
     )
 }

@@ -35,7 +35,9 @@ import type { Context } from "hono";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { getEnv } from "../env";
+import { afterResponse } from "../http/after-response";
 import { errorResponse } from "../http/errors";
+import { refusedWhileStopped, tellLeaders } from "./not-me";
 import { hasVerifiedFactor, requireStepUpForEnrolled, secondFactorTiming } from "./step-up";
 
 /**
@@ -71,6 +73,8 @@ const REPROVE_WINDOW_SECONDS = 5 * 60;
 /** Past this many in an hour or a day, moving things to the Trash asks for proof too. */
 const DELETES_AN_HOUR = 50;
 const DELETES_A_DAY = 150;
+/** Deleting one thing for good weighs as much as moving this many to the Trash. */
+const ERASURE_WEIGHT = 15;
 
 /** Long enough to sign in and find the delete button again. */
 const RECENT_SIGN_IN_SECONDS = 10 * 60;
@@ -93,6 +97,9 @@ export async function requireActionConfirmation(
   before: string,
   code: string | undefined,
 ): Promise<Response | null> {
+  const stopped = await refusedWhileStopped(c);
+  if (stopped) return stopped;
+
   // An authenticator added during this sign-in proves nothing about who started it,
   // so it does not stand in for the emailed code. Somebody who also holds an older
   // one can use that, or the new one and the emailed code: adding a second must not
@@ -222,6 +229,15 @@ export const PROVED_ACTIONS = [
 ] as const;
 export type ProvedAction = (typeof PROVED_ACTIONS)[number];
 
+/** What nobody may do while "This wasn't me" holds. Paying and a second step stay possible. */
+const STOPPED_ACTIONS: ReadonlySet<ProvedAction> = new Set([
+  "delete_records",
+  "make_admin",
+  "name_backup",
+  "export_data",
+  "connect_app",
+]);
+
 /**
  * Null when this sign-in has given proof in the last ten minutes. Otherwise the refusal to
  * send. Sign-in asks the same question of its own, so the rule is the database's
@@ -236,6 +252,10 @@ export async function requireSignInProof(
   action: ProvedAction,
   { isAfterAdding = false }: { /** Adding a second step took proof already. */ isAfterAdding?: boolean } = {},
 ): Promise<Response | null> {
+  if (STOPPED_ACTIONS.has(action)) {
+    const stopped = await refusedWhileStopped(c);
+    if (stopped) return stopped;
+  }
   const { data, error } = await getDb(getEnv(c.env)).rpc("api_missing_proof", {
     p_user_id: c.get("userId"),
     p_session_id: c.get("sessionId") ?? null,
@@ -251,10 +271,6 @@ export async function requireSignInProof(
     action,
   );
 }
-
-/** Before something is deleted for good. */
-export const requireDeletingProof = (c: Context<AppEnv>) =>
-  requireSignInProof(c, "delete_records");
 
 /** Before somebody gets a role that may delete, unless they had one already. */
 export async function requireProofToGiveRole(
@@ -281,15 +297,39 @@ async function countDeletes(c: Context<AppEnv>, count: number, proved: boolean):
   return data === true;
 }
 
+/** Counts what goes past a limit too, and tells whoever runs the workspace, once a day. */
+async function countAndTell(c: Context<AppEnv>, count: number): Promise<void> {
+  await countDeletes(c, count, true);
+  afterResponse(
+    c,
+    tellLeaders(getEnv(c.env), {
+      companyId: c.get("companyId"),
+      actorId: c.get("userId"),
+      change: { event: "many_deleted" },
+      onceADay: true,
+    }),
+  );
+}
+
+/** Before something is deleted for good. */
+export async function requireProofToErase(c: Context<AppEnv>): Promise<Response | null> {
+  const refused = await requireSignInProof(c, "delete_records");
+  if (refused) return refused;
+  if (!(await countDeletes(c, ERASURE_WEIGHT, false))) await countAndTell(c, ERASURE_WEIGHT);
+  return null;
+}
+
 /** Before `count` things are deleted. Asks for proof once somebody deletes a lot in an hour or a day. */
 export async function requireProofForMany(
   c: Context<AppEnv>,
   count: number,
 ): Promise<Response | null> {
+  const stopped = await refusedWhileStopped(c);
+  if (stopped) return stopped;
   if (await countDeletes(c, count, false)) return null;
-  const refused = await requireDeletingProof(c);
+  const refused = await requireSignInProof(c, "delete_records");
   if (refused) return refused;
-  await countDeletes(c, count, true);
+  await countAndTell(c, count);
   return null;
 }
 

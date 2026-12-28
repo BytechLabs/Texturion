@@ -45,7 +45,7 @@ declare
     'member_telephony_credentials',
     'message_attachments', 'message_mentions', 'messages',
     'messaging_registrations', 'notification_prefs', 'notification_read_items',
-    'notification_reads', 'number_access', 'number_port_outs', 'opt_outs',
+    'not_me_links', 'notification_reads', 'number_access', 'number_port_outs', 'opt_outs',
     'outbound_call_authorizations', 'outbound_dial_leases', 'realtime_topic_seq',
     'alert_escalations',
     'contact_addresses', 'contact_field_defs', 'contact_phones',
@@ -61,7 +61,7 @@ declare
     'templates', 'text_enablement_orders', 'usage_alerts', 'usage_events',
     'voicemail_greetings',
     -- #232: the website widget's verification codes.
-    'widget_verifications',
+    'widget_verifications', 'workspace_leaders',
     'calendar_feed_tokens',
     'calendar_connections', 'oauth_states', 'webhook_subscriptions',
     'task_calendar_links', 'calendar_outbox', 'calendar_reminder_replans', 'calendar_attention_notices',
