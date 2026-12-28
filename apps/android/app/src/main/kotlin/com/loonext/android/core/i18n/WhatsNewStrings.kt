@@ -3,12 +3,8 @@ package com.loonext.android.core.i18n
 
 object WhatsNewStrings : AppStrings.Section {
     override val en = mapOf(
-        "whatsNew.changesShowRightAwayTitle" to "See a colleague’s changes right away",
-        "whatsNew.changesShowRightAwayBody" to "Keep a customer or a task open, and what a colleague adds or changes shows up by itself. Your own reminders and muted conversations follow you to your other devices too.",
-        "whatsNew.bothKeepTheirWordsTitle" to "Write notes at the same time",
-        "whatsNew.bothKeepTheirWordsBody" to "Two people can write on the same customer or task, and both keep their words. If a colleague saved first, your note is added to theirs instead of taking its place.",
-        "whatsNew.numberAnswersAtAGlanceTitle" to "See how each number answers",
-        "whatsNew.numberAnswersAtAGlanceBody" to "Open a number and press How this number answers. Seven short rows show what it does, and whether that’s its own choice or the same as your workspace. The greeting row says which one callers hear.",
+        "whatsNew.dueBeforeVisitTitle" to "See when a visit comes too late",
+        "whatsNew.dueBeforeVisitBody" to "Book or move a visit past the day its task is due, and you see a warning before you save. It stays in your task list until the date fits. A task you booked again no longer counts as overdue.",
         "whatsNew.thisWasNotMeTitle" to "“This wasn’t me” stops big changes",
         "whatsNew.thisWasNotMeBody" to "When a workspace is closed, a number released, a lot deleted or a new owner offered, whoever runs it gets an email. One button signs everybody out and stops changes like that for 72 hours.",
         "whatsNew.codeBeforePasswordTitle" to "A code before a new password",
@@ -27,15 +23,17 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.weekCarriesOnBody" to "Work that ran for several days goes on. Open next week in the Planner and press Book all: those tasks come first, with the same days, hours and people. Untick what is finished, and book the rest in one press.",
         "whatsNew.chaseFromForYouTitle" to "Chase a quote from For you",
         "whatsNew.chaseFromForYouBody" to "Press a quote with no answer to note that they said yes. A quote, a reminder or a payment request that never reached your customer says so now, and “Send again” tries once more.",
+        "whatsNew.bookFromTheTaskTitle" to "Book a visit without leaving the task",
+        "whatsNew.bookFromTheTaskBody" to "A task shows every visit still ahead. Press one to change the time or who goes. Does it take longer? Press “Add a day”: the same people and hours are filled in. Undo puts anything back.",
+        "whatsNew.crewsShareARowTitle" to "A crew is one row in the Planner",
+        "whatsNew.crewsShareARowBody" to "People who go to the same visits share a row, so three crews fit on one phone screen. Press their names to book a task for all of them, or to move their visits together.",
+        "whatsNew.plannerOpensAheadTitle" to "The Planner opens where the work is",
+        "whatsNew.plannerOpensAheadBody" to "Open it on a Friday evening or a Sunday and you see Monday, not a week that is over. Every visit says whose it is and the street. Book all keeps weekends free until you say you work them.",
     )
 
     override val frCA = mapOf(
-        "whatsNew.changesShowRightAwayTitle" to "Voyez tout de suite les changements d’un collègue",
-        "whatsNew.changesShowRightAwayBody" to "Gardez un client ou une tâche à l’écran : ce qu’un collègue ajoute ou change apparaît tout seul. Vos rappels et vos conversations en sourdine vous suivent aussi sur vos autres appareils.",
-        "whatsNew.bothKeepTheirWordsTitle" to "Écrivez des notes en même temps",
-        "whatsNew.bothKeepTheirWordsBody" to "Deux personnes peuvent écrire sur le même client ou la même tâche, et chacune garde ses mots. Si un collègue a enregistré en premier, votre note s’ajoute à la sienne au lieu de la remplacer.",
-        "whatsNew.numberAnswersAtAGlanceTitle" to "Voyez comment chaque numéro répond",
-        "whatsNew.numberAnswersAtAGlanceBody" to "Ouvrez un numéro et touchez Comment ce numéro répond. Sept courtes lignes montrent ce qu’il fait, et si c’est son propre choix ou celui de l’espace de travail. L’accueil dit lequel est entendu.",
+        "whatsNew.dueBeforeVisitTitle" to "Voyez quand une visite arrive trop tard",
+        "whatsNew.dueBeforeVisitBody" to "Planifiez une visite après l’échéance de sa tâche, et un avertissement s’affiche avant d’enregistrer. Il reste dans vos tâches. Une tâche planifiée de nouveau n’est plus en retard.",
         "whatsNew.thisWasNotMeTitle" to "« Ce n’était pas moi » bloque les gros changements",
         "whatsNew.thisWasNotMeBody" to "Fermeture, numéro libéré, suppressions en masse, nouveau propriétaire : ceux qui gèrent l’espace reçoivent un courriel. Un bouton déconnecte tout le monde et bloque ces changements pendant 72 heures.",
         "whatsNew.codeBeforePasswordTitle" to "Un code avant un nouveau mot de passe",
@@ -52,7 +50,13 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.doThisAgainBody" to "Un entretien annuel est terminé? Ouvrez la tâche, touchez Refaire cette tâche, puis tous les 3 mois, tous les 6 mois ou chaque année. Elle revient avec le client et l’adresse, et ouvre la dernière avec ses photos.",
         "whatsNew.weekCarriesOnTitle" to "La semaine prochaine, comme celle d’avant",
         "whatsNew.weekCarriesOnBody" to "Un travail de plusieurs jours continue. Ouvrez la semaine prochaine dans le Planificateur et touchez Tout planifier : mêmes jours, mêmes heures, mêmes personnes. Décochez ce qui est terminé et planifiez le reste.",
-        "whatsNew.chaseFromForYouTitle" to "Relancez une soumission depuis Pour vous",
-        "whatsNew.chaseFromForYouBody" to "Touchez une soumission sans réponse pour noter un oui. Une soumission, un rappel ou une demande de paiement qui n’a jamais atteint votre client le dit maintenant, et « Renvoyer » réessaie.",
+        "whatsNew.chaseFromForYouTitle" to "Relancez un devis depuis Pour vous",
+        "whatsNew.chaseFromForYouBody" to "Touchez un devis sans réponse pour noter un oui. Un devis, un rappel ou une demande de paiement qui n’a jamais atteint votre client le dit maintenant, et « Renvoyer » réessaie.",
+        "whatsNew.bookFromTheTaskTitle" to "Planifiez une visite sans quitter la tâche",
+        "whatsNew.bookFromTheTaskBody" to "Une tâche montre toutes les visites à venir. Touchez-en une pour changer l’heure ou qui y va. Un jour de plus? « Ajouter un jour » reprend les mêmes personnes et heures. « Annuler » remet tout.",
+        "whatsNew.crewsShareARowTitle" to "Une équipe tient sur une ligne dans le Planificateur",
+        "whatsNew.crewsShareARowBody" to "Les personnes qui vont aux mêmes visites partagent une ligne. Touchez leurs noms pour leur planifier une tâche à toutes, ou pour déplacer leurs visites ensemble.",
+        "whatsNew.plannerOpensAheadTitle" to "Le Planificateur s’ouvre là où il y a du travail",
+        "whatsNew.plannerOpensAheadBody" to "Ouvrez-le un vendredi soir ou un dimanche : vous voyez lundi. Chaque visite dit pour qui elle est et la rue. « Tout planifier » garde la fin de semaine libre tant que vous n’y inscrivez pas d’heures.",
     )
 }

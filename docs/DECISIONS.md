@@ -12590,3 +12590,11 @@ PostHog read a few views in the database as `posthog_reader` (D146, D147). That 
 the database takes connections from PostHog's computers. The server now sends the numbers itself,
 once an hour, as the event `ops_snapshot`: files, their bytes, open calls and stuck calls. Totals
 only, with no id, name or number. The login and its views are gone.
+## D327 - a visit after the day its task is due says so (amends D273)
+
+"Book all" and "Move day" could put a visit after the day a task was due, and nothing said so. And a task booked again after its due date had passed stayed under "Overdue" with a new visit in the calendar.
+
+- **A visit that comes after a due date that can still be met has an amber triangle**: while it is booked or moved, with "After its due date, Tue, Dec 29", and afterwards in the task list and on the task's page. It is a warning. Booking it goes ahead.
+- **Once a due date has passed, the visit is the date to go by.** A task booked again isn't late, isn't under "Overdue" and isn't counted as late. Nobody gets an alert that it is overdue, and the morning summary leaves it to the day of its visit.
+- **In the task list a bare time is a visit, with somebody going.** Work that is only due says "Due", also under "Today" and "Tomorrow".
+- **Only what is out of the ordinary has a sign before the time**: the triangle, or the calendar with a tick when the customer confirmed. A sign on every row said nothing.

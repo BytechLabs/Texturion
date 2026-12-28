@@ -10,42 +10,16 @@
   ],
   "entries": [
     {
-      "id": "changesShowRightAway",
+      "id": "dueBeforeVisit",
       "date": "2027-01-01",
-      "href": "/contacts",
+      "href": "/tasks",
       "en": {
-        "title": "See a colleague’s changes right away",
-        "body": "Keep a customer or a task open, and what a colleague adds or changes shows up by itself. Your own reminders and muted conversations follow you to your other devices too."
+        "title": "See when a visit comes too late",
+        "body": "Book or move a visit past the day its task is due, and you see a warning before you save. It stays in your task list until the date fits. A task you booked again no longer counts as overdue."
       },
       "fr": {
-        "title": "Voyez tout de suite les changements d’un collègue",
-        "body": "Gardez un client ou une tâche à l’écran : ce qu’un collègue ajoute ou change apparaît tout seul. Vos rappels et vos conversations en sourdine vous suivent aussi sur vos autres appareils."
-      }
-    },
-    {
-      "id": "bothKeepTheirWords",
-      "date": "2027-01-01",
-      "href": "/contacts",
-      "en": {
-        "title": "Write notes at the same time",
-        "body": "Two people can write on the same customer or task, and both keep their words. If a colleague saved first, your note is added to theirs instead of taking its place."
-      },
-      "fr": {
-        "title": "Écrivez des notes en même temps",
-        "body": "Deux personnes peuvent écrire sur le même client ou la même tâche, et chacune garde ses mots. Si un collègue a enregistré en premier, votre note s’ajoute à la sienne au lieu de la remplacer."
-      }
-    },
-    {
-      "id": "numberAnswersAtAGlance",
-      "date": "2027-01-01",
-      "href": "/settings/numbers",
-      "en": {
-        "title": "See how each number answers",
-        "body": "Open a number and press How this number answers. Seven short rows show what it does, and whether that’s its own choice or the same as your workspace. The greeting row says which one callers hear."
-      },
-      "fr": {
-        "title": "Voyez comment chaque numéro répond",
-        "body": "Ouvrez un numéro et touchez Comment ce numéro répond. Sept courtes lignes montrent ce qu’il fait, et si c’est son propre choix ou celui de l’espace de travail. L’accueil dit lequel est entendu."
+        "title": "Voyez quand une visite arrive trop tard",
+        "body": "Planifiez une visite après l’échéance de sa tâche, et un avertissement s’affiche avant d’enregistrer. Il reste dans vos tâches. Une tâche planifiée de nouveau n’est plus en retard."
       }
     },
     {
