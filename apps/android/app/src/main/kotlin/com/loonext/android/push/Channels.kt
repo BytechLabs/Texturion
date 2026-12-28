@@ -21,6 +21,12 @@ object ChannelIds {
     const val INCOMING_CALLS = "incoming_calls_v2"
 
     /**
+     * The call you are in. Its own channel, so that turning missed calls off doesn't also
+     * hide the way back to a call.
+     */
+    const val ONGOING_CALLS = "ongoing_calls"
+
+    /**
      * Task reminders get their own channel because a busy inbox is the first
      * thing someone mutes, and a due-date reminder is time-critical in a way
      * an inbox notification is not. Sharing the Messages channel would mean
@@ -114,6 +120,15 @@ fun ensureChannels(context: Context, locale: String? = null) {
         description = say("push.channelMissedCallsDesc")
     }
 
+    val ongoingCalls = NotificationChannel(
+        ChannelIds.ONGOING_CALLS,
+        say("push.channelOngoingCallsName"),
+        NotificationManager.IMPORTANCE_DEFAULT,
+    ).apply {
+        description = say("push.channelOngoingCallsDesc")
+        setSound(null, null)
+    }
+
     val taskReminders = NotificationChannel(
         ChannelIds.TASK_REMINDERS,
         say("push.channelTaskRemindersName"),
@@ -176,6 +191,7 @@ fun ensureChannels(context: Context, locale: String? = null) {
         listOf(
             messages,
             missedCalls,
+            ongoingCalls,
             taskReminders,
             assignments,
             emergency,

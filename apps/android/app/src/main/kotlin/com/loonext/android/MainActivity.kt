@@ -107,6 +107,7 @@ import com.loonext.android.features.inbox.InboundMessageToastHost
 import com.loonext.android.features.inbox.InboxDestination
 import com.loonext.android.features.notifications.NotificationsScreen
 import com.loonext.android.features.onboarding.MemberOrientation
+import com.loonext.android.features.onboarding.MicrophoneAsk
 import com.loonext.android.features.onboarding.NotificationPrimer
 import com.loonext.android.features.onboarding.shouldShowOrientation
 import com.loonext.android.features.settings.RegistrationScreen
@@ -1092,6 +1093,12 @@ private fun ReadyShell(
             // Not after the orientation either: that carries the same ask.
             NotificationPrimer(
                 suppressed = wasWelcomed || shouldShowOrientation(role, oriented) || routeStack.isNotEmpty(),
+            )
+            MicrophoneAsk(
+                canBeCalled = MemberRole.has(role, Capability.CONVERSATIONS_SEND) &&
+                    hydratedMe.company?.numbers.orEmpty().isNotEmpty(),
+                // Not known yet counts as not seen, or this would jump in front of it.
+                suppressed = shouldShowOrientation(role, oriented ?: false) || routeStack.isNotEmpty() || sheetOpen,
             )
 
             // The persistent call chip (renders nothing while idle). Mounting it is

@@ -106,9 +106,10 @@ review sweep raises — and by then the remedy is a pulled app rather than an ed
 ### `RECORD_AUDIO`, `MANAGE_OWN_CALLS`, `FOREGROUND_SERVICE_MICROPHONE`, `FOREGROUND_SERVICE_PHONE_CALL`
 
 The app places and receives real phone calls on the business's number. The
-microphone is used during a call and at no other time; the foreground service
-keeps a call alive when the screen locks, which is the normal state of a phone
-in a work van.
+microphone is used during a call and at no other time. It is asked for once,
+after the notification question, so the first call answered from a locked phone
+has sound both ways. The foreground service keeps a call alive when the screen
+locks, which is the normal state of a phone in a work van.
 
 ### `USE_FULL_SCREEN_INTENT`
 

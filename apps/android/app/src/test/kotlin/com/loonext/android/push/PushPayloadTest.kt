@@ -106,6 +106,26 @@ class PushPayloadTest {
     }
 
     @Test
+    fun `call push says who is calling, and says nothing when nobody knows`() {
+        val known = parsePush(
+            mapOf(
+                "title" to "Incoming call",
+                "body" to "+14155550134",
+                "url" to "/calls?call=s1",
+                "kind" to "call",
+                "caller_name" to "Dana Fix-It",
+                "caller_number" to "+14155550134",
+            ),
+        )
+        assertEquals("Dana Fix-It", known.callerName)
+        assertEquals("+14155550134", known.callerNumber)
+
+        val hidden = parsePush(mapOf("title" to "Incoming call", "url" to "/calls?call=s1", "kind" to "call"))
+        assertNull(hidden.callerName)
+        assertNull(hidden.callerNumber)
+    }
+
+    @Test
     fun `a call rings under whatever name the server gave it`() {
         for (session in listOf("v3:leg-1_a", "sess.2")) {
             val link = "/calls?call=${java.net.URLEncoder.encode(session, "UTF-8")}"
