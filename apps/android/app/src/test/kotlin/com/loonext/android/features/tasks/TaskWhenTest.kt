@@ -48,6 +48,17 @@ class TaskWhenTest {
     }
 
     @Test
+    fun `a visit after the day a task is due names that day, while it can still be met`() {
+        fun missed(due: Int, on: Int = 28) = dueBeforeVisit(task("a", dueOn = "2026-12-$due", scheduledAt = at(on, 9)), now)
+        assertEquals(LocalDate.of(2026, 12, 24), missed(24))
+        assertEquals(LocalDate.of(2026, 12, 23), dueBeforeVisit(task("a", dueAt = at(23, 18), scheduledAt = at(28, 9)), now))
+        assertNull(missed(28))
+        assertNull(missed(22))
+        assertNull(dueBeforeVisit(task("a", dueOn = "2026-12-24", scheduledAt = at(28, 9)).copy(done = true), now))
+        assertNull(dueBeforeVisit(task("a", dueOn = "2026-12-24"), now))
+    }
+
+    @Test
     fun `at a customer a visit says that it is booked`() {
         fun words(task: Task) = namedTaskTiming(taskWhen(task, now)!!, now, MessageLocale.EN, isOverdue(task, now))?.visible?.substringBefore(" 9")
         assertEquals("Booked tomorrow", words(task("a", scheduledAt = at(24, 9))))

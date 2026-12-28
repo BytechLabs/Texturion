@@ -1,6 +1,7 @@
 "use client";
 
-import { CalendarPlus, UserPlus } from "lucide-react";
+import { roleHasCapability } from "@loonext/shared";
+import { CalendarPlus, TriangleAlert, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -8,7 +9,8 @@ import { useT } from "@/i18n/provider";
 import { sendEach } from "@/lib/api/send-each";
 import { useUpdateTask } from "@/lib/api/tasks";
 import type { Task } from "@/lib/api/types";
-import { useCanWrite } from "@/lib/hooks/use-may";
+import { useActiveCompany } from "@/lib/company/provider";
+import { formatScheduleDay } from "@/lib/format/time";
 import { cn } from "@/lib/utils";
 
 import { AssigneeField, AssigneeStack } from "./assignee-field";
@@ -19,8 +21,7 @@ import { taskAssigneeIds } from "./task-assignees";
 import type { TaskClock } from "./task-clock";
 import { dueRequest, dueWhen, taskDue } from "./task-due";
 import { isOverdue } from "./task-format";
-import { formatWhen, taskWhen, upperFirst } from "./task-when";
-import { useCrewNames } from "./use-crew-names";
+import { dueBeforeVisit, formatWhen, taskWhen, upperFirst } from "./task-when";
 
 const WHEN_CLASS =
   "tap-target inline-flex min-h-6 items-center whitespace-nowrap rounded-app-ctrl px-1.5 text-[13px] tabular-nums text-app-muted transition-colors hover:text-app-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -84,11 +85,21 @@ export function InlineWhen({ task, clock, underHeading }: WhenProps) {
   const full = formatWhen(when, clock, t);
   // Only a due date carries its word, so a list of visits doesn't start every line with "Booked".
   const shown = upperFirst(formatWhen(when, clock, t, { underHeading }));
-  if (!canWrite) return <span className={READ_CLASS}>{shown}</span>;
+  const due = dueBeforeVisit(task, clock);
+  const warning = due && t("tasks.planWarnDue", { day: formatScheduleDay(due, t.locale) });
+  const sign = warning && <TriangleAlert className="mr-1 inline size-3.5 shrink-0 align-[-2px] text-warning" strokeWidth={2} role="img" aria-label={warning} />;
+  if (!roleHasCapability(role, "conversations.note")) return <span className="px-1.5 text-[13px] tabular-nums text-app-muted">{sign}{shown}</span>;
   return (
     <>
-      <button type="button" className={WHEN_CLASS} aria-label={t("tasks.bookedWhen", { when: full })} aria-haspopup="dialog" onClick={() => setBooking({ visit: visitAhead(task, clock) })}>
-        {shown}
+      <button
+        type="button"
+        className={WHEN_CLASS}
+        aria-label={[t("tasks.bookedWhen", { when: full }), warning].filter(Boolean).join(", ")}
+        title={warning ?? undefined}
+        aria-haspopup="dialog"
+        onClick={() => setBooking({ visit: visitAhead(task, clock) })}
+      >
+        {sign}{shown}
       </button>
       {booking && <BookTaskDialog taskId={task.id} title={task.title} visit={booking.visit} onClose={() => setBooking(null)} />}
     </>
@@ -124,7 +135,8 @@ function InlineDue({ task, clock, underHeading }: WhenProps) {
         onClick={(event) => event.stopPropagation()}
         className={cn(WHEN_CLASS, overdue && "text-warning hover:text-warning", !shown && REVEAL_CLASS)}
       >
-        {words || <CalendarPlus className="size-4" strokeWidth={1.75} aria-hidden />}
+        {/* Under "Overdue" the date is enough. A time under "Today" says that it is due, or it reads as a visit. */}
+        {shown ? (underHeading && overdue ? upperFirst(shown) : t(overdue ? "thread.leadWasDue" : "tasks.dueWhen", { when: shown })) : <CalendarPlus className="size-4" strokeWidth={1.75} aria-hidden />}
       </button>
     </DueField>
   );
