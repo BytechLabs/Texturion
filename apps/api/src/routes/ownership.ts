@@ -313,7 +313,9 @@ ownershipRoutes.post(
         });
     if (error) throw new Error(`issuing a confirmation code failed: ${error.message}`);
     if (proved && data === null) {
-      return errorResponse(c, "rate_limited", "Too many codes for one day. Try again tomorrow.");
+      return errorResponse(c, "rate_limited", "Too many codes for one day. Try again tomorrow.", {
+        key: "apiRefusals.tooManyCodesToday",
+      });
     }
     const code = String(data ?? "");
 
