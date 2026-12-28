@@ -856,6 +856,26 @@ class PlannerTest {
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Config(qualifiers = "w390dp-h1100dp-xhdpi")
+    fun `a visit after the task is due says so, before and after it is booked`() {
+        val late = LocalDate.parse(today).plusDays(1).toString()
+        val warning = "After its due date"
+        week = week.copy(
+            tasks = week.tasks.map { it.copy(due = today) } + PlannerTask("fence", "Mend the fence", due = today),
+        )
+        show()
+        compose.onNodeWithText("Book all").performScrollTo().performClick()
+        waitFor(warning)
+        shoot("planner-book-all-late")
+        closeSheet()
+        move = move.copy(to = late, visits = move.visits.map { it.copy(date = late) }, save = listOf(booked.copy(date = late)))
+        compose.onNodeWithText("Move day").performScrollTo().performClick()
+        waitFor(warning)
+        shoot("planner-move-late")
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w390dp-h1100dp-xhdpi")
     fun `a day off looks like one, and a free day says nothing is booked`() {
         val off = TimeOff("off-1", today, today)
         val visit = PlannerBooking("b9", "fence", null, today, "09:00", "11:00")
