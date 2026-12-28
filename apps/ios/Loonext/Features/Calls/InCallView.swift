@@ -4,12 +4,13 @@ import SwiftUI
 import AVKit
 
 /// The live-call surface: identity + duration, hold/mute/route/DTMF, blind
-/// transfer with honest busy flags, add-note (opens the conversation), and
-/// call-waiting (answer the 2nd holds the 1st; the core auto-declines a 3rd).
+/// transfer with honest busy flags, add-note (opens the conversation), and the
+/// swap to a held call. It shows what the iPhone's calling system holds and adds
+/// what that has no buttons for; a ring, a second one too, is the system's own.
 /// Presented full-screen by `CallsOverlay` above the shell.
-/// Paper & Olive reskin per specs 26/32 (in-call), 04 (ring), 05 (transfer):
+/// Paper & Olive reskin per specs 26/32 (in-call), 05 (transfer):
 /// deep-inset canvas, ringed avatar, paper control circles with 10.5pt
-/// labels, warm-brick End-call pill, lime Answer.
+/// labels, warm-brick End-call pill.
 @MainActor
 struct InCallView: View {
     let manager: CallsManager
@@ -57,9 +58,12 @@ struct InCallView: View {
 
     private var featured: CallSnapshot? {
         snapshot.activeCall
-            ?? snapshot.liveCalls.first { $0.phase != .ringing }
-            ?? snapshot.liveCalls.first
-            ?? snapshot.calls.last
+            ?? answeredCalls.first
+            ?? snapshot.calls.last { $0.phase != .ringing }
+    }
+
+    private var answeredCalls: [CallSnapshot] {
+        snapshot.liveCalls.filter { $0.phase != .ringing }
     }
 
     var body: some View {
@@ -94,8 +98,8 @@ struct InCallView: View {
             try? await Task.sleep(for: .seconds(4))
             if !Task.isCancelled { speakerPending = nil }
         }
-        .task(id: snapshot.liveCalls.isEmpty) {
-            if snapshot.liveCalls.isEmpty {
+        .task(id: answeredCalls.isEmpty) {
+            if answeredCalls.isEmpty {
                 // A brief beat so "Call ended" registers, then close.
                 try? await Task.sleep(for: .milliseconds(400))
                 if !Task.isCancelled { onClose() }
@@ -190,8 +194,8 @@ struct InCallView: View {
                     .padding(.horizontal, 24)
             }
 
-            // Other calls: held lines to swap back to, or a ringing 2nd call.
-            let others = snapshot.liveCalls.filter { $0.id != featured?.id && $0.id != manager.consultation?.originalCallId }
+            // Other calls: held lines to swap back to.
+            let others = answeredCalls.filter { $0.id != featured?.id && $0.id != manager.consultation?.originalCallId }
             if !others.isEmpty {
                 Spacer().frame(height: 16)
                 VStack(spacing: 8) {
@@ -212,18 +216,13 @@ struct InCallView: View {
                 )
                 .padding(.horizontal, 22)
             }
-            if let featured, featured.phase != .ringing {
+            if let featured {
                 controls(for: featured)
             }
 
             Spacer().frame(height: compactHeight ? 16 : 22)
 
-            if let featured, featured.phase == .ringing {
-                // The in-app ring layout (spec 04): brick Decline, lime Answer.
-                ringActions(for: featured)
-            } else {
-                endCallBar
-            }
+            endCallBar
 
             Spacer().frame(height: 14)
             HStack {
@@ -267,65 +266,6 @@ struct InCallView: View {
         .disabled(featured == nil)
         .accessibilityLabel(t("contactsTasks.hangUp"))
         .padding(.horizontal, 22)
-    }
-
-    /// Decline / Answer circles for a featured ringing call (spec 04) — the
-    /// same manager calls the chip uses, with the mic preflight.
-    private func ringActions(for call: CallSnapshot) -> some View {
-        HStack {
-            VStack(spacing: 8) {
-                Button {
-                    Haptics.reject()
-                    manager.hangup(call.id)
-                } label: {
-                    Image(systemName: "phone.down")
-                        .font(.scaled(24, weight: .medium))
-                        .foregroundStyle(BrandColor.destructive)
-                        .frame(width: 72, height: 72)
-                        .background(BrandColor.destructiveContainer, in: Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(t("contactsTasks.decline"))
-                Text(t("contactsTasks.decline"))
-                    .font(.golos(11, weight: .semibold))
-                    .foregroundStyle(BrandColor.muted700)
-            }
-            Spacer()
-            VStack(spacing: 8) {
-                Button {
-                    Haptics.confirm()
-                    answerWithMicPreflight(call.id)
-                } label: {
-                    Image(systemName: "phone")
-                        .font(.scaled(24, weight: .medium))
-                        .foregroundStyle(BrandColor.onLime)
-                        .frame(width: 72, height: 72)
-                        .background(BrandColor.lime, in: Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(t("contactsTasks.answer"))
-                Text(t("contactsTasks.answer"))
-                    .font(.golos(11, weight: .bold))
-                    .foregroundStyle(BrandColor.ink)
-            }
-        }
-        .padding(.horizontal, 48)
-    }
-
-    private func answerWithMicPreflight(_ id: String) {
-        if manager.hasMicPermission {
-            manager.answer(id)
-            return
-        }
-        Task {
-            if await manager.requestMicPermission() {
-                manager.answer(id)
-            } else {
-                // A denial used to do NOTHING — the caller kept ringing and
-                // Answer kept looking tappable, with no explanation.
-                manager.reportUiError(t("contactsTasks.micNeededToAnswer"))
-            }
-        }
     }
 
     @ViewBuilder
@@ -469,7 +409,7 @@ struct CallPhaseLine: View {
     }
 }
 
-/// A held line to swap to, or a ringing second call (answer holds current).
+/// A held line to swap to.
 private struct OtherCallRow: View {
     let call: CallSnapshot
     let manager: CallsManager
@@ -492,35 +432,7 @@ private struct OtherCallRow: View {
                 CallPhaseBadge(phase: call.phase)
             }
             if !largeText { Spacer(minLength: 0) }
-            if call.phase == .ringing {
-                Button {
-                    Haptics.reject()
-                    manager.hangup(call.id)
-                } label: {
-                    Text(t("contactsTasks.decline")).fixedSize()
-                }
-                .buttonStyle(.secondary(BrandColor.destructive))
-                .controlSize(.small)
-                .accessibilityLabel(t("contactsTasks.decline"))
-                Button {
-                    Haptics.confirm()
-                    answerWithMicPreflight()
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "phone")
-                            .font(.scaled(12, weight: .semibold))
-                        Text(t("contactsTasks.answer"))
-                            .font(.golos(11.5, weight: .bold))
-                            .fixedSize()
-                    }
-                    .foregroundStyle(BrandColor.onLime)
-                    .padding(.horizontal, 15)
-                    .padding(.vertical, 8)
-                    .background(BrandColor.lime, in: Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(t("contactsTasks.answer"))
-            } else if call.phase == .held {
+            if call.phase == .held {
                 Button {
                     Haptics.tap()
                     manager.toggleHold(call.id)
@@ -543,20 +455,6 @@ private struct OtherCallRow: View {
             BrandColor.paper,
             in: RoundedRectangle(cornerRadius: 18, style: .continuous)
         )
-    }
-
-    private func answerWithMicPreflight() {
-        if manager.hasMicPermission {
-            manager.answer(call.id)
-            return
-        }
-        Task {
-            if await manager.requestMicPermission() {
-                manager.answer(call.id)
-            } else {
-                manager.reportUiError(t("contactsTasks.micNeededToAnswer"))
-            }
-        }
     }
 }
 
@@ -886,8 +784,8 @@ private func previewSnapshot(
     inCallControlsFixture()
 }
 
-/// The live-call pieces on one screen: phase lines, the held and ringing rows,
-/// and the control toggles. Shared by the preview and the #238 accessibility
+/// The live-call pieces on one screen: phase lines, the held row and the
+/// control toggles. Shared by the preview and the #238 accessibility
 /// audit.
 @MainActor
 @ViewBuilder
@@ -912,17 +810,8 @@ func inCallControlsFixture() -> some View {
             ))
         }
         CallPhaseLine(call: previewSnapshot(
-            id: "b", name: "Ari", number: "+15559998888", phase: .ringing
-        ))
-        CallPhaseLine(call: previewSnapshot(
             id: "c", name: "Ari", number: "+15559998888", phase: .held
         ))
-        OtherCallRow(
-            call: previewSnapshot(
-                id: "d", name: "Ari Benson", number: "+15559998888", phase: .ringing
-            ),
-            manager: manager
-        )
         OtherCallRow(
             call: previewSnapshot(
                 id: "e", name: "Marta Reyes", number: "+15551230000", phase: .held

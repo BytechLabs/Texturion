@@ -16,12 +16,16 @@ left out.
 
 | | Target | What it means |
 |---|---|---|
-| **RPO** — how much data we can lose | **About 5 minutes** | Amazon keeps every change of the last 14 days, and the newest minute it can go back to is about 5 minutes ago (D274) |
+| **RPO** — how much data we can lose | **About 5 minutes** | Amazon keeps every change of the last 35 days, and the newest minute it can go back to is about 5 minutes ago (D274) |
 | **RTO** — how long until we are serving again | **4 hours** | Not because recovery takes four hours, but because *discovering, deciding, and reconciling* does |
 
 **These numbers are about the database only.** §4 is bounded by what Stripe and Telnyx
 will tell us, and neither has an SLA to us. A recovery is "done" when texting works; it is
 "correct" days later.
+
+**Damage found later than 35 days** can still be undone, only less exactly (D305). Amazon
+also makes a copy every Sunday and keeps it for 90 days. `docs/ROLLBACK.md` has the command
+for those too.
 
 ---
 
@@ -42,7 +46,8 @@ a real recovery no migration could have run. It can sign in to a restored one no
 
 
 - **Is it still possible today?** `backups` in `.github/workflows/ops.yml` asks every
-  day, and fails when fewer than 14 days are kept or the newest minute is over an hour old.
+  day, and fails when fewer than 35 days are kept, the newest minute is over an hour old, or
+  the weekly copy is missing.
   By hand: `bash scripts/amazon/check-backups.sh`.
 - **Does a plain dump restore?** `node scripts/ops/backup-drill.mjs` proves it on a local
   database: no constraint or extension bites only on reload.

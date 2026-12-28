@@ -48,6 +48,14 @@ regex = '''lnx_[A-Za-z0-9_-]{40,}'''
 keywords = ["lnx_"]
 
 [[rules]]
+id = "loonext-app-token"
+description = "Loonext token of a connected app"
+# What a connected app carries (apps/api/src/connected-apps/token.ts): an access
+# or refresh token, an authorization code, a client secret or a bot's own token.
+regex = '''(lnx_app|loonext_(at|rt|ac|cs))_[0-9]{1,4}_[A-Za-z0-9]{65}'''
+keywords = ["lnx_app_", "loonext_at_", "loonext_rt_", "loonext_ac_", "loonext_cs_"]
+
+[[rules]]
 id = "telnyx-api-key"
 description = "Telnyx API key"
 # Owns the phone numbers and can send at our expense.

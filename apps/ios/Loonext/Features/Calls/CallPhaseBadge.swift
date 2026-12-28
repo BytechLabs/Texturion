@@ -68,15 +68,13 @@ struct CallPhaseBadge: View {
     let phase: CallPhase
 
     @Environment(\.appLocale) private var appLocale
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var brightness = 1.0
 
     var body: some View {
         HStack(spacing: 6) {
             HStack(spacing: 2) {
                 ForEach(0..<5) { index in
                     RoundedRectangle(cornerRadius: 1)
-                        .fill(phase.badgeLabel.opacity(index < phase.litPixels ? brightness : 0.25))
+                        .fill(phase.badgeLabel.opacity(index < phase.litPixels ? 1 : 0.25))
                         .frame(width: 2, height: index.isMultiple(of: 2) ? 3 : 7)
                 }
             }
@@ -88,16 +86,5 @@ struct CallPhaseBadge: View {
         .padding(.horizontal, 8)
         .padding(.vertical, 3)
         .background(phase.badgeFill, in: Capsule())
-        .task(id: phase == .ringing && !reduceMotion) {
-            brightness = 1
-            guard phase == .ringing, !reduceMotion else { return }
-            for step in 0..<6 {
-                withAnimation(.easeInOut(duration: 0.56)) {
-                    brightness = step.isMultiple(of: 2) ? 0.35 : 1
-                }
-                try? await Task.sleep(for: .milliseconds(560))
-                if Task.isCancelled { return }
-            }
-        }
     }
 }

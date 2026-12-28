@@ -145,6 +145,7 @@ struct ShellView: View {
     @State private var joiningNote: JoiningNote?
     @State private var notificationAsk = NotificationAsk()
     @State private var primerDismissed = false
+    @State private var notificationsSettled = false
     @State private var contactNoticeId: Int64 = 0
 
     /// #180: the shell is where the window's horizontal size class is known.
@@ -489,7 +490,26 @@ struct ShellView: View {
         ) {
             NotificationPrimerSheet(ask: notificationAsk) { primerDismissed = true }
         }
-        .task(id: companyId) { await notificationAsk.refresh() }
+        .task(id: companyId) {
+            await notificationAsk.refresh()
+            notificationsSettled = true
+        }
+        .task(id: microphoneAskDue) {
+            guard microphoneAskDue else { return }
+            _ = await CallsManager.get(graph: graph).requestMicPermission()
+        }
+    }
+
+    /// A call answered from the lock screen can't stop to ask for the
+    /// microphone, and the caller then hears nothing. So iOS asks once, as soon
+    /// as this phone can ring and nothing else is being asked.
+    private var microphoneAskDue: Bool {
+        notificationsSettled && scenePhase == .active
+            && (!notificationAsk.askable || primerDismissed)
+            && (oriented == true || !shouldShowOrientation(role, false))
+            && activeSheet == nil && path.isEmpty
+            && canBeRung(role: role, me: hydratedMe, companyId: companyId)
+            && CallsManager.get(graph: graph).canAskForMicrophone
     }
 
     /// #286: finished, or skipped — the same call either way, because a skip
