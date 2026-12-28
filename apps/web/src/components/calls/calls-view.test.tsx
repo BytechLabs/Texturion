@@ -236,8 +236,7 @@ describe("CallsView (#129)", () => {
   it("D42: empty state says calls will land here and points at the missed-calls settings, never billing", () => {
     state.rows = [];
     const html = render();
-    expect(html).toContain("Calls to your business number will show up here.");
-    expect(html).toContain("Ones nobody answers go to your voicemail.");
+    expect(html).toContain("When customers call your number, they land here.");
     expect(html).not.toContain("Calling add-on");
     expect(html).toContain('href="/settings/missed-calls"');
     expect(html).not.toContain('href="/settings/billing"');
