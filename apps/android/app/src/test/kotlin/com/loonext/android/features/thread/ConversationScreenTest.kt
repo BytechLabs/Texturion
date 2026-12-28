@@ -22,6 +22,7 @@ import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
@@ -147,7 +148,7 @@ class ConversationScreenTest {
         event("e3", at(3, "10:31"), "assigned", """{"to":"$ME"}"""),
     )
 
-    private class Given(
+    private data class Given(
         val texts: List<String>,
         val events: List<String> = emptyList(),
         val payments: List<String> = emptyList(),
@@ -155,6 +156,7 @@ class ConversationScreenTest {
         val tasks: List<String> = emptyList(),
         val detail: String = "",
         val contact: String = "",
+        val name: String? = "Maria Alvarez",
         val blocked: Boolean = false,
         val status: String = "open",
         val photos: Int = 0,
@@ -174,7 +176,7 @@ class ConversationScreenTest {
         val page = { rows: List<String> -> """{"data":[${rows.joinToString(",")}],"next_cursor":null}""" }
         val route = "GET /v1/conversations/c1"
         val texts = page(given.texts)
-        val person = """"name":"Maria Alvarez","phone_e164":"+14155560111","address":"1214 Cypress Ave, San Rafael, CA",
+        val person = """"name":${JsonPrimitive(given.name)},"phone_e164":"+14155560111","address":"1214 Cypress Ave, San Rafael, CA",
             "notes":"Prefers mornings. Two labs in the yard, friendly.","consent_source":"attested","consent_at":"${at(3, "10:27")}""""
         server.answer(
             route,
@@ -988,6 +990,18 @@ class ConversationScreenTest {
         waitFor("Tomorrow morning")
         press("Tomorrow morning")
         waitUntil { server.sent.any { "/snooze" in it && "\"kind\":\"snooze\"" in it } }
+    }
+
+    @Test fun `a name is typed right after Add a name, and saved`() {
+        show(full().copy(name = null))
+        server.answer("PATCH /v1/contacts/k1", """{"id":"k1","name":"Rita Moreau","phone_e164":"+14155560111","created_at":"${at(3, "10:27")}","updated_at":"${at(0, "08:27")}"}""")
+        press("Add a name")
+        val field = hasContentDescription("Name") and isFocused()
+        waitUntil { compose.onAllNodes(field).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(field).performTextInput("Rita Moreau")
+        waitFor("Saved")
+        assertTrue(server.sent.any { "/contacts/k1" in it && "Rita Moreau" in it })
+        shoot("thread-add-a-name")
     }
 
     @Test fun `picture of the customer's details`() {

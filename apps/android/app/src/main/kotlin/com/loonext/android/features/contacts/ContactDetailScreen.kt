@@ -58,6 +58,8 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -1004,7 +1006,11 @@ internal fun AutosaveField(
      */
     quiet: Boolean = false,
     textStyle: androidx.compose.ui.text.TextStyle? = null,
+    /** Opened by "Add a name": ready to type, with the keyboard up. */
+    startsFocused: Boolean = false,
 ) {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(startsFocused) { if (startsFocused) focus.requestFocus() }
     var value by remember(fieldKey) { mutableStateOf(initial) }
     var state by remember(fieldKey) { mutableStateOf(SaveState.Idle) }
 
@@ -1044,6 +1050,7 @@ internal fun AutosaveField(
             },
             modifier = Modifier
                 .fillMaxWidth()
+                .focusRequester(focus)
                 .onFocusChanged { if (!it.isFocused) autosave.flush() }
                 .semantics { if (quiet) contentDescription = label },
         )

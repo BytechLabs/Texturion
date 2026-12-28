@@ -25,6 +25,8 @@ export function InlineTextField({
   placeholder,
   className,
   wrap = false,
+  asked = false,
+  onAsked,
 }: {
   contactId: string;
   field: "name" | "address";
@@ -37,6 +39,9 @@ export function InlineTextField({
   /** Read view wraps to two lines instead of truncating — for values like an
    * address that lose their meaning when cut at a narrow drawer width. */
   wrap?: boolean;
+  /** Somebody pressed "Add a name" elsewhere, so the field opens by itself. */
+  asked?: boolean;
+  onAsked?: () => void;
 }) {
   const t = useT();
   const update = useUpdateContact(contactId);
@@ -50,6 +55,11 @@ export function InlineTextField({
   useEffect(() => {
     if (editing) inputRef.current?.select();
   }, [editing]);
+  useEffect(() => {
+    if (!asked) return;
+    setEditing(true);
+    onAsked?.();
+  }, [asked, onAsked]);
 
   const commit = () => {
     setEditing(false);
@@ -122,6 +132,7 @@ export function InlineTextField({
         }
       }}
       aria-label={label}
+      placeholder={placeholder}
       className={cn(
         "w-full rounded-md border border-input bg-transparent px-2 py-1 text-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring",
         className,
