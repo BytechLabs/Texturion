@@ -24,7 +24,7 @@ export interface PageWords {
 
 /**
  * What every one of these pages shares: the price, how soon texting starts and
- * the guarantee. A page never says them itself.
+ * how to stop. A page never says them itself.
  */
 export const publicPageEn = {
   home: "Home",
@@ -39,9 +39,8 @@ export const publicPageEn = {
   startCa:
     "Today. Pick a number, and call and text your Canadian customers right away. There's nothing to register.",
   seeAlso: "See also",
-  closing: "Try it for 30 days.",
-  closingUs: "Not for you? You get everything back, the registration fee too.",
-  closingCa: "Not for you? We refund your first month in full.",
+  closing: "Pay a month at a time.",
+  closingLine: "Cancel any time in your billing settings.",
 } as const;
 
 export const publicPageFr: Translated<typeof publicPageEn> = {
@@ -57,9 +56,8 @@ export const publicPageFr: Translated<typeof publicPageEn> = {
   startCa:
     "Aujourd'hui. Choisissez un numéro, puis appelez vos clients canadiens et écrivez-leur tout de suite. Il n'y a rien à enregistrer.",
   seeAlso: "Voir aussi",
-  closing: "Essayez-le 30 jours.",
-  closingUs: "Pas pour vous ? On vous rembourse tout, même les frais d'enregistrement.",
-  closingCa: "Pas pour vous ? On vous rembourse le premier mois au complet.",
+  closing: "Payez un mois à la fois.",
+  closingLine: "Annulez quand vous voulez dans vos réglages de facturation.",
 };
 
 const COPY = { en: publicPageEn, "fr-CA": publicPageFr } as const;

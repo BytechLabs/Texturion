@@ -53,17 +53,15 @@ export const compareHeymarketEn = {
     "Keep your number with free self-service transfers and live status.",
   switchLive:
     "Your number keeps working where it is today until the scheduled switch, so there's no dead air while it moves.",
-  switchUsGuarantee:
-    "Month to month, and a 30-day money-back guarantee covers your first invoice, registration fee included.",
+  switchCancel:
+    "Month to month. Cancel any time in billing settings.",
   switchUsActivation:
     "US carrier registration applies at every provider, ours is a one-time $29 and we file it the minute you pay. Receiving texts work day one; US texting turns on in 3 to 7 business days.",
-  switchCaGuarantee:
-    "Month to month, and a 30-day money-back guarantee covers your first invoice.",
   switchCaActivation:
     "Texting Canadian customers works the day you sign up, with no registration to wait on. Receiving texts work day one too.",
   ctaTitle: "One flat price, texts included, no demo.",
   ctaBody:
-    "$29 a month covers up to 3 people and the texts. No per-seat bill, no per-segment meter on top, no monthly carrier line item, and a full refund in your first 30 days if it's not for you.",
+    "$29 a month covers up to 3 people and the texts. No per-seat bill, no per-segment meter on top, no monthly carrier line item. Cancel any time.",
   colLoonext: "Loonext Starter",
   colRival: "Heymarket Standard",
   seatsLabel: "Seats (3 people)",
@@ -129,7 +127,7 @@ export const compareHeymarketEn = {
     "As checked {month} on heymarket.com/pricing, Heymarket Standard is $49 per user per month on annual billing, plus $0.03 per SMS segment (2 credits for MMS) and a $10/mo-per-campaign 10DLC fee. For 3 seats sending 500 single-segment texts on one campaign, that totals about $172 a month before AI Agent messages, compared to $29 a month flat on Loonext Starter.",
   faqMinQ: "Does Heymarket have a minimum seat requirement or self-serve signup?",
   faqMinA:
-    "Heymarket Standard carries a 2-user minimum (a $98/mo seat floor before messages or carrier fees), leads with annual billing, and routes Standard, Plus, and Pro buttons to booking a demo. Loonext is month to month, starts with self-serve online signup at $29/mo flat for up to 3 people, and backs the first 30 days with a full refund.",
+    "Heymarket Standard carries a 2-user minimum (a $98/mo seat floor before messages or carrier fees), leads with annual billing, and routes Standard, Plus, and Pro buttons to booking a demo. Loonext is month to month and starts with self-serve online signup at $29/mo flat for up to 3 people.",
   faqFitQ: "When is Heymarket a better fit than Loonext?",
   faqFitA:
     "Heymarket fits larger or regulated teams that need SOC 2 Type 2, HIPAA support (on Pro and Enterprise), email alongside SMS in one inbox, or deep Salesforce and HubSpot integrations. Loonext fits small service crews that want texts and calls in one shared inbox with flat company pricing.",
@@ -186,17 +184,15 @@ export const compareHeymarketFr: Translated<typeof compareHeymarketEn> = {
     "Gardez votre numéro. Le transfert est gratuit et vous pouvez le suivre en temps réel.",
   switchLive:
     "Votre numéro continue de fonctionner chez son fournisseur actuel jusqu'au transfert prévu; aucune période morte pendant le déplacement.",
-  switchUsGuarantee:
-    "De mois en mois, et la garantie de remboursement de 30 jours couvre votre première facture, frais d'inscription compris.",
+  switchCancel:
+    "De mois en mois. Annulez quand vous voulez dans les réglages de facturation.",
   switchUsActivation:
     "L'inscription américaine s'applique chez tous les fournisseurs. La nôtre coûte 29 $ US une seule fois et nous la déposons dès le paiement. La réception fonctionne au premier jour; l'envoi américain s'active en 3 à 7 jours ouvrables.",
-  switchCaGuarantee:
-    "De mois en mois, et la garantie de remboursement de 30 jours couvre votre première facture.",
   switchCaActivation:
     "Les textos aux clients canadiens fonctionnent dès l'inscription, sans enregistrement à attendre. La réception fonctionne aussi dès le premier jour.",
   ctaTitle: "Un prix fixe, textos inclus, sans démo.",
   ctaBody:
-    "29 $ US par mois couvrent jusqu'à 3 personnes et les textos. Aucun prix par place, aucun compteur par segment, aucuns frais mensuels de fournisseur, et remboursement complet pendant les 30 premiers jours si le produit ne vous convient pas.",
+    "29 $ US par mois couvrent jusqu'à 3 personnes et les textos. Aucun prix par place, aucun compteur par segment, aucuns frais mensuels de fournisseur. Annulez quand vous voulez.",
   colLoonext: "Loonext Starter",
   colRival: "Heymarket Standard",
   seatsLabel: "Places (3 personnes)",
@@ -263,7 +259,7 @@ export const compareHeymarketFr: Translated<typeof compareHeymarketEn> = {
     "Selon la vérification de {month} sur heymarket.com/pricing, Heymarket Standard coûte 49 $ US par personne et par mois avec facturation annuelle, plus 0,03 $ US par segment SMS (2 crédits par MMS) et 10 $ US par mois par campagne 10DLC. Pour 3 places et 500 textos d'un segment sur une campagne, le total est d'environ 172 $ US par mois avant les messages AI Agent, contre 29 $ US par mois au prix fixe chez Loonext Starter.",
   faqMinQ: "Heymarket exige-t-il un minimum de places ou une démo ?",
   faqMinA:
-    "Heymarket Standard impose un minimum de 2 places (un plancher de 98 $ US/mois avant messages et frais de campagne), met de l'avant la facturation annuelle et dirige les boutons Standard, Plus et Pro vers une prise de démo. Loonext est de mois en mois, en libre-service en ligne à 29 $ US/mois fixe pour jusqu'à 3 personnes, avec garantie de remboursement complet de 30 jours.",
+    "Heymarket Standard impose un minimum de 2 places (un plancher de 98 $ US/mois avant messages et frais de campagne), met de l'avant la facturation annuelle et dirige les boutons Standard, Plus et Pro vers une prise de démo. Loonext est de mois en mois, en libre-service en ligne à 29 $ US/mois fixe pour jusqu'à 3 personnes.",
   faqFitQ: "Quand Heymarket convient-il mieux que Loonext ?",
   faqFitA:
     "Heymarket convient aux équipes plus grandes ou réglementées qui ont besoin de SOC 2 Type 2, de la prise en charge HIPAA (Pro et Enterprise), des courriels avec les SMS dans la même boîte, ou d'intégrations poussées à Salesforce et HubSpot. Loonext convient aux petites équipes de service qui veulent textos et appels dans une boîte partagée à prix fixe.",

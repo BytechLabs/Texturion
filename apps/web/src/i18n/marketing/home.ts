@@ -1,7 +1,6 @@
 import type { Translated } from "../translated";
 
 import type { MarketingLocale } from "./footer";
-import { priceCopy } from "./price-copy";
 
 /**
  * D138 — the home page, in both languages.
@@ -164,9 +163,7 @@ export const homeEn = {
   mathNote: "Change any of the numbers.",
   mathLost: "in work that went somewhere else.",
   dealTitle: "One flat price for the whole crew.",
-  dealSub: "No per-user fees. No quote calls. No annual contracts.",
-  dealGuaranteeUs: priceCopy.en.guaranteeUs,
-  dealGuaranteeCa: priceCopy.en.guaranteeCa,
+  dealSub: "No per-user fees. No annual contracts. Cancel any time.",
   dealFeeUs:
     "A one-time {registration} registers you with the US phone companies, so your first month is {firstMonth}. You never pay it again, even if you cancel and come back.",
   dealMonthly: "/mo",
@@ -377,9 +374,7 @@ export const homeFr: Translated<typeof homeEn> = {
   mathLost: "en travail qui est allé ailleurs.",
   dealTitle: "Un seul prix fixe pour toute l'équipe.",
   dealSub:
-    "Aucuns frais par personne. Aucun appel pour une soumission. Aucun contrat annuel.",
-  dealGuaranteeUs: priceCopy["fr-CA"].guaranteeUs,
-  dealGuaranteeCa: priceCopy["fr-CA"].guaranteeCa,
+    "Aucuns frais par personne. Aucun contrat annuel. Annulez quand vous voulez.",
   dealFeeUs:
     "Des frais uniques de {registration} vous enregistrent auprès des compagnies de téléphone américaines, alors votre premier mois est de {firstMonth}. Vous ne les payez plus jamais, même si vous annulez et revenez.",
   dealMonthly: "/mois",

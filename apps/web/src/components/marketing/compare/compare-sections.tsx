@@ -27,7 +27,6 @@ import { LazyCrewSizeSlider } from "@/components/marketing/lazy/lazy-crew-size-s
 import { TruthStrip } from '@/components/marketing/pricing/truth-strip';
 import type { TruthStripItem } from '@/components/marketing/pricing/truth-strip';
 import { Reveal } from "@/components/marketing/ui/reveal";
-import { compareUiCopy } from "@/i18n/marketing/compare-ui";
 import type { MarketingLocale } from "@/i18n/marketing/footer";
 import { navCopy } from "@/i18n/marketing/nav";
 import { APP_LINKS, appLink, LIVE_ROUTES } from "@/lib/marketing/site";
@@ -278,7 +277,6 @@ export function CompareCta({
   sub: ReactNode;
   locale?: MarketingLocale;
 }) {
-  const copy = compareUiCopy(locale);
   const nav = navCopy(locale);
   return (
     <FrSection>
@@ -292,9 +290,6 @@ export function CompareCta({
             {nav.ctaPrimary}
           </CtaButton>
         </div>
-        <p className="fr-eyebrow mt-5 text-[color:var(--fr-ink-55)]">
-          {copy.ctaMicrocopy}
-        </p>
       </div>
     </FrSection>
   );

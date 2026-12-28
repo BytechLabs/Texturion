@@ -413,7 +413,7 @@ export function PlanBuilder({
 
         <p className="mt-4 flex items-start gap-2 text-[0.8125rem] leading-relaxed text-[color:var(--fr-ink)]">
           <GreenTick />
-          {copy.builderGuarantee}
+          {copy.builderCancel}
         </p>
       </div>
     </div>

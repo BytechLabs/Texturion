@@ -1,13 +1,12 @@
 import { fill, homeCopy, homeEn } from '@/i18n/marketing/home';
 import type { HomeCopy } from '@/i18n/marketing/home';
 import type { MarketingLocale } from "@/i18n/marketing/footer";
-import { Check } from "lucide-react";
 import Link from "next/link";
 
 import { formatMoney, PLAN_PRICE_CENTS, US_REGISTRATION_FEE_CENTS } from '@loonext/shared';
 import type { BillingCurrency } from '@loonext/shared';
 
-import { CountryOnly, CountryText } from "@/components/marketing/country";
+import { CountryOnly } from "@/components/marketing/country";
 import {
   CtaButton,
   FrCard,
@@ -103,12 +102,6 @@ export const homePlans = (copy: HomeCopy): readonly HomePlan[] => [
 
 /** The English plans, for the tests and any English-only surface. */
 export const HOME_PLANS: readonly HomePlan[] = homePlans(homeEn);
-
-/** The deck's §Global guarantee microcopy, under the pricing CTAs. US default
- *  (mentions the registration fee); the Canada variant drops it (there is none
- *  to refund). */
-export const GUARANTEE_MICROCOPY = homeEn.dealGuaranteeUs;
-export const GUARANTEE_MICROCOPY_CA = homeEn.dealGuaranteeCa;
 
 /** What a US shop pays once, in one line. Canadian texting has no such fee. */
 export const dealFeeUs = (copy: HomeCopy, locale: MarketingLocale = "en") =>
@@ -206,20 +199,8 @@ export function TheDeal({ locale = "en" }: { locale?: MarketingLocale } = {}) {
         ))}
       </div>
 
-      {/* The deck's guarantee microcopy, once, under both pricing CTAs
-          (green tick: the news is good). The registration-fee clause is a US
-          detail, so the Canada variant drops it. */}
-      <p className="font-body-mkt mx-auto mt-6 flex max-w-4xl items-start justify-center gap-2 text-sm text-[color:var(--fr-ink-70)]">
-        <Check
-          className="mt-0.5 size-4 shrink-0 text-[color:var(--fr-green)]"
-          strokeWidth={2.5}
-          aria-hidden
-        />
-        <CountryText us={copy.dealGuaranteeUs} ca={copy.dealGuaranteeCa} />
-      </p>
-
       <CountryOnly country="us">
-        <p className="font-body-mkt mx-auto mt-3 max-w-4xl text-balance text-center text-sm text-[color:var(--fr-ink-70)]">
+        <p className="font-body-mkt mx-auto mt-6 max-w-4xl text-balance text-center text-sm text-[color:var(--fr-ink-70)]">
           {dealFeeUs(copy, locale)}
         </p>
       </CountryOnly>

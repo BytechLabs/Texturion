@@ -292,8 +292,7 @@ mode. Reuse the shots in every directory so the brand reads consistent.
   seat), honest US carrier-registration timelines shown before you pay
   (receiving works day one, US sending approves in about a week), same-day
   texting for Canadian businesses, and STOP/consent/quiet-hours compliance
-  handled automatically. It's self-serve, month to month, with a 30-day
-  money-back guarantee. I'll be here all day; ask me anything, especially
+  handled automatically. It's self-serve and month to month. I'll be here all day; ask me anything, especially
   about the telecom compliance rabbit hole.
 
 ### Show HN draft (prerequisite: a no-signup demo)

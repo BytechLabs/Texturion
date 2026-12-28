@@ -49,17 +49,15 @@ export const compareIndexEn = {
     "Keep your number with free self-service transfers and live status.",
   switchLive:
     "Your number keeps working on your current provider until the scheduled switch.",
-  switchUsGuarantee:
-    "Month to month, with a 30-day full money-back guarantee, registration fee included.",
+  switchCancel:
+    "Month to month. Cancel any time in billing settings.",
   switchUsActivation:
     "Receiving texts work day one; texting US numbers turns on once the phone companies approve you, typically 3 to 7 business days.",
-  switchCaGuarantee:
-    "Month to month, with a 30-day full money-back guarantee.",
   switchCaActivation:
     "Texting Canadian customers works the day you sign up, with no registration to wait on. Receiving texts work day one too.",
   ctaTitle: "Skip the demo. Start today.",
   ctaBody:
-    "One business number for texts and calls, worked by the whole crew. $29 a month flat for up to 3 people, month to month, with a full refund in your first 30 days if it's not for you.",
+    "One business number for texts and calls, worked by the whole crew. $29 a month flat for up to 3 people, month to month. Cancel any time.",
 } as const;
 
 export const compareIndexFr: Translated<typeof compareIndexEn> = {
@@ -109,17 +107,15 @@ export const compareIndexFr: Translated<typeof compareIndexEn> = {
     "Gardez votre numéro. Le transfert est gratuit et vous pouvez le suivre en temps réel.",
   switchLive:
     "Votre numéro continue de fonctionner chez votre fournisseur actuel jusqu'au transfert prévu.",
-  switchUsGuarantee:
-    "De mois en mois, avec remboursement complet sous 30 jours, frais d'inscription compris.",
+  switchCancel:
+    "De mois en mois. Annulez quand vous voulez dans les réglages de facturation.",
   switchUsActivation:
     "La réception fonctionne dès le premier jour; l'envoi vers les États-Unis s'active après l'approbation des compagnies de téléphone, habituellement en 3 à 7 jours ouvrables.",
-  switchCaGuarantee:
-    "De mois en mois, avec remboursement complet sous 30 jours.",
   switchCaActivation:
     "Les textos aux clients canadiens fonctionnent le jour de l'inscription, sans attente d'enregistrement. La réception fonctionne aussi dès le premier jour.",
   ctaTitle: "Sautez la démo. Commencez aujourd'hui.",
   ctaBody:
-    "Un numéro d'entreprise pour les textos et les appels, géré par toute l'équipe. 29 $ US par mois au prix fixe pour un maximum de 3 personnes, de mois en mois, avec remboursement complet pendant les 30 premiers jours si le produit ne vous convient pas.",
+    "Un numéro d'entreprise pour les textos et les appels, géré par toute l'équipe. 29 $ US par mois au prix fixe pour un maximum de 3 personnes, de mois en mois. Annulez quand vous voulez.",
 };
 
 const COPY = { en: compareIndexEn, "fr-CA": compareIndexFr } as const;

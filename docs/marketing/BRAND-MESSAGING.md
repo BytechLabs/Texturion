@@ -94,7 +94,7 @@ cleaners, salons, and contractors, from a solo owner to a crew of fifteen. The
 price is flat, not per seat: $29 a month covers up to three people, $79 covers
 up to fifteen, and there is a contact-sales tier for bigger crews. You see the
 price, pay, and start texting. There is no demo to sit through, no annual
-contract, and a 30-day money-back guarantee.
+contract, and you can cancel any time.
 
 Texting is included under a fair-use policy rather than a hard message cap.
 Almost every crew stays well within it; if a busy month runs hot, a small
@@ -197,9 +197,8 @@ can also add texting to an eligible landline and keep calls with their current
 carrier.
 
 Everything is transparent and self-serve. You see the price, pay, and start
-working the line the same session. There is no demo to schedule, no sales call, no annual
-lock-in, and a 30-day money-back guarantee that refunds your first invoice in
-full, registration fee included.
+working the line the same session. There is no demo to schedule, no sales call, and no annual
+lock-in. You can cancel any time.
 
 Texting is included under an automated fair-use policy instead of a hard cap.
 Almost every crew never thinks about it. If a month runs unusually hot, extra
@@ -282,7 +281,7 @@ one inbox, your whole crew.
 - Two numbers on Pro (two locations, or office and field lines)
 - Works on every phone with no download (home-screen app, push, dark mode)
 - Compliance built in: carrier registration, STOP opt-outs, consent, quiet hours
-- Flat pricing, month to month, 30-day money-back guarantee
+- Flat pricing, month to month, cancel any time
 - Free number porting, self-serve, with live status
 - Canada-first: text Canadian customers the same day
 

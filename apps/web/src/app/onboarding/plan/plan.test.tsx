@@ -14,7 +14,7 @@ import type { CompanyView } from "@/lib/api/types";
 import PlanStepPage from "./page";
 import { planCards } from "./plans";
 
-const MONEY_BACK = "Not for you? Tell us within 30 days and get your whole first payment back.";
+const CANCEL_ANY_TIME = "Cancel any time in Settings. Payments aren't refunded.";
 
 const { update, wizard } = vi.hoisted(() => ({
   update: vi.fn(),
@@ -143,7 +143,7 @@ function amount(label: string) {
 }
 
 describe("the plan step", () => {
-  it("shows a US business the fee it owes and the guarantee under the button", () => {
+  it("shows a US business the fee it owes and how to stop under the button", () => {
     renderPlan(US_COMPANY);
     expect(amount("US registration, one time")).toBe(formatMoney(US_REGISTRATION_FEE_CENTS.usd, "usd", "usd"));
     expect(amount("Due today, before tax")).toBe(
@@ -155,7 +155,7 @@ describe("the plan step", () => {
     );
     expect(screen.queryByRole("switch")).toBeNull();
     const button = screen.getByRole("button", { name: "Continue to payment" });
-    expect(button.nextElementSibling?.textContent).toBe(MONEY_BACK);
+    expect(button.nextElementSibling?.textContent).toBe(CANCEL_ANY_TIME);
   });
 
   it("lets a Canadian business add US texting, with its fee, and leaves it off", async () => {
@@ -199,7 +199,7 @@ describe("the plan step", () => {
   it("offers nothing that is settled to someone coming back", () => {
     renderPlan({ ...US_COMPANY, subscription_status: "canceled" });
     expect(screen.queryByRole("link", { name: "Change" })).toBeNull();
-    expect(screen.queryByText(MONEY_BACK)).toBeNull();
+    expect(screen.getByText(CANCEL_ANY_TIME)).toBeInstanceOf(HTMLElement);
   });
 
   it("remembers the plan while the number is changed", () => {

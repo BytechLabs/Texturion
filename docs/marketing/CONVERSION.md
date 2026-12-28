@@ -24,8 +24,8 @@ for $29). One headline, one subhead, one primary button. No competing messages.
 - ONE primary CTA per view. A secondary "See how it works" (scroll/anchor) is allowed but must
   be visually quieter. Never two equally-weighted buttons competing.
 - Reduce friction words near CTAs: "Start for $29", "Get your number", "See your inbox" —
-  active, concrete, zero jargon. Pair the CTA with a risk-reducer ("Month to month. 30-day
-  money-back guarantee.") so clicking feels safe.
+  active, concrete, zero jargon. Pair the CTA with a risk-reducer ("Month to month. Cancel
+  any time.") so clicking feels safe.
 
 ## 3. Don't confuse — tame the honest complexity
 Loonext's honest-but-complex truths (US 10DLC registration wait, message segments, opt-out
@@ -65,7 +65,7 @@ convince or convert, cut it.
 
 ## 6. Trust without fake proof (pre-customer)
 No fake logos/testimonials/counts (absolute). Substitute real trust: transparent all-in
-pricing on the page, "month-to-month, cancel anytime, 30-day money-back", "we handle carrier
+pricing on the page, "month-to-month, cancel anytime", "we handle carrier
 compliance", "your data is never sold", Canada-made, the honest US-timeline shown as candor.
 These earn belief without lying.
 

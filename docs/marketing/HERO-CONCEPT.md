@@ -238,7 +238,7 @@ water-heater thread, shared with §3.4 so hero and deep-dive are one story.
 - **Secondary:** See how it works ↓  (scroll anchor)
 - **Truth line:** Get your number today. Receiving texts and texting Canada work right away; US
   texting turns on in about a week once carriers approve.
-- **Risk-reducer near CTA:** Month to month. 30-day money-back.
+- **Risk-reducer near CTA:** Month to month. Cancel any time.
 - **Desk raw bubble:** Hi — my water heater's leaking everywhere, can someone come today?? 😰
 - **Desk hint:** tap to file →
 - **Desk internal note (seeded default):** heard a hiss — send Dale, it's the tankless
@@ -262,6 +262,6 @@ anywhere visible (ART-DIRECTION §10). Final H1/sub/CTA also recorded in COPY.md
   cartoon, no jargon — confident tradesman, not pretentious designer.
 - **The click feels safe and obvious.** The 5-second test passes in the same frame as the wow: the
   H1 says exactly what it is, who it's for, and the one button. `$29` is right there, flat, no
-  quote, no sales call. Month-to-month + 30-day money-back removes the fear. The one magnetic
+  quote, no sales call. Month to month, cancel any time, removes the fear. The one magnetic
   petrol "Start for $29" is the only thing on the page pulling toward the click — and after he's
   just felt the relief himself, clicking it is the obvious next move.

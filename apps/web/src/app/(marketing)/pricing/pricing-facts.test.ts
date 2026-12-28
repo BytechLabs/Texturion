@@ -339,9 +339,9 @@ describe("/pricing FAQ (only what the page above hasn't answered)", () => {
     ]);
   });
 
-  it("keeps the no-trial answer with the 30-day guarantee", () => {
+  it("answers the trial question with paying by the month", () => {
     const trial = FAQS.find((f) => f.q === "Is there a free trial?");
-    expect(trial?.a).toContain("30-day full money-back guarantee");
+    expect(trial?.a).toContain("a month at a time, and you can cancel any time");
   });
 
   it("keeps the keep-my-number porting story", () => {
@@ -423,9 +423,7 @@ describe("/pricing states what leaving looks like (#425)", () => {
   const html = renderToStaticMarkup(createElement(PricingPage));
 
   it("says you cancel yourself, which is the whole differentiator", () => {
-    expect(html).toContain("Cancel yourself, from billing settings");
-    expect(html).toContain("No phone call, no");
-    expect(html).toContain("retention chat");
+    expect(html).toContain("Cancel yourself, in billing settings");
   });
 
   it("promises no charge after cancellation, the literal complaint against the leader", () => {
@@ -451,11 +449,9 @@ describe("/pricing states what leaving looks like (#425)", () => {
     expect(html).toContain("reachable from inside the app");
   });
 
-  it("keeps the exit secondary to the offer", () => {
-    // Reassurance, not a section of its own: somebody deciding to START should
-    // not meet a heading about leaving. If this ever becomes an <h2> it has
-    // been promoted past what it should carry on this page.
-    expect(html).toContain(">And if you leave later</h3>");
+  it("answers what happens if it isn't for them, and that a payment isn't refunded (D310)", () => {
+    expect(html).toContain(">Cancel any time</h2>");
+    expect(html.replaceAll("&#x27;", "'")).toContain("That payment isn't refunded.");
   });
 
   it("links the full cancellation terms rather than summarising them alone", () => {

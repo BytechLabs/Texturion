@@ -18,8 +18,6 @@ import {
 } from "@loonext/shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { moneyBackOf } from "../../billing/money-back";
-import type { MoneyBack } from "../../billing/money-back";
 import { owesUsRegistration, registrationRowSubmittable } from "../../billing/registration-draft";
 import type { RegistrationRow as RegistrationDraftRow } from "../../billing/registration-draft";
 import type { Env } from "../../env";
@@ -46,8 +44,6 @@ export const COMPANY_COLUMNS =
   // column only ever says "dismissed at this moment", and which cancellation
   // that refers to is decided by comparing the two.
   "winback_dismissed_at," +
-  // Read for the 30-day guarantee, and never served as they are: see withMoneyBack.
-  "subscription_started_at,subscription_start_approximate,money_back_asked_at," +
   // #481: what a departing owner has chosen to tell their customers, and
   // whether they have opted in at all. Beside `canceled_at` because the three
   // only make sense together — the message is meaningless without the deadline
@@ -547,7 +543,7 @@ export async function loadCompanyView(
           withEmergencyDerived(
             withMctbDerived(
               withAwayDerived(
-                withIdentificationDerived(withLifecycleActions(withMoneyBack(company, caller.role), caller.role)),
+                withIdentificationDerived(withLifecycleActions(company, caller.role)),
               ),
             ),
           ),
@@ -621,20 +617,6 @@ function registrationSummary(row: RegistrationRow | undefined) {
   if (!row) return null;
   const { data: _draft, ...summary } = row;
   return summary;
-}
-
-/** The 30-day guarantee, for the owner alone: it ends the plan, and only they can do that. */
-export function withMoneyBack<T extends Record<string, unknown>>(
-  company: T,
-  role: MemberRole,
-): T & { money_back?: MoneyBack | null } {
-  const {
-    subscription_started_at: _started,
-    subscription_start_approximate: _approximate,
-    money_back_asked_at: _asked,
-    ...rest
-  } = company;
-  return (role === "owner" ? { ...rest, money_back: moneyBackOf(company) } : rest) as unknown as T;
 }
 
 /**

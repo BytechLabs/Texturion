@@ -47,7 +47,6 @@ import com.loonext.android.core.model.CreateApiKeyBody
 import com.loonext.android.core.model.MintedApiKey
 import com.loonext.android.core.model.CreateWebhookEndpointBody
 import com.loonext.android.core.model.MintedWebhookSecret
-import com.loonext.android.core.model.MoneyBackAnswer
 import com.loonext.android.core.model.SupportReceipt
 import com.loonext.android.core.model.UpdateWebhookEndpointBody
 import com.loonext.android.core.model.WebhookDeliveryList
@@ -1097,10 +1096,6 @@ class SettingsRepository(
     suspend fun dismissWinback(companyId: String) {
         api.raw("POST", "/v1/billing/dismiss-winback", body = "{}", companyId = companyId)
     }
-
-    /** The first payment back, under the 30-day guarantee. Asking twice sends one request. */
-    suspend fun askMoneyBack(companyId: String): MoneyBackAnswer =
-        api.post("/v1/billing/money-back", companyId = companyId)
 
     /** Hosted Stripe Billing Portal URL — open in an EXTERNAL browser. */
     suspend fun billingPortal(companyId: String): HostedUrl =

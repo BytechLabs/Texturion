@@ -246,8 +246,6 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.teamInviteGone" to "This invite was already used or canceled.",
         "apiRefusals.teamInviteNoLongerValid" to
             "This invite has expired or was already used. Ask your team for a new one.",
-        "apiRefusals.moneyBackOwnerOnly" to "Only the owner can ask for the money back.",
-        "apiRefusals.moneyBackOver" to "Your first 30 days are over, so the first payment can't be refunded.",
         "apiRefusals.personHasEveryNumber" to "Owners and admins can use every number.",
         "apiRefusals.numberGone" to "This number is no longer in your workspace.",
         "apiRefusals.personLeft" to "This person is no longer on the team.",
@@ -679,8 +677,6 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.teamInviteGone" to "Cette invitation a déjà été utilisée ou annulée.",
         "apiRefusals.teamInviteNoLongerValid" to
             "Cette invitation a expiré ou a déjà été utilisée. Demandez-en une nouvelle à votre équipe.",
-        "apiRefusals.moneyBackOwnerOnly" to "Seul le propriétaire peut demander le remboursement.",
-        "apiRefusals.moneyBackOver" to "Vos 30 premiers jours sont passés, donc le premier paiement ne peut plus être remboursé.",
         "apiRefusals.personHasEveryNumber" to "Les propriétaires et les administrateurs peuvent utiliser tous les numéros.",
         "apiRefusals.numberGone" to "Ce numéro ne fait plus partie de votre espace de travail.",
         "apiRefusals.personLeft" to "Cette personne ne fait plus partie de l’équipe.",

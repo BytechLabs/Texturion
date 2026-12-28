@@ -11949,3 +11949,15 @@ Claude and ChatGPT, Zapier, a company's own bot, today's API keys and webhooks a
 - **The sender is a setting in the repository**, `EMAIL_FROM`, because Amazon's key may send from that one address.
 - **The test system sends no email.** Its guard checks each one and answers for Amazon. A second key of the live sender there could have used up the limit that sign-in codes need.
 - Resend keeps the last emails it sent until its account is closed. Until then the vendor list says so.
+
+## D310 - no money-back guarantee (amends D106, D131, D205)
+
+The 30-day money-back guarantee is gone from the website, both apps and the terms, and so is the way to ask for it in the app.
+
+- **A payment isn't refunded**, the registration fee included. Cancelling stops the next bill, and the period that is paid for keeps working.
+- **Three things are refunded**: a charge made by mistake, the unused months of a year paid ahead (D106, now from the first day), and what the law requires. Nothing refunds by itself. Somebody asks by email and we do it in Stripe, so a refund for goodwill stays possible.
+- **Whoever signed up while it was promised keeps it.** The terms and the refunds page say so without a date, because the website and an installed phone app stop showing it on different days. That part can go 30 days after the last app that shows it.
+- **The line under the checkout button says it before anybody pays**: cancel any time, payments aren't refunded. A bank asks whether the customer was told.
+- **"What if it isn't for me?" is answered with what is true**: a month at a time, cancel in settings, and what happens to the number.
+- A referral still waits until the new business has paid for 30 days (D205). That is now its own rule.
+- `companies.money_back_asked_at` is no longer read. A later migration drops it, once no live server reads it.

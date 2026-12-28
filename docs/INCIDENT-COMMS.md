@@ -130,8 +130,8 @@ happening again, say that instead of inventing something.
 
 **Never bill for an incident you caused.** If a customer paid for segments that
 did not arrive, refund them without being asked and say so in the closing
-message — `docs/DECISIONS.md` D34 and the money-back posture make that the
-cheaper choice anyway.
+message. A charge for something that never arrived is a charge made by mistake,
+and those are refunded (`docs/DECISIONS.md` D310).
 
 ## 5. Publishing while everything is broken: settled
 

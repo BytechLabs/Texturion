@@ -10,7 +10,6 @@ export const compareUiEn = {
   startForAfter: "flat →",
   sliderSourceRate: "The {rival} plan shown costs {rate} per person per month {asOf}.",
   lineItem: "Line item",
-  ctaMicrocopy: "$29/MO FLAT · MONTH TO MONTH · 30-DAY MONEY-BACK",
   formInvalid: "Enter an email address we can send it to.",
   formConsent: "Tick the box so we know you are happy to be emailed.",
   formBusy:
@@ -40,7 +39,6 @@ export const compareUiFr: Translated<typeof compareUiEn> = {
   startForAfter: "au prix fixe →",
   sliderSourceRate: "Le forfait {rival} présenté coûte {rate} par personne par mois {asOf}.",
   lineItem: "Poste",
-  ctaMicrocopy: "29 $ US/MOIS · DE MOIS EN MOIS · REMBOURSÉ SOUS 30 JOURS",
   formInvalid: "Entrez une adresse courriel où nous pouvons l'envoyer.",
   formConsent: "Cochez la case pour confirmer que vous acceptez ce courriel.",
   formBusy:
