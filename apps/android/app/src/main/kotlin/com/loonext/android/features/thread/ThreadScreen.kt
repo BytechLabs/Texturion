@@ -555,6 +555,7 @@ private fun ThreadLoaded(
     }
 
     var contactPanelOpen by remember(controller) { mutableStateOf(false) }
+    var namingContact by remember(controller) { mutableStateOf(false) }
     var tagSheetOpen by remember(controller) { mutableStateOf(false) }
 
     fun authorOf(message: Message): String = when (message.direction) {
@@ -896,7 +897,10 @@ private fun ThreadLoaded(
             onOpenCustomer = {
                 if (panel == ThreadPanel.WORK) onPanels(panels.dropLast(1)) else open(ThreadPanel.WORK)
             },
-            onAddName = { contactPanelOpen = true },
+            onAddName = {
+                namingContact = true
+                contactPanelOpen = true
+            },
             onFind = {
                 onPanels(emptyList())
                 findOpen = true
@@ -1492,7 +1496,10 @@ private fun ThreadLoaded(
                                 onOpenTask = onOpenTask,
                                 onOpenGallery = onOpenGallery,
                                 onOpenHistory = { open(ThreadPanel.HISTORY) },
-                                onOpenDetails = { contactPanelOpen = true },
+                                onOpenDetails = {
+                                    namingContact = false
+                                    contactPanelOpen = true
+                                },
                             )
 
                             ThreadPanel.HISTORY -> ThreadHistory(
@@ -1650,6 +1657,7 @@ private fun ThreadLoaded(
             },
             onDismiss = { contactPanelOpen = false },
             canAddLeadSource = canAddLeadSource(role),
+            namesFirst = namingContact,
         )
     }
 

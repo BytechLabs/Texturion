@@ -17,6 +17,8 @@ struct ContactPanelSheet: View {
     let onManageTags: @MainActor () -> Void
     /// #726: whether this member may add a lead source while picking one.
     var canAddLeadSource = false
+    /// Opened by "Add a name", so the name is ready to type.
+    var namesFirst = false
 
     @State private var leadSources: [LeadSource] = []
     @State private var saves = FormSaves()
@@ -63,6 +65,7 @@ struct ContactPanelSheet: View {
                                 placeholder: AppStrings.translate(appLocale, "thread.addName"),
                                 multiline: false,
                                 large: true,
+                                startsFocused: namesFirst,
                                 saves: saves,
                                 name: "name"
                             ) { value, was in
@@ -366,6 +369,8 @@ private struct PanelAutosaveField: View {
     let multiline: Bool
     /// The field is a title, so it reads at title size.
     let large: Bool
+    /// Ready to type, with the keyboard up, as soon as it shows.
+    let startsFocused: Bool
     /// The sheet this is part of, by the name the field has there.
     let saves: FormSaves
     let name: String
@@ -374,6 +379,7 @@ private struct PanelAutosaveField: View {
     @State private var value: String
     @State private var autosave: DebouncedTextSave
     @State private var saveState: SaveState = .idle
+    @FocusState private var isFocused: Bool
 
     @Environment(\.appLocale) private var appLocale
     @Environment(\.scenePhase) private var scenePhase
@@ -385,6 +391,7 @@ private struct PanelAutosaveField: View {
         placeholder: String,
         multiline: Bool,
         large: Bool = false,
+        startsFocused: Bool = false,
         saves: FormSaves,
         name: String,
         save: @escaping (_ value: String?, _ was: String) async throws -> Void
@@ -395,6 +402,7 @@ private struct PanelAutosaveField: View {
         self.placeholder = placeholder
         self.multiline = multiline
         self.large = large
+        self.startsFocused = startsFocused
         self.saves = saves
         self.name = name
         writeField = save
@@ -412,6 +420,7 @@ private struct PanelAutosaveField: View {
                 }
             ), axis: multiline ? .vertical : .horizontal)
                 .font(fieldFont)
+                .focused($isFocused)
                 .accessibilityLabel(label)
                 .lineLimit(multiline ? 3 ... 6 : 1 ... 1)
             Text(statusLine)
@@ -429,7 +438,10 @@ private struct PanelAutosaveField: View {
             autosave = DebouncedTextSave(latest)
             saves.join(name, autosave)
         }
-        .onAppear { saves.join(name, autosave) }
+        .onAppear {
+            saves.join(name, autosave)
+            if startsFocused { isFocused = true }
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { autosave.flush() }
         }
