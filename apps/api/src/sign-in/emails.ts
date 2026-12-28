@@ -138,6 +138,24 @@ export function codesTriedEmail(locale: Locale, email: string, origin: string): 
   return build(locale, copy, resetButton(locale, origin));
 }
 
+/** After the fact, so the owner hears of it if somebody else did it. */
+export function secondStepRemovedEmail(locale: Locale, email: string, origin: string): SignInEmail {
+  const copy: Copy = locale === "fr-CA"
+    ? {
+        subject: "Une deuxième étape a été retirée de votre connexion",
+        title: "Une deuxième étape a été retirée",
+        body: "Une application d’authentification vient d’être retirée de votre compte Loonext. Si c’était vous, vous n’avez rien à faire. Sinon, choisissez un nouveau mot de passe maintenant. Cela déconnecte tous vos autres appareils.",
+        note: `Ce courriel a été envoyé à ${email}.`,
+      }
+    : {
+        subject: "A second step was removed from your sign-in",
+        title: "A second step was removed",
+        body: "An authenticator app was just removed from your Loonext account. If this was you, there is nothing to do. If it was not, choose a new password now. That signs your other devices out.",
+        note: `This email was sent to ${email}.`,
+      };
+  return build(locale, copy, resetButton(locale, origin));
+}
+
 const resetButton = (locale: Locale, origin: string): Parts => ({
   link: `${origin}/reset-password`,
   button: locale === "fr-CA" ? "Choisir un nouveau mot de passe" : "Choose a new password",

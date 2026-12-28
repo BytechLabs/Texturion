@@ -438,6 +438,12 @@ describe.runIf(process.env.LOONEXT_E2E_SIGN_IN_DATABASE_URL)("signing in on our 
       expect(decodeJwt(data.session?.access_token ?? "").aal).toBe("aal2");
     });
 
+    it("tells its owner when it is taken away", async () => {
+      const { app, address, factorId } = await withAuthenticator();
+      expect((await app.auth.mfa.unenroll({ factorId })).error).toBeNull();
+      await vi.waitFor(() => expect(emailsTo(address).at(-1)?.subject).toBe("A second step was removed from your sign-in"));
+    });
+
     it("takes each code once", async () => {
       const { address, factorId, secret } = await withAuthenticator();
       const { app: phone } = await signIn(address);
