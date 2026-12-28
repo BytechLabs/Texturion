@@ -888,6 +888,8 @@ describe("GET /v1/tasks — list filters + derived status", () => {
     // due_at < now AND still open (a done task is never overdue).
     expect(q.get("due_at")?.startsWith("lt.")).toBe(true);
     expect(q.get("task_done_at")).toBe("is.null");
+    // One that is booked again goes by its visit.
+    expect(q.get("or")).toMatch(/^\(task_scheduled_start\.is\.null,task_scheduled_start\.lt\./u);
     // due-sorted view → order by due_at NULLS LAST then id.
     expect(q.get("order")).toContain("due_at");
   });

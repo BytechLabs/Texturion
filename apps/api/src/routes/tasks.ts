@@ -315,8 +315,9 @@ function applyTaskFilters<T>(query: T, filters: TaskFilters): T {
       : q.gte("due_at", filters.dueAfter);
   }
   if (filters.overdue) {
-    // Overdue = past due AND not yet done (a done task is never "overdue").
-    q = q.lt("due_at", new Date().toISOString()).is(doneAtCol, null);
+    // Overdue = past due, not yet done and not booked again for later (D327).
+    const now = new Date().toISOString();
+    q = q.lt("due_at", now).is(doneAtCol, null).or(`task_scheduled_start.is.null,task_scheduled_start.lt.${now}`);
   }
   if (filters.confirmed === true) q = q.not("confirmed_at", "is", null);
   if (filters.confirmed === false) q = q.is("confirmed_at", null);

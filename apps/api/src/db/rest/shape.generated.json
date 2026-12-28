@@ -1104,6 +1104,7 @@
     "task_state": [{"args":[["p_done_at","timestamp with time zone",false],["p_deleted_at","timestamp with time zone",false]],"set":false,"saves":false,"returns":"value","table":null}],
     "task_subscribe": [{"args":[["p_company_id","uuid",false],["p_task_id","uuid",false],["p_user_id","uuid",false],["p_reason","text",false],["p_resubscribe","boolean",false]],"set":false,"saves":true,"returns":"void","table":null}],
     "task_unsubscribe": [{"args":[["p_company_id","uuid",false],["p_task_id","uuid",false],["p_user_id","uuid",false]],"set":false,"saves":true,"returns":"void","table":null}],
+    "task_visit_ahead": [{"args":[["p_company","uuid",false],["p_task","uuid",false],["p_now","timestamp with time zone",false]],"set":false,"saves":false,"returns":"value","table":null}],
     "task_visit_pattern": [{"args":[["p_company_id","uuid",false],["p_task_id","uuid",false]],"set":false,"saves":false,"returns":"value","table":null}],
     "task_visit_start": [{"args":[["p_company_id","uuid",false],["p_task_id","uuid",false]],"set":false,"saves":false,"returns":"value","table":null}],
     "tasks_deleted_with": [{"args":[["p_task","tasks",false]],"set":true,"saves":false,"returns":"value","table":null}],

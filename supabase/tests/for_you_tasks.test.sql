@@ -85,6 +85,13 @@ begin
   if mine -> 'customer' is distinct from 'null'::jsonb or mine -> 'address' is distinct from 'null'::jsonb
   then raise exception 'A hidden number''s customer is shown: %', mine; end if;
 
+  -- Its due date has passed, but somebody is booked to go: not late until that visit is over.
+  if queue -> 'my_tasks' -> 0 ->> 'overdue' is distinct from 'true' or queue -> 'my_tasks' -> 2 ->> 'overdue' is distinct from 'false'
+  then raise exception 'A task booked again counts as late, or one that isn''t booked does not: %', queue -> 'my_tasks'; end if;
+  if (select value ->> 'overdue' from jsonb_array_elements(pg_temp.queue(company, dana, wednesday + interval '1 day') -> 'my_tasks')
+       where value ->> 'title' = 'My visit') is distinct from 'true'
+  then raise exception 'After its visit an open task is not late again'; end if;
+
   -- A teammate's task that was for any time Wednesday is late on Thursday.
   if queue -> 'waiting_on_you' is distinct from '[]'::jsonb then raise exception 'Something is waiting already: %', queue -> 'waiting_on_you'; end if;
   open_tasks := pg_temp.queue(company, sam, wednesday + interval '1 day') #> '{triage,conversations,0}';
