@@ -861,6 +861,7 @@
     "app_name_as_compared": [[{"name":"p_name","hasDefault":false}]],
     "app_name_as_kept": [[{"name":"p_name","hasDefault":false}]],
     "app_numbers_of_a_press": [[{"name":"p_all_numbers","hasDefault":false},{"name":"p_number_ids","hasDefault":false}]],
+    "app_refresh_connection": [[{"name":"p_refresh_hash","hasDefault":false}]],
     "app_rules_member": [[{"name":"p_company_id","hasDefault":false},{"name":"p_user_id","hasDefault":false},{"name":"p_runs_it","hasDefault":false}]],
     "app_rules_room_for_one_more": [[{"name":"p_company_id","hasDefault":false}]],
     "app_scopes_well_formed": [[{"name":"p_scopes","hasDefault":false}]],

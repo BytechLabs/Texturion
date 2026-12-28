@@ -437,6 +437,9 @@ describe("route inventory (SPEC §7: every built sub-app mounted under /v1)", ()
     // D142 ring beacons: every client drops a refused beacon silently, so an
     // unmounted route would lose all the evidence and say nothing
     ["POST", "/v1/ring-beacons"],
+    // connected apps (D275): where an app gets its tokens, outside the /v1 chain
+    ["GET", "/.well-known/oauth-authorization-server"],
+    ["POST", "/oauth/token"],
     // webhooks (unversioned, outside the /v1 chain)
     ["POST", "/webhooks/telnyx"],
     ["POST", "/webhooks/stripe"],

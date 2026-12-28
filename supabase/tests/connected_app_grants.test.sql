@@ -1015,4 +1015,81 @@ begin
   raise notice 'CG-9 PASSED: an erased workspace leaves no request and no token, and nobody else loses one';
 end $$;
 
+-- ===========================================================================
+-- CG-10. Which connection a refresh token is for: asked before it is used, so
+--        the server can count for the connection first.
+-- ===========================================================================
+
+-- What the function says about a hash, as whoever asks: the connection, or
+-- 'none'. Anything but one row that agrees with itself is neither.
+create function pg_temp.names(p_hash text) returns text
+language sql as $$
+  select case
+           when count(*) <> 1 then 'not one row'
+           when bool_and(said.known) and min(said.connection_id::text) is not null then min(said.connection_id::text)
+           when not bool_or(said.known) and min(said.connection_id::text) is null then 'none'
+           else 'a row that contradicts itself'
+         end
+    from public.app_refresh_connection(p_hash) said
+$$;
+
+do $$
+declare
+  v_owner constant uuid := 'c0ab0000-0000-4000-8000-000000000001';
+  v_c1    constant uuid := 'c0ab0000-0000-4000-8000-0000000000c1';
+  v_connection uuid;
+  v_other uuid;
+  v_again uuid;
+begin
+  -- Asked as the server asks it, so that it must work with the server's rights.
+  set local role service_role;
+  v_connection := pg_temp.connects('sample_ten', array['contacts:read'], false, v_owner, v_c1, 'ten');
+  v_other := pg_temp.connects('sample_ten_b', array['contacts:read'], false, v_owner, v_c1, 'ten-b');
+  perform pg_temp.must('CG-10 a refresh token names its own connection',
+    pg_temp.names(pg_temp.hash_of('ten refresh')) = v_connection::text
+    and pg_temp.names(pg_temp.hash_of('ten-b refresh')) = v_other::text
+    and v_connection <> v_other);
+  perform pg_temp.must('CG-10 asking spends nothing',
+    pg_temp.holds('ten access', 'public_api')
+    and (select status from public.app_token_refresh(pg_temp.hash_of('ten refresh'), 'sample_ten', 'public_api',
+           pg_temp.hash_of('ten a2'), pg_temp.hash_of('ten r2'))) = 'issued');
+  -- A used one is still looked at by the next step, which ends the connection
+  -- for it, so it still names the connection it is counted for.
+  perform pg_temp.must('CG-10 a used one still names its connection, and so does the next',
+    pg_temp.names(pg_temp.hash_of('ten refresh')) = v_connection::text
+    and pg_temp.names(pg_temp.hash_of('ten r2')) = v_connection::text);
+  perform pg_temp.must('CG-10 an access token, a code, an unknown hash and no hash name none, each in a row that says so',
+    pg_temp.names(pg_temp.hash_of('ten a2')) = 'none'
+    and pg_temp.names(pg_temp.hash_of('ten code')) = 'none'
+    and pg_temp.names(pg_temp.hash_of('nobody')) = 'none'
+    and pg_temp.names('not a hash') = 'none'
+    and pg_temp.names(upper(pg_temp.hash_of('ten r2'))) = 'none'
+    and pg_temp.names(null) = 'none');
+
+  -- From another time: refused by the next step with nothing ended, so counted
+  -- for nobody here.
+  perform pg_temp.owner_does(format(
+    $q$update public.app_tokens set expires_at = clock_timestamp() - interval '1 second' where token_hash = %L$q$,
+    pg_temp.hash_of('ten r2')));
+  perform pg_temp.must('CG-10 a refresh token past its end names none',
+    pg_temp.names(pg_temp.hash_of('ten r2')) = 'none'
+    and (select status from public.app_token_refresh(pg_temp.hash_of('ten r2'), 'sample_ten', 'public_api',
+           pg_temp.hash_of('ten a3'), pg_temp.hash_of('ten r3'))) = 'refused');
+  v_again := pg_temp.connects('sample_ten_b', array['contacts:read'], false, v_owner, v_c1, 'ten-c');
+  perform pg_temp.must('CG-10 a refresh token from before the last press on Allow names none, and the new one does',
+    v_again = v_other
+    and pg_temp.names(pg_temp.hash_of('ten-b refresh')) = 'none'
+    and pg_temp.names(pg_temp.hash_of('ten-c refresh')) = v_other::text
+    and (select status from public.app_token_refresh(pg_temp.hash_of('ten-b refresh'), 'sample_ten_b', 'public_api',
+           pg_temp.hash_of('ten-b a2'), pg_temp.hash_of('ten-b r2'))) = 'refused'
+    and pg_temp.holds('ten-c access', 'public_api'));
+
+  perform pg_temp.must('CG-10 only the server may ask',
+    has_function_privilege('service_role', 'public.app_refresh_connection(text)', 'execute')
+    and not has_function_privilege('authenticated', 'public.app_refresh_connection(text)', 'execute')
+    and not has_function_privilege('anon', 'public.app_refresh_connection(text)', 'execute')
+    and not has_function_privilege('public', 'public.app_refresh_connection(text)', 'execute'));
+  raise notice 'CG-10 PASSED: a refresh token names its connection while the next step would look at it, and nothing else does';
+end $$;
+
 rollback;

@@ -814,6 +814,7 @@
     "app_name_as_compared": [{"args":[["p_name","text",false]],"set":false,"saves":false,"returns":"value","table":null}],
     "app_name_as_kept": [{"args":[["p_name","text",false]],"set":false,"saves":false,"returns":"value","table":null}],
     "app_numbers_of_a_press": [{"args":[["p_all_numbers","boolean",false],["p_number_ids","uuid[]",false]],"set":false,"saves":false,"returns":"value","table":null}],
+    "app_refresh_connection": [{"args":[["p_refresh_hash","text",false]],"set":true,"saves":false,"returns":"row","table":null}],
     "app_rules_member": [{"args":[["p_company_id","uuid",false],["p_user_id","uuid",false],["p_runs_it","boolean",false]],"set":false,"saves":false,"returns":"value","table":null}],
     "app_rules_room_for_one_more": [{"args":[["p_company_id","uuid",false]],"set":false,"saves":true,"returns":"value","table":null}],
     "app_scopes_well_formed": [{"args":[["p_scopes","text[]",false]],"set":false,"saves":false,"returns":"value","table":null}],
