@@ -4,7 +4,7 @@ package com.loonext.android.core.i18n
 object WhatsNewStrings : AppStrings.Section {
     override val en = mapOf(
         "whatsNew.codeBeforeDeletingTitle" to "A code before anything is gone for good",
-        "whatsNew.codeBeforeDeletingBody" to "“Delete forever” and erasing a customer now ask for a code from your email or your authenticator app. So does deleting more than 50 things in an hour. One code lasts ten minutes.",
+        "whatsNew.codeBeforeDeletingBody" to "Deleting forever, erasing a customer, deleting more than 50 things in an hour and making somebody an admin now ask for a code from your email or authenticator app. One code lasts ten minutes.",
         "whatsNew.forYouInOneListTitle" to "For you is one short list",
         "whatsNew.forYouInOneListBody" to "What needs you now is on top: a text that didn’t go, today’s visits, a new customer, a late task, somebody who called. Everything else is one line, such as the money you’re owed. Press a line to open it.",
         "whatsNew.inviteWithALinkTitle" to "Invite somebody with a link",
@@ -31,7 +31,7 @@ object WhatsNewStrings : AppStrings.Section {
 
     override val frCA = mapOf(
         "whatsNew.codeBeforeDeletingTitle" to "Un code avant de supprimer pour de bon",
-        "whatsNew.codeBeforeDeletingBody" to "« Supprimer définitivement » et l’effacement d’un client demandent un code, reçu par courriel ou donné par votre application d’authentification. Au-delà de 50 suppressions en une heure aussi. Il vaut dix minutes.",
+        "whatsNew.codeBeforeDeletingBody" to "Un code, reçu par courriel ou donné par votre application d’authentification, est demandé pour supprimer définitivement, effacer un client, supprimer plus de 50 choses en une heure ou nommer un administrateur.",
         "whatsNew.forYouInOneListTitle" to "Pour vous tient en une courte liste",
         "whatsNew.forYouInOneListBody" to "Ce qui vous attend est en haut : un texto non envoyé, les visites du jour, un nouveau client, une tâche en retard, un appel manqué. Le reste tient en une ligne, comme l’argent qu’on vous doit. Touchez-la pour l’ouvrir.",
         "whatsNew.inviteWithALinkTitle" to "Invitez quelqu’un avec un lien",

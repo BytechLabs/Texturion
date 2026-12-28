@@ -220,7 +220,7 @@ actor ApiClient {
                 guard let isGiven = await askForProof(demand) else { throw refusal }
                 guard isGiven else {
                     var closed = refusal
-                    closed.messageKey = "common.errNotDeletedNoCode"
+                    closed.messageKey = "common.errCodeNotEntered"
                     throw closed
                 }
             }

@@ -10,7 +10,7 @@ import { answerProof, currentProofDemand, mountProofPrompt, watchProofDemand } f
 import type { ProofDemand } from "@/lib/api/proof";
 import { proveFactor } from "@/lib/supabase/prove-factor";
 
-/** Asks for the code the server wants before it deletes. One for the whole app. */
+/** Asks for the code the server wants before something that matters. One for the whole app. */
 export function ProofPrompt() {
   const demand = useSyncExternalStore(watchProofDemand, currentProofDemand, () => null);
   useEffect(mountProofPrompt, []);
@@ -78,10 +78,10 @@ function Prompt({ demand }: { demand: ProofDemand }) {
       pending={isBusy}
       rejected={isRejected}
       resent={isResent}
-      deletes
+      deletes={action === "delete_records"}
       onConfirm={(code) => void confirm(code)}
       onResend={() => void resend()}
-      onCancel={() => answerProof(t("misc.notDeletedNoCode"))}
+      onCancel={() => answerProof(t("misc.codeNotEntered"))}
     />
   );
 }

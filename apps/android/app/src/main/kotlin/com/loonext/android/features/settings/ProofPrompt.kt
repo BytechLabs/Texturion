@@ -19,7 +19,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.seconds
 
-/** Asks for the code the server wants before it deletes. One for the whole app. */
+/** The server's name for a code that something is deleted with. */
+private const val DELETE_RECORDS = "delete_records"
+
+/** Asks for the code the server wants before something that matters. One for the whole app. */
 @Composable
 fun ProofPrompt(graph: AppGraph, userId: String, content: @Composable () -> Unit) {
     val desk = graph.api.proofs
@@ -102,6 +105,6 @@ private fun Prompt(graph: AppGraph, demand: ProofDemand) {
         onResend = { whileBusy { resent = sendCode() } },
         onDismiss = { graph.api.proofs.answer(demand, given = false) },
         resent = resent,
-        deletes = true,
+        deletes = demand.action == DELETE_RECORDS,
     )
 }

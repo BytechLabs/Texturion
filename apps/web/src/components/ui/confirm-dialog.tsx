@@ -1,6 +1,5 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -13,7 +12,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useT } from "@/i18n/provider";
-import { currentProofDemand, watchProofDemand } from "@/lib/api/proof";
 
 /**
  * The one "are you sure" dialog (#733). A title, an optional body, Cancel and
@@ -53,10 +51,8 @@ export function ConfirmDialog({
   children?: ReactNode;
 }) {
   const t = useT();
-  // What was confirmed may still need a code. That prompt takes this one's place.
-  const isProving = useSyncExternalStore(watchProofDemand, currentProofDemand, () => null) !== null;
   return (
-    <Dialog open={open && !isProving} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>

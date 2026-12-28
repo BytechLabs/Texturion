@@ -139,7 +139,7 @@ class ProofPromptTest {
     @Test
     fun `closing the question deletes nothing and says why`() {
         window.press("Cancel")
-        waitFor("Not deleted. The code wasn't entered.")
+        waitFor("Nothing changed. The code wasn't entered.")
         assertEquals(1, sent(PURGE))
         assertEquals(1, count("Delete this forever?"))
     }
@@ -159,7 +159,7 @@ class ProofPromptTest {
     @Test
     fun `nobody is asked while nothing can ask`() {
         window.press("Cancel")
-        waitFor("Not deleted")
+        waitFor("Nothing changed")
         unlocked = false
         compose.waitForIdle()
         val refused = runBlocking {

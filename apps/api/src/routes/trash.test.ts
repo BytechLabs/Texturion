@@ -135,7 +135,7 @@ describe("a code before deleting for good, or a lot at once", () => {
   it("erases nothing until this sign-in has given its code", async () => {
     const asked: Rpc[] = [];
     const sb = world("owner", {
-      api_deleting_proved: (args) => {
+      api_sign_in_proved: (args) => {
         asked.push(args);
         return false;
       },
@@ -154,7 +154,7 @@ describe("a code before deleting for good, or a lot at once", () => {
     const erased = vi.fn(() => []);
     const rpc = {
       user_has_verified_mfa: () => true,
-      api_deleting_proved: () => true,
+      api_sign_in_proved: () => true,
       api_purge_trash_item: erased,
     };
     const old = await call(world("owner", rpc), "DELETE", forever, undefined, {
@@ -171,7 +171,7 @@ describe("a code before deleting for good, or a lot at once", () => {
     const sb = world("owner", {
       user_has_verified_mfa: () => true,
       second_factor_timing: () => "during",
-      api_deleting_proved: () => false,
+      api_sign_in_proved: () => false,
     });
     const res = await call(sb, "DELETE", forever, undefined, {
       aal: "aal2", factorProvedSecondsAgo: 5,
@@ -188,7 +188,7 @@ describe("a code before deleting for good, or a lot at once", () => {
         counted.push(args);
         return args.p_proved;
       },
-      api_deleting_proved: () => proved,
+      api_sign_in_proved: () => proved,
       api_trash_conversations: moved,
     };
     const ids = [CONV_ID, MESSAGE_ID, CONV_ID];

@@ -94,7 +94,7 @@ final class ProofDeskTests: XCTestCase {
             try await delete(api)
             XCTFail("nothing was proved")
         } catch {
-            XCTAssertEqual((error as? ApiError)?.messageKey, "common.errNotDeletedNoCode")
+            XCTAssertEqual((error as? ApiError)?.messageKey, "common.errCodeNotEntered")
         }
         XCTAssertEqual(server.count, 1)
     }

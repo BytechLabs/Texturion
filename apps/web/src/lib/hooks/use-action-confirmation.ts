@@ -66,8 +66,7 @@ export type ConfirmableAction =
   | "accept"
   | "close_workspace"
   | "release_number"
-  | "relax_mfa"
-  | "delete_records";
+  | "relax_mfa";
 
 interface Held {
   kind: HandoverConfirmationKind;

@@ -19,17 +19,19 @@ const { apiFetch, proveFactor } = vi.hoisted(() => ({
 vi.mock("@/lib/api/client", () => ({ apiFetch }));
 vi.mock("@/lib/supabase/prove-factor", () => ({ proveFactor }));
 
-const refusal = (code: string, prove = true) =>
+const refusal = (code: string, prove: string | false = "delete_records") =>
   Response.json(
-    { error: { code, message: "This needs a code.", ...(prove && { prove: "delete_records" }) } },
+    { error: { code, message: "This needs a code.", ...(prove && { prove }) } },
     { status: 403 },
   );
 
-function client(...answers: Response[]) {
+function client(...given: (Response | (() => Promise<string>))[]) {
+  const answers = given.filter((answer) => answer instanceof Response);
+  const getAccessToken = given.find((answer) => typeof answer === "function");
   const fetch = vi.fn(async () => answers.shift() ?? new Response(null, { status: 204 }));
   const request = createApiClient({
     baseUrl: "https://api.loonext.test",
-    getAccessToken: async () => "token",
+    getAccessToken: getAccessToken ?? (async () => "token"),
     fetch,
     askForProof,
   });
@@ -147,10 +149,35 @@ describe("the code asked for before deleting", () => {
     for (const result of await both) {
       expect(result).toMatchObject({
         status: "rejected",
-        reason: { message: "Not deleted. The code wasn't entered." },
+        reason: { message: "Nothing changed. The code wasn't entered." },
       });
     }
     expect(apiFetch).toHaveBeenCalledOnce();
+  });
+
+  it("says Confirm when nothing is being deleted", async () => {
+    render(<ProofPrompt />);
+    const invited = client(refusal("confirmation_code_required", "make_admin")).erase();
+    const button = await screen.findByRole("button", { name: "Confirm" });
+    fireEvent.change(screen.getByLabelText("Six-digit code"), { target: { value: "123456" } });
+    fireEvent.click(button);
+    await invited;
+    expect(apiFetch).toHaveBeenLastCalledWith("/v1/company/ownership/confirm", {
+      method: "POST", companyId: "company", body: { action: "make_admin", code: "123456" },
+    });
+  });
+
+  it("doesn't send the request again as somebody else", async () => {
+    render(<ProofPrompt />);
+    const tokenOf = (sub: string) => `header.${btoa(JSON.stringify({ sub }))}.signature`;
+    let token = tokenOf("ana");
+    const { erase, fetch } = client(async () => token, refusal("confirmation_code_required"));
+    const erased = erase().catch((error: unknown) => error);
+    await screen.findByRole("dialog");
+    token = tokenOf("ben");
+    await enter("123456");
+    await expect(erased).resolves.toMatchObject({ status: 401 });
+    expect(fetch).toHaveBeenCalledOnce();
   });
 
   it("leaves every other refusal, and a page that can't ask, to the screen", async () => {
@@ -178,9 +205,10 @@ describe("the code asked for before deleting", () => {
       erased = client(refusal("confirmation_code_required")).erase();
     });
     await screen.findByText("Confirm it's you");
-    await waitFor(() => expect(screen.queryByText("Delete this forever?")).toBeNull());
+    const question = screen.getByText("Delete this forever?").closest('[data-slot="dialog-content"]');
+    expect(question?.classList.contains("invisible")).toBe(true);
     await enter("123456");
     await erased;
-    await screen.findByText("Delete this forever?");
+    await waitFor(() => expect(question?.classList.contains("invisible")).toBe(false));
   });
 });

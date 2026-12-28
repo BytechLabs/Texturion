@@ -112,7 +112,7 @@ export function HandoverConfirmDialog({
 
   return (
     <Dialog open={kind !== null} onOpenChange={(open) => !open && onCancel()}>
-      <DialogContent className="sm:max-w-sm">
+      <DialogContent className="sm:max-w-sm" asksForProof>
         <DialogHeader>
           <DialogTitle>{say(HANDOVER_CONFIRM_TITLE)}</DialogTitle>
           <DialogDescription>

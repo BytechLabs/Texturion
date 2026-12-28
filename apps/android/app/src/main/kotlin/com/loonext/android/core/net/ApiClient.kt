@@ -283,7 +283,7 @@ class ApiClient(
                 refusal.code,
                 refusal.message,
                 refusal.httpStatus,
-                messageKey = "common.errNotDeletedNoCode",
+                messageKey = "common.errCodeNotEntered",
             )
         }
     }

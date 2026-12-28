@@ -28,6 +28,8 @@
  * A refused code says one thing for wrong, expired, already spent, and out of
  * attempts. Naming which would tell somebody whether they had the right digits.
  */
+import { roleHasCapability } from "@loonext/shared";
+import type { MemberRole } from "@loonext/shared";
 import type { Context } from "hono";
 
 import type { AppEnv } from "../context";
@@ -67,7 +69,7 @@ export type ConfirmableAction = (typeof CONFIRMABLE_ACTIONS)[number];
 const REPROVE_WINDOW_SECONDS = 5 * 60;
 
 /** One proof covers a whole round of deleting, so it lasts longer than for a single act. */
-const DELETING_WINDOW_SECONDS = 10 * 60;
+const PROOF_WINDOW_SECONDS = 10 * 60;
 
 /** Past this many in an hour or a day, moving things to the Trash asks for proof too. */
 const DELETES_AN_HOUR = 50;
@@ -213,21 +215,24 @@ export async function requireRecentProof(c: Context<AppEnv>): Promise<Response |
 
 type Proof = "given" | "authenticator" | "email";
 
-/** Whether this sign-in proved in the last ten minutes who is deleting, and if not, how it can. */
-async function deletingProof(c: Context<AppEnv>): Promise<Proof> {
+/** What a proof lasts for. The names go to the apps, which say which one they ask for. */
+export const PROVED_ACTIONS = ["delete_records", "make_admin"] as const;
+export type ProvedAction = (typeof PROVED_ACTIONS)[number];
+
+/** Whether this sign-in proved in the last ten minutes who is asking, and if not, how it can. */
+async function recentProof(c: Context<AppEnv>): Promise<Proof> {
   // The same rule as above: an authenticator somebody already had is the only proof
   // that counts for them, and one added during this sign-in needs the email as well.
   const timing = (await hasVerifiedFactor(c)) ? await secondFactorTiming(c) : "none";
   if (timing === "before" || timing === "both") {
-    if (!within(c.get("factorProvedAt"), DELETING_WINDOW_SECONDS)) return "authenticator";
+    if (!within(c.get("factorProvedAt"), PROOF_WINDOW_SECONDS)) return "authenticator";
     if (timing === "before") return "given";
   }
-  const { data, error } = await getDb(getEnv(c.env)).rpc("api_deleting_proved", {
-    p_company_id: c.get("companyId"),
+  const { data, error } = await getDb(getEnv(c.env)).rpc("api_sign_in_proved", {
     p_user_id: c.get("userId"),
     p_session_id: c.get("sessionId") ?? null,
   });
-  if (error) throw new Error(`api_deleting_proved failed: ${error.message}`);
+  if (error) throw new Error(`api_sign_in_proved failed: ${error.message}`);
   return data === true ? "given" : "email";
 }
 
@@ -236,20 +241,41 @@ async function deletingProof(c: Context<AppEnv>): Promise<Proof> {
  * it to POST /v1/company/ownership/confirm and repeat the same request. An app from
  * before that shows the sentence.
  */
-function askForProof(c: Context<AppEnv>, proof: Exclude<Proof, "given">): Response {
+function askForProof(
+  c: Context<AppEnv>,
+  proof: Exclude<Proof, "given">,
+  action: ProvedAction,
+): Response {
   return errorResponse(
     c,
     proof === "authenticator" ? "mfa_reprove_required" : "confirmation_code_required",
     "This needs a code to make sure it's you. Update the app or reload the page, then try again.",
     undefined,
-    "delete_records",
+    action,
   );
 }
 
+async function requireRecentSignInProof(
+  c: Context<AppEnv>,
+  action: ProvedAction,
+): Promise<Response | null> {
+  const proof = await recentProof(c);
+  return proof === "given" ? null : askForProof(c, proof, action);
+}
+
 /** Before something is deleted for good. Null when this sign-in has given proof. */
-export async function requireDeletingProof(c: Context<AppEnv>): Promise<Response | null> {
-  const proof = await deletingProof(c);
-  return proof === "given" ? null : askForProof(c, proof);
+export const requireDeletingProof = (c: Context<AppEnv>) =>
+  requireRecentSignInProof(c, "delete_records");
+
+/** Before somebody gets a role that may delete, unless they had one already. */
+export async function requireProofToGiveRole(
+  c: Context<AppEnv>,
+  role: MemberRole,
+  before?: MemberRole,
+): Promise<Response | null> {
+  if (!roleHasCapability(role, "records.delete")) return null;
+  if (before && roleHasCapability(before, "records.delete")) return null;
+  return requireRecentSignInProof(c, "make_admin");
 }
 
 /** False when `count` more would go past a limit. With proof they are always counted. */
@@ -272,8 +298,8 @@ export async function requireProofForMany(
   count: number,
 ): Promise<Response | null> {
   if (await countDeletes(c, count, false)) return null;
-  const proof = await deletingProof(c);
-  if (proof !== "given") return askForProof(c, proof);
+  const refused = await requireDeletingProof(c);
+  if (refused) return refused;
   await countDeletes(c, count, true);
   return null;
 }

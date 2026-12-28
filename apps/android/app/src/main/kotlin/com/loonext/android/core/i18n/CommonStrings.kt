@@ -66,7 +66,7 @@ object CommonStrings : AppStrings.Section {
             "Can't reach the sign-in service. Check your connection.",
         "common.errSignedOut" to "You're signed out.",
         "common.errSessionExpired" to "Session expired.",
-        "common.errNotDeletedNoCode" to "Not deleted. The code wasn't entered.",
+        "common.errCodeNotEntered" to "Nothing changed. The code wasn't entered.",
         "common.errGoogleUnavailable" to
             "Google sign-in isn't set up for this app yet.",
         "common.errPhoneConnect" to
@@ -160,7 +160,7 @@ object CommonStrings : AppStrings.Section {
             "Impossible de joindre le service de connexion. Vérifiez votre connexion.",
         "common.errSignedOut" to "Vous êtes déconnecté.",
         "common.errSessionExpired" to "Session expirée.",
-        "common.errNotDeletedNoCode" to "Rien n’a été supprimé, car le code n’a pas été entré.",
+        "common.errCodeNotEntered" to "Rien n’a changé, car le code n’a pas été entré.",
         "common.errGoogleUnavailable" to
             "La connexion Google n'est pas encore configurée pour cette application.",
         "common.errPhoneConnect" to

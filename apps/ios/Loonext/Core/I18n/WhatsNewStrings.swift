@@ -4,7 +4,7 @@ enum WhatsNewStrings {
         name: "WhatsNewStrings",
         en: [
             "whatsNew.codeBeforeDeletingTitle": "A code before anything is gone for good",
-            "whatsNew.codeBeforeDeletingBody": "“Delete forever” and erasing a customer now ask for a code from your email or your authenticator app. So does deleting more than 50 things in an hour. One code lasts ten minutes.",
+            "whatsNew.codeBeforeDeletingBody": "Deleting forever, erasing a customer, deleting more than 50 things in an hour and making somebody an admin now ask for a code from your email or authenticator app. One code lasts ten minutes.",
             "whatsNew.forYouInOneListTitle": "For you is one short list",
             "whatsNew.forYouInOneListBody": "What needs you now is on top: a text that didn’t go, today’s visits, a new customer, a late task, somebody who called. Everything else is one line, such as the money you’re owed. Press a line to open it.",
             "whatsNew.inviteWithALinkTitle": "Invite somebody with a link",
@@ -30,7 +30,7 @@ enum WhatsNewStrings {
         ],
         frCA: [
             "whatsNew.codeBeforeDeletingTitle": "Un code avant de supprimer pour de bon",
-            "whatsNew.codeBeforeDeletingBody": "« Supprimer définitivement » et l’effacement d’un client demandent un code, reçu par courriel ou donné par votre application d’authentification. Au-delà de 50 suppressions en une heure aussi. Il vaut dix minutes.",
+            "whatsNew.codeBeforeDeletingBody": "Un code, reçu par courriel ou donné par votre application d’authentification, est demandé pour supprimer définitivement, effacer un client, supprimer plus de 50 choses en une heure ou nommer un administrateur.",
             "whatsNew.forYouInOneListTitle": "Pour vous tient en une courte liste",
             "whatsNew.forYouInOneListBody": "Ce qui vous attend est en haut : un texto non envoyé, les visites du jour, un nouveau client, une tâche en retard, un appel manqué. Le reste tient en une ligne, comme l’argent qu’on vous doit. Touchez-la pour l’ouvrir.",
             "whatsNew.inviteWithALinkTitle": "Invitez quelqu’un avec un lien",

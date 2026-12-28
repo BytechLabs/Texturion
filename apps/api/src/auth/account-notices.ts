@@ -18,6 +18,7 @@ import type { Env } from "../env";
 import { afterResponse } from "../http/after-response";
 import { reportHandledFailure } from "../observability/capture";
 import { unwrap } from "../routes/core/http";
+import type { ProvedAction } from "./confirm-action";
 
 const SEND_INTERVAL_MS = 550;
 
@@ -173,41 +174,60 @@ async function workspaceNamed(
   return { ...company, name: company.name.replaceAll(/\s+/g, " ").trim() };
 }
 
-/** The code asked for before deleting for good, or deleting a lot at once. */
-export async function sendDeletingCode(
+/** What the emailed code is for, as each language says it. */
+const PROOF_WORDS: Record<ProvedAction, Record<Locale, { subject: string; purpose: string; not: string }>> = {
+  delete_records: {
+    en: { subject: "to delete", purpose: "to delete in", not: "you are not deleting anything" },
+    "fr-CA": {
+      subject: "pour supprimer",
+      purpose: "pour supprimer dans",
+      not: "vous n’êtes pas en train de supprimer quelque chose",
+    },
+  },
+  make_admin: {
+    en: { subject: "to add an admin", purpose: "to make somebody an admin of", not: "you are not adding an admin" },
+    "fr-CA": {
+      subject: "pour nommer un administrateur",
+      purpose: "pour nommer un administrateur de",
+      not: "vous n’êtes pas en train de nommer un administrateur",
+    },
+  },
+};
+
+/** The code asked for before deleting for good or making somebody an admin, to the person who asked. */
+export async function sendProofCode(
   env: Env,
   db: Db,
-  userId: string,
-  companyId: string,
-  code: string,
+  request: { userId: string; companyId: string; code: string; action: ProvedAction },
 ): Promise<void> {
+  const { code } = request;
   const [person, { name }] = await Promise.all([
-    accountHolder(db, userId),
-    workspaceNamed(db, companyId),
+    accountHolder(db, request.userId),
+    workspaceNamed(db, request.companyId),
   ]);
   if (!person) return;
+  const words = PROOF_WORDS[request.action][person.locale];
   await send(
     env,
     person,
     person.locale === "fr-CA"
       ? {
-          subject: `${name} : votre code pour supprimer`,
+          subject: `${name} : votre code ${words.subject}`,
           body:
             `Votre code est ${code}\n\n` +
-            `Entrez-le dans Loonext pour supprimer dans ${name}. Il fonctionne une fois, ` +
+            `Entrez-le dans Loonext ${words.purpose} ${name}. Il fonctionne une fois, ` +
             "pendant 10 minutes.\n\n" +
-            "Si vous n’êtes pas en train de supprimer quelque chose, quelqu’un d’autre " +
-            "utilise votre compte. Ne donnez ce code à personne, changez votre mot de passe " +
-            "et déconnectez vos autres appareils.",
+            `Si ${words.not}, quelqu’un d’autre utilise votre compte. Ne donnez ce code à ` +
+            "personne, changez votre mot de passe et déconnectez vos autres appareils.",
           path: "/settings/devices",
         }
       : {
-          subject: `${name}: your code to delete`,
+          subject: `${name}: your code ${words.subject}`,
           body:
             `Your code is ${code}\n\n` +
-            `Enter it in Loonext to delete in ${name}. It works once, for 10 minutes.\n\n` +
-            "If you are not deleting anything, somebody else is using your account. Don't " +
-            "give this code to anyone, change your password, and sign your other devices out.",
+            `Enter it in Loonext ${words.purpose} ${name}. It works once, for 10 minutes.\n\n` +
+            `If ${words.not}, somebody else is using your account. Don't give this code to ` +
+            "anyone, change your password, and sign your other devices out.",
           path: "/settings/devices",
         },
   );

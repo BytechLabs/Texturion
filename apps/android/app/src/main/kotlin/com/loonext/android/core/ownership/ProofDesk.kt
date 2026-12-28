@@ -23,9 +23,9 @@ class ProofDemand(
 /**
  * What happens between "that needs proof" and the request going out again.
  *
- * The server asks for a code before it deletes for good, and once somebody deletes a lot in
- * an hour. Any delete on any screen can meet it, so no screen handles it: the API client
- * stops here, `ProofPrompt` asks, and the same request is sent once more.
+ * The server asks for a code before it deletes for good or lets somebody in as an admin, and
+ * once somebody deletes a lot in an hour. Any screen can meet it, so no screen handles it: the
+ * API client stops here, `ProofPrompt` asks, and the same request is sent once more.
  */
 class ProofDesk(
     /** Outlives the screen: somebody reading the email may come back to a locked app. */

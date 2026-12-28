@@ -1,5 +1,6 @@
 "use client"
 
+import { useSyncExternalStore } from "react"
 import type { ComponentProps } from "react"
 import { XIcon } from "lucide-react"
 import { Dialog as DialogPrimitive } from "radix-ui"
@@ -9,6 +10,7 @@ import { Button } from "@/components/ui/button"
 import { NoticesInReach } from "@/components/ui/notices-in-reach"
 import { keepOpenForCallsAndNotices, keepOpenForNotices } from "@/components/ui/outside-press"
 import { useT } from "@/i18n/provider"
+import { currentProofDemand, watchProofDemand } from "@/lib/api/proof"
 
 function Dialog({
   ...props
@@ -54,17 +56,22 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  asksForProof = false,
   onPointerDownOutside,
   onInteractOutside,
   onEscapeKeyDown,
   ...props
 }: ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
+  /** The question for a code. Every other dialog steps aside for it and keeps what was typed. */
+  asksForProof?: boolean
 }) {
   const t = useT()
+  const isProving = useSyncExternalStore(watchProofDemand, currentProofDemand, () => null) !== null
+  const aside = isProving && !asksForProof && "invisible"
   return (
     <DialogPortal data-slot="dialog-portal">
-      <DialogOverlay />
+      <DialogOverlay className={cn(aside)} />
       <DialogPrimitive.Content
         data-slot="dialog-content"
         onPointerDownOutside={keepOpenForCallsAndNotices(onPointerDownOutside)}
@@ -72,7 +79,8 @@ function DialogContent({
         onEscapeKeyDown={keepOpenForNotices(onEscapeKeyDown)}
         className={cn(
           "fixed top-[50%] left-[50%] z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border bg-background overflow-y-auto overscroll-contain p-6 shadow-lg duration-200 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 sm:max-w-lg",
-          className
+          className,
+          aside
         )}
         {...props}
       >

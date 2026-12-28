@@ -216,6 +216,11 @@ begin
   if public.second_factor_timing(v_owner, v_session) is distinct from 'before' then
     raise exception 'SI-3 FAILED: an old one alone should read as before';
   end if;
+  -- As left behind when the authenticator it used last is taken away.
+  update auth.sessions set aal = 'aal1', factor_id = null where id = v_session;
+  if public.second_factor_timing(v_owner, v_session) is distinct from 'both' then
+    raise exception 'SI-3 FAILED: an old one that was not used last should read as both';
+  end if;
   raise notice 'SI-3 PASSED: a new authenticator is told apart from an old one';
 end $$;
 

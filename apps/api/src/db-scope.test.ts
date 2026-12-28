@@ -70,7 +70,7 @@ const TENANT_TABLES = new Set([
   // own messages, which makes an unscoped read of it a cross-tenant leak of
   // exactly the content this product is most careful about.
   "conversation_summaries", "conversation_unread_basis",
-  "conversations", "data_exports", "delete_counts", "delete_proofs", "egress_events",
+  "conversations", "data_exports", "delete_counts", "egress_events",
   "email_ledger",
   "grace_notices", "high_priority_push_budget", "high_priority_push_days",
   "inbound_notification_days", "invites", "job_ratings",

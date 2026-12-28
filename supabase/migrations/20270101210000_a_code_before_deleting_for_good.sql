@@ -1,15 +1,17 @@
--- Proof of who is asking, before something is deleted for good or a lot is deleted at once.
+-- Proof of who is asking, before something is deleted for good, a lot is deleted at once, or
+-- somebody becomes an admin, who can delete.
 --
 -- The code that stands in front of closing a workspace is spent on one act. Deleting comes
 -- in rows: somebody empties the Trash item by item, or clears out an inbox. So one proof
--- counts for ten minutes, for the sign-in that gave it and for deleting only. Codes belong
--- to one sign-in too, so what another device asks for or gets wrong stays its own.
+-- counts for ten minutes, for the sign-in that gave it. It says who is asking, so it holds in
+-- every workspace of theirs. Codes belong to one sign-in too, so what another device asks for
+-- or gets wrong stays its own.
 
 set lock_timeout = '5s';
 
-create table public.delete_proofs (
-  company_id  uuid not null,
-  user_id     uuid not null,
+create table public.sign_in_proofs (
+  user_id     uuid not null references auth.users(id) on delete cascade,
+  -- No reference, so that signing out doesn't forget the wrong codes of the day.
   session_id  uuid not null,
   code_hash   text not null,
   expires_at  timestamptz not null,
@@ -18,18 +20,16 @@ create table public.delete_proofs (
   wrong       smallint not null default 0,
   wrong_since timestamptz,
   proved_at   timestamptz,
-  primary key (company_id, user_id, session_id),
-  -- Goes with the membership, for the reason bulk_contact_notices gives.
-  foreign key (company_id, user_id)
-    references public.company_members(company_id, user_id) on delete cascade
+  sent        smallint not null default 1,
+  sent_since  timestamptz not null default now(),
+  primary key (user_id, session_id)
 );
 
-alter table public.delete_proofs enable row level security;
-revoke all on public.delete_proofs from public, anon, authenticated;
-grant select, insert, update, delete on public.delete_proofs to service_role;
+alter table public.sign_in_proofs enable row level security;
+revoke all on public.sign_in_proofs from public, anon, authenticated;
+grant select, insert, update, delete on public.sign_in_proofs to service_role;
 
-create function public.api_issue_delete_code(
-  p_company_id uuid,
+create function public.api_issue_proof_code(
   p_user_id    uuid,
   p_session_id uuid
 ) returns text
@@ -45,29 +45,35 @@ begin
     ((get_byte(v_bytes, 0) * 65536 + get_byte(v_bytes, 1) * 256 + get_byte(v_bytes, 2))
      % 1000000)::text, 6, '0');
 
-  delete from public.delete_proofs p
-   where p.company_id = p_company_id and p.user_id = p_user_id
+  delete from public.sign_in_proofs p
+   where p.user_id = p_user_id
      and p.expires_at < now() - interval '1 day';
 
-  -- A new code brings five new tries. It does not forget the wrong ones of the day, and it
+  -- Null once this sign-in had twenty codes in a day. A new code brings five new tries. It does not forget the wrong ones of the day, and it
   -- does not lengthen a proof already given.
-  insert into public.delete_proofs as p (company_id, user_id, session_id, code_hash, expires_at)
+  insert into public.sign_in_proofs as p (user_id, session_id, code_hash, expires_at)
   values (
-    p_company_id, p_user_id, p_session_id,
-    encode(extensions.digest(p_company_id::text || p_session_id::text || v_code, 'sha256'), 'hex'),
+    p_user_id, p_session_id,
+    encode(extensions.digest(p_user_id::text || p_session_id::text || v_code, 'sha256'), 'hex'),
     now() + interval '10 minutes'
   )
-  on conflict (company_id, user_id, session_id) do update
+  on conflict (user_id, session_id) do update
      set code_hash = excluded.code_hash,
          expires_at = excluded.expires_at,
          used_at = null,
-         attempts = 0;
+         attempts = 0,
+         sent = case when p.sent_since > now() - interval '1 day' then p.sent + 1 else 1 end,
+         sent_since = case when p.sent_since > now() - interval '1 day'
+                           then p.sent_since else now() end
+   where p.sent < 20 or p.sent_since <= now() - interval '1 day';
+  if not found then
+    return null;
+  end if;
   return v_code;
 end;
 $$;
 
-create function public.api_prove_deleting(
-  p_company_id uuid,
+create function public.api_prove_sign_in(
   p_user_id    uuid,
   p_session_id uuid,
   p_code       text
@@ -77,23 +83,23 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_row         public.delete_proofs;
+  v_row         public.sign_in_proofs;
   v_wrong_today integer;
 begin
   -- One at a time for one person, so guesses made at once add up like one after the other.
-  perform pg_advisory_xact_lock(hashtextextended(p_company_id::text || p_user_id::text, 0));
+  perform pg_advisory_xact_lock(hashtextextended('sign_in_proofs' || p_user_id::text, 0));
 
   select * into v_row
-    from public.delete_proofs p
-   where p.company_id = p_company_id and p.user_id = p_user_id and p.session_id = p_session_id
+    from public.sign_in_proofs p
+   where p.user_id = p_user_id and p.session_id = p_session_id
      for update;
   if not found then
     return false;
   end if;
 
   select coalesce(sum(p.wrong), 0) into v_wrong_today
-    from public.delete_proofs p
-   where p.company_id = p_company_id and p.user_id = p_user_id
+    from public.sign_in_proofs p
+   where p.user_id = p_user_id
      and p.wrong_since > now() - interval '1 day';
 
   if v_row.used_at is null
@@ -103,27 +109,26 @@ begin
      and (v_row.wrong < 10 or v_row.wrong_since <= now() - interval '1 day')
      and v_wrong_today < 30
      and v_row.code_hash = encode(
-           extensions.digest(p_company_id::text || p_session_id::text || p_code, 'sha256'), 'hex')
+           extensions.digest(p_user_id::text || p_session_id::text || p_code, 'sha256'), 'hex')
   then
-    update public.delete_proofs p
+    update public.sign_in_proofs p
        set used_at = now(), proved_at = now(), wrong = 0, wrong_since = null
-     where p.company_id = p_company_id and p.user_id = p_user_id and p.session_id = p_session_id;
+     where p.user_id = p_user_id and p.session_id = p_session_id;
     return true;
   end if;
 
-  update public.delete_proofs p
+  update public.sign_in_proofs p
      set attempts = least(p.attempts + 1, 5),
          wrong = case when p.wrong_since > now() - interval '1 day'
                       then least(p.wrong + 1, 10) else 1 end,
          wrong_since = case when p.wrong_since > now() - interval '1 day'
                             then p.wrong_since else now() end
-   where p.company_id = p_company_id and p.user_id = p_user_id and p.session_id = p_session_id;
+   where p.user_id = p_user_id and p.session_id = p_session_id;
   return false;
 end;
 $$;
 
-create function public.api_deleting_proved(
-  p_company_id uuid,
+create function public.api_sign_in_proved(
   p_user_id    uuid,
   p_session_id uuid
 ) returns boolean
@@ -133,8 +138,8 @@ security definer
 set search_path = ''
 as $$
   select exists (
-    select 1 from public.delete_proofs p
-     where p.company_id = p_company_id and p.user_id = p_user_id and p.session_id = p_session_id
+    select 1 from public.sign_in_proofs p
+     where p.user_id = p_user_id and p.session_id = p_session_id
        and p.proved_at > now() - interval '10 minutes'
   );
 $$;
@@ -216,8 +221,8 @@ set search_path = ''
 as $$
   select case
            when count(*) = 0 then 'none'
-           -- Several, and the one just used is an older one.
-           when bool_and(f.before) or bool_or(f.before and f.just_used) then 'before'
+           -- The one this sign-in used last is an older one.
+           when bool_or(f.before and f.just_used) then 'before'
            when bool_or(f.before) then 'both'
            else 'during'
          end
@@ -236,14 +241,14 @@ as $$
 $$;
 
 comment on function public.second_factor_timing(uuid, uuid) is
-  'Whether the verified factor behind this sign-in was there a week and before it began (before), was not (during), there are both kinds and a new one was used (both), or there are none.';
+  'Whether this sign-in used an authenticator that was there a week and before it began (before), has only newer ones (during), has an older one and did not use it last (both), or has none.';
 
-revoke all on function public.api_issue_delete_code(uuid, uuid, uuid) from public, anon, authenticated;
-revoke all on function public.api_prove_deleting(uuid, uuid, uuid, text) from public, anon, authenticated;
-revoke all on function public.api_deleting_proved(uuid, uuid, uuid) from public, anon, authenticated;
+revoke all on function public.api_issue_proof_code(uuid, uuid) from public, anon, authenticated;
+revoke all on function public.api_prove_sign_in(uuid, uuid, text) from public, anon, authenticated;
+revoke all on function public.api_sign_in_proved(uuid, uuid) from public, anon, authenticated;
 revoke all on function public.api_count_deletes(uuid, uuid, integer, integer, integer, boolean)
   from public, anon, authenticated;
-grant execute on function public.api_issue_delete_code(uuid, uuid, uuid) to service_role;
-grant execute on function public.api_prove_deleting(uuid, uuid, uuid, text) to service_role;
-grant execute on function public.api_deleting_proved(uuid, uuid, uuid) to service_role;
+grant execute on function public.api_issue_proof_code(uuid, uuid) to service_role;
+grant execute on function public.api_prove_sign_in(uuid, uuid, text) to service_role;
+grant execute on function public.api_sign_in_proved(uuid, uuid) to service_role;
 grant execute on function public.api_count_deletes(uuid, uuid, integer, integer, integer, boolean) to service_role;

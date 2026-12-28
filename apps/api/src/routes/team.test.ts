@@ -1388,6 +1388,38 @@ describe("PATCH /v1/members/:id (O/A; owner immutable)", () => {
     });
   });
 
+  it("asks for a code before it gives somebody admin, and only then", async () => {
+    let current: Record<string, unknown> = { id: TARGET_MEMBER_ID, role: "member" };
+    const sb = stubWithRole("admin");
+    sb.on("POST", "/rest/v1/rpc/api_sign_in_proved", () => false);
+    sb.on("GET", "/rest/v1/company_members", () => [current]);
+    sb.on("PATCH", "/rest/v1/company_members", ({ body }) => [{ ...current, ...(body as object) }]);
+    sb.on("GET", "/rest/v1/invites", () => [{ email: "new@crew.example", role: "member" }]);
+    sb.on("PATCH", "/rest/v1/invites", () => [pendingInvite({ role: "bookkeeper" })]);
+    stubFetch(jwksRoute(auth), sb.route);
+    const send = async (method: string, path: string, body: object) =>
+      apiRequest(app, env, await auth.token(), path, { method, companyId: COMPANY_ID, body });
+
+    for (const refused of [
+      await send("PATCH", `/v1/members/${TARGET_MEMBER_ID}`, { role: "admin" }),
+      await send("POST", "/v1/invites", { email: "new@crew.example", role: "admin" }),
+      await send("PATCH", `/v1/invites/${INVITE_ID}`, { role: "admin" }),
+    ]) {
+      expect(refused.status).toBe(403);
+      await expect(refused.json()).resolves.toMatchObject({
+        error: { code: "confirmation_code_required", prove: "make_admin" },
+      });
+    }
+    expect(sb.find("PATCH", /company_members|invites/)).toEqual([]);
+    expect(sb.find("POST", CREATE_INVITE_RPC)).toEqual([]);
+
+    const smaller = await send("PATCH", `/v1/invites/${INVITE_ID}`, { role: "bookkeeper" });
+    expect(smaller.status).toBe(200);
+    current = { id: TARGET_MEMBER_ID, role: "admin" };
+    const down = await send("PATCH", `/v1/members/${TARGET_MEMBER_ID}`, { role: "member" });
+    expect(down.status).toBe(200);
+  });
+
   it("changes nothing when the role moved after it was read", async () => {
     const sb = stubWithRole("admin");
     sb.on("GET", "/rest/v1/company_members", (call) =>

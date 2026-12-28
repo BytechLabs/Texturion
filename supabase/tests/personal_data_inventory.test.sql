@@ -186,7 +186,7 @@ declare
     -- database sign-in that pressed it and our own reason; nobody's data.
     'app_switches',
     'company_modules', 'conversation_reads',
-    'conversation_tags', 'delete_counts', 'delete_proofs', 'feature_flags', 'feature_flag_overrides',
+    'conversation_tags', 'delete_counts', 'sign_in_proofs', 'feature_flags', 'feature_flag_overrides',
     'grace_notices', 'high_priority_push_budget', 'high_priority_push_days',
     'inbound_notification_days', 'live_updates_taken', 'message_mentions',
     'outbound_call_authorizations', 'outbound_dial_leases', 'realtime_topic_seq',

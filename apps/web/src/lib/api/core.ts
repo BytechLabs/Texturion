@@ -63,11 +63,26 @@ export type ApiRequest = <T>(path: string, options?: RequestOptions) => Promise<
 /** A `.` or `..` path segment, which the URL parser would resolve into another route. */
 const DOT_SEGMENT = /(?:^|\/)(?:\.|%2e){1,2}(?:\/|$)/i;
 
+/** Whose token this is, or null when it can't be read. */
+function personOf(token: string): string | null {
+  try {
+    const claims = (token.split(".")[1] ?? "").replaceAll("-", "+").replaceAll("_", "/");
+    const { sub } = JSON.parse(atob(claims)) as { sub?: unknown };
+    return typeof sub === "string" ? sub : null;
+  } catch {
+    return null;
+  }
+}
+
 export function createApiClient(config: ApiClientConfig): ApiRequest {
   const fetchImpl = config.fetch ?? fetch;
   const baseUrl = config.baseUrl.replace(/\/$/, "");
 
-  async function send<T>(path: string, options: RequestOptions): Promise<T> {
+  async function send<T>(
+    path: string,
+    options: RequestOptions,
+    asker: { person?: string | null },
+  ): Promise<T> {
     // Resolved per request, never at module load: `makeTranslate` comes from a
     // `"use client"` module, and calling a client reference while rendering on
     // the server is a build failure rather than a fallback.
@@ -88,6 +103,12 @@ export function createApiClient(config: ApiClientConfig): ApiRequest {
       throw error;
     }
     if (!token) {
+      throw new ApiError("unauthorized", t("misc.apiSignedOut"), 401);
+    }
+    // Another tab may have signed somebody else in while the code was being entered.
+    const person = personOf(token);
+    asker.person ??= person;
+    if (asker.person !== person) {
       throw new ApiError("unauthorized", t("misc.apiSignedOut"), 401);
     }
 
@@ -181,9 +202,10 @@ export function createApiClient(config: ApiClientConfig): ApiRequest {
 
   return async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
     let given: string | undefined;
+    const asker = {};
     for (;;) {
       try {
-        return await send<T>(path, options);
+        return await send<T>(path, options, asker);
       } catch (error) {
         if (!(error instanceof ApiError) || !error.prove || !options.companyId) throw error;
         const kind = handoverConfirmationKind(error.code);

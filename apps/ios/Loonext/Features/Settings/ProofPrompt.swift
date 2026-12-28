@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// Asks for the code the server wants before it deletes. One for the whole app.
+/// Asks for the code the server wants before something that matters. One for the whole app.
 ///
 /// In a window of its own: a sheet or a question may already be open where the delete was
 /// pressed, and SwiftUI presents nothing over a view that is presenting.
@@ -101,7 +101,7 @@ private struct ProofPrompt: View {
                     pending: isBusy,
                     rejected: isRejected,
                     resent: isResent,
-                    deletes: true,
+                    deletes: demand.action == "delete_records",
                     onConfirm: { code in Task { await confirm(code) } },
                     onResend: { Task { await resend() } },
                     onDismiss: { isShown = false }
