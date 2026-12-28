@@ -33,6 +33,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { formatPhone } from '@/lib/format/phone';
 import {
   declineIncomingCall,
+  readCallState,
   requestConsult,
   settleConsult,
   useAuthorizeBrowserCall,
@@ -130,6 +131,8 @@ const REGISTER_CEILING_MS = 5000;
 /** How long a placed call waits for registration before giving up without a dial. */
 const READY_WAIT_MS = 10_000;
 const CONSULT_INVITE_TIMEOUT_MS = 28_000;
+/** How often a call's state is asked for while the line is down. */
+const CALL_CHECK_MS = 10_000;
 
 /** Token refusals that only a change of role, workspace or subscription lifts. */
 const LASTING_REFUSALS: ReadonlySet<string> = new Set([
@@ -183,49 +186,76 @@ async function acquireMicOrThrow(t: Translate): Promise<void> {
   for (const track of stream.getTracks()) track.stop();
 }
 
+/** The tag the service worker gives a ring's notification (sw.js, `callSessionTag`). */
+const ringTag = (session: string) => `loonext:call:${session}`;
+
 /** Raise an OS notification for a ringing inbound call so a member whose app tab
  *  is backgrounded still notices it. Best-effort: silently no-ops where
- *  Notifications are unsupported or not granted (we never prompt here — the Web
- *  Push flow owns permission). Clicking it focuses the app. Tagged by the
- *  server session, so every tab ringing for one call shares one notification. */
-function showRingNotification(
-  notes: Map<string, Notification>,
+ *  Notifications are unsupported or not granted (we never prompt here, the Web
+ *  Push flow owns permission).
+ *
+ *  It goes through the service worker under the tag a push for the same call
+ *  uses, so every tab and the push share one notification, and it stays on
+ *  screen while the call rings. A page's own notification can do neither, so it
+ *  is only the fallback where no worker runs. Clicking it brings this tab back. */
+async function showRingNotification(
+  notes: Map<string, () => void>,
   id: string,
   session: string | null,
   name: string,
   number: string,
   t: Translate,
-): void {
+): Promise<void> {
   if (globalThis.Notification?.permission !== "granted") return;
+  const title = t("shell.incomingCall");
+  const phone = formatPhone(number);
+  const options: NotificationOptions = {
+    body: number && number !== name ? `${name}, ${phone}` : (number ? phone : name),
+    tag: ringTag(session ?? id),
+    requireInteraction: true,
+  };
+  const pending = () => { notes.delete(id); };
+  notes.set(id, pending);
   try {
-    const note = new Notification(t("shell.incomingCall"), {
-      body: number && number !== name ? `${name}, ${number}` : name,
-      tag: `call-${session ?? id}`,
-    });
+    const registration = await navigator.serviceWorker?.getRegistration();
+    if (notes.get(id) !== pending) return;
+    if (registration?.active) {
+      notes.set(id, () => void closeWorkerRing(registration, ringTag(session ?? id)));
+      await registration.showNotification(title, {
+        ...options,
+        icon: "/icons/icon-192.png",
+        badge: "/icons/badge-72.png",
+        data: { url: window.location.pathname + window.location.search, kind: "ring" },
+      });
+      // The ring ended while it was being shown.
+      if (!notes.has(id)) await closeWorkerRing(registration, ringTag(session ?? id));
+      return;
+    }
+    const note = new Notification(title, options);
     note.addEventListener("click", () => {
-      try {
-        window.focus();
-      } catch {
-        /* cross-origin/embedded — ignore */
-      }
+      window.focus();
       note.close();
     });
-    notes.set(id, note);
+    notes.set(id, () => note.close());
   } catch {
-    /* Notifications unsupported in this context — non-fatal */
+    /* Notifications unsupported in this context, non-fatal */
+  }
+}
+
+/** Close a ring's notification, but not the card that says how the call ended. */
+async function closeWorkerRing(registration: ServiceWorkerRegistration, tag: string): Promise<void> {
+  const shown = await registration.getNotifications({ tag }).catch(() => []);
+  for (const note of shown) {
+    const data = note.data as { url?: string; kind?: string } | null;
+    if (data?.kind === "ring" || data?.url?.includes("call=")) note.close();
   }
 }
 
 /** Dismiss a call's ring notification once it is answered or ends. */
-function closeRingNotification(notes: Map<string, Notification>, id: string): void {
-  const note = notes.get(id);
-  if (!note) return;
-  try {
-    note.close();
-  } catch {
-    /* already gone */
-  }
+function closeRingNotification(notes: Map<string, () => void>, id: string): void {
+  const close = notes.get(id);
   notes.delete(id);
+  close?.();
 }
 
 interface Consultation {
@@ -332,7 +362,7 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
   // member with the app open but the TAB BACKGROUNDED still notices the ring
   // (the in-app call bar is invisible then). Closed the moment the call is
   // answered/ends. Permission is already granted via Web Push; we never prompt.
-  const ringNotesRef = useRef<Map<string, Notification>>(new Map());
+  const ringNotesRef = useRef<Map<string, () => void>>(new Map());
   // Holds the latest recovery scheduler so the SDK event handlers (captured
   // once inside ensureClient) can reach it without a callback dependency cycle.
   const scheduleRecoverRef = useRef<(() => void) | null>(null);
@@ -358,18 +388,34 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
   // The terminal update can beat the authorization response for a new call.
   const recentlyEndedSessionsRef = useRef(new Set<string>());
   const placementSdkIdsRef = useRef<Set<string>>(new Set());
+  // The server session of each call here that ends when the session does, by SDK
+  // call id. The leg a member asks a teammate on is left out: the consultation ends it.
+  const callSessionsRef = useRef<Map<string, string>>(new Map());
+  const callCheckRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const checkLiveCallsRef = useRef<() => void>(() => {});
   const consultationRef = useRef<Consultation | null>(null);
   const finishingConsultRef = useRef(false);
   const consultTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [consultation, setConsultation] = useState<Consultation | null>(null);
 
   const onCallSessionEnded = useCallback((eventCompanyId: string, sessionId: string) => {
-    if (eventCompanyId !== companyRef.current) return;
+    // A live call keeps its own workspace's phone after the app moves to another.
+    if (eventCompanyId !== companyRef.current && eventCompanyId !== clientCompanyRef.current) return;
     const recent = recentlyEndedSessionsRef.current;
     recent.add(sessionId);
     if (recent.size > RECENT_SESSION_LIMIT) {
       const oldest = recent.values().next().value;
       if (oldest !== undefined) recent.delete(oldest);
+    }
+    // A hang-up sent while this tab was asleep or offline never reached it, and
+    // the call would stay on the line and keep the next one from ringing.
+    for (const [id, session] of callSessionsRef.current) {
+      if (session !== sessionId) continue;
+      try {
+        callsRef.current.get(id)?.hangup();
+      } catch {
+        /* already gone */
+      }
     }
     const pending = pendingPlacementsRef.current.get(sessionId);
     if (!pending) return;
@@ -380,6 +426,33 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
     toast.error(message);
   }, [t]);
   useRealtimeCallEnded(onCallSessionEnded);
+
+  /** Ask the server about every call here, and end the ones it says are over. */
+  const checkLiveCalls = useCallback(() => {
+    const lineCompanyId = clientCompanyRef.current;
+    if (!lineCompanyId) return;
+    for (const sessionId of new Set(callSessionsRef.current.values())) {
+      void readCallState(lineCompanyId, sessionId)
+        .then((callState) => {
+          if (callState.startsWith("ended_")) onCallSessionEnded(lineCompanyId, sessionId);
+        })
+        // No answer says nothing about the call, so it stays.
+        .catch(() => {});
+    }
+  }, [onCallSessionEnded]);
+  checkLiveCallsRef.current = checkLiveCalls;
+
+  /** With the line down no hang-up can arrive, so ask until it is back. */
+  const checkWhileDown = useCallback(() => {
+    callCheckRef.current ??= setInterval(() => {
+      if (readyRef.current || callSessionsRef.current.size === 0) {
+        if (callCheckRef.current) clearInterval(callCheckRef.current);
+        callCheckRef.current = null;
+        return;
+      }
+      checkLiveCallsRef.current();
+    }, CALL_CHECK_MS);
+  }, []);
 
   const updateConsultation = useCallback((next: Consultation | null) => {
     consultationRef.current = next;
@@ -398,6 +471,8 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
   useEffect(
     () => () => {
       if (consultTimerRef.current !== null) clearTimeout(consultTimerRef.current);
+      if (callCheckRef.current) clearInterval(callCheckRef.current);
+      callCheckRef.current = null;
       for (const call of callsRef.current.values()) {
         try {
           call.hangup();
@@ -536,6 +611,7 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
         dispatch({ type: "ready" });
         for (const resolve of readyWaitersRef.current) resolve();
         readyWaitersRef.current.clear();
+        checkLiveCallsRef.current();
       });
       client.on("telnyx.error", () => {
         if (clientRef.current !== client) return;
@@ -547,6 +623,7 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
         // An error is often an auth/token failure — a fresh token + registration
         // is the recovery. The SDK's own reconnect can't fix a bad token.
         scheduleRecoverRef.current?.();
+        checkWhileDown();
       });
       // The WebSocket dropped (network flap, backgrounded tab, server close).
       // The SDK auto-reconnects with backoff; if it exhausts, only a rebuild
@@ -556,6 +633,7 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
         readyRef.current = false;
         dispatch({ type: "disconnected" });
         scheduleRecoverRef.current?.();
+        checkWhileDown();
       });
       client.on("telnyx.notification", (payload) => {
         const note = payload as { type?: string; call?: TelnyxCall } | undefined;
@@ -601,6 +679,7 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
               clearTimeout(pending.timer);
               pendingPlacementsRef.current.delete(opSession);
               callsRef.current.set(call.id, call);
+              callSessionsRef.current.set(call.id, opSession);
               placementSdkIdsRef.current.add(call.id);
               // Answer immediately — the mic was pre-granted in placeCall. Any
               // other active call is SDK-held structurally when THIS one goes
@@ -651,11 +730,14 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
             }
             callsRef.current.set(call.id, call);
             if (legKind === "consult-t" && opSession) placementSdkIdsRef.current.add(call.id);
-            const number = customHeader(call, "X-Loonext-Caller")?.trim() ||
-              call.options?.remoteCallerNumber || "";
+            if (opSession) callSessionsRef.current.set(call.id, opSession);
+            const caller = customHeader(call, "X-Loonext-Caller")?.trim();
+            const number = caller || call.options?.remoteCallerNumber || "";
+            // With the caller's number on the header, the INVITE's own name is the
+            // business's, not the caller's (#212).
             const name =
               customHeader(call, "X-Loonext-Caller-Name")?.trim() ||
-              call.options?.remoteCallerName ||
+              (caller ? undefined : call.options?.remoteCallerName) ||
               number ||
               t("shell.unknownCaller");
             dispatch({
@@ -664,7 +746,7 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
               sessionId: legKind === "consult-t" ? opSession : call.telnyxIDs?.telnyxSessionId ?? null,
               peer: { name, number },
             });
-            showRingNotification(
+            void showRingNotification(
               ringNotesRef.current,
               call.id,
               opSession,
@@ -679,6 +761,10 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
           }
           return;
         }
+
+        // After a reconnect the SDK carries a call on in a new object with the
+        // same id. Mute, hold, the keypad and End do nothing on the old one.
+        if (!isTerminalSdkState(call.state)) callsRef.current.set(call.id, call);
 
         dispatch({
           type: "sdk_state",
@@ -727,6 +813,7 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
         if (isTerminalSdkState(call.state)) {
           closeRingNotification(ringNotesRef.current, call.id);
           callsRef.current.delete(call.id);
+          callSessionsRef.current.delete(call.id);
           const consult = consultationRef.current;
           if (consult?.originalCallId === call.id) endLocalConsult(false);
           if (consult?.senderLegId === call.id && !finishingConsultRef.current) endLocalConsult(true);
@@ -767,7 +854,7 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
       rebuildClientRef.current?.();
     }
     return client;
-  }, [attachActiveAudio, endLocalConsult, mintToken, hasLiveCall, resolveSessionWithRetry, t, updateConsultation]);
+  }, [attachActiveAudio, checkWhileDown, endLocalConsult, mintToken, hasLiveCall, resolveSessionWithRetry, t, updateConsultation]);
 
   /** Tear a dead client down and build a fresh one — re-mints the token, so a
    *  NEW SIP registration is established (that's what makes the phone ring
@@ -877,9 +964,14 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
   // the phone is actually down (scheduleRecover no-ops while healthy).
   useEffect(() => {
     const onVisible = () => {
-      if (document.visibilityState === "visible") scheduleRecoverRef.current?.();
+      if (document.visibilityState !== "visible") return;
+      scheduleRecoverRef.current?.();
+      checkLiveCallsRef.current();
     };
-    const onOnline = () => scheduleRecoverRef.current?.();
+    const onOnline = () => {
+      scheduleRecoverRef.current?.();
+      checkLiveCallsRef.current();
+    };
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("online", onOnline);
     return () => {
