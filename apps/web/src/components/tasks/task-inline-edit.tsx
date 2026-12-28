@@ -1,6 +1,5 @@
 "use client";
 
-import { roleHasCapability } from "@loonext/shared";
 import { CalendarCheck, CalendarPlus, TriangleAlert, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -9,8 +8,8 @@ import { useT } from "@/i18n/provider";
 import { sendEach } from "@/lib/api/send-each";
 import { useUpdateTask } from "@/lib/api/tasks";
 import type { Task } from "@/lib/api/types";
-import { useActiveCompany } from "@/lib/company/provider";
 import { formatScheduleDay } from "@/lib/format/time";
+import { useCanWrite } from "@/lib/hooks/use-may";
 import { cn } from "@/lib/utils";
 
 import { AssigneeField, AssigneeStack } from "./assignee-field";
@@ -22,6 +21,7 @@ import type { TaskClock } from "./task-clock";
 import { dueRequest, dueWhen, taskDue } from "./task-due";
 import { isOverdue } from "./task-format";
 import { dueBeforeVisit, formatWhen, taskWhen, upperFirst } from "./task-when";
+import { useCrewNames } from "./use-crew-names";
 
 const WHEN_CLASS =
   "tap-target inline-flex min-h-6 items-center whitespace-nowrap rounded-app-ctrl px-1.5 text-[13px] tabular-nums text-app-muted transition-colors hover:text-app-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -95,7 +95,7 @@ export function InlineWhen({ task, clock, underHeading }: WhenProps) {
     news = t("tasks.confirmed");
     sign = <CalendarCheck className="mr-1 inline size-3.5 shrink-0 align-[-2px] text-success" strokeWidth={2} role="img" aria-label={news} />;
   }
-  if (!roleHasCapability(role, "conversations.note")) return <span className="px-1.5 text-[13px] tabular-nums text-app-muted">{sign}{shown}</span>;
+  if (!canWrite) return <span className={READ_CLASS}>{sign}{shown}</span>;
   return (
     <>
       <button
@@ -119,6 +119,7 @@ function InlineDue({ task, clock, underHeading }: WhenProps) {
   const overdue = isOverdue(task, clock);
   const due = taskDue(task, clock);
   const when = due && formatWhen(dueWhen(due, clock), clock, t, { underHeading: underHeading && !overdue });
+  const canWrite = useCanWrite();
   let shown;
   if (when === "") shown = t("tasks.dueOnly");
   else if (when && overdue) shown = underHeading ? upperFirst(when) : t("thread.leadWasDue", { when });
@@ -132,6 +133,7 @@ function InlineDue({ task, clock, underHeading }: WhenProps) {
       ? `${shown}, ${formatWhen({ ...day, at: null }, clock, t)}`
       : t(overdue ? "thread.leadWasDue" : "tasks.dueWhen", { when: formatWhen(day, clock, t) });
   }
+  if (!canWrite) return shown && <span className={cn(READ_CLASS, overdue && "text-warning")}>{shown}</span>;
 
   return (
     <DueField
@@ -146,6 +148,7 @@ function InlineDue({ task, clock, underHeading }: WhenProps) {
         type="button"
         aria-label={label}
         title={shown ? undefined : label}
+        data-without-date={shown ? undefined : ""}
         onClick={(event) => event.stopPropagation()}
         className={cn(WHEN_CLASS, overdue && "text-warning hover:text-warning", !shown && REVEAL_CLASS)}
       >

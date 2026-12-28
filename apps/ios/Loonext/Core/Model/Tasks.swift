@@ -156,6 +156,8 @@ struct TaskSourceCall: Codable, Sendable {
 struct TaskContact: Codable, Sendable {
     let id: String
     let name: String?
+    /// Says who it is while they have no name.
+    var phone_e164: String?
 }
 
 struct TaskProfile: Codable, Sendable {

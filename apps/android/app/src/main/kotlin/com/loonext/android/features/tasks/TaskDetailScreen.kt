@@ -760,8 +760,7 @@ private fun TaskDetailFields(
         values = TaskFieldValues(
             due = due,
             assigneeIds = task.assigneeIdList,
-            customer = task.contact?.let { it.name?.ifBlank { null } ?: t("contactsTasks.callUnknownCaller") }
-                ?: task.source_call?.let { taskCallerName(it, locale) },
+            customer = taskCustomerName(task.contact, task.source_call, locale),
             address = taskAddressLine(task),
             addressSource = task.addr_provenance.takeIf { task.addr_street != null }
                 ?.let { addressProvenanceLabel(it, locale) },

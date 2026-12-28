@@ -2,6 +2,7 @@ package com.loonext.android.features.tasks
 
 import com.loonext.android.core.model.ConversationEvent
 import com.loonext.android.core.model.Task
+import com.loonext.android.core.model.TaskContact
 import com.loonext.android.core.model.TaskDetail
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -73,6 +74,13 @@ class CallTaskTest {
         )
         assertEquals("Ana", d.source_call?.caller_name)
         assertEquals("Ana", taskCallerName(d.source_call!!, "en"))
+    }
+
+    @Test
+    fun `a customer without a name is their number`() {
+        assertEquals("Rita", taskCustomerName(TaskContact("c1", "Rita", "+14165550133"), null, "en"))
+        assertEquals("(416) 555-0133", taskCustomerName(TaskContact("c1", null, "+14165550133"), null, "en"))
+        assertNull(taskCustomerName(null, null, "en"))
     }
 
     private fun event(vararg pairs: Pair<String, String>) = ConversationEvent(

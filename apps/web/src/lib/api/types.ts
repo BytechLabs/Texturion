@@ -1361,6 +1361,8 @@ export interface TaskSourceCall {
 export interface TaskContactLocation {
   id: string;
   name: string | null;
+  /** Says who it is while they have no name. The map's rows come without it. */
+  phone_e164?: string;
   lat: number | null;
   lng: number | null;
 }

@@ -83,14 +83,8 @@ extension TaskFieldValues {
 }
 
 private func taskCustomer(_ task: TaskDetail, locale: String?) -> TaskCustomer? {
-    if let contact = task.contact {
-        let name = contact.name ?? ""
-        return TaskCustomer(
-            contactId: contact.id,
-            name: name.isBlank ? AppStrings.translate(locale, "contactsTasks.callUnknownCaller") : name
-        )
-    }
-    return task.source_call.map { TaskCustomer(contactId: nil, name: taskCallerName($0, locale: locale)) }
+    taskCustomerName(task.contact, call: task.source_call, locale: locale)
+        .map { TaskCustomer(contactId: task.contact?.id, name: $0) }
 }
 
 /// Only where a text can go out: there is a conversation, and the business sends reminders.
