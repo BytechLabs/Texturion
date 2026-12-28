@@ -22,7 +22,7 @@ import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { getEnv } from "../env";
 import { ApiError } from "../http/errors";
-import { parseJsonBody, unwrap } from "./core/http";
+import { parseJsonBody, pathUuid, unwrap } from "./core/http";
 
 export const onCallRoutes = new Hono<AppEnv>();
 
@@ -132,7 +132,7 @@ onCallRoutes.delete("/on-call/:id", requireCapability("team.manage"), async (c) 
     await db
       .from("on_call_shifts")
       .delete()
-      .eq("id", c.req.param("id"))
+      .eq("id", pathUuid(c, "id"))
       .eq("company_id", c.get("companyId"))
       .select("id"),
     "delete on-call shift",
@@ -173,7 +173,7 @@ onCallRoutes.post(
     }>(
       await db.rpc("api_acknowledge_alert", {
         p_company_id: c.get("companyId"),
-        p_alert_id: c.req.param("id"),
+        p_alert_id: pathUuid(c, "id"),
         p_user_id: c.get("userId"),
       }),
       "acknowledge alert",

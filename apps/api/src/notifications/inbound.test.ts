@@ -185,6 +185,11 @@ describe(notificationSnippet, () => {
     expect(notificationSnippet("short", 0, "en")).toBe("short");
   });
 
+  it("never cuts an emoji in two", () => {
+    const snippet = notificationSnippet(`${"a".repeat(78)}😀 thanks`, 0, "en");
+    expect(snippet).toBe(`${"a".repeat(78)}…`);
+  });
+
   it("falls back for empty bodies (media vs plain)", () => {
     expect(notificationSnippet("  ", 2, "en")).toBe("Sent an attachment");
     expect(notificationSnippet("", 0, "en")).toBe("Sent a message");

@@ -26,7 +26,7 @@ import { reportHandledFailure } from "../observability/capture";
 import { dispositionOptions } from "../storage/disposition";
 import { EXPORTS_BUCKET } from "../storage/buckets";
 import { buildDataExports, listExportFileNames } from "../workspace/export";
-import { parseJsonBody, parseWith, unwrap } from "./core/http";
+import { parseJsonBody, parseWith, pathUuid, unwrap } from "./core/http";
 import { exportZipLinks } from "./export-download";
 
 export const exportsRoutes = new Hono<AppEnv>();
@@ -335,7 +335,7 @@ exportsRoutes.get("/exports/:id", requireCapability("workspace.access"), async (
       .from("data_exports")
       .select(EXPORT_COLUMNS)
       .eq("company_id", c.get("companyId"))
-      .eq("id", c.req.param("id"))
+      .eq("id", pathUuid(c, "id"))
       // The same filter as the list, so an export of a kind this caller may not collect
       // answers exactly as an id that does not exist. A 403 would confirm that this
       // workspace holds one, and there is nothing they could do with that except learn
