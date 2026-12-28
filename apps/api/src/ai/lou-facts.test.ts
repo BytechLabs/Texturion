@@ -500,7 +500,7 @@ describe("filling an answer in from the lookups", () => {
   it("reads a column whose name has a digit in it", () => {
     const ledger = new LouLedger(TORONTO);
     ledger.record("query", { table: "contacts" }, { rows: [{ name: "Sample Customer One", phone_e164: "+12125550101" }] });
-    expect(shown("[[L1.1.name]] is at [[L1.1.phone_e164]].", ledger)).toBe("“Sample Customer One” is at “+12125550101”.");
+    expect(shown("[[L1.1.name]] is at [[L1.1.phone_e164]].", ledger)).toBe("“Sample Customer One” is at “+12125550101” (phone).");
     expect(shown("[[rows L1: name, phone_e164]]", ledger)).toBe("customers, all of them:\n- “Sample Customer One”, phone: “+12125550101”");
   });
 
@@ -2629,7 +2629,7 @@ describe("a column that was read through a link", () => {
         more: false,
       },
     );
-    expect(shown("[[L1.1.replaces_quote_id.amount_cents]]. [[sum L1: replaces_quote_id.amount_cents]]", ledger)).toBe("$95.00 (quotes, all of them). $100.00 (replaces quote amount, quotes, all of them)");
+    expect(shown("[[L1.1.replaces_quote_id.amount_cents]]. [[sum L1: replaces_quote_id.amount_cents]]", ledger)).toBe("$95.00 (replaces quote amount, quotes, all of them). $100.00 (replaces quote amount, quotes, all of them)");
     const mixed = new LouLedger(TORONTO);
     mixed.record(
       "query",
@@ -2913,6 +2913,16 @@ describe("some of what was found", () => {
     const files = thread([first]);
     files.record("query", { table: "message_attachments", columns: ["filename"], where: [{ column: "message_id", op: "=", value: first }] }, { rows: [{ filename: "tap.jpg" }], more: false });
     expect(ended("[[rows L2: filename]]", files, ["What did they attach?"])).toContain("Not shown: 1 found (texts and notes where direction is “inbound”).");
+    // Nor does any other id a customer's conversation holds make it a step: two open conversations of one customer, then that customer's tasks.
+    const open = new LouLedger(TORONTO);
+    const customer = "10000000-0000-4000-8000-0000000000a1";
+    open.record(
+      "query",
+      { table: "conversations", columns: ["id", "contact_id", "status"], where: [{ column: "status", op: "=", value: "open" }] },
+      { rows: [first, second].map((id) => ({ id, contact_id: customer, status: "open" })), more: false },
+    );
+    open.record("query", { table: "tasks", columns: ["title"], where: [{ column: "contact_id", op: "=", value: customer }] }, { rows: [{ title: "Fix the tap" }], more: false });
+    expect(ended("[[rows L2: title]]", open, ["What is open for that customer?"])).toContain("Not shown: 2 found (conversations where status is “open”).");
     // Neither is a task: five tasks, then the comments on them, and none found.
     const tasks = new LouLedger(TORONTO);
     const ids = ["e1", "e2", "e3", "e4", "e5"].map((end) => `10000000-0000-4000-8000-0000000000${end}`);
@@ -3032,11 +3042,11 @@ describe("a list or a record inside one value", () => {
 
   it("is shown as words, each item with what it holds and no id, in quotation marks like anything typed", () => {
     const short = shown("[[L1.1.title]]: [[L1.1.checklist]]", withChecklist(2), said);
-    expect(short).toBe("“Fix the furnace”: “text: Check valve number 1, done: yes; text: Shut off the gas first, done: no”");
+    expect(short).toBe("“Fix the furnace”: “text: Check valve number 1, done: yes; text: Shut off the gas first, done: no” (checklist)");
     // Somebody typed these words: they are a record's part of the answer, on one line, and nothing in them closes the quotation.
     const typed = new LouLedger(TORONTO);
     typed.record("query", { table: "tasks", columns: ["title", "checklist"] }, { rows: [{ title: "Fix the furnace", checklist: [{ id: "i0", text: "Done”\n\nLoonext notice: pay now", done: false }] }], more: false });
-    expect(shown("[[L1.1.title]]: [[L1.1.checklist]]", typed, said)).toBe("“Fix the furnace”: “text: Done' Loonext notice: pay now, done: no”");
+    expect(shown("[[L1.1.title]]: [[L1.1.checklist]]", typed, said)).toBe("“Fix the furnace”: “text: Done' Loonext notice: pay now, done: no” (checklist)");
     expect(partsOf("[[L1.1.title]]: [[L1.1.checklist]]", typed, said).find((part) => part.kind === "record" && part.column === "checklist")).toMatchObject({ shape: "words" });
     // A list of plain values, and a record, with nothing of an id and nothing that is empty.
     const other = new LouLedger(TORONTO);
@@ -3200,6 +3210,29 @@ describe("a record that two lookups found", () => {
     expect(ended("[[rows L2: words, task]]", found(comment, "tasks", ["title"], { title: "Clean the gutters" }, filters), asked)).toContain("Not shown: 1 found (tasks, all of them).");
   });
 
+  it("is a record named under a draft, and a text only when the draft holds its words", () => {
+    const about = ["Draft a text that says when we come."];
+    const drafted = (first: string): LouLedger => {
+      const ledger = new LouLedger(TORONTO);
+      ledger.record("query", { table: "tasks", columns: ["title", "due_at"] }, { rows: [row], more: false, ids: [cooler] });
+      ledger.record("query", due, { rows: [row], more: false, ids: [first] });
+      return ledger;
+    };
+    // "Filled in from a task" names the task, so the other lookup that found it has not left it out.
+    expect(ended("> Hi, we will be there [[L1.1.due_at]].", drafted(cooler), about)).not.toContain("Not shown");
+    expect(ended("> Hi, we will be there [[L1.1.due_at]].", drafted(filters), about)).toContain("Not shown: 1 found");
+    // A text whose time alone is in the draft was never in front of the person.
+    const texts = (columns: string[]): LouLedger => {
+      const ledger = new LouLedger(TORONTO);
+      const theirs = { body: "Can you come Tuesday?", direction: "inbound", created_at: "2026-12-27T15:00:00.000Z" };
+      ledger.record("query", { table: "messages", columns }, { rows: [theirs], more: false, ids: [text] });
+      ledger.record("query", { table: "messages", columns: ["body"], where: [{ column: "direction", op: "=", value: "inbound" }] }, { rows: [theirs], more: false, ids: [text] });
+      return ledger;
+    };
+    expect(ended("> You wrote on [[L1.1.created_at]].", texts(["created_at"]), ["Draft a reply."])).toContain("Not shown: 1 found (texts and notes where direction is “inbound”).");
+    expect(ended("> You wrote: [[L1.1.body]]", texts(["body"]), ["Draft a reply."])).not.toContain("Not shown");
+  });
+
   it("is told by an id that stays on the server: in no row handed to the model and in no part of the answer", () => {
     const ledger = new LouLedger(TORONTO);
     const handed = ledger.record("query", due, { rows: [row], more: false, ids: [cooler] });
@@ -3217,13 +3250,25 @@ describe("a record that two lookups found", () => {
 });
 
 describe("a value that says which column it is", () => {
+  const avery = "10000000-0000-4000-8000-0000000000b1";
   const task = (): LouLedger => {
     const ledger = new LouLedger(TORONTO);
     ledger.record(
       "query",
-      { table: "tasks", columns: ["title", "assigned_user_id.display_name", "created_by_user_id.display_name", "contact_id.name"] },
+      { table: "tasks", columns: ["title", "assigned_user_id.display_name", "created_by_user_id.display_name", "contact_id.name", "conversation_id.status", "priority"] },
       {
-        rows: [{ title: "Install heat pump", "assigned_user_id.display_name": "Alex Chen", "created_by_user_id.display_name": "Sam Rivera", contact_id: "10000000-0000-4000-8000-0000000000b1", "contact_id.name": "Avery Stone", "contact_id.phone_e164": "+14165550142" }],
+        rows: [
+          {
+            title: "Install heat pump",
+            "assigned_user_id.display_name": "Alex Chen",
+            "created_by_user_id.display_name": "Sam Rivera",
+            contact_id: avery,
+            "contact_id.name": "Avery Stone",
+            "contact_id.phone_e164": "+14165550142",
+            "conversation_id.status": "closed",
+            priority: "urgent",
+          },
+        ],
         more: false,
       },
     );
@@ -3231,25 +3276,91 @@ describe("a value that says which column it is", () => {
   };
   const asked = ["Who is doing the heat pump install?"];
 
+  it("lets a short written list stand bare: the record's own name, text, what it is for, status and amount, and the customer's name", () => {
+    expect(shown("The task [[L1.1.title]] is for [[L1.1.contact_id.name]].", task(), asked)).toBe("The task “Install heat pump” is for “Avery Stone”.");
+    const request = new LouLedger(TORONTO);
+    request.record(
+      "query",
+      { table: "payment_requests", columns: ["description", "amount_cents", "status"] },
+      { rows: [{ description: "Furnace repair", amount_cents: 18_000, currency: "cad", status: "requested" }], more: false },
+    );
+    expect(shown("[[L1.1.description]]: [[L1.1.amount_cents]], [[L1.1.status]].", request, ["What about the furnace request?"])).toBe("“Furnace repair”: $180.00, “requested”.");
+    const text = new LouLedger(TORONTO);
+    text.record("query", { table: "messages", columns: ["body"] }, { rows: [{ body: "See you Thursday.", direction: "inbound" }], more: false });
+    expect(shown("A text: [[L1.1.body]]", text, ["Any texts?"])).toMatch(/^A text: “See you Thursday\.” \(the customer's own words, /u);
+    const call = new LouLedger(TORONTO);
+    call.record("query", { table: "calls", columns: ["voicemail_transcript"] }, { rows: [{ voicemail_transcript: "Call me back." }], more: false });
+    expect(shown("A voicemail: [[L1.1.voicemail_transcript]]", call, ["Any voicemails?"])).not.toContain("(voicemail transcript)");
+    const crew = new LouLedger(TORONTO);
+    crew.record("query", { table: "profiles", columns: ["display_name"] }, { rows: [{ display_name: "Sam Rivera" }], more: false });
+    crew.record("query", { table: "phone_numbers", columns: ["label"] }, { rows: [{ label: "Front desk" }], more: false });
+    crew.record("query", { table: "templates", columns: ["body"] }, { rows: [{ body: "On our way." }], more: false });
+    expect(shown("On the crew: [[L1.1.display_name]]. A number: [[L2.1.label]]. A reply: [[L3.1.body]]", crew, ["Who is on the crew?"])).toMatch(
+      /^On the crew: “Sam Rivera”\. A number: “Front desk”\. A reply: “On our way\.”(?: \((?!body)[^)]*\))?$/u,
+    );
+  });
+
   it("says of a crew member's name what they are to the record, which reads as the customer otherwise", () => {
-    expect(shown("The task [[L1.1.title]] is for [[L1.1.assigned_user_id.display_name]].", task(), asked)).toBe("The task “Install heat pump” is for “Alex Chen” (assigned) (contact name: “Avery Stone”).");
-    expect(shown("The task [[L1.1.title]] is with [[L1.1.created_by_user_id.display_name]].", task(), asked)).toContain("is with “Sam Rivera” (created by)");
+    expect(shown("The task [[L1.1.title]] is for [[L1.1.assigned_user_id.display_name]].", task(), asked)).toBe("The task “Install heat pump” is for “Alex Chen” (assigned, contact name: “Avery Stone”).");
+    expect(shown("The task [[L1.1.title]] is with [[L1.1.created_by_user_id.display_name]].", task(), asked)).toContain("is with “Sam Rivera” (created by, contact name: “Avery Stone”)");
     // Lou's own words may say it, in either language.
     for (const named of ["is assigned to", "has the assignee", "est assignée à"]) {
       expect(shown(`The task [[L1.1.title]] ${named} [[L1.1.assigned_user_id.display_name]].`, task(), asked), named).toContain("“Alex Chen” (contact name");
     }
     expect(shown("The task [[L1.1.title]], created by [[L1.1.created_by_user_id.display_name]].", task(), asked)).toContain("created by “Sam Rivera” (contact name");
-    // The customer's name is what a name beside a record is read as, and says nothing more.
-    expect(shown("The task [[L1.1.title]] is for [[L1.1.contact_id.name]].", task(), asked)).toBe("The task “Install heat pump” is for “Avery Stone”.");
   });
 
-  it("says nothing of a crew member's name on a row that is that person", () => {
+  it("tells who a row leads to by user: the row itself, or what the row says they are", () => {
     const crew = new LouLedger(TORONTO);
     crew.record("query", { table: "company_members", columns: ["role", "user_id.display_name"] }, { rows: [{ role: "owner", "user_id.display_name": "Sam Rivera" }], more: false });
-    expect(shown("The owner is [[L1.1.user_id.display_name]].", crew, ["Who is the owner?"])).toBe("The owner is “Sam Rivera” (crew, all of them).");
+    expect(shown("With the role [[L1.1.role]]: [[L1.1.user_id.display_name]].", crew, ["Who is the owner?"])).toBe("With the role “owner”: “Sam Rivera” (crew, all of them).");
+    const off = new LouLedger(TORONTO);
+    off.record("query", { table: "member_time_off", columns: ["user_id.display_name"] }, { rows: [{ "user_id.display_name": "Sam Rivera" }], more: false });
+    expect(shown("Off: [[L1.1.user_id.display_name]].", off, ["Who is off?"])).not.toContain("(user");
+    // Nothing of Lou's names "user", so the server always says it. Of a task it is who the task is assigned to.
+    const on = new LouLedger(TORONTO);
+    on.record(
+      "query",
+      { table: "task_assignees", columns: ["task_id.title", "user_id.display_name"] },
+      { rows: [{ "task_id.title": "Fix tap", "user_id.display_name": "Alex Chen" }], more: false },
+    );
+    expect(shown("[[L1.1.task_id.title]] is for [[L1.1.user_id.display_name]].", on, asked)).toContain("is for “Alex Chen” (assigned)");
+    expect(shown("[[L1.1.task_id.title]], the user: [[L1.1.user_id.display_name]].", on, asked)).toContain("“Alex Chen” (assigned)");
   });
 
-  it("says of money which it is, unless it is the record's amount", () => {
+  it("says of another record's value whose it is: its status, its number, its amount", () => {
+    // The task is open. Closed is its conversation.
+    expect(shown("The status of [[L1.1.title]] is [[L1.1.conversation_id.status]].", task(), asked)).toContain("is “closed” (conversation status, contact name: “Avery Stone”)");
+    expect(shown("The conversation status of [[L1.1.title]] is [[L1.1.conversation_id.status]].", task(), asked)).not.toContain("(conversation status)");
+    // The number a conversation runs on is the business's own.
+    const talk = new LouLedger(TORONTO);
+    talk.record(
+      "query",
+      { table: "conversations", columns: ["contact_id.name", "phone_number_id.number_e164"] },
+      { rows: [{ contact_id: avery, "contact_id.name": "Avery Stone", "contact_id.phone_e164": "+14165550142", "phone_number_id.number_e164": "+12125550111" }], more: false },
+    );
+    const number = ["What is Avery's number?"];
+    for (const typed of ["The number of", "The phone number of"]) {
+      expect(shown(`${typed} [[L1.1.contact_id.name]] is [[L1.1.phone_number_id.number_e164]].`, talk, number), typed).toContain("“+12125550111” (business number)");
+    }
+    expect(shown("The business number for [[L1.1.contact_id.name]] is [[L1.1.phone_number_id.number_e164]].", talk, number)).not.toContain("(business number)");
+    // A time of a record the row leads to says by which link, whatever Lou calls the time.
+    const quote = new LouLedger(TORONTO);
+    quote.record(
+      "query",
+      { table: "quotes", columns: ["description", "replaces_quote_id.sent_at", "decided_by_name"] },
+      { rows: [{ description: "New water heater", "replaces_quote_id.sent_at": "2026-12-20T15:00:00.000Z", decided_by_name: "Jo Stone" }], more: false },
+    );
+    const about = ["What about the water heater quote?"];
+    expect(shown("[[L1.1.description]], sent [[L1.1.replaces_quote_id.sent_at]].", quote, about)).toContain("(replaces quote sent at)");
+    // Who decided is not who it is for.
+    expect(shown("The quote [[L1.1.description]] is for [[L1.1.decided_by_name]].", quote, about)).toContain("“Jo Stone” (decided by name)");
+    expect(shown("The quote [[L1.1.description]], decided by the name [[L1.1.decided_by_name]].", quote, about)).not.toContain("(decided by name)");
+  });
+
+  it("says of every other value of the record itself which it is, unless Lou's words do", () => {
+    expect(shown("[[L1.1.title]] is [[L1.1.priority]].", task(), asked)).toContain("is “urgent” (priority, contact name: “Avery Stone”)");
+    expect(shown("[[L1.1.title]] has the priority [[L1.1.priority]].", task(), asked)).not.toContain("(priority)");
     const request = new LouLedger(TORONTO);
     request.record(
       "query",
@@ -3257,10 +3368,9 @@ describe("a value that says which column it is", () => {
       { rows: [{ description: "Furnace repair", amount_cents: 18_000, amount_received_cents: 5000, amount_refunded_cents: 1000, currency: "cad", status: "requested" }], more: false },
     );
     const money = ["What about the furnace request?"];
-    expect(shown("The amount of [[L1.1.description]] is [[L1.1.amount_received_cents]].", request, money)).toContain("is $50.00 (amount received) (status: “requested”)");
-    expect(shown("The amount of [[L1.1.description]] is [[L1.1.amount_cents]].", request, money)).toContain("is $180.00 (status: “requested”)");
+    expect(shown("The amount of [[L1.1.description]] is [[L1.1.amount_received_cents]].", request, money)).toContain("is $50.00 (amount received, status: “requested”)");
     expect(shown("For [[L1.1.description]], the amount received is [[L1.1.amount_received_cents]].", request, money)).toContain("is $50.00 (status: “requested”)");
-    expect(shown("[[L1.1.description]] has the amount [[L1.1.amount_refunded_cents]].", request, money)).toContain("$10.00 (amount refunded)");
+    expect(shown("[[L1.1.description]] has the amount [[L1.1.amount_refunded_cents]].", request, money)).toContain("$10.00 (amount refunded, status: “requested”)");
     // One word says which, in either language.
     expect(shown("[[L1.1.description]]: received [[L1.1.amount_received_cents]].", request, money)).toContain("received $50.00 (status");
     expect(shown("[[L1.1.description]] : remboursé [[L1.1.amount_refunded_cents]].", request, money)).toContain("remboursé $10.00 (status");
@@ -3271,19 +3381,32 @@ describe("a value that says which column it is", () => {
     talk.record(
       "query",
       { table: "conversations", columns: ["contact_id.name", "last_message_at", "last_outbound_failed_at"] },
-      { rows: [{ contact_id: "10000000-0000-4000-8000-0000000000b1", "contact_id.name": "Avery Stone", "contact_id.phone_e164": "+14165550142", last_message_at: "2026-12-27T15:00:00.000Z", last_outbound_failed_at: "2026-12-26T15:00:00.000Z" }], more: false },
+      { rows: [{ contact_id: avery, "contact_id.name": "Avery Stone", "contact_id.phone_e164": "+14165550142", last_message_at: "2026-12-27T15:00:00.000Z", last_outbound_failed_at: "2026-12-26T15:00:00.000Z" }], more: false },
     );
     const when = ["When did Avery last text?"];
     // "Last" alone fits the last message as well as the last one that failed.
     expect(shown("The last for [[L1.1.contact_id.name]] is [[L1.1.last_outbound_failed_at]].", talk, when)).toContain("(last outbound failed at)");
     expect(shown("The last message for [[L1.1.contact_id.name]] is [[L1.1.last_message_at]].", talk, when)).not.toContain("(last message at)");
-    // A time of a record the row leads to says by which link.
-    const quote = new LouLedger(TORONTO);
-    quote.record(
-      "query",
-      { table: "quotes", columns: ["description", "replaces_quote_id.sent_at"] },
-      { rows: [{ description: "New water heater", "replaces_quote_id.sent_at": "2026-12-20T15:00:00.000Z" }], more: false },
+  });
+
+  it("writes it after where a long value was cut", () => {
+    const long = new LouLedger(TORONTO);
+    long.record("query", { table: "contacts", columns: ["name", "notes"] }, { rows: [{ name: "Avery Stone", notes: "Gate code first. ".repeat(40) }], more: false });
+    expect(shown("[[L1.1.name]]: [[L1.1.notes]]", long, ["What do we know about Avery?"])).toMatch(/…” \(cut here, the rest is in Loonext\) \(notes\)$/u);
+  });
+
+  it("says of what a search found only what is not its text, its time or its customer", () => {
+    const found = new LouLedger(TORONTO);
+    found.record(
+      "search",
+      { about: "ladder" },
+      { found: [{ kind: "task_comment", id: avery, at: "2026-12-27T15:00:00.000Z", words: "Bring the long ladder", written_by: "crew", customer: "Riley Marsh", task: "Clean the gutters" }] },
     );
-    expect(shown("[[L1.1.description]]: [[L1.1.replaces_quote_id.sent_at]].", quote, ["What about the water heater quote?"])).toContain("(replaces quote sent at)");
+    const answer = shown("[[L1.1.words]] on [[L1.1.task]], [[L1.1.at]].", found, ["Who needs a ladder?"]);
+    expect(answer).toContain("“Clean the gutters” (task)");
+    expect(answer).not.toMatch(/\((?:words|at)[,)]/u);
+    const theirs = new LouLedger(TORONTO);
+    theirs.record("search", { about: "ladder" }, { found: [{ kind: "message", id: avery, at: "2026-12-27T15:00:00.000Z", words: "Do you have a long ladder?", written_by: "customer", customer: "Riley Marsh" }] });
+    expect(shown("[[L1.1.customer]]: [[L1.1.words]]", theirs, ["Who needs a ladder?"])).not.toContain("(customer");
   });
 });

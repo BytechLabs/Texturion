@@ -1155,26 +1155,50 @@ interface Pointed {
 const NAMES_NO_COLUMN = new Set(["at", "on", "in", "of", "by", "id", "user"]);
 
 /**
- * The column a value in a sentence says it is of, unless Lou's words beside it do: a time, a
- * number, money that is not the record's amount, and a crew member's name that a record leads
- * to. A record holds several of each. "Is for Alex Chen" reads as the customer when Alex is who
- * the task is assigned to, and "the amount is $50.00" as what was asked when it is what came in.
- * `said` is what the server writes, and Lou's words name the column with every one of `all` or
- * with any one of `any`.
+ * What may stand in a sentence with nothing beside it, because it is what a value beside a
+ * record is read as: the record's own name, its own text, what it says it is for, how it
+ * stands and its amount. A written list. Every other value says which column it is.
  */
-function columnToSay(table: string | null, column: string): { said: string; all: string[]; any: string[] } | null {
+const STANDS_BARE = new Set(["title", "name", "display_name", "label", "body", "description", "status", "amount_cents"]);
+/** A crew member a row leads to by "user" is who the row is: a member, their time off. */
+const USER_IS_THE_ROW = new Set(["company_members", "member_time_off"]);
+/** What a link is called where its own name would mislead: "phone number" is read as the customer's. */
+const LINK_SAID: Readonly<Record<string, string>> = { phone_number_id: "business number" };
+/** What the person a row leads to by "user" is to it, where the row says so. */
+const USER_SAID: Readonly<Record<string, string>> = { task_assignees: "assigned" };
+
+/**
+ * The column a value in a sentence says it is of, in the server's words, unless Lou's words
+ * beside it name it. Everything says it but the short list above and the customer's name: a
+ * record holds several times, amounts and people, and leads to other records that have a
+ * status and a number of their own. "Is for Alex Chen" reads as the customer when Alex is who
+ * the task is assigned to, "the amount is $50.00" as what was asked when it is what came in,
+ * and "the status is closed" as the task's when it is its conversation's. `said` is what the
+ * server writes. Lou's words name the column with every one of `all`, or with any one of
+ * `any`, and with no word in `all` nothing of Lou's names it.
+ */
+function columnToSay(lookup: LouLookup, column: string): { said: string; all: string[]; any: string[] } | null {
+  const naming = (words: string): string[] => words.split(" ").filter((word) => word !== "" && !NAMES_NO_COLUMN.has(word));
+  // What a search found has one text, one time and one customer, and they are read as what they are.
+  if (lookup.tool === "search") return ["words", "customer", "at"].includes(column) ? null : { said: said(column), all: naming(said(column)), any: [] };
+  if (CUSTOMER_COLUMNS.includes(column) || column === textOf(lookup)) return null;
+  const table = tableOf(lookup) ?? "";
   const steps = column.split(".");
   const last = steps.pop() ?? "";
   const aliases = (names: readonly string[]): string[] => names.flatMap((name) => (Object.hasOwn(COLUMN_WORDS, name) ? (COLUMN_WORDS[name] ?? "").split(" ") : []));
-  const naming = (words: string): string[] => words.split(" ").filter((word) => word !== "" && !NAMES_NO_COLUMN.has(word));
-  if (last === "display_name" && steps.length > 0) {
-    // Who the record leads to by: "assigned user", "created by". A row that is the person leads to them by "user", which names nothing.
-    const role = said(`${steps.join(".")}.`);
-    return { said: role.replace(/ user$/u, ""), all: naming(role), any: aliases(steps) };
+  if (steps.length === 0) return STANDS_BARE.has(last) ? null : { said: said(last), all: naming(said(last)), any: aliases([last]) };
+  // What the row leads to it by: "assigned user", "created by", "conversation".
+  const by = steps.map((step) => (Object.hasOwn(LINK_SAID, step) ? (LINK_SAID[step] ?? "") : said(`${step}.`))).join(" ");
+  if (last === "display_name") {
+    if (by !== "user") return { said: by.replace(/ user$/u, ""), all: naming(by), any: aliases(steps) };
+    // "User" names nothing, so no word of Lou's says who this is, and the server always does.
+    if (USER_IS_THE_ROW.has(table)) return null;
+    return { said: Object.hasOwn(USER_SAID, table) ? (USER_SAID[table] ?? "") : by, all: [], any: [] };
   }
-  // A record's amount is what "the amount" and a bare figure are read as. Any other money it holds says which it is.
-  if (last === "amount_cents" || !["time", "date", "number"].includes(columnOf(table, column).kind)) return null;
-  return { said: said(column), all: naming(said(last)), any: aliases([last]) };
+  // The other record's own value: "conversation status", "replaces quote amount". A word the link already ends in is said once.
+  const own = said(last);
+  const whole = by.endsWith(own) ? by : `${by} ${own}`;
+  return { said: whole, all: naming(whole), any: [] };
 }
 
 /** Values of different rows of one lookup, of different columns, in one sentence: a title beside another row's time. */
@@ -1297,6 +1321,7 @@ const COLUMN_WORDS: Readonly<Record<string, string>> = {
   number_e164: "téléphone",
   created_at: "créé créée créés créées",
   assigned_user_id: "assignee assigné assignée assignés assignées",
+  phone_number_id: "business",
   amount_received_cents: "received reçu reçue reçus reçues",
   amount_refunded_cents: "refunded remboursé remboursée remboursés remboursées",
   voicemail_transcript: "transcription",
@@ -1909,15 +1934,21 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
     // A time or a number says which one it is, unless Lou's words beside it do, as in "due [[L1.1.due_at]]". A record
     // holds several times, and the time of the last message shown bare under "waiting for a reply" would be read as the wait.
     const typedBeside = new Set(`${heading} ${wrote.text}`.toLowerCase().normalize("NFC").match(WORD));
+    const columnSaid = new Set<LouPart>();
     for (const shown of sentence.toReversed()) {
       const lookup = ledger.get(shown.ref);
       const row = lookup?.rows[Number(shown.row) - 1];
       const { at } = shown;
       if (lookup === undefined || row === undefined || at === undefined) continue;
-      if (lookup.kind !== "rows" || lookup.tool === "search" || !says(row[shown.column])) continue;
-      const toSay = columnToSay(tableOf(lookup), shown.column);
-      if (toSay === null || toSay.all.every((word) => typedBeside.has(word)) || toSay.any.some((word) => typedBeside.has(word))) continue;
-      parts.splice(at + 1, 0, server(` (${toSay.said})`));
+      if (lookup.kind !== "rows" || !says(row[shown.column])) continue;
+      const toSay = columnToSay(lookup, shown.column);
+      if (toSay === null) continue;
+      if ((toSay.all.length > 0 && toSay.all.every((word) => typedBeside.has(word))) || toSay.any.some((word) => typedBeside.has(word))) continue;
+      // After where a long value was cut, which is said right at the cut.
+      const after = isCut(lookup, row, shown.column, showing) ? at + 2 : at + 1;
+      const label = server(` (${toSay.said})`);
+      columnSaid.add(label);
+      parts.splice(after, 0, label);
       // What is written beside a row goes after this.
       for (const [key, index] of placed) if (index >= at) placed.set(key, index + 1);
     }
@@ -1937,6 +1968,13 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
         unnamed.add(key);
         if (beside.pop() === undefined) beside.push(server(` (${ledger.words(lookup)})`));
         else beside.push(server(`, ${ledger.words(lookup)})`));
+      }
+      // One pair of brackets after a value: "(assigned, contact name: ...)".
+      const before = parts[at];
+      const [opens] = beside;
+      if (before !== undefined && columnSaid.has(before) && opens !== undefined) {
+        parts[at] = server(before.text.slice(0, -1));
+        beside[0] = server(`, ${opens.text.slice(2)}`);
       }
       parts.splice(at + 1, 0, ...beside);
     }
@@ -2350,6 +2388,12 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
         // With the kind of record it is: a time a quote was sent says nothing of a payment link.
         const kind = WORDS[showing.locale].oneOf[tableOf(lookup) ?? ""];
         parts.push(server(`${broke ? "" : "\n"}${WORDS[showing.locale].draftFrom(kind)}`), ...one, server("\n"));
+        // That line names the record, so another lookup that found it has not left it out. A text only when the draft holds its words.
+        const under = recordOf(lookup, lookup.rows.indexOf(row));
+        if (under !== null) {
+          recordsShown.add(under.key);
+          if (textsDrafted.get(lookup.ref)?.has(lookup.rows.indexOf(row) + 1) === true) textsShown.add(under.key);
+        }
       }
       // What a draft says of how something stands, "paid", "cancelled", "confirmed", a customer takes as the crew's word.
       // A status filled into the draft stands behind it. So does the person's own word, said the same way in their last
