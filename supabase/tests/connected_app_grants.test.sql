@@ -938,6 +938,25 @@ begin
   perform public.app_tokens_sweep();
   perform pg_temp.must('CG-7 tokens long past their end are erased', pg_temp.owner_counts(format(
     'select count(*) from public.app_tokens where connection_id = %L', v_live)) = 0);
+
+  -- More than one run can take: a run takes 5,000 and leaves the rest, so that
+  -- no run is ever too long to finish.
+  perform pg_temp.owner_does(format($q$
+    insert into public.app_tokens (connection_id, company_id, kind, audience, token_hash, issued_at, expires_at)
+    select %L, %L, 'access', 'public_api', encode(sha256(('bite ' || n)::bytea), 'hex'),
+           clock_timestamp() - interval '3 days', clock_timestamp() - interval '2 days'
+      from generate_series(1, 5001) n$q$, v_live, v_c1));
+  perform pg_temp.must('CG-7 one run takes one bite', public.app_tokens_sweep() = 5000);
+  perform pg_temp.must('CG-7 and leaves the rest', pg_temp.owner_counts(format(
+    'select count(*) from public.app_tokens where connection_id = %L', v_live)) = 1);
+  perform pg_temp.must('CG-7 which the next run takes', public.app_tokens_sweep() = 1);
+  perform pg_temp.must('CG-7 and a run with nothing to do says so', public.app_tokens_sweep() = 0);
+
+  -- Made again, it is still the server's to call and nobody else's.
+  perform pg_temp.must('CG-7 the sweep is still the server''s to call and nobody else''s',
+    has_function_privilege('service_role', 'public.app_tokens_sweep()', 'execute')
+    and not has_function_privilege('authenticated', 'public.app_tokens_sweep()', 'execute')
+    and not has_function_privilege('anon', 'public.app_tokens_sweep()', 'execute'));
   raise notice 'CG-7 PASSED: the sweep erases what is over and keeps what a second use would be told by';
 end $$;
 

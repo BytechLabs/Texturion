@@ -42,6 +42,7 @@ import { sweepDeletedAttachments } from "./attachments/sweep";
 import { sweepUncreditedConversions } from "./billing/prepay";
 import { pruneAuditLog } from "./audit/retention";
 import { pruneUserSessions } from "./auth/session-retention";
+import { sweepAppCounts, sweepAppTokens } from "./connected-apps/sweeps";
 import { prunePublicLinkAccess } from "./crons/retention-prunes";
 import { purgeClosedWorkspaces } from "./workspace/purge";
 import { purgeTrash } from "./trash/purge";
@@ -568,6 +569,7 @@ describe("scheduled jobs (SPEC §11: cron map ↔ wrangler.jsonc lockstep)", () 
       reconcileVoiceEnablement,
     ]);
     expect(runs("25 * * * *")).toContain(settleStoredFilesTotal);
+    expect(runs("25 * * * *")).toContain(sweepAppTokens);
     expect(runs("0 * * * *")).toEqual([
       sweepStaleCalls,
       reportUnreportedUsage,
@@ -616,6 +618,8 @@ describe("scheduled jobs (SPEC §11: cron map ↔ wrangler.jsonc lockstep)", () 
       // nothing at all, while PERSONAL-DATA-INVENTORY.md published a 30-day
       // window for it. Registered here is what makes the published window true.
       prunePublicLinkAccess,
+      // D275: what connected apps counted. Its tokens go hourly, see below.
+      sweepAppCounts,
       // #691: the Trash's 30 days, with the storage objects.
       purgeTrash,
       purgeClosedWorkspaces,
