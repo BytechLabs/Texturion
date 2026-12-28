@@ -122,6 +122,33 @@ export type AuditAction =
    */
   | "api_key.created"
   | "api_key.revoked"
+  /**
+   * D275: a limit on connected apps set for this workspace or one of its
+   * connections, by us or lowered by somebody who runs the workspace. The
+   * database writes this entry itself (supabase/migrations/
+   * 20261231235700_what_another_app_may_do_is_a_row.sql), so no path can change
+   * a limit without one.
+   */
+  | "app_limit.changed"
+  /**
+   * D275: a press on Allow for an app, a connection the database ended because
+   * a refresh token was presented a second time, and a second presentation
+   * within seconds that it only refused. The database writes all three itself
+   * (20261231235800_what_an_app_carries_is_a_row.sql), in the same step.
+   */
+  | "app_connection.allowed"
+  | "app_connection.ended"
+  | "app_connection.refresh_sent_twice"
+  /**
+   * D275: a workspace's own app made, given other permissions, numbers or
+   * another end, given a new token, renamed and removed. The database writes
+   * each itself (20261231235900_a_workspace_makes_an_app_of_its_own.sql).
+   */
+  | "company_app.created"
+  | "company_app.changed"
+  | "company_app.token_replaced"
+  | "company_app.renamed"
+  | "company_app.removed"
   // #419: saved replies. Recorded because a template is the only object where
   // one person's edit changes what EVERYONE says to customers — a bad message
   // is one message, a bad template is every future send by every crew member
