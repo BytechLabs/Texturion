@@ -130,6 +130,15 @@ enum CallStateMachine {
         return next
     }
 
+    /// The INVITE of a ring that a push announced: it knows the caller better.
+    static func identified(_ state: SoftphoneSnapshot, _ call: CallSnapshot) -> SoftphoneSnapshot {
+        update(state, id: call.id) {
+            $0.peerName = call.peerName
+            $0.peerNumber = call.peerNumber
+            $0.sessionId = call.sessionId ?? $0.sessionId
+        }
+    }
+
     /// The customer call_session_id resolved (by-leg for inbound answers).
     static func sessionKnown(
         _ state: SoftphoneSnapshot,

@@ -76,6 +76,8 @@ class ScheduledStripTest {
     @Test
     fun `a waiting text says when it goes out and is changed by pressing it`() {
         show(waiting("a"))
+        // The hour and its AM never part at the end of a line.
+        compose.onNodeWithText("11\u00A0AM", substring = true).assertExists()
         compose.onNodeWithText("Goes out", substring = true).assertExists()
         compose.onNode(hasText("Text a") and hasClickAction()).assertHeightIsAtLeast(48.dp).performClick()
         listOf("Send now", "Edit text", "Change time").forEach { compose.onNodeWithText(it).assertExists() }

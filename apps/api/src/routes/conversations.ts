@@ -122,6 +122,7 @@ import {
   unwrap,
   unwrapOptional,
 } from "./core/http";
+import { optedOutPhones } from "./core/opt-outs";
 import { changeManualOptOut } from "./core/manual-opt-out";
 import {
   assertConversationPatchAllowed,
@@ -400,16 +401,15 @@ conversationsRoutes.get("/conversations", requireCapability("conversations.read"
   );
   // #694: a light flag on each row so the list can show the muted icon. One
   // read for the page, scoped to the caller; the RPC is left alone.
-  const flagged = await withMemberFlags(
-    db,
-    c.get("companyId"),
-    c.get("userId"),
-    rows as { id: string; last_message_at: string }[],
-  );
+  const [flagged, optedOut] = await Promise.all([
+    withMemberFlags(db, companyId, c.get("userId"), rows as { id: string; last_message_at: string }[]),
+    optedOutPhones(db, companyId, (rows as { contact: { phone_e164: string } }[]).map((row) => row.contact.phone_e164)),
+  ]);
   // #722: what this member may do to each row, from the row already in hand.
   const role = c.get("role");
   const withActions = flagged.map((row) => ({
     ...row,
+    opted_out: optedOut.has((row as unknown as { contact: { phone_e164: string } }).contact.phone_e164),
     allowed_actions: conversationAllowedActions(
       row as unknown as { status: string; is_spam: boolean },
       role,
@@ -3105,7 +3105,7 @@ conversationsRoutes.post(
             `This workspace has hit its ${TAGS_PER_WORKSPACE}-tag limit. That is ` +
               "far more than any crew files by hand, so something is probably " +
               "creating them automatically. Merge the duplicates in Settings, " +
-              "under Templates & tags.",
+              "under Saved replies and tags.",
           );
         }
         return errorResponse(

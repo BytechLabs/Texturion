@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.35.0](https://github.com/BytechLabs/Texturion/compare/ios-v0.34.0...ios-v0.35.0) (2026-12-28)
+
+
+### Features
+
+* **clients:** invite a teammate with a link you text them ([#1492](https://github.com/BytechLabs/Texturion/issues/1492)) ([ab3cb1e](https://github.com/BytechLabs/Texturion/commit/ab3cb1e755b7ef30e8e52808ae9759b94adb86f6))
+* **clients:** what needs you now is one short list ([#1493](https://github.com/BytechLabs/Texturion/issues/1493)) ([efaa1cb](https://github.com/BytechLabs/Texturion/commit/efaa1cbbbee616844ed422644f2997661611c684))
+
+
+### Bug Fixes
+
+* **clients:** a file you attach shows its name, not its size ([#1503](https://github.com/BytechLabs/Texturion/issues/1503)) ([debb5f7](https://github.com/BytechLabs/Texturion/commit/debb5f71a6150abb1c25c04ba6c933b792e0fd24))
+* **clients:** a menu row no longer moves under your finger ([#1567](https://github.com/BytechLabs/Texturion/issues/1567)) ([e79e848](https://github.com/BytechLabs/Texturion/commit/e79e848c7876ed49e99faf4a087b551ba14d08c8))
+* **ios:** sign in with Apple, and with Google from Chrome ([#1583](https://github.com/BytechLabs/Texturion/issues/1583)) ([d2a9c00](https://github.com/BytechLabs/Texturion/commit/d2a9c00c40180c610a2b1e64c8787e7324edc108))
+
 ## [0.34.0](https://github.com/BytechLabs/Texturion/compare/ios-v0.33.0...ios-v0.34.0) (2026-12-27)
 
 

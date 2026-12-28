@@ -140,12 +140,12 @@ describe("the code asked for before deleting", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("asks once for several deletes at the same time, and gives them all up on Cancel", async () => {
+  it("asks once for several deletes at the same time, and gives them all up when it is closed", async () => {
     render(<ProofPrompt />);
     const one = client(refusal("confirmation_code_required"));
     const other = client(refusal("confirmation_code_required"));
     const both = Promise.allSettled([one.erase(), other.erase()]);
-    fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Close" }));
     for (const result of await both) {
       expect(result).toMatchObject({
         status: "rejected",

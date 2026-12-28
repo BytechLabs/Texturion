@@ -61,6 +61,7 @@ const DROPPED = new Set([
   "placement",
   "hyperdrive",
   "r2_buckets",
+  "queues",
   "send_metrics",
   "dev",
 ]);

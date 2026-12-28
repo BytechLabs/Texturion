@@ -1,6 +1,7 @@
 import type { Env } from "../env";
 import { askDirectly } from "../live/ask";
 import { reportHandledFailure } from "../observability/capture";
+import { removeFiles } from "./removal";
 
 /**
  * Compares the files in R2 with the list of them in `storage.objects`, a page at a
@@ -11,7 +12,8 @@ import { reportHandledFailure } from "../observability/capture";
  * - An entry whose file is gone leaves the list. The sweeps then see that the
  *   attachment or voicemail has no file, and do what they always do.
  * - A file that isn't on the list is deleted once it is 30 days old. Until then it can
- *   still be put back by hand.
+ *   still be put back by hand. It is reported from its second day, because it can also be
+ *   a file the keeper Worker (src/keeper) was asked to delete and couldn't.
  */
 
 const DAY_MS = 86_400_000;
@@ -68,6 +70,7 @@ export async function matchStoredFiles(env: Env): Promise<void> {
   let stored = 0;
   const withoutFile: string[] = [];
   const unlisted: string[] = [];
+  let waiting = 0;
   let after = "";
   let cursor: string | undefined;
   do {
@@ -83,8 +86,10 @@ export async function matchStoredFiles(env: Env): Promise<void> {
     listed += found.listed;
     stored += objects.length;
     withoutFile.push(...found.without_file);
-    const old = Date.now() - KEEP_UNLISTED_MS;
-    unlisted.push(...found.unlisted.filter((key) => (uploaded.get(key) ?? Infinity) < old));
+    const olderThan = (ms: number) =>
+      found.unlisted.filter((key) => (uploaded.get(key) ?? Infinity) < Date.now() - ms);
+    unlisted.push(...olderThan(KEEP_UNLISTED_MS));
+    waiting += olderThan(DAY_MS).length;
     after = last ?? after;
     cursor = page.truncated ? page.cursor : undefined;
   } while (cursor !== undefined);
@@ -106,13 +111,13 @@ export async function matchStoredFiles(env: Env): Promise<void> {
     // oxlint-disable-next-line no-await-in-loop -- a hundred at most
     const now = JSON.parse(await askPage(database.connectionString, key, key, [key])) as Differences;
     // oxlint-disable-next-line no-await-in-loop -- as above
-    if (now.unlisted.length > 0) await bucket.delete(key);
+    if (now.unlisted.length > 0) await removeFiles(env, bucket, [key]);
   }
-  if (lost.length + unlisted.length > 0) {
+  if (lost.length + waiting > 0) {
     await reportHandledFailure(
       env,
       "stored-files-differ",
-      new Error(`stored files: ${lost.length} entries had no file, ${unlisted.length} files were on no list`),
+      new Error(`stored files: ${lost.length} entries had no file, ${waiting} files were on no list and ${unlisted.length} of them go now`),
     );
   }
 }

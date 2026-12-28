@@ -156,6 +156,11 @@ different 10% rollouts do not land on the same tenth of the customer base.
   `registry.ts` fails CI once the date passes, on purpose: permanent flags are
   how a codebase becomes untestable.
 
+## Deleted files (D312)
+
+An API Worker from before D312 deletes files at once, without the copy kept for 90 days. After
+a rollback to one, go forward again soon. The keeper Worker can stay as it is.
+
 ## The database at Amazon (D274)
 
 A release brings Amazon's database up to date in its own step, before the Worker goes out,

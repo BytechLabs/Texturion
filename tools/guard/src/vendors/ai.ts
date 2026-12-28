@@ -18,6 +18,10 @@ export function estimateNeurons(rate: AiModelRate, inputs: Inputs): number {
     const minutes = audioBytes(inputs.audio) / AI_AUDIO_BYTES_PER_SECOND / 60;
     return Math.ceil(Math.max(minutes, 1 / 60) * rate.perMinute);
   }
+  if (rate.kind === "embedding") {
+    const read = JSON.stringify(inputs.input ?? inputs.text ?? "");
+    return Math.ceil((Math.ceil(read.length / AI_CHARS_PER_TOKEN) * rate.perMillion) / 1_000_000);
+  }
   const prompt = JSON.stringify(inputs.messages ?? inputs.prompt ?? "");
   const inputTokens = Math.ceil(prompt.length / AI_CHARS_PER_TOKEN);
   const maxTokens =

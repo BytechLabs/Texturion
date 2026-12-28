@@ -173,6 +173,7 @@ import { templatesRoutes } from "./routes/templates";
 import { textEnablementRoutes } from "./routes/text-enablement";
 import { reportsRoutes } from "./routes/reports";
 import { rigRoutes } from "./routes/rig";
+import { louRoutes } from "./routes/lou";
 import { usageRoutes } from "./routes/usage";
 import { signInRoutes } from "./sign-in/routes";
 import { startNextVisits } from "./crons/next-visits";
@@ -386,6 +387,7 @@ app.route("/v1", meRoutes);
 app.route("/v1", companiesRoutes);
 app.route("/v1/billing", billingRoutes);
 app.route("/v1", usageRoutes);
+app.route("/v1", louRoutes);
 // #245: a member manages their OWN schedule feed. The feed itself is public
 // and mounted below — these are the session-bound half.
 app.route("/v1", calendarRoutes);

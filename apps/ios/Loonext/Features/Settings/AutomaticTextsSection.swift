@@ -125,24 +125,29 @@ private struct RatingQuestionCard: View {
         AppStrings.translate(appLocale, key)
     }
 
+    private var words: String {
+        applyMergeFields(
+            AppStrings.translate(company.locale, "settings.ratingAskDefault"),
+            contactName: nil,
+            businessName: company.name
+        )
+    }
+
     var body: some View {
         AutoTextSwitch(
             flag: .ratingEnabled, scope: scope, company: company, onCompanyUpdated: onCompanyUpdated
         ) { toggle, error in
             SettingsCard(
                 title: t(AutoTextFlag.ratingEnabled.titleKey), anchor: "auto-text-rating",
-                toggle: toggle
+                toggle: toggle,
+                summary: company.rating_ask_enabled ? words : nil,
+                notice: AnyView(InlineError(error))
             ) {
-                InlineError(error)
                 if company.rating_ask_enabled {
                     VStack(alignment: .leading, spacing: 10) {
                         PreviewBubble(
                             label: t("domain.autoTextsRatingPreview"),
-                            text: applyMergeFields(
-                                AppStrings.translate(company.locale, "settings.ratingAskDefault"),
-                                contactName: nil,
-                                businessName: company.name
-                            )
+                            text: words
                         )
                         AutoTextPickerRows(
                             numbers: AutoTextNumber.rating, scope: scope, company: company,

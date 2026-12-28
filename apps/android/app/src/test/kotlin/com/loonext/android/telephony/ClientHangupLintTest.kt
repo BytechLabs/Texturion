@@ -26,7 +26,9 @@ class ClientHangupLintTest {
         //  - declineCancelledPlacement — #213: the member cancelled a placement during
         //    "Calling…"; the server-dialed op INVITE, arriving later, is declined (the
         //    SAME user action, deferred until the op leg materialized).
-        val allowedFns = setOf("hangup", "declineCancelledPlacement")
+        //  - endAnsweredCalls          — the server ended the session of a call that was
+        //    ANSWERED here. No other device shares that leg, so nothing keeps ringing on it.
+        val allowedFns = setOf("hangup", "declineCancelledPlacement", "endAnsweredCalls")
         val funDecl = Regex("""fun\s+(\w+)\s*\(""")
         val occurrences = Regex("""\.end\(\)""").findAll(src).map { it.range.first }.toList()
         assertTrue("at least one SDK-leg teardown must exist (the user hangup)", occurrences.isNotEmpty())

@@ -48,10 +48,13 @@ export function sendKey(idempotencyKey: string, address: string): string {
   return createHash("sha256").update(`${idempotencyKey}:${address}`).digest("hex");
 }
 
-/** One entry for each email, with everybody it went to: Amazon gets a request per person. */
+/**
+ * One entry for each email, with everybody it went to: Amazon gets a request per person.
+ * They leave together, so whichever arrived first says nothing. The addresses are sorted.
+ */
 export function addSent<T extends { to: string[]; subject: string; text: string }>(sent: T[], email: T): void {
   const same = sent.find(({ subject, text }) => subject === email.subject && text === email.text);
-  if (same) same.to = [...same.to, ...email.to];
+  if (same) same.to = [...same.to, ...email.to].toSorted();
   else sent.push(email);
 }
 

@@ -13,7 +13,6 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -35,6 +34,9 @@ import { useCreateTemplate, useTemplates, useUpdateTemplate } from "@/lib/api/te
 import type { Template } from "@/lib/api/types";
 import { previewTemplate, SAMPLE_FIRST_NAME } from "@/lib/settings/template-preview";
 import { cn } from "@/lib/utils";
+
+/** A shorter list needs no groups, so nobody is asked for one. */
+const REPLIES_BEFORE_GROUPING = 10;
 
 /*
  * Mirrors the API template schema (apps/api/src/routes/templates.ts):
@@ -147,6 +149,8 @@ export function TemplateDialog({
     return [...seen].toSorted((a, b) => a.localeCompare(b));
   }, [templates.data]);
 
+  const asksForCategory = existingCategories.length > 0 || (templates.data?.data.length ?? 0) >= REPLIES_BEFORE_GROUPING;
+
   const body = form.watch("body");
   // The one already in the field is not offered again under it.
   const chosenCategory = form.watch("category").trim();
@@ -205,16 +209,13 @@ export function TemplateDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent {...(template && { "aria-describedby": undefined })}>
+      <DialogContent aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>
             {template
               ? t("appShell.templateDialogEditTitle")
               : t("appShell.templateNew")}
           </DialogTitle>
-          {template === null && (
-            <DialogDescription>{t("appShell.templateDialogDescription")}</DialogDescription>
-          )}
         </DialogHeader>
         <Form {...form}>
           <form
@@ -239,51 +240,50 @@ export function TemplateDialog({
                 </FormItem>
               )}
             />
-            {/* #274 — the crew's own grouping, offered rather than imposed.
-                The chips are the categories this workspace has ALREADY used,
-                so the common path is one tap and inventing a new one is still
-                a free-text box away. Same posture #298 settled for tags: a
-                plumber's categories are not an HVAC company's. */}
-            <FormField
-              control={form.control}
-              name="category"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>
-                    {t("appShell.templateCategoryLabel")}{" "}
-                    <span className="font-normal text-muted-foreground">
-                      {t("appShell.templateCategoryOptional")}
-                    </span>
-                  </FormLabel>
-                  <FormControl>
-                    <Input
-                      maxLength={40}
-                      {...field}
-                    />
-                  </FormControl>
-                  {offeredCategories.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      {offeredCategories.map((category) => (
-                        <Button
-                          key={category}
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          className="h-7 px-2 text-xs"
-                          onClick={() => form.setValue("category", category, {
-                            shouldDirty: true,
-                            shouldValidate: true,
-                          })}
-                        >
-                          {category}
-                        </Button>
-                      ))}
-                    </div>
-                  )}
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            {/* #274: the crew's own grouping, offered as the ones already in use. A short list
+                needs none, so the box is there once somebody groups or the list grows. */}
+            {asksForCategory && (
+              <FormField
+                control={form.control}
+                name="category"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>
+                      {t("appShell.templateCategoryLabel")}{" "}
+                      <span className="font-normal text-muted-foreground">
+                        {t("appShell.templateCategoryOptional")}
+                      </span>
+                    </FormLabel>
+                    <FormControl>
+                      <Input
+                        maxLength={40}
+                        {...field}
+                      />
+                    </FormControl>
+                    {offeredCategories.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {offeredCategories.map((category) => (
+                          <Button
+                            key={category}
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="h-7 px-2 text-xs"
+                            onClick={() => form.setValue("category", category, {
+                              shouldDirty: true,
+                              shouldValidate: true,
+                            })}
+                          >
+                            {category}
+                          </Button>
+                        ))}
+                      </div>
+                    )}
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
             <FormField
               control={form.control}
               name="body"
@@ -355,13 +355,6 @@ export function TemplateDialog({
                   {t("common.delete")}
                 </Button>
               )}
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => onOpenChange(false)}
-              >
-                {t("common.cancel")}
-              </Button>
               <Button type="submit" disabled={busy}>
                 {busy
                   ? t("common.saving")

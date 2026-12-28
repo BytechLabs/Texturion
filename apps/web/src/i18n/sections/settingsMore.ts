@@ -20,10 +20,10 @@ export const settingsMoreEn = {
      issued. Tidying the "if" away makes a billing promise the API
      cannot keep. */
   moduleAddTitle: "Add {name}?",
-  moduleAddBody: "Adds {name} to your plan for {price}/month. You'll be charged a prorated share of {price} today, covering the rest of this billing period, then the full {price} with each renewal.",
+  moduleAddBody: "{price}/month is added to your plan. Today you pay only for the rest of this billing period.",
   moduleAddAction: "Add for {price}/mo",
   moduleOffTitle: "Turn off {name}?",
-  moduleOffBody: "{name} turns off right away. Anything it unlocks stops working now, not at the end of the period. If this add-on is on your bill, the part of its {price} you've paid for time you won't use comes back as a prorated credit toward your next invoice.",
+  moduleOffBody: "{name} stops working right away. If it's on your bill, what you paid for time you won't use comes back as a credit on your next invoice.",
   moduleOffAction: "Turn off",
   /* #228 — why an extra number cannot be bought. Also sent by the API as
      an error body, so the English here has to stay word-for-word what
@@ -238,15 +238,11 @@ export const settingsMoreEn = {
 
   /* Add-ons (#12) */
   modulesTitle: "Add-ons",
-  modulesDescription:
-    "Turn extra features on or off. Changes prorate to today, so you never " +
-    "pay for time you didn't have them.",
+  modulesDescription: "Optional extras billed with your plan.",
   modulesLoading: "Loading add-ons",
   modulesLoadFailed: "We couldn't load your add-ons.",
-  moduleAdded: "{name} added. The prorated charge is on today's invoice.",
-  moduleRemoved:
-    "{name} turned off. If it was on your bill, the unused time is credited " +
-    "toward your next invoice.",
+  moduleAdded: "{name} added.",
+  moduleRemoved: "{name} turned off.",
   moduleUpdateFailed: "We couldn't update that add-on. Try again.",
   /**
    * One add-on's toggle card (billing/module-card.tsx), shared by this screen
@@ -609,7 +605,7 @@ export const settingsMoreEn = {
   navNumbers: "Numbers",
   navHours: "Business hours",
   navCalling: "Calling",
-  navTemplates: "Templates & tags",
+  navTemplates: "Saved replies and tags",
   navAi: "Lou",
   navUsage: "Usage",
   navBilling: "Billing",
@@ -1031,10 +1027,10 @@ export const settingsMoreEn = {
 
 export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   moduleAddTitle: "Ajouter {name} ?",
-  moduleAddBody: "Ajoute {name} à votre forfait pour {price}/mois. Vous êtes facturé aujourd'hui une part au prorata de {price}, couvrant le reste de cette période de facturation, puis le plein tarif de {price} à chaque renouvellement.",
+  moduleAddBody: "{price}/mois s'ajoute à votre forfait. Aujourd'hui, vous payez seulement le reste de cette période de facturation.",
   moduleAddAction: "Ajouter pour {price}/mois",
   moduleOffTitle: "Désactiver {name} ?",
-  moduleOffBody: "{name} se désactive immédiatement. Tout ce qu'il débloque cesse de fonctionner maintenant, et non à la fin de la période. Si ce module figure sur votre facture, la partie des {price} payée pour du temps que vous n'utiliserez pas revient en crédit au prorata sur votre prochaine facture.",
+  moduleOffBody: "{name} cesse de fonctionner immédiatement. Si ce module figure sur votre facture, ce que vous avez payé pour du temps non utilisé revient en crédit sur votre prochaine facture.",
   moduleOffAction: "Désactiver",
   extraNumberUsTexting: "Un numéro supplémentaire exige d'abord que les textos américains soient activés pour votre espace de travail.",
   extraNumberStarterCap: "Le forfait Starter s'arrête à {max} numéros (1 inclus + 1 supplémentaire). Passez à Pro pour en avoir plus.",
@@ -1222,7 +1218,7 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
     "tout votre historique de messages restent exactement où ils sont, et les " +
     "textos que vos clients envoient arrivent toujours. Vous ne pouvez pas " +
     "envoyer ni prendre d'appels avant votre retour, et tout ce que vous aviez " +
-    "planifié attend plutôt que d'échouer. Rien n'expire pendant la pause, " +
+    "programmé attend plutôt que d'échouer. Rien n'expire pendant la pause, " +
     "alors il n'y a aucune échéance sur le numéro et rien à reconfigurer. " +
     "Revenez au même forfait quand le travail revient.",
   pauseOfferAction: "Mettre en pause pour {amount} par mois",
@@ -1238,7 +1234,7 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
     "ni prendre d'appels pendant que votre forfait est en pause.",
   pausedNothingLost:
     "Les textos que vos clients envoient arrivent toujours, alors rien n'est " +
-    "perdu, et tout ce que vous aviez planifié attend plutôt que d'échouer. " +
+    "perdu, et tout ce que vous aviez programmé attend plutôt que d'échouer. " +
     "Votre numéro et tout votre historique de messages sont exactement où " +
     "vous les avez laissés.",
   pausedPayingLead: "Vous payez",
@@ -1251,19 +1247,12 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
     "{plan} reprend à son prix habituel, avec tout exactement où c'est.",
 
   modulesTitle: "Modules complémentaires",
-  modulesDescription:
-    "Activez ou désactivez des fonctions supplémentaires. Les changements sont " +
-    "calculés au prorata à partir d'aujourd'hui, alors vous ne payez jamais " +
-    "pour du temps où vous ne les aviez pas.",
+  modulesDescription: "Extras facultatifs facturés avec votre forfait.",
   modulesLoading: "Chargement des modules complémentaires",
   modulesLoadFailed:
     "Nous n'avons pas pu charger vos modules complémentaires.",
-  moduleAdded:
-    "{name} ajouté. Les frais calculés au prorata figurent sur la facture " +
-    "d'aujourd'hui.",
-  moduleRemoved:
-    "{name} désactivé. Si c'était sur votre facture, le temps non utilisé est " +
-    "crédité sur votre prochaine facture.",
+  moduleAdded: "{name} ajouté.",
+  moduleRemoved: "{name} désactivé.",
   moduleUpdateFailed:
     "Nous n'avons pas pu mettre à jour ce module complémentaire. Réessayez.",
   moduleCardAria: "Module complémentaire {name}",
@@ -1570,7 +1559,7 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   autoTextsMore: "Plus d'options",
   autoTextsGroupReply: "Si le client répond avant",
   autoTextsGroupReplyIntro: "Un texto rédigé avant sa réponse attend que vous l'envoyiez, pour ne jamais lui couper la parole.",
-  autoTextsHoldScheduled: "Retenir les textos que j'ai planifiés",
+  autoTextsHoldScheduled: "Retenir les textos que j'ai programmés",
   autoTextsHoldReminders: "Retenir les rappels de rendez-vous",
   autoTextsHoldRating: "Retenir la question « Comment ça s'est passé ? »",
   autoTextsHoldCalendar: "Retenir les rappels de rendez-vous jusqu'à la vérification du calendrier",
@@ -1581,7 +1570,7 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   autoTextsRatingExpiry: "Cesser de demander comment ça s'est passé après",
   autoTextsRatingCooldown: "Redemander au même client après",
   autoTextsGroupWait: "Combien de temps les textos attendent",
-  autoTextsScheduledExpiry: "Garder les textos planifiés retenus pendant",
+  autoTextsScheduledExpiry: "Garder les textos programmés retenus pendant",
   autoTextsReminderExpiry: "Après le rendez-vous, garder les rappels retenus pendant",
   autoTextsReplyCooldown: "Répondre de nouveau par texto au même client après",
   autoTextsFixedRules: "Un client qui envoie STOP n'en reçoit plus aucun. La nuit, nous n'envoyons pas de rappel et ne demandons pas comment ça s'est passé.",
@@ -1616,7 +1605,7 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   navNumbers: "Numéros",
   navHours: "Heures d'ouverture",
   navCalling: "Appels",
-  navTemplates: "Modèles et étiquettes",
+  navTemplates: "Réponses enregistrées et étiquettes",
   navAi: "Lou",
   navUsage: "Utilisation",
   navBilling: "Facturation",
@@ -1852,7 +1841,7 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   usageExtraSoFar: "{amount} de plus jusqu'ici.",
   usageExtraByEnd: "Environ {amount} de plus d'ici la fin de la période.",
   usageDelivered: "Textos livrés",
-  usageNotDelivered: "{count} ne sont pas passés",
+  usageNotDelivered: "{count} en échec",
   usageOnTheWay: "{count} encore en route",
   usageMessagesCount: "{count} messages",
   usageOnlyOwnerCap: "Seul le propriétaire peut changer ceci",

@@ -3665,7 +3665,7 @@ contactsRoutes.post(
             c,
             "conflict",
             `This workspace has hit its ${TAGS_PER_WORKSPACE}-tag limit. Merge ` +
-              "the duplicates in Settings, under Templates & tags.",
+              "the duplicates in Settings, under Saved replies and tags.",
           );
         }
         return errorResponse(

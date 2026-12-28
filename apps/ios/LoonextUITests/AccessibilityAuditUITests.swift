@@ -186,7 +186,7 @@ final class AccessibilityAuditUITests: XCTestCase {
             let row = app.descendants(matching: .any)
                 .matching(NSPredicate(
                     format: "label CONTAINS %@ AND NOT (label BEGINSWITH %@) AND NOT (label BEGINSWITH %@)",
-                    "Dana Whitcomb", "Call back", "Message"
+                    "Maria Alvarez", "Call back", "Text"
                 ))
                 .firstMatch
             XCTAssertTrue(row.waitForExistence(timeout: 20), "the first call row never appeared")
@@ -511,11 +511,15 @@ final class AccessibilityAuditUITests: XCTestCase {
     private func evidenceCallingSettings(_ theme: String) {
         let app = launchEvidence("callingSettings", theme)
         defer { app.terminate() }
-        let note = element(app, labelContains: "chose this on")
-        for _ in 0..<14 where !note.exists {
+        let card = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Send to voicemail")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 20), "the after-hours card never appeared")
+        attach(app, "callingSettings shut", theme)
+        for _ in 0..<14 where !card.isHittable {
             app.swipeUp()
             sleep(1)
         }
+        card.tap()
+        let note = element(app, labelContains: "chose this on")
         XCTAssertTrue(note.waitForExistence(timeout: 20), "the choice note never appeared")
         attach(app, "callingSettings", theme)
     }
@@ -578,25 +582,23 @@ final class AccessibilityAuditUITests: XCTestCase {
             XCTAssertTrue(app.frame.contains(filter.frame), "\(filter.label) extends outside the display")
         }
         filters[1].tap()
-        let row = element(app, labelContains: "Dana Whitcomb")
+        let row = element(app, labelContains: "Maria Alvarez")
         XCTAssertTrue(row.waitForExistence(timeout: 20))
         XCTAssertGreaterThanOrEqual(row.frame.minX, app.frame.minX)
         XCTAssertLessThanOrEqual(row.frame.maxX, app.frame.maxX)
         attach(app, "Call history at largest text", "light")
     }
 
-    func testLargestTextWaitingCallActionsFit() {
+    func testLargestTextHeldCallFits() {
         let app = launchEvidence("inCall", "light", contentSize: "UICTContentSizeCategoryAccessibilityXXXL")
         defer { app.terminate() }
-        let decline = app.buttons["Decline"].firstMatch
-        let answer = app.buttons["Answer"].firstMatch
-        for _ in 0..<4 where !answer.isHittable { app.swipeUp() }
-        XCTAssertTrue(decline.isHittable)
-        XCTAssertTrue(answer.isHittable)
-        XCTAssertLessThan(decline.frame.maxY, answer.frame.minY)
-        XCTAssertGreaterThan(decline.frame.width, 85)
-        XCTAssertGreaterThan(answer.frame.width, 100)
-        attach(app, "Waiting call actions at largest text", "light")
+        let swap = app.buttons["Swap"].firstMatch
+        for _ in 0..<4 where !swap.isHittable { app.swipeUp() }
+        XCTAssertTrue(swap.isHittable)
+        XCTAssertGreaterThan(swap.frame.width, 85)
+        XCTAssertLessThanOrEqual(swap.frame.maxX, app.frame.maxX)
+        XCTAssertFalse(app.buttons["Answer"].exists, "the iPhone's own calling system rings")
+        attach(app, "Held call at largest text", "light")
     }
 
     // MARK: Dark theme

@@ -107,9 +107,6 @@ export function StartTextEnableDialog({
           ) : null}
 
           <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setOpen(false)}>
-              {t("common.cancel")}
-            </Button>
             <Button
               onClick={() => void onStart()}
               disabled={create.isPending}

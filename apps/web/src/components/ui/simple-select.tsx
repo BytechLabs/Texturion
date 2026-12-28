@@ -59,6 +59,7 @@ export function SimpleSelect({
   size,
   className,
   contentClassName,
+  copyButton = true,
 }: {
   value: string;
   onValueChange: (value: string) => void;
@@ -72,6 +73,8 @@ export function SimpleSelect({
   size?: "sm" | "default";
   className?: string;
   contentClassName?: string;
+  /** False where a copy sign beside the field would crowd it. A right click or a hold still copies. */
+  copyButton?: boolean;
 }) {
   const chosen = options.find((option) => option.value === value);
   const copyPhoneNumber = useCopyPhoneNumber();
@@ -126,7 +129,7 @@ export function SimpleSelect({
     </Select>
   );
 
-  if (!chosen?.copyValue) return select;
+  if (!chosen?.copyValue || !copyButton) return select;
   return (
     <div className="flex items-center gap-2">
       {select}

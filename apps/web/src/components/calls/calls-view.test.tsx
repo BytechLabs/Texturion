@@ -52,6 +52,8 @@ vi.mock("@/components/blocked/block-number", () => ({
   useBlockedNumber: () => ({ blocked: undefined, canManage: true, unblock: vi.fn(), unblocking: false }),
   BlockNumberDialog: () => null,
 }));
+// The offer to text missed callers back has its own test (text-back-offer.test.tsx).
+vi.mock("@/components/calls/text-back-offer", () => ({ TextBackOffer: () => null }));
 vi.mock("@/lib/api/trash", () => ({
   useDeleteCall: () => ({ mutate: vi.fn(), isPending: false }),
   useDeleteVoicemail: () => ({ mutate: vi.fn(), isPending: false }),
@@ -179,7 +181,7 @@ describe("CallsView (#129)", () => {
       }),
     ];
     const html = render();
-    expect(html).toContain("Answered, 4m 32s");
+    expect(html).toContain("Answered, 4 min");
     expect(html).toContain("(613) 555-1000");
   });
 
@@ -219,8 +221,8 @@ describe("CallsView (#129)", () => {
       }),
     ];
     mount(<CallsView />);
-    const recent = screen.getByRole("heading", { name: "Recent calls" }).closest("section")!;
-    expect(within(recent).getByText("You called, 3m 12s")).toBeInstanceOf(Element);
+    const recent = screen.getByRole("region", { name: "Recent calls" });
+    expect(within(recent).getByText("You called, 3 min")).toBeInstanceOf(Element);
     expect(within(recent).getByText("Called, no answer")).toBeInstanceOf(Element);
     expect(within(recent).queryByText("Missed")).toBeNull();
     // The warning tint is reserved for inbound misses (accent budget).

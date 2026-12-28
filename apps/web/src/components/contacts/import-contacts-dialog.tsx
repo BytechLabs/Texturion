@@ -162,7 +162,6 @@ export function ImportContactsDialog({
   return (
     <Dialog open={open} onOpenChange={close}>
       <DialogContent
-        className="max-h-[85svh] overflow-y-auto"
         showCloseButton={!pending}
         // Only this step always has a sentence to be described by.
         {...(step.at !== "choose" && { "aria-describedby": undefined })}

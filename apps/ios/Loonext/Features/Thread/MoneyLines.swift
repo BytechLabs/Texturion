@@ -202,7 +202,7 @@ struct NextStepButton: View {
                     choices
                 }
             } label: {
-                Text(step.label)
+                MenuButtonLabel(title: step.label)
             }
             .menuStyle(.button)
         }

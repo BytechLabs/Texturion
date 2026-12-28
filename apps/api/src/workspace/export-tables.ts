@@ -144,7 +144,7 @@ export const EXPORT_TABLES: readonly ExportTable[] = [
   },
   {
     table: "templates",
-    fileName: "Templates",
+    fileName: "Saved replies",
     columns: "id,name,body,created_at,updated_at,deleted_at",
   },
   { table: "tags", fileName: "Tags", columns: "id,name,color,created_at" },

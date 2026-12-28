@@ -212,6 +212,13 @@ object ScheduledSend {
         )
     }
 
+    /** The next 8am in that zone. After midnight that is the same day, unlike the "tomorrow" preset. */
+    fun nextMorning(now: Instant, zone: ZoneId): Instant {
+        val here = now.atZone(zone)
+        val today = atHour(here)
+        return if (today > now) today else atHour(here.plusDays(1))
+    }
+
     /** That calendar day at PRESET_HOUR, resolved by the zone's own rules. */
     private fun atHour(day: ZonedDateTime): Instant =
         day.withHour(PRESET_HOUR).withMinute(0).withSecond(0).withNano(0).toInstant()

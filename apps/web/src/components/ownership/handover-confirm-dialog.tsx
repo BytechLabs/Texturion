@@ -152,9 +152,6 @@ export function HandoverConfirmDialog({
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={onCancel} disabled={pending}>
-            {t("common.cancel")}
-          </Button>
           <Button
             variant={deletes ? "destructive" : "default"}
             disabled={!valid || pending}

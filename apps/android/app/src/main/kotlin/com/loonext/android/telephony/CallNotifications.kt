@@ -19,6 +19,7 @@ import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.UiLocale
 import com.loonext.android.core.model.MessageLocale
 import com.loonext.android.features.calls.CallActivity
+import com.loonext.android.features.calls.callerHeroLine
 import com.loonext.android.R
 import com.loonext.android.push.ChannelIds
 import com.loonext.android.push.ensureChannels
@@ -46,12 +47,12 @@ import com.loonext.android.push.ensureChannels
  */
 internal class CallNotifier(private val context: Context) {
     companion object {
-        /** What a ring is titled before the caller is known; SoftphoneManager registers a push-woken ring under it. */
+        /** What a ring is titled while nobody knows who is calling. */
         fun unknownCaller(): String = deviceCopy("push.fallbackIncomingTitle")
 
         /** A ring's title: the caller's name, else their number, else [unknownCaller]. */
         fun ringTitle(callerName: String, callerNumber: String): String =
-            callerName.ifBlank { callerNumber.ifBlank { unknownCaller() } }
+            callerHeroLine(callerName, callerNumber) ?: unknownCaller()
 
         /**
          * The line under a ring's title. A ring whose caller is not known yet is already titled
@@ -63,6 +64,7 @@ internal class CallNotifier(private val context: Context) {
         private const val INCOMING_ID = 2104
 
         const val ACTION_DECLINE = "com.loonext.android.telephony.action.DECLINE"
+        const val ACTION_HANG_UP = "com.loonext.android.telephony.action.HANG_UP"
         /** Sent whenever a session's ring is cancelled so the full-screen
          *  [CallActivity] finishes on ANY teardown (remote hangup, ring
          *  window, call_end, teammate answered) — not only a button tap. */
@@ -78,6 +80,14 @@ internal class CallNotifier(private val context: Context) {
             context,
             14,
             CallActivity.intent(context, session = null),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+        /** Hang up the call the ongoing-call notice shows. */
+        fun hangUpIntent(context: Context): PendingIntent = PendingIntent.getBroadcast(
+            context,
+            15,
+            Intent(context, CallActionReceiver::class.java).setAction(ACTION_HANG_UP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
@@ -171,9 +181,9 @@ internal class CallNotifier(private val context: Context) {
         // broadcast-answer could accept a call with no mic (caller heard nothing),
         // and it left the user with no call screen at all. The activity preflights
         // the mic, dismisses the keyguard, and shows the in-call UI.
-        val answer = callScreenIntent(session, name, callerNumber, answer = true, requestCode = 11)
-        val decline = actionBroadcast(ACTION_DECLINE, session, name, callerNumber, requestCode = 12)
-        val fullScreen = callScreenIntent(session, name, callerNumber, answer = false, requestCode = 13)
+        val answer = callScreenIntent(session, callerName, callerNumber, answer = true, requestCode = 11)
+        val decline = actionBroadcast(ACTION_DECLINE, session, callerName, callerNumber, requestCode = 12)
+        val fullScreen = callScreenIntent(session, callerName, callerNumber, answer = false, requestCode = 13)
         val builder = NotificationCompat.Builder(context, ChannelIds.INCOMING_CALLS)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle(name)
@@ -181,6 +191,10 @@ internal class CallNotifier(private val context: Context) {
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setOngoing(true)
             .setAutoCancel(false)
+            // A ring is always now, and the word would cut a phone number short.
+            .setShowWhen(false)
+            // Never setOnlyAlertOnce: learning the caller's name posts this again, and Android
+            // drops the sound of an insistent ring whose update may not alert.
             // CallStyle is legal here ONLY because of the fullScreenIntent below
             // (the #168A precondition). forIncomingCall renders Answer/Decline.
             //
@@ -205,6 +219,15 @@ internal class CallNotifier(private val context: Context) {
         // A phone rings until the call is picked up or ends; without this the channel plays once.
         notification.flags = notification.flags or Notification.FLAG_INSISTENT
         return post("call:$session", INCOMING_ID, notification)
+    }
+
+    /** Put a better name on a ring that is still showing. One already gone stays gone. */
+    fun updateIncoming(session: String, callerName: String, callerNumber: String) {
+        val showing = runCatching {
+            context.getSystemService(NotificationManager::class.java)
+                .activeNotifications.any { it.id == INCOMING_ID && it.tag == "call:$session" }
+        }.getOrDefault(false)
+        if (showing) showIncoming(session, callerName, callerNumber)
     }
 
     fun cancelIncoming(session: String) = cancelIncomingForSession(context, session)
@@ -285,7 +308,8 @@ internal class CallNotifier(private val context: Context) {
 }
 
 /**
- * Answer/Decline from the incoming ring notification (§3/§6). Routes to the
+ * Answer/Decline from the incoming ring notification (§3/§6), and Hang up from the
+ * ongoing one. Routes to the
  * Telecom call via [SoftphoneManager] — Answer issues the OS answer + accepts
  * the Telnyx leg (mic FGS engaged); Decline ends the leg + declines to the
  * server + tears the OS call down. A KILLED process still declines: the SDK is
@@ -310,6 +334,8 @@ class CallActionReceiver : BroadcastReceiver() {
                 // First, so the ring stops on the tap even if the decline below throws.
                 CallNotifier.cancelIncomingForSession(context, session)
                 softphone(context)?.declineIncoming(session)
+            } else if (intent.action == CallNotifier.ACTION_HANG_UP) {
+                softphone(context)?.hangUpFromNotice()
             }
         }
         if (pending != null) {

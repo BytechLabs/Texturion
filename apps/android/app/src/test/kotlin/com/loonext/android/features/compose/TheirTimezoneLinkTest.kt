@@ -3,10 +3,14 @@ package com.loonext.android.features.compose
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performFirstLinkClick
 import com.loonext.android.core.model.DestinationClock
+import com.loonext.android.core.model.OutboundMedia
 import com.loonext.android.features.thread.PickedMention
 import com.loonext.android.ui.theme.LoonextTheme
+import java.time.Instant
+import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -28,7 +32,12 @@ class TheirTimezoneLinkTest {
         override suspend fun saveMentions(conversationId: String, mentions: List<PickedMention>) = Unit
     }
 
-    private fun show(source: String, typed: String = "On it", onSetTheirTimezone: () -> Unit = {}) {
+    private fun show(
+        source: String,
+        typed: String = "On it",
+        onScheduleSend: (suspend (String, List<OutboundMedia>, String, Boolean) -> ScheduleOutcome)? = null,
+        onSetTheirTimezone: () -> Unit = {},
+    ) {
         val state = ComposerState("timezone", NoDrafts).apply { onTextChange(typed) }
         compose.setContent {
             LoonextTheme {
@@ -49,28 +58,43 @@ class TheirTimezoneLinkTest {
                         quiet = true,
                     ),
                     onSetTheirTimezone = onSetTheirTimezone,
+                    onScheduleSend = onScheduleSend,
                 )
             }
         }
     }
 
     @Test
-    fun `a guessed time opens the contact to be corrected`() {
+    fun `an unknown time zone is set on the contact`() {
         var opened = 0
-        show("area_code") { opened++ }
+        show("company") { opened++ }
         compose.onNodeWithText("Set their time zone", substring = true).performFirstLinkClick()
         compose.runOnIdle { assertEquals(1, opened) }
     }
 
     @Test
-    fun `a time somebody set offers no correction`() {
+    fun `one press sends it in their morning`() {
+        val sent = mutableListOf<Pair<String, Instant>>()
+        show("contact", onScheduleSend = { body, _, at, _ ->
+            sent += body to Instant.parse(at)
+            ScheduleOutcome.Scheduled
+        })
+        compose.onNodeWithText("Send at 8\u00A0AM").performClick()
+        compose.waitUntil(30_000) { sent.isNotEmpty() }
+        val (body, at) = sent.single()
+        assertEquals("On it", body)
+        assertEquals(8, at.atZone(ZoneId.of("America/Toronto")).hour)
+    }
+
+    @Test
+    fun `their own hour offers no correction`() {
         show("contact")
-        compose.onNodeWithText("It's about 9pm where they are.").assertExists()
+        compose.onNodeWithText("It's about 9\u00A0PM where they are.").assertExists()
     }
 
     @Test
     fun `nothing is said about their night before there is something to send`() {
         show("contact", typed = "")
-        compose.onNodeWithText("It's about 9pm where they are.").assertDoesNotExist()
+        compose.onNodeWithText("It's about 9\u00A0PM where they are.").assertDoesNotExist()
     }
 }

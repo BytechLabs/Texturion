@@ -250,7 +250,7 @@ function TrashDetails({
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && !restore.isPending && leave(onClose)}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-sm" aria-describedby={undefined}>
+      <DialogContent className="sm:max-w-sm" aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>{kind}</DialogTitle>
         </DialogHeader>

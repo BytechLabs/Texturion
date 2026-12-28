@@ -6,7 +6,7 @@ import { VOICEMAILS_BUCKET } from "../messaging/inbound-ring";
 import { MMS_BUCKET } from "../messaging/media";
 import { ATTACHMENTS_BUCKET } from "../routes/core/attachments";
 import { unwrap } from "../routes/core/http";
-import { EXPORTS_BUCKET } from "./export";
+import { EXPORTS_BUCKET } from "../storage/buckets";
 import { EXPORT_TABLES } from "./export-tables";
 import type { ZipEntry } from "./zip-stream";
 

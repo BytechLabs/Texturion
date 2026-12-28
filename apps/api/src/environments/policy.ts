@@ -178,6 +178,11 @@ export function requiresRequestCounters(env: Env): boolean {
   return deployEnv(env) === "production";
 }
 
+/** Production deletes a file only through the keeper Worker, which keeps a copy (D312). */
+export function keepsDeletedFiles(env: Env): boolean {
+  return deployEnv(env) === "production";
+}
+
 /** Chrome's subscription is bound to the VAPID key, so keep its Google audience at the relay. */
 export function webPushRoute(env: Env, endpoint: URL): { url: string; bearer?: string } | null {
   if (deployEnv(env) !== "rig" || endpoint.hostname !== "fcm.googleapis.com") {
