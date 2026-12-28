@@ -1325,6 +1325,7 @@ describe("PATCH /v1/company — send-features settings (FEATURE-GAPS Steps 1 & 2
   // D316: either answer also ends the line that says the reply went off.
   it.each([true, false])("sets the emergency reply to %s without touching emergency texts", async (on) => {
     const sb = stubWithRole("admin");
+    sb.on("POST", "/rest/v1/audit_log", () => []);
     sb.on("PATCH", "/rest/v1/companies", () => [{ id: COMPANY_ID }]);
     stubFetch(jwksRoute(auth), sb.route);
 
@@ -1338,6 +1339,9 @@ describe("PATCH /v1/company — send-features settings (FEATURE-GAPS Steps 1 & 2
       emergency_reply_enabled: on,
       emergency_reply_went_off: false,
     });
+    const [entry] = sb.find("POST", "/rest/v1/audit_log");
+    expect(entry.body).toMatchObject({ after: { emergency_reply_enabled: on } });
+    expect(JSON.stringify(entry.body)).not.toContain("went_off");
   });
 
   it("says that the emergency reply went off only while an emergency word is watched for", async () => {

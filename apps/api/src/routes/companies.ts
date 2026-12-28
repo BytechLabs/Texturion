@@ -42,7 +42,7 @@ import type { CompanyAiSettings } from '../ai/settings';
 import { capture } from "../analytics/posthog";
 import { auditDiff } from "../audit/diff";
 import { recordAuditFromRequest } from "../audit/log";
-import { WRITTEN_SETTINGS } from "../audit/setting-names";
+import { NOTICE_MARKS, WRITTEN_SETTINGS } from "../audit/setting-names";
 import { alertProhibitedCategory } from "../messaging/aup-signup-screen";
 import { requireCapability } from "../auth/company";
 import type { AppEnv } from "../context";
@@ -1333,7 +1333,7 @@ companiesRoutes.patch("/company", requireCapability("settings.manage"), async (c
     {
       // Only the keys this request actually sent, intersected with what we
       // consider auditable at all.
-      only: patchedColumns,
+      only: patchedColumns.filter((column) => !NOTICE_MARKS.has(column)),
       textKeys: WRITTEN_SETTINGS,
     },
   );
