@@ -180,7 +180,6 @@ enum ThreadStrings {
             "thread.sent": "Sent",
             "thread.delivered": "Delivered",
             "thread.sendNow": "Send now",
-            "thread.retry": "Retry",
             "thread.sendAgain": "Send again",
             "thread.finishCurrentDraft": "Finish or clear your current draft first.",
             "thread.onePhoto": "1 photo",
@@ -290,7 +289,6 @@ enum ThreadStrings {
             "thread.photoUnavailable": "Photo unavailable. Tap to retry.",
             "thread.copyText": "Copy text",
             "thread.done": "Done",
-            "thread.retrySend": "Retry send",
             "thread.makeTask": "Make a task",
 
             // --- Make a task (#214) -----------------------------------------------
@@ -1014,7 +1012,6 @@ enum ThreadStrings {
             "thread.sent": "Envoyé",
             "thread.delivered": "Livré",
             "thread.sendNow": "Envoyer maintenant",
-            "thread.retry": "Réessayer",
             "thread.sendAgain": "Renvoyer",
             "thread.finishCurrentDraft": "Terminez ou effacez d’abord votre brouillon.",
             "thread.onePhoto": "1 photo",
@@ -1125,7 +1122,6 @@ enum ThreadStrings {
             "thread.photoUnavailable": "Photo indisponible. Touchez pour réessayer.",
             "thread.copyText": "Copier le texte",
             "thread.done": "Fait",
-            "thread.retrySend": "Renvoyer",
             "thread.makeTask": "Créer une tâche",
 
             // --- Make a task (#214) -----------------------------------------------

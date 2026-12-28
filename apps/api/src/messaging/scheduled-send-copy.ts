@@ -96,8 +96,7 @@ const FR_CA: ScheduledDisclosureCopy = {
       "Ceci attend l'approbation des fournisseurs pour les textos américains. " +
       "Le message partira dès que ce sera approuvé.",
     service_unavailable:
-      "Les textos sont en pause pendant que nous réglons un problème. " +
-      "Ceci est toujours en file et rien n'a été perdu.",
+      "Les textos sont en pause pendant que nous réglons un problème. Ce texto attend, rien n'est perdu.",
     ...OUTBOUND_HOLD_COPY["fr-CA"],
     calendar_unverified:
       "Votre calendrier est déconnecté ou ne répond plus depuis un moment, " +

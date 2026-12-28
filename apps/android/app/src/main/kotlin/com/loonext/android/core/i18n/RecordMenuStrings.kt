@@ -36,7 +36,7 @@ object RecordMenuStrings : AppStrings.Section {
             "This customer texted STOP. Only they can undo it, by texting START to your number.",
         "recordMenu.optOut" to "Stop texting them",
         "recordMenu.copyText" to "Copy text",
-        "recordMenu.retry" to "Retry send",
+        "recordMenu.retry" to "Send again",
         "recordMenu.makeTask" to "Make a task",
         "recordMenu.addFiles" to "Add files",
         "recordMenu.editNote" to "Edit note",

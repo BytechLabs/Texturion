@@ -179,7 +179,7 @@ export const apiRefusalsEn = {
   supportTooMany: "Your team has sent a lot of messages today. Email support@loonext.com instead.",
   outboundDestination: "Use a US or Canadian number, or a supported toll-free number.",
   outboundLocalTextDestination: "This text can only go to an eligible US or Canadian number.",
-  outboundSendPaused: "Texting is paused while we deal with an issue. Nothing you sent was lost.",
+  outboundSendPaused: "Texting is paused while we fix a problem. Nothing you sent was lost.",
   paymentsNotSetUp: "This workspace has not set up payments yet.",
   tooManyTries: "Too many tries. Wait a minute and try again.",
   callingSignInPaused: "Calling is off for you for now, because calls were placed from outside Loonext. Try again tomorrow, or contact support.",

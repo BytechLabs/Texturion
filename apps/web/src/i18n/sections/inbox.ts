@@ -359,8 +359,7 @@ export const inboxEn = {
   forYouLeftAsSpam: "Left as spam.",
   forYouSaveFailed: "Couldn't save that.",
   forYouNewLeadsHere: "New leads will show up here.",
-  forYouLoadFailed:
-    "We couldn't load your queue. Check your connection and try again.",
+  forYouLoadFailed: "We couldn't load this page. Check your connection and try again.",
 
   // --- Where the customers came from (lead-sources-card.tsx) ----------------
   leadSourcesTitle: "Where your customers come from",
@@ -814,8 +813,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
   forYouLeftAsSpam: "Laissée comme pourriel.",
   forYouSaveFailed: "Impossible d'enregistrer.",
   forYouNewLeadsHere: "Les nouveaux clients potentiels apparaîtront ici.",
-  forYouLoadFailed:
-    "Impossible de charger votre file. Vérifiez votre connexion et réessayez.",
+  forYouLoadFailed: "Impossible de charger cette page. Vérifiez votre connexion et réessayez.",
 
   // --- Customise the dashboard -----------------------------------------------
 

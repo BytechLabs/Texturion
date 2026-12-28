@@ -38,7 +38,7 @@ enum RecordMenuStrings {
                 "This customer texted STOP. Only they can undo it, by texting START to your number.",
             "recordMenu.optOut": "Stop texting them",
             "recordMenu.copyText": "Copy text",
-            "recordMenu.retry": "Retry send",
+            "recordMenu.retry": "Send again",
             "recordMenu.makeTask": "Make a task",
             "recordMenu.addFiles": "Add files",
             "recordMenu.done": "Done",
