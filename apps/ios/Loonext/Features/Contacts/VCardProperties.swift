@@ -242,7 +242,7 @@ enum VCardProperties {
             inCard = false
         }
 
-        for line in unfold(text) {
+        for line in ContactFile.vcardLines(text) {
             let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
             if isBoundary(trimmed, "BEGIN") {
                 // A nested or duplicate BEGIN starts a fresh card, exactly as
@@ -311,7 +311,7 @@ enum VCardProperties {
     /// The same answer, off the main actor — a .vcf may be five megabytes.
     static func scanFile(_ bytes: Data) async -> [VCardProperty] {
         await Task.detached(priority: .userInitiated) {
-            VCardProperties.scan(String(decoding: bytes, as: UTF8.self))
+            VCardProperties.scan(ContactFile.text(bytes))
         }.value
     }
 
@@ -322,27 +322,6 @@ enum VCardProperties {
     /// an ordinary property.
     static func isBoundary(_ line: String, _ word: String) -> Bool {
         line.caseInsensitiveCompare(word + ":VCARD") == .orderedSame
-    }
-
-    /// Unfold RFC 6350 / 2426 folded lines: a line starting with SPACE or TAB
-    /// continues the one before it.
-    ///
-    /// Folding is not decoration — Google exports a long `NOTE` wrapped across
-    /// four lines, and a reader that did not join them would see three property
-    /// lines with no colon and drop the note that says they asked us to stop.
-    static func unfold(_ text: String) -> [String] {
-        let normalized = text
-            .replacingOccurrences(of: "\r\n", with: "\n")
-            .replacingOccurrences(of: "\r", with: "\n")
-        var lines: [String] = []
-        for line in normalized.components(separatedBy: "\n") {
-            if (line.hasPrefix(" ") || line.hasPrefix("\t")), !lines.isEmpty {
-                lines[lines.count - 1] += String(line.dropFirst())
-            } else {
-                lines.append(line)
-            }
-        }
-        return lines
     }
 
     /// Split a content line into its property name, its parameters, and its value.
@@ -388,7 +367,7 @@ enum VCardProperties {
         // nil the moment it could not find one, which dropped `DO-NOT-CALL` and
         // `CATEGORIES;TYPE="a:DNC` before either could be asked about.
         let namePart = found.map { String(line[line.startIndex ..< $0]) } ?? line
-        let value = found.map { String(line[line.index(after: $0)...]) }
+        let value = found.map { ContactFile.vcardValue(line, String(line[line.index(after: $0)...])) }
 
         let segments = namePart.split(separator: ";", omittingEmptySubsequences: false)
         var name = String(segments.first ?? "")

@@ -45,10 +45,23 @@ run(
    end $$;`,
 );
 
+// With the text, an older copy of the database can catch up to this one without the repository.
+run("Making room for the texts", "alter table migrations.applied add column if not exists text text;");
+
+const quoted = (value) => `'${value.replaceAll("'", "''")}'`;
+const all = migrations();
+const withoutText = new Set(psql("select file from migrations.applied where text is null;").split("\n"));
+const missing = all.filter(({ file }) => withoutText.has(file));
+if (missing.length > 0) {
+  const texts = missing.map(({ file, text }) =>
+    `update migrations.applied set text = ${quoted(text)} where file = ${quoted(file)};`);
+  run("Saving the texts of earlier migrations", texts.join("\n"), "-1");
+}
+
 const applied = new Set(psql("select file from migrations.applied;").split("\n"));
-const waiting = migrations().filter(({ file }) => !applied.has(file));
+const waiting = all.filter(({ file }) => !applied.has(file));
 for (const { file, text, inOnePiece } of waiting) {
-  const record = `insert into migrations.applied (file) values ('${file.replaceAll("'", "''")}');`;
+  const record = `insert into migrations.applied (file, text) values (${quoted(file)}, ${quoted(text)});`;
   run(file, `${text}\n;${record}`, ...(inOnePiece ? ["-1"] : []));
   console.log(file);
 }

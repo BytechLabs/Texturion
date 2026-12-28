@@ -32,13 +32,11 @@ export interface ApiClientConfig {
   fetch?: typeof fetch;
   /**
    * #228 — the reader's words, injected like everything else this client
-   * needs. It reaches exactly two sentences: the refusal raised before a
-   * request is sent (no session), and the one for a failed response with no
-   * server message in it. Every other sentence a failure carries is the
-   * SERVER's, rendered verbatim (see `parseErrorBody`).
+   * needs. Every sentence a failure carries comes through it: the server's own
+   * key, or its code when the reader doesn't read English (`parseErrorBody`).
    *
-   * Optional because the client is constructed once at module load, outside
-   * React, where no member's locale exists yet.
+   * It has to follow the reader, because the client is constructed once at
+   * module load, before anybody's locale is known (`i18n/reader.ts`).
    */
   t?: Translate;
 }

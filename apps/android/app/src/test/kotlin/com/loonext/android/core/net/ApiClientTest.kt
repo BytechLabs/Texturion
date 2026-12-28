@@ -3,6 +3,7 @@ package com.loonext.android.core.net
 import com.loonext.android.core.auth.Session
 import com.loonext.android.core.auth.SessionSource
 import com.loonext.android.core.auth.SupabaseAuth
+import com.loonext.android.core.data.OfflineReadCache
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -12,6 +13,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.Serializable
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
+import mockwebserver3.SocketEffect
 import okhttp3.OkHttpClient
 import okio.buffer
 import org.junit.After
@@ -22,7 +24,9 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 @Serializable
 private data class Pong(val ok: Boolean)
@@ -71,7 +75,9 @@ class ApiClientTest {
         gotrue.close()
     }
 
-    private fun client() = ApiClient(
+    @get:Rule val temp = TemporaryFolder()
+
+    private fun client(offlineReads: OfflineReadCache? = null) = ApiClient(
         http = OkHttpClient(),
         baseUrl = api.url("/").toString().trimEnd('/'),
         sessionStore = sessions,
@@ -80,6 +86,7 @@ class ApiClientTest {
             supabaseUrl = gotrue.url("/").toString().trimEnd('/'),
             publishableKey = "pk",
         ),
+        offlineReads = offlineReads,
     )
 
     @Test
@@ -120,6 +127,35 @@ class ApiClientTest {
             caller.shutdown()
         }
         assertTrue(readers.toString(), readers.isNotEmpty() && readers.none { it.startsWith("the-caller") })
+    }
+
+    private fun cutShort(body: String) =
+        MockResponse.Builder().body(body).onResponseBody(SocketEffect.CloseSocket()).build()
+
+    @Test
+    fun `an answer cut off halfway is no signal`() = runTest {
+        api.enqueue(cutShort("""{"ok":true}""".padEnd(4_000)))
+        val failure = runCatching { client().get<Pong>("/ping") }.exceptionOrNull()
+        assertEquals(ApiErrorCode.NETWORK, (failure as? ApiException)?.code)
+    }
+
+    @Test
+    fun `an answer cut off halfway shows the saved copy`() = runTest {
+        val key = javax.crypto.KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        val client = client(OfflineReadCache(temp.newFolder(), key))
+        api.enqueue(MockResponse(body = """{"ok":true}"""))
+        client.get<Pong>("/v1/for-you", companyId = "c1")
+        api.enqueue(cutShort("""{"ok":false}""".padEnd(4_000)))
+        assertTrue(client.get<Pong>("/v1/for-you", companyId = "c1").ok)
+    }
+
+    @Test
+    fun `a refresh cut off halfway keeps the session`() = runTest {
+        sessions.flow.value = liveSession().copy(expiresAt = 1)
+        gotrue.enqueue(cutShort("{}".padEnd(4_000)))
+        val failure = runCatching { client().get<Pong>("/ping") }.exceptionOrNull()
+        assertEquals(ApiErrorCode.NETWORK, (failure as? ApiException)?.code)
+        assertFalse(sessions.cleared)
     }
 
     @Test

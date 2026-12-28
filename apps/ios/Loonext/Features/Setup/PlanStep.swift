@@ -113,7 +113,7 @@ struct PlanStep: View {
             InlineError(error)
             PrimaryButton(title: text("setup.pay"), enabled: !busy) { pay(offer) }
                 .padding(.top, 8)
-            SetupNote(text("setup.moneyBack"))
+            SetupNote(text("setup.cancelAnyTime"))
         }
     }
 

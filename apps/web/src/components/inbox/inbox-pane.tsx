@@ -131,8 +131,16 @@ export function InboxPane({
   // #548: the same rule the filter bar goes quiet on. Written out twice, the
   // bar could leave a status tab lit over results that ignore it.
   const searching = isSearchingInbox(filters);
-  // The results can't be picked, and the picked rows are not among them.
-  if (searching && selection) setSelection(null);
+  // What was picked, or "all matching", belongs to the list it was picked in. The
+  // search results can't be picked at all.
+  const list = `${serializeInboxFilters(filters)} ${selected?.id ?? ""}`;
+  const [pickedIn, setPickedIn] = useState(list);
+  if (pickedIn !== list) {
+    setPickedIn(list);
+    setSelection(null);
+  } else if (searching && selection) {
+    setSelection(null);
+  }
   const activeConversationId =
     typeof params.conversationId === "string" && params.conversationId !== "new"
       ? params.conversationId

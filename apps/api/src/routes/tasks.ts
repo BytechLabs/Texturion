@@ -90,7 +90,7 @@ import { getEnv } from "../env";
 import { hashToken } from "../public-links/tokens";
 import { companySettingDefault, resolveLocale, roleHasCapability } from "@loonext/shared";
 import { doneToggleAction, taskAllowedActions } from "./task-actions";
-import { ApiError, errorResponse } from "../http/errors";
+import { ApiError, errorResponse, usedKeyResponse } from "../http/errors";
 import { reportHandledFailure, workerEnv } from "../observability/capture";
 import { captureUnusableModelOutput } from "../ai/output";
 import { syncTaskReminders } from "../messaging/appointment-reminders";
@@ -118,12 +118,14 @@ import {
   escapeLike,
   executionCtxOf,
   keysetFilter,
+  optionalIdempotencyKey,
   parseJsonBody,
   parseLimit,
   parseWith,
   pathUuid,
   unwrap,
   unwrapOptional,
+  withoutAccents,
 } from "./core/http";
 
 type Db = ReturnType<typeof getDb>;
@@ -326,9 +328,10 @@ function applyTaskFilters<T>(query: T, filters: TaskFilters): T {
   if (filters.source === "none") q = q.is("message_id", null).is("source_call_id", null);
   if (filters.hasAttachments) q = q.eq("task_has_attachments", "true");
   if (filters.search) {
+    const words = filters.searchCol === TASK_SEARCH_TEXT ? withoutAccents(filters.search) : filters.search;
     const number = /^#?t?-?(\d{1,9})$/i.exec(filters.search)?.[1];
     q = number === undefined
-      ? q.ilike(filters.searchCol, `%${escapeLike(filters.search)}%`)
+      ? q.ilike(filters.searchCol, `%${escapeLike(words)}%`)
       : q.or(`${filters.searchCol}.ilike.%${number}%,number.eq.${Number(number)}`);
   }
   if (filters.referencedHidden !== undefined && filters.referencedHidden.length > 0) {
@@ -798,7 +801,14 @@ const taskOutcomeSchema = z.object({
     "anchored",
     "unscheduled",
     "bad_due_precision",
+    // Only from api_create_task_once, which also sets the tags and the repeat.
+    "replayed",
+    "key_conflict",
+    "tag_not_found",
+    "needs_due",
+    "invalid",
   ]),
+  reason: z.string().optional(),
   correction: taskCorrectionSchema.nullish(),
   task: z.record(z.string(), z.unknown()).nullable().optional(),
   also_removed: z.number().optional(),
@@ -847,6 +857,7 @@ tasksRoutes.post("/tasks", requireCapability("conversations.note"), async (c) =>
       key: "apiRefusals.bookingDuePrecision",
     });
   }
+  const idempotencyKey = optionalIdempotencyKey(c);
   const companyId = c.get("companyId");
   const userId = c.get("userId");
   const env = getEnv(c.env);
@@ -963,14 +974,34 @@ tasksRoutes.post("/tasks", requireCapability("conversations.note"), async (c) =>
     p_conversation_id: body.conversation_id ?? null,
     p_priority: body.priority ?? "normal",
   };
-  const { data, error } = body.independent_source
-    ? await db.rpc("api_create_linked_task", { p_request: { ...parameters, p_due_on: body.due_on ?? null } })
-    : (body.due_on === undefined
-      ? await db.rpc("create_task", parameters)
-      : await db.rpc("create_task_with_date", { ...parameters, p_due_on: body.due_on }));
+  const linked = { ...parameters, p_due_on: body.due_on ?? null };
+  let answer;
+  if (idempotencyKey !== null) {
+    // The tags and the repeat are saved in the same transaction, so a second
+    // press never finds a task that is only half made.
+    answer = await db.rpc("api_create_task_once", {
+      p_request: {
+        ...linked,
+        independent_source: body.independent_source ?? false,
+        label_ids: body.label_ids ?? [],
+        repeat: body.repeat ?? null,
+      },
+      p_idempotency_key: idempotencyKey,
+    });
+  } else if (body.independent_source) {
+    answer = await db.rpc("api_create_linked_task", { p_request: linked });
+  } else if (body.due_on === undefined) {
+    answer = await db.rpc("create_task", parameters);
+  } else {
+    answer = await db.rpc("create_task_with_date", { ...parameters, p_due_on: body.due_on });
+  }
+  const { data, error } = answer;
   if (error) throw new Error(`create_task failed: ${error.message}`);
   const result = parseTaskOutcome(data);
 
+  if (result.outcome === "key_conflict") return usedKeyResponse(c);
+  refuseTags(result.outcome);
+  refuseRepeat(result);
   if (result.outcome === "no_message") {
     throw new ApiError(
       "validation_failed",
@@ -1052,19 +1083,21 @@ tasksRoutes.post("/tasks", requireCapability("conversations.note"), async (c) =>
   }
   if (!result.task) throw new Error("create_task returned no row");
   let created: Record<string, unknown> = result.task;
+  const isReplay = result.outcome === "replayed";
 
   // #690: a description that points at a task, a contact or a conversation.
-  if (mayHoldReference(body.description)) {
+  const description = isReplay ? (created.description as string | null) : body.description;
+  if (mayHoldReference(description)) {
     await syncReferences(c, db, {
       sourceKind: "task_description",
       sourceId: created.id as string,
-      text: body.description ?? null,
+      text: description ?? null,
     });
   }
 
   // #693: the labels and the repeat the form carried. After the task exists, so
   // each is the same RPC a later edit uses.
-  if (body.label_ids && body.label_ids.length > 0) {
+  if (idempotencyKey === null && body.label_ids && body.label_ids.length > 0) {
     await setTaskTags(db, {
       companyId,
       taskId: created.id as string,
@@ -1072,7 +1105,7 @@ tasksRoutes.post("/tasks", requireCapability("conversations.note"), async (c) =>
       add: body.label_ids,
     });
   }
-  if (body.repeat) {
+  if (idempotencyKey === null && body.repeat) {
     created = await setTaskRepeat(db, {
       companyId,
       taskId: created.id as string,
@@ -1081,10 +1114,26 @@ tasksRoutes.post("/tasks", requireCapability("conversations.note"), async (c) =>
     });
   }
 
-  await afterTaskCreated(c, { companyId, userId, task: result.task, assigneeIds });
+  // Whoever was given the task heard about it the first time.
+  await afterTaskCreated(c, { companyId, userId, task: result.task, assigneeIds: isReplay ? [] : assigneeIds });
 
-  return c.json(await withLabelsAndRepeatOne(db, companyId, withSource(created)), 201);
+  return c.json(await withLabelsAndRepeatOne(db, companyId, withSource(created)), isReplay ? 200 : 201);
 });
+
+function refuseTags(outcome: string) {
+  if (outcome === "tag_not_found") {
+    throw new ApiError("validation_failed", "label: no such tag in this company.");
+  }
+}
+
+function refuseRepeat(result: { outcome: string; reason?: string }) {
+  if (result.outcome === "needs_due") {
+    throw new ApiError("validation_failed", "repeat: a schedule needs a due date to start from.");
+  }
+  if (result.outcome === "invalid") {
+    throw new ApiError("validation_failed", `repeat: ${result.reason ?? "not a valid rule"}.`);
+  }
+}
 
 /** The `api_set_task_tags` RPC, with its outcomes as API errors. Returns the labels. */
 export async function setTaskTags(
@@ -1107,9 +1156,7 @@ export async function setTaskTags(
   if (error) throw new Error(`api_set_task_tags failed: ${error.message}`);
   const result = data as { outcome: string; labels?: unknown[] };
   if (result.outcome === "not_found") throw new ApiError("not_found", "No such task.");
-  if (result.outcome === "tag_not_found") {
-    throw new ApiError("validation_failed", "label: no such tag in this company.");
-  }
+  refuseTags(result.outcome);
   return result.labels ?? [];
 }
 
@@ -1135,12 +1182,7 @@ export async function setTaskRepeat(
   if (error) throw new Error(`api_set_task_repeat failed: ${error.message}`);
   const result = data as { outcome: string; reason?: string; task?: Record<string, unknown> };
   if (result.outcome === "not_found") throw new ApiError("not_found", "No such task.");
-  if (result.outcome === "needs_due") {
-    throw new ApiError("validation_failed", "repeat: a schedule needs a due date to start from.");
-  }
-  if (result.outcome === "invalid") {
-    throw new ApiError("validation_failed", `repeat: ${result.reason ?? "not a valid rule"}.`);
-  }
+  refuseRepeat(result);
   if (!result.task) throw new Error("api_set_task_repeat returned no row");
   return result.task;
 }

@@ -90,7 +90,7 @@ struct ThreadPaymentsHost: ViewModifier {
         return AskForPaymentSheet(
             canCharge: model.canCharge,
             businessName: businessName,
-            currency: account.connected ? account.payoutCurrency : (country?.uppercased() == "CA" ? .cad : .usd),
+            currency: moneyCurrency(account: account, country: country),
             messageLocale: messageLocale,
             prefill: money.prefill,
             onSend: send,
@@ -283,9 +283,13 @@ func owedTitle(_ row: PaymentRequest, now: Date, locale: String?) -> String {
 }
 
 /// What this customer owes, or has just paid. Without a `changer`, somebody who
-/// only watches sees the money and can't move it (#315).
+/// only watches sees the money and can't move it (#315). `onWrite` puts words in the
+/// message box, and is nil where the customer can't be texted.
 @MainActor
-func paymentLine(_ request: PaymentRequest, changer: PaymentChanger?, locale: String?) -> MoneyLine {
+func paymentLine(
+    _ request: PaymentRequest, changer: PaymentChanger?, locale: String?,
+    onWrite: (@MainActor (String) -> Void)? = nil
+) -> MoneyLine {
     func t(_ key: String, _ vars: [String: String] = [:]) -> String {
         AppStrings.translate(locale, key, vars)
     }
@@ -300,6 +304,9 @@ func paymentLine(_ request: PaymentRequest, changer: PaymentChanger?, locale: St
         title = owedTitle(request, now: .now, locale: locale)
     } else if state == .paid {
         title = t("thread.leadPaid", ["amount": amount])
+    } else if state == .refunded, let back = request.amount_refunded_cents, back < request.amount_cents {
+        let money = request.billingCurrency
+        title = t("payments.refundedPart", ["refunded": formatMoneyIn(back, money, audience: money, locale: locale), "amount": amount])
     } else {
         title = t("payments.lineIs", ["state": t(paymentRequestLabel(state)), "amount": amount])
     }
@@ -333,6 +340,9 @@ func paymentLine(_ request: PaymentRequest, changer: PaymentChanger?, locale: St
         line.more.append(LineAction(id: "remind", label: t("quotes.remind")) {
             changer.settle(request, .remind, locale: locale)
         })
+    }
+    if let receipt = request.receipt_text, let onWrite {
+        line.more.append(LineAction(id: "receipt", label: t("payments.textReceipt")) { onWrite(receipt) })
     }
     if request.can("mark_unpaid") {
         line.more.append(LineAction(id: "unpaid", label: t("payments.notPaid")) {
@@ -369,17 +379,12 @@ private func wasReminded(_ request: PaymentRequest) -> Bool {
     request.can("mark_paid") && request.failed_text == nil && request.reminded_at != nil && !request.can("remind")
 }
 
-/// What the title leaves out: how it was paid, what went back, that they were reminded.
+/// What the title leaves out: how it was paid, that they were reminded.
 private func paymentNote(_ request: PaymentRequest, locale: String?) -> String {
     switch request.resolvedState {
     case .paid:
         guard let way = paidByKey(request.paid_by) else { return "" }
         return AppStrings.translate(locale, way) + ", "
-    case .refunded:
-        guard let refunded = request.amount_refunded_cents else { return "" }
-        let money = request.billingCurrency
-        let amount = formatMoneyIn(refunded, money, audience: money, locale: locale)
-        return AppStrings.translate(locale, "payments.refundedBack", ["amount": amount]) + " "
     case .disputed:
         return AppStrings.translate(locale, "payments.disputedNote") + " "
     default:

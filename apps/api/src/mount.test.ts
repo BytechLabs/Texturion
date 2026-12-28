@@ -42,6 +42,7 @@ import { sweepDeletedAttachments } from "./attachments/sweep";
 import { sweepUncreditedConversions } from "./billing/prepay";
 import { pruneAuditLog } from "./audit/retention";
 import { pruneUserSessions } from "./auth/session-retention";
+import { sweepAppCounts, sweepAppTokens } from "./connected-apps/sweeps";
 import { prunePublicLinkAccess } from "./crons/retention-prunes";
 import { purgeClosedWorkspaces } from "./workspace/purge";
 import { purgeTrash } from "./trash/purge";
@@ -57,6 +58,7 @@ import { sweepLiveUpdates } from "./live/outbox";
 import { settleStoredFilesTotal } from "./storage/ceiling";
 import { matchStoredFiles } from "./storage/match";
 import { app, CRON_JOBS } from "./index";
+import { publicApiRoutes } from "./routes/public-api";
 import {
   failStuckOutboundSends,
   pruneWebhookEvents,
@@ -278,6 +280,21 @@ describe("CORS (SPEC §7: exact origin, enumerated methods/headers, none on /web
       expect(preflight.headers.get("access-control-allow-origin")).toBeNull();
       expect(preflight.headers.get("access-control-allow-methods")).toBeNull();
     }
+  });
+});
+
+describe("the public API's own path", () => {
+  it("holds only the routes of its one router, so a bot is refused on every route nobody opened to it", () => {
+    // routes/public-api-bot.test.ts asks every route of that router as a bot.
+    // A second router under the same path would be a way round that walk.
+    const own = new Set(publicApiRoutes.routes.map((route) => `${route.method} ${route.path}`));
+    // Every route whose first part is "public", or could stand for it.
+    const under = app.routes
+      .filter((route) => /^\/?(?:public\b|[:*])/.test(route.path))
+      .map((route) => `${route.method} ${route.path}`);
+    expect(under.filter((route) => own.has(route)).length).toBeGreaterThanOrEqual(10);
+    // The rest is what runs in front of every request, and nothing that answers one.
+    expect([...new Set(under.filter((route) => !own.has(route)))]).toEqual(["ALL /*"]);
   });
 });
 
@@ -552,6 +569,7 @@ describe("scheduled jobs (SPEC §11: cron map ↔ wrangler.jsonc lockstep)", () 
       reconcileVoiceEnablement,
     ]);
     expect(runs("25 * * * *")).toContain(settleStoredFilesTotal);
+    expect(runs("25 * * * *")).toContain(sweepAppTokens);
     expect(runs("0 * * * *")).toEqual([
       sweepStaleCalls,
       reportUnreportedUsage,
@@ -600,6 +618,8 @@ describe("scheduled jobs (SPEC §11: cron map ↔ wrangler.jsonc lockstep)", () 
       // nothing at all, while PERSONAL-DATA-INVENTORY.md published a 30-day
       // window for it. Registered here is what makes the published window true.
       prunePublicLinkAccess,
+      // D275: what connected apps counted. Its tokens go hourly, see below.
+      sweepAppCounts,
       // #691: the Trash's 30 days, with the storage objects.
       purgeTrash,
       purgeClosedWorkspaces,

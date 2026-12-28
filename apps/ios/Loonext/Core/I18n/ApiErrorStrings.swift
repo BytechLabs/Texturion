@@ -249,8 +249,6 @@ enum ApiErrorStrings {
             "apiRefusals.teamInviteGone": "This invite was already used or canceled.",
             "apiRefusals.teamInviteNoLongerValid":
                 "This invite has expired or was already used. Ask your team for a new one.",
-            "apiRefusals.moneyBackOwnerOnly": "Only the owner can ask for the money back.",
-            "apiRefusals.moneyBackOver": "Your first 30 days are over, so the first payment can't be refunded.",
             "apiRefusals.personHasEveryNumber": "Owners and admins can use every number.",
             "apiRefusals.numberGone": "This number is no longer in your workspace.",
             "apiRefusals.personLeft": "This person is no longer on the team.",
@@ -321,6 +319,7 @@ enum ApiErrorStrings {
             "apiRefusals.quoteReminderUnavailable": "The customer doesn't need a reminder about this quote right now.",
             "apiRefusals.paymentNotFound": "That payment couldn't be found.",
             "apiRefusals.paymentCalledOff": "This payment was called off.",
+            "apiRefusals.paymentByCardNotOpen": "Getting paid by card isn't open yet. We're finishing our setup with Stripe and have been told. Try again later.",
             "apiRefusals.paymentByCardStays": "A card payment can't be undone here. Refund it from Stripe instead.",
             "apiRefusals.paymentReminderUnavailable": "The customer doesn't need a reminder about this right now.",
             "apiRefusals.paymentReminderFailed": "The reminder failed. Retry it in the conversation.",
@@ -685,8 +684,6 @@ enum ApiErrorStrings {
             "apiRefusals.teamInviteGone": "Cette invitation a déjà été utilisée ou annulée.",
             "apiRefusals.teamInviteNoLongerValid":
                 "Cette invitation a expiré ou a déjà été utilisée. Demandez-en une nouvelle à votre équipe.",
-            "apiRefusals.moneyBackOwnerOnly": "Seul le propriétaire peut demander le remboursement.",
-            "apiRefusals.moneyBackOver": "Vos 30 premiers jours sont passés, donc le premier paiement ne peut plus être remboursé.",
             "apiRefusals.personHasEveryNumber": "Les propriétaires et les administrateurs peuvent utiliser tous les numéros.",
             "apiRefusals.numberGone": "Ce numéro ne fait plus partie de votre espace de travail.",
             "apiRefusals.personLeft": "Cette personne ne fait plus partie de l’équipe.",
@@ -757,6 +754,7 @@ enum ApiErrorStrings {
             "apiRefusals.quoteReminderUnavailable": "Le client n'a pas besoin d'un rappel pour ce devis en ce moment.",
             "apiRefusals.paymentNotFound": "Ce paiement est introuvable.",
             "apiRefusals.paymentCalledOff": "Ce paiement a été annulé.",
+            "apiRefusals.paymentByCardNotOpen": "Le paiement par carte n'est pas encore offert. Nous terminons notre configuration avec Stripe et nous avons été avertis. Réessayez plus tard.",
             "apiRefusals.paymentByCardStays": "Un paiement par carte ne peut pas être annulé ici. Remboursez-le plutôt dans Stripe.",
             "apiRefusals.paymentReminderUnavailable": "Le client n'a pas besoin d'un rappel à ce sujet en ce moment.",
             "apiRefusals.paymentReminderFailed": "Le rappel a échoué. Réessayez dans la conversation.",

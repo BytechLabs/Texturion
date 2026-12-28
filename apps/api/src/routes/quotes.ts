@@ -10,6 +10,7 @@ import { getEnv } from "../env";
 import { reportHandledFailure } from "../observability/capture";
 import type { AppEnv } from "../context";
 import { requireCapability } from "../auth/company";
+import { loadConnectAccount } from "../billing/connect";
 import {
   requireConversationAccess,
   resolveNumberAccess,
@@ -22,6 +23,7 @@ import type { CarriedBy } from "../messaging/failed-text";
 import { conversationForContact } from "./compose";
 import { insertConversationEvents } from "./core/events";
 import { parseJsonBody, pathUuid, unwrap } from "./core/http";
+import { workspaceCurrency } from "./payments";
 
 /**
  * #287 — quotes: the authenticated half.
@@ -624,15 +626,8 @@ quotesRoutes.post("/quotes", requireCapability("conversations.send"), async (c) 
     if (replaced.status === "accepted") return quoteAlreadyAccepted(c);
   }
 
-  // The workspace's own billing currency, read once and used below.
-  const [company] = unwrap<{ billing_currency: string | null }[]>(
-    await db
-      .from("companies")
-      .select("billing_currency")
-      .eq("id", companyId)
-      .limit(1),
-    "quote currency lookup",
-  );
+  // What they are paid in, not what they pay us in: an accepted quote becomes a payment.
+  const currency = body.currency ?? await workspaceCurrency(db, companyId, await loadConnectAccount(db, companyId));
 
   const rows = unwrap<QuoteRow[]>(
     await db
@@ -642,7 +637,7 @@ quotesRoutes.post("/quotes", requireCapability("conversations.send"), async (c) 
         conversation_id: conversationId,
         contact_id: conversation.contact_id,
         amount_cents: body.amount_cents,
-        currency: body.currency ?? billingCurrencyOf(company?.billing_currency),
+        currency,
         description: body.description,
         status: "draft",
         expires_at: body.expires_at,

@@ -520,34 +520,41 @@ final class InboxController {
 
     func renameView(id: String, name: String) {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        Task {
-            _ = try? await self.savedViewsApi.rename(
-                companyId: self.companyId,
-                id: id,
-                name: trimmed
-            )
+        changeViews {
+            _ = try await self.savedViewsApi.rename(companyId: self.companyId, id: id, name: trimmed)
             self.loadSavedViews()
         }
     }
 
     func shareView(id: String, shared: Bool) {
-        Task {
-            _ = try? await self.savedViewsApi.share(companyId: self.companyId, id: id, shared: shared)
+        changeViews {
+            _ = try await self.savedViewsApi.share(companyId: self.companyId, id: id, shared: shared)
             self.loadSavedViews()
         }
     }
 
     func deleteView(id: String) {
-        Task {
-            try? await self.savedViewsApi.delete(companyId: self.companyId, id: id)
+        changeViews {
+            try await self.savedViewsApi.delete(companyId: self.companyId, id: id)
             self.loadSavedViews()
         }
     }
 
     func setDefaultView(_ id: String?) {
-        Task {
-            try? await self.savedViewsApi.setDefault(companyId: self.companyId, viewId: id)
+        changeViews {
+            try await self.savedViewsApi.setDefault(companyId: self.companyId, viewId: id)
             self.defaultViewId = id
+        }
+    }
+
+    /// Says why when it doesn't go through, and what is shown stays as it was.
+    private func changeViews(_ change: @escaping @MainActor () async throws -> Void) {
+        Task {
+            do {
+                try await change()
+            } catch {
+                notify(error.userMessage)
+            }
         }
     }
 
@@ -670,7 +677,11 @@ final class InboxController {
         loadSeq += 1
         let seq = loadSeq
         let keepLoaded = if case .ready = state { !showLoading } else { false }
-        if showLoading { state = .loading }
+        if showLoading {
+            state = .loading
+            // What was picked, or "all matching", belonged to the list that is going away.
+            bulkSelection = .empty
+        }
         return Task {
             var retainRows = keepLoaded
             let line = lineId
@@ -2060,20 +2071,13 @@ private struct ConversationRow: View {
                             UrgentBadge()
                         }
                     }
-                    if !snippet.isEmpty || row.last_outbound_failed_at != nil {
+                    if !snippet.isEmpty || isFailedTextLast {
                         // A message carrying media reads differently at a glance
                         // from one that is only text. The clip shows whenever
                         // there is an attachment, including alongside a caption,
                         // where the label alone would not appear at all.
                         HStack(alignment: .top, spacing: 4) {
-                            if row.last_outbound_failed_at != nil {
-                                Label(
-                                    AppStrings.translate(appLocale, "inbox.rowNotDelivered"),
-                                    systemImage: "exclamationmark.triangle"
-                                )
-                                .font(.golos(11, weight: .semibold))
-                                .foregroundStyle(BrandColor.destructive)
-                            }
+                            if isFailedTextLast { failedTextLabel("inbox.rowNotDelivered") }
                             if row.last_message?.has_attachments == true {
                                 Image(systemName: "paperclip")
                                     .font(.scaled(9.5))
@@ -2091,6 +2095,9 @@ private struct ConversationRow: View {
                                 .foregroundStyle(BrandColor.muted600)
                                 .lineLimit(compact && !largeText ? 1 : 2)
                         }
+                    }
+                    if row.last_outbound_failed_at != nil, !isFailedTextLast, outboxBlocked == nil {
+                        failedTextLabel("inbox.rowTextNotDelivered")
                     }
                     if let outboxBlocked {
                         let key = outboxBlocked ? "thread.outboxNotSent" : "thread.outboxQueued"
@@ -2165,6 +2172,18 @@ private struct ConversationRow: View {
 
     /// A compact row leaves its tags to the full one.
     private var shownTags: [Tag] { compact ? [] : row.tags }
+
+    /// The failed text's own words stand in the row. Beside the customer's
+    /// words "Not delivered" would read as theirs.
+    private var isFailedTextLast: Bool {
+        row.last_outbound_failed_at != nil && row.last_message?.direction == "outbound"
+    }
+
+    private func failedTextLabel(_ key: String) -> some View {
+        Label(AppStrings.translate(appLocale, key), systemImage: "exclamationmark.triangle")
+            .font(.golos(11, weight: .semibold))
+            .foregroundStyle(BrandColor.destructive)
+    }
 
     private func assigneeAvatar(_ name: String) -> some View {
         InitialsAvatar(name: name, size: 20, memberId: row.assigned_user_id)

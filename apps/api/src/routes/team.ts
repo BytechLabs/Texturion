@@ -1350,6 +1350,13 @@ teamRoutes.post("/invites/accept", async (c) => {
       return errorResponse(c, "conflict", "Already a member of this company.", { key: "apiRefusals.teamAlreadyMember" });
     }
 
+    // The page the invite was written on doesn't show which numbers they were given or kept
+    // out of last time, so what the invite says is what counts.
+    expectOk(
+      await db.rpc("api_forget_member_numbers", { p_company_id: invite.company_id, p_user_id: userId }),
+      "old number rules delete",
+    );
+
     // They left and were invited back. Clear the mark and take the role from
     // THIS invite, not the one they held before — whoever re-invited them
     // chose it, and a returning admin should not silently regain admin.

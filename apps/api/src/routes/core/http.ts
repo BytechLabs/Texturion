@@ -279,6 +279,18 @@ export function escapeLike(q: string): string {
   return q.replaceAll("*", "").replaceAll(/[\\%_]/g, String.raw`\$&`);
 }
 
+/** What people typed as the database's `unaccent` reads it, for a column that holds the words that way. */
+export function withoutAccents(q: string): string {
+  return q
+    .normalize("NFD")
+    .replaceAll(/[\u0300-\u036F]/g, "")
+    .replaceAll("œ", "oe")
+    .replaceAll("Œ", "OE")
+    .replaceAll("æ", "ae")
+    .replaceAll("Æ", "AE")
+    .replaceAll("’", "'");
+}
+
 /**
  * Sanitize user text for embedding in a PostgREST `or=(...)` logic tree as an
  * ilike value: strips the characters PostgREST's tree parser reserves

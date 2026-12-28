@@ -148,12 +148,11 @@ describe.each(READERS)("what a reader sees, $country in $locale", ({ country, lo
   // The two amounts can be the same, so the fee counts as a mention of both.
   const both = price === fee;
 
-  it.each(rendered)("$name says the price, the US fee and the guarantee once", ({ name, html }) => {
+  it.each(rendered)("$name says the price, the US fee and how to stop once", ({ name, html }) => {
     expect(html.split(price)).toHaveLength(2 + (both ? fees(name) : 0));
     expect(html.split(fee)).toHaveLength(1 + fees(name) + (both ? 1 : 0));
     const text = html.replaceAll("&#x27;", "'");
-    expect(text.split(country === "us" ? copy.closingUs : copy.closingCa)).toHaveLength(2);
-    expect(text).not.toContain(country === "us" ? `${copy.closingCa}</` : copy.closingUs);
+    expect(text.split(copy.closingLine)).toHaveLength(2);
   });
 
   it.each(rendered)("$name gives no amounts of texts or minutes, and no dashes", ({ html }) => {

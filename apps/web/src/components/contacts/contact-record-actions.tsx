@@ -34,6 +34,7 @@ import {
 import { ApiError } from "@/lib/api/error";
 import { isCarrierEnforcedOptOut } from '@/lib/api/types';
 import type { OptOutSource } from '@/lib/api/types';
+import { sendEach } from "@/lib/api/send-each";
 import { useActiveCompany } from "@/lib/company/provider";
 import { contactDisplayName, formatPhone } from "@/lib/format/phone";
 import { useCanDeleteRecords, useDeletedToast } from "@/lib/hooks/use-records-delete";
@@ -251,7 +252,7 @@ export function useContactActions({
       unblock: blockedNumber.unblock,
       askOptOut: () => setConfirmOptOut(true),
       optIn: () =>
-        revoke.mutate(contact.id, {
+        sendEach(revoke, contact.id, {
           onSuccess: () => toast.success(t("appShell.contactOptedBackIn")),
           onError: (e) => failure(e, t("appShell.contactOptInFailed")),
         }),
@@ -282,7 +283,7 @@ export function useContactActions({
           pendingLabel={t("appShell.contactWorking")}
           pending={optOut.isPending}
           onConfirm={() =>
-            optOut.mutate(contact.id, {
+            sendEach(optOut, contact.id, {
               onSuccess: () => {
                 setConfirmOptOut(false);
                 toast.success(t("appShell.contactOptedOut"));
@@ -303,7 +304,7 @@ export function useContactActions({
           pendingLabel={t("appShell.contactDeleting")}
           pending={deleteContact.isPending}
           onConfirm={() =>
-            deleteContact.mutate(contact.id, {
+            sendEach(deleteContact, contact.id, {
               onSuccess: (target) => {
                 setConfirmDelete(false);
                 announceDeleted(t("trash.contactDeleted"), [target ?? { kind: "contact", id: contact.id }]);

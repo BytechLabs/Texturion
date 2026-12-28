@@ -1,5 +1,5 @@
 import { isMmsMediaType, MMS_MAX_MEDIA_BYTES, MMS_MAX_MEDIA_ITEMS } from "@loonext/shared";
-import type { MmsMediaType } from "@loonext/shared";
+import type { MmsMediaType, WorkPhase } from "@loonext/shared";
 
 /**
  * Client-side composer drafts, one per conversation (SPEC: the server keeps NO
@@ -28,6 +28,12 @@ export type ComposerDraftMode = "sms" | "note";
 /** The new-conversation screen's draft rides a fixed slot. */
 export const NEW_CONVERSATION_DRAFT = "new";
 
+/** Texts this browser refused to store. They last as long as the page. */
+const unstored = new Map<string, readonly UnansweredText[]>();
+
+/** The files of notes that aren't saved yet, by the key of the note. */
+const noteFiles = new Map<string, readonly File[]>();
+
 /** Whose drafts are open. Null while signed out, when nothing is read or kept. */
 let owner: string | null = null;
 
@@ -38,12 +44,16 @@ let owner: string | null = null;
 export function openComposerDraftsFor(userId: string): void {
   if (owner === userId) return;
   owner = userId;
+  unstored.clear();
+  noteFiles.clear();
   removeStored((key) => !STORED_PREFIXES.some((prefix) => key.startsWith(`${prefix}${userId}:`)));
 }
 
 /** Signing out: remove every draft and unfinished send, and keep no more. */
 export function closeComposerDrafts(): void {
   owner = null;
+  unstored.clear();
+  noteFiles.clear();
   removeStored(() => true);
 }
 
@@ -133,22 +143,44 @@ export function clearDraft(conversationId: string): void {
   saveDraft(conversationId, "");
 }
 
+/** What did not go out, on its way back to the box it was written in. */
+interface ReturnedDraft {
+  conversationId: string;
+  text: string;
+  mode: ComposerDraftMode;
+  mentions: readonly StoredMention[];
+  workPhase: WorkPhase | null;
+  files: readonly File[];
+}
+
+/** False when other words are in the box: they stay, and these need another place. */
 export function restoreComposerDraft(
   conversationId: string,
   text: string,
   mode: ComposerDraftMode,
-  mentions: readonly StoredMention[] = [],
-): void {
+  { mentions = [], workPhase = null, files = [] }: Partial<Pick<ReturnedDraft, "mentions" | "workPhase" | "files">> = {},
+): boolean {
   const current = loadDraft(conversationId);
-  if (current.trim() !== "" && current !== text) return;
+  if (current.trim() !== "" && current !== text) return false;
+  // Asked first: the box on screen is ahead of storage, which is written a moment after typing.
+  const taken = window.dispatchEvent(new CustomEvent<ReturnedDraft>(DRAFT_RESTORED, {
+    detail: { conversationId, text, mode, mentions, workPhase, files },
+    cancelable: true,
+  }));
+  if (!taken) return false;
   saveDraft(conversationId, text, mode);
   saveDraftMentions(conversationId, mentions);
-  window.dispatchEvent(new CustomEvent(DRAFT_RESTORED, { detail: conversationId }));
+  return true;
 }
 
-export function onComposerDraftRestored(conversationId: string, listener: () => void): () => void {
+/** The listener answers whether its box took the words. */
+export function onComposerDraftRestored(
+  conversationId: string,
+  listener: (draft: ReturnedDraft) => boolean,
+): () => void {
   const onRestore = (event: Event) => {
-    if (event instanceof CustomEvent && event.detail === conversationId) listener();
+    if (event instanceof CustomEvent && event.detail?.conversationId === conversationId &&
+        !listener(event.detail)) event.preventDefault();
   };
   window.addEventListener(DRAFT_RESTORED, onRestore);
   return () => window.removeEventListener(DRAFT_RESTORED, onRestore);
@@ -312,59 +344,151 @@ interface StoredSendMedia {
   base64: string;
 }
 
-interface StoredSendAttempt extends StoredFailedSend {
+/** A text that was sent from here and has no answer yet, or didn't go out. */
+export interface UnansweredText {
+  key: string;
   body: string;
   media: StoredSendMedia[];
   templateId?: string;
   templateEdited?: boolean;
+  /** It did not go out. Without this it is on its way, or the page closed before the answer. */
+  failed?: true;
+  /** Why the server refused it. */
+  reason?: string;
+  /** The server will never take it as it stands, so its words have to change first. */
+  refused?: true;
+  /** It is a note for the crew. No customer may ever get it. */
+  note?: UnsavedNote;
+}
+
+interface UnsavedNote {
+  mentions: readonly StoredMention[];
+  workPhase: WorkPhase | null;
+  /** How many files go with it. The files themselves last as long as the page. */
+  fileCount: number;
 }
 
 function sendAttemptKey(userId: string, conversationId: string): string {
   return `${SEND_ATTEMPT_PREFIX}${userId}:${conversationId}`;
 }
 
-export function loadSendAttempt(userId: string, conversationId: string): StoredSendAttempt | null {
+/** Who shows texts that did not go out, and the conversation that is open there, if one is. */
+const attemptWatchers = new Map<() => void, string | undefined>();
+
+/** Calls back when a text leaves, fails or arrives, in this tab or another. */
+export function watchUnsentTexts(listener: () => void, openConversationId?: string): () => void {
+  const onStorage = (event: StorageEvent) => {
+    if (event.key?.startsWith(SEND_ATTEMPT_PREFIX)) listener();
+  };
+  attemptWatchers.set(listener, openConversationId);
+  window.addEventListener("storage", onStorage);
+  return () => {
+    attemptWatchers.delete(listener);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+function isUnansweredText(value: unknown): value is UnansweredText {
+  const row = value as UnansweredText | null;
+  return typeof row === "object" && row !== null &&
+    typeof row.body === "string" && typeof row.key === "string" && row.key !== "" &&
+    Array.isArray(row.media) &&
+    row.media.length <= MMS_MAX_MEDIA_ITEMS &&
+    row.media.every((file) =>
+      file && typeof file.name === "string" && typeof file.content_type === "string" &&
+      isMmsMediaType(file.content_type) && typeof file.base64 === "string" &&
+      file.base64.length <= Math.ceil(MMS_MAX_MEDIA_BYTES / 3) * 4
+    );
+}
+
+/** Every text this person sent here that isn't known to have gone out, oldest first. */
+export function loadUnansweredTexts(userId: string, conversationId: string): readonly UnansweredText[] {
+  const key = sendAttemptKey(userId, conversationId);
+  const inMemory = unstored.get(key);
+  if (inMemory) return inMemory;
   try {
-    const raw = storage()?.getItem(sendAttemptKey(userId, conversationId));
-    if (!raw) return null;
-    const row = JSON.parse(raw) as StoredSendAttempt;
-    if (typeof row.body !== "string" || typeof row.key !== "string" || !row.key ||
-        typeof row.signature !== "string" || !Array.isArray(row.media) ||
-        row.media.length > MMS_MAX_MEDIA_ITEMS ||
-        !row.media.every((file) =>
-          file && typeof file.name === "string" && typeof file.content_type === "string" &&
-          isMmsMediaType(file.content_type) && typeof file.base64 === "string" &&
-          file.base64.length <= Math.ceil(MMS_MAX_MEDIA_BYTES / 3) * 4
-        )) return null;
-    return row;
+    const raw = storage()?.getItem(key);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    // One on its own is how it was kept before there could be several.
+    return (Array.isArray(parsed) ? parsed : [parsed]).filter(isUnansweredText);
   } catch {
-    return null;
+    return [];
   }
 }
 
-export function saveSendAttempt(
-  userId: string,
-  conversationId: string,
-  attempt: StoredSendAttempt,
-): boolean {
-  try {
-    const store = storage();
-    if (!store) return false;
-    store.setItem(sendAttemptKey(userId, conversationId), JSON.stringify(attempt));
-    return true;
-  } catch {
-    return false;
-  }
+function tellWatchers(): void {
+  for (const changed of attemptWatchers.keys()) changed();
 }
 
-export function clearSendAttempt(userId: string, conversationId: string, key: string): void {
+function writeUnansweredTexts(userId: string, conversationId: string, texts: readonly UnansweredText[]): void {
+  if (owner === null) return;
+  const key = sendAttemptKey(userId, conversationId);
+  unstored.delete(key);
   try {
-    if (loadSendAttempt(userId, conversationId)?.key === key) {
-      storage()?.removeItem(sendAttemptKey(userId, conversationId));
+    const store = browserStorage();
+    // First, so that a refused write can't leave the older list behind.
+    store?.removeItem(key);
+    if (texts.length > 0) {
+      if (!store) throw new Error("No storage");
+      store.setItem(key, JSON.stringify(texts));
     }
   } catch {
-    // Storage may become unavailable after dispatch.
+    // Full or blocked: it must still be on screen until it has gone out.
+    unstored.set(key, texts);
   }
+  tellWatchers();
+}
+
+/** The last thing written here that is on its way or did not go. Null when all went. */
+export function lastUnsent(conversationId: string, sendingKeys: readonly (string | undefined)[] = []): UnansweredText | null {
+  if (owner === null) return null;
+  return loadUnansweredTexts(owner, conversationId)
+    .findLast((text) => text.failed || sendingKeys.includes(text.key)) ?? null;
+}
+
+export function filesOfUnsavedNote(key: string): readonly File[] {
+  return noteFiles.get(key) ?? [];
+}
+
+/** Out of the box and into the conversation, before it is saved. */
+export function addUnsavedNote(
+  userId: string,
+  conversationId: string,
+  { key, body, mentions, workPhase, files }: {
+    key: string; body: string; mentions: readonly StoredMention[]; workPhase: WorkPhase | null; files: readonly File[];
+  },
+): UnansweredText {
+  const text: UnansweredText = { key, body, media: [], note: { mentions, workPhase, fileCount: files.length } };
+  if (files.length > 0) noteFiles.set(key, files);
+  addUnansweredText(userId, conversationId, text);
+  return text;
+}
+
+/** Out of the box and into the conversation, before it is sent. */
+export function addUnansweredText(userId: string, conversationId: string, text: UnansweredText): void {
+  writeUnansweredTexts(userId, conversationId, [...loadUnansweredTexts(userId, conversationId), text]);
+}
+
+/** It did not go out, and why if the server said. True when the conversation is open, so it is on screen. */
+export function markTextFailed(userId: string, conversationId: string, key: string, reason?: string, refused?: true): boolean {
+  const texts = loadUnansweredTexts(userId, conversationId);
+  if (!texts.some((text) => text.key === key)) return false;
+  writeUnansweredTexts(userId, conversationId, texts.map((text) =>
+    text.key === key ? { ...text, failed: true, reason, refused } : text));
+  return [...attemptWatchers.values()].includes(conversationId);
+}
+
+/** It went out, or somebody decided against it. */
+export function removeUnansweredText(userId: string, conversationId: string, key: string): void {
+  const texts = loadUnansweredTexts(userId, conversationId);
+  if (!texts.some((text) => text.key === key)) return;
+  writeUnansweredTexts(userId, conversationId, texts.filter((text) => text.key !== key));
+}
+
+/** Undo of deleting one: back in the place it had. */
+export function putBackUnansweredText(userId: string, conversationId: string, text: UnansweredText, place: number): void {
+  writeUnansweredTexts(userId, conversationId, loadUnansweredTexts(userId, conversationId).toSpliced(place, 0, text));
 }
 
 /**

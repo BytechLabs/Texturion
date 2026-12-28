@@ -515,6 +515,10 @@ class TaskDetailTest {
 
     private val opensUntil = ZonedDateTime.now().plusDays(30).toInstant().toString()
 
+    /** A picture that loads without a network. One that failed is asked for again instead of opened. */
+    private val dot = "data:image/png;base64," +
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+
     private fun showPhotos(vararg fields: String) = show(
         """"attachments":[
             {"id":"f1","source":"note","kind":"image","note_id":"n1","created_at":"2026-12-20T15:00:00Z"},
@@ -566,8 +570,8 @@ class TaskDetailTest {
 
     @Test
     fun `an open photo says before or after, and a second press takes it back`() {
-        server.answer("GET /v1/attachments/f1/url", """{"url":"https://x.test/f1.jpg","expires_at":"$opensUntil"}""")
-        server.answer("GET /v1/attachments/f2/url", """{"url":"https://x.test/f2.jpg","expires_at":"$opensUntil"}""")
+        server.answer("GET /v1/attachments/f1/url", """{"url":"$dot","expires_at":"$opensUntil"}""")
+        server.answer("GET /v1/attachments/f2/url", """{"url":"$dot","expires_at":"$opensUntil"}""")
         showPhotos()
         val before = hasText("Before") and hasClickAction() and isEnabled() and !crewPhoto
         fun pressBefore() {

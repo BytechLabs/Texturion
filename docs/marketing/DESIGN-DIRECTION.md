@@ -78,7 +78,7 @@ Define under `.marketing` scope in globals.css. These never leak into the app.
 | `--fr-ink-70` | `#3F4563` | Secondary text (solid mix of ink toward ground, ~9:1). |
 | `--fr-ink-55` | `#5A6080` | Captions, timestamps, table labels (~6:1, AA). |
 | `--fr-cobalt` Signal Cobalt | `#2740DE` | Primary CTAs (white text, 7.3:1 both ways), links, focus rings, p5 in-motion trails, the Loonext flat line in the slider chart, the ONE full-bleed final-CTA band. |
-| `--fr-green` Answered Green | `#0B7A50` | Relief. Delivered/approved ticks, guarantee checkmarks, Day 0 and Approved timeline nodes, docked p5 particles, /status operational dots. 5.5:1 on white (AA text at any size). Green appears only when something got handled. |
+| `--fr-green` Answered Green | `#0B7A50` | Relief. Delivered/approved ticks, Day 0 and Approved timeline nodes, docked p5 particles, /status operational dots. 5.5:1 on white (AA text at any size). Green appears only when something got handled. |
 | `--fr-flare` 9:04 Flare | `#FF4A1F` | Urgency. WHITELIST ONLY (§3.4). 3.4:1, so text use is display figures at 24px bold or larger, and non-text marks. Never body text, never backgrounds, never icons. |
 | `--fr-frost` Frost | `#EDF2FB` | The only wash: alternating section bands, chip and eyebrow backgrounds, table row striping, card wells. Text on it is always Dispatch Ink (14.5:1). |
 
@@ -91,7 +91,7 @@ Define under `.marketing` scope in globals.css. These never leak into the app.
 Nothing else. Not the H1, not underlines, not link hovers, not badges.
 
 ### Green whitelist
-Delivered ticks in captions outside frames, guarantee checks, timeline Day 0 and Approved nodes, docked p5 particles, /status "operational" dots, the Canada "day one" tick. Inside product frames, "handled" wears the app's own tokens (petrol `#0F766E`, which is also the app's `--success`), so the marketing green and the product's answered color are near family and the signup handoff feels continuous.
+Delivered ticks in captions outside frames, timeline Day 0 and Approved nodes, docked p5 particles, /status "operational" dots, the Canada "day one" tick. Inside product frames, "handled" wears the app's own tokens (petrol `#0F766E`, which is also the app's `--success`), so the marketing green and the product's answered color are near family and the signup handoff feels continuous.
 
 ## 3. Type system (next/font/google)
 
@@ -144,7 +144,7 @@ All 25 routes assemble from these named parts. Nothing bespoke.
 - **FEATURE (x4):** Dateline Header → one large Panel Frame with that capability's real component staged mid-task → three use-case blocks (Numbered Steps) → Truth Strip for any honest limitation → pricing snippet → feature FAQ, only for what the page hasn't answered (Calls has none) → CTA band (Frost, not cobalt; cobalt band is home-only).
 - **TRADE (x6):** Dateline Header (the trade's after-hours moment, matching its scripted thread) → pain section → "A Tuesday, in texts" static thread in a Panel Frame (no demo-labeling chip; a content-descriptive caption only) → use cases → saved-replies pack rendered in the REAL template-picker component → features strip → pricing snippet → trade FAQ → CTA.
 - **COMPARE (x3 + index):** Dateline Header (the arithmetic) → Honesty Ledger as the centerpiece with sourced figures → slider chart (cobalt flat line vs Flare climbing line) → "when they fit better" honest section → switching/porting Truth Strip → CTA. No competitor logos, no dark patterns.
-- **PRICING:** the most mono-dense page: plan cards (mono price-as-art figures), Honesty Ledger, first-week timeline, the segment-counter widget running the real billing code in a Panel Frame, crew slider, guarantee, pricing FAQ.
+- **PRICING:** the most mono-dense page: plan cards (mono price-as-art figures), Honesty Ledger, first-week timeline, the segment-counter widget running the real billing code in a Panel Frame, crew slider, leaving, pricing FAQ.
 - **CANADA:** the flipped timeline (the waiting segment does not exist) leads; green is allowed to lead this one page; province availability as an Honesty Ledger.
 - **LEGAL (x6):** quiet register: 68ch single column, Hanken 17px, mono section numbers, Frost plain-English summary chip on top, zero art. The system's restraint is the credibility.
 - **SECURITY:** Dateline `ENCRYPTED IN TRANSIT AND AT REST`, verifiable claims as a checked list (green ticks), no padlock clip-art.

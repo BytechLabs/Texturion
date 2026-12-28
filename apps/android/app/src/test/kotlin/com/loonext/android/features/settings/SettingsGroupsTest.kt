@@ -1,6 +1,8 @@
 package com.loonext.android.features.settings
 
+import com.loonext.android.core.i18n.AppStrings
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -44,6 +46,18 @@ class SettingsGroupsTest {
     fun `every shared id the phone uses is in the table`() {
         val ids = SettingsGroup.entries.flatMap { it.sharedIds }.toSet()
         assertTrue(SettingsSection.entries.all { it.sharedId in ids })
+    }
+
+    @Test
+    fun `every title and heading has its own French`() {
+        // These are the same words in French.
+        val same = setOf("settingsMore.sectionAi", "settingsMore.sectionNotifications", "settingsMore.groupMessages")
+        val keys = SettingsSection.entries.map { it.titleKey } + SettingsGroup.entries.map { it.titleKey } + "shell.settings"
+        for (key in keys) {
+            val french = AppStrings.frCA[key]
+            assertNotNull(key, french)
+            assertEquals(key, key in same, french == AppStrings.en[key])
+        }
     }
 
     @Test

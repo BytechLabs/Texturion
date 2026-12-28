@@ -161,7 +161,8 @@ loonext/
    with us_texting_enabled — AND registration_fee_paid_at IS NULL; see §2).
    client_reference_id = company_id. automatic_tax on.
    The plan step lets a Canadian company turn US texting on, with its fee, and
-   puts the 30-day guarantee under the checkout button.
+   says under the checkout button that it can be cancelled any time and that
+   payments aren't refunded (D310).
    Before payment, explain when the number can receive texts, which registration
    details are needed after checkout, and that first US carrier approval
    typically takes 3 to 7 business days. The inbox stays available during US

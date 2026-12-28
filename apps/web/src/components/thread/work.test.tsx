@@ -57,9 +57,10 @@ const note = (id: string, hours: number, over: Record<string, unknown> = {}) =>
   said(id, hours, { direction: "note", status: null, body: "Gate code is 7730", sent_by_user_id: "sam", ...over });
 
 const onJump = vi.fn();
+const onWrite = vi.fn();
 
 function Screen({ onToggle, wide }: { onToggle: () => void; wide?: boolean }) {
-  const money = useMoney({ conversationId: "c1", contactLocale: null, onOpenForm: () => {} });
+  const money = useMoney({ conversationId: "c1", contactLocale: null, onOpenForm: () => {}, onWrite });
   const work = useWork({
     conversation: { id: "c1", last_read_at: from(-30) } as ConversationDetail,
     money, contactLocale: null, canText: true, wide, onShowNote: onJump,
@@ -113,6 +114,7 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   onJump.mockReset();
+  onWrite.mockReset();
   openTask.mockReset();
 });
 
@@ -339,4 +341,22 @@ it("makes every late amount stand out when they owe more than one, with no butto
   expect(look(/Deck repair/)).toContain("bg-");
   expect(look(/Filters/)).not.toContain("bg-");
   expect(panel.queryByRole("button", { name: "Remind them" })).toBeNull();
+});
+
+it("puts a receipt for what they paid in the message box", async () => {
+  const { panel } = await show({
+    payments: [owed({ status: "paid", state: "paid", paid_at: from(-1), paid_by: "cash", allowed_actions: ["mark_unpaid"], receipt_text: "Receipt from Harbour" })],
+  });
+  fireEvent.pointerDown(await panel.findByRole("button", { name: /450/ }), { button: 0, ctrlKey: false });
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Text a receipt" }));
+  await waitFor(() => expect(onWrite).toHaveBeenCalledExactlyOnceWith("Receipt from Harbour"));
+});
+
+it("says when only part of it went back", async () => {
+  const refunded = { status: "paid", state: "refunded", paid_at: from(-24), refunded_at: from(-1), allowed_actions: [] };
+  const { panel } = await show({
+    payments: [owed({ ...refunded, amount_refunded_cents: 10_000 }), owed({ ...refunded, id: "p2", amount_refunded_cents: 45_000 })],
+  });
+  await panel.findByText("$100 of $450 refunded");
+  expect(panel.getAllByText("Refunded, $450")).toHaveLength(1);
 });

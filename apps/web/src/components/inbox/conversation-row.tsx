@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useEffect, useRef } from "react";
+import { memo, useEffect, useRef, useSyncExternalStore } from "react";
 import {
   AlarmClock,
   BellOff,
@@ -24,6 +24,7 @@ import type {
   ConversationSnippet,
   Tag,
 } from "@/lib/api/types";
+import { useSendingKeys } from "@/lib/api/messages";
 import { useCachedQuery } from "@/lib/api/use-cached-query";
 import { useCompanyId } from "@/lib/company/provider";
 import { contactDisplayName, formatPhone } from "@/lib/format/phone";
@@ -31,6 +32,7 @@ import { formatAbsoluteDateTime, formatTimestamp } from "@/lib/format/time";
 import { previewFromSnippet, previewLine } from "@/lib/inbox/message-preview";
 import type { MessagePreview } from "@/lib/inbox/message-preview";
 import { inboxHref } from "@/lib/inbox/thread-href";
+import { lastUnsent, watchUnsentTexts } from "@/lib/messaging/composer-drafts";
 import { trackThreadLinkFocus, useInboxFocus } from "@/lib/inbox/navigation-focus";
 import { BlockedBadge, OptedOutBadge } from "@/components/blocked/blocked-badge";
 import { useBlockedNumber } from "@/components/blocked/block-number";
@@ -172,39 +174,55 @@ function ConversationRowView({
     ? (conversation.snoozed_until ?? null)
     : null;
 
-  const previewText = snippet
+  // What this person sent from here and the server never got.
+  const sendingKeys = useSendingKeys(conversation.id);
+  const unsent = useSyncExternalStore(watchUnsentTexts, () => lastUnsent(conversation.id, sendingKeys)?.body ?? null, () => null);
+  const unsentIsNote = useSyncExternalStore(watchUnsentTexts, () => Boolean(lastUnsent(conversation.id, sendingKeys)?.note), () => false);
+  const previewText = unsent ?? (snippet
     ? previewLine(snippet, t)
     : firstTextLabel(conversation, t) ?? (conversation.contact.name
       ? formatPhone(conversation.contact.phone_e164)
-      : "");
+      : ""));
   // With a caption, the preview shows the text and the clip icon carries the
   // media — so the attachment has to be spelled out for screen readers, which
   // never see the icon.
   const attachmentNote =
-    snippet?.hasAttachments && snippet.body.trim() !== ""
+    unsent === null && snippet?.hasAttachments && snippet.body.trim() !== ""
       ? t("inbox.rowAriaWithAttachment", {
           label: attachmentLabel(
             snippet.attachmentKind,
             snippet.attachmentCount,
+            t,
           ).toLowerCase(),
         })
       : "";
 
   const tagNames = conversation.tags.map((tag) => tag.name).join(", ");
-  const deliveryFailure = conversation.last_outbound_failed_at ? t("inbox.rowNotDelivered") : null;
+  const hasFailedText = Boolean(conversation.last_outbound_failed_at);
+  // In front of the words only when they are the ones that failed. Beside the
+  // customer's own words it would read as theirs.
+  const notDelivered = hasFailedText && snippet?.direction === "outbound" ? t("inbox.rowNotDelivered") : null;
+  const earlierNotDelivered = hasFailedText && !notDelivered && unsent === null ? t("inbox.rowTextNotDelivered") : null;
+  const isSending = sendingKeys.length > 0;
+  const unsentState = unsentIsNote
+    ? t(isSending ? "common.saving" : "thread.noteNotSaved")
+    : t(isSending ? "thread.deliverySending" : "thread.outboxNotSent");
+  const deliveryFailure = unsent === null ? notDelivered : unsentState;
+  const isNote = unsent === null ? snippet?.direction === "note" : unsentIsNote;
+  const hasFiles = unsent === null && snippet?.hasAttachments;
   const rowLabel = `${t("inbox.rowAriaConversationWith", { name })}${
     emergency ? t("inbox.rowAriaUrgent") : ""
   }${
     unread ? t("inbox.rowAriaUnread") : ""
   }${pinned ? t("inbox.rowAriaPinned") : ""}${blocked ? t("inbox.rowAriaBlocked") : ""}${conversation.opted_out ? t("inbox.rowAriaOptedOut") : ""}${muted ? t("inbox.rowAriaMuted") : ""}${
-    snippet?.direction === "note" ? t("inbox.rowAriaInternalNote") : ""
+    isNote ? t("inbox.rowAriaInternalNote") : ""
   }${
     assigneeName ? t("inbox.rowAriaAssignedTo", { name: assigneeName }) : ""
   }${spamView ? t("inbox.rowAriaSpam") : ""}${
     snoozedUntil
       ? `, ${deferralReturnLabel(snoozedUntil, "back", t)}${conversation.snooze_note ? `, ${conversation.snooze_note}` : ""}`
       : ""
-  }${tagNames ? t("inbox.rowAriaTags", { tags: tagNames }) : ""}${attachmentNote}${deliveryFailure ? `. ${deliveryFailure}` : ""}${previewText ? `. ${previewText}` : ""}`;
+  }${tagNames ? t("inbox.rowAriaTags", { tags: tagNames }) : ""}${attachmentNote}${deliveryFailure ? `. ${deliveryFailure}` : ""}${previewText ? `. ${previewText}` : ""}${earlierNotDelivered ? `. ${earlierNotDelivered}` : ""}`;
 
   return (
     // The link is the contact's name, stretched over the card by its ::after,
@@ -303,11 +321,14 @@ function ConversationRowView({
                 aria-label={t("inbox.rowMutedAria")}
               />
             )}
-            <Timestamp
-              at={conversation.last_message_at}
-              style="short"
-              className={cn("text-[11.5px]", active ? "text-app-muted" : "text-app-muted-2")}
-            />
+            {/* It is the time of the last message, and an unsent text stands in that one's place. */}
+            {unsent === null && (
+              <Timestamp
+                at={conversation.last_message_at}
+                style="short"
+                className={cn("text-[11.5px]", active ? "text-app-muted" : "text-app-muted-2")}
+              />
+            )}
             {compact && assigneeName && (
               <span className="relative z-[1]" title={t("inbox.rowAssignedToTitle", { name: assigneeName })}>
                 <MemberAvatar name={assigneeName} memberId={conversation.assigned_user_id} />
@@ -316,17 +337,11 @@ function ConversationRowView({
           </span>
         </span>
 
-        {(previewText || deliveryFailure || snippet?.hasAttachments || snippet?.direction === "note") && <span
+        {(previewText || deliveryFailure || hasFiles || isNote) && <span
           aria-hidden
           className="mt-0.5 flex items-start gap-1 text-[13px] leading-snug text-app-muted"
         >
-          {deliveryFailure && (
-            <span className="flex shrink-0 items-center gap-1 font-medium text-app-clay">
-              <TriangleAlert className="size-3" aria-hidden />
-              {deliveryFailure}
-            </span>
-          )}
-          {snippet?.direction === "note" && (
+          {isNote && (
             <Lock
               className="mt-0.5 size-3 shrink-0 text-app-amber"
               strokeWidth={1.75}
@@ -337,7 +352,7 @@ function ConversationRowView({
               that is only text. The clip shows whenever there is an
               attachment — including alongside a caption, where the label alone
               would be invisible. The row's aria-label already names it. */}
-          {snippet?.hasAttachments && (
+          {hasFiles && (
             <Paperclip
               className="mt-0.5 size-3 shrink-0 text-app-muted-2"
               strokeWidth={1.75}
@@ -348,9 +363,21 @@ function ConversationRowView({
             <Clock className="mt-0.5 size-3 shrink-0 text-app-muted-2" strokeWidth={1.75} aria-hidden />
           )}
           <span className={cn("min-w-0 break-words", compact ? "line-clamp-1" : "line-clamp-2")}>
+            {deliveryFailure && (
+              <span className={cn("mr-1 whitespace-nowrap font-medium", unsent !== null && isSending ? "text-app-muted" : "text-app-clay")}>
+                {(unsent === null || !isSending) && <TriangleAlert className="mr-1 inline size-3 align-[-1px]" aria-hidden />}
+                {deliveryFailure}
+              </span>
+            )}
             {previewText}
           </span>
         </span>}
+        {earlierNotDelivered && (
+          <span aria-hidden className="mt-0.5 flex items-center gap-1 text-[13px] font-medium leading-snug text-app-clay">
+            <TriangleAlert className="size-3 shrink-0" />
+            {earlierNotDelivered}
+          </span>
+        )}
 
         {(blocked || conversation.opted_out || spamView || snoozedUntil || tags.length > 0 || visibleAssignee) && (
           <span aria-hidden className="mt-1.5 flex flex-wrap items-center gap-1">

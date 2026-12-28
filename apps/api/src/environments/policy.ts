@@ -178,6 +178,15 @@ export function requiresRequestCounters(env: Env): boolean {
   return deployEnv(env) === "production";
 }
 
+/**
+ * A connected app is answered without being counted only on a laptop and in the
+ * test suite. Anywhere a Worker is deployed, the rig included, a counter that is
+ * not bound is a broken deployment, and the request is not answered.
+ */
+export function requiresAppRequestCounters(env: Env): boolean {
+  return deployEnv(env) !== "local";
+}
+
 /** Production deletes a file only through the keeper Worker, which keeps a copy (D312). */
 export function keepsDeletedFiles(env: Env): boolean {
   return deployEnv(env) === "production";

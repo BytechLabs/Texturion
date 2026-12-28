@@ -52,6 +52,8 @@ extension ThreadMoney {
         locale: String?,
         /// Opens the planner with this task's booking up.
         onBook: @escaping @MainActor (_ taskId: String) -> Void,
+        /// Puts words in the message box. Nil where the customer can't be texted.
+        onWrite: (@MainActor (String) -> Void)? = nil,
         onSent: @escaping @MainActor () -> Void
     ) {
         guard state.canSee else { return }
@@ -62,7 +64,7 @@ extension ThreadMoney {
         let isAccountRead = state.payments?.account != nil
         let canCharge = state.payments?.canCharge == true
         let owed = (state.payments?.visibleRequests ?? []).map {
-            paymentLine($0, changer: canAct ? state.changer : nil, locale: locale)
+            paymentLine($0, changer: canAct ? state.changer : nil, locale: locale, onWrite: onWrite)
         }
         let quoted = quotes.filter { $0.id != state.form.quoteId }.map { quote in
             quoteLine(

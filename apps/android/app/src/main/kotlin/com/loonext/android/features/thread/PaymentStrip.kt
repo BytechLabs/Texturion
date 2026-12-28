@@ -71,6 +71,8 @@ internal fun paymentLine(
     row: PaymentRequest,
     /** Null for a reader who may not act on this thread (#315). They still see the money. */
     changer: PaymentChanger?,
+    /** Puts words in the message box, for them to read before they go. Null where the customer can't be texted. */
+    onWrite: ((String) -> Unit)? = null,
 ): MoneyLine {
     val state = row.state
     val locale = LocalAppLocale.current
@@ -86,6 +88,8 @@ internal fun paymentLine(
         // Paid anyway, while the text that asked for it goes out again.
         if (again != null) more += ways
         if (row.can("remind") && failed == null) more += LineAction(t("quotes.remind")) { changer.remind(row) }
+        val receipt = row.receipt_text
+        if (receipt != null && onWrite != null) more += LineAction(t("payments.textReceipt")) { onWrite(receipt) }
         if (row.can("mark_unpaid")) more += LineAction(t("payments.notPaid")) { changer.markUnpaid(row) }
         if (row.allowed_actions?.contains("cancel") ?: Payments.cancellable(state)) {
             more += LineAction(t("payments.cancelRequest"), destructive = true) { changer.cancel(row) }
@@ -99,12 +103,10 @@ internal fun paymentLine(
         }
     }
     val refunded = row.amount_refunded_cents
-    // What the title leaves out: how it was paid, what went back, that they were reminded.
+    // What the title leaves out: how it was paid, that they were reminded.
     val reminded = owed && failed == null && row.reminded_at != null && !row.can("remind")
     val note = when {
         state == PaymentState.PAID -> paidByKey(row.paid_by)?.let { "${t(it)}, " }
-        state == PaymentState.REFUNDED && refunded != null ->
-            t("payments.refundedBack", "amount" to formatMoney(refunded, row.money, locale = locale)) + " "
         state == PaymentState.DISPUTED -> t("payments.disputedNote") + " "
         reminded -> t("quotes.reminded") + ", "
         else -> null
@@ -135,6 +137,8 @@ internal fun paymentLine(
             failed != null -> t("thread.leadRequestFailed", "amount" to amount)
             owed || state == PaymentState.REQUESTED -> owedTitle(row, Instant.now())
             state == PaymentState.PAID -> t("thread.leadPaid", "amount" to amount)
+            state == PaymentState.REFUNDED && refunded != null && refunded < row.amount_cents ->
+                t("payments.refundedPart", "refunded" to formatMoney(refunded, row.money, locale = locale), "amount" to amount)
             else -> t("payments.lineIs", "state" to t(Payments.label(state)), "amount" to amount)
         },
         detail = note.orEmpty() + row.description,

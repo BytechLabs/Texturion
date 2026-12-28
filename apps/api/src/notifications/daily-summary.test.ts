@@ -49,7 +49,9 @@ function world(options: Options = {}) {
   sb.on("DELETE", "/rest/v1/pending_notifications", () => options.held ?? []);
   sb.on("POST", "/rest/v1/rpc/api_for_you", () => ({
     totals: {
-      waiting_on_you: options.waiting ?? 3,
+      waiting_on_you: options.waiting ?? 2,
+      // Nobody has taken this one yet.
+      triage_conversations: 1,
       my_tasks: options.tasks ?? 2,
     },
     my_tasks: [],
@@ -106,7 +108,7 @@ describe(runDailySummary, () => {
     expect(service.sends).toHaveLength(1);
     expect(service.sends[0].message.data).toMatchObject({
       kind: "summary",
-      body: "3 people are waiting on you. 1 voicemail.",
+      body: "3 people are waiting for an answer. 1 voicemail.",
     });
   });
 

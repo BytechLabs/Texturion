@@ -21,10 +21,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useLocale, useT } from "@/i18n/provider";
-import { useCompany } from "@/lib/api/companies";
 import { ApiError } from "@/lib/api/error";
 import { useRetryMessage } from "@/lib/api/messages";
-import { usePayoutAccount } from "@/lib/api/payments";
+import { useMoneyCurrency, usePayoutAccount } from "@/lib/api/payments";
 import {
   useChangeQuoteDraft,
   useCreateQuote,
@@ -107,7 +106,6 @@ export function useQuoteLines({
   const { locale } = useLocale();
   const quotes = useQuotes(conversationId);
   const create = useCreateQuote(conversationId);
-  const company = useCompany();
   const send = useSendQuote();
   const remind = useRemindAboutQuote();
   const retry = useRetryMessage(conversationId);
@@ -140,8 +138,10 @@ export function useQuoteLines({
   const textError = send.error ?? remind.error;
   const saving = create.isPending || changeDraft.isPending || send.isPending;
   const typedCents = parseMoneyInputToCents(amount, locale);
-  const formQuote = quotes.data?.data.find((quote) => quote.id === (editId ?? revising?.id));
-  const formCurrency = billingCurrencyOf(formQuote?.currency ?? company.data?.billing_currency);
+  // A draft keeps the currency it was written in.
+  const draft = quotes.data?.data.find((quote) => quote.id === editId);
+  const newCurrency = useMoneyCurrency(showForm);
+  const formCurrency = draft ? billingCurrencyOf(draft.currency) : newCurrency;
   const typedAmount = typedCents !== null && typedCents > 0
     ? formatMoney(typedCents, formCurrency, formCurrency, locale)
     : null;

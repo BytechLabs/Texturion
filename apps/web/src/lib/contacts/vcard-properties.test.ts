@@ -385,6 +385,6 @@ describe("the names on the cards", () => {
         "BEGIN:VCARD", "FN;ENCODING=QUOTED-PRINTABLE:=C3=89lise", "END:VCARD",
         "BEGIN:VCARD", "FN:Bo Tran", "END:VCARD",
       ),
-    ).toEqual(["Rivera, Ann", "", "", "Bo Tran"]);
+    ).toEqual(["Rivera, Ann", "", "Élise", "Bo Tran"]);
   });
 });

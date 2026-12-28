@@ -208,6 +208,7 @@ enum ShellStrings {
             // ── The nav pill, and what a screen reader calls it ───────────────
             "shell.navForYou": "For you",
             "shell.navInbox": "Inbox",
+            "shell.navInboxTab": "Inbox",
             "shell.navLou": "Lou",
             "shell.navMore": "More",
             "shell.phoneLine": "Phone line",
@@ -671,7 +672,9 @@ enum ShellStrings {
             "shell.bootstrapFailed": "Impossible de charger votre espace de travail.",
 
             "shell.navForYou": "Pour vous",
-            "shell.navInbox": "Réception",
+            "shell.navInbox": "Boîte de réception",
+            // One word, because the tab is a quarter of a phone wide.
+            "shell.navInboxTab": "Réception",
             "shell.navLou": "Lou",
             "shell.navMore": "Plus",
             "shell.phoneLine": "Ligne téléphonique",

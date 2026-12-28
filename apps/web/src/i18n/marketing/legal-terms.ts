@@ -5,12 +5,12 @@ import type { MarketingLocale } from "./footer";
 export const legalTermsEn = {
   metaTitle: "Terms of service",
   metaDescription:
-    "The Loonext terms of service: a month-to-month subscription, no annual contract, plain-language cancellation with a 30-day number hold, and the money-back guarantee.",
+    "The Loonext terms of service: a month-to-month subscription, no annual contract, plain-language cancellation with a 30-day number hold, and when we refund a payment.",
   title: "Terms of service",
   breadcrumbLabel: "Terms of service",
-  lastUpdated: "November 18, 2026",
+  lastUpdated: "December 28, 2026",
   summary:
-    "Loonext is a month-to-month subscription with no annual contract: cancel anytime from your billing settings, and we hold your number for 30 days in case you come back. Your first 30 days carry a full money-back guarantee, registration fee included. Text only people who have agreed to hear from you. That is most of what follows.",
+    "Loonext is a month-to-month subscription with no annual contract: cancel any time from your billing settings, and we hold your number for 30 days in case you come back. Payments aren't refunded, with the few exceptions in section 7. Text only people who have agreed to hear from you. That is most of what follows.",
 
   sectionAgreement: "The agreement",
   sectionEligibility: "Who can sign up",
@@ -21,14 +21,14 @@ export const legalTermsEn = {
     "Loonext does not provide 911 or E911. To reach emergency services, dial 911 from a mobile phone or landline. Make sure everyone who uses your workspace knows how to call 911 from another phone.",
   sectionAcceptableUse: "Acceptable use",
   sectionCancellation: "Cancellation and number hold",
-  sectionGuarantee: "30-day money-back guarantee",
+  sectionRefunds: "Refunds",
   sectionAvailability: "Availability and changes",
   sectionLiability: "Liability",
   sectionLanguage: "Language",
   sectionContact: "Contact",
 
   aupLink: "acceptable use policy",
-  refundsLink: "guarantee page",
+  refundsLink: "refunds page",
   statusLink: "status page",
   contactLink: "contact page",
 
@@ -50,11 +50,13 @@ export const legalTermsEn = {
   acceptableUse:
     "Your use of Loonext is subject to our {aup}. In short: text only people who have agreed to hear from you, no purchased or harvested lists, no SHAFT content (sex, hate, alcohol, firearms, tobacco), and honor every opt-out immediately. We may suspend or terminate accounts that break these rules or put message delivery at risk for everyone on the network.",
   cancellationOne:
-    "You can cancel anytime from your billing settings, no phone call, no retention chat. Cancellation stops the next renewal; you keep access through the period you've already paid for. We do not add cancellation friction and there are no early-termination fees.",
+    "You can cancel any time from your billing settings, no phone call, no retention chat. Cancellation stops the next renewal; you keep access through the period you've already paid for. We do not add cancellation friction and there are no early-termination fees.",
   cancellationTwo:
     "After you cancel, we hold your number for 30 days. If you resubscribe within that window, you keep the same number. After 30 days the number is released back to the phone company and can be reassigned to another business, so anyone who still has it saved will eventually reach someone else. We cannot get it back for you. If you want to keep the number, port it out to another carrier before the 30 days are up.",
-  guarantee:
-    "If Loonext isn't right for your crew, email us within 30 days of signing up and we'll refund your first invoice in full, the subscription and the one-time registration fee included. No \"minus credits used,\" no forms, no retention call. The full policy is on our {refunds}.",
+  refundsOne:
+    "Payments, including the one-time registration fee, aren't refunded. When you cancel, you keep access through the period you've already paid for. We do refund a charge we made by mistake, the months you haven't used of a year you paid for ahead, and anything the law requires. Our {refunds} says how to ask.",
+  refundsTwo:
+    "If you signed up while we offered a 30-day money-back guarantee, you still have it: email us within 30 days of signing up and we'll refund your first invoice in full, the subscription and the one-time registration fee included.",
   availability:
     "We work to keep Loonext available, but we don't guarantee uninterrupted service, text delivery depends on the phone companies and carriers, which we don't control. Current service status is on our {status}. We may update the product and these terms; when we make a material change to these terms, we'll update the date above and, where appropriate, let account owners know.",
   liability:
@@ -70,12 +72,12 @@ export const legalTermsEn = {
 export const legalTermsFr: Translated<typeof legalTermsEn> = {
   metaTitle: "Conditions d'utilisation",
   metaDescription:
-    "Les conditions d'utilisation de Loonext : un abonnement mensuel sans engagement annuel, une annulation en langage clair avec une retenue du numéro de 30 jours, et la garantie de remboursement.",
+    "Les conditions d'utilisation de Loonext : un abonnement mensuel sans engagement annuel, une annulation en langage clair avec une retenue du numéro de 30 jours, et les cas où nous remboursons un paiement.",
   title: "Conditions d'utilisation",
   breadcrumbLabel: "Conditions d'utilisation",
-  lastUpdated: "18 novembre 2026",
+  lastUpdated: "28 décembre 2026",
   summary:
-    "Loonext est un abonnement mensuel sans engagement annuel : annulez en tout temps dans les paramètres de facturation, et nous gardons votre numéro pendant 30 jours au cas où vous reviendriez. Vos 30 premiers jours sont couverts par une garantie de remboursement complète, frais d'enregistrement compris. N'envoyez des textos qu'aux personnes qui ont accepté d'en recevoir. C'est l'essentiel de ce qui suit.",
+    "Loonext est un abonnement mensuel sans engagement annuel : annulez en tout temps dans les paramètres de facturation, et nous gardons votre numéro pendant 30 jours au cas où vous reviendriez. Les paiements ne sont pas remboursés, sauf dans les quelques cas prévus à la section 7. N'envoyez des textos qu'aux personnes qui ont accepté d'en recevoir. C'est l'essentiel de ce qui suit.",
 
   sectionAgreement: "L'entente",
   sectionEligibility: "Qui peut s'inscrire",
@@ -86,14 +88,14 @@ export const legalTermsFr: Translated<typeof legalTermsEn> = {
     "Loonext ne fournit pas de service 911 ou E911. Pour joindre les services d’urgence, composez le 911 à partir d’un téléphone mobile ou fixe. Assurez-vous que chaque membre de votre espace de travail sait comment composer le 911 sur un autre téléphone.",
   sectionAcceptableUse: "Utilisation acceptable",
   sectionCancellation: "Annulation et retenue du numéro",
-  sectionGuarantee: "Garantie de remboursement de 30 jours",
+  sectionRefunds: "Remboursements",
   sectionAvailability: "Disponibilité et modifications",
   sectionLiability: "Responsabilité",
   sectionLanguage: "Langue",
   sectionContact: "Nous joindre",
 
   aupLink: "politique d'utilisation acceptable",
-  refundsLink: "page sur la garantie",
+  refundsLink: "page sur les remboursements",
   statusLink: "page sur l'état du service",
   contactLink: "page de contact",
 
@@ -118,8 +120,10 @@ export const legalTermsFr: Translated<typeof legalTermsEn> = {
     "Vous pouvez annuler en tout temps dans vos paramètres de facturation, sans appel téléphonique ni conversation de rétention. L'annulation met fin au prochain renouvellement; vous conservez l'accès pour la période que vous avez déjà payée. Nous n'ajoutons aucun obstacle à l'annulation et il n'y a aucuns frais de résiliation anticipée.",
   cancellationTwo:
     "Après votre annulation, nous gardons votre numéro pendant 30 jours. Si vous vous réabonnez dans ce délai, vous conservez le même numéro. Après 30 jours, le numéro est remis à la compagnie de téléphone et peut être attribué à une autre entreprise; quiconque l'a encore enregistré finira donc par joindre quelqu'un d'autre. Nous ne pouvons pas le récupérer pour vous. Si vous voulez garder le numéro, transférez-le chez un autre fournisseur avant la fin des 30 jours.",
-  guarantee:
-    "Si Loonext ne convient pas à votre équipe, écrivez-nous dans les 30 jours suivant votre inscription et nous rembourserons votre première facture au complet, abonnement et frais uniques d'enregistrement compris. Aucun « moins les crédits utilisés », aucun formulaire, aucun appel de rétention. La politique complète figure sur notre {refunds}.",
+  refundsOne:
+    "Les paiements, y compris les frais uniques d'enregistrement, ne sont pas remboursés. Lorsque vous annulez, vous conservez l'accès pour la période que vous avez déjà payée. Nous remboursons toutefois un montant facturé par erreur, les mois que vous n'avez pas utilisés d'une année payée d'avance et tout ce que la loi exige. Notre {refunds} explique comment en faire la demande.",
+  refundsTwo:
+    "Si vous vous êtes inscrit pendant que nous offrions une garantie de remboursement de 30 jours, vous l'avez toujours : écrivez-nous dans les 30 jours suivant votre inscription et nous rembourserons votre première facture au complet, abonnement et frais uniques d'enregistrement compris.",
   availability:
     "Nous nous efforçons de garder Loonext disponible, mais nous ne garantissons pas un service ininterrompu : la livraison des textos dépend des compagnies de téléphone et des fournisseurs, que nous ne contrôlons pas. L'état actuel du service se trouve sur notre {status}. Nous pouvons modifier le produit et les présentes conditions; lorsque nous y apportons un changement important, nous mettons à jour la date ci-dessus et, s'il y a lieu, nous en informons les propriétaires de comptes.",
   liability:

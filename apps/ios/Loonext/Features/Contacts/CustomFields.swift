@@ -5,12 +5,17 @@ import SwiftUI
 /// Every one shows, answered or not. An answer saves when its field loses focus, and one that
 /// can't be saved stays in the field with the reason under it.
 struct CustomFields: View {
+    static let name = "custom_fields"
+
     let defs: [ContactFieldDef]
     let values: [String: String]
     /// Takes every answer, because the server keeps only what it is given.
     let onCommit: ([String: String]) async throws -> Void
+    let saves: FormSaves
 
     @State private var drafts: [String: String]
+    /// What is known to be saved.
+    @State private var saved: [String: String]
     @State private var errors: [String: String] = [:]
     @State private var failure: String?
     @FocusState private var focused: String?
@@ -20,12 +25,15 @@ struct CustomFields: View {
     init(
         defs: [ContactFieldDef],
         values: [String: String],
+        saves: FormSaves,
         onCommit: @escaping ([String: String]) async throws -> Void
     ) {
         self.defs = defs
         self.values = values
+        self.saves = saves
         self.onCommit = onCommit
         _drafts = State(initialValue: values)
+        _saved = State(initialValue: values)
     }
 
     var body: some View {
@@ -37,7 +45,7 @@ struct CustomFields: View {
         .onChange(of: focused) { previous, _ in
             if let left = defs.first(where: { $0.key == previous }) { commit(left) }
         }
-        .onDisappear { defs.filter { isChanged($0) }.forEach(commit) }
+        .onAppear { saves.join(Self.name, finish: finish, forget: { drafts = saved }) }
     }
 
     @ViewBuilder
@@ -89,7 +97,7 @@ struct CustomFields: View {
 
     @ViewBuilder
     private func reason(_ def: ContactFieldDef) -> some View {
-        if let reason = errors[def.key] { ContactFormError(text: reason) }
+        if let reason = errors[def.key] { ContactFieldError(text: reason) }
     }
 
     private func text(_ key: String) -> String {
@@ -106,35 +114,51 @@ struct CustomFields: View {
     }
 
     private func isChanged(_ def: ContactFieldDef) -> Bool {
-        answer(def) != (values[def.key] ?? "")
+        answer(def) != (saved[def.key] ?? "")
     }
 
     /// What was saved elsewhere, without touching an answer that is being typed.
     private func take(_ latest: [String: String], over before: [String: String]) {
+        saved = latest
         for def in defs where answer(def) == (before[def.key] ?? "") {
             drafts[def.key] = latest[def.key]
         }
     }
 
     private func commit(_ def: ContactFieldDef) {
-        guard isChanged(def) else {
-            errors[def.key] = nil
-            return
-        }
-        errors[def.key] = ContactFields.valueError(
-            kind: def.kind, options: def.options, label: def.label, value: answer(def), locale: appLocale
-        )
-        guard errors[def.key] == nil else { return }
+        guard isValid(def), isChanged(def) else { return }
+        Task { _ = await send() }
+    }
+
+    /// Says so when the answer isn't one its field takes.
+    private func isValid(_ def: ContactFieldDef) -> Bool {
+        errors[def.key] = isChanged(def)
+            ? ContactFields.valueError(
+                kind: def.kind, options: def.options, label: def.label, value: answer(def), locale: appLocale
+            ) : nil
+        return errors[def.key] == nil
+    }
+
+    private func send() async -> Bool {
         var whole = drafts
-        for refused in errors.keys { whole[refused] = values[refused] }
+        for refused in errors.keys { whole[refused] = saved[refused] }
         failure = nil
-        Task {
-            do {
-                try await onCommit(whole)
-            } catch {
-                failure = error.userMessage
-            }
+        do {
+            try await onCommit(whole)
+            saved = whole
+            return true
+        } catch {
+            failure = error.userMessage
+            return false
         }
+    }
+
+    /// Saves the answers still waiting. False when one is refused or doesn't go through.
+    private func finish() async -> Bool {
+        let waiting = defs.filter { isChanged($0) }
+        let answers = waiting.filter { isValid($0) }
+        let isSaved = answers.isEmpty ? true : await send()
+        return isSaved && answers.count == waiting.count
     }
 }
 

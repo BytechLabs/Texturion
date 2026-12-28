@@ -283,7 +283,10 @@ private struct BusinessDescription: View {
             .foregroundStyle(BrandColor.muted600)
             InlineError(error)
         }
-        .onDisappear { autosave.flush() }
+        .onDisappear {
+            let lost = t("contactsTasks.saveFailed")
+            autosave.leave { AppRouter.shared.say(lost) }
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { autosave.flush() }
         }

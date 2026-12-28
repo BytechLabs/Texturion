@@ -702,8 +702,9 @@ describe("#244 member quiet hours", () => {
     vi.useRealTimers();
   });
 
-  function quietWorld() {
+  function quietWorld(prefs?: { user_id: string; push_enabled: boolean }[]) {
     const sb = supabaseStub(env);
+    if (prefs) sb.on("GET", "/rest/v1/notification_prefs", () => prefs);
     // #228: the workspace language + the #430 content setting, one read.
     sb.on("GET", "/rest/v1/companies", () => [
       { push_include_content: true, locale: "en" },
@@ -778,10 +779,29 @@ describe("#244 member quiet hours", () => {
     const targeted = lookup?.url.searchParams.get("user_id") ?? "";
     expect(targeted).toContain(SLEEPING);
     expect(targeted).toContain(AWAKE);
-    // And it does not even ask, because the answer cannot change what it does.
-    expect(
-      sb.calls.some((call) => call.path === "/rest/v1/notification_prefs"),
-    ).toBe(false);
+  });
+
+  it("sends nothing to somebody who chose Never, emergencies included", async () => {
+    const sb = quietWorld([
+      { user_id: AWAKE, push_enabled: false },
+      { user_id: SLEEPING, push_enabled: true },
+    ]);
+
+    await deliverPush(env, getDb(env), delivery({ overridesQuietHours: { reason: "escalation" } }));
+
+    const targeted = sb.calls.find((call) => call.path === "/rest/v1/push_subscriptions")
+      ?.url.searchParams.get("user_id") ?? "";
+    expect(targeted).toContain(SLEEPING);
+    expect(targeted).not.toContain(AWAKE);
+  });
+
+  it("still tells them what concerns the account itself", async () => {
+    const sb = quietWorld([{ user_id: AWAKE, push_enabled: false }]);
+
+    await deliverPush(env, getDb(env), delivery({ category: "operational" }));
+
+    expect(sb.calls.find((call) => call.path === "/rest/v1/push_subscriptions")
+      ?.url.searchParams.get("user_id")).toContain(AWAKE);
   });
 
   it("an emergency bypasses quiet hours and every volume hold", async () => {
@@ -799,9 +819,6 @@ describe("#244 member quiet hours", () => {
     const targeted = lookup?.url.searchParams.get("user_id") ?? "";
     expect(targeted).toContain(SLEEPING);
     expect(targeted).toContain(AWAKE);
-    expect(
-      sb.calls.some((call) => call.path === "/rest/v1/notification_prefs"),
-    ).toBe(false);
     expect(
       sb.calls.some((call) => call.path === "/rest/v1/pending_notifications"),
     ).toBe(false);

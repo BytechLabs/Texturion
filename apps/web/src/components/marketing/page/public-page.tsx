@@ -170,7 +170,7 @@ export function PublicPage({
         <div className="mx-auto max-w-3xl text-center">
           <h2 className="fr-h2 text-[color:var(--fr-ink)]">{copy.closing}</h2>
           <p className="fr-body mx-auto mt-4 max-w-xl text-balance text-[color:var(--fr-ink-70)]">
-            <CountryText us={copy.closingUs} ca={copy.closingCa} />
+            {copy.closingLine}
           </p>
           <div className="mt-7 flex flex-col sm:items-center">
             <CtaButton href={appLink(SIGNUP_HREF, locale)} size="lg">

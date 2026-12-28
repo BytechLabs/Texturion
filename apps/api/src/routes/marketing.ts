@@ -5,10 +5,8 @@
  *   POST /marketing/unsubscribe  one click, by token, no account
  *
  * A visitor who reads a comparison page and closes the tab was invisible: no
- * account, no email, no signal, no way to follow up. Everything else #312 asked
- * for turned out to be shipped already — the 30-day money-back guarantee is the
- * trial, and the contact form already lets somebody raise their hand. This is the
- * part that was genuinely missing.
+ * account, no email, no signal, no way to follow up. The contact form already
+ * lets somebody raise their hand. This is the part that was missing.
  *
  * ---------------------------------------------------------------------------
  * THE ABUSE POSTURE IS THE CONTACT FORM'S, deliberately unchanged in shape:

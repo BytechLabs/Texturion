@@ -796,7 +796,7 @@ begin
   perform pg_temp.must('CG-6 a token answers with its own connection and workspace',
     v_holder.connection_id = v_bot and v_holder.company_id = v_c1 and v_holder.registered_app = 'sample_six'
     and v_holder.person_id is null and v_holder.scopes = array['contacts:read', 'messages:send']
-    and v_holder.all_numbers and not v_holder.paused);
+    and v_holder.all_numbers and not v_holder.paused and v_holder.kind = 'access' and v_holder.number_ids is null);
   select * into v_holder from public.app_token_holder(pg_temp.hash_of('six-far access'), 'public_api');
   perform pg_temp.must('CG-6 the same app in another workspace answers with that workspace',
     v_holder.connection_id = v_far and v_holder.company_id = v_c2);
@@ -811,7 +811,8 @@ begin
   update public.app_connections set paused_at = now(), paused_by = v_owner where id = v_bot;
   select * into v_holder from public.app_token_holder(pg_temp.hash_of('six-bot access'), 'public_api');
   perform pg_temp.must('CG-6 a paused connection may do nothing',
-    v_holder.paused and v_holder.scopes = '{}'::text[] and not v_holder.all_numbers);
+    v_holder.paused and v_holder.scopes = '{}'::text[] and not v_holder.all_numbers
+    and v_holder.number_ids = '{}'::uuid[]);
   update public.app_connections set paused_at = null, paused_by = null where id = v_bot;
 
   -- Disconnected: off at the press, back on when the press is taken back.
@@ -937,6 +938,25 @@ begin
   perform public.app_tokens_sweep();
   perform pg_temp.must('CG-7 tokens long past their end are erased', pg_temp.owner_counts(format(
     'select count(*) from public.app_tokens where connection_id = %L', v_live)) = 0);
+
+  -- More than one run can take: a run takes 5,000 and leaves the rest, so that
+  -- no run is ever too long to finish.
+  perform pg_temp.owner_does(format($q$
+    insert into public.app_tokens (connection_id, company_id, kind, audience, token_hash, issued_at, expires_at)
+    select %L, %L, 'access', 'public_api', encode(sha256(('bite ' || n)::bytea), 'hex'),
+           clock_timestamp() - interval '3 days', clock_timestamp() - interval '2 days'
+      from generate_series(1, 5001) n$q$, v_live, v_c1));
+  perform pg_temp.must('CG-7 one run takes one bite', public.app_tokens_sweep() = 5000);
+  perform pg_temp.must('CG-7 and leaves the rest', pg_temp.owner_counts(format(
+    'select count(*) from public.app_tokens where connection_id = %L', v_live)) = 1);
+  perform pg_temp.must('CG-7 which the next run takes', public.app_tokens_sweep() = 1);
+  perform pg_temp.must('CG-7 and a run with nothing to do says so', public.app_tokens_sweep() = 0);
+
+  -- Made again, it is still the server's to call and nobody else's.
+  perform pg_temp.must('CG-7 the sweep is still the server''s to call and nobody else''s',
+    has_function_privilege('service_role', 'public.app_tokens_sweep()', 'execute')
+    and not has_function_privilege('authenticated', 'public.app_tokens_sweep()', 'execute')
+    and not has_function_privilege('anon', 'public.app_tokens_sweep()', 'execute'));
   raise notice 'CG-7 PASSED: the sweep erases what is over and keeps what a second use would be told by';
 end $$;
 

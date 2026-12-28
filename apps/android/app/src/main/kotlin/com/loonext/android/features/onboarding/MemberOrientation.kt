@@ -131,7 +131,7 @@ private fun Quote(note: String, from: String?) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
-            "“$note”",
+            t("trash.quoted", "text" to note),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurface,
         )

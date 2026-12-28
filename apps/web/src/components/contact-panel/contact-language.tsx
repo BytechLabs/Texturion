@@ -13,6 +13,7 @@ import { useCompany } from "@/lib/api/companies";
 import { useUpdateContact } from "@/lib/api/contacts";
 import { ApiError } from "@/lib/api/error";
 import type { ContactDetail } from "@/lib/api/types";
+import { sendEach } from "@/lib/api/send-each";
 import { offeredBesideDefault } from "@/lib/default-choice";
 
 /** The choice that follows the workspace: a select's values are strings, the stored one is null. */
@@ -72,7 +73,7 @@ export function ContactLanguage({
   function choose(value: Locale | null) {
     if (value === current) return;
     setPending(value);
-    update.mutate(
+    sendEach(update,
       { locale: value },
       {
         onSuccess: () =>

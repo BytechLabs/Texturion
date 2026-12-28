@@ -12,7 +12,7 @@ export const metadata: Metadata = buildMetadata({
   path: PATH,
 });
 
-/** The English 30-day guarantee. Body shared with /fr/remboursements. */
+/** When a payment is refunded, in English. Body shared with /fr/remboursements. */
 export default function RefundsPage() {
   return <RefundsPageBody locale="en" />;
 }

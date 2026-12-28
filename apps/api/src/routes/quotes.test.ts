@@ -405,13 +405,14 @@ describe("quote decisions", () => {
 });
 
 describe("POST /v1/quotes", () => {
-  function stubCreate(sb: SupabaseStub, opts: { conversation?: boolean; contact?: boolean } = {}) {
+  function stubCreate(sb: SupabaseStub, opts: { conversation?: boolean; contact?: boolean; paidIn?: string } = {}) {
     sb.on("GET", "/rest/v1/conversations", () =>
       opts.conversation === false
         ? []
         : [{ id: CONVERSATION_ID, contact_id: opts.contact === false ? null : CONTACT_ID }],
     );
-    sb.on("GET", "/rest/v1/companies", () => [{ billing_currency: "cad" }]);
+    sb.on("GET", "/rest/v1/companies", () => [{ country: "CA", billing_currency: "usd" }]);
+    sb.on("GET", "/rest/v1/stripe_connect_accounts", () => opts.paidIn ? [{ country: "CA", default_currency: opts.paidIn }] : []);
     sb.on("POST", "/rest/v1/quotes", () => [row({ status: "draft" })]);
   }
 
@@ -463,6 +464,7 @@ describe("POST /v1/quotes", () => {
       sb.on("GET", "/rest/v1/companies", () => [
         { billing_currency: "cad", subscription_status: "active", us_texting_enabled: true, country: "CA" },
       ]);
+      sb.on("GET", "/rest/v1/stripe_connect_accounts", () => []);
       sb.on("POST", "/rest/v1/conversations", () => [{ id: CONVERSATION_ID }]);
       sb.on("POST", "/rest/v1/conversation_events", () => []);
       sb.on("PATCH", "/rest/v1/contacts", () => []);
@@ -593,7 +595,21 @@ describe("POST /v1/quotes", () => {
     });
     const written = sb.find("POST", "/rest/v1/quotes")[0].body as Record<string, unknown>;
     expect(written.contact_id).toBe(CONTACT_ID);
+    // Their country's, not the currency they pay us in.
     expect(written.currency).toBe("cad");
+  });
+
+  it("writes a quote in the currency their card payments arrive in", async () => {
+    const sb = stubWithRole("member");
+    stubCreate(sb, { paidIn: "usd" });
+    stubFetch(jwksRoute(auth), sb.route);
+
+    await apiRequest(app, env, await auth.token(), "/v1/quotes", {
+      companyId: COMPANY_ID,
+      method: "POST",
+      body: body(),
+    });
+    expect(sb.find("POST", "/rest/v1/quotes")[0].body).toMatchObject({ currency: "usd" });
   });
 
   it("refuses an expiry already in the past", async () => {
