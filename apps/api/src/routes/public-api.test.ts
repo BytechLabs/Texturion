@@ -1409,6 +1409,37 @@ describe("#581 replaying a contact preserves its attribution", () => {
       deleted_at: null,
     });
   });
+
+  it("leaves a contact in the Trash when the key's maker may not restore it", async () => {
+    const ask = async (role: string, inTrash: boolean) => {
+      const sb = stubWithKey(["contacts:write"], role);
+      sb.on("POST", "/rest/v1/rpc/api_contact_number_owners", () => [
+        { id: "ct-gone", phone_e164: "+14165550100", deleted_at: "2026-01-01T00:00:00Z" },
+      ]);
+      sb.on("GET", "/rest/v1/contacts", () => (inTrash ? [{ id: "ct-gone" }] : []));
+      sb.on("POST", "/rest/v1/contacts", () => [{ id: "ct-gone", phone_e164: "+14165550100" }]);
+      stubFetch(jwksRoute(auth), sb.route);
+      const res = await publicRequest("/public/v1/contacts", {
+        method: "POST",
+        body: JSON.stringify({ phone_e164: "+14165550100", name: "Maria Alvarez" }),
+      });
+      return { res, sb };
+    };
+
+    const refused = await ask("member", true);
+    expect(refused.res.status).toBe(403);
+    await expect(refused.res.json()).resolves.toMatchObject({
+      error: { code: "forbidden", message: expect.stringContaining("in the Trash") },
+    });
+    expect(refused.sb.find("POST", "/rest/v1/contacts")).toHaveLength(0);
+    const [look] = refused.sb.find("GET", "/rest/v1/contacts");
+    expect(look.url.searchParams.get("company_id")).toBe(`eq.${COMPANY_ID}`);
+    expect(look.url.searchParams.get("purged_at")).toBe("is.null");
+
+    expect((await ask("admin", true)).res.status).toBe(201);
+    // Deleted forever: only the number is left, and it is free for a new contact.
+    expect((await ask("member", false)).res.status).toBe(201);
+  });
 });
 
 describe("the request counter", () => {

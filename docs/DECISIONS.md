@@ -12105,6 +12105,7 @@ Automatic texts was four phone screens long and Calling two, because every card 
 - **We assume nothing about a business.** What customers get without a person writing it is that business's voice, so each automatic text is off until somebody who runs the workspace turns it on in Settings, under Automatic texts.
 - **Two were on for everyone**: the reply to a text about an emergency, and the question after a finished task. Both are off now, for new workspaces and for every existing one where nobody ever saved that setting. A workspace that did save it, or wrote the reply's words, keeps what it chose.
 - **An emergency still alerts the crew at once.** That alert goes to the team, not to the customer.
+- **An owner hears from us that the emergency reply went off**, not from a customer. For you shows an owner or admin the text that stopped, with "Turn on" and "Leave it off". Either answer takes it away for the whole workspace, and so does the switch in Settings. It never comes back, and there is no email or push. Where emergency words were off, or the reply was already off, nothing changed and nothing is said.
 - **The answers to STOP and HELP stay**, because carriers require them.
 - **Setup doesn't ask about them.** A new workspace would have to decide about texts it hasn't needed yet, and off is already the safe answer.
 - A new automatic text follows the same rule: off, and its words are there to read the moment it is switched on.

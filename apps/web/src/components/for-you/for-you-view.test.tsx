@@ -107,6 +107,10 @@ vi.mock("@/lib/api/for-you", () => ({
 // #310: the waiting-room card reads the company view. Mocked here for the same
 // reason the others are — importing the real hook pulls the API client's
 // module-level env validation into a test about queue rendering.
+vi.mock("@/lib/api/companies", () => ({
+  useCompany: () => ({ data: undefined }),
+  useUpdateCompany: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}));
 vi.mock("@/lib/api/me-company", () => ({
   useMeCompany: () => ({ data: undefined }),
   // #540: the customise preference, driven from `state` so the tests below can

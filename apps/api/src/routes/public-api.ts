@@ -82,7 +82,7 @@ import { sealSigningSecret } from "../webhooks/signing-secret";
 import { keysetFilter, optionalIdempotencyKey, parseCursor, parseJsonBody, pathUuid, unwrap } from "./core/http";
 import { composeConversation } from "./compose";
 import { normalizeNanpPhone } from "./core/phone";
-import { contactNumberConflict, contactNumberOwner, contactNumberTaken } from "./core/contact-number";
+import { contactNumberConflict, contactNumberOwner, contactNumberTaken, refuseContactInTrash } from "./core/contact-number";
 
 /**
  * What a public read returns for a contact.
@@ -406,6 +406,7 @@ publicApiRoutes.post(
     const existing = await contactNumberOwner(db, companyId, phone);
     if (existing && existing.phone_e164 !== phone) return contactNumberTaken(c, existing.id);
     const live = existing?.deleted_at === null ? existing : null;
+    if (existing) await refuseContactInTrash(db, companyId, existing, c.get("role"));
 
     const write = live
       ? await db

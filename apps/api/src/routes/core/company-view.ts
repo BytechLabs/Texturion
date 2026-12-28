@@ -63,6 +63,9 @@ export const COMPANY_COLUMNS =
   // because company-view.writable.test.ts refuses the pairing otherwise — which is
   // exactly what it caught on this change.
   "emergency_reply_enabled," +
+  // D316: the reply was on without anybody choosing it, and an owner has yet to
+  // answer whether it comes back.
+  "emergency_reply_went_off," +
   // #552 — THESE FIVE WERE WRITABLE AND UNREADABLE, which is the worst pairing
   // of the two. `PATCH /v1/company` has accepted all of them for months
   // (routes/companies.ts) and this select list never carried any of them, so the
@@ -304,6 +307,7 @@ export function withEmergencyDerived<T extends Record<string, unknown>>(
   emergency_effective_keywords: string[];
   emergency_message_is_custom: boolean;
   emergency_keywords_are_custom: boolean;
+  emergency_reply_went_off: boolean;
 } {
   const owner =
     typeof company.emergency_message === "string"
@@ -328,6 +332,9 @@ export function withEmergencyDerived<T extends Record<string, unknown>>(
     emergency_effective_keywords: [...effectiveEmergencyKeywords(stored)],
     emergency_message_is_custom: effective.custom,
     emergency_keywords_are_custom: (stored ?? []).length > 0,
+    // Nothing to ask while no word is watched for: the reply couldn't go out.
+    emergency_reply_went_off:
+      company.emergency_reply_went_off === true && company.emergency_keyword_enabled !== false,
   };
 }
 

@@ -452,6 +452,13 @@ export const inboxEn = {
   whileWaitInvite: "Invite your crew",
   whileWaitHours: "Set your business hours",
 
+  // D316: the reply that went off, on For you until an owner answers.
+  emergencyReplyOffTitle: "Emergency texts no longer get a reply",
+  emergencyReplyOffBody: "Your team is still alerted. Customers used to get this:",
+  emergencyReplyLeaveOff: "Leave it off",
+  emergencyReplyStaysOff: "The reply stays off. You can turn it on in Settings, under Automatic texts.",
+  emergencyReplyIsOn: "Customers get the emergency reply again.",
+
   /* ── What "selected" says, and what a bulk action reports back ────────────
      `lib/inbox/bulk-selection.ts`, read by the inbox bar and the task bar.
 
@@ -909,6 +916,13 @@ export const inboxFr: Translated<typeof inboxEn> = {
   whileWaitContacts: "Importer vos clients",
   whileWaitInvite: "Inviter votre équipe",
   whileWaitHours: "Définir vos heures d'ouverture",
+
+  // D316: the reply that went off, on For you until an owner answers.
+  emergencyReplyOffTitle: "Les textos d’urgence ne reçoivent plus de réponse",
+  emergencyReplyOffBody: "Votre équipe est toujours alertée. Les clients recevaient ceci :",
+  emergencyReplyLeaveOff: "Laisser désactivée",
+  emergencyReplyStaysOff: "La réponse reste désactivée. Vous pouvez l’activer dans les paramètres, sous Textos automatiques.",
+  emergencyReplyIsOn: "Les clients reçoivent de nouveau la réponse d’urgence.",
 
   // --- La sélection multiple et ce qu'une action en lot rapporte -------------
   bulkSelectedCount: "Sélection : {count}",

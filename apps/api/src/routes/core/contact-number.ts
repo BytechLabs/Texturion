@@ -1,3 +1,5 @@
+import type { MemberRole } from "@loonext/shared";
+import { roleHasCapability } from "@loonext/shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Context } from "hono";
 
@@ -33,6 +35,32 @@ export function contactInTrash() {
     "This contact is in the Trash. Ask an owner or admin to restore it.",
     { key: "apiRefusals.contactInTrash" },
   );
+}
+
+/**
+ * Before a contact found by its number is saved again: refuses when it is in the
+ * Trash and this role may not restore it. One that was deleted forever isn't in
+ * the Trash any more, so its number is free for a new contact.
+ */
+export async function refuseContactInTrash(
+  db: SupabaseClient,
+  companyId: string,
+  contact: ContactNumberOwner,
+  role: MemberRole,
+): Promise<void> {
+  if (contact.deleted_at === null || roleHasCapability(role, "records.delete")) return;
+  const inTrash = unwrap<{ id: string }[]>(
+    await db
+      .from("contacts")
+      .select("id")
+      .eq("company_id", companyId)
+      .eq("id", contact.id)
+      .not("deleted_at", "is", null)
+      .is("purged_at", null)
+      .limit(1),
+    "contact in trash lookup",
+  );
+  if (inTrash.length > 0) throw contactInTrash();
 }
 
 export async function selectedContactNumber(db: SupabaseClient, companyId: string, contactId: string, requested: string) {
