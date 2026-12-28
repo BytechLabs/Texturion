@@ -649,9 +649,9 @@ enum ShellStrings {
             "shell.mfaCodeMismatch":
                 "Ce code ne correspond pas. Vérifiez votre application et essayez le suivant.",
 
-            "shell.regBusinessDetailsNeeded": "Fournissez les renseignements sur votre entreprise pour les textos vers les États-Unis",
-            "shell.regTextingDetailsNeeded": "Terminez la configuration des textos vers les États-Unis",
-            "shell.regFinishRegistration": "Continuer la configuration",
+            "shell.regBusinessDetailsNeeded": "Décrivez votre entreprise pour texter aux États-Unis",
+            "shell.regTextingDetailsNeeded": "Terminez la configuration pour texter aux États-Unis",
+            "shell.regFinishRegistration": "Continuer",
             "shell.needsYouRegistrationRejected": "Vos textos vers les États-Unis demandent une correction",
             "shell.needsYouRegistrationSuspended": "Vos textos vers les États-Unis sont arrêtés",
             "shell.needsYouRegistrationCode": "Vos textos vers les États-Unis attendent un code",

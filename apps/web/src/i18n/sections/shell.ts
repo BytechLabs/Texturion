@@ -551,9 +551,9 @@ export const shellFr: Translated<typeof shellEn> = {
     "Activation des textos sur votre numéro actuel. L'examen par le fournisseur prend habituellement quelques jours ouvrables. Les appels continuent de fonctionner pendant tout ce temps.",
   regPending:
     "Les textos vers les États-Unis s'activent en environ 3 à 7 jours ouvrables (approbation du fournisseur). Les appels, la réception de textos et les textos vers les numéros canadiens fonctionnent déjà.",
-  regBusinessDetailsNeeded: "Fournissez les renseignements sur votre entreprise pour les textos vers les États-Unis",
-  regTextingDetailsNeeded: "Terminez la configuration des textos vers les États-Unis",
-  regFinishRegistration: "Continuer la configuration",
+  regBusinessDetailsNeeded: "Décrivez votre entreprise pour texter aux États-Unis",
+  regTextingDetailsNeeded: "Terminez la configuration pour texter aux États-Unis",
+  regFinishRegistration: "Continuer",
   needsYouRegistrationRejected: "Vos textos vers les États-Unis demandent une correction",
   needsYouRegistrationSuspended: "Vos textos vers les États-Unis sont arrêtés",
   needsYouRegistrationCode: "Vos textos vers les États-Unis attendent un code",
