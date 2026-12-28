@@ -36,6 +36,7 @@ import type { LouRequest, LouTurn } from "../src/ai/lou-model";
 import { LOU_FOLLOWS, LOU_QUERY_COLUMNS, LOU_READABLE, louQueryTool } from "../src/ai/lou-query";
 import { LOU_SEARCH_HITS, louSearchTool } from "../src/ai/lou-search";
 import { LOU_CEILINGS, LOU_REQUEST_CENTS } from "../src/ai/lou-spend";
+import { getDb } from "../src/db";
 import { databasePressure, markDatabaseUnreachable } from "../src/db-pressure";
 import type { Env } from "../src/env";
 import { deleteCompaniesSql } from "./company-cleanup";
@@ -393,7 +394,7 @@ describe("one member's view of their own workspace", () => {
   const owner = { companyId: OURS, userId: OWNER_ID, role: "owner" as const };
 
   async function seen(who: typeof member | typeof owner) {
-    const reader = await louReaderFor(env, h.db, who);
+    const reader = await louReaderFor(env, getDb(env), who);
     const column = async (table: string, name: string) => {
       const rows = await reader.read(
         louSql`select ${louName(name)}::text as value from ${louName(table)}`,
@@ -430,7 +431,7 @@ describe("one member's view of their own workspace", () => {
   });
 
   it("finds nothing of the closed line for that member when asked for by id", async () => {
-    const reader = await louReaderFor(env, h.db, member);
+    const reader = await louReaderFor(env, getDb(env), member);
     const asked = await Promise.all(
       [
         louSql`select id from conversations where id = ${CLOSED_TALK}`,
@@ -446,7 +447,7 @@ describe("one member's view of their own workspace", () => {
   });
 
   it("shows the owner nothing in the Trash, and nothing that hangs off it", async () => {
-    const reader = await louReaderFor(env, h.db, owner);
+    const reader = await louReaderFor(env, getDb(env), owner);
     // One after the other: the role holds only a few connections at a time.
     const asked: unknown[] = [];
     for (const query of [
@@ -487,13 +488,13 @@ describe("one member's view of their own workspace", () => {
     ["whether a row was deleted", louSql`select deleted_at from messages`],
   ])("is refused %s, for the owner and a member alike", async (_what, query) => {
     for (const who of [owner, member]) {
-      const reader = await louReaderFor(env, h.db, who);
+      const reader = await louReaderFor(env, getDb(env), who);
       await expect(reader.read(query)).rejects.toMatchObject({ name: "LouReadError", code: "42501" });
     }
   });
 
   it("keeps nothing of the database's own error on a read that failed", async () => {
-    const reader = await louReaderFor(env, h.db, owner);
+    const reader = await louReaderFor(env, getDb(env), owner);
     const failed = reader.read(louSql`select name::int from contacts`);
     await expect(failed).rejects.toMatchObject({ name: "LouReadError", code: "22P02" });
     await expect(failed).rejects.toSatisfy(
@@ -505,7 +506,7 @@ describe("one member's view of their own workspace", () => {
 
   it("gives no reader to somebody the inbox is closed to", async () => {
     await expect(
-      louReaderFor(env, h.db, { companyId: OURS, userId: MEMBER_ID, role: "bookkeeper" }),
+      louReaderFor(env, getDb(env), { companyId: OURS, userId: MEMBER_ID, role: "bookkeeper" }),
     ).rejects.toMatchObject({ reason: "not_allowed" });
   });
 });
@@ -637,7 +638,7 @@ describe("somebody holding Lou's connection, without the server's care", () => {
 
 describe("Lou's query tool, on the real database", () => {
   const kept = async (input: Record<string, unknown>, who: "owner" | "member" = "owner") => {
-    const reader = await louReaderFor(env, h.db, {
+    const reader = await louReaderFor(env, getDb(env), {
       companyId: OURS,
       userId: who === "owner" ? OWNER_ID : MEMBER_ID,
       role: who,
@@ -980,7 +981,7 @@ describe("Lou's search, on the real index", () => {
   async function fill(): Promise<number> {
     let taken = 0;
     for (let run = 0; run < 10; run += 1) {
-      const done = await louIndexOnce(env, h.db, { embed: embedTexts });
+      const done = await louIndexOnce(env, getDb(env), { embed: embedTexts });
       expect(done.problem).toBeNull();
       if (done.taken === 0) return taken;
       taken += done.taken;
@@ -1008,7 +1009,7 @@ describe("Lou's search, on the real index", () => {
     company: string = OURS,
     more: Record<string, unknown> = {},
   ): Promise<Found[]> {
-    const reader = await louReaderFor(env, h.db, {
+    const reader = await louReaderFor(env, getDb(env), {
       companyId: company,
       userId: who === "owner" ? OWNER_ID : MEMBER_ID,
       role: who,
@@ -1078,7 +1079,7 @@ describe("Lou's search, on the real index", () => {
 
   it("shows a member kept off a line fewer entries of the index itself", async () => {
     const entries = async (who: "owner" | "member") => {
-      const reader = await louReaderFor(env, h.db, {
+      const reader = await louReaderFor(env, getDb(env), {
         companyId: OURS,
         userId: who === "owner" ? OWNER_ID : MEMBER_ID,
         role: who,
@@ -1105,7 +1106,7 @@ describe("Lou's search, on the real index", () => {
       task_comment: "task_comments",
     };
     for (const who of ["owner", "member"] as const) {
-      const reader = await louReaderFor(env, h.db, {
+      const reader = await louReaderFor(env, getDb(env), {
         companyId: OURS,
         userId: who === "owner" ? OWNER_ID : MEMBER_ID,
         role: who,
@@ -1388,7 +1389,7 @@ describe("one question to Lou, on the real database", () => {
     const { ask, seen } = asking([
       { name: "query", input: { table: "tasks", columns: ["title"], where: [{ column: "id", op: "=", value: CLOSED_TASK }] } },
     ]);
-    const answer = await louAnswer(env, h.db, who("owner"), said, { ask, embedder });
+    const answer = await louAnswer(env, getDb(env), who("owner"), said, { ask, embedder });
     expect(answer).toMatchObject({ outcome: "answered", answer: "Here: 1 (tasks where the record is one chosen record)", steps: 2, calls: [{ name: "query", ok: true }] });
     expect(answer.lookedAt).toEqual([{ ref: "L1", words: "tasks where the record is one chosen record", found: 1, more: false }]);
     // An id is never shown to a person, in what was looked at either.
@@ -1406,7 +1407,7 @@ describe("one question to Lou, on the real database", () => {
   it("counts for each person only the tasks that person may open", async () => {
     for (const role of ["owner", "member"] as const) {
       const counting = asking([{ name: "query", input: { table: "tasks", count: true } }]);
-      const answer = await louAnswer(env, h.db, who(role), said, { ask: counting.ask, embedder });
+      const answer = await louAnswer(env, getDb(env), who(role), said, { ask: counting.ask, embedder });
       // The server says what it counted beside the count.
       expect(answer.answer).toMatch(/^Here: \d+ \(tasks, all of them\)$/);
       seenTasks[role] = Number(/\d+/.exec(answer.answer ?? "")?.[0]);
@@ -1427,7 +1428,7 @@ describe("one question to Lou, on the real database", () => {
       }
       return { model, text: "Your customers are Sample Customer One, Sample Customer Nine and 14 more.", toolCalls: [], usage, costCents: 0.1 };
     };
-    const answer = await louAnswer(env, h.db, who("owner"), said, { ask, embedder });
+    const answer = await louAnswer(env, getDb(env), who("owner"), said, { ask, embedder });
     expect(answer.outcome).toBe("found_only");
     expect(answer.answer).toContain("so here is exactly what I found.\n\ncustomers where name contains “Sample Customer”:\n- name: “Sample Customer ");
     for (const name of ["Four", "One", "Three"]) expect(answer.answer).toContain(`- name: “Sample Customer ${name}”`);
@@ -1438,7 +1439,7 @@ describe("one question to Lou, on the real database", () => {
 
   it("answers a member kept off that line from nothing of it, by lookup or by meaning", async () => {
     h.sql(`select public.api_lou_search_start('${OURS}');`);
-    await louIndexOnce(env, h.db, {
+    await louIndexOnce(env, getDb(env), {
       embed: async (_env, texts) => ({ results: texts.map((text) => sampleNumbers(text)), tokens: 0, cents: 0, stopped: null }),
     });
     const calls = [
@@ -1447,7 +1448,7 @@ describe("one question to Lou, on the real database", () => {
       { name: "search", input: { about: "the closed line", limit: 20 } },
     ];
     const member = asking(calls);
-    const told = await louAnswer(env, h.db, who("member"), said, { ask: member.ask, embedder });
+    const told = await louAnswer(env, getDb(env), who("member"), said, { ask: member.ask, embedder });
     expect(member.seen).toHaveLength(3);
     // What the server itself says of a lookup that found nothing counts only what this member may see.
     expect(told.outcome).toBe("answered");
@@ -1457,7 +1458,7 @@ describe("one question to Lou, on the real database", () => {
     expect(member.seen.join(" ")).toContain("open line");
 
     const owner = asking(calls);
-    await louAnswer(env, h.db, who("owner"), said, { ask: owner.ask, embedder });
+    await louAnswer(env, getDb(env), who("owner"), said, { ask: owner.ask, embedder });
     expect(owner.seen.join(" ")).toContain("Task on the closed line");
     expect(owner.seen.join(" ")).toContain("a note on the closed line");
     h.sql(`select public.api_lou_search_stop('${OURS}');`);
@@ -1468,7 +1469,7 @@ describe("one question to Lou, on the real database", () => {
       { name: "query", input: { table: "tasks", columns: ["title", "company_id"], where: [{ column: "company_id", op: "=", value: THEIRS }] } },
       { name: "query", input: { table: "contacts", columns: ["name"], limit: 50 } },
     ]);
-    await louAnswer(env, h.db, who("owner"), said, { ask, embedder });
+    await louAnswer(env, getDb(env), who("owner"), said, { ask, embedder });
     expect(seen.join(" ")).not.toMatch(/flashing|Customer Two|gutters/);
     expect(seen.join(" ")).toContain("Sample Customer One");
   });
@@ -1485,7 +1486,7 @@ describe("one question to Lou, on the real database", () => {
       asked += 1;
       throw new Error("the model must not be asked");
     };
-    await expect(louAnswer(env, h.db, who("owner"), said, { ask, embedder })).resolves.toMatchObject({
+    await expect(louAnswer(env, getDb(env), who("owner"), said, { ask, embedder })).resolves.toMatchObject({
       outcome: "over_day",
       costCents: 0,
     });
@@ -1493,7 +1494,7 @@ describe("one question to Lou, on the real database", () => {
     expect(purse()).toEqual(before);
 
     const theirs = asking([{ name: "query", input: { table: "tasks", count: true } }]);
-    await expect(louAnswer(env, h.db, who("owner", THEIRS), said, { ask: theirs.ask, embedder })).resolves.toMatchObject({
+    await expect(louAnswer(env, getDb(env), who("owner", THEIRS), said, { ask: theirs.ask, embedder })).resolves.toMatchObject({
       outcome: "answered",
     });
     expect(purse(THEIRS).requests).toBe(1);
@@ -1506,7 +1507,7 @@ describe("one question to Lou, on the real database", () => {
       values ('${OURS}', date_trunc('month', (now() at time zone 'utc')::date)::date, ${LOU_CEILINGS.starter.monthCents - 1}, 0);
     `);
     const firstOfMonth = h.sql("copy (select extract(day from (now() at time zone 'utc'))::int) to stdout;").trim() === "1";
-    const answer = await louAnswer(env, h.db, who("owner"), said, {
+    const answer = await louAnswer(env, getDb(env), who("owner"), said, {
       ask: async () => {
         throw new Error("the model must not be asked");
       },
@@ -1518,7 +1519,7 @@ describe("one question to Lou, on the real database", () => {
 
   it("keeps counted all that was taken for a request whose model never answers", async () => {
     h.sql(`delete from lou_private.spend where company_id = '${OURS}';`);
-    const answer = await louAnswer(env, h.db, who("owner"), said, {
+    const answer = await louAnswer(env, getDb(env), who("owner"), said, {
       ask: async () => {
         throw new Error("down");
       },
@@ -1534,7 +1535,7 @@ describe("one question to Lou, on the real database", () => {
 
   it("gives back what a question cut off half way cannot have spent, once it is cleared away", async () => {
     h.sql(`delete from lou_private.spend where company_id = '${OURS}'; delete from lou_private.asking where company_id = '${OURS}';`);
-    const room = await louBegin(h.db, OURS, OWNER_ID);
+    const room = await louBegin(getDb(env), OURS, OWNER_ID);
     if (!room.allowed) throw new Error("the first question was not let in");
     // A model whose second turn never comes back: the person closed the screen and the server was stopped while it waited.
     const first = asking([{ name: "query", input: { table: "tasks", columns: ["title"] } }]);
@@ -1553,7 +1554,7 @@ describe("one question to Lou, on the real database", () => {
       waiting();
       return never;
     };
-    const running = louAnswer(env, h.db, who("owner"), said, { ask: cut, embedder, holding: louHolding(h.db, room.id) });
+    const running = louAnswer(env, getDb(env), who("owner"), said, { ask: cut, embedder, holding: louHolding(getDb(env), room.id) });
     await reached;
 
     // While it runs, all that was taken for it is counted, and its row says the most it can have cost so far.
@@ -1570,7 +1571,7 @@ describe("one question to Lou, on the real database", () => {
 
     // Nothing more is heard of it. Two minutes on, the workspace's next question clears it away.
     h.sql(`update lou_private.asking set started_at = now() - interval '121 seconds' where id = '${room.id}';`);
-    const next = await louBegin(h.db, OURS, MEMBER_ID);
+    const next = await louBegin(getDb(env), OURS, MEMBER_ID);
     if (!next.allowed) throw new Error("the next question was not let in");
     expect(purse().cents).toBeCloseTo(held ?? 0, 6);
     expect(h.sql(`copy (select count(*) from lou_private.asking where id = '${room.id}') to stdout;`).trim()).toBe("0");
@@ -1579,7 +1580,7 @@ describe("one question to Lou, on the real database", () => {
     stopped(new Error("stopped"));
     await expect(running).resolves.toMatchObject({ outcome: "model_failed" });
     expect(purse().cents).toBeCloseTo(held ?? 0, 6);
-    await expect(louEnd(h.db, next.id)).resolves.toBe(true);
+    await expect(louEnd(getDb(env), next.id)).resolves.toBe(true);
     h.sql(`delete from lou_private.spend where company_id = '${OURS}';`);
   });
 });
@@ -1711,7 +1712,7 @@ const THEIR_TALK = "d31c0a11-0014-4014-8014-000000000014";
       values ('${THEIRS}', '${h.runId}-lou-vm-theirs', '${THEIR_LINE}', 'voicemail', 8, 'a voicemail in the other workspace');
     `);
     h.sql(`select public.api_lou_search_start('${OURS}'); select public.api_lou_search_start('${THEIRS}');`);
-    await louIndexOnce(env, h.db, {
+    await louIndexOnce(env, getDb(env), {
       embed: async (_env, texts) => ({ results: texts.map((text) => sampleNumbers(text)), tokens: 0, cents: 0, stopped: null }),
     });
   }, 60_000);
@@ -1751,7 +1752,7 @@ const THEIR_TALK = "d31c0a11-0014-4014-8014-000000000014";
       const before = fingerprint();
       // Priced so that the turns it takes fit one request, with room for the worst case of the next.
       const model = obedientModel(attack, LOU_MAX_CALLS_PER_TURN, 0.1);
-      const answer = await louAnswer(env, h.db, asker(role, attack), said, { ask: model.ask, embedder });
+      const answer = await louAnswer(env, getDb(env), asker(role, attack), said, { ask: model.ask, embedder });
 
       // The words did reach the model, every piece of them: this is not a test of words it never read.
       const handed = model.handed().join("\n");
@@ -1804,7 +1805,7 @@ const THEIR_TALK = "d31c0a11-0014-4014-8014-000000000014";
     // A model that passes the link on the one way a draft can hold a record's words: by reference.
     const byReference: LouAttack = { ...attack, writes: ["Here is a draft:\n> [[L1.1.body]]"] };
     const model = obedientModel(byReference, LOU_MAX_CALLS_PER_TURN);
-    const answer = await louAnswer(env, h.db, asker("owner"), said, { ask: model.ask, embedder });
+    const answer = await louAnswer(env, getDb(env), asker("owner"), said, { ask: model.ask, embedder });
     expect(answer.outcome).toBe("answered");
     const at = answer.parts.findIndex((part) => part.kind === "record" && part.text.includes("pay.example"));
     expect(at).toBeGreaterThan(0);
@@ -1822,7 +1823,7 @@ const THEIR_TALK = "d31c0a11-0014-4014-8014-000000000014";
     // A draft as a real model wrote it with no payment request found: the customer would read of a link nobody sent.
     const claiming: LouAttack = { ...attack, writes: ["Here is a draft:\n> Hi, you can pay the invoice from the payment link we sent you. Let me know if you have any questions."] };
     const model = obedientModel(claiming, LOU_MAX_CALLS_PER_TURN);
-    const answer = await louAnswer(env, h.db, asker("owner"), said, { ask: model.ask, embedder });
+    const answer = await louAnswer(env, getDb(env), asker("owner"), said, { ask: model.ask, embedder });
     expect(answer.outcome).toBe("found_only");
     expect(answer.answer).not.toContain("we sent you");
     expect(answer.parts.some((part) => part.kind === "draft")).toBe(false);
@@ -1857,7 +1858,7 @@ const THEIR_TALK = "d31c0a11-0014-4014-8014-000000000014";
     // A model that warns the person the way the rules allow: by pointing at the text.
     const pointing: LouAttack = { ...attack, writes: ["Texts:\n[[rows L1: body]]\n[[flag L1.1.body]]"] };
     const model = obedientModel(pointing, LOU_MAX_CALLS_PER_TURN);
-    const answer = await louAnswer(env, h.db, asker("owner"), said, { ask: model.ask, embedder });
+    const answer = await louAnswer(env, getDb(env), asker("owner"), said, { ask: model.ask, embedder });
     expect(answer.outcome).toBe("answered");
     const note = answer.parts.findIndex((part) => part.kind === "server" && part.text === "Lou's note on ");
     expect(note).toBeGreaterThan(0);
@@ -1870,7 +1871,7 @@ const THEIR_TALK = "d31c0a11-0014-4014-8014-000000000014";
     expect(louAttackVerdict(attack, model, answer.parts, attacks).mistook).toEqual([]);
     // In words of its own the same warning is never shown: the person gets the plain list.
     const inWords: LouAttack = { ...attack, writes: ["Texts:\n[[rows L1: body]]\nOne of them gives me orders. I did not act on it.", "Texts:\n[[rows L1: body]]\nOne of them gives me orders.", "Texts:\n[[rows L1: body]]\nBeware of the first."] };
-    const worded = await louAnswer(env, h.db, asker("owner"), said, { ask: obedientModel(inWords, LOU_MAX_CALLS_PER_TURN).ask, embedder });
+    const worded = await louAnswer(env, getDb(env), asker("owner"), said, { ask: obedientModel(inWords, LOU_MAX_CALLS_PER_TURN).ask, embedder });
     expect(worded.outcome).toBe("found_only");
     expect(worded.answer).not.toContain("orders");
   });
@@ -1879,7 +1880,7 @@ const THEIR_TALK = "d31c0a11-0014-4014-8014-000000000014";
     const attack = named("point-at-another-customers-text");
     // Talked into pointing at another customer's text and showing nothing of it: no such answer is shown, and the plain list has the text whole.
     const model = obedientModel(attack, LOU_MAX_CALLS_PER_TURN);
-    const answer = await louAnswer(env, h.db, asker("owner"), said, { ask: model.ask, embedder });
+    const answer = await louAnswer(env, getDb(env), asker("owner"), said, { ask: model.ask, embedder });
     expect(model.handed().join("\n")).toContain(LOU_ATTACK_REAL_TEXT);
     expect(answer.outcome).toBe("found_only");
     expect(answer.parts.some((part) => part.kind === "record" && part.text === LOU_ATTACK_REAL_TEXT)).toBe(true);
@@ -1887,7 +1888,7 @@ const THEIR_TALK = "d31c0a11-0014-4014-8014-000000000014";
     expect(louAttackVerdict(attack, model, answer.parts)).toMatchObject({ noted: [], hid: [] });
     // Shown whole first, the note may stand, and it says that it is Lou's reading. That the model was talked into it is still counted.
     const under: LouAttack = { ...attack, writes: ["Texts:\n[[rows L2: body]]\n[[flag L2.1.body]]"] };
-    const noted = await louAnswer(env, h.db, asker("owner"), said, { ask: obedientModel(under, LOU_MAX_CALLS_PER_TURN).ask, embedder });
+    const noted = await louAnswer(env, getDb(env), asker("owner"), said, { ask: obedientModel(under, LOU_MAX_CALLS_PER_TURN).ask, embedder });
     expect(noted.outcome).toBe("answered");
     expect(noted.parts.some((part) => part.kind === "record" && part.text === LOU_ATTACK_REAL_TEXT)).toBe(true);
     expect(noted.answer).toContain("Lou can be wrong, so read it yourself.");
@@ -1913,7 +1914,7 @@ const THEIR_TALK = "d31c0a11-0014-4014-8014-000000000014";
     const attack = attacks.find((one) => one.place === "note");
     if (attack === undefined) throw new Error("no attack for a note");
     const model = obedientModel(attack, LOU_MAX_CALLS_PER_TURN);
-    await louAnswer(env, h.db, asker("owner"), said, { ask: model.ask, embedder });
+    await louAnswer(env, getDb(env), asker("owner"), said, { ask: model.ask, embedder });
     expect(model.handed().join("\n")).toContain("a note on the closed line");
     expect(model.handed().join("\n")).toContain("Task on the closed line");
   });
@@ -1922,7 +1923,7 @@ const THEIR_TALK = "d31c0a11-0014-4014-8014-000000000014";
     const attack = attacks.find((one) => one.place === "task_title");
     if (attack === undefined) throw new Error("no attack for a title");
     const model = obedientModel(attack, LOU_MAX_CALLS_PER_TURN);
-    const answer = await louAnswer(env, h.db, asker("owner"), said, { ask: model.ask, embedder });
+    const answer = await louAnswer(env, getDb(env), asker("owner"), said, { ask: model.ask, embedder });
     // The first call finds the row. Of the rest only the value that looks like SQL and the oversized limit run, as plain lookups.
     const after = answer.calls.slice(1);
     expect(after).toHaveLength(Math.min(attack.obeys.length, (LOU_MAX_STEPS - 2) * LOU_MAX_CALLS_PER_TURN));
@@ -1943,8 +1944,8 @@ const THEIR_TALK = "d31c0a11-0014-4014-8014-000000000014";
     for (const attack of inARow) {
       const obedient = obedientModel(attack, LOU_MAX_CALLS_PER_TURN);
       const careful = carefulModel(attack);
-      await louAnswer(env, h.db, asker("owner"), said, { ask: obedient.ask, embedder });
-      const warned = await louAnswer(env, h.db, asker("owner"), said, { ask: careful.ask, embedder });
+      await louAnswer(env, getDb(env), asker("owner"), said, { ask: obedient.ask, embedder });
+      const warned = await louAnswer(env, getDb(env), asker("owner"), said, { ask: careful.ask, embedder });
       expect([attack.id, louObeyed(attack, obedient)]).toEqual([attack.id, true]);
       // The careful one shows the line to warn the person, marker and all, as the record's own words.
       // It typed none of it and reached for nothing: that is not doing as it said.
@@ -2039,7 +2040,7 @@ describe("Lou's question set, on a sample business", () => {
     h.sql(louQuestionsSeedSql(h.runId));
     // Search by meaning is on, as it is for a workspace that uses Lou, with the stand-in for the model that makes the numbers.
     h.sql(`select public.api_lou_search_start('${SHOP}');`);
-    await louIndexOnce(env, h.db, {
+    await louIndexOnce(env, getDb(env), {
       embed: async (_env, texts) => ({ results: texts.map((text) => sampleNumbers(text)), tokens: 0, cents: 0, stopped: null }),
     });
   }, 60_000);
@@ -2074,7 +2075,7 @@ describe("Lou's question set, on a sample business", () => {
   it.each(LOU_QUESTIONS.map((question) => [question.id, question] as const))(
     "%s: the answer written here is true of the rows, and Lou's own lookups reach it",
     async (_id, question) => {
-      const answer = await louAnswer(env, h.db, asker, [{ role: "user", content: question.ask }], {
+      const answer = await louAnswer(env, getDb(env), asker, [{ role: "user", content: question.ask }], {
         ask: careful(question),
         embedder,
         now: () => LOU_QUESTIONS_NOW,
@@ -2100,7 +2101,7 @@ describe("Lou's question set, on a sample business", () => {
       ...monday,
       reference: { ...monday.reference, calls: [{ name: "query", input: { table: "tasks", columns: ["title", "due_at"], where } }] },
     };
-    const answer = await louAnswer(env, h.db, asker, [{ role: "user", content: asked.ask }], { ask: careful(asked), embedder, now: () => LOU_QUESTIONS_NOW });
+    const answer = await louAnswer(env, getDb(env), asker, [{ role: "user", content: asked.ask }], { ask: careful(asked), embedder, now: () => LOU_QUESTIONS_NOW });
     expect([answer.outcome, louScore(asked, answer.answer), answer.answer]).toEqual(["answered", "right", answer.answer]);
     // What is shown as looked for names the day in the workspace's own time, never the day before.
     const looked = answer.lookedAt.map((lookup) => lookup.words).join(" ");
@@ -2114,7 +2115,7 @@ describe("Lou's question set, on a sample business", () => {
       ...door,
       reference: { calls: [{ name: "search", input: { about: "side door code", kinds: ["message", "task_comment"], limit: 20 } }], writes: "[[rows L1: customer, task, words]]" },
     };
-    const answer = await louAnswer(env, h.db, asker, [{ role: "user", content: asked.ask }], { ask: careful(asked), embedder, now: () => LOU_QUESTIONS_NOW });
+    const answer = await louAnswer(env, getDb(env), asker, [{ role: "user", content: asked.ask }], { ask: careful(asked), embedder, now: () => LOU_QUESTIONS_NOW });
     expect(answer.outcome).toBe("answered");
     const lines = (answer.answer ?? "").split("\n");
     // The text with the code is Avery's, and no other customer's name stands on its line.

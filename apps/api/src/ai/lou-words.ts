@@ -554,7 +554,7 @@ const SUM_SAID: readonly (readonly [RegExp, string])[] = [
   [/\b(?:equals|is|comes to|makes|égale|font|fait|donne)\b/gu, " = "],
 ];
 const SUM_SIGNS: readonly (readonly [RegExp, string])[] = [
-  [/[×·*]|(?<=\d\s*)x(?=\s*\d)/gu, " * "],
+  [/[×\u00B7*]|(?<=\d\s*)x(?=\s*\d)/gu, " * "],
   [/÷/gu, " / "],
   [/[−–]/gu, " - "],
   [/≈/gu, " = "],
