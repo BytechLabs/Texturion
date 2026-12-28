@@ -348,7 +348,7 @@ describe("a token that is ours is counted", () => {
   it("before it is looked up, by its hash, and is not looked up when that is too many", async () => {
     const before = counter(false);
     const { answer, harness, minted } = await askCounted({ APP_COUNT_300_PER_MINUTE: before });
-    expect(answer).toEqual({ answer: "too_many", retryAfterSeconds: 60 });
+    expect(answer).toEqual({ answer: "too_many", limit: "token_requests_before_lookup", retryAfterSeconds: 60 });
     expect(before.limit.mock.calls).toEqual([[{ key: `token_requests_before_lookup:${minted.hash}` }]]);
     expect(harness.calls).toEqual([]);
     expect(Object.isFrozen(answer)).toBe(true);
@@ -374,7 +374,7 @@ describe("a token that is ours is counted", () => {
   it("and a connection that asks too often is stopped before it uses the workspace's count", async () => {
     const threeHundred = counter(true);
     const { answer } = await askCounted({ APP_COUNT_60_PER_MINUTE: counter(false), APP_COUNT_300_PER_MINUTE: threeHundred });
-    expect(answer).toEqual({ answer: "too_many", retryAfterSeconds: 60 });
+    expect(answer).toEqual({ answer: "too_many", limit: "connection_requests", retryAfterSeconds: 60 });
     expect(threeHundred.limit).toHaveBeenCalledOnce();
   });
 
@@ -383,7 +383,7 @@ describe("a token that is ours is counted", () => {
       endpoint("POST", HOLDER, () => [personRow]),
       endpoint("POST", AUTHORIZE, () => member()),
     ], "mcp");
-    expect(answer).toEqual({ answer: "too_many", retryAfterSeconds: 60 });
+    expect(answer).toEqual({ answer: "too_many", limit: "connection_requests", retryAfterSeconds: 60 });
     expect(harness.callsTo("POST", AUTHORIZE)).toEqual([]);
   });
 
@@ -402,7 +402,7 @@ describe("a token that is ours is counted", () => {
       limit: vi.fn(async ({ key }: { key: string }) => ({ success: !key.startsWith("company_requests:") })),
     };
     const { answer } = await askCounted({ APP_COUNT_60_PER_MINUTE: counter(true), APP_COUNT_300_PER_MINUTE: threeHundred });
-    expect(answer).toEqual({ answer: "too_many", retryAfterSeconds: 60 });
+    expect(answer).toEqual({ answer: "too_many", limit: "company_requests", retryAfterSeconds: 60 });
   });
 
   it.each([

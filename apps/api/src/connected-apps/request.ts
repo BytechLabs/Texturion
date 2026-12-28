@@ -1,9 +1,8 @@
 /**
  * What a request with a connected app's token is answered (D275).
  *
- * Nothing mounts this yet. The step that does names the place, and only routes
- * written for apps go behind it: a bot has no person, so a route that asks who
- * the person is would find nobody.
+ * Only routes written for apps go behind it: a bot has no person, so a route
+ * that asks who the person is would find nobody.
  */
 import { PUBLIC_API_VERSION, PUBLIC_API_VERSION_HEADER } from "@loonext/shared";
 import type { ErrorCode } from "@loonext/shared";
@@ -14,6 +13,7 @@ import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { getEnv } from "../env";
 import { errorResponse } from "../http/errors";
+import { loggedPath } from "../observability/scrub";
 import { appAtTheDoor } from "./door";
 import type { AppAudience, AppDoorAnswer } from "./door";
 import { hasAppTokenShape } from "./token";
@@ -70,6 +70,9 @@ export function appTokenAuth(audience: AppAudience) {
       return next();
     }
 
+    // A string that only looks like a token is anybody's to send, as often
+    // as they like, and says nothing about an app: no line for it.
+    if (answer.answer !== "nobody" || answer.why !== "not_ours") console.warn(refusalLine(c, answer));
     if (answer.answer === "nobody") c.header("WWW-Authenticate", "Bearer");
     if (answer.answer === "off") c.header("Retry-After", String(APP_OFF_RETRY_AFTER_SECONDS));
     if (answer.answer === "too_many") c.header("Retry-After", String(answer.retryAfterSeconds));
@@ -92,6 +95,58 @@ const REFUSALS = Object.freeze({
 
 function refuse(c: Context, code: ErrorCode, message: string) {
   return errorResponse(c, code, message);
+}
+
+/** Tells an app that what it sent cannot be read, in the same plain English. */
+export function appSentWrong(c: Context, message: string) {
+  return refuse(c, "validation_failed", message);
+}
+
+/** A part of a path that is a word or an id. Anything longer or odder may be a secret somebody put there. */
+const PLAIN_PATH_PART = /^[\w-]{0,36}$/;
+/** The methods a line names. Any other word in that place is the sender's own. */
+const METHODS: ReadonlySet<string> = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]);
+/** Cloudflare's own name for a request. Anything else in that header is the sender's. */
+const RAY = /^[0-9a-f]{16}-[A-Z]{3}$/;
+
+/**
+ * One line for our own logs about a request the door turned away: which
+ * answer, why nobody, which count was full. The token is never in it, also
+ * not when somebody put one in the path, and neither is the address the
+ * request came from.
+ */
+function refusalLine(c: Context, answer: Exclude<AppDoorAnswer, { answer: "holder" }>): string {
+  const detail =
+    answer.answer === "nobody" ? ` why=${answer.why}` : (answer.answer === "too_many" ? ` limit=${answer.limit}` : "");
+  const path = loggedPath(c.req.url)
+    .split("/")
+    .slice(0, 8)
+    .map((part) => (PLAIN_PATH_PART.test(part) ? part : "[long]"))
+    .join("/");
+  const ray = c.req.header("cf-ray") ?? "";
+  const method = METHODS.has(c.req.method) ? c.req.method : "[method]";
+  return `[app door] ${answer.answer}${detail}: ${method} ${path} ray=${RAY.test(ray) ? ray : "-"}`;
+}
+
+/**
+ * A route that was not written for apps answers one with this. The app is who
+ * it says it is, so this is no 401: what it asked for is not there for it.
+ */
+export function notForApps(c: Context) {
+  return refuse(c, "forbidden", "A connected app cannot use this part of the API.");
+}
+
+/**
+ * Only an app with no person behind it passes: a workspace's own app, or one
+ * of ours that connects as a bot. A person's app reads as that person, with
+ * that person's hidden numbers, and no route here does that yet.
+ */
+export function requireBot() {
+  return defineMiddleware<AppEnv>(async (c, next) => {
+    const app = c.get("connectedApp");
+    if (app === undefined || app.person !== null) return notForApps(c);
+    return next();
+  });
 }
 
 /**

@@ -57,6 +57,7 @@ import { sweepLiveUpdates } from "./live/outbox";
 import { settleStoredFilesTotal } from "./storage/ceiling";
 import { matchStoredFiles } from "./storage/match";
 import { app, CRON_JOBS } from "./index";
+import { publicApiRoutes } from "./routes/public-api";
 import {
   failStuckOutboundSends,
   pruneWebhookEvents,
@@ -278,6 +279,21 @@ describe("CORS (SPEC §7: exact origin, enumerated methods/headers, none on /web
       expect(preflight.headers.get("access-control-allow-origin")).toBeNull();
       expect(preflight.headers.get("access-control-allow-methods")).toBeNull();
     }
+  });
+});
+
+describe("the public API's own path", () => {
+  it("holds only the routes of its one router, so a bot is refused on every route nobody opened to it", () => {
+    // routes/public-api-bot.test.ts asks every route of that router as a bot.
+    // A second router under the same path would be a way round that walk.
+    const own = new Set(publicApiRoutes.routes.map((route) => `${route.method} ${route.path}`));
+    // Every route whose first part is "public", or could stand for it.
+    const under = app.routes
+      .filter((route) => /^\/?(?:public\b|[:*])/.test(route.path))
+      .map((route) => `${route.method} ${route.path}`);
+    expect(under.filter((route) => own.has(route)).length).toBeGreaterThanOrEqual(10);
+    // The rest is what runs in front of every request, and nothing that answers one.
+    expect([...new Set(under.filter((route) => !own.has(route)))]).toEqual(["ALL /*"]);
   });
 });
 

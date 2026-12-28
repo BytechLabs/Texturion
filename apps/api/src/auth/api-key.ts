@@ -2,6 +2,7 @@ import { API_KEY_PREFIX, API_KEY_REQUESTS_PER_MINUTE, apiKeyAllows, PUBLIC_API_V
 import type { ApiKeyScope, MemberRole } from '@loonext/shared';
 import { defineMiddleware } from "hono/handler";
 
+import { notForApps } from "../connected-apps/request";
 import { hasAppTokenShape } from "../connected-apps/token";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
@@ -206,6 +207,8 @@ export function apiKeyAuth() {
  */
 export function requireScope(scope: ApiKeyScope) {
   return defineMiddleware<AppEnv>(async (c, next) => {
+    // A connected app is not a key. Only a route written for apps answers one.
+    if (c.get("connectedApp") !== undefined) return notForApps(c);
     const granted = c.get("apiKeyScopes") ?? [];
     if (!apiKeyAllows(granted, scope)) {
       return errorResponse(

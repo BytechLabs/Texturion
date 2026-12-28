@@ -75,10 +75,14 @@ export type AppDoorAnswer =
   /** We switched the app off, or every app. It works again when we switch it back on, so: try later. */
   | { readonly answer: "off" }
   /** More requests in a minute than the token, its connection or its workspace may make. */
-  | { readonly answer: "too_many"; readonly retryAfterSeconds: number };
+  | { readonly answer: "too_many"; readonly limit: AppRequestLimit; readonly retryAfterSeconds: number };
+
+/** The three counts a request passes, in the order it passes them. Said in logs, never to the app. */
+export type AppRequestLimit = "token_requests_before_lookup" | "connection_requests" | "company_requests";
 
 const nobody = (why: AppNobody): AppDoorAnswer => Object.freeze({ answer: "nobody", why });
-const tooMany = (retryAfterSeconds: number): AppDoorAnswer => Object.freeze({ answer: "too_many", retryAfterSeconds });
+const tooMany = (limit: AppRequestLimit, retryAfterSeconds: number): AppDoorAnswer =>
+  Object.freeze({ answer: "too_many", limit, retryAfterSeconds });
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const isUuid = (value: unknown): value is string => typeof value === "string" && UUID.test(value);
@@ -177,7 +181,7 @@ export async function appAtTheDoor(
   const { kind } = read;
 
   const beforeLookup = await appEdgeTake(env, "token_requests_before_lookup", read.hash);
-  if (!beforeLookup.allowed) return tooMany(beforeLookup.retryAfterSeconds);
+  if (!beforeLookup.allowed) return tooMany("token_requests_before_lookup", beforeLookup.retryAfterSeconds);
 
   const { data, error } = await db.rpc("app_token_holder", { p_token_hash: read.hash, p_audience: audience });
   if (error) throw new Error(`app token lookup failed: ${error.message}`);
@@ -200,7 +204,7 @@ export async function appAtTheDoor(
   // stopped here: before the read of its person's membership, and before it uses
   // up what the workspace's other apps and keys share.
   const forConnection = await appEdgeTake(env, "connection_requests", row.connection_id);
-  if (!forConnection.allowed) return tooMany(forConnection.retryAfterSeconds);
+  if (!forConnection.allowed) return tooMany("connection_requests", forConnection.retryAfterSeconds);
 
   let person: AppPerson | null = null;
   if (row.person_id !== null) {
@@ -229,7 +233,7 @@ export async function appAtTheDoor(
 
   // The workspace's count comes last, once it is somebody's request for certain.
   const forCompany = await appEdgeTake(env, "company_requests", row.company_id);
-  if (!forCompany.allowed) return tooMany(forCompany.retryAfterSeconds);
+  if (!forCompany.allowed) return tooMany("company_requests", forCompany.retryAfterSeconds);
 
   return Object.freeze({
     answer: "holder",

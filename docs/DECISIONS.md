@@ -11994,3 +11994,15 @@ The website's settings offered a passkey as the second step, and the sign-in pag
 - **The iPhone app goes to Apple only after its own tests passed on that very commit**, on the newest iOS and on iOS 17. When there was no Mac, starting those jobs again is enough, and the app goes out then.
 - **Started again, they ask for GitHub's Intel Macs**, which are free here, have the same Xcode and a line of their own. The build that goes to Apple asks for one at once.
 - **Nothing on main waits for a release.** A commit on top of one that isn't live yet is checked in full, and may be the one that ships it.
+
+## D314 - what a workspace's bot reads through the API (adds to D275)
+
+A bot is a connected app with no person behind it: a workspace's own app, or one of ours that connects for the whole company. It has the permissions and the phone numbers an owner gave it, and no role.
+
+- **Its numbers are the ones it sees.** A conversation, and its texts, on any other number are not there for it, hidden or not. A crew member's numbers work the other way round: everything is seen except what an owner hid.
+- **It reads the texts of a conversation, and never the crew's notes in it.** No permission of a bot names notes.
+- **It sees every customer.** A customer belongs to the workspace and to no number, as for a crew member with hidden numbers.
+- **It sees a task that belongs to no conversation, and a task of a conversation on its numbers.**
+- **A bot with no number left** still sees customers and the tasks of no conversation, and no conversation.
+- **Only a route written for apps answers one.** The four that read are open to a bot, and none to an app that acts for a person. Adding, changing and texting stay closed until a bot's name shows beside what it did.
+- An API key reads as before, as the person who made it.
