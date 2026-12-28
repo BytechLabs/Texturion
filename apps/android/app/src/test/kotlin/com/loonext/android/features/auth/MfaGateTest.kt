@@ -12,6 +12,7 @@ import com.loonext.android.features.tasks.TaskTestServer
 import com.loonext.android.ui.theme.LoonextTheme
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -37,6 +38,10 @@ class MfaGateTest {
 
     private var isProved = false
     private val window by lazy { WindowReader(compose) }
+
+    /** Kept for the whole run, and the next test's app would load that company's lists. */
+    @After
+    fun leaveTheCompany() = runBlocking { server.graph.prefs.setActiveCompany(null) }
 
     private fun show() {
         runBlocking { server.graph.prefs.setActiveCompany("co_1") }
