@@ -94,7 +94,7 @@ export function louProposeTool(ledger: LouLedger, proposing: LouProposing): LouT
     spec: {
       name: "propose",
       description:
-        "Propose changes for the person to confirm. Nothing changes until they press, so never say a change is done. " +
+        "Propose changes for the person to confirm. Nothing changes until they press, and Loonext says under your answer what is proposed. " +
         `Look the records up first, and ask actions what the operation takes. ${LOU_ROWS_NOTE}`,
       parameters: {
         type: "object",
@@ -147,7 +147,9 @@ export function louProposeTool(ledger: LouLedger, proposing: LouProposing): LouT
           press: pressSays(requests),
         })),
         waiting: proposing.proposals.length,
-        note: "Nothing has changed. The person sees these under your answer and presses Confirm or not. Say what you propose in a sentence. Never say it is done.",
+        note:
+          "Nothing has changed. Loonext lists these under your answer, and the person presses Confirm or not. " +
+          "In your answer show the records by reference, such as [[rows L1: title]], and write no sentence of your own about the change.",
       };
     },
   };

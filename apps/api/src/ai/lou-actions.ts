@@ -26,13 +26,26 @@ const PRESS_WORDS: Record<LouPress, string> = {
   careful: "a setting, a deletion or a merge: the person presses for each one",
 };
 
+/** What an operation is about, by where its route starts: `PATCH /v1/tasks/:id` is about tasks. */
+function areaOf(op: string): string {
+  return (op.split(" ")[1] ?? "").split("/")[2] ?? "";
+}
+
 /**
- * The operations somebody with this role may be offered, one line each, for Lou's
- * instructions. Grouped by what a press means, so the rule is said three times and not
+ * What somebody with this role may have Lou propose changes to. Short enough for Lou's
+ * instructions: the operations of one of them are asked for when they are needed.
+ */
+export function louActionAreas(role: MemberRole): string[] {
+  return [...new Set(louOperationsFor(role).map((operation) => areaOf(operation.op)))].toSorted();
+}
+
+/**
+ * The operations somebody with this role may be offered, one line each, of everything or
+ * of one area. Grouped by what a press means, so the rule is said three times and not
  * once a line.
  */
-export function louActionList(role: MemberRole): string {
-  const offered = louOperationsFor(role);
+export function louActionList(role: MemberRole, about: string | null = null): string {
+  const offered = louOperationsFor(role).filter((operation) => about === null || areaOf(operation.op) === about);
   const groups = (Object.keys(PRESS_WORDS) as LouPress[]).map((press) => {
     const lines = offered
       .filter((operation) => operation.press === press)
@@ -74,20 +87,19 @@ export const louActionsTool: LouTool<{ readonly role: MemberRole }> = {
   spec: {
     name: "actions",
     description:
-      "What an operation from your list takes: its path ids, body and query. " +
-      "Ask before you propose one. You never change anything yourself: you propose, and the person presses.",
+      "What you may propose. Give about to list the operations of one area, then names to learn what up to three of them take: " +
+      "path ids, body and query. Ask before you propose. You never change anything yourself: you propose, and the person presses.",
     parameters: {
       type: "object",
       properties: {
+        about: { type: "string", description: "An area from your instructions, such as tasks." },
         names: {
           type: "array",
-          description: "Operation names exactly as in your list, such as PATCH /v1/tasks/:id.",
+          description: "Operation names exactly as listed, such as PATCH /v1/tasks/:id.",
           items: { type: "string" },
-          minItems: 1,
           maxItems: LOU_ACTIONS_AT_ONCE,
         },
       },
-      required: ["names"],
     },
   },
   run(input, { role }) {
@@ -95,7 +107,12 @@ export const louActionsTool: LouTool<{ readonly role: MemberRole }> = {
       ? input.names.filter((name): name is string => typeof name === "string")
       : [];
     if (names.length === 0) {
-      return Promise.reject(new LouToolRefusalError("Give one to three operation names from your list."));
+      const about = typeof input.about === "string" ? input.about.trim().toLowerCase() : "";
+      const areas = louActionAreas(role);
+      if (!areas.includes(about)) {
+        return Promise.reject(new LouToolRefusalError(`Give about, one of: ${areas.join(", ")}. Or give one to three operation names.`));
+      }
+      return Promise.resolve({ about, operations: louActionList(role, about) });
     }
     const offered = new Map(louOperationsFor(role).map((operation) => [operation.op, operation]));
     const actions = [];

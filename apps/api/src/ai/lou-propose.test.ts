@@ -121,7 +121,7 @@ describe("the propose tool", () => {
   it("tells Lou how rows are named, and never asks for an id", () => {
     const { tool } = setUp();
     expect(tool.spec.description).toContain("L1.2");
-    expect(tool.spec.description).toContain("never say a change is done");
+    expect(tool.spec.description).toContain("Nothing changes until they press");
     expect(JSON.stringify(tool.spec)).not.toContain("uuid");
     expect(tool.spec.description.length).toBeLessThan(900);
   });
