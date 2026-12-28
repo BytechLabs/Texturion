@@ -10,6 +10,7 @@ import androidx.core.telecom.CallControlScope
 import androidx.core.telecom.CallEndpointCompat
 import androidx.core.telecom.CallsManager
 import com.loonext.android.core.diag.CallFlowLog
+import com.loonext.android.features.calls.knownCallerName
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -125,6 +126,9 @@ class TelecomCallRegistry(
         fun showIncomingCall(session: String, callerName: String, callerNumber: String)
         fun cancelIncomingCall(session: String)
 
+        /** The ring for [session] is showing and we now know better who is calling. */
+        fun updateIncomingCall(session: String, callerName: String, callerNumber: String) {}
+
         /** Telecom accepted the inbound call keyed [session]. Evidence only (ring
          *  beacons): nothing on the call path may depend on it, hence the no-op
          *  default. */
@@ -159,6 +163,10 @@ class TelecomCallRegistry(
         val transferId: String? = null,
     ) {
         @Volatile var scope: CallControlScope? = null
+
+        /** Who the ring says is calling. Blank until known. */
+        var callerName = ""
+        var callerNumber = ""
 
         /**
          * The user answered this call (onAnswer fired) — a PERSISTENT signal, set
@@ -265,6 +273,8 @@ class TelecomCallRegistry(
         if (session.isBlank()) return
         registerOnce()
         val entry = CallEntry(session, CallAttributesCompat.DIRECTION_INCOMING, transferId)
+        entry.callerName = knownCallerName(callerName, callerNumber).orEmpty()
+        entry.callerNumber = callerNumber
         val registered = entries.compute(session) { _, previous ->
             // A fresh transfer can reuse the session while Telecom is still
             // releasing its old ring. A promoted fork cannot reopen it.
@@ -272,7 +282,10 @@ class TelecomCallRegistry(
                 (transferId != null && previous.teardownComplete && previous.transferId != transferId)
             ) entry else previous
         }
-        if (registered !== entry) return
+        if (registered !== entry) {
+            registered?.let { learnCaller(it, callerName, callerNumber) }
+            return
+        }
         CallFlowLog.log("telecom", "OS call registered sess=${CallFlowLog.tail(session)}")
         // SELF-MANAGED reality: Telecom draws no incoming UI, so WE ring. Posted
         // once per fresh registration (a duplicate push/INVITE returned above, so
@@ -293,8 +306,33 @@ class TelecomCallRegistry(
             // progress" the moment media connects.
             text = CallNotifier.incomingRingText(ringTitle).orEmpty(),
         )
-        launchAddCall(entry, callerName, callerNumber, address = callerNumber)
+        launchAddCall(entry, ringTitle, callerNumber, address = callerNumber)
         armRingWindow(entry)
+    }
+
+    /**
+     * The push rings before the call itself arrives, and it can know less about the caller.
+     * What the call adds goes onto the ring that is already showing, without ringing again.
+     */
+    private fun learnCaller(entry: CallEntry, callerName: String, callerNumber: String) {
+        val (name, number) = synchronized(entry) {
+            if (entry.terminated || entry.answerRequested) return
+            // Without a number the call brings only a stand-in such as "Unknown caller".
+            val learned = knownCallerName(callerName, callerNumber)
+                ?.takeUnless { callerNumber.isBlank() && entry.callerName.isNotEmpty() }
+            val name = learned ?: entry.callerName
+            val number = callerNumber.ifBlank { entry.callerNumber }
+            if (name == entry.callerName && number == entry.callerNumber) return
+            entry.callerName = name
+            entry.callerNumber = number
+            name to number
+        }
+        runCatching { bridge.updateIncomingCall(entry.key, name, number) }
+    }
+
+    /** End every call the user answered here, connected or not. */
+    fun endAnswered() {
+        entries.values.filter { it.answerRequested && !it.terminated }.forEach { declineFromNotification(it.key) }
     }
 
     /**
@@ -410,7 +448,11 @@ class TelecomCallRegistry(
         if (entries.putIfAbsent(key, entry) != null) return
         // Same reason as inbound: our own FGS is what grants the mic in the
         // background and keeps the process alive if the app is swiped away.
-        CallForegroundService.start(appContext, calleeName.ifBlank { deviceCopy("telephony.ongoingCall") })
+        CallForegroundService.start(
+            appContext,
+            title = calleeName.ifBlank { deviceCopy("telephony.ongoingCall") },
+            ongoing = true,
+        )
         launchAddCall(entry, calleeName, calleeNumber, address = calleeNumber)
     }
 
