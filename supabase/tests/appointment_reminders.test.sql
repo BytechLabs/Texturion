@@ -857,4 +857,140 @@ begin
   end if;
 end $$;
 
+-- ===========================================================================
+-- AR-13. A reminder somebody cancelled stays cancelled when the task changes.
+--
+-- Every write to a task plans its reminders again. A reminder a person had
+-- cancelled used to be written again by the next one, so a new title was
+-- enough to text the customer what somebody had decided not to send.
+-- ===========================================================================
+do $$
+declare
+  v_company constant uuid := '5e000000-0000-4000-8000-0000000000c1';
+  v_task    constant uuid := '5e000000-0000-4000-8000-00000000ab02';
+  v_owner   constant uuid := '5e000000-0000-4000-8000-00000000000a';
+  v_id uuid;
+  v_res jsonb;
+  v_cancel jsonb;
+  v_live integer;
+begin
+  update public.tasks set deleted_at = null, done_at = null, reminders_off = false
+   where id = v_task and company_id = v_company;
+  delete from public.scheduled_messages where task_id = v_task and origin = 'reminder';
+
+  v_res := pg_temp.sync(pg_temp.two_reminders());
+  if (v_res->>'added')::integer is distinct from 2 then
+    raise exception 'AR-13 FAILED: the fixture needs two waiting reminders: %', v_res;
+  end if;
+  select id into v_id from public.scheduled_messages
+   where task_id = v_task and origin = 'reminder' and status = 'pending' and reminder_offset_minutes = 1440;
+  v_cancel := public.api_cancel_scheduled_message(v_id, v_company, v_owner);
+  if v_cancel->>'outcome' is distinct from 'canceled' then
+    raise exception 'AR-13 FAILED: the reminder could not be cancelled by hand: %', v_cancel;
+  end if;
+
+  -- The same plan again, as after a new title.
+  v_res := pg_temp.sync(pg_temp.two_reminders());
+  select count(*) into v_live from public.scheduled_messages
+   where task_id = v_task and origin = 'reminder' and status in ('pending', 'held');
+  if v_live is distinct from 1 or (v_res->>'added')::integer is distinct from 1 then
+    raise exception 'AR-13 FAILED: a reminder cancelled by hand came back with the next change (% waiting, %)', v_live, v_res;
+  end if;
+  if not exists (select 1 from public.scheduled_messages where id = v_id and status = 'canceled' and canceled_by = v_owner) then
+    raise exception 'AR-13 FAILED: the cancelled reminder is no longer the cancelled one';
+  end if;
+  if not exists (select 1 from public.scheduled_messages
+                  where task_id = v_task and origin = 'reminder' and status = 'pending' and reminder_offset_minutes = 120) then
+    raise exception 'AR-13 FAILED: the reminder nobody cancelled is gone';
+  end if;
+
+  -- The visit moves: its reminder is a new one.
+  v_res := pg_temp.sync(jsonb_build_array(
+    jsonb_build_object('offset_minutes', 1440, 'body', 'Reminder: we are booked for Friday at 9am.',
+                       'send_at', (now() + interval '3 days')::text),
+    jsonb_build_object('offset_minutes', 120, 'body', 'On our way to you in about two hours.',
+                       'send_at', (now() + interval '3 days 22 hours')::text)));
+  select count(*) into v_live from public.scheduled_messages
+   where task_id = v_task and origin = 'reminder' and status = 'pending';
+  if v_live is distinct from 2 then
+    raise exception 'AR-13 FAILED: a visit that moved must get both reminders (% waiting, %)', v_live, v_res;
+  end if;
+
+  -- Back at the first time, what was cancelled for that time is still cancelled.
+  v_res := pg_temp.sync(pg_temp.two_reminders());
+  select count(*) into v_live from public.scheduled_messages
+   where task_id = v_task and origin = 'reminder' and status = 'pending';
+  if v_live is distinct from 1 then
+    raise exception 'AR-13 FAILED: back at its first time the cancelled reminder came back (% waiting)', v_live;
+  end if;
+
+  -- Another reminder of the task that would go out at that very time is its own.
+  v_res := pg_temp.sync(jsonb_build_array(
+    jsonb_build_object('offset_minutes', 120, 'body', 'On our way to you in about two hours.',
+                       'send_at', (now() + interval '2 days')::text)));
+  if (v_res->>'added')::integer is distinct from 1 then
+    raise exception 'AR-13 FAILED: cancelling one reminder kept another of the task back: %', v_res;
+  end if;
+
+  raise notice 'AR-13 PASSED: a reminder cancelled by hand stays cancelled until the visit moves';
+end $$;
+
+-- ===========================================================================
+-- AR-14. Only a person's cancelling keeps a reminder back.
+--
+-- The plan cancels a held reminder itself when its rule goes. Nobody decided
+-- against that text, so when the rule is back the reminder is planned again.
+-- And a reminder cancelled for one task says nothing about another task's.
+-- ===========================================================================
+do $$
+declare
+  v_company constant uuid := '5e000000-0000-4000-8000-0000000000c1';
+  v_task    constant uuid := '5e000000-0000-4000-8000-00000000ab02';
+  v_other   constant uuid := '5e000000-0000-4000-8000-00000000ab03';
+  v_owner   constant uuid := '5e000000-0000-4000-8000-00000000000a';
+  v_id uuid;
+  v_res jsonb;
+  v_live integer;
+begin
+  delete from public.scheduled_messages where task_id = v_task and origin = 'reminder';
+  v_res := pg_temp.sync(pg_temp.two_reminders());
+  update public.scheduled_messages
+     set status = 'held', held_at = now(), held_reason = 'Customer replied.', held_reason_key = 'customer_replied'
+   where task_id = v_task and origin = 'reminder' and reminder_offset_minutes = 1440;
+
+  -- The day-before rule goes, and the plan cancels its held reminder.
+  v_res := pg_temp.sync(jsonb_build_array(pg_temp.two_reminders()->1));
+  if not exists (select 1 from public.scheduled_messages
+                  where task_id = v_task and origin = 'reminder' and reminder_offset_minutes = 1440
+                    and status = 'canceled' and canceled_by is null) then
+    raise exception 'AR-14 FAILED: the fixture needs a reminder the plan itself cancelled: %', v_res;
+  end if;
+
+  -- The rule is back.
+  v_res := pg_temp.sync(pg_temp.two_reminders());
+  select count(*) into v_live from public.scheduled_messages
+   where task_id = v_task and origin = 'reminder' and status = 'pending';
+  if v_live is distinct from 2 then
+    raise exception 'AR-14 FAILED: a reminder nobody cancelled was kept back (% waiting, %)', v_live, v_res;
+  end if;
+
+  -- A second task of the same customer, with the same plan, and its day-before reminder cancelled by hand.
+  insert into public.tasks (id, company_id, conversation_id, title, due_at, created_by_user_id)
+  values (v_other, v_company, '5e000000-0000-4000-8000-0000000000e1', 'Radiator check', now() + interval '3 days', v_owner);
+  update public.tasks set reminders_off = false where id = v_other and company_id = v_company;
+  v_res := public.api_sync_task_reminders(v_company, v_other, v_owner, pg_temp.two_reminders(),
+                                          'America/New_York', 'area_code', now() + interval '4 days');
+  select id into v_id from public.scheduled_messages
+   where task_id = v_other and origin = 'reminder' and status = 'pending' and reminder_offset_minutes = 1440;
+  if v_id is null or public.api_cancel_scheduled_message(v_id, v_company, v_owner)->>'outcome' is distinct from 'canceled' then
+    raise exception 'AR-14 FAILED: the fixture needs the other task''s reminder cancelled by hand: %', v_res;
+  end if;
+  v_res := pg_temp.sync(pg_temp.two_reminders());
+  if (v_res->>'added')::integer is distinct from 2 then
+    raise exception 'AR-14 FAILED: a reminder cancelled on another task kept this task''s back: %', v_res;
+  end if;
+
+  raise notice 'AR-14 PASSED: only a person''s cancelling of that task''s reminder keeps it back';
+end $$;
+
 rollback;
