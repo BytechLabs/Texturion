@@ -132,6 +132,8 @@ interface ComposeStubs {
 
 function composeStubs(options: {
   replay?: MessageRow[];
+  /** Who sends. A crew member unless a test says otherwise. */
+  role?: string;
   existingContact?: ReturnType<typeof contactRow> | null;
   numberOwnerId?: string;
   conversationConflict?: boolean;
@@ -316,7 +318,7 @@ function composeStubs(options: {
       jwksRoute(auth),
       authorizeRoute(env, {
         id: "11111111-0000-4000-8000-000000000011",
-        role: "member",
+        role: options.role ?? "member",
       }),
       replayLookup.route,
       numberLookup.route,
@@ -409,6 +411,36 @@ describe("POST /public/v1/messages by phone", () => {
     }] : []);
     expect(stubs.telnyx.calls.map(({ body }) => body)).toMatchObject(consent ? [{ to: "+16135551000" }] : []);
     expect(stubs.contactPatch.calls.map(({ body }) => body)).toMatchObject(consent ? [{ consent_source: "attested" }] : []);
+  });
+
+  it("leaves a customer in the Trash when the key's maker may not restore them", async () => {
+    const text = async (role: string) => {
+      const stubs = composeStubs({ role, existingContact: contactRow({ deleted_at: DAYTIME.toISOString() }) });
+      const resolveKey = stubRoute(rpcMatch(env, "api_resolve_key"), () => [
+        { id: MESSAGE_ID, company_id: COMPANY_ID, scopes: ["messages:send"], created_by: CONTACT_ID },
+      ]);
+      stubFetch(resolveKey.route, ...stubs.all);
+      const response = await app.fetch(new Request("https://api.loonext.com/public/v1/messages", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${API_KEY_PREFIX}${"2".repeat(32)}`,
+          "Idempotency-Key": `trash-${role}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ to: "+16135551000", body: "Thanks for calling.", consent_attested: true }),
+      }), env);
+      return { response, stubs };
+    };
+
+    const refused = await text("member");
+    expect(refused.response.status).toBe(403);
+    await expect(refused.response.json()).resolves.toMatchObject({
+      error: { code: "forbidden", message_key: "apiRefusals.contactInTrash" },
+    });
+    expect(refused.stubs.contactPatch.calls).toHaveLength(0);
+    expect(refused.stubs.telnyx.calls).toHaveLength(0);
+
+    expect((await text("admin")).response.status).toBe(201);
   });
 });
 
