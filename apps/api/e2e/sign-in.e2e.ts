@@ -692,6 +692,12 @@ describe.runIf(process.env.LOONEXT_E2E_SIGN_IN_DATABASE_URL)("signing in on our 
       const collected = await (await collect(back.searchParams.get("code"))).json<{ user: { id: string } }>();
       expect(collected.user).toMatchObject({ id: user.id, app_metadata: { providers: ["email", "google"] } });
       await expect(signIn(address)).resolves.toMatchObject({ error: null });
+
+      // Its owner hears of it, once.
+      const told = () => emailsTo(address).filter(({ subject }) => subject === "Google can now open your Loonext account");
+      await vi.waitFor(() => { expect(told()).toHaveLength(1); });
+      await trip({ sub: `g-${address}`, email: address });
+      expect(told()).toHaveLength(1);
     });
 
     it("throws out what a stranger set up for an address they never proved", async () => {
@@ -816,6 +822,9 @@ describe.runIf(process.env.LOONEXT_E2E_SIGN_IN_DATABASE_URL)("signing in on our 
       const answer = await arrive({ sub: `a-${address}`, email: address });
       const { access_token: token, user: joined } = await answer.json<{ access_token: string; user: { id: string } }>();
       expect(joined).toMatchObject({ id: user.id, app_metadata: { providers: ["email", "apple"] } });
+      await vi.waitFor(() => {
+        expect(emailsTo(address).map(({ subject }) => subject)).toContain("Apple can now open your Loonext account");
+      });
       expect(decodeJwt(token).aal).toBe("aal1");
       await expect(codeOf(await send("PUT", "/user", { password: OTHER_PASSWORD }, token))).resolves.toBe("insufficient_aal");
     });
