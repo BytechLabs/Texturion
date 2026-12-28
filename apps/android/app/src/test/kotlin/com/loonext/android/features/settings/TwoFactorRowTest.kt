@@ -134,7 +134,7 @@ class TwoFactorRowTest {
 
         server.answers[TURN_OFF] = MockResponse(204)
         compose.onNodeWithText("Turn it off").performClick()
-        compose.waitUntil(20_000) { compose.waitForIdle(); count("Turn it off") == 0 }
+        compose.waitUntil(20_000) { compose.waitForIdle(); server.sent.size == 2 && count("Turn it off") == 0 }
         assertEquals(listOf(TURN_OFF, TURN_OFF), server.sent.map { it.trim() })
     }
 
