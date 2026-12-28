@@ -161,7 +161,6 @@ object ThreadStrings : AppStrings.Section {
         "thread.delivered" to "Delivered",
         "thread.send" to "Send",
         "thread.sendNow" to "Send now",
-        "thread.retry" to "Retry",
         "thread.sendAgain" to "Send again",
         "thread.finishCurrentDraft" to "Finish or clear your current draft first.",
         "thread.oneAttachment" to "1 attachment",
@@ -298,7 +297,6 @@ object ThreadStrings : AppStrings.Section {
         "thread.photoUnavailable" to "Photo unavailable. Tap to retry.",
         "thread.copyText" to "Copy text",
         "thread.done" to "Done",
-        "thread.retrySend" to "Retry send",
 
         // --- Make a task (#214) ------------------------------------------------
         "thread.newTask" to "New task",
@@ -1002,7 +1000,6 @@ object ThreadStrings : AppStrings.Section {
         "thread.delivered" to "Livré",
         "thread.send" to "Envoyer",
         "thread.sendNow" to "Envoyer maintenant",
-        "thread.retry" to "Réessayer",
         "thread.sendAgain" to "Renvoyer",
         "thread.finishCurrentDraft" to "Terminez ou effacez d’abord votre brouillon.",
         "thread.oneAttachment" to "1 pièce jointe",
@@ -1138,7 +1135,6 @@ object ThreadStrings : AppStrings.Section {
         "thread.photoUnavailable" to "Photo indisponible. Touchez pour réessayer.",
         "thread.copyText" to "Copier le texte",
         "thread.done" to "Fait",
-        "thread.retrySend" to "Renvoyer",
 
         // --- Make a task (#214) ------------------------------------------------
         "thread.newTask" to "Nouvelle tâche",

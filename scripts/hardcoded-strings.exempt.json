@@ -202,7 +202,7 @@
         "Your subscription has lapsed, so this has not been sent. It will go out when billing is sorted.",
         "Your plan is paused, so this has not been sent. It will go out when you resume.",
         "This is waiting on carrier approval for US texting. It will send once that clears.",
-        "Texting is paused while we deal with an issue. This is still queued and nothing was lost.",
+        "Texting is paused while we fix a problem. This text waits, nothing is lost.",
         "Your calendar is disconnected or hasn't answered for a while, so this reminder is waiting. It goes out once the calendar is back.",
         "They wrote back first, so this text hasn't gone out.",
         "They replied STOP after you scheduled this, so it was not sent. Only they can undo that.",

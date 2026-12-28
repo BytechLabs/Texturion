@@ -378,8 +378,7 @@ export const tasksEn = {
     "Marking this done needs access to the conversation it came from.",
   moveFailed: "Couldn't move that task. Try again.",
   rescheduleFailed: "Couldn't reschedule that task. Try again.",
-  remindersOffToast:
-    "Reminders off for this task. Anything queued has been cancelled.",
+  remindersOffToast: "No more reminders for this task.",
   remindersOnToast: "Reminders back on for this task.",
   remindersChangeFailed: "Couldn't change that. Try again.",
 
@@ -893,9 +892,7 @@ export const tasksFr: Translated<typeof tasksEn> = {
     "d'origine.",
   moveFailed: "Impossible de déplacer cette tâche. Réessayez.",
   rescheduleFailed: "Impossible de replanifier cette tâche. Réessayez.",
-  remindersOffToast:
-    "Rappels désactivés pour cette tâche. Tout ce qui était en file d'attente " +
-    "a été annulé.",
+  remindersOffToast: "Plus de rappels pour cette tâche.",
   remindersOnToast: "Rappels réactivés pour cette tâche.",
   remindersChangeFailed: "Impossible de modifier cela. Réessayez.",
 

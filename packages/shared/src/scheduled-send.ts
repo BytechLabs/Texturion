@@ -78,7 +78,7 @@ export const SCHEDULED_HOLD_REASONS = {
 
   /** The outbound kill switch, or a provider incident. */
   service_unavailable:
-    "Texting is paused while we deal with an issue. This is still queued and nothing was lost.",
+    "Texting is paused while we fix a problem. This text waits, nothing is lost.",
 
   /**
    * #245/D137: a provider round trip has not proved the mirrored appointment

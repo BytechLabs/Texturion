@@ -409,9 +409,7 @@ enum DomainStrings {
             "domain.scheduledHoldRegistrationPending":
                 "This is waiting on carrier approval for US texting. It will send "
                 + "once that clears.",
-            "domain.scheduledHoldServiceUnavailable":
-                "Texting is paused while we deal with an issue. This is still queued "
-                + "and nothing was lost.",
+            "domain.scheduledHoldServiceUnavailable": "Texting is paused while we fix a problem. This text waits, nothing is lost.",
             "domain.scheduledHoldUsageCap": "The workspace spending cap has been reached.",
             "domain.scheduledHoldRateLimit": "The workspace has reached its hourly texting limit.",
             "domain.scheduledHoldQuietHours": "This text is waiting until the customer's quiet hours end.",
@@ -915,8 +913,8 @@ enum DomainStrings {
                 "Ceci attend l'approbation des fournisseurs pour les textos "
                 + "américains. Le message partira dès que ce sera approuvé.",
             "domain.scheduledHoldServiceUnavailable":
-                "Les textos sont en pause pendant que nous réglons un problème. Ceci "
-                + "est toujours en file et rien n'a été perdu.",
+                "Les textos sont en pause pendant que nous réglons un problème. Ce texto attend, "
+                + "rien n'est perdu.",
             "domain.scheduledHoldUsageCap": "Le plafond de dépenses de l’espace a été atteint.",
             "domain.scheduledHoldRateLimit": "L’espace a atteint sa limite horaire de textos.",
             "domain.scheduledHoldQuietHours": "Ce texto attend la fin des heures de tranquillité du client.",

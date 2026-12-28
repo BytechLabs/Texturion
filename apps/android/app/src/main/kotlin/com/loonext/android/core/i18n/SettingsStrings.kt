@@ -1383,30 +1383,25 @@ private val SUPPORT_EN = mapOf(
     // -- the questions the answers already existed for -----------------------
     // STOP and START are carrier keywords: a carrier matches on the literal
     // word, so they are never translated.
-    "settings.helpFaqUsSendQ" to "Why won't my text to a US number send?",
+    "settings.helpFaqUsSendQ" to "Why won't my text to the US send?",
     "settings.helpFaqUsSendA" to
-        "US carriers require every business number to be registered before it can text US " +
-        "phones. Approval usually takes 3 to 7 business days, and there is nothing to do " +
-        "while it runs. Calls to US numbers work the whole time, and Canadian texts are " +
-        "unaffected.",
-    "settings.helpFaqPendingQ" to "What does “registration pending” actually mean?",
+        "US carriers approve every business number before it can text US phones. This usually " +
+        "takes 3 to 7 business days, and there's nothing you need to do. Calls to US numbers and " +
+        "texts in Canada work in the meantime.",
+    "settings.helpFaqPendingQ" to "What does “registration pending” mean?",
     "settings.helpFaqPendingA" to
-        "We have submitted your business to the carriers and they have not answered yet. It " +
-        "is a queue, not a review of anything you did. You will get an email the moment it " +
-        "clears.",
-    "settings.helpFaqStoppedQ" to "Why did my number stop sending after it was working?",
+        "The carriers have your business details and haven't answered yet. You'll get an email " +
+        "when they do.",
+    "settings.helpFaqStoppedQ" to "Why did my number stop sending texts?",
     "settings.helpFaqStoppedA" to
-        "Two things do that. A carrier can suspend an approved registration, which we are " +
-        "told about and act on without you doing anything. Or your workspace has hit the " +
-        "spending cap the owner set, which is protection rather than a quota and an owner " +
-        "can raise it in Settings.",
-    "settings.helpFaqNotGotQ" to "A customer says they never got my text. What now?",
+        "Look in Settings first. Your workspace may have reached its spending cap, which an owner " +
+        "can raise there. If it hasn't, a carrier stopped your number. We hear about that and " +
+        "take care of it.",
+    "settings.helpFaqNotGotQ" to "What if a customer never got my text?",
     "settings.helpFaqNotGotA" to
-        "Check whether they ever texted STOP: a carrier opt-out blocks us and only " +
-        "the customer can lift it, by texting START. If that is not it, send us the " +
-        "customer's number and roughly when you sent it, and we can trace the " +
-        "message with the carrier.",
-    "settings.helpFaqPortQ" to "How long does moving my existing number take?",
+        "Check whether they ever texted STOP. If so, only they can change that, by texting START. " +
+        "If not, send us their number and about when you sent it, and we'll ask the carrier.",
+    "settings.helpFaqPortQ" to "How long does moving my number take?",
     "settings.portTransferWindow" to
         "Your number keeps working with your current carrier during the transfer, " +
         "which usually takes a few business days to about two weeks in the US " +
@@ -1434,37 +1429,27 @@ private val SUPPORT_FR = mapOf(
         "La version de votre application et les erreurs récentes sont envoyées avec " +
         "votre message.",
 
-    "settings.helpFaqUsSendQ" to
-        "Pourquoi mon texto vers un numéro américain ne part-il pas ?",
+    "settings.helpFaqUsSendQ" to "Pourquoi mon texto vers les États-Unis ne part-il pas ?",
     "settings.helpFaqUsSendA" to
-        "Les fournisseurs américains exigent que chaque numéro d'entreprise soit " +
-        "inscrit avant de pouvoir texter des téléphones américains. " +
-        "L'approbation prend habituellement de 3 à 7 jours ouvrables, et il n'y a rien " +
-        "à faire pendant ce temps. Les appels vers les numéros américains " +
-        "fonctionnent tout du long, et les textos canadiens ne sont pas touchés.",
-    "settings.helpFaqPendingQ" to
-        "Que veut dire « inscription en attente », au juste ?",
+        "Les fournisseurs américains approuvent chaque numéro d'entreprise avant qu'il puisse " +
+        "texter aux États-Unis. Cela prend habituellement de 3 à 7 jours ouvrables, et vous " +
+        "n'avez rien à faire. Les appels aux États-Unis et les textos au Canada fonctionnent " +
+        "entre-temps.",
+    "settings.helpFaqPendingQ" to "Que veut dire « inscription en attente » ?",
     "settings.helpFaqPendingA" to
-        "Nous avons soumis votre entreprise aux fournisseurs et ils n'ont pas encore " +
-        "répondu. C'est une file d'attente, pas un examen de quoi que ce soit que vous " +
-        "auriez fait. Vous recevrez un courriel dès que ce sera réglé.",
-    "settings.helpFaqStoppedQ" to
-        "Pourquoi mon numéro a-t-il cessé d'envoyer après avoir fonctionné ?",
+        "Les fournisseurs ont les renseignements de votre entreprise et n'ont pas encore répondu. " +
+        "Vous recevrez un courriel dès qu'ils le feront.",
+    "settings.helpFaqStoppedQ" to "Pourquoi mon numéro n'envoie-t-il plus de textos ?",
     "settings.helpFaqStoppedA" to
-        "Deux choses causent cela. Un fournisseur peut suspendre une inscription " +
-        "approuvée ; on nous en avise et nous agissons sans que vous ayez rien à " +
-        "faire. Ou votre espace de travail a atteint le plafond de dépenses fixé " +
-        "par le propriétaire, qui est une protection plutôt qu'un quota et qu'un " +
-        "propriétaire peut relever dans les paramètres.",
-    "settings.helpFaqNotGotQ" to
-        "Un client dit qu'il n'a jamais reçu mon texto. Que faire ?",
+        "Regardez d'abord dans les paramètres. Votre espace de travail a peut-être atteint son " +
+        "plafond de dépenses, qu'un propriétaire peut y relever. Sinon, un fournisseur a suspendu " +
+        "votre numéro. On nous en avise et nous nous en occupons.",
+    "settings.helpFaqNotGotQ" to "Et si un client n'a jamais reçu mon texto ?",
     "settings.helpFaqNotGotA" to
-        "Vérifiez s'il a déjà envoyé STOP : un désabonnement chez le fournisseur " +
-        "nous bloque et seul le client peut le lever, en textant START. Si ce n'est " +
-        "pas cela, envoyez-nous le numéro du client et le moment approximatif de " +
-        "l'envoi, et nous pourrons retracer le message avec le fournisseur.",
-    "settings.helpFaqPortQ" to
-        "Combien de temps prend le transfert de mon numéro actuel ?",
+        "Vérifiez s'il a déjà texté STOP. Si oui, lui seul peut changer cela, en textant START. " +
+        "Sinon, envoyez-nous son numéro et l'heure approximative de l'envoi, et nous demanderons " +
+        "au fournisseur.",
+    "settings.helpFaqPortQ" to "Combien de temps prend le transfert de mon numéro ?",
     "settings.portTransferWindow" to
         "Votre numéro continue de fonctionner chez votre fournisseur actuel pendant le transfert, " +
         "qui prend généralement de quelques jours ouvrables à environ deux semaines aux États-Unis " +

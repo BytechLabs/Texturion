@@ -109,8 +109,6 @@ export const threadEn = {
   deliveryDelivered: "Delivered",
   /** Read after the last text of ours that arrived. */
   srDelivered: "delivered",
-  retry: "Retry",
-  retrying: "Retrying…",
   sendAgain: "Send again",
   outboxNotSent: "Not sent",
   unsentDeleted: "Text deleted.",
@@ -375,7 +373,6 @@ export const threadEn = {
   makeATask: "Make a task",
   makeAnotherTask: "Make another task",
   copyText: "Copy text",
-  retrySend: "Retry send",
   copied: "Copied to clipboard.",
   callWithLoonext: "Call with Loonext",
   copyPhoneNumber: "Copy number",
@@ -816,7 +813,7 @@ export const threadEn = {
      numbers are interpolated rather than written into the sentence: the
      ceiling lives beside the API's copy of it, and a translated sentence
      carrying its own "25" would drift the day that changes. */
-  retrySendFailed: "Couldn't retry that message. Try again.",
+  retrySendFailed: "Couldn't send that again. Try again.",
   scheduledCancelled: "That text won’t go out.",
   scheduledFallback: "Scheduled",
   stagedFileFallbackName: "File",
@@ -919,8 +916,6 @@ export const threadFr: Translated<typeof threadEn> = {
   deliverySent: "Envoyé",
   deliveryDelivered: "Livré",
   srDelivered: "livré",
-  retry: "Réessayer",
-  retrying: "Nouvel essai…",
   sendAgain: "Renvoyer",
   outboxNotSent: "Non envoyé",
   unsentDeleted: "Texto supprimé.",
@@ -1184,7 +1179,6 @@ export const threadFr: Translated<typeof threadEn> = {
   makeATask: "Créer une tâche",
   makeAnotherTask: "Créer une autre tâche",
   copyText: "Copier le texte",
-  retrySend: "Renvoyer",
   copied: "Copié dans le presse-papiers.",
   callWithLoonext: "Appeler avec Loonext",
   copyPhoneNumber: "Copier le numéro",

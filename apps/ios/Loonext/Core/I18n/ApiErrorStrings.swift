@@ -343,7 +343,7 @@ enum ApiErrorStrings {
             "apiRefusals.outboundLocalTextDestination":
                 "This text can only go to an eligible US or Canadian number.",
             "apiRefusals.outboundSendPaused":
-                "Texting is paused while we deal with an issue. Nothing you sent was lost.",
+                "Texting is paused while we fix a problem. Nothing you sent was lost.",
             "apiRefusals.paymentsNotSetUp":
                 "This workspace has not set up payments yet.",
             "apiRefusals.tooManyTries": "Too many tries. Wait a minute and try again.",
