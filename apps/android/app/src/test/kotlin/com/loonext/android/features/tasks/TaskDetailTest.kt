@@ -241,6 +241,18 @@ class TaskDetailTest {
 
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(sdk = [34], qualifiers = "w390dp-h844dp-xhdpi")
+    fun `a customer without a name is their number`() {
+        show(
+            """"contact":{"id":"c1","name":null,"phone_e164":"+16135550177"},"conversation_id":"th1","message_id":"m1"""",
+            """"source":{"kind":"message","id":"m1"},"source_message":{"id":"m1","body":"Hi, our sink leaks. Rita","created_at":"2026-01-01T00:00:00Z","direction":"inbound"}""",
+        )
+        waitForText("(613) 555-0177")
+        compose.keepPicture("task-for-a-number")
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `a task is booked on its own page, which is still there afterwards`() {
         plan()
         show(""""assignee_ids":["usr_2"]""")

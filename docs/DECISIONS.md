@@ -12598,3 +12598,13 @@ only, with no id, name or number. The login and its views are gone.
 - **Once a due date has passed, the visit is the date to go by.** A task booked again isn't late, isn't under "Overdue" and isn't counted as late. Nobody gets an alert that it is overdue, and the morning summary leaves it to the day of its visit.
 - **In the task list a bare time is a visit, with somebody going.** Work that is only due says "Due", also under "Today" and "Tomorrow".
 - **Only what is out of the ordinary has a sign before the time**: the triangle, or the calendar with a tick when the customer confirmed. A sign on every row said nothing.
+
+## D332 - a short name for a task made from a text
+
+A task made from a text took the whole text as its name, so "Hi, our furnace stopped blowing warm air. Can you come look this week? We're at 22 Elm St. Rita Moreau" stood in the task list, over the conversation and on the booking.
+
+- **It is named after what is wrong or wanted**: "Furnace stopped blowing warm air". The greeting, who writes, when it suits and the way of asking are left out, in English and French. The sentence about the work is taken wherever it stands, and a long one stops at a comma or a word.
+- **It never turns what they said around.** "We have no hot water" is "No hot water", and a text that says little stays as it is.
+- **The whole text stands under the name in the form and on the task, where it says more than the name.** "No hot water" isn't there twice: the task then only leads back to the text. The name is in its field, to change before the task is made.
+- **It is made by rules on the phone or in the browser, not by Lou.** It is there at once, also without a signal, costs nothing, and the same text gives the same name on the website, Android and iPhone.
+- **Somebody without a name is their number** on a task and in the task list, and "Add a name" opens ready to type.

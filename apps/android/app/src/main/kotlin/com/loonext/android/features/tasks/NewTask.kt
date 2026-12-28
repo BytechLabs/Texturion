@@ -28,8 +28,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 
-private const val SEEDED_TITLE_MAX = 120
-
 /** What a New task control already knows, so the form can start from it. */
 data class NewTaskStart(
     val title: String = "",
@@ -55,7 +53,7 @@ sealed interface NewTaskSource {
 }
 
 internal fun newTaskFromText(message: Message, customer: NewTaskCustomer, locale: String?) = NewTaskStart(
-    title = messageTaskTitle(message.body, locale),
+    title = taskNameFromText(message.body).ifEmpty { AppStrings.translate(locale, "thread.taskTitleFallback") },
     customer = customer,
     source = NewTaskSource.Text(message.id, message.body.trim()),
 )
@@ -74,16 +72,6 @@ internal fun newTaskFromCall(
     notes = voicemail?.description.orEmpty(),
     source = NewTaskSource.Call(voicemail?.call_id ?: callId, sessionId, hasVoicemail = voicemail != null),
 )
-
-/** The first words of a text, on one line. */
-internal fun messageTaskTitle(body: String, locale: String?): String {
-    val line = body.trim().replace(Regex("""\s+"""), " ")
-    return when {
-        line.isEmpty() -> AppStrings.translate(locale, "thread.taskTitleFallback")
-        line.length > SEEDED_TITLE_MAX -> line.take(SEEDED_TITLE_MAX - 3) + "…"
-        else -> line
-    }
-}
 
 /** The date and address Lou read in the text or voicemail. */
 internal data class TaskSuggestion(val due: TaskDue?, val address: TaskAddressInput?) {

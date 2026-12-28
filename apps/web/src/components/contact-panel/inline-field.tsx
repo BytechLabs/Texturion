@@ -53,7 +53,9 @@ export function InlineTextField({
     if (!editing) setDraft(value ?? "");
   }, [value, editing]);
   useEffect(() => {
-    if (editing) inputRef.current?.select();
+    if (!editing) return;
+    inputRef.current?.focus();
+    inputRef.current?.select();
   }, [editing]);
   useEffect(() => {
     if (!asked) return;

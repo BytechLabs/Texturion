@@ -20,12 +20,11 @@ struct NewTaskContext: Identifiable {
     var isFromSource: Bool { message != nil || callId != nil || callSessionId != nil }
 
     static func text(_ message: Message, from contactName: String, locale: String?) -> NewTaskContext {
-        let words = oneLine(message.body)
+        let name = TaskName.fromText(message.body)
         return NewTaskContext(
             conversationId: message.conversation_id,
             contactName: contactName,
-            title: words.isEmpty
-                ? AppStrings.translate(locale, "thread.taskTitleFallback") : String(words.prefix(120)),
+            title: name.isEmpty ? AppStrings.translate(locale, "thread.taskTitleFallback") : name,
             message: message
         )
     }
@@ -195,7 +194,7 @@ struct NewTaskDraft {
     /// The words of the text, when the title doesn't say them already.
     var quote: String? {
         guard let words = source.message?.body.trimmingCharacters(in: .whitespacesAndNewlines) else { return nil }
-        return words.isEmpty || oneLine(words) == oneLine(source.title) ? nil : words
+        return !words.isEmpty && TaskName.saysMore(words, than: source.title) ? words : nil
     }
 
     /// POST /v1/tasks.

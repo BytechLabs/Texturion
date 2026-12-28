@@ -122,6 +122,7 @@ type Detail = "checklist" | "due" | "customer" | "address" | "notes" | "priority
  * and after it exists.
  */
 export function TaskFields({
+  readOnly = false,
   due, onDue, overdue, missesDue = false, dueMarks, blockers, booking, bookedDay, assigneeIds, peopleAreNamed = false, onAssignees, customer, onCustomer, onMyWay, told, threadLink, reminder, address,
   onAddress,  addressSource, notes, onNotes, onAddChecklist, priority, onPriority, labels, onAddLabel, onNewLabel, onRemoveLabel, repeat, onRepeat,
   repeatSaved = false, textingCustomer, onBook, finished, onAgain, nextOne, lastOne,
@@ -183,11 +184,11 @@ export function TaskFields({
           action={dueMarks}
           late={overdue && !(bookedDay && bookedDay >= today)}
         >
-          <DueField value={due} onCommit={onDue} defaultOpen={adding === "due"}>
-            <FieldButton empty={!due} title={missesDue ? t("tasks.planWarnDue", { day: formatScheduleDay(due?.day ?? "", t.locale) }) : undefined}>
-              {due ? t(overdue ? "thread.leadWasDue" : "tasks.dueWhen", { when: formatWhen(dueWhen(due, clock), clock, t) }) : t("tasks.addDueDate")}
-            </FieldButton>
-          </DueField>
+          {readOnly ? <FieldValue>{dueWords}</FieldValue> : (
+            <DueField value={due} onCommit={onDue} defaultOpen={adding === "due"}>
+              <FieldButton empty={!due} title={missesDue ? t("tasks.planWarnDue", { day: formatScheduleDay(due?.day ?? "", t.locale) }) : undefined}>{dueWords}</FieldButton>
+            </DueField>
+          )}
         </FieldRow>
       )}
       {!peopleAreNamed && assigneeIds.length > (hasTeammates ? 0 : 1) && (
@@ -226,7 +227,7 @@ export function TaskFields({
       {reminder}
       {isShown("address", address !== "") && <FieldRow
         icon={MapPin}
-        action={address && (
+        action={repeatSaved && address && (
           <Button asChild variant="ghost" size="sm" className="px-2 text-app-muted">
             <a href={routeHref([address])} target="_blank" rel="noopener noreferrer">
               <Navigation strokeWidth={1.75} aria-hidden />

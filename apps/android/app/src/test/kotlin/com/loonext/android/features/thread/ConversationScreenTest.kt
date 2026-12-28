@@ -172,7 +172,8 @@ class ConversationScreenTest {
         detail = detail,
     )
 
-    private fun show(given: Given, dark: Boolean = false, locale: String = "en", fontScale: Float = 1f) {
+    /** What the server answers from now on. */
+    private fun serve(given: Given) {
         val page = { rows: List<String> -> """{"data":[${rows.joinToString(",")}],"next_cursor":null}""" }
         val route = "GET /v1/conversations/c1"
         val texts = page(given.texts)
@@ -208,6 +209,10 @@ class ConversationScreenTest {
             ),
         )
         if (given.blocked) server.answer("GET /v1/blocked-senders", """{"data":[{"id":"b1","phone_e164":"+14155560111","created_at":"${at(1, "09:00")}"}]}""")
+    }
+
+    private fun show(given: Given, dark: Boolean = false, locale: String = "en", fontScale: Float = 1f) {
+        serve(given)
         compose.setContent {
             LoonextTheme(darkTheme = dark) {
                 CompositionLocalProvider(
@@ -946,6 +951,15 @@ class ConversationScreenTest {
         shoot("thread-make-a-task")
     }
 
+    @Test fun `picture of a task made from a new customer's text`() {
+        val words = "Hi, our furnace stopped blowing warm air. Can you come look this week? We're at 22 Elm St. Rita Moreau"
+        show(Given(texts = listOf(said("m1", at(0, "08:27"), "inbound", words)), name = null))
+        press("Hi, our furnace")
+        press("Make a task")
+        waitFor("Create task")
+        shoot("thread-task-from-text")
+    }
+
     @Test fun `picture of the menu`() {
         show(full())
         waitFor("owed for")
@@ -993,14 +1007,19 @@ class ConversationScreenTest {
     }
 
     @Test fun `a name is typed right after Add a name, and saved`() {
+        // As on a phone, where no box is chosen until somebody presses it.
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
         show(full().copy(name = null))
         server.answer("PATCH /v1/contacts/k1", """{"id":"k1","name":"Rita Moreau","phone_e164":"+14155560111","created_at":"${at(3, "10:27")}","updated_at":"${at(0, "08:27")}"}""")
         press("Add a name")
         val field = hasContentDescription("Name") and isFocused()
         waitUntil { compose.onAllNodes(field).fetchSemanticsNodes().isNotEmpty() }
+        serve(full().copy(name = "Rita Moreau"))
         compose.onNode(field).performTextInput("Rita Moreau")
         waitFor("Saved")
         assertTrue(server.sent.any { "/contacts/k1" in it && "Rita Moreau" in it })
+        // Over the conversation it says so as well.
+        waitUntil { !shows("Add a name") }
         shoot("thread-add-a-name")
     }
 
