@@ -11973,6 +11973,12 @@ The website's settings offered a passkey as the second step, and the sign-in pag
 - **It skips the checks a release runs**, and it is only for testers. Customers get what a person submits in App Store Connect, and that comes from a release.
 - **The mend goes to main as well**, or the next release would take it away.
 
+## D311 - an Android build for testers can go out between releases (amends D50)
+
+- **When somebody waits to try a mend on their own Android phone**, `.github/workflows/android-testers.yml` sends main to Google Play's internal testing track. The mend is merged first, because the signing keys are given to no other branch.
+- **It skips the checks a release runs**, and only the people on that track's list get it. Customers get what a person promotes in Play Console, and that comes from a release.
+- **Whoever starts it looks first whether main's app needs something from the server that isn't live yet.** If it does, the build waits for the release.
+
 ## D315 - the iPhone's own calling system owns every call
 
 - **The system rings, takes the answer and shows the call that is going on**, on the lock screen, in the banner, in the Dynamic Island and in the status bar. Our app has no ringing screen and no second "Incoming call" banner. Two places to answer one call were two places to get it wrong.
@@ -11981,6 +11987,13 @@ The website's settings offered a passkey as the second step, and the sign-in pag
 - **When the system refuses a ring, the phone stays quiet**, because a Focus is on or the number is blocked there. The team's other phones still ring.
 - **A call is one record from the first moment anybody knows of it**, and one place opens connections. A ring that vanished, an answer nobody heard and a call that couldn't be ended all came from two parts of the app each keeping their own idea of the call.
 - **The microphone is asked for before the first call**, once, when this phone can ring. A call answered on the lock screen can't stop to ask.
+
+## D318 - only the iPhone app waits for a Mac (amends D50)
+
+- **The website, the server and the Android app of a release go live once their own checks have passed.** GitHub has few Macs and gives a job up after about fifteen minutes without one. A release that had passed everything else stood still for that.
+- **The iPhone app goes to Apple only after its own tests passed on that very commit**, on the newest iOS and on iOS 17. When there was no Mac, starting those jobs again is enough, and the app goes out then.
+- **Started again, they ask for GitHub's Intel Macs**, which are free here, have the same Xcode and a line of their own. The build that goes to Apple asks for one at once.
+- **Nothing on main waits for a release.** A commit on top of one that isn't live yet is checked in full, and may be the one that ships it.
 
 ## D312 - a deleted file is kept for 90 days, locked (amends D305)
 

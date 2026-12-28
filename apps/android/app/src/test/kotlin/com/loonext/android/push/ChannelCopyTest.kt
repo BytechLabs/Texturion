@@ -41,8 +41,8 @@ class ChannelCopyTest {
         // A guard that reads nothing passes for the wrong reason, and this one
         // reads a file Gradle only tracks because it is declared an input.
         assertEquals(
-            "expected 7 channels × (name + description); found $keys",
-            14,
+            "expected 8 channels × (name + description); found $keys",
+            16,
             keys.size,
         )
         assertEquals("every key should be distinct", keys.size, keys.toSet().size)
@@ -72,7 +72,7 @@ class ChannelCopyTest {
         // "Paiements/Payments" legitimately match or nearly do, so this asserts
         // on the DESCRIPTIONS, which are sentences and always differ.
         val descriptions = keysAskedFor().filter { it.endsWith("Desc") }
-        assertEquals("expected 7 descriptions", 7, descriptions.size)
+        assertEquals("expected 8 descriptions", 8, descriptions.size)
         for (key in descriptions) {
             assertNotEquals(
                 "$key is identical in both languages, so it was never translated",

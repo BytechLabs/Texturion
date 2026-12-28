@@ -40,7 +40,7 @@ fun callerDisplayName(call: Call, locale: String?): String =
  * plumbing resolved; this only decides which to show and how it is formatted.
  */
 fun callerHeroLine(name: String, number: String): String? {
-    name.trim().takeIf { it.isNotBlank() }?.let { return it }
+    knownCallerName(name, number)?.let { return it }
     return number.takeIf { it.isNotBlank() }?.let { formatPhone(it) }
 }
 
@@ -51,8 +51,16 @@ fun callerHeroLine(name: String, number: String): String? {
  */
 fun callerSubLine(name: String, number: String): String? {
     if (number.isBlank()) return null
-    if (name.trim().isBlank()) return null
+    if (knownCallerName(name, number) == null) return null
     return formatPhone(number)
+}
+
+/** The caller's name, or null when all there is in its place is their number. */
+fun knownCallerName(name: String, number: String): String? {
+    val trimmed = name.trim()
+    if (trimmed.isEmpty() || trimmed == number.trim()) return null
+    // A name that is only a phone number is not a name, however it is written.
+    return trimmed.takeUnless { it.none(Char::isLetter) && it.count(Char::isDigit) >= 7 }
 }
 
 /** "4m 32s" / "58s" — talk time for answered calls (never ring time). */
