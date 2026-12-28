@@ -343,7 +343,7 @@ export function ChangePlanDialog({ company }: { company: CompanyView }) {
             : t("settings.planSwitchAction")}
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent showCloseButton={false}>
         <DialogHeader>
           <DialogTitle>
             {upgrading
@@ -361,7 +361,6 @@ export function ChangePlanDialog({ company }: { company: CompanyView }) {
             <DialogDescription>
               {t("settings.planSwitchBody", {
                 price: targetPrice,
-                seats: STARTER_LIMITS.seats,
               })}
             </DialogDescription>
           )}

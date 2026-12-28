@@ -168,7 +168,7 @@ export function StartPortDialog({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{t("settingsMore.portBringNumberTitle")}</DialogTitle>
           <DialogDescription>{t("settings.portTransferWindow")}</DialogDescription>
@@ -274,9 +274,6 @@ export function StartPortDialog({
           ) : null}
 
           <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setOpen(false)}>
-              {t("common.cancel")}
-            </Button>
             <Button
               onClick={() => void onCreate()}
               disabled={!portable || create.isPending}

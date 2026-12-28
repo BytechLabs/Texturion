@@ -218,9 +218,6 @@ function PasswordForm({
           </p>
         )}
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={onClose}>
-            {t("common.cancel")}
-          </Button>
           {codeRequested && (
             <Button
               type="button"

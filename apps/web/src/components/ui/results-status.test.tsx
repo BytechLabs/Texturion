@@ -31,9 +31,9 @@ it("announces settled searches with the same count, in the current language", as
   expect(status.textContent).toBe("");
   rerender(search("Maple", 2));
   await act(() => vi.advanceTimersByTimeAsync(250));
-  expect(status.textContent).toBe("2 résultats affichés pour « Maple »");
+  expect(status.textContent).toBe("2 résultats affichés pour «\u00A0Maple\u00A0»");
 
   rerender(search("Birch", 2));
   await act(() => vi.advanceTimersByTimeAsync(250));
-  expect(status.textContent).toBe("2 résultats affichés pour « Birch »");
+  expect(status.textContent).toBe("2 résultats affichés pour «\u00A0Birch\u00A0»");
 });

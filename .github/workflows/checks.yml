@@ -1129,7 +1129,9 @@ jobs:
         run: node scripts/check-worker-size.mjs apps/web --budget-kib 7168
 
       - name: Validate api Worker (wrangler deploy --dry-run)
-        run: pnpm --filter @loonext/api exec wrangler deploy --dry-run --outdir=dist
+        run: |
+          pnpm --filter @loonext/api exec wrangler deploy --dry-run --outdir=dist
+          pnpm --filter @loonext/api exec wrangler deploy --dry-run --config wrangler.keeper.jsonc
 
       - name: Install posthog-cli
         run: bash .github/scripts/install-tool.sh posthog-cli

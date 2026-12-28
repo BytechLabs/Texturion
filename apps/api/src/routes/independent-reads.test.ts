@@ -350,10 +350,12 @@ describe("independent reads are issued together", () => {
     ]);
     sb.on("GET", "/rest/v1/profiles", () => [{ user_id: auth.subject, display_name: "Sam" }]);
     sb.on("POST", "/rest/v1/rpc/api_call_returned", () => false);
+    sb.on("GET", "/rest/v1/opt_outs", () => []);
     const probe = heldTogether({
       access: rpc("member_number_levels"),
       answeredBy: read("profiles"),
       returned: rpc("api_call_returned"),
+      optedOut: read("opt_outs"),
     });
     stubFetch(jwksRoute(auth), probe.route, sb.route);
 

@@ -127,6 +127,19 @@ describe("the door", () => {
     expect(res.headers.get(PUBLIC_API_VERSION_HEADER)).toBe("v1");
   });
 
+  it("never looks a connected app's own token up as a key, though it starts the same way", async () => {
+    const sb = supabaseStub(env);
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const res = await app.request(
+      "http://localhost/public/v1/me",
+      { headers: { Authorization: `Bearer lnx_app_1_${"a".repeat(43)}${"b".repeat(22)}` } },
+      env,
+    );
+    expect(res.status).toBe(401);
+    expect(sb.find("POST", "/rest/v1/rpc/api_resolve_key")).toHaveLength(0);
+  });
+
   it("never reaches the database for something that is not one of our tokens", async () => {
     const sb = supabaseStub(env);
     stubFetch(jwksRoute(auth), sb.route);

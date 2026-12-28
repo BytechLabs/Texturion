@@ -11,7 +11,7 @@ import { roleHasCapability } from "@loonext/shared";
 
 import { EmptyState } from "@/components/ui/empty-state";
 import { LoadError } from "@/components/ui/load-error";
-import { Badge } from "@/components/ui/badge";
+import { ContactSigns } from "@/components/blocked/contact-signs";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { CopyablePhoneNumber } from "@/components/ui/copyable-phone-number";
@@ -148,7 +148,7 @@ function ContactRowView({
   const tags = contact.tags ?? [];
   // A contact with no name goes by its number, which is then on the row already.
   const number = contact.name?.trim() ? (
-    <CopyablePhoneNumber number={contact.phone_e164} />
+    <CopyablePhoneNumber number={contact.phone_e164} inRow />
   ) : null;
 
   // Starts the detail read before the route lands, so the page opens on it.
@@ -174,7 +174,7 @@ function ContactRowView({
   return (
     <ContactRowMenu contact={contact}>
       <TableRow
-        className={cn("group/row cursor-pointer", selected && PICKED_ROW_CLASS)}
+        className={cn("group/row group/phone cursor-pointer", selected && PICKED_ROW_CLASS)}
         onFocus={prefetch}
         onTouchStart={prefetch}
         onPointerEnter={(event) => {
@@ -230,39 +230,35 @@ function ContactRowView({
           </TableCell>
         )}
         <TableCell className={cn(NAME_CELL_CLASS, "py-2.5 font-medium whitespace-normal")}>
-          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <Link
-              href={href}
-              className="rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              {name}
-            </Link>
-            {contact.opted_out && (
-              <Badge variant="outline" className="border-destructive text-foreground">
-                {t("contacts.optedOut")}
-              </Badge>
-            )}
-            {tags.slice(0, TAGS_ON_ROW).map((tag) => (
-              <span
-                key={tag.id}
-                className="rounded-full bg-secondary px-2 py-0.5 text-[11px] font-medium text-secondary-foreground"
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <Link
+                href={href}
+                className="rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                {tag.name}
-              </span>
-            ))}
-            {tags.length > TAGS_ON_ROW && (
-              <span className="text-[11px] text-muted-foreground">
-                +{tags.length - TAGS_ON_ROW}
-              </span>
-            )}
-          </span>
-          <div className="mt-0.5 flex items-center gap-x-3 text-xs font-normal tabular-nums text-muted-foreground md:hidden">
-            {number}
-            <span className="ml-auto">
+                {name}
+              </Link>
+              <ContactSigns contact={contact} />
+              {tags.slice(0, TAGS_ON_ROW).map((tag) => (
+                <span
+                  key={tag.id}
+                  className="rounded-full bg-secondary px-2 py-0.5 text-[11px] font-medium text-secondary-foreground"
+                >
+                  {tag.name}
+                </span>
+              ))}
+              {tags.length > TAGS_ON_ROW && (
+                <span className="text-[11px] text-muted-foreground">
+                  +{tags.length - TAGS_ON_ROW}
+                </span>
+              )}
+            </span>
+            <span className="shrink-0 text-xs font-normal tabular-nums text-muted-foreground md:hidden">
               <span className="sr-only">{t("contacts.fieldLastActivity")} </span>
               {activity}
             </span>
           </div>
+          {number && <div className="mt-0.5 text-xs font-normal tabular-nums text-muted-foreground md:hidden">{number}</div>}
         </TableCell>
         <TableCell className="hidden tabular-nums text-muted-foreground md:table-cell">
           {number}

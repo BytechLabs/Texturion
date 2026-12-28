@@ -5,7 +5,9 @@
  * /calls log and the contact detail's call history render the identical row
  * grammar: 38px tinted-initial avatar, 14px name, 11.5px tabular time, a muted
  * direction glyph, the outcome in words (inbound missed = the row's ONE tinted
- * element, accent budget #64), inline voicemail playback. #734: the row is quiet. A
+ * element, accent budget #64). D279: a voicemail nobody has heard is marked like
+ * an unread text and plays in place, and one somebody heard keeps its first words
+ * and plays on its own page. #734: the row is quiet. A
  * missed call or a voicemail draws Call back, no other call draws a button, and
  * a tap on the row opens the call's details, never the conversation. Everything
  * else is on that page and in the row's right-click menu.
@@ -19,24 +21,24 @@ import {
   Voicemail,
 } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
 
 import {
   screeningLabel,
   VoicemailPlayer,
 } from "@/components/calls/voicemail-player";
 import { VoicemailIntakeSummary } from "@/components/calls/voicemail-intake-summary";
-import { BlockedBadge } from "@/components/blocked/blocked-badge";
+import { BlockedBadge, OptedOutBadge } from "@/components/blocked/blocked-badge";
 import {
   callBackTarget,
   callWantsCallBack,
   useCallActions,
 } from "@/components/calls/call-actions";
 import { usePlaceCall } from "@/components/calls/call-button";
-import { VoicemailTranscript } from "@/components/calls/voicemail-transcript";
 import { avatarColorClass } from "@/components/shell/avatar-color";
 import { useT } from '@/i18n/provider';
 import type { Call } from "@/lib/api/types";
-import { callerName, callOutcomeLabel, isStillMissed, knownCaller } from "@/lib/format/call";
+import { callerName, callOutcomeLabel, isNewVoicemail, isStillMissed, knownCaller } from "@/lib/format/call";
 import { RecordContextMenu } from "@/components/ui/record-menu";
 import { Timestamp } from "@/components/ui/timestamp";
 import { cn } from "@/lib/utils";
@@ -58,11 +60,11 @@ function DirectionIcon({ call, missed }: { call: Call; missed: boolean }) {
 
 /** What happened. `missed` is the one tinted line in the list: a call somebody
  *  still has to return, in the same red words as on the call's own page. */
-function OutcomeText({ call, missed }: { call: Call; missed: boolean }) {
+function OutcomeText({ call, missed, fresh, times }: { call: Call; missed: boolean; fresh: boolean; times: number }) {
   const t = useT();
-  const label = callOutcomeLabel(call, t);
+  const label = fresh ? t("misc.callNewVoicemail") : callOutcomeLabel(call, t, times);
   // #566: THE one flexible element on this line, and the only one that can be
-  // long — `callOutcomeLabel` renders "Answered by <display_name> · 4m 32s", and
+  // long — `callOutcomeLabel` renders "Answered by <display_name> · 4 min", and
   // display_name is capped at 80 characters (routes/me.ts), so this string
   // reaches ~100. Unconstrained it wrapped between words, grew the row, and
   // starved the screening chip beside it. `title` keeps the full text reachable
@@ -71,7 +73,9 @@ function OutcomeText({ call, missed }: { call: Call; missed: boolean }) {
     <span
       className={cn(
         "min-w-0 truncate text-[12.5px]",
-        missed ? "font-medium text-app-clay" : "text-muted-foreground",
+        missed && "font-medium text-app-clay",
+        fresh && "font-medium text-app-ink",
+        !missed && !fresh && "text-muted-foreground",
       )}
       title={label}
     >
@@ -80,7 +84,17 @@ function OutcomeText({ call, missed }: { call: Call; missed: boolean }) {
   );
 }
 
-export function CallRow({ call }: { call: Call }) {
+export function CallRow({
+  call,
+  waits = true,
+  times = 1,
+}: {
+  call: Call;
+  /** False when the same caller has a newer call to return, so only that one asks. */
+  waits?: boolean;
+  /** How many times in a row they rang, when the row stands for all of them. */
+  times?: number;
+}) {
   const t = useT();
   const name = callerName(call, t);
   const screening = screeningLabel(call.screening_result, call.caller_name, t);
@@ -88,7 +102,12 @@ export function CallRow({ call }: { call: Call }) {
   // it holds every action that leaves the row, so the row draws only one.
   const { actions, dialogs, blocked } = useCallActions(call);
   // Nobody calls a blocked number back, so theirs isn't waiting for anybody.
-  const missed = isStillMissed(call) && !blocked;
+  const missed = waits && isStillMissed(call) && !blocked;
+  const fresh = isNewVoicemail(call) && !blocked;
+  // Playing it makes it heard, and the player must not go while it plays.
+  const [opened, setOpened] = useState(fresh);
+  if (fresh && !opened) setOpened(true);
+  const plays = opened && !blocked;
   const body = (
     <>
       <span
@@ -108,12 +127,17 @@ export function CallRow({ call }: { call: Call }) {
           <span className="flex min-w-0 items-center gap-1">
             <Link
               href={`/calls/${call.call_session_id}`}
-              className="truncate text-[14px] font-medium text-app-ink after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
+              className={cn(
+                "truncate text-[14px] text-app-ink after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring",
+                fresh ? "font-semibold" : "font-medium",
+              )}
             >
               {name}
             </Link>
           </span>
-          <span className="shrink-0 text-[11.5px] tabular-nums text-app-muted-2">
+          <span className="flex shrink-0 items-center gap-1.5 text-[11.5px] tabular-nums text-app-muted-2">
+            {/* The inbox's dot for a text nobody has read. The words beside it say the same. */}
+            {fresh && <span aria-hidden className="size-1.5 rounded-full bg-primary" />}
             <Timestamp at={call.started_at} style="short" />
           </span>
         </span>
@@ -134,16 +158,16 @@ export function CallRow({ call }: { call: Call }) {
               the call went, so it belongs before the outcome rather than after
               it: it tells you whether the rest of the line is worth reading. */}
           {blocked && <BlockedBadge />}
-          {screening && !blocked && (
+          {call.opted_out && <OptedOutBadge />}
+          {screening && !blocked && !call.opted_out && (
             <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-app-inset px-2 py-0.5 text-[11px] font-medium text-app-muted dark:bg-white/5">
               {screening}
             </span>
           )}
           <DirectionIcon call={call} missed={missed} />
-          <OutcomeText call={blocked ? { ...call, ended_reason: null, routing: null } : call} missed={missed} />
+          <OutcomeText call={blocked ? { ...call, ended_reason: null, routing: null } : call} missed={missed} fresh={fresh} times={times} />
         </span>
-        {/* D43: the message itself, playable in place. */}
-        {call.outcome === "voicemail" && call.voicemail_seconds ? (
+        {plays && call.voicemail_seconds ? (
           <span className="relative z-[1] mt-1.5 block">
             <VoicemailPlayer
               callSessionId={call.call_session_id}
@@ -152,27 +176,17 @@ export function CallRow({ call }: { call: Call }) {
               // transcript would appear twice.
               showTranscript={!call.voicemail_transcript}
             />
-            {/* #367: the two lines that answer "do I need to call back", above
-                the transcript they were read out of. */}
-            <VoicemailIntakeSummary
-              intake={call.voicemail_intake}
-              className="mt-1.5"
-            />
-            {/* What it says, for the times playing it is not an option: on a
-                roof, in a truck, next to a running compressor. The player
-                stays: the recording is the record, this is the shortcut. */}
-            {call.voicemail_transcript && (
-              <VoicemailTranscript
-                text={call.voicemail_transcript}
-                // Tight to the summary above when there is one — they are the
-                // same fact twice, and the gap should say so.
-                className={call.voicemail_intake ? "mt-1" : "mt-1.5"}
-              />
+            {/* #367: what they want, or else what they said. The call's page has both. */}
+            <VoicemailIntakeSummary intake={call.voicemail_intake} className="mt-1.5" />
+            {call.voicemail_transcript && !call.voicemail_intake && (
+              <span className="mt-1.5 block text-[12.5px] leading-[1.45] text-app-muted">{call.voicemail_transcript}</span>
             )}
           </span>
-        ) : null}
+        ) : (call.outcome === "voicemail" && call.voicemail_transcript && (
+          <span className="mt-0.5 block truncate text-[12.5px] text-app-muted">{call.voicemail_transcript}</span>
+        ))}
       </span>
-      {callWantsCallBack(call) && !blocked && <CallBackButton call={call} name={name} />}
+      {waits && callWantsCallBack(call) && !blocked && <CallBackButton call={call} name={name} />}
       {dialogs}
     </>
   );

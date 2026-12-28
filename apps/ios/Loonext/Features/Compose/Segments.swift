@@ -159,7 +159,7 @@ struct SegmentMeterState: Equatable, Sendable {
     let visible: Bool
     let segments: Int
     let encoding: String
-    /// "Sent in 2 parts" — plain language, never the word "segment".
+    /// "Counts as 2 messages": plain language, the same word as on the Usage page.
     let label: String
     let warn: Bool
 }
@@ -183,7 +183,7 @@ func segmentMeter(
             encoding: SmsEncoding.gsm7,
             label: AppStrings.translate(
                 locale,
-                "thread.mmsSegments",
+                "thread.countsAsMany",
                 ["count": String(mmsSegments)]
             ),
             warn: false
@@ -191,10 +191,10 @@ func segmentMeter(
     }
     let estimate = estimateSegments(text)
     let label = estimate.segments == 1
-        ? AppStrings.translate(locale, "thread.sentInOnePart")
+        ? AppStrings.translate(locale, "thread.countsAsOne")
         : AppStrings.translate(
             locale,
-            "thread.sentInParts",
+            "thread.countsAsMany",
             ["count": String(estimate.segments)]
         )
     return SegmentMeterState(

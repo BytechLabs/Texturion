@@ -193,9 +193,6 @@ export function NumberHoursDialog({
         ))}
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            {t("common.cancel")}
-          </Button>
           <Button
             disabled={save.isPending || !identity.data}
             onClick={() => void submit()}

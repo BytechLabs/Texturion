@@ -278,6 +278,7 @@ export function NextStep({ label, busy = false, heading, actions, tone }: NextAc
       <DropdownMenuTrigger asChild>
         <Button type="button" {...look} size="sm" disabled={busy}>
           {label}
+          <ChevronDown strokeWidth={1.75} aria-hidden />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="max-w-64">

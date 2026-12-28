@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { deployPostureRefusals } from "./environments/policy";
 import { inUse } from "./moving";
+import type { RemovedFiles } from "./storage/removal";
 
 /**
  * The Workers rate-limiting binding surface (wrangler's "ratelimit" unsafe
@@ -63,6 +64,10 @@ const filesSchema = z.custom<R2Bucket>(
   (value) => typeof (value as R2Bucket | null | undefined)?.put === "function",
 );
 
+const removedFilesSchema = z.custom<Queue<RemovedFiles>>(
+  (value) => typeof (value as Queue | null | undefined)?.send === "function",
+);
+
 const workersAiSchema = z.custom<WorkersAi>(
   (value) => typeof (value as WorkersAi | null | undefined)?.run === "function",
 );
@@ -111,6 +116,11 @@ const envSchema = z.object({
    * files go over HTTP to SUPABASE_URL instead.
    */
   FILES: filesSchema.optional(),
+  /**
+   * With FILES: where files are handed in to be deleted. The keeper Worker reads it and
+   * keeps a locked copy for 90 days (src/keeper). Production deletes no file without it.
+   */
+  REMOVED_FILES: removedFilesSchema.optional(),
   /**
    * Sign-in's own way into Postgres, as `auth_server`, with query caching OFF. It can
    * run the functions in the `sign_in` schema and read no table. Unset, people sign in
@@ -453,6 +463,17 @@ const envSchema = z.object({
    * it (`requiresRequestCounters`).
    */
   PUBLIC_API_RATE_LIMITER: rateLimiterSchema.optional(),
+  /**
+   * D275: the counters for connected apps, one for each step a limit counted
+   * where the request arrives can take. Which limit uses which is worked out
+   * from packages/shared/data/app-limits.json in connected-apps/edge-count.ts.
+   * Optional like their neighbours; production does not answer a connected app
+   * without the one a limit needs.
+   */
+  APP_COUNT_10_PER_MINUTE: rateLimiterSchema.optional(),
+  APP_COUNT_60_PER_MINUTE: rateLimiterSchema.optional(),
+  APP_COUNT_300_PER_MINUTE: rateLimiterSchema.optional(),
+  APP_COUNT_600_PER_MINUTE: rateLimiterSchema.optional(),
   /**
    * Per-number limiter for the keep-your-number ownership-verification
    * endpoints (SPEC §10 DoS posture), declared in wrangler.jsonc like

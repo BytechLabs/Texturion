@@ -139,17 +139,12 @@ export function HandoverConfirmDialog({
           ) : (
             <span />
           )}
-          <span className="flex gap-2">
-            <Button variant="ghost" onClick={onCancel} disabled={pending}>
-              {t("common.cancel")}
-            </Button>
-            <Button
-              disabled={!valid || pending}
-              onClick={() => onConfirm(code)}
-            >
-              {say(pending ? HANDOVER_CONFIRM_SUBMITTING : HANDOVER_CONFIRM_SUBMIT)}
-            </Button>
-          </span>
+          <Button
+            disabled={!valid || pending}
+            onClick={() => onConfirm(code)}
+          >
+            {say(pending ? HANDOVER_CONFIRM_SUBMITTING : HANDOVER_CONFIRM_SUBMIT)}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

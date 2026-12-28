@@ -187,7 +187,7 @@ const FR_CA: DigestCopy = {
     mentions: ["mention", "mentions"],
     assignments: ["attribution", "attributions"],
     tasks: ["mise à jour de tâche", "mises à jour de tâches"],
-    scheduled_texts: ["mise à jour de texto planifié", "mises à jour de textos planifiés"],
+    scheduled_texts: ["mise à jour de texto programmé", "mises à jour de textos programmés"],
     send_failures: ["texto non livré", "textos non livrés"],
     missed_calls: ["appel manqué", "appels manqués"],
     voicemails: ["message vocal", "messages vocaux"],

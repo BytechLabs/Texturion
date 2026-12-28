@@ -11878,7 +11878,12 @@ A contact's page was a form: every field open, two rows of tabs, and four places
 - **The task list has one row under its title**: whose tasks, and search and filter. A task nobody has shows nothing where the initials go: its menu and the task itself assign it, and so does pointing at the row on a computer. Under Today and Tomorrow a row says only the time, and under Overdue only the date. Anywhere without that heading a late task says "Was due", so its colour isn't the only sign.
 - **The inbox starts with what it shows**, such as "All", in the place of a title. Saved views are in that same list, under the built-in ones, with "Save these filters" only while filters are on. The button that held them is gone. While one is on, its name says what is filtered and no second row repeats it.
 - **Unread has one sign**, the bold name with a dot by the time.
+- **A search looks through everything**, so while it runs the list's name and its filters are gone. They are back once it is cleared. A contact it finds is one row that opens the conversation, or their own page when they opted out and there is none. Everything it finds says who is blocked or opted out.
 - A row stays shaded while its menu is open, so it is clear which one the menu is for.
+- **A saved text is a "saved reply" everywhere**, in every client, on the website and in the history, in place of "template" (amends D255). In the message box a saved reply is one row to press, with no button on it. Its form asks for a category only once there is one, or from ten saved replies on.
+- **One call back for each person.** Only somebody's newest missed call or voicemail is marked and has Call back, on the calls list and on their page. A call the carrier marked as likely spam has neither, unless they are in Contacts or left a voicemail.
+- **At night the text can wait with one press.** Where the message box says how late it is for the customer, "Send at 8 AM" stands beside it and sends what is written in their next morning. The note is one short line: "about" says that the hour may come from their area code, and only when we don't know their time zone does it say so, with the way to set it. The waiting text says by itself when it goes: it comes into view when it is put off, is read out, and no notice repeats it. The line under it has the arrow of something that opens, and opens the same menu as the text.
+- **A dialog has one way out.** A question has Cancel and no cross. A form, a picker or a list has the cross and no Cancel. Pressing outside and Escape close both, as before.
 
 ## D267 - Lou is an agent that proposes, and a person presses (amends D214)
 
@@ -12018,9 +12023,75 @@ The website's settings offered a passkey as the second step, and the sign-in pag
 - **Started again, they ask for GitHub's Intel Macs**, which are free here, have the same Xcode and a line of their own. The build that goes to Apple asks for one at once.
 - **Nothing on main waits for a release.** A commit on top of one that isn't live yet is checked in full, and may be the one that ships it.
 
+## D314 - what a workspace's bot reads through the API (adds to D275)
+
+A bot is a connected app with no person behind it: a workspace's own app, or one of ours that connects for the whole company. It has the permissions and the phone numbers an owner gave it, and no role.
+
+- **Its numbers are the ones it sees.** A conversation, and its texts, on any other number are not there for it, hidden or not. A crew member's numbers work the other way round: everything is seen except what an owner hid.
+- **It reads the texts of a conversation, and never the crew's notes in it.** No permission of a bot names notes.
+- **It sees every customer.** A customer belongs to the workspace and to no number, as for a crew member with hidden numbers.
+- **It sees a task that belongs to no conversation, and a task of a conversation on its numbers.**
+- **A bot with no number left** still sees customers and the tasks of no conversation, and no conversation.
+- **Only a route written for apps answers one.** The four that read are open to a bot, and none to an app that acts for a person. Adding, changing and texting stay closed until a bot's name shows beside what it did.
+- An API key reads as before, as the person who made it.
+
+## D312 - a deleted file is kept for 90 days, locked (amends D305)
+
+- **Every deleted photo, voicemail and file is copied first**, into a second R2 bucket. Cloudflare's own rules on it refuse to change or delete a copy for 90 days, and then delete it.
+- **Only `loonext-keeper` can reach the copies.** The API hands it the files to delete through a queue. It has no address, and the API has no binding to the bucket. So nobody can delete a copy from an account.
+- **A file isn't deleted before its copy is checked**, and before Cloudflare has refused to delete that copy. If either fails, the file stays and is tried again.
+- **Erasing for good ends there too**: after 90 days, like the backups. The legal pages say so.
+- **Data exports get no copy.** They are copies themselves.
+
+## D279 - Calls says what is new, and one caller is one row (amends D174, D264)
+
+- **Somebody who rings three times in a row is one row**, "Missed 3 times", in Calls and on their own page. The same goes for calling them without an answer. Only calls nobody picked up fold, and only within a day, because they hold nothing but their time. A talk and a voicemail keep a row each.
+- **A voicemail nobody has heard is marked like an unread text**: the bold name with a dot by the time, and "New voicemail". It plays in the row, with what they want under it.
+- **The first person to play it, or to open the call with its words on the screen, makes it heard for the whole crew.** It is the business's voicemail, and two people calling the same customer back is what the mark prevents. Talking to them settles it too.
+- **A heard voicemail is a plain row** with its first words. It plays on the call's page.
+- The server notes it when the recording or the page is fetched, so no app can forget to. Voicemails from before this count as heard.
+- **Somebody who opted out says so in Calls too, and has no Call back.** The server refuses that call, so the button could only fail.
+
+## D280 - Calls offers to text missed callers back, with our words (amends D26, D162)
+
+Texting a missed caller back is off until somebody turns it on, and it sat in Settings where few people look. A missed call is the moment it matters.
+
+- **Calls has one offer**, "Text back missed calls", with a cross. An owner or admin sees it when somebody rang and nobody answered, the setting is off, and the text could go out: their number is ours and texting is approved.
+- **The exact text is shown before anything is turned on.** It is our default with the business's name in it. The owner can change the words in Settings, and no longer has to write them first.
+- **Once put away, it stays away on that device.** A business with words of its own used the setting and turned it off, so it isn't offered there.
+- It is the only offer on Calls. Android's line at the end of the list, which said that the setting was on, is gone.
+
+## D281 - every month in the apps starts its weeks on Monday
+
+The Planner runs from Monday to Sunday, and the month somebody picks a day in started on Sunday on a phone set to America or Canada. A tap one column off booked the wrong day.
+
+- **Both phones start every month on Monday**, whatever the phone's region is. Dates are still written the phone's way. The website's date fields are the browser's own and follow the computer.
+- On Android the month is also in the app's language when that differs from the phone's.
+
+## D285 - A call's length is one figure in words
+
+A finished call read "4m 32s" beside "12m", which means twelve minutes ago.
+
+- "58 sec", "4 min", "1 hr 20 min": seconds only under a minute, minutes from then on, always rounded down so it agrees with the clock the call showed. This replaces the seconds D38 and #570 kept under an hour.
+- The same words as the response time on For you, on every list, in the conversation, on tasks and in the Trash.
+- A call that is still going shows a clock, "4:32", on the website as on the phones.
+
+## D287 - A settings card shows what it is set to, and opens when pressed (amends D212, D252)
+
+Automatic texts was four phone screens long and Calling two, because every card showed all its fields to somebody who came to look at one thing.
+
+- A card on these two pages starts as its title, its switch if it has one, and one line with what it is set to now: the words that go out, "The day before, 2 hours before" or "Off", "All at once, 45 seconds (about 8 rings)". The line is cut rather than wrapped.
+- **Pressing the card's name opens it and shuts it again, and only the switch switches.** The name used to turn the switch, so somebody who wanted a look could stop a text to customers without noticing. The arrow beside it turns with the card.
+- Turning the switch on opens the card, since the words are about to go out. So does a settings search that leads to it.
+- What a card is for is said once it is open. The line already shows it by example.
+- **What needs somebody is never folded away**: no business hours set, texts that can't go out yet, an away reply that names an emergency word nobody is alerted about. A card can't be shut over something it would lose: unsaved words, a recording, a save that failed.
+- Caller ID, and After hours without business hours, have no line and stay open: what they hold is as short as the line would be.
+- The card does all this itself, given the line to show, so any other long settings page can do the same.
+
 ## D320 - a record points only at records of its own workspace
 
-- **The database holds it for every link**: a task's customer, a conversation's number, a label on a contact, a file on a note, what a customer's link opens. A write that points elsewhere is refused with the code of a foreign key, and a record that others point at stays in the workspace it was made in.
-- **It is one trigger for each link**, and not a second column in 83 foreign keys. The keys keep their names, their actions and the one column the server's embeds are written with, and the largest tables get no further index. It costs about 0.04 ms for a link that is written.
+- **The database holds it for every foreign key, for files and for customers' links**: a task's customer, a conversation's number, a label on a contact, a file on a note, what a customer's link opens. A write that points elsewhere is refused with the code of a foreign key, and a record that others point at stays in the workspace it was made in. A file or a customer's link is also refused when what it names isn't there.
+- **An id in a plain column, an array or JSON has no key**, so whoever reads one looks it up inside the workspace, as they do today.
+- **It is one trigger for each way to write a link**, and not a second column in 83 foreign keys. The keys keep their names, their actions and the one column the server's embeds are written with, and the largest tables get no further index. It costs 0.03 to 0.1 ms for a link that is written.
 - **It looks at a link only when that link is written.** Marking a text as read or renaming a task asks nothing.
-- **A new table or column that points at a workspace's record needs one more line in its migration**: `select public.keep_links_in_company('public.<table>');`. `supabase/tests/links_stay_in_their_workspace.test.sql` names the one that forgot. A key that holds `company_id` itself needs nothing.
+- **A new table or column that points at a workspace's record needs one more line in its migration**: `select public.keep_links_in_company('public.<table>');`. It also looks at the rows that are there. `supabase/tests/links_stay_in_their_workspace.test.sql` names the one that forgot. A key that holds `company_id` itself needs nothing.

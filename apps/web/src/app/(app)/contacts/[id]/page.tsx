@@ -7,7 +7,7 @@ import { use, useEffect } from "react";
 import { toast } from "sonner";
 
 import { useBlockedNumber } from "@/components/blocked/block-number";
-import { BlockedBadge } from "@/components/blocked/blocked-badge";
+import { BlockedBadge, OptedOutBadge } from "@/components/blocked/blocked-badge";
 import { CallButton } from "@/components/calls/call-button";
 import { ContactDetails, useClockThere } from "@/components/contacts/contact-details";
 import { ContactFolds } from "@/components/contacts/contact-folds";
@@ -16,7 +16,6 @@ import { ContactTasks } from "@/components/contacts/contact-tasks";
 import { CustomerErasureReceipt } from "@/components/contacts/customer-erasure";
 import { MergedFrom } from "@/components/contacts/merged-from";
 import { NewForCustomer } from "@/components/contacts/quote-customer";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CopyablePhoneNumber } from "@/components/ui/copyable-phone-number";
 import { LoadError } from "@/components/ui/load-error";
@@ -85,6 +84,7 @@ function ContactBody({ contact }: { contact: ContactDetail }) {
   const existingConversation = flattenPages(conversations.data)
     .find((row) => row.contact_id === contact.id && !row.is_spam) ?? null;
   const callPhone = existingConversation?.contact_phone_e164 ?? contact.phone_e164;
+  const canText = existingConversation !== null || !contact.opted_out;
 
   // In the URL, so the link above a conversation's reply box can ask for their time zone.
   const editing = useSearchParams().get("edit");
@@ -118,14 +118,7 @@ function ContactBody({ contact }: { contact: ContactDetail }) {
               ) : (
                 <CopyablePhoneNumber number={contact.phone_e164} className="text-xl font-medium tabular-nums" />
               )}
-              {contact.opted_out && (
-                <Badge
-                  variant="outline"
-                  className="border-destructive text-foreground"
-                >
-                  {t("appShell.contactOptedOutBadge")}
-                </Badge>
-              )}
+              {contact.opted_out && <OptedOutBadge />}
               {blockedNumber.blocked && <BlockedBadge />}
             </div>
           }
@@ -147,35 +140,33 @@ function ContactBody({ contact }: { contact: ContactDetail }) {
           }
           actions={
             // Without their pictures the three buttons share one row on a phone, in French too.
-            <div className="flex flex-wrap gap-1.5 sm:gap-2 max-sm:[&_svg]:hidden max-sm:[&>*]:px-2!">
-              {/* #73/#82: message this contact. Contextual — if a conversation already
-                exists, open it; otherwise start one via the compose flow (which
-                prefills the recipient from ?contact=). Opted-out contacts are gated
-                honestly by the composer's own opt-out banner. */}
-              <Button asChild size="sm">
-                <Link
-                  href={
-                    existingConversation
-                      ? `/inbox/${existingConversation.id}`
-                      : `/inbox/new?contact=${contact.id}`
-                  }
-                >
-                  <SquarePen strokeWidth={1.75} aria-hidden />
-                  {existingConversation
-                    ? t("appShell.contactOpenConversation")
-                    : t("appShell.contactMessage")}
-                </Link>
-              </Button>
-              <CallButton
-                conversationId={existingConversation?.id}
-                contactId={existingConversation ? undefined : contact.id}
-                contactName={
-                  contact.name?.trim() || formatPhone(contact.phone_e164)
-                }
-                label={t("shell.call")}
-                variant="outline"
-                disabled={callPhone === contact.phone_e164 && contact.opted_out}
-              />
+            <div className="flex flex-wrap gap-1.5 sm:gap-2 max-sm:[&_svg:not(.lucide-chevron-down)]:hidden max-sm:[&>*]:px-2!">
+              {/* Opens the conversation, or starts one when nothing stops us texting them. */}
+              {canText && (
+                <Button asChild size="sm">
+                  <Link
+                    href={
+                      existingConversation
+                        ? `/inbox/${existingConversation.id}`
+                        : `/inbox/new?contact=${contact.id}`
+                    }
+                  >
+                    <SquarePen strokeWidth={1.75} aria-hidden />
+                    {existingConversation
+                      ? t("appShell.contactOpenConversation")
+                      : t("appShell.contactMessage")}
+                  </Link>
+                </Button>
+              )}
+              {!(callPhone === contact.phone_e164 && contact.opted_out) && (
+                <CallButton
+                  conversationId={existingConversation?.id}
+                  contactId={existingConversation ? undefined : contact.id}
+                  contactName={contact.name?.trim() || formatPhone(contact.phone_e164)}
+                  label={t("shell.call")}
+                  variant="outline"
+                />
+              )}
               <NewForCustomer
                 contactId={contact.id}
                 customerName={contact.name?.trim() || formatPhone(contact.phone_e164)}

@@ -231,9 +231,30 @@ class HoursCardsTest {
     }
 
     @Test
+    fun `a card's name opens and shuts it, and leaves its switch alone`() {
+        company = company.copy(away_enabled = true)
+        render()
+        press(en("settings.awayEnable"))
+        assertEquals(1, boxes(en("settings.awayMessageLabel")))
+        press(en("settings.awayEnable"))
+        assertEquals(0, boxes(en("settings.awayMessageLabel")))
+        assertEquals(0, patches.size)
+    }
+
+    @Test
+    fun `an away reply that names a word nobody is alerted about says so on the shut card`() {
+        val message = "In an emergency, reply HELPME."
+        company = company.copy(away_enabled = true, away_message = message)
+        render()
+        val warning = awayEmergencyNotice(true, message, company.effectiveEmergencyWords)
+        assertEquals(1, count(warning!!.text))
+    }
+
+    @Test
     fun `the away message saves as it is typed`() {
         company = company.copy(away_enabled = true, away_message = "Back at eight. In an emergency, reply URGENT.")
         render()
+        compose.openCard()
 
         compose.onNodeWithText(company.away_message!!).performScrollTo()
             .performTextReplacement("Back at nine. In an emergency, reply URGENT.")
@@ -249,6 +270,7 @@ class HoursCardsTest {
         var isOpen by mutableStateOf(true)
         company = company.copy(mctb_enabled = true, mctb_message = "Call you back soon.")
         render { if (isOpen) MissedCallTextCard(it, company) { next -> company = next } }
+        compose.openCard()
 
         compose.onNodeWithText("Call you back soon.").performScrollTo()
             .performTextReplacement("Text us your address.")
@@ -327,15 +349,26 @@ class HoursCardsTest {
     @Test
     fun `an emergency word saves as soon as it is added`() {
         render { EmergencyCard(it, company) { next -> company = next } }
+        compose.openCard()
         compose.onNodeWithText(en("settings.emergencyAddWordLabel")).performTextInput("flood")
         press(en("settings.emergencyAddWordAction"))
         awaitPatch("""{"emergency_keywords":["URGENT","SOS","FLOOD"]}""")
     }
 
     @Test
+    fun `a card can't be shut over a word that is typed but not added`() {
+        render { EmergencyCard(it, company) { next -> company = next } }
+        compose.openCard()
+        compose.onNodeWithText(en("settings.emergencyAddWordLabel")).performTextInput("flood")
+        press(en("settings.emergencyAlertLabel"))
+        assertEquals(1, count("SOS"))
+    }
+
+    @Test
     fun `an emergency word goes when it is pressed, but never the last one`() {
         company = company.copy(emergency_effective_keywords = listOf("URGENT"))
         render { EmergencyCard(it, company) { next -> company = next } }
+        compose.openCard()
         press("URGENT")
         awaitUntil("the reason") { count(en("settings.emergencyKeepOneWord")) == 1 }
         assertEquals(0, patches.size)

@@ -357,13 +357,6 @@ export function TwoFactorRow({
               <DialogFooter>
                 <Button
                   type="button"
-                  variant="outline"
-                  onClick={closeScan}
-                >
-                  {t("common.cancel")}
-                </Button>
-                <Button
-                  type="button"
                   disabled={busy || code.replaceAll(/\D/g, "").length < 6}
                   onClick={() => void verify(step.factorId)}
                 >
@@ -471,7 +464,7 @@ export function TwoFactorRow({
       </Dialog>
 
       <Dialog open={confirmOff} onOpenChange={setConfirmOff}>
-        <DialogContent>
+        <DialogContent showCloseButton={false}>
           <DialogHeader>
             <DialogTitle>{t("settingsMore.tfaTurnOffTitle")}</DialogTitle>
             <DialogDescription>

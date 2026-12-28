@@ -133,7 +133,7 @@ class AutoTextsTest {
             assertTrue(label != null && label != "domain.categoryScheduledTexts")
         }
         assertEquals(
-            "Textos planifiés retenus ou non envoyés",
+            "Textos programmés retenus ou non envoyés",
             AppStrings.translate(fr, "domain.categoryScheduledTexts"),
         )
     }

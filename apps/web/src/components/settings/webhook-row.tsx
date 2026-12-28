@@ -130,7 +130,7 @@ export function WebhookRow({
       />
       <Dialog {...dialog("details")}>
         <DialogContent
-          className="max-h-[85vh] overflow-y-auto sm:max-w-md"
+          className="sm:max-w-md"
           {...(!showsAddress && { "aria-describedby": undefined })}
         >
           <DialogHeader>
@@ -154,11 +154,10 @@ export function WebhookRow({
       <WebhookFormDialog
         endpoint={endpoint}
         {...dialog("edit")}
-        onCancel={() => setPanel("details")}
       />
       <Dialog {...dialog("deliveries")}>
         <DialogContent
-          className="max-h-[85vh] overflow-y-auto sm:max-w-md"
+          className="sm:max-w-md"
           aria-describedby={undefined}
         >
           <DialogHeader>

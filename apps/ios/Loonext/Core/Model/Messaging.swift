@@ -176,6 +176,8 @@ struct ConversationListItem: Codable, Sendable {
     var allowed_actions: [String]? = nil
     /// The latest send failure, cleared when another outbound is accepted.
     var last_outbound_failed_at: String? = nil
+    /// Nil from an older API.
+    var opted_out: Bool? = nil
 }
 
 /// The answer to PUT on a thread's mute (#694).

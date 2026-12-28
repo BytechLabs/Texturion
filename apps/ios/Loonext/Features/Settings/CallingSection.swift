@@ -140,7 +140,10 @@ private struct VoicemailCard: View {
     var body: some View {
         SettingsCard(
             title: t("settings.voicemailTitle"), anchor: "voicemail",
-            description: t("settings.voicemailIntro")
+            description: t("settings.voicemailIntro"),
+            summary: dirty && !saving
+                ? nil
+                : readsAloud ? saved : playing?.name ?? t("settings.voicemailPreviewLabel")
         ) {
             if !recordings.isEmpty { greetingChoice }
             if readsAloud {
@@ -289,7 +292,10 @@ private struct AfterHoursCard: View {
 
     var body: some View {
         SettingsCard(
-            title: t("settings.afterHoursTitle"), anchor: "after-hours-calls"
+            title: t("settings.afterHoursTitle"), anchor: "after-hours-calls",
+            summary: hasBusinessHours(company.business_hours)
+                ? afterHoursChoices.first { $0.value == company.after_hours_calls }.map { t($0.labelKey) }
+                : nil
         ) {
             if hasBusinessHours(company.business_hours) {
                 routingChoice
@@ -462,7 +468,8 @@ private struct ScreeningCard: View {
     var body: some View {
         SettingsCard(
             title: t("settings.screeningTitle"), anchor: "call-screening",
-            description: t("settings.screeningIntro")
+            description: t("settings.screeningIntro"),
+            summary: screeningChoices.first { $0.value == company.call_screening }.map { t($0.labelKey) }
         ) {
             ChoiceCards(
                 options: screeningChoices.map {

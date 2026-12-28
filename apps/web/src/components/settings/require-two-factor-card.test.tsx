@@ -595,7 +595,7 @@ describe("…and when the server asks who is doing this", () => {
   it("lets somebody who cannot answer the prompt leave it", async () => {
     // The way out. An owner who has lost the authenticator, or who never gets the
     // email, has to be able to close this — and the only thing that closes it is the
-    // card handing the gate's own `dismiss` to it. A Cancel that merely looks like one
+    // card handing the gate's own `dismiss` to it. A cross that merely looks like one
     // traps somebody in a modal over a setting they came here to leave alone, on the
     // card whose OFF direction is the one the server guards.
     refuseAlways("confirmation_code_required");
@@ -604,9 +604,9 @@ describe("…and when the server asks who is doing this", () => {
     expect(screen.queryByLabelText(sayEnglish(HANDOVER_CONFIRM_FIELD))).not.toBeNull();
 
     // Unambiguous: the grace prompt is the other way through this card and is closed
-    // here, so this is the confirmation prompt's own Cancel.
+    // here, so this is the confirmation prompt's own cross.
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      fireEvent.click(screen.getByRole("button", { name: "Close" }));
     });
 
     expect(screen.queryByLabelText(sayEnglish(HANDOVER_CONFIRM_FIELD))).toBeNull();

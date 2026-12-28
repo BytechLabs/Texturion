@@ -104,6 +104,10 @@ function RatingQuestionCard({
   saver: Saver;
 }) {
   const t = useT();
+  const words = applyMergeFields(copyForContact(null, company.locale).ratingAsk, {
+    contactName: null,
+    businessName: company.name,
+  });
   return (
     <SettingsCard
       id="auto-text-rating"
@@ -113,15 +117,13 @@ function RatingQuestionCard({
         disabled: saver.disabled,
         onCheckedChange: (next) => saver.save(automaticTextPatch("rating_ask_enabled", next)),
       }}
+      summary={saver.settings.rating_ask_enabled ? words : undefined}
     >
       {saver.settings.rating_ask_enabled && (
         <div className="space-y-3">
           <MessagePreview
             label={t("settingsMore.autoTextsRatingPreview")}
-            text={applyMergeFields(copyForContact(null, company.locale).ratingAsk, {
-              contactName: null,
-              businessName: company.name,
-            })}
+            text={words}
           />
           <div className="-mb-2 divide-y divide-border-subtle">
             <PickerRow field="rating_ask_delay_hours" saver={saver} />

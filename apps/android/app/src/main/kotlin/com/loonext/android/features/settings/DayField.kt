@@ -7,13 +7,13 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.ui.common.SecondaryButton
+import com.loonext.android.ui.common.rememberMonthState
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -58,7 +58,7 @@ internal fun DayPicker(
     val initialMillis = runCatching {
         LocalDate.parse(day).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
     }.getOrNull()
-    val state = rememberDatePickerState(
+    val state = rememberMonthState(
         initialSelectedDateMillis = initialMillis,
         selectableDates = object : SelectableDates {
             override fun isSelectableDate(utcTimeMillis: Long): Boolean =

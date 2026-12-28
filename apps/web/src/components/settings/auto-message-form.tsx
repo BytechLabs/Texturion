@@ -4,6 +4,7 @@ import type { MessageWords } from "@loonext/shared";
 import type { ReactNode } from "react";
 
 import { AutoMessageField, customMessage } from "@/components/settings/auto-message-field";
+import { useKeepsCardOpen } from "@/components/settings/section";
 import { useT } from "@/i18n/provider";
 import { useUpdateCompany } from "@/lib/api/companies";
 import type { CompanyPatch } from "@/lib/api/companies";
@@ -43,6 +44,8 @@ export function AutoMessageForm({
       return update.mutateAsync(patch);
     },
   });
+  // Shut, it would take the words that didn't get through with it.
+  useKeepsCardOpen(state === "error");
   const message = customMessage(draft, defaultText) ?? defaultText;
 
   return (

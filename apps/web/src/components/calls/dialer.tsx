@@ -32,6 +32,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { toast } from "sonner";
 
+import { formatNanpAsYouType } from "@/components/inbox/e164";
 import { SimpleSelect } from "@/components/ui/simple-select";
 import { Button } from "@/components/ui/button";
 import {
@@ -229,7 +230,7 @@ export function Dialer(props: DialerProps) {
           }
         }}
       >
-        <DialogHeader>
+        <DialogHeader className="sr-only">
           <DialogTitle>{t("shell.dialANumber")}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4">
@@ -240,7 +241,7 @@ export function Dialer(props: DialerProps) {
             role="status"
             className="min-h-[2.25rem] text-center text-2xl font-medium tabular-nums tracking-wide"
           >
-            {digits || (
+            {formatNanpAsYouType(digits) || (
               <span className="text-app-muted-2">
                 {t("shell.enterANumber")}
               </span>
@@ -264,7 +265,7 @@ export function Dialer(props: DialerProps) {
               {ranked.map((match) => {
                 const chosen = picked?.number === match.number;
                 return (
-                  <li key={`${match.number}-${match.contactId ?? ""}`} className="flex items-center">
+                  <li key={`${match.number}-${match.contactId ?? ""}`} className="group/phone flex items-center">
                     <button
                       type="button"
                       onClick={() => pickMatch(match)}
@@ -280,7 +281,7 @@ export function Dialer(props: DialerProps) {
                         {formatPhone(match.number)}
                       </span>
                     </button>
-                    <CopyablePhoneNumber number={match.number} iconOnly className="p-2" />
+                    <CopyablePhoneNumber number={match.number} iconOnly inRow className="p-2" />
                   </li>
                 );
               })}

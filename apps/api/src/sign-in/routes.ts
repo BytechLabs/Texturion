@@ -18,8 +18,8 @@ import { emailChangePage } from "./change-page";
 import { askSignIn } from "./database";
 import type { Session } from "./database";
 import {
-  codesTriedEmail, confirmationEmail, emailChangeEmail, localeOf, passwordChangedEmail, passwordCodeEmail,
-  recoveryEmail, secondStepRemovedEmail,
+  codesTriedEmail, confirmationEmail, emailChangeEmail, localeOf, newWayInEmail, passwordChangedEmail,
+  passwordCodeEmail, recoveryEmail, secondStepRemovedEmail,
 } from "./emails";
 import { challengeOf, googleOf, leaveForGoogle, whoGoogleSentBack } from "./google";
 import { hashPassword, isPassword, NO_ACCOUNT, requireStrong } from "./passwords";
@@ -482,13 +482,10 @@ signInRoutes.get("/callback", async (c) => {
     const person = await whoGoogleSentBack(googleOf(env), code, {
       ...(await secretsOf(signIn, state)), redirect: callbackAddress(issuer),
     });
-    const account = await askSignIn(signIn, "from_provider", {
-      provider: "google", subject: person.subject, email: person.email, data: JSON.stringify(person.data),
-    });
-    if (account.outcome !== "ok") throw banned();
+    const user = await accountOf(c, "google", person);
     const token = await newToken(signIn);
     await askSignIn(signIn, "finish_trip", {
-      trip: trip.trip, user: account.user_id, code: await tokenHash(signIn, token),
+      trip: trip.trip, user, code: await tokenHash(signIn, token),
     });
     return c.redirect(withQuery(trip.redirect_to, { code: token }));
   } catch (error) {
@@ -544,18 +541,37 @@ async function withApple(c: Context<AppEnv>): Promise<Response> {
   });
   if (!isOffered("id_token", body.provider)) throw notOffered();
   await countPlace(c, signIn, "trip");
-  const { subject, email, data } = await whoAppleSigned(body.id_token, body.nonce);
+  const person = await whoAppleSigned(body.id_token, body.nonce);
   // One session for each token, which is good for ten minutes. The same token can be
   // written in more than one way, and what is signed inside it can't.
-  const token = toHex(await keyedHash(signIn, "token", `apple|${subject}|${body.nonce}`));
+  const token = toHex(await keyedHash(signIn, "token", `apple|${person.subject}|${body.nonce}`));
   if ((await askSignIn(signIn, "count_try", { key: `apple:${token}`, seconds: FRESH })) > 1) {
     throw new RefusalError(400, "bad_jwt", "ID token was used already");
   }
-  const account = await askSignIn(signIn, "from_provider", {
-    provider: "apple", subject, email, data: JSON.stringify(data),
-  });
+  return signedIn(c, await openFor(c, await accountOf(c, "apple", person)));
+}
+
+/** Whose account a provider's word opens. Its owner hears of it when that is a new way into it. */
+async function accountOf(
+  c: Context<AppEnv>,
+  provider: "google" | "apple",
+  { subject, email, data }: { subject: string; email: string; data: Record<string, unknown> },
+): Promise<string> {
+  const { env, signIn } = from(c);
+  const account = await askSignIn(signIn, "from_provider", { provider, subject, email, data: JSON.stringify(data) });
   if (account.outcome !== "ok") throw banned();
-  return signedIn(c, await openFor(c, account.user_id));
+  if (account.joined === true) {
+    afterResponse(c, tellOwner(account.user_id).catch((error: unknown) =>
+      reportHandledFailure(env, "new-way-in-notice", error)));
+  }
+  return account.user_id;
+
+  async function tellOwner(user: string) {
+    const found = await askSignIn(signIn, "look_up", { user });
+    if (found.outcome !== "ok") return;
+    const { person } = found;
+    await send(c, person.email, newWayInEmail(localeOf(person), person.email, provider === "google" ? "Google" : "Apple"));
+  }
 }
 
 /** A session for somebody their provider vouched for: a trip that never leaves the server. */

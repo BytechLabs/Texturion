@@ -38,6 +38,16 @@ describe(AwayReplyCard, () => {
     expect(html).toContain("Hi [first name], Ace Plumbing is closed.");
   });
 
+  it("says on the shut card that the reply names a word nobody is alerted about", () => {
+    const html = render({
+      emergency_keyword_enabled: true,
+      emergency_effective_keywords: ["URGENT"],
+      away_message: "In an emergency, reply HELPME.",
+    });
+    expect(html).toContain('aria-expanded="false"');
+    expect(html.match(/role="alert"/g)).toHaveLength(1);
+  });
+
   it("shows only its switch while it is off", () => {
     const html = render({ away_enabled: false, business_hours: {} });
     expect(html.match(/Text customers back when you&#x27;re closed/g)).toHaveLength(1);

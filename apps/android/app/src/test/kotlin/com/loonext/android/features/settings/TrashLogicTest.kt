@@ -140,7 +140,7 @@ class TrashLogicTest {
             "Went to voicemail",
             trashDetailLabel(item("call") { it.copy(call = TrashCallDetail(outcome = "voicemail", has_voicemail = true)) }, en),
         )
-        assertEquals("42s voicemail", trashDetailLabel(item("voicemail") { it.copy(voicemail = TrashVoicemailDetail(voicemail_seconds = 42)) }, en))
+        assertEquals("Voicemail, 42 sec", trashDetailLabel(item("voicemail") { it.copy(voicemail = TrashVoicemailDetail(voicemail_seconds = 42)) }, en))
         assertEquals("Voicemail", trashDetailLabel(item("voicemail") { it.copy(voicemail = TrashVoicemailDetail()) }, en))
     }
 

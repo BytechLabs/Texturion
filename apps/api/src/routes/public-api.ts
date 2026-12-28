@@ -38,6 +38,14 @@
  * their role, and a bookkeeper has no `conversations.note`, so the same key
  * with the same scopes reaches less than an owner's would. That is the
  * intended behaviour and it falls out of acting AS the creator.
+ *
+ * ---------------------------------------------------------------------------
+ * A CONNECTED APP (D275)
+ *
+ * A workspace's bot is the second kind of caller. It acts as nobody: it has
+ * the permissions and the phone numbers an owner gave it and no role. Only a
+ * route gated by `requireKeyOrBot` answers one, and that route reads by
+ * `numberReach`. Every other route refuses it in `requireScope`.
  */
 import {
   missingWebhookScopes,
@@ -45,20 +53,26 @@ import {
   WEBHOOK_ENDPOINT_CAP,
   WEBHOOK_EVENT_TYPES,
 } from "@loonext/shared";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { Hono } from "hono";
+import type { Context } from "hono";
 import { z } from "zod";
 
-import { apiKeyAuth, requireScope } from "../auth/api-key";
+import { requireScope } from "../auth/api-key";
 import { requireCapability } from "../auth/company";
 import {
+  noSuchConversation,
   requireConversationAccess,
   resolveNumberAccess,
 } from "../auth/number-access";
+import { numberReach, publicApiAuth, reachesNoNumber, requireKeyOrBot } from "../connected-apps/public-api";
+import { appSentWrong, notForApps } from "../connected-apps/request";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { getEnv } from "../env";
 import { errorResponse } from "../http/errors";
 import { buildPage } from "../http/pagination";
+import type { Cursor } from "../http/pagination";
 import { sendTextToConversation } from "../messaging/send-text";
 import { requestedAssignees } from "../tasks/assignees";
 import { afterTaskCreated } from "../tasks/follow-ups";
@@ -108,6 +122,7 @@ function publicTask(row: Record<string, unknown>): Record<string, unknown> {
   // `assignee_ids` is everyone. The display names stay internal.
   delete rest.assignees;
   delete rest.hidden_line;
+  delete rest.own_line;
   return { ...rest, source };
 }
 
@@ -119,6 +134,87 @@ function pageSize(raw: string | undefined): number {
   const parsed = Number(raw);
   if (!Number.isInteger(parsed) || parsed < 1) return DEFAULT_PAGE;
   return Math.min(parsed, MAX_PAGE);
+}
+
+/**
+ * What a public read returns for a conversation. Reshaped rather than passed
+ * through: the internal row carries embedded tags, unread state and a snippet
+ * shaped for our own inbox; publishing it would make every one of those a
+ * promise, and they change whenever the inbox does.
+ */
+const PUBLIC_CONVERSATION_COLUMNS = ["id", "contact_id", "status", "last_message_at", "assigned_user_id"] as const;
+
+function publicConversation(row: PublicConversationRow): Record<string, unknown> {
+  return Object.fromEntries(PUBLIC_CONVERSATION_COLUMNS.map((column) => [column, row[column]]));
+}
+
+const CONVERSATION_STATUSES: readonly string[] = ["new", "open", "waiting", "closed"];
+
+/** The two kinds of message a bot is given. Named, so a kind added later is left out until someone adds it here. */
+const BOT_MESSAGE_DIRECTIONS = ["inbound", "outbound"];
+
+/**
+ * The conversation list of a bot: the ones on its numbers, newest first.
+ *
+ * Not `api_list_conversations`, which reads as a person: whose unread marks,
+ * whose snoozes, which numbers are hidden from them. A bot is nobody, and its
+ * numbers are the ones it may see, so anything on another number is left out
+ * here whether or not somebody hid it. Spam and the Trash are left out, as for
+ * a key.
+ */
+async function botConversations(
+  c: Context<AppEnv>,
+  db: SupabaseClient,
+  limit: number,
+  cursor: Cursor | null,
+): Promise<Response> {
+  const status = c.req.query("status");
+  if (status !== undefined && !CONVERSATION_STATUSES.includes(status)) {
+    return appSentWrong(c, `status: use ${CONVERSATION_STATUSES.join(", ")}.`);
+  }
+  const reach = await numberReach(c, db);
+  const { only } = reach;
+  let rows: PublicConversationRow[] = [];
+  // Held to numbers and none is left: nothing is asked of the database.
+  if (!reachesNoNumber(reach)) {
+    let query = db
+      .from("conversations")
+      .select(PUBLIC_CONVERSATION_COLUMNS.join(","))
+      .eq("company_id", c.get("companyId"))
+      .is("deleted_at", null)
+      .eq("is_spam", false);
+    if (only !== null) query = query.in("phone_number_id", only);
+    if (status !== undefined) query = query.eq("status", status);
+    if (cursor) query = query.or(keysetFilter("last_message_at", cursor));
+    rows = unwrap<unknown>(
+      await query
+        .order("last_message_at", { ascending: false })
+        .order("id", { ascending: false })
+        .limit(limit + 1),
+      "public conversations list for a bot",
+    ) as PublicConversationRow[];
+  }
+  const page = buildPage(rows, limit, "last_message_at");
+  return c.json({ data: page.data.map(publicConversation), limit, next_cursor: page.next_cursor });
+}
+
+/**
+ * A bot may read a conversation that is in its workspace, not in the Trash and
+ * on one of its numbers. Any other is told what a missing one is told.
+ */
+async function requireBotConversation(c: Context<AppEnv>, db: SupabaseClient, conversationId: string): Promise<void> {
+  const reach = await numberReach(c, db);
+  const { only } = reach;
+  if (reachesNoNumber(reach)) throw noSuchConversation();
+  let query = db
+    .from("conversations")
+    .select("id")
+    .eq("company_id", c.get("companyId"))
+    .eq("id", conversationId)
+    .is("deleted_at", null);
+  if (only !== null) query = query.in("phone_number_id", only);
+  const found = unwrap<{ id: string }[]>(await query.limit(1), "public conversation lookup for a bot");
+  if (found.length !== 1 || found[0].id !== conversationId.toLowerCase()) throw noSuchConversation();
 }
 
 const createContactSchema = z.object({
@@ -186,9 +282,9 @@ const createTaskSchema = z
 
 export const publicApiRoutes = new Hono<AppEnv>();
 
-// Every route below this line is authenticated by an API key, rate-limited per
-// key, and answers with the version header.
-publicApiRoutes.use(`${PUBLIC_API_BASE}/*`, apiKeyAuth());
+// Every route below this line is authenticated by an API key or a connected
+// app's token, rate-limited, and answers with the version header.
+publicApiRoutes.use(`${PUBLIC_API_BASE}/*`, publicApiAuth());
 
 /**
  * The call every integrator makes first.
@@ -198,18 +294,32 @@ publicApiRoutes.use(`${PUBLIC_API_BASE}/*`, apiKeyAuth());
  * at 3am with a 403 nobody is watching. It carries no scope requirement of its
  * own, because a key that cannot ask what it is would be undebuggable.
  */
-publicApiRoutes.get(`${PUBLIC_API_BASE}/me`, (c) =>
-  c.json({
+publicApiRoutes.get(`${PUBLIC_API_BASE}/me`, (c) => {
+  const app = c.get("connectedApp");
+  if (app !== undefined) {
+    // No route here answers an app that acts for a person, this one included.
+    if (app.person !== null) return notForApps(c);
+    // A bot is told the same two things, and which numbers it is held to:
+    // `phone_number_ids` is null when it may use every number.
+    return c.json({
+      company_id: app.companyId,
+      connection_id: app.connectionId,
+      scopes: app.scopes,
+      phone_number_ids: app.numbers === "all" ? null : app.numbers,
+    });
+  }
+  return c.json({
     company_id: c.get("companyId"),
     key_id: c.get("apiKeyId"),
     scopes: c.get("apiKeyScopes") ?? [],
-  }),
-);
+  });
+});
 
 publicApiRoutes.get(
   `${PUBLIC_API_BASE}/contacts`,
-  requireScope("contacts:read"),
-  requireCapability("conversations.read"),
+  // A bot held to some numbers still sees every customer: a customer belongs
+  // to the workspace and to no number, as for a crew member with hidden ones.
+  requireKeyOrBot("contacts:read", "conversations.read"),
   async (c) => {
     const db = getDb(getEnv(c.env));
     const limit = pageSize(c.req.query("limit"));
@@ -331,12 +441,13 @@ publicApiRoutes.post(
 
 publicApiRoutes.get(
   `${PUBLIC_API_BASE}/conversations`,
-  requireScope("conversations:read"),
-  requireCapability("conversations.read"),
+  requireKeyOrBot("conversations:read", "conversations.read"),
   async (c) => {
     const db = getDb(getEnv(c.env));
     const limit = pageSize(c.req.query("limit"));
     const cursor = parseCursor(c);
+
+    if (c.get("connectedApp") !== undefined) return botConversations(c, db, limit, cursor);
 
     // #106: the same deny list the first-party inbox resolves, from the same
     // function, against the KEY'S CREATOR. A key must not be able to enumerate
@@ -370,29 +481,14 @@ publicApiRoutes.get(
       "public conversations list",
     );
 
-    // Reshaped rather than passed through. The internal row carries embedded
-    // tags, unread state and a snippet shaped for our own inbox; publishing it
-    // would make every one of those a promise, and they change whenever the
-    // inbox does.
     const page = buildPage(rows, limit, "last_message_at");
-    return c.json({
-      data: page.data.map((row) => ({
-        id: row.id,
-        contact_id: row.contact_id,
-        status: row.status,
-        last_message_at: row.last_message_at,
-        assigned_user_id: row.assigned_user_id,
-      })),
-      limit,
-      next_cursor: page.next_cursor,
-    });
+    return c.json({ data: page.data.map(publicConversation), limit, next_cursor: page.next_cursor });
   },
 );
 
 publicApiRoutes.get(
   `${PUBLIC_API_BASE}/conversations/:id/messages`,
-  requireScope("messages:read"),
-  requireCapability("conversations.read"),
+  requireKeyOrBot("messages:read", "conversations.read"),
   async (c) => {
     const conversationId = pathUuid(c, "id");
     const db = getDb(getEnv(c.env));
@@ -401,13 +497,15 @@ publicApiRoutes.get(
     // #106 again, and this one 404s rather than 403s: a thread on a number the
     // creator cannot see is indistinguishable from a thread that does not
     // exist, which is what stops a key being used to probe for them.
-    await requireConversationAccess(db, {
-      companyId: c.get("companyId"),
-      userId: c.get("userId"),
-      role: c.get("role"),
-      conversationId,
-      need: "read",
-    });
+    await (c.get("connectedApp") === undefined
+      ? requireConversationAccess(db, {
+          companyId: c.get("companyId"),
+          userId: c.get("userId"),
+          role: c.get("role"),
+          conversationId,
+          need: "read",
+        })
+      : requireBotConversation(c, db, conversationId));
 
     const cursor = parseCursor(c);
     let query = db
@@ -416,6 +514,9 @@ publicApiRoutes.get(
       .eq("company_id", c.get("companyId"))
       .eq("conversation_id", conversationId)
       .is("deleted_at", null);
+    // A bot reads what went between the business and its customer. The crew's
+    // notes to each other are not texts, and no permission of a bot names them.
+    if (c.get("connectedApp") !== undefined) query = query.in("direction", BOT_MESSAGE_DIRECTIONS);
     if (cursor) query = query.or(keysetFilter("created_at", cursor));
     const rows = unwrap<PublicListRow[]>(
       await query
@@ -488,8 +589,7 @@ publicApiRoutes.post(
 
 publicApiRoutes.get(
   `${PUBLIC_API_BASE}/tasks`,
-  requireScope("tasks:read"),
-  requireCapability("conversations.read"),
+  requireKeyOrBot("tasks:read", "conversations.read"),
   async (c) => {
     const db = getDb(getEnv(c.env));
     const limit = pageSize(c.req.query("limit"));
@@ -499,14 +599,15 @@ publicApiRoutes.get(
     if (contactId !== undefined && !z.uuid().safeParse(contactId).success) {
       return errorResponse(c, "validation_failed", "contact_id: not a valid id.");
     }
-    const hiddenNumbers = (await resolveNumberAccess(db, {
-      companyId,
-      userId: c.get("userId"),
-      role: c.get("role"),
-    })).hiddenNumberIds ?? [];
-    // Matches only a conversation on a number the key's maker cannot see.
-    const lineAccess = hiddenNumbers.length > 0
-      ? ",hidden_line:conversations!conversation_id()" : "";
+    const reach = await numberReach(c, db);
+    const hiddenNumbers = reach.hidden;
+    // Matches only a conversation on a number the key's maker cannot see, or
+    // for a bot only one on a number it is held to.
+    const ownLine = reach.only !== null && !reachesNoNumber(reach);
+    const hiddenLine = reach.only === null && hiddenNumbers.length > 0;
+    const lineAccess = ownLine
+      ? ",own_line:conversations!conversation_id()"
+      : (hiddenLine ? ",hidden_line:conversations!conversation_id()" : "");
     const taskColumns = contactId === undefined
       ? `${PUBLIC_TASK_COLUMNS}${lineAccess}`
       : `${PUBLIC_TASK_COLUMNS},conversations!conversation_id()${lineAccess}`;
@@ -515,7 +616,16 @@ publicApiRoutes.get(
       .select(taskColumns)
       .eq("company_id", companyId)
       .is("deleted_at", null);
-    if (lineAccess) {
+    if (reach.only !== null) {
+      // A bot's task is one that belongs to no conversation, or to one on its
+      // numbers. With no number left it is the first kind alone.
+      query = reachesNoNumber(reach)
+        ? query.is("conversation_id", null)
+        : query
+            .eq("own_line.company_id", companyId)
+            .in("own_line.phone_number_id", reach.only)
+            .or("conversation_id.is.null,own_line.not.is.null");
+    } else if (hiddenLine) {
       query = query.in("hidden_line.phone_number_id", hiddenNumbers).is("hidden_line", null);
     }
     if (contactId !== undefined) {

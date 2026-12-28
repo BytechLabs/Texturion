@@ -66,7 +66,7 @@ export function VoicemailPlayer({
           tabIndex={0}
           autoPlay
           preload="auto"
-          className="h-8 w-full max-w-[280px]"
+          className="h-8 w-full max-w-sm"
           aria-label={t("shell.voicemailRecording")}
         />
         {/* A recording from before transcription existed, or one whose

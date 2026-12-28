@@ -45,7 +45,6 @@ export function ListShownPicker<Queue extends string>({
   queues,
   queue,
   onQueue,
-  disabled = false,
   isCurrent,
   onApply,
   currentFilters,
@@ -61,7 +60,6 @@ export function ListShownPicker<Queue extends string>({
   queue: Queue;
   /** `leavesView` when a saved view was on, whose filters then go with it. */
   onQueue: (queue: Queue, leavesView: boolean) => void;
-  disabled?: boolean;
   /** Whether a saved view's filters are what is on screen. */
   isCurrent: (filters: SavedViewFilters) => boolean;
   onApply: (filters: SavedViewFilters) => void;
@@ -100,9 +98,8 @@ export function ListShownPicker<Queue extends string>({
         <DropdownMenuTrigger asChild>
           <button
             type="button"
-            disabled={disabled}
             aria-label={`${name}: ${label}`}
-            className="-ml-1.5 flex min-h-9 min-w-0 items-center gap-1.5 rounded-app-ctrl px-1.5 text-xl font-semibold tracking-tight text-app-ink transition-colors duration-150 ease-out hover:bg-app-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:text-app-muted data-[state=open]:bg-app-hover"
+            className="-ml-1.5 flex min-h-9 min-w-0 items-center gap-1.5 rounded-app-ctrl px-1.5 text-xl font-semibold tracking-tight text-app-ink transition-colors duration-150 ease-out hover:bg-app-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-app-hover"
             onPointerEnter={() => setReaching(true)}
             onPointerLeave={() => setReaching(false)}
             onFocus={() => setReaching(true)}
@@ -262,9 +259,6 @@ function SaveViewDialog({
           )}
         </div>
         <DialogFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            {t("common.cancel")}
-          </Button>
           <Button
             disabled={name.trim() === "" || create.isPending}
             onClick={() => {
@@ -407,11 +401,6 @@ function ManageViewsDialog({
               );
             })}
           </ul>
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => onOpenChange(false)}>
-              {t("common.close")}
-            </Button>
-          </DialogFooter>
         </DialogContent>
       </Dialog>
       <RenameViewDialog view={renaming} surface={surface} onClose={() => setRenaming(null)} />
@@ -478,9 +467,6 @@ function RenameViewDialog({
           )}
         </div>
         <DialogFooter>
-          <Button variant="ghost" onClick={onClose}>
-            {t("common.cancel")}
-          </Button>
           <Button
             disabled={name.trim() === "" || update.isPending}
             onClick={() => {

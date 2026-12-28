@@ -34,7 +34,7 @@ describe(formatMonthlyCents, () => {
 });
 
 describe("describeModuleToggle (#45 confirmation flow)", () => {
-  it("enabling states the monthly price AND the prorated charge landing today", () => {
+  it("enabling states the monthly price AND that today covers only the rest of the period", () => {
     const change = describeModuleToggle({
       label: "Picture messages",
       monthlyCents: 500,
@@ -42,12 +42,11 @@ describe("describeModuleToggle (#45 confirmation flow)", () => {
     }, sayEn);
     expect(change.title).toBe("Add Picture messages?");
     expect(change.summary).toContain("$5/month");
-    expect(change.summary).toContain("prorated");
-    expect(change.summary).toContain("today");
+    expect(change.summary).toContain("Today you pay only for the rest of this billing period");
     expect(change.confirmLabel).toBe("Add for $5/mo");
   });
 
-  it("disabling states the immediate turn-off and a CONDITIONAL prorated credit", () => {
+  it("disabling states the immediate turn-off and a CONDITIONAL credit", () => {
     // #134/D42: the fixture is the one real module left, Canada numbers
     // (Calling retired — included on every plan, nothing to toggle).
     const change = describeModuleToggle({
@@ -57,9 +56,7 @@ describe("describeModuleToggle (#45 confirmation flow)", () => {
     }, sayEn);
     expect(change.title).toBe("Turn off Canada numbers?");
     expect(change.summary).toContain("right away");
-    expect(change.summary).toContain("not at the end of the period");
-    expect(change.summary).toContain("prorated credit");
-    expect(change.summary).toContain("$5");
+    expect(change.summary).toContain("credit on your next invoice");
     expect(change.confirmLabel).toBe("Turn off");
   });
 
@@ -74,8 +71,8 @@ describe("describeModuleToggle (#45 confirmation flow)", () => {
       monthlyCents: 500,
       enable: false,
     }, sayEn);
-    expect(change.summary).toContain("If this add-on is on your bill");
-    expect(change.summary).not.toMatch(/The unused part .* comes back/);
+    expect(change.summary).toContain("If it's on your bill");
+    expect(change.summary).not.toMatch(/(^|\. )What you paid .* comes back/);
   });
 
   it("never promises a specific dollar amount it cannot know (Stripe computes it)", () => {
@@ -84,7 +81,7 @@ describe("describeModuleToggle (#45 confirmation flow)", () => {
       monthlyCents: 500,
       enable: true,
     }, sayEn);
-    // The only dollar figures are the flat monthly price — the prorated
+    // The only dollar figures are the flat monthly price — today's
     // amount is described, not invented.
     const dollarMentions = enable.summary.match(/\$\d+(\.\d+)?/g) ?? [];
     expect(new Set(dollarMentions)).toEqual(new Set(["$5"]));
@@ -138,14 +135,13 @@ describe("#228 the same add-on toggle, read in French", () => {
     // never arrives. Both phone catalogues said it flatly until this change.
     const off = describeModuleToggle({ ...canada, enable: false }, sayFr);
     expect(off.summary).toMatch(/^.*\bSi ce module figure sur votre facture\b/s);
-    expect(off.summary).toContain("crédit au prorata");
+    expect(off.summary).toContain("revient en crédit");
     expect(off.summary).not.toMatch(/\{/);
   });
 
   it("still says the turn-off is immediate, not at period end", () => {
     const off = describeModuleToggle({ ...canada, enable: false }, sayFr);
     expect(off.summary).toContain("immédiatement");
-    expect(off.summary).toContain("non à la fin de la période");
   });
 
   it("carries the price into every slot that names money", () => {

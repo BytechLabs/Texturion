@@ -152,7 +152,7 @@ function KeyRow({ apiKey }: { apiKey: ApiKey }) {
         onOpen={() => setPanel("details")}
       />
       <Dialog open={panel === "details"} onOpenChange={() => setPanel(null)}>
-        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-sm">
+        <DialogContent className="sm:max-w-sm">
           <DialogHeader>
             <DialogTitle className="px-4 leading-tight break-words sm:pr-6 sm:pl-0">
               {apiKey.name}

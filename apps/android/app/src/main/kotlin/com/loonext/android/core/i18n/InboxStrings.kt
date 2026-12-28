@@ -147,7 +147,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.clearSearchAria" to "Clear search",
         "inbox.searchIdle" to "Search your texts, tasks, and contacts.",
         "inbox.searchNoMatches" to "Nothing matches \"{query}\".",
-        "inbox.searchHeadingConversations" to "Conversations",
+        "inbox.searchHeadingConversations" to "Texts",
         "inbox.searchNotePrefix" to "Note, ",
         "inbox.searchLoadingMore" to "Loading…",
         "inbox.searchMoreResults" to "More results",
@@ -159,7 +159,6 @@ object InboxStrings : AppStrings.Section {
         "inbox.searchHeadingVoicemails" to "Voicemails",
         "inbox.voicemailFallback" to "Voicemail",
         "inbox.searchHeadingTemplates" to "Saved replies",
-        "inbox.contactTextAria" to "Text {name}",
         "inbox.contactFallback" to "contact",
 
         // --- The selection bar (#275) ------------------------------------------
@@ -260,7 +259,7 @@ object InboxStrings : AppStrings.Section {
             "Open a conversation and reply. It goes out from the business number, and the whole crew can see it.",
         "inbox.startedMemberNoteLabel" to "Leave a note for the crew",
         "inbox.startedMemberNoteHint" to
-            "Switch the composer to Note. Notes stay inside the app. The customer never sees them.",
+            "Switch the message box to Note. Notes stay inside the app. The customer never sees them.",
         "inbox.startedMemberDoneLabel" to "Mark something done",
         "inbox.startedMemberDoneHint" to
             "Tick a message off when it is handled, so the rest of the crew knows nobody needs to chase it.",
@@ -518,25 +517,24 @@ object InboxStrings : AppStrings.Section {
         "inbox.searchScopeAll" to "Tout",
         "inbox.searchScopeTexts" to "Textos",
         "inbox.searchScopeTasks" to "Tâches",
-        "inbox.searchScopeContacts" to "Contacts",
+        "inbox.searchScopeContacts" to "Clients",
         "inbox.searchPlaceholder" to "Chercher un nom, un numéro ou une adresse",
         "inbox.clearSearchAria" to "Effacer la recherche",
-        "inbox.searchIdle" to "Recherchez vos textos, vos tâches et vos contacts.",
+        "inbox.searchIdle" to "Recherchez vos textos, vos tâches et vos clients.",
         "inbox.searchNoMatches" to "Aucun résultat pour « {query} ».",
-        "inbox.searchHeadingConversations" to "Conversations",
+        "inbox.searchHeadingConversations" to "Textos",
         "inbox.searchNotePrefix" to "Note, ",
         "inbox.searchLoadingMore" to "Chargement…",
         "inbox.searchMoreResults" to "Plus de résultats",
         "inbox.searchHeadingTasks" to "Tâches",
         "inbox.taskDone" to "Terminée",
         "inbox.taskOpen" to "Tâche ouverte",
-        "inbox.searchHeadingContacts" to "Contacts",
+        "inbox.searchHeadingContacts" to "Clients",
         "inbox.searchHeadingAttachments" to "Pièces jointes",
         "inbox.searchHeadingVoicemails" to "Messages vocaux",
         "inbox.voicemailFallback" to "Message vocal",
         "inbox.searchHeadingTemplates" to "Réponses enregistrées",
-        "inbox.contactTextAria" to "Texter {name}",
-        "inbox.contactFallback" to "ce contact",
+        "inbox.contactFallback" to "ce client",
 
         // --- The selection bar ------------------------------------------------------
         "inbox.bulkClearSelectionAria" to "Effacer la sélection",
@@ -623,7 +621,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.startedOwnerReplyHint" to
             "Ouvrez une conversation et répondez comme vous le feriez de votre cellulaire.",
         "inbox.startedOwnerTeammateLabel" to "Inviter un coéquipier",
-        "inbox.startedNext" to "Prochaine étape : {step}",
+        "inbox.startedNext" to "À faire : {step}",
         "inbox.startedMemberTitle" to "Prendre le rythme",
         "inbox.startedMemberReplyLabel" to "Répondre à un client",
         "inbox.startedMemberReplyHint" to

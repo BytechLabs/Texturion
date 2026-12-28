@@ -55,19 +55,31 @@ test("only the steps that deploy, purge or read Cloudflare hold its token", () =
   const holding = steps.filter((step) => step.includes("secrets.CLOUDFLARE_API_TOKEN"));
   assert.deepEqual(
     holding.map((step) => /name: (.*)/.exec(step)[1]),
-    ["Verify the database is asked without a cache", "Deploy api Worker", "Deploy web Worker", "Purge Cloudflare cache", "Verify the TLS floor has not been lowered"],
+    ["Verify the database is asked without a cache", "Deploy keeper Worker", "Deploy api Worker", "Deploy web Worker", "Purge Cloudflare cache", "Verify the TLS floor has not been lowered"],
   );
   for (const step of steps) assert.doesNotMatch(step, /posthog-cli /);
-  assert.equal(ship.split("secrets.CLOUDFLARE_API_TOKEN").length - 1, holding.length);
+  const first = stepsOf(ship, "ready").steps.filter((step) => step.includes("secrets.CLOUDFLARE_API_TOKEN"));
+  assert.equal(ship.split("secrets.CLOUDFLARE_API_TOKEN").length - 1, holding.length + first.length);
 });
 
 test("every job that ships names the production environment", () => {
   const ship = readFileSync(new URL("../../../.github/workflows/ship.yml", import.meta.url), "utf8");
-  for (const job of ["amazon", "backend", "symbols", "android"]) {
+  for (const job of ["ready", "amazon", "backend", "symbols", "android"]) {
     assert.match(stepsOf(ship, job).header, /^ {4}environment: production$/m, job);
   }
   const iphone = readFileSync(new URL("../../../.github/workflows/ship-iphone.yml", import.meta.url), "utf8");
   assert.match(stepsOf(iphone, "ios").header, /^ {4}environment: production$/m);
+});
+
+test("a release checks Cloudflare before it changes anything", () => {
+  const ship = readFileSync(new URL("../../../.github/workflows/ship.yml", import.meta.url), "utf8");
+  const { header, steps } = stepsOf(ship, "ready");
+  assert.doesNotMatch(header, /needs:|id-token/);
+  assert.deepEqual(
+    steps.map((step) => /(?:uses|run): (\S+(?: \S+)?)/.exec(step)[1].split("@")[0]),
+    ["actions/checkout", "node scripts/ops/verify-release-token.mjs", "node scripts/ops/verify-locked-files.mjs"],
+  );
+  assert.match(stepsOf(ship, "amazon").header, /^ {4}needs: ready$/m);
 });
 
 test("the job that may change the database at Amazon installs and builds nothing", () => {
@@ -118,4 +130,14 @@ test("the store to-do only reads issues this workflow filed", () => {
   const lists = handoff.match(/gh issue list[^\n]*/g);
   assert.equal(lists.length, 2);
   for (const list of lists) assert.match(list, /--app github-actions --label P1/);
+});
+
+test("the store to-do gets the tags this run cut, since they can sit below the commit that ships", () => {
+  const main = readFileSync(new URL("../../../.github/workflows/main.yml", import.meta.url), "utf8");
+  const handoff = readFileSync(new URL("../../../.github/scripts/store-handoff.sh", import.meta.url), "utf8");
+  for (const app of ["android", "ios"]) {
+    assert.ok(main.includes(`${app}_tag: \${{ steps.please.outputs['apps/${app}--tag_name'] }}`), app);
+    assert.ok(main.includes(`${app.toUpperCase()}_TAG: \${{ needs.release.outputs.${app}_tag }}`), app);
+  }
+  assert.doesNotMatch(handoff, /points-at/);
 });
