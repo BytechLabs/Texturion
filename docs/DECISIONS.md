@@ -12132,3 +12132,12 @@ Most of what somebody deletes can be put back from the Trash for 30 days. What i
 - **No screen handles it.** The server's refusal names what it wants proved, the app's one request path asks for it, and the same request goes out again. Another step is covered once its route asks.
 - **The typed word is gone from "Delete forever".** A code proves more than a word anybody can type, and two questions for one act are one too many. "ERASE" stays for erasing a customer, because one press there takes everything about a customer at once.
 - An app from before this shows the server's sentence, which says to update.
+
+## D320 - a record stays in its workspace, and points only at records there
+
+- **A row never moves to another workspace**, in any table with a `company_id`. Only `provider_costs` is left out: it holds what a call cost us, and a second notice about the same call may correct whose it was.
+- **It points only at records of its own workspace.** The database holds that for every foreign key, for files and for customers' links: a task's customer, a conversation's number, a label on a contact, a file on a note, what a customer's link opens. A write that points elsewhere is refused with the code of a foreign key. A file or a customer's link is also refused when what it names isn't there.
+- **An id in a plain column, an array or JSON has no key**, so whoever reads one looks it up inside the workspace, as they do today.
+- **These are triggers**, and not a second column in 83 foreign keys. The keys keep their names, their actions and the one column the server's embeds are written with, and the largest tables get no further index. A link that is written costs 0.03 to 0.1 ms.
+- **A link is looked at only when it is written.** Marking a text as read or renaming a task asks nothing.
+- **A migration that adds a table with a `company_id`, or a column that points at a workspace's record, needs one more line**: `select public.keep_in_company('public.<table>');`. It also looks at the rows that are there. `supabase/tests/links_stay_in_their_workspace.test.sql` names the one that forgot.

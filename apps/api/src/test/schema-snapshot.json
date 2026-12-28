@@ -972,6 +972,8 @@
     "is_company_topic_member": [[{"name":"topic_text","hasDefault":false}]],
     "is_on_legal_hold": [[{"name":"p_company_id","hasDefault":false}]],
     "job_rating_cooldown_days": [[]],
+    "keep_in_company": [[{"name":"p_table","hasDefault":false}]],
+    "keep_link_in_company": [[{"name":"p_table","hasDefault":false},{"name":"p_column","hasDefault":false},{"name":"p_target","hasDefault":false},{"name":"p_own","hasDefault":true},{"name":"p_kind_column","hasDefault":true},{"name":"p_kind","hasDefault":true}]],
     "lapsed_text_enablement_orders": [[{"name":"p_phone_e164","hasDefault":true},{"name":"p_company_id","hasDefault":true}]],
     "live_access_moved": [[{"name":"p_company_id","hasDefault":false},{"name":"p_user_id","hasDefault":true}]],
     "live_contact_id": [[{"name":"p_id","hasDefault":false}]],
