@@ -19,7 +19,7 @@ import { askSignIn } from "./database";
 import type { Session } from "./database";
 import {
   codesTriedEmail, confirmationEmail, emailChangeEmail, localeOf, passwordChangedEmail, passwordCodeEmail,
-  recoveryEmail,
+  recoveryEmail, secondStepRemovedEmail,
 } from "./emails";
 import { challengeOf, googleOf, leaveForGoogle, whoGoogleSentBack } from "./google";
 import { hashPassword, isPassword, NO_ACCOUNT, requireStrong } from "./passwords";
@@ -798,7 +798,7 @@ signInRoutes.post("/factors/:id/verify", async (c) => {
 });
 
 signInRoutes.delete("/factors/:id", async (c) => {
-  const { signIn, session, ids, isHalfIn } = await whoAsks(c);
+  const { env, signIn, session, ids, isHalfIn } = await whoAsks(c);
   const factor = factorId(c);
   const isVerified = session.person.factors?.some(({ id, status }) => id === factor && status === "verified");
   const { outcome } = isHalfIn && isVerified === true
@@ -808,5 +808,11 @@ signInRoutes.delete("/factors/:id", async (c) => {
     throw new RefusalError(422, "insufficient_aal", "AAL2 required to unenroll verified factor");
   }
   if (outcome !== "ok") throw noSuchFactor();
+  if (isVerified === true) {
+    const { person } = session;
+    const email = secondStepRemovedEmail(localeOf(person), person.email, env.APP_ORIGIN);
+    afterResponse(c, send(c, person.email, email)
+      .catch((error: unknown) => reportHandledFailure(env, "second-step-removed-notice", error)));
+  }
   return c.json({ id: factor });
 });
