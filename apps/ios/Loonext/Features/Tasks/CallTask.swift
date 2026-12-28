@@ -31,7 +31,7 @@ func answeredCallSessionId(of event: ConversationEvent) -> String? {
     return session
 }
 
-/// "3h, Talked for 4m 32s": when it was, and how long they spoke.
+/// "3:42 PM, Talked for 4 min": when it was, and how long they spoke.
 func taskCallMeta(_ call: TaskSourceCall, locale: String?) -> TimedText {
     timedText(locale: locale) { time in
         let when = time(call.started_at)

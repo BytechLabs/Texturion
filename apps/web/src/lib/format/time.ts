@@ -278,7 +278,7 @@ export function formatTimestamp(
       return isExact ? clock() : t("misc.timeNow");
     }
     case "minutesAgo": {
-      return isExact ? clock() : `${shape.minutes}m`;
+      return isExact ? clock() : t("misc.timeMinutesAgo", { count: shape.minutes });
     }
     case "today": {
       return clock();
