@@ -148,7 +148,7 @@ class SelectionBarTest {
                 onDestinationConsumed = {},
                 onOpenThread = { _, _, _ -> },
                 onOpenTask = {},
-                onComposeNew = {},
+                onComposeNew = {}, onOpenContact = {},
                 onOpenTeam = {},
                 modifier = it,
             )

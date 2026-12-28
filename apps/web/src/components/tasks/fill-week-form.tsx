@@ -48,7 +48,7 @@ export function FillWeekForm({ week, from, saving, onBook }: {
   }
 
   return (
-    <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
+    <DialogContent className="sm:max-w-md">
       <DialogHeader>
         <DialogTitle className="px-4 leading-tight sm:pr-6 sm:pl-0">{t("tasks.planBookAllTitle")}</DialogTitle>
         <DialogDescription className="sr-only">{t("tasks.planBookAllAria")}</DialogDescription>

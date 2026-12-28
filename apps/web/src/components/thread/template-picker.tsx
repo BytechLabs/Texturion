@@ -114,7 +114,7 @@ export function TemplatePicker({
           {renderEmptyList()}
         </CommandEmpty>
         {rows.length > 0 && (
-          <CommandGroup heading={t("thread.savedReplies")}>
+          <CommandGroup>
             {rows.map((template) => (
               <CommandItem
                 key={template.id}
@@ -144,6 +144,8 @@ export function TemplatePicker({
 
   if (coarse) {
     return (
+      <>
+      {children}
       <Sheet open={open} onOpenChange={onOpenChange}>
         <SheetContent
           side="bottom"
@@ -164,6 +166,7 @@ export function TemplatePicker({
           {list(false)}
         </SheetContent>
       </Sheet>
+      </>
     );
   }
 

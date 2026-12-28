@@ -116,6 +116,7 @@ struct GreetingRecorderControls: View {
             }
         }
         .padding(.top, 12)
+        .keepsCardOpen(when: recording || take != nil)
         .onDisappear { recorder.discard() }
         .sheet(
             isPresented: Binding(

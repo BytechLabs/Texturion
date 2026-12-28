@@ -3,6 +3,10 @@ package com.loonext.android.features.contacts
 import com.loonext.android.core.model.Call
 import com.loonext.android.core.model.MessageLocale
 import com.loonext.android.core.model.Page
+import com.loonext.android.features.calls.callOutcomeLabel
+import com.loonext.android.features.calls.formatCallDuration
+import com.loonext.android.features.calls.formatTimer
+import com.loonext.android.features.calls.formatVoicemailLength
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -31,41 +35,41 @@ class ContactCallsLogicTest {
 
     @Test
     fun `outcome labels match the call log's plain language`() {
-        assertEquals("Missed", contactCallOutcomeLabel(call(outcome = "missed")))
+        assertEquals("Missed", callOutcomeLabel(call(outcome = "missed")))
         assertEquals(
             "Called, no answer",
-            contactCallOutcomeLabel(call(outcome = "missed", direction = "outbound")),
+            callOutcomeLabel(call(outcome = "missed", direction = "outbound")),
         )
-        assertEquals("Voicemail", contactCallOutcomeLabel(call(outcome = "voicemail")))
-        assertEquals("Answered", contactCallOutcomeLabel(call(outcome = "answered")))
+        assertEquals("Voicemail", callOutcomeLabel(call(outcome = "voicemail")))
+        assertEquals("Answered", callOutcomeLabel(call(outcome = "answered")))
         assertEquals(
-            "Answered, 4m 32s",
-            contactCallOutcomeLabel(call(outcome = "answered", forwardSeconds = 272)),
+            "Answered, 4 min",
+            callOutcomeLabel(call(outcome = "answered", forwardSeconds = 272)),
         )
         assertEquals(
-            "You called, 58s",
-            contactCallOutcomeLabel(
+            "You called, 58 sec",
+            callOutcomeLabel(
                 call(outcome = "answered", direction = "outbound", forwardSeconds = 58),
             ),
         )
         assertEquals(
             "You called",
-            contactCallOutcomeLabel(call(outcome = "answered", direction = "outbound")),
+            callOutcomeLabel(call(outcome = "answered", direction = "outbound")),
         )
-        assertEquals("In progress", contactCallOutcomeLabel(call(outcome = null)))
+        assertEquals("In progress", callOutcomeLabel(call(outcome = null)))
         assertEquals(
             "Calling…",
-            contactCallOutcomeLabel(call(outcome = null, direction = "outbound")),
+            callOutcomeLabel(call(outcome = null, direction = "outbound")),
         )
         // Unknown future outcomes degrade to the in-flight copy, never crash.
-        assertEquals("In progress", contactCallOutcomeLabel(call(outcome = "some_new_state")))
+        assertEquals("In progress", callOutcomeLabel(call(outcome = "some_new_state")))
     }
 
     @Test
     fun `#191 an answered call names the acting placer or answerer`() {
         assertEquals(
-            "Sam called, 3m 12s",
-            contactCallOutcomeLabel(
+            "Sam called, 3 min",
+            callOutcomeLabel(
                 call(
                     outcome = "answered",
                     direction = "outbound",
@@ -75,8 +79,8 @@ class ContactCallsLogicTest {
             ),
         )
         assertEquals(
-            "Answered by Sam, 4m 32s",
-            contactCallOutcomeLabel(
+            "Answered by Sam, 4 min",
+            callOutcomeLabel(
                 call(
                     outcome = "answered",
                     direction = "inbound",
@@ -88,25 +92,25 @@ class ContactCallsLogicTest {
         // Falls back to the crew-side copy when the actor is unknown (legacy rows).
         assertEquals(
             "You called",
-            contactCallOutcomeLabel(call(outcome = "answered", direction = "outbound")),
+            callOutcomeLabel(call(outcome = "answered", direction = "outbound")),
         )
         assertEquals(
             "Answered",
-            contactCallOutcomeLabel(call(outcome = "answered", direction = "inbound")),
+            callOutcomeLabel(call(outcome = "answered", direction = "inbound")),
         )
     }
 
     @Test
     fun `durations and timers format like the call log`() {
-        assertEquals("58s", contactCallDuration(58))
-        assertEquals("4m 32s", contactCallDuration(272))
-        assertEquals("2m", contactCallDuration(120))
-        assertEquals("0s", contactCallDuration(-5))
-        assertEquals("0:00", contactCallTimer(0))
-        assertEquals("0:42", contactCallTimer(42_000))
-        assertEquals("12:04", contactCallTimer((12 * 60 + 4) * 1000L))
-        assertEquals("1:02:33", contactCallTimer((3600 + 2 * 60 + 33) * 1000L))
-        assertEquals("0:42", contactVoicemailLength(42))
+        assertEquals("58 sec", formatCallDuration(58))
+        assertEquals("4 min", formatCallDuration(272))
+        assertEquals("2 min", formatCallDuration(120))
+        assertEquals("0 sec", formatCallDuration(-5))
+        assertEquals("0:00", formatTimer(0))
+        assertEquals("0:42", formatTimer(42_000))
+        assertEquals("12:04", formatTimer((12 * 60 + 4) * 1000L))
+        assertEquals("1:02:33", formatTimer((3600 + 2 * 60 + 33) * 1000L))
+        assertEquals("0:42", formatVoicemailLength(42))
     }
 
     @Test
@@ -162,8 +166,8 @@ class ContactCallsLogicTest {
         val locale = MessageLocale.FR_CA
         val missed = call(outcome = "missed").copy(ended_reason = "caller_hung_up")
         val answered = call(outcome = "answered", forwardSeconds = 66, answeredByName = "Sam")
-        assertEquals("Manqué. L'appelant a raccroché", contactCallOutcomeLabel(missed, locale))
-        assertEquals("Répondu par Sam, 1 min 6 s", contactCallOutcomeLabel(answered, locale))
-        assertEquals("1 min 6 s", contactCallDuration(66, locale))
+        assertEquals("Manqué. L'appelant a raccroché", callOutcomeLabel(missed, locale))
+        assertEquals("Répondu par Sam, 1 min", callOutcomeLabel(answered, locale))
+        assertEquals("1 min", formatCallDuration(66, locale))
     }
 }

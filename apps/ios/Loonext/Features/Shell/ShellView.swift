@@ -714,6 +714,7 @@ struct ShellView: View {
             case .calls:
                 CallsView(
                     graph: graph, companyId: companyId, me: hydratedMe, phoneLineId: selected?.id,
+                    reloadMe: { await reloadMe() },
                     openConversation: { AppRouter.shared.openConversationId = $0 }
                 )
             }
@@ -1045,6 +1046,8 @@ struct ShellView: View {
                 initialAnchor: pendingSettingsAnchor,
                 reloadMe: { await reloadMe() }
             )
+            // What was changed there shows on the screens under it.
+            .onDisappear { Task { await reloadMe() } }
         case .trash:
             TrashView(
                 graph: graph,

@@ -91,6 +91,8 @@ final class ThreadController {
     /// timeline must not be able to see one — showing an unsent message as sent
     /// is the worst failure this feature has.
     private(set) var scheduled: [ScheduledMessage] = []
+    /// The text this reader has just put off. It comes into view, and is read out.
+    private(set) var justScheduled: ScheduledMessage?
     @ObservationIgnored private var scheduleAttempt: (body: String, media: [String], sendAt: String, key: String)?
 
     private let outbox: Outbox
@@ -498,7 +500,7 @@ final class ThreadController {
         }
         let key = scheduleAttempt?.key
         do {
-            _ = try await repo.scheduleMessage(
+            let row = try await repo.scheduleMessage(
                 companyId: companyId,
                 conversationId: conversationId,
                 body: body,
@@ -509,6 +511,7 @@ final class ThreadController {
             )
             if scheduleAttempt?.key == key { scheduleAttempt = nil }
             try? await refreshScheduled()
+            justScheduled = row
             return .scheduled
         } catch let error as ApiError
             where error.code == ApiErrorCode.quietHoursConfirmationRequired {

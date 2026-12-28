@@ -60,7 +60,18 @@ function ChosenBy({ settingKey, onByDefault }: CompanySwitchProps) {
 }
 
 /** A card about one workspace setting that is on or off. */
-export function CompanySwitchCard({ id, ...props }: CompanySwitchProps & { id: string }) {
+export function CompanySwitchCard({
+  id,
+  renderNotice,
+  summary,
+  ...props
+}: CompanySwitchProps & {
+  id: string;
+  /** What needs somebody, given where the switch stands now. */
+  renderNotice?: (on: boolean) => ReactNode;
+  /** What goes out while it is on, on the card's one line until it is opened. */
+  summary: string;
+}) {
   const toggle = useCompanySwitch(props);
   return (
     <SettingsCard
@@ -69,6 +80,8 @@ export function CompanySwitchCard({ id, ...props }: CompanySwitchProps & { id: s
       description={props.hint}
       toggle={toggle}
       note={<ChosenBy {...props} />}
+      notice={renderNotice?.(toggle.checked)}
+      summary={toggle.checked ? summary : undefined}
     >
       {props.children(toggle.checked)}
     </SettingsCard>

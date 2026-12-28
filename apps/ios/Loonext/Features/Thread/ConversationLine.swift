@@ -33,6 +33,7 @@ struct ConversationLine: View {
                 .exactTime(row.last_message_at)
                 .font(.golos(12))
                 .foregroundStyle(BrandColor.muted500)
+            if onOpen != nil { RowChevron() }
         }
         .padding(.vertical, 8)
         .frame(minHeight: 44)

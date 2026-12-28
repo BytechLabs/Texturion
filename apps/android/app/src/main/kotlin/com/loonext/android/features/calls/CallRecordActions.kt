@@ -85,6 +85,7 @@ internal class CallRecordActions(
             canMakeTask = call.outcome == CallOutcome.ANSWERED && call.conversation_id != null,
             canOpenDetails = routes.openCall != null,
             allowedActions = call.allowed_actions,
+            isOutbound = call.direction == "outbound",
         ),
     )
 

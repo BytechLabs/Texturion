@@ -57,7 +57,10 @@ docker(["run", "-d", "--name", CONTAINER, "-e", `POSTGRES_USER=${ADMIN}`, "-e", 
 await waitUntilReady();
 
 // The report_visibility suite is written with pgTAP, which managed servers offer and this image leaves out.
-docker(["exec", CONTAINER, "sh", "-c", "apt-get update -qq && apt-get install -y -qq postgresql-17-pgtap"]);
+// The same for pgvector, which a managed server lets the database's owner switch on, and this image keeps for a superuser.
+docker(["exec", CONTAINER, "sh", "-c",
+  "apt-get update -qq && apt-get install -y -qq postgresql-17-pgtap postgresql-17-pgvector" +
+    " && echo 'trusted = true' >> /usr/share/postgresql/17/extension/vector.control"]);
 
 sql(ADMIN, "create role postgres login createrole bypassrls;");
 sql(ADMIN, readFileSync(join(import.meta.dirname, "plain-postgres", "platform.sql"), "utf8"), "-1");

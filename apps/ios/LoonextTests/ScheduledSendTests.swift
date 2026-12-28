@@ -40,6 +40,18 @@ final class ScheduledSendTests: XCTestCase {
         XCTAssertEqual(hour(presets[0].at!, in: vancouver), 8)
     }
 
+    func testTheNextMorningIsTheSameDayAfterMidnight() {
+        let mornings = [
+            ("2026-06-16T02:00:00Z", "2026-06-16T12:00:00Z"), // 10pm
+            ("2026-06-16T05:00:00Z", "2026-06-16T12:00:00Z"), // 1am
+            ("2026-06-16T12:00:00Z", "2026-06-17T12:00:00Z"), // 8am sharp is over
+            ("2026-03-08T04:00:00Z", "2026-03-08T12:00:00Z"), // the clocks jump that night
+        ]
+        for (now, morning) in mornings {
+            XCTAssertEqual(nextMorning(after: instant(now), in: toronto), instant(morning))
+        }
+    }
+
     func testStill8amAcrossSpringForward() {
         // 2026-03-08, clocks jump 2am to 3am. A fixed-offset implementation
         // returns 9am here, and nobody notices until a customer does.

@@ -38,6 +38,13 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
+/** "The day before, 2 hours before", or "Off". */
+private fun reminderSummary(rules: List<ReminderRule>, locale: String): String =
+    rules.filter { it.enabled }
+        .joinToString(", ") { AppointmentReminders.offsetLabel(it.offset_minutes, locale).replaceFirstChar(Char::lowercase) }
+        .ifEmpty { AppStrings.translate(locale, "settingsMore.choiceOff") }
+        .replaceFirstChar(Char::titlecase)
+
 /** What the card starts from: the saved reminders, or the suggested ones, off. */
 private fun startingRules(saved: List<ReminderRule>, suggested: List<ReminderRule>) =
     saved.ifEmpty { suggested.map { it.copy(enabled = false) } }
@@ -124,6 +131,11 @@ fun ReminderRulesCard(scope: SettingsScope, businessName: String) {
         anchor = "appointment-reminders",
         title = t("settingsMore.remindersTitle"),
         description = t("settingsMore.remindersDesc"),
+        summary = when {
+            loadError != null || (dirty && !saving) -> null
+            !loaded -> t("settingsMore.loading")
+            else -> reminderSummary(starting, locale)
+        },
     ) {
         loadError?.let { message ->
             LoadError(

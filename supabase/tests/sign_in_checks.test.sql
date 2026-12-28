@@ -207,6 +207,10 @@ begin
   if public.second_factor_timing(v_owner, v_session) is distinct from 'before' then
     raise exception 'SI-3 FAILED: an old one alone should read as before';
   end if;
+  update auth.sessions set factor_id = null where id = v_session;
+  if public.second_factor_timing(v_owner, v_session) is distinct from 'both' then
+    raise exception 'SI-3 FAILED: an old one this session did not use should not read as before';
+  end if;
   raise notice 'SI-3 PASSED: a new authenticator is told apart from an old one';
 end $$;
 

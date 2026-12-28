@@ -64,6 +64,7 @@ fun EmergencyCard(
         onByDefault = true,
         label = t("settings.emergencyAlertLabel"),
         supporting = t("settings.emergencyAlertHelp"),
+        summary = company.effectiveEmergencyWords.joinToString(", "),
         onCompanyUpdated = onCompanyUpdated,
     ) { alerting ->
         if (!alerting) {
@@ -124,6 +125,7 @@ private fun EmergencyWords(
     val saved = company.effectiveEmergencyWords
     var words by remember(saved) { mutableStateOf(saved) }
     var draft by remember { mutableStateOf("") }
+    KeepsCardOpen(draft.isNotBlank())
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 

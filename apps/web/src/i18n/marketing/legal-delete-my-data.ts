@@ -42,13 +42,13 @@ export const legalDeleteMyDataEn = {
   whenAccount:
     "**Account deletion is immediate.** There is no waiting period and no way to undo it.",
   whenWorkspace:
-    "**Closing a workspace takes effect immediately and finishes in 30 days.** Access ends, the number stops working and billing stops the moment you confirm. The erasing itself happens 30 days later. Until then the owner can log in and reopen the workspace with everything in it, phone number included. Once that window passes, nobody can undo it, including us.",
+    "**Closing a workspace takes effect immediately and finishes in 30 days.** Access ends, the number stops working and billing stops the moment you confirm. The erasing itself happens 30 days later. Until then the owner can log in and reopen the workspace with everything in it, phone number included. After that, this is no longer possible.",
   boundaryIntro:
     "Closing a workspace erases what is in it. Two things are still there afterwards, so they are worth naming rather than leaving to be discovered.",
   boundaryItem:
     "If you sent us a message through the contact form on our website, that is held outside any workspace, so closing one does not remove it. It is deleted on its own schedule after a year, and you can ask us to remove it sooner.",
   boundaryBackups:
-    "Backup copies of our database can still hold what was deleted for about three months. We only use them to recover the database or a customer's account after something goes wrong, and each copy deletes itself.",
+    "Backup copies of our database and of deleted files can still hold what was deleted for about three months. We only use them to recover the database or a customer's account after something goes wrong, and each copy deletes itself.",
   recordsOne:
     "Owners and admins can delete a single message, a whole conversation, a call or a voicemail from the conversation or the call log. Deleted items go to the **Trash**, in the main menu of the web app and the phone apps, and disappear from the inbox, search, the call log, exports and integrations at once. Anyone with that permission can restore them for 30 days.",
   recordsTwo:
@@ -101,13 +101,13 @@ export const legalDeleteMyDataFr: Translated<typeof legalDeleteMyDataEn> = {
   whenAccount:
     "**La suppression du compte est immédiate.** Il n'y a aucun délai d'attente et aucune façon de l'annuler.",
   whenWorkspace:
-    "**La fermeture d'un espace de travail prend effet immédiatement et se termine après 30 jours.** L'accès prend fin, le numéro cesse de fonctionner et la facturation s'arrête dès votre confirmation. L'effacement lui-même a lieu 30 jours plus tard. D'ici là, la personne propriétaire peut se connecter et rouvrir l'espace avec tout son contenu, y compris le numéro de téléphone. Après ce délai, personne ne peut revenir en arrière, pas même nous.",
+    "**La fermeture d'un espace de travail prend effet immédiatement et se termine après 30 jours.** L'accès prend fin, le numéro cesse de fonctionner et la facturation s'arrête dès votre confirmation. L'effacement lui-même a lieu 30 jours plus tard. D'ici là, la personne propriétaire peut se connecter et rouvrir l'espace avec tout son contenu, y compris le numéro de téléphone. Après ce délai, ce n'est plus possible.",
   boundaryIntro:
     "La fermeture d'un espace de travail efface ce qu'il contient. Deux éléments demeurent encore après; mieux vaut les nommer que vous laisser les découvrir plus tard.",
   boundaryItem:
     "Si vous nous avez envoyé un message au moyen du formulaire de contact de notre site Web, il est conservé à l'extérieur de tout espace de travail; la fermeture d'un espace ne le supprime donc pas. Il est supprimé selon son propre calendrier après un an, et vous pouvez nous demander de le supprimer plus tôt.",
   boundaryBackups:
-    "Les copies de sauvegarde de notre base de données peuvent encore contenir ce qui a été supprimé pendant environ trois mois. Nous les utilisons uniquement pour récupérer la base de données ou le compte d'un client après un problème, et chaque copie se supprime d'elle-même.",
+    "Les copies de sauvegarde de notre base de données et des fichiers supprimés peuvent encore contenir ce qui a été supprimé pendant environ trois mois. Nous les utilisons uniquement pour récupérer la base de données ou le compte d'un client après un problème, et chaque copie se supprime d'elle-même.",
   recordsOne:
     "Les propriétaires et les administrateurs peuvent supprimer un message, toute une conversation, un appel ou un message vocal depuis la conversation ou le journal d'appels. Les éléments supprimés vont dans la **corbeille**, dans le menu principal de l'application web et des applications mobiles, et disparaissent aussitôt de la boîte de réception, de la recherche, du journal d'appels, des exportations et des intégrations. Toute personne qui a cette permission peut les restaurer pendant 30 jours.",
   recordsTwo:

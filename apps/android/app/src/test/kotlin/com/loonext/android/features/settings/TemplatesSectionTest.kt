@@ -81,7 +81,7 @@ class TemplatesSectionTest {
             compose.onNode(hasText(name) and hasClickAction()).assertIsEnabled()
         }
         for (label in listOf("Edit", "Delete", "Describe", "Merge", "by Dana", "Saved replies")) assertEquals(label, 0, count(label))
-        assertEquals(1, count("New template"))
+        assertEquals(1, count("New saved reply"))
         assertEquals("how often a tag is used", 1, count("12 conversations"))
         assertEquals(1, count("Never used"))
     }

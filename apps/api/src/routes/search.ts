@@ -23,6 +23,7 @@ import { getDb } from "../db";
 import { getEnv } from "../env";
 import { buildPage } from "../http/pagination";
 import { parseCursor, parseLimit, parseWith, unwrap } from "./core/http";
+import { optedOutPhones } from "./core/opt-outs";
 
 const qSchema = z.string().trim().min(1).max(200);
 
@@ -31,8 +32,8 @@ const CONTACT_LIMIT = 10;
 const PALETTE_ARM_LIMIT = 5;
 
 interface SearchResult {
-  conversations: { id: string; matched_at: string }[];
-  contacts: unknown[];
+  conversations: { id: string; matched_at: string; contact: { phone_e164: string } }[];
+  contacts: { phone_e164: string }[];
   tasks: unknown[];
   attachments: unknown[];
   templates: unknown[];
@@ -82,9 +83,19 @@ searchRoutes.get("/search", requireCapability("conversations.read"), async (c) =
   );
 
   const page = buildPage(result.conversations, limit, "matched_at");
+  const optedOut = await optedOutPhones(db, c.get("companyId"), [
+    ...page.data.map((hit) => hit.contact.phone_e164),
+    ...result.contacts.map((contact) => contact.phone_e164),
+  ]);
   return c.json({
-    conversations: page.data,
-    contacts: result.contacts,
+    conversations: page.data.map((hit) => ({
+      ...hit,
+      opted_out: optedOut.has(hit.contact.phone_e164),
+    })),
+    contacts: result.contacts.map((contact) => ({
+      ...contact,
+      opted_out: optedOut.has(contact.phone_e164),
+    })),
     tasks: result.tasks,
     attachments: result.attachments,
     templates: result.templates,

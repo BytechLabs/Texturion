@@ -74,7 +74,8 @@ interface Questions {
   remove_factor: Outcome<"ok" | "none" | "needs_second_factor">;
   leave_for: unknown;
   came_back: Outcome<"ok", { trip: string; provider: string; redirect_to: string }> | Outcome<"none">;
-  from_provider: Outcome<"ok", { user_id: string }> | Outcome<"banned">;
+  // `joined` when the account had another way in already.
+  from_provider: Outcome<"ok", { user_id: string; joined?: boolean }> | Outcome<"banned">;
   finish_trip: unknown;
   collect: Signed | Outcome<"none" | "not_theirs">;
   look_up: WithPerson | Outcome<"none">;

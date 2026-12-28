@@ -711,9 +711,9 @@ object ApiErrorStrings : AppStrings.Section {
             "Cet espace de travail a déjà un abonnement.",
         "apiRefusals.carrierOptOutNeedsStart" to
             "Ce client a texté STOP. Son fournisseur bloque vos textos. Seul le client peut lever ce blocage en textant START à votre numéro.",
-        "apiRefusals.contactNotFound" to "Ce contact est introuvable.",
+        "apiRefusals.contactNotFound" to "Ce client est introuvable.",
         "apiRefusals.contactInTrash" to
-            "Ce contact est dans la corbeille. Demandez à un propriétaire ou à un administrateur de le restaurer.",
+            "Ce client est dans la corbeille. Demandez à un propriétaire ou à un administrateur de le restaurer.",
         "apiRefusals.fileDeleteNotYours" to
             "Seule la personne qui a ajouté ce fichier, un propriétaire ou un administrateur peut le supprimer.",
         "apiRefusals.fileStorageFull" to
@@ -725,7 +725,7 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.uploadsTooFast" to
             "Trop de fichiers à la fois. Attendez une minute, puis ajoutez les autres.",
         "apiRefusals.contactNumberNotFound" to
-            "Ce numéro ne figure pas dans cette fiche de contact.",
+            "Ce numéro ne figure pas dans la fiche de ce client.",
         "apiRefusals.contactUnmergeMainNumberInUse" to
             "Choisissez un autre numéro principal avant d’annuler la fusion.",
         "apiRefusals.conversationNotFound" to "Cette conversation est introuvable.",
@@ -811,8 +811,8 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.bookingConfirmationNeedsDate" to "Fixez une date pour cette tâche ouverte avant de la confirmer.",
         "apiRefusals.bookingDuePrecision" to "Indiquez une heure ou une date pour cette tâche.",
         "apiRefusals.remindersWorkspaceNotFound" to "Cet espace de travail est introuvable.",
-        "apiRefusals.scheduledTextHorizon" to "Vous pouvez planifier un texto jusqu’à {days} jours à l’avance.",
-        "apiRefusals.scheduledTextTooLong" to "Un texto planifié peut contenir jusqu’à {max} caractères.",
+        "apiRefusals.scheduledTextHorizon" to "Vous pouvez programmer un texto jusqu’à {days} jours à l’avance.",
+        "apiRefusals.scheduledTextTooLong" to "Un texto programmé peut contenir jusqu’à {max} caractères.",
         "apiRefusals.scheduledTextQuietHours" to
             "Ce texto arrive vers {hour} h pendant les heures de silence du client. Confirmez pour le programmer quand même.",
         "apiRefusals.scheduledTextKeyUsed" to

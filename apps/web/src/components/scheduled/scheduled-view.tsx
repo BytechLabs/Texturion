@@ -228,7 +228,7 @@ function ScheduledListRow({
   const holdText = scheduledHoldText(row.held_reason_key, row.held_reason, t);
   return (
     <RecordContextMenu actions={actions}>
-    <li className="flex items-start gap-[11px] border-b border-app-line-soft p-[11px] last:border-b-0">
+    <li className="group/phone flex items-start gap-[11px] border-b border-app-line-soft p-[11px] last:border-b-0">
       {held ? (
         <AlertTriangle
           className="mt-0.5 size-4 shrink-0 text-app-amber"
@@ -253,7 +253,7 @@ function ScheduledListRow({
             >
               {scheduledRecipient(row)}
             </Link>
-            {recipientNumber && <CopyablePhoneNumber number={recipientNumber} iconOnly />}
+            {recipientNumber && <CopyablePhoneNumber number={recipientNumber} iconOnly inRow />}
           </div>
           <span
             className={cn(

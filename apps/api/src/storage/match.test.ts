@@ -51,7 +51,16 @@ describe("matching the stored files with the list of them", () => {
     asked.mockResolvedValueOnce(page(0, [], ["a/new", "a/old"])).mockResolvedValueOnce(page(2))
       .mockResolvedValueOnce(page(0, [], ["a/old"]));
     await run(bucket);
-    expect(bucket.delete).toHaveBeenCalledExactlyOnceWith("a/old");
+    expect(bucket.delete).toHaveBeenCalledExactlyOnceWith(["a/old"]);
+  });
+
+  it("says so from the second day, and leaves the file", async () => {
+    const said = vi.spyOn(console, "error").mockImplementation(() => {});
+    const bucket = bucketOf({ "a/new": 0, "a/stuck": 2 });
+    asked.mockResolvedValue(page(0, [], ["a/new", "a/stuck"]));
+    await run(bucket);
+    expect(bucket.delete).not.toHaveBeenCalled();
+    expect(said.mock.calls.flat().map(String).join(" ")).toContain("1 files were on no list and 0 of them go now");
   });
 
   it("keeps a file that was listed in the meantime", async () => {

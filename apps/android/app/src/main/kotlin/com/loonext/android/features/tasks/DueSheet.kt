@@ -22,7 +22,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -44,6 +43,7 @@ import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.TimePickerSheet
 import com.loonext.android.ui.common.asHeading
 import com.loonext.android.ui.common.rememberHaptics
+import com.loonext.android.ui.common.rememberMonthState
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -63,7 +63,7 @@ internal fun DueSheet(
 ) {
     val locale = LocalAppLocale.current
     val haptics = rememberHaptics()
-    val calendar = rememberDatePickerState(
+    val calendar = rememberMonthState(
         initialSelectedDateMillis = due?.day?.toUtcMillis(),
         initialDisplayedMonthMillis = (due?.day ?: today).toUtcMillis(),
     )

@@ -3,6 +3,9 @@ import SwiftUI
 /// Mirrors the API schema (routes/templates.ts): trimmed 1...120 / 1...2000.
 private let templateNameMax = 120
 private let templateBodyMax = 2000
+/// A shorter list needs no groups, so nobody is asked for one.
+private let repliesBeforeGrouping = 10
+
 /// Mirrors templates_category_len: a label, not a sentence.
 private let templateCategoryMax = 40
 
@@ -68,6 +71,7 @@ struct TemplatesSectionView: View {
                 company: company,
                 template: nil,
                 existingCategories: knownCategories,
+                asksForCategory: asksForCategory,
                 onSaved: {
                     creating = false
                     refreshKey += 1
@@ -110,7 +114,8 @@ struct TemplatesSectionView: View {
                                         company: company,
                                         template: template,
                                         canEdit: canCurate,
-                                        existingCategories: knownCategories
+                                        existingCategories: knownCategories,
+                                        asksForCategory: asksForCategory
                                     ) { refreshKey += 1 }
                                 }
                             }
@@ -153,6 +158,11 @@ struct TemplatesSectionView: View {
         return seen.sorted { $0.lowercased() < $1.lowercased() }
     }
 
+    private var asksForCategory: Bool {
+        guard case .ready(let rows) = state else { return false }
+        return !knownCategories.isEmpty || rows.count >= repliesBeforeGrouping
+    }
+
     // Read fresh on every visit: this screen is the only writer of the list, so
     // anything it held on to would just be the value the next create/edit/delete
     // invalidates.
@@ -186,6 +196,7 @@ private struct TemplateRowView: View {
     let canEdit: Bool
     /// #274: passed down so the edit sheet can offer them as chips.
     var existingCategories: [String] = []
+    let asksForCategory: Bool
     let onChanged: @MainActor () -> Void
 
     @State private var editing = false
@@ -223,6 +234,7 @@ private struct TemplateRowView: View {
                     company: company,
                     template: template,
                     existingCategories: existingCategories,
+                    asksForCategory: asksForCategory,
                     onSaved: {
                         editing = false
                         onChanged()
@@ -288,6 +300,7 @@ private struct TemplateEditorSheet: View {
     /// Reusing one has to be easier than typing one, or "Quoting" and "quotes"
     /// become separate groups — the sprawl #298 fixed for tags, one level up.
     let existingCategories: [String]
+    let asksForCategory: Bool
     let onSaved: @MainActor () -> Void
     /// Closes this editor and asks about deleting its template.
     let onDelete: @MainActor () -> Void
@@ -313,6 +326,7 @@ private struct TemplateEditorSheet: View {
         company: CompanyView,
         template: Template?,
         existingCategories: [String] = [],
+        asksForCategory: Bool,
         onSaved: @escaping @MainActor () -> Void,
         onDelete: @escaping @MainActor () -> Void,
         onDismiss: @escaping @MainActor () -> Void
@@ -321,6 +335,7 @@ private struct TemplateEditorSheet: View {
         self.company = company
         self.template = template
         self.existingCategories = existingCategories
+        self.asksForCategory = asksForCategory
         self.onSaved = onSaved
         self.onDelete = onDelete
         self.onDismiss = onDismiss
@@ -358,8 +373,10 @@ private struct TemplateEditorSheet: View {
                 VStack(alignment: .leading, spacing: 0) {
                     nameField
                     Spacer().frame(height: 14)
-                    categoryField
-                    Spacer().frame(height: 14)
+                    if asksForCategory {
+                        categoryField
+                        Spacer().frame(height: 14)
+                    }
                     messageField
                     variablesRow.padding(.top, 8)
                     // Only when it says something the box doesn't.

@@ -46,6 +46,10 @@ case "$name" in
         target=aarch64-apple-darwin
         sha256=ac3610273be3c7bfd31b0e7f81d8b35119543bf66b99f669d1ec50abbb36d0da
         ;;
+      Darwin-x86_64)
+        target=x86_64-apple-darwin
+        sha256=31340b1936e36e93fbb6759a506f9cf2b55057bcdf5d18113d67f90d9ebe7e58
+        ;;
       *)
         echo "::error::No checksum for posthog-cli on $(uname -s) $(uname -m)" >&2
         exit 1

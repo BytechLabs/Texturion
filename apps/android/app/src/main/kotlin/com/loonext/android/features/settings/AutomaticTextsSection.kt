@@ -105,19 +105,21 @@ private fun RatingQuestionCard(
 ) {
     val field = AutoTexts.ratingEnabled
     val isOn = field.read(company)
+    val words = applyMergeFields(
+        AppStrings.translate(company.locale, "settings.ratingAskDefault"),
+        contactName = null,
+        businessName = company.name,
+    )
     SettingsCard(
         title = t(field.labelKey),
         anchor = "auto-text-rating",
         toggle = CardSwitch(isOn, enabled) { save(AutoTexts.patch(field, it)) },
+        summary = words.takeIf { isOn },
     ) {
         if (!isOn) return@SettingsCard
         PreviewBubble(
             label = t("domain.autoTextsRatingPreview"),
-            text = applyMergeFields(
-                AppStrings.translate(company.locale, "settings.ratingAskDefault"),
-                contactName = null,
-                businessName = company.name,
-            ),
+            text = words,
             modifier = Modifier.padding(bottom = 8.dp),
         )
         AutoTexts.ratingGroup.forEach { PickerRow(it, company, enabled, save) }

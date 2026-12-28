@@ -190,7 +190,7 @@ class TimelineTest {
     // a missed call and a transfer were indistinguishable on the phone while
     // web showed all three. Same table as the iOS twin and web.
     //
-    // The durations read "4m 32s", not "4:32" as #273's examples say: all three
+    // The durations read "4 min", not "4:32" as #273's examples say: all three
     // formatCallDuration implementations agree on the m/s form, so the issue's
     // quoted web strings were illustrative rather than literal.
     // ---------------------------------------------------------------------
@@ -211,7 +211,7 @@ class TimelineTest {
     @Test
     fun `an outbound call speaks from the crew side, with its length`() {
         assertEquals(
-            "You called, 4m 32s",
+            "You called, 4 min",
             callLine(mapOf("direction" to "outbound", "outcome" to "answered", "forward_seconds" to "272")),
         )
         assertEquals(
@@ -242,7 +242,7 @@ class TimelineTest {
     @Test
     fun `an inbound call reports its outcome`() {
         assertEquals(
-            "Call answered, 4m 32s",
+            "Call answered, 4 min",
             callLine(mapOf("direction" to "inbound", "outcome" to "answered", "forward_seconds" to "272")),
         )
         assertEquals("Call answered", callLine(mapOf("direction" to "inbound", "outcome" to "answered")))
@@ -258,7 +258,7 @@ class TimelineTest {
         val event = callEvent(
             mapOf("direction" to "inbound", "outcome" to "answered", "forward_seconds" to "66"),
         )
-        assertEquals("Appel répondu, 1 min 6 s", eventLine(event, emptyMap(), "Dana", "fr-CA"))
+        assertEquals("Appel répondu, 1 min", eventLine(event, emptyMap(), "Dana", "fr-CA"))
     }
 
     @Test
@@ -266,7 +266,7 @@ class TimelineTest {
         // Branch order is the point: a voicemail also has outcome=voicemail, so
         // testing outcome first would swallow the message duration.
         assertEquals(
-            "Left a voicemail, 45s",
+            "Left a voicemail, 45 sec",
             callLine(mapOf("kind" to "voicemail", "outcome" to "voicemail", "voicemail_seconds" to "45")),
         )
         assertEquals(

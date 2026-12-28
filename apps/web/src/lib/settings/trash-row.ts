@@ -1,3 +1,4 @@
+import { formatCallDuration } from "@/lib/format/call";
 import { formatPhone } from "@/lib/format/phone";
 import type { Translate } from "@/i18n/translate";
 import type { TrashRow } from "@/lib/api/trash";
@@ -167,7 +168,7 @@ export function detailLabel(row: TrashRow, t: Translate): string {
     }
     case "voicemail": {
       return row.voicemail.voicemail_seconds
-        ? t("trash.voicemailLength", { seconds: row.voicemail.voicemail_seconds })
+        ? t("trash.voicemailLength", { duration: formatCallDuration(row.voicemail.voicemail_seconds, t) })
         : t("trash.kindVoicemail");
     }
     case "file": {

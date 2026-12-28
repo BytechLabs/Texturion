@@ -171,6 +171,19 @@ final class RecordActionsTests: XCTestCase {
         )
     }
 
+    func testACallWeMadeIsCalledAgainAndNotBack() {
+        func label(isOutbound: Bool) -> String? {
+            callActions(
+                CallActionsInput(
+                    hasConversation: true, hasContact: true, callerE164: "+14165550100",
+                    hasVoicemail: false, canDelete: false, isOutbound: isOutbound
+                )
+            ).first?.labelKey
+        }
+        XCTAssertEqual(label(isOutbound: true), "recordMenu.call")
+        XCTAssertEqual(label(isOutbound: false), "recordMenu.callBack")
+    }
+
     private func message(
         direction: String = MessageDirection.outbound,
         status: String? = MessageStatus.delivered,

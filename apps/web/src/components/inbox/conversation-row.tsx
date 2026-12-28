@@ -32,11 +32,11 @@ import { previewFromSnippet, previewLine } from "@/lib/inbox/message-preview";
 import type { MessagePreview } from "@/lib/inbox/message-preview";
 import { inboxHref } from "@/lib/inbox/thread-href";
 import { trackThreadLinkFocus, useInboxFocus } from "@/lib/inbox/navigation-focus";
-import { BlockedBadge } from "@/components/blocked/blocked-badge";
+import { BlockedBadge, OptedOutBadge } from "@/components/blocked/blocked-badge";
 import { useBlockedNumber } from "@/components/blocked/block-number";
 import { RecordContextMenu } from "@/components/ui/record-menu";
 import { PICKED_ROW_CLASS } from "@/components/ui/selection-bar";
-import { CopyablePhoneNumber, phoneCopyOnHover } from "@/components/ui/copyable-phone-number";
+import { CopyablePhoneNumber } from "@/components/ui/copyable-phone-number";
 import { Timestamp } from "@/components/ui/timestamp";
 import { cn } from "@/lib/utils";
 
@@ -196,7 +196,7 @@ function ConversationRowView({
     emergency ? t("inbox.rowAriaUrgent") : ""
   }${
     unread ? t("inbox.rowAriaUnread") : ""
-  }${pinned ? t("inbox.rowAriaPinned") : ""}${blocked ? t("inbox.rowAriaBlocked") : ""}${muted ? t("inbox.rowAriaMuted") : ""}${
+  }${pinned ? t("inbox.rowAriaPinned") : ""}${blocked ? t("inbox.rowAriaBlocked") : ""}${conversation.opted_out ? t("inbox.rowAriaOptedOut") : ""}${muted ? t("inbox.rowAriaMuted") : ""}${
     snippet?.direction === "note" ? t("inbox.rowAriaInternalNote") : ""
   }${
     assigneeName ? t("inbox.rowAriaAssignedTo", { name: assigneeName }) : ""
@@ -272,7 +272,8 @@ function ConversationRowView({
             <CopyablePhoneNumber
               number={conversation.contact.phone_e164}
               iconOnly
-              className={cn("relative z-[1] mr-auto size-6 shrink-0 justify-center text-app-muted", phoneCopyOnHover)}
+              inRow
+              className="relative z-[1] -my-0.5 mr-auto size-6 shrink-0 justify-center text-app-muted"
             />
           )}
           <span aria-hidden className="flex shrink-0 items-center gap-1.5">
@@ -351,7 +352,7 @@ function ConversationRowView({
           </span>
         </span>}
 
-        {(blocked || spamView || snoozedUntil || tags.length > 0 || visibleAssignee) && (
+        {(blocked || conversation.opted_out || spamView || snoozedUntil || tags.length > 0 || visibleAssignee) && (
           <span aria-hidden className="mt-1.5 flex flex-wrap items-center gap-1">
             {/* The return time IS the row's reason for being in this view, so
                 it leads — "Snoozed" without a when is the vanishing act #293
@@ -371,6 +372,7 @@ function ConversationRowView({
               </span>
             )}
             {blocked && <BlockedBadge />}
+            {conversation.opted_out && <OptedOutBadge />}
             {spamView && (
               <span className="inline-flex items-center rounded-full border border-app-line px-2 py-[2.5px] text-[11px] font-semibold leading-none text-app-clay">
                 {t("inbox.spamLabel")}

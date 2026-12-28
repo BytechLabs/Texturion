@@ -55,7 +55,7 @@ describe("the saved replies", () => {
   it("shows the name and the words", () => {
     render(<TemplatesSettingsPage />);
     expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
-      "New template",
+      "New saved reply",
       "On my wayOn our way. See you in about 20 minutes.",
     ]);
   });
@@ -100,7 +100,7 @@ describe("the saved replies", () => {
     expect(screen.queryByText(/^Sent in/)).toBeNull();
 
     fireEvent.change(screen.getByLabelText("Message"), { target: { value: "On our way. ".repeat(20) } });
-    expect(screen.getByText("Sent in 2 parts")).toBeInstanceOf(Element);
+    expect(screen.getByText("Counts as 2 messages")).toBeInstanceOf(Element);
   });
 
   it("offers the crew's other categories, without an example in the empty field", () => {
@@ -123,7 +123,7 @@ describe("the saved replies", () => {
     render(<TemplatesSettingsPage />);
     fireEvent.click(screen.getByRole("button", { name: /^On my way/ }));
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
-    expect(screen.queryByRole("dialog", { name: "Edit template" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Edit saved reply" })).toBeNull();
 
     const question = within(screen.getByRole("dialog", { name: 'Delete "On my way"?' }));
     fireEvent.click(question.getByRole("button", { name: "Delete" }));
@@ -132,9 +132,11 @@ describe("the saved replies", () => {
 
   it("has nothing to delete in a new one", () => {
     render(<TemplatesSettingsPage />);
-    fireEvent.click(screen.getByRole("button", { name: "New template" }));
-    expect(screen.getByRole("dialog", { name: "New template" })).toBeInstanceOf(Element);
+    fireEvent.click(screen.getByRole("button", { name: "New saved reply" }));
+    expect(screen.getByRole("dialog", { name: "New saved reply" })).toBeInstanceOf(Element);
     expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
+    // Two saved replies need no groups.
+    expect(screen.queryByLabelText(/^Category/)).toBeNull();
   });
 
   it("is plain rows for somebody who may not edit", () => {

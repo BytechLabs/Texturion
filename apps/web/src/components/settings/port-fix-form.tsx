@@ -147,7 +147,7 @@ export function PortFixDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="max-h-[85vh] overflow-y-auto sm:max-w-lg"
+        className="sm:max-w-lg"
         aria-describedby={undefined}
         onOpenAutoFocus={(event) => {
           const input = target
@@ -323,9 +323,6 @@ function PortFixForm({
         </p>
       ) : null}
       <DialogFooter>
-        <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
-          {t("common.cancel")}
-        </Button>
         <Button
           type="button"
           onClick={() => void onResubmit()}

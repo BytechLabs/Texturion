@@ -231,7 +231,7 @@ final class MessagingSegmentsTests: XCTestCase {
         let two = segmentMeter(String(repeating: "a", count: 200))
         XCTAssertTrue(two.visible)
         XCTAssertEqual(two.segments, 2)
-        XCTAssertEqual(two.label, "Sent in 2 parts")
+        XCTAssertEqual(two.label, "Counts as 2 messages")
         XCTAssertFalse(two.warn)
         let four = segmentMeter(String(repeating: "a", count: 500))
         XCTAssertTrue(four.warn)

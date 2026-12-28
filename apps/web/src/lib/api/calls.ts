@@ -240,6 +240,15 @@ export function useRingMe() {
   });
 }
 
+/** What the server says a call is doing, such as "answered" or "ended_missed". */
+export async function readCallState(companyId: string, sessionId: string): Promise<string> {
+  const call = await apiFetch<{ state: string }>(
+    `/v1/calls/live/${encodeURIComponent(sessionId)}/state`,
+    { companyId },
+  );
+  return call.state;
+}
+
 export async function declineIncomingCall(companyId: string, sessionId: string) {
   await apiFetch(
     `/v1/calls/live/${encodeURIComponent(sessionId)}/decline`,
