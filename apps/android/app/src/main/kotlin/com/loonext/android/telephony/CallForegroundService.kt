@@ -11,7 +11,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
 import androidx.core.app.ServiceCompat
 import com.loonext.android.R
-import com.loonext.android.push.ChannelIds
+import com.loonext.android.push.ONGOING_CALLS_CHANNEL
 import com.loonext.android.push.ensureChannels
 
 /**
@@ -165,7 +165,7 @@ class CallForegroundService : Service() {
      */
     private fun buildNotification(title: String, text: String, sinceMs: Long?, ongoing: Boolean): Notification {
         ensureChannels(this)
-        val builder = NotificationCompat.Builder(this, ChannelIds.ONGOING_CALLS)
+        val builder = NotificationCompat.Builder(this, ONGOING_CALLS_CHANNEL)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle(title)
             .setContentText(text)
