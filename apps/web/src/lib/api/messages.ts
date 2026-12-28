@@ -237,6 +237,19 @@ export function sentConversationPatch(
   };
 }
 
+/** Which of these sends the server has. Nothing it can't be asked about counts as arrived. */
+export async function arrivedKeys(companyId: string, conversationId: string, sentKeys: readonly string[]): Promise<readonly string[]> {
+  try {
+    const { data } = await apiFetch<{ data: string[] }>(
+      `/v1/conversations/${conversationId}/arrived?${new URLSearchParams({ keys: sentKeys.join(",") })}`,
+      { companyId },
+    );
+    return data;
+  } catch {
+    return [];
+  }
+}
+
 /** The Idempotency-Keys of this conversation's texts and notes that are on their way. */
 export function useSendingKeys(conversationId: string): (string | undefined)[] {
   return useMutationState({

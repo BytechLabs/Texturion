@@ -42,8 +42,8 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.features.payments.MarkPaidButton
 import com.loonext.android.features.payments.PayoutAccount
 import com.loonext.android.features.payments.Payments
+import com.loonext.android.features.payments.moneyCurrency
 import com.loonext.android.features.settings.BillingCurrency
-import com.loonext.android.features.settings.currencyForCountry
 import com.loonext.android.features.settings.formatMoney
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.rememberHaptics
@@ -137,7 +137,7 @@ fun AskForPayment(
     onPrefillUsed: () -> Unit = {},
 ) {
     val canCharge = account.canCharge
-    val currency = if (account.connected) account.billingCurrency else currencyForCountry(country)
+    val currency = moneyCurrency(account, country)
     val haptics = rememberHaptics()
     val coroutines = rememberCoroutineScope()
 

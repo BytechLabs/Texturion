@@ -77,7 +77,7 @@ describe(TheirTime, () => {
   });
 
   it.each([
-    ["area_code", "là-bas."],
+    ["area_code", "là-bas, d&#x27;après l&#x27;indicatif régional."],
     ["contact", "là-bas."],
     ["company", "à votre entreprise."],
   ] as const)("renders the %s clock in Canadian French", (source, ending) => {

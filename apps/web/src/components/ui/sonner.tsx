@@ -67,8 +67,9 @@ function Toaster({ position, ...props }: ToasterProps) {
       customAriaLabel={`${label} (${TOAST_SHORTCUT.cap})`}
       // The tab bar (56px and the safe area) stays until `lg`, past the width
       // where sonner stops counting as a phone. Messages stay clear of a
-      // `SelectionBar` too.
-      className="toaster group [--toast-bottom:calc(env(safe-area-inset-bottom)+4.75rem)] in-[body:has([data-slot=selection-bar])]:[--toast-bottom:calc(env(safe-area-inset-bottom)+8.5rem)] lg:[--toast-bottom:24px] lg:in-[body:has([data-slot=selection-bar])]:[--toast-bottom:5rem]"
+      // `SelectionBar` too. Beside the side bar they stand next to it, not over
+      // the account, Trash and bell at its foot.
+      className="toaster group [--toast-left:24px] lg:in-[body:has([data-slot=side-bar])]:[--toast-left:248px] lg:in-[body:has([data-slot=side-bar][data-collapsed])]:[--toast-left:72px] [--toast-bottom:calc(env(safe-area-inset-bottom)+4.75rem)] in-[body:has([data-slot=selection-bar])]:[--toast-bottom:calc(env(safe-area-inset-bottom)+8.5rem)] lg:[--toast-bottom:24px] lg:in-[body:has([data-slot=selection-bar])]:[--toast-bottom:5rem]"
       icons={{
         success: <CircleCheckIcon className="size-4" />,
         info: <InfoIcon className="size-4" />,
@@ -77,7 +78,7 @@ function Toaster({ position, ...props }: ToasterProps) {
         loading: <Loader2Icon className="size-4 animate-spin" />,
       }}
       position={top === null ? position : "top-left"}
-      offset={{ top: (top ?? 0) + 8, bottom: "var(--toast-bottom)" }}
+      offset={{ top: (top ?? 0) + 8, bottom: "var(--toast-bottom)", left: "var(--toast-left)" }}
       mobileOffset={{ top: (top ?? 0) + 8, bottom: "var(--toast-bottom)", left: "1rem", right: "1rem" }}
       // `--app-r-…` are set only inside the signed-in app.
       toastOptions={{
@@ -90,6 +91,8 @@ function Toaster({ position, ...props }: ToasterProps) {
       style={
         {
           fontFamily: "inherit",
+          // Inside the list beside the side bar.
+          "--width": "336px",
           "--normal-bg": "var(--popover)",
           "--normal-text": "var(--popover-foreground)",
           "--normal-border": "var(--border)",

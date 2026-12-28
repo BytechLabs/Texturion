@@ -125,6 +125,13 @@ struct PayoutAccount: Codable, Sendable {
     }
 }
 
+/// What a new quote or payment is written in: their Stripe account's currency,
+/// or their country's when they have none.
+func moneyCurrency(account: PayoutAccount?, country: String?) -> BillingCurrency {
+    if let account, account.connected { return account.payoutCurrency }
+    return country?.uppercased() == "CA" ? .cad : .usd
+}
+
 /// POST /v1/payments/account/onboarding — the hosted flow, one link per tap.
 ///
 /// The refreshed account rides back with the URL so a screen that has just

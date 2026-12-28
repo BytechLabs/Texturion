@@ -163,6 +163,17 @@ it("a search ends picking, and its results can't be picked", async () => {
   expect(screen.queryByText("0 selected")).toBeNull();
 });
 
+it("another list starts with nothing picked", async () => {
+  const view = render(page());
+  await screen.findByRole("link", { name: /Dana/ });
+  fireEvent.click(box("Dana"));
+  nav.search = "status=closed";
+  view.rerender(page());
+  await screen.findByRole("link", { name: /Dana/ });
+  expect(screen.queryByText("1 selected")).toBeNull();
+  expect(isPicked("Dana")).toBe(false);
+});
+
 it("has nothing to pick in an empty inbox, and still changes how the list is drawn", async () => {
   state.names = [];
   render(page());

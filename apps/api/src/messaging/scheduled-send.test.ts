@@ -294,6 +294,15 @@ describe("#233 the customer answered in the meantime", () => {
     expect(again.sb.find("GET", "/rest/v1/push_subscriptions")).toHaveLength(0);
   });
 
+  it("doesn't take a thumbs-up for an answer", async () => {
+    const { sb } = harness({ newestInbound: "2026-08-01T09:00:00Z" });
+    stubFetch(sb.route);
+
+    await runScheduledSendJob(env, NOW);
+
+    expect(sb.find("GET", "/rest/v1/messages")[0].url.searchParams.get("reaction_to_message_id")).toBe("is.null");
+  });
+
   it("sends when the newest inbound is the one it was written against", async () => {
     // The other half, so the check cannot pass by holding everything.
     const { sb, holds, fires } = harness({

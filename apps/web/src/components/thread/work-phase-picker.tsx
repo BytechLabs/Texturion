@@ -1,6 +1,6 @@
 "use client";
 
-import { WORK_PHASE_HINT, WORK_PHASE_LABELS, WORK_PHASES } from '@loonext/shared';
+import { WORK_PHASE_LABELS, WORK_PHASES } from '@loonext/shared';
 import type { WorkPhase } from '@loonext/shared';
 
 import { useT } from "@/i18n/provider";
@@ -58,17 +58,16 @@ export function WorkPhasePicker({
             aria-pressed={on}
             onClick={() => onChange(on ? null : phase)}
             className={cn(
-              "rounded-full border px-2.5 py-1 text-[12.5px] transition-colors",
+              "tap-target min-h-8 rounded-full border px-3 py-1 text-[13px] transition-colors",
               on
                 ? "border-transparent bg-app-ink text-app-paper"
-                : "border-app-line text-muted-foreground hover:bg-app-hover",
+                : "border-app-note-ink/30 text-app-note-ink hover:bg-app-note-ink/10",
             )}
           >
             {t(WORK_PHASE_LABELS[phase])}
           </button>
         );
       })}
-      <span className="text-[12px] text-muted-foreground">{t(WORK_PHASE_HINT)}</span>
     </div>
   );
 }

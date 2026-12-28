@@ -522,7 +522,8 @@ fun eventLine(
 private fun excerptOf(body: String?, locale: String?): String {
     val words = body?.trim()?.replace(Regex("""\s+"""), " ") ?: return AppStrings.translate(locale, "thread.doneExcerptMessage")
     if (words.isEmpty()) return AppStrings.translate(locale, "thread.doneExcerptAttachment")
-    return if (words.length <= EXCERPT_MAX) "\"$words\"" else "\"${words.take(EXCERPT_MAX).trimEnd()}…\""
+    val start = if (words.length <= EXCERPT_MAX) words else "${words.take(EXCERPT_MAX).trimEnd()}…"
+    return AppStrings.translate(locale, "trash.quoted", mapOf("text" to start))
 }
 
 private const val EXCERPT_MAX = 48

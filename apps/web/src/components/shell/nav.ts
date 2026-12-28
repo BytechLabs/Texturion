@@ -22,6 +22,8 @@ export interface NavItem {
    * surface resolves it with its own reader's `t`.
    */
   labelKey: MessageKey;
+  /** The same in one word, where the name has the width of a tab. */
+  tabKey?: MessageKey;
   href: string;
   icon: LucideIcon;
   /**
@@ -39,6 +41,7 @@ const FOR_YOU_NAV: NavItem = {
 };
 const INBOX_NAV: NavItem = {
   labelKey: "shell.navInbox",
+  tabKey: "shell.navInboxTab",
   href: "/inbox",
   icon: Inbox,
   countsUnread: true,

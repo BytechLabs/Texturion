@@ -80,6 +80,34 @@ describe("#712 RecordContextMenu", () => {
     await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
   });
 
+  it("leaves the cursor where an action put it, once the menu is gone", async () => {
+    const list: RecordAction[] = [{
+      id: "edit",
+      label: "Edit",
+      group: "primary",
+      allowed: true,
+      afterClose: true,
+      onSelect: () => screen.getByRole("textbox").focus(),
+    }];
+    render(<><textarea /><Row list={list} /></>);
+    screen.getByRole("button", { name: "inside" }).focus();
+    fireEvent.contextMenu(screen.getByTestId("row"));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("textbox")));
+  });
+
+  it("gives the focus back when such an action moved nothing", async () => {
+    const onEdit = vi.fn();
+    render(<Row list={[{ id: "edit", label: "Edit", group: "primary", allowed: true, afterClose: true, onSelect: onEdit }]} />);
+    const inside = screen.getByRole("button", { name: "inside" });
+    inside.focus();
+    fireEvent.contextMenu(screen.getByTestId("row"));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
+    await waitFor(() => expect(onEdit).toHaveBeenCalledOnce());
+    await waitFor(() => expect(document.activeElement).toBe(inside));
+  });
+
   it("does not show an action the viewer may not take", () => {
     render(<Row list={actions({ delete: false, open: false })} />);
     fireEvent.contextMenu(screen.getByTestId("row"));

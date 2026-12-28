@@ -189,7 +189,7 @@ describe("#748 the website widget, from a customer's page to the inbox", () => {
     const textsBefore = h.telnyx.callsTo("POST", /\/v2\/messages$/).length;
     const sentStart = page.waitForRequest((req) => req.method() === "POST" && req.url().endsWith("/widget/start"));
     await page.locator("button.send").click();
-    await expect.poll(() => page.getByText("We texted you a code.").count(), { timeout: 20_000 }).toBe(1);
+    await expect.poll(() => page.getByText("Enter the code we texted to 604 555 0149").count(), { timeout: 20_000 }).toBe(1);
 
     const sent = h.telnyx.callsTo("POST", /\/v2\/messages$/).slice(textsBefore);
     expect(sent).toHaveLength(1);
@@ -205,7 +205,7 @@ describe("#748 the website widget, from a customer's page to the inbox", () => {
     const emailsBefore = h.emails.length;
     await page.locator("button.send").click();
     await expect
-      .poll(() => page.getByText("Sent. They will text you back on that number.").count(), {
+      .poll(() => page.getByText("We will text you back on 604 555 0149.").count(), {
         timeout: 20_000,
       })
       .toBe(1);

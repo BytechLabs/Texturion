@@ -27,7 +27,7 @@
  * message insert — cleans up after itself rather than leaving a live link for a
  * message that never went.
  */
-import { canRemindAboutPayment, estimateSegments, formatMoney, isBillingCurrency, PAYMENT_DESCRIPTION_MAX, paymentAmountProblem, paymentAmountProblemCopy, paymentRequestSms, paymentRequestState, payoutReadinessCopy, payoutReadinessKeys, resolveLocale, roleHasCapability, stateMachines } from '@loonext/shared';
+import { canRemindAboutPayment, currencyForCountry, estimateSegments, formatMoney, isBillingCurrency, PAYMENT_DESCRIPTION_MAX, paymentAmountProblem, paymentAmountProblemCopy, paymentRequestSms, paymentRequestState, payoutReadinessCopy, payoutReadinessKeys, resolveLocale, roleHasCapability, stateMachines } from '@loonext/shared';
 import type { BillingCurrency, MemberRole, PaidBy } from '@loonext/shared';
 import { Hono } from "hono";
 import { z } from "zod";
@@ -785,6 +785,7 @@ publicPaymentRoutes.get("/pay/:token", publicLinkGuard(), async (c) => {
       : null;
 
   const locale = resolveLocale(row.contact?.locale, company.locale);
+  const refunded = state === "refunded" ? row.amount_refunded_cents ?? row.amount_cents : null;
   return c.json({
     business_name: company.name,
     locale,
@@ -793,6 +794,8 @@ publicPaymentRoutes.get("/pay/:token", publicLinkGuard(), async (c) => {
     amount: formatMoney(row.amount_cents, row.currency, row.currency, locale),
     description: row.description,
     state,
+    refunded: refunded === null ? null : formatMoney(refunded, row.currency, row.currency, locale),
+    refunded_in_full: refunded !== null && refunded >= row.amount_cents,
     expires_at: row.expires_at,
     pay_url: payUrl,
   });
@@ -851,6 +854,16 @@ export function accountCurrency(account: ConnectAccountRow): BillingCurrency {
   const declared = account.default_currency?.toLowerCase();
   if (declared && isBillingCurrency(declared)) return declared;
   return account.country.toUpperCase() === "CA" ? "cad" : "usd";
+}
+
+/** What this business is paid in: their Stripe account's currency, or their country's when they have none. */
+export async function workspaceCurrency(db: Db, companyId: string, account: ConnectAccountRow | null): Promise<BillingCurrency> {
+  if (account) return accountCurrency(account);
+  const [company] = unwrap<{ country: string }[]>(
+    await db.from("companies").select("country").eq("id", companyId).limit(1),
+    "company country",
+  );
+  return currencyForCountry(company?.country);
 }
 
 /**

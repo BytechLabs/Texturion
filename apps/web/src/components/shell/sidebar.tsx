@@ -368,6 +368,8 @@ export function Sidebar({
   return (
     <TooltipProvider delayDuration={0}>
       <aside
+        data-slot="side-bar"
+        data-collapsed={collapsed || undefined}
         className={cn(
           "hidden h-full shrink-0 flex-col border-r border-app-line bg-app-paper lg:flex",
           collapsed ? "w-14" : "w-[232px]",

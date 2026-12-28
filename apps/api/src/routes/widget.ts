@@ -340,9 +340,9 @@ widgetRoutes.post("/widget/start", async (c) => {
   const sent = await sendSystemText(env, {
     from,
     to: phone,
-    text:
-      `${code} is your code to text this business from their website. ` +
-      `It expires in 10 minutes.`,
+    text: body.lang === "fr-CA"
+      ? `${code} est votre code pour texter cette entreprise depuis son site Web. Il expire dans 10 minutes.`
+      : `${code} is your code to text this business from their website. It expires in 10 minutes.`,
     clearance,
     idempotencyKey: `widget-code-${claimed.id}`,
   });

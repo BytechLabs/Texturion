@@ -10,7 +10,7 @@ import { RecordHoverMenu, RecordPressMenu } from "@/components/ui/record-menu";
 import { undoableToast } from "@/components/ui/optimistic-undo";
 import { useT } from "@/i18n/provider";
 import { ApiError } from "@/lib/api/error";
-import { useMessages, useSendingKeys, useSendMessage } from "@/lib/api/messages";
+import { arrivedKeys, useMessages, useSendingKeys, useSendMessage } from "@/lib/api/messages";
 import { useActiveCompany } from "@/lib/company/provider";
 import {
   filesOfUnsavedNote,
@@ -33,13 +33,16 @@ interface UnsentTextsState {
   justFailed: string | undefined;
 }
 
-/** The server puts a text in the conversation before it answers, and then it stands there itself. */
-function useIsInConversation(conversationId: string, sendingKey: string | undefined): boolean {
+/** The newest text or note in the conversation that this person wrote. */
+function useNewestOwn(conversationId: string): string | undefined {
   const { userId } = useActiveCompany();
-  const messages = useMessages(conversationId);
-  const newest = messages.data?.pages
+  return useMessages(conversationId).data?.pages
     .flatMap((page) => page.data)
     .find((message) => message.direction !== "inbound" && message.sent_by_user_id === userId)?.id;
+}
+
+/** The server puts a text in the conversation before it answers, and then it stands there itself. */
+function useIsInConversation(newest: string | undefined, sendingKey: string | undefined): boolean {
   const [start, setStart] = useState({ sendingKey, newest });
   if (start.sendingKey !== sendingKey) setStart({ sendingKey, newest });
   return sendingKey !== undefined && start.sendingKey === sendingKey && start.newest !== newest;
@@ -50,16 +53,13 @@ function useIsInConversation(conversationId: string, sendingKey: string | undefi
  * `isShown` is false while the end of the conversation isn't loaded.
  */
 export function useUnsentTexts(conversationId: string, isShown = true): UnsentTextsState {
-  const { userId } = useActiveCompany();
+  const { userId, companyId } = useActiveCompany();
   const sending = useSendingKeys(conversationId);
+  const newest = useNewestOwn(conversationId);
   const [state, setState] = useState<UnsentTextsState>({ texts: [], justFailed: undefined });
   const sendingRef = useRef(sending);
   sendingRef.current = sending;
   useEffect(() => {
-    // The page was closed before the answer came, so nobody knows. Sending it again is safe.
-    for (const text of loadUnansweredTexts(userId, conversationId)) {
-      if (!text.failed && !sendingRef.current.includes(text.key)) markTextFailed(userId, conversationId, text.key);
-    }
     setState({ texts: loadUnansweredTexts(userId, conversationId), justFailed: undefined });
     if (!isShown) return;
     return watchUnsentTexts(() => setState((before) => {
@@ -69,10 +69,34 @@ export function useUnsentTexts(conversationId: string, isShown = true): UnsentTe
     }), conversationId);
   }, [userId, conversationId, isShown]);
 
-  const isInConversation = useIsInConversation(conversationId, sending[0]);
+  // The page can close, or the connection drop, before the answer comes, so only
+  // the server knows. It is asked before one is called failed, and again when a
+  // new one of theirs shows up or the connection is back.
+  useEffect(() => {
+    let isOpen = true;
+    const ask = async () => {
+      const unknown = loadUnansweredTexts(userId, conversationId).filter(({ key }) => !sendingRef.current.includes(key));
+      if (unknown.length === 0) return;
+      const arrived = await arrivedKeys(companyId, conversationId, unknown.map(({ key }) => key));
+      if (!isOpen) return;
+      for (const { key, failed } of unknown) {
+        if (arrived.includes(key)) removeUnansweredText(userId, conversationId, key);
+        else if (!failed && !sendingRef.current.includes(key)) markTextFailed(userId, conversationId, key);
+      }
+    };
+    void ask();
+    const onOnline = () => { void ask(); };
+    window.addEventListener("online", onOnline);
+    return () => {
+      isOpen = false;
+      window.removeEventListener("online", onOnline);
+    };
+  }, [userId, companyId, conversationId, newest]);
+
+  const isInConversation = useIsInConversation(newest, sending[0]);
   return {
     ...state,
-    texts: state.texts.filter((text) => sending.includes(text.key) ? !(isInConversation && text.key === sending[0]) : text.failed),
+    texts: state.texts.filter((text) => !(isInConversation && text.key === sending[0])),
   };
 }
 
@@ -91,7 +115,7 @@ export function UnsentTexts({ conversationId, texts, justFailed, canSend }: Unse
   const sendingKeys = useSendingKeys(conversationId);
   // Those that go out again with one press, also while they wait for the one before.
   const [again, setAgain] = useState<string[]>([]);
-  const isSending = (text: UnansweredText) => sendingKeys.includes(text.key) || again.includes(text.key);
+  const isSending = (text: UnansweredText) => !text.failed || sendingKeys.includes(text.key) || again.includes(text.key);
   const sending = texts.filter(isSending);
   const failed = texts.filter((text) => !isSending(text));
   const saveNote = useSaveNote(conversationId);
@@ -180,6 +204,7 @@ export function UnsentTexts({ conversationId, texts, justFailed, canSend }: Unse
       group: "primary",
       // A text's photos can't go back into the box, so it is sent again or deleted.
       allowed: text.note !== undefined || (canSend && text.media.length === 0),
+      afterClose: true,
       onSelect: () => edit(text),
     },
     {

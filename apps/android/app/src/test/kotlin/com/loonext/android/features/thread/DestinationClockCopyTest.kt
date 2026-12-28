@@ -47,9 +47,9 @@ class DestinationClockCopyTest {
     @Test
     fun `uses a Canadian French hour for the destination clock`() {
         val line = theirTimeLine(clock(), locale = "fr-CA")!!
-        assertEquals("Il est environ 21\u00A0h là-bas.", line)
+        assertEquals("Il est environ 21 h là-bas, d'après l'indicatif régional.", line)
         val midnight = theirTimeLine(clock(hour = 0, source = "contact"), locale = "fr-CA")
-        assertEquals("Il est environ 0\u00A0h là-bas.", midnight)
+        assertEquals("Il est environ 0 h là-bas.", midnight)
     }
 
     @Test
