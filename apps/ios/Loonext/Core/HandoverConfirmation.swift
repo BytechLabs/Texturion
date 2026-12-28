@@ -150,6 +150,10 @@ enum HandoverConfirmation {
     static let resendKey = "domain.handoverResend"
     static var resend: String { AppStrings.translate(nil, resendKey) }
 
+    /// What the same button says for the half minute after it worked.
+    static let resentKey = "domain.handoverResent"
+    static let resentSeconds = 30
+
     /// What to say when the code did not work.
     ///
     /// ONE MESSAGE for wrong, expired, already used, and out of attempts. The server

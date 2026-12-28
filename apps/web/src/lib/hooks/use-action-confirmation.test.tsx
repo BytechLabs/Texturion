@@ -119,7 +119,7 @@ describe("which refusals ask for proof", () => {
       );
     });
     expect(result.current.kind).toBe("email");
-    // A dialog whose only working control is "Send it again" has wasted a trip.
+    // A dialog whose only working control is "Send a new code" has wasted a trip.
     expect(requestCode).toHaveBeenCalledWith("release_number");
   });
 

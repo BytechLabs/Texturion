@@ -12110,3 +12110,15 @@ Automatic texts was four phone screens long and Calling two, because every card 
 - A notice appears only when the conversation isn't open.
 - **The server is asked before a text is called "Not sent"** when the page closed or the connection dropped before the answer, and again when the connection is back. `GET /v1/conversations/:id/arrived` answers which of a person's own sends it has. The keys are never on a message.
 - **A note for the crew does the same**, in its own yellow: "Saving...", then "Not saved" with "Save again". It never shares a button with a text to the customer. One that can never be saved as it stands says why and has "Edit", which puts its words and files back in the box.
+
+## D308 - a code before anything is deleted for good
+
+Most of what somebody deletes can be put back from the Trash for 30 days. What is deleted for good can't, so that takes proof that it is really the person who signed in.
+
+- **It asks before "Delete forever", before a customer is erased, and once somebody has deleted more than 50 things in an hour or 150 in a day.** Customers, conversations, texts, calls, voicemails, tasks, comments and files count, and so do merged customers. Small things around them, such as tags and saved replies, don't. A conversation counts as one, with its calls and tasks. Ordinary deleting asks nothing.
+- **It asks before somebody becomes an admin**, by an invitation or a new role, because an admin can delete too. Everybody else is invited as before.
+- **The proof is the one that already guards closing a workspace**: the authenticator app for somebody who has had one for a week and since before this sign-in, and otherwise a code sent to the email address on the account.
+- **One proof lasts ten minutes**, for that sign-in and everything on this list, so that emptying the Trash asks once. It says who is asking, so it holds in all their workspaces. The codes are each sign-in's own as well.
+- **No screen handles it.** The server's refusal names what it wants proved, the app's one request path asks for it, and the same request goes out again. Another step is covered once its route asks.
+- **The typed word is gone from "Delete forever".** A code proves more than a word anybody can type, and two questions for one act are one too many. "ERASE" stays for erasing a customer, because one press there takes everything about a customer at once.
+- An app from before this shows the server's sentence, which says to update.

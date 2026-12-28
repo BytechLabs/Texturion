@@ -553,6 +553,15 @@ struct SettingsRepository: Sendable {
         )
     }
 
+    /// Proves `action` for this sign-in, for a request that carries no code of its own.
+    func confirmAction(_ companyId: String, action: String, code: String) async throws {
+        let _: JSONValue = try await api.post(
+            "/v1/company/ownership/confirm",
+            body: JSONValue.object(["action": .string(action), "code": .string(code)]),
+            companyId: companyId
+        )
+    }
+
     /// The owner's veto and the recipient's decline are the same call.
     func cancelOwnershipTransfer(_ companyId: String) async throws -> Ownership {
         try await api.post(

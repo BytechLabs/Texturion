@@ -34,6 +34,9 @@ actor ApiClient {
     /// Fires with every fresh access token — realtime re-auths from this.
     private var onTokenRefreshed: (@Sendable (String) -> Void)?
 
+    /// Asks the person for the code the server wants. Nil when nothing on the screen can.
+    private var askForProof: (@Sendable (ProofDemand) async -> Bool?)?
+
     init(
         sessionStore: SessionStore,
         auth: SupabaseAuth,
@@ -52,6 +55,10 @@ actor ApiClient {
 
     func setSignedOutHandler(_ handler: @escaping @Sendable () -> Void) {
         onSignedOut = handler
+    }
+
+    func setProofHandler(_ handler: @escaping @Sendable (ProofDemand) async -> Bool?) {
+        askForProof = handler
     }
 
     func setTokenRefreshedHandler(_ handler: @escaping @Sendable (String) -> Void) {
@@ -182,9 +189,8 @@ actor ApiClient {
 
     // MARK: - Core
 
-    /// Execute a request and return the response body. 401 triggers ONE
-    /// single-flight refresh + retry; a second 401 (or a failed refresh) signs
-    /// the user out.
+    /// Execute a request and return the response body. When the server wants a code first, the
+    /// person is asked for it and the same request goes out again.
     func raw(
         _ method: String,
         _ path: ApiPath,
@@ -193,6 +199,45 @@ actor ApiClient {
         companyId: String? = nil,
         idempotencyKey: String? = nil,
         expectedUserId: String? = nil
+    ) async throws -> Data {
+        var provedCodes: Set<String> = []
+        var sender = expectedUserId
+        while true {
+            do {
+                return try await send(
+                    method, path, query: query, body: body, companyId: companyId,
+                    idempotencyKey: idempotencyKey, expectedUserId: sender
+                )
+            } catch let refusal as ApiError {
+                // An authenticator set up during this sign-in is followed by the emailed code.
+                // The same proof is never asked for twice.
+                guard let action = refusal.prove, let companyId, let askForProof,
+                      let kind = HandoverConfirmation.kind(of: refusal.code),
+                      provedCodes.insert(refusal.code).inserted
+                else { throw refusal }
+                sender = sender ?? sessionStore.current()?.userId
+                let demand = ProofDemand(kind: kind, action: action, companyId: companyId)
+                guard let isGiven = await askForProof(demand) else { throw refusal }
+                guard isGiven else {
+                    var closed = refusal
+                    closed.messageKey = "common.errCodeNotEntered"
+                    throw closed
+                }
+            }
+        }
+    }
+
+    /// Execute a request and return the response body. 401 triggers ONE
+    /// single-flight refresh + retry; a second 401 (or a failed refresh) signs
+    /// the user out.
+    private func send(
+        _ method: String,
+        _ path: ApiPath,
+        query: [String: String?],
+        body: Data?,
+        companyId: String?,
+        idempotencyKey: String?,
+        expectedUserId: String?
     ) async throws -> Data {
         guard let session = try await freshSession() else {
             throw ApiError(
@@ -351,7 +396,8 @@ actor ApiClient {
                 requestId: requestId,
                 messageKey: parsed?.error.message_key
                     ?? (serverMessage == nil ? "common.somethingWentWrong" : nil),
-                messageVars: parsed?.error.message_vars ?? [:]
+                messageVars: parsed?.error.message_vars ?? [:],
+                prove: parsed?.error.prove
             )
         }
     }

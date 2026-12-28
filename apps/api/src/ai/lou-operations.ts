@@ -336,6 +336,7 @@ export const LOU_NEVER: readonly string[] = [
   "POST /v1/on-call/alerts/:id/acknowledge",
   "POST /v1/company/ownership/backup",
   "POST /v1/company/ownership/confirm-code",
+  "POST /v1/company/ownership/confirm",
   "POST /v1/company/ownership/offer",
   "POST /v1/company/ownership/claim",
   "POST /v1/company/ownership/accept",

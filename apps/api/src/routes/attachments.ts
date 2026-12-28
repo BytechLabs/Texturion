@@ -62,6 +62,7 @@ import {
 import { stripImageLocation } from "../attachments/location";
 import { scanAttachment } from "../attachments/scan";
 import { requireCapability } from "../auth/company";
+import { requireProofForMany } from "../auth/confirm-action";
 import { requireConversationAccess, resolveNumberAccess } from '../auth/number-access';
 import type { NumberAccessView } from '../auth/number-access';
 import type { AppEnv } from "../context";
@@ -951,6 +952,9 @@ attachmentsRoutes.delete("/attachments/:id", requireCapability("conversations.no
       { key: "apiRefusals.fileDeleteNotYours" },
     );
   }
+
+  const refused = await requireProofForMany(c, 1);
+  if (refused) return refused;
 
   // Soft-delete only if still live; RETURNING confirms we won the race (a
   // concurrent delete that already stamped it → not_found, idempotent).

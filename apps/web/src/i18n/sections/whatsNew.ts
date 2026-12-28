@@ -2,6 +2,8 @@
 import type { Translated } from "../translated";
 
 export const whatsNewEn = {
+  codeBeforeDeletingTitle: "A code before anything is gone for good",
+  codeBeforeDeletingBody: "Deleting forever, erasing a customer, deleting more than 50 things in an hour and making somebody an admin now ask for a code from your email or authenticator app. One code lasts ten minutes.",
   forYouInOneListTitle: "For you is one short list",
   forYouInOneListBody: "What needs you now is on top: a text that didn’t go, today’s visits, a new customer, a late task, somebody who called. Everything else is one line, such as the money you’re owed. Press a line to open it.",
   inviteWithALinkTitle: "Invite somebody with a link",
@@ -24,11 +26,11 @@ export const whatsNewEn = {
   tasksOneListBody: "Your tasks are in one list, soonest first. Search by customer or address, and add one by typing “Fix Maria’s sink tomorrow 9am”. It replaces the board, calendar, map and saved views.",
   plannerOneWeekTitle: "A simpler Planner",
   plannerOneWeekBody: "See who’s doing what this week. Pick a task, the people and the days, and it’s booked and on their list. Don’t know who yet? Book the day and choose later. When plans change, move one visit or the whole day.",
-  bookedVisitsReachCustomersTitle: "Customers hear about booked visits",
-  bookedVisitsReachCustomersBody: "When you book a visit, choose “Text Maria about this visit” and Loonext sends the day and time. Your reminders follow if you use them, and if the visit moves the customer gets a text you can edit or stop.",
 };
 
 export const whatsNewFr: Translated<typeof whatsNewEn> = {
+  codeBeforeDeletingTitle: "Un code avant de supprimer pour de bon",
+  codeBeforeDeletingBody: "Un code, reçu par courriel ou donné par votre application d’authentification, est demandé pour supprimer définitivement, effacer un client, supprimer plus de 50 choses en une heure ou nommer un administrateur.",
   forYouInOneListTitle: "Pour vous tient en une courte liste",
   forYouInOneListBody: "Ce qui vous attend est en haut : un texto non envoyé, les visites du jour, un nouveau client, une tâche en retard, un appel manqué. Le reste tient en une ligne, comme l’argent qu’on vous doit. Touchez-la pour l’ouvrir.",
   inviteWithALinkTitle: "Invitez quelqu’un avec un lien",
@@ -51,6 +53,4 @@ export const whatsNewFr: Translated<typeof whatsNewEn> = {
   tasksOneListBody: "Vos tâches sont dans une seule liste, la plus proche en premier. Cherchez par client ou par adresse, et appuyez sur une ligne pour la modifier. Elle remplace le tableau, le calendrier, la carte et les vues enregistrées.",
   plannerOneWeekTitle: "Un planificateur plus simple",
   plannerOneWeekBody: "Choisissez une tâche, les personnes et les jours : c’est planifié et dans leur liste. Pas encore sûr? Réservez le jour et choisissez plus tard. Si les plans changent, déplacez une visite ou toute la journée.",
-  bookedVisitsReachCustomersTitle: "Vos clients sont avisés des visites",
-  bookedVisitsReachCustomersBody: "Une visite planifiée peut être annoncée au client par texto, avec la date et l’heure. Vos rappels suivent si vous en utilisez, et si elle change, il reçoit un texto que vous pouvez modifier ou arrêter.",
 };

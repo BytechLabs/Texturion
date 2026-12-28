@@ -133,7 +133,7 @@ private func handoverProveThenRetry(
     auth: SettingsAuthClient
 ) async -> HandoverOutcome {
     do {
-        try await handoverReproveFactor(scope: scope, code: code, auth: auth)
+        try await handoverReproveFactor(graph: scope.graph, repo: scope.repo, code: code, auth: auth)
     } catch {
         // The same answer as a code our own server refused: the sheet stays up and says
         // so once. Telling a wrong code apart from an expired one helps whoever is
@@ -169,38 +169,40 @@ private func handoverProveThenRetry(
 /// has no factor to challenge. The caller says the one thing worth saying about any of
 /// them and leaves the sheet up.
 @MainActor
-private func handoverReproveFactor(
-    scope: SettingsScope,
+func handoverReproveFactor(
+    graph: AppGraph,
+    repo: SettingsRepository,
     code: String,
-    auth: SettingsAuthClient
+    auth: SettingsAuthClient = SettingsAuthClient()
 ) async throws {
-    let token = try await scope.repo.freshAccessToken()
-    // GET /v1/mfa lists VERIFIED factors only, so the first one is a real one. Nothing
-    // typed into the sheet can satisfy a demand for a factor this account does not
-    // have, which is why finding none throws rather than asking again.
-    guard let factorId = try await scope.repo.mfa().allFactors.first?.id else {
-        // The sentence the two-factor wall already owns, rather than a second
-        // one meaning the same thing. Resolved against the ENGLISH table on
-        // purpose: this is a thrown `ApiError`, and its one caller discards the
-        // message and shows the sheet's own refusal — so there is no reader here
-        // to have a language, and threading one down three signatures to reach
-        // a string nothing renders would be the change with all the risk in it.
-        throw ApiError(
-            code: ApiErrorCode.unauthorized,
-            message: AppStrings.translate(nil, "shell.mfaNoFactorFound"),
-            httpStatus: 401
-        )
-    }
-    let challengeId = try await auth.challengeFactor(accessToken: token, factorId: factorId)
-    let session = try await auth.verifyFactor(
-        accessToken: token,
-        factorId: factorId,
-        challengeId: challengeId,
-        // The field is a number pad, but a code arriving from a paste or off the
-        // notification banner brings its spacing with it.
-        code: code.filter(\.isNumber)
+    let token = try await repo.freshAccessToken()
+    // The sentence the two-factor wall already owns. In English on purpose: the callers
+    // discard it and show the sheet's own refusal.
+    var failure: Error = ApiError(
+        code: ApiErrorCode.unauthorized,
+        message: AppStrings.translate(nil, "shell.mfaNoFactorFound"),
+        httpStatus: 401
     )
-    scope.graph.sessionStore.save(session.session)
+    // GET /v1/mfa lists VERIFIED factors only. Somebody with several may read the code
+    // from any of them.
+    for factor in try await repo.mfa().allFactors {
+        do {
+            let challengeId = try await auth.challengeFactor(accessToken: token, factorId: factor.id)
+            let session = try await auth.verifyFactor(
+                accessToken: token,
+                factorId: factor.id,
+                challengeId: challengeId,
+                // The field is a number pad, but a code arriving from a paste or off the
+                // notification banner brings its spacing with it.
+                code: code.filter(\.isNumber)
+            )
+            graph.sessionStore.save(session.session)
+            return
+        } catch {
+            failure = error
+        }
+    }
+    throw failure
 }
 
 /// The confirmation in front of a handover.
@@ -233,6 +235,10 @@ struct HandoverProofSheet: View {
     let kind: HandoverConfirmation.Kind
     let pending: Bool
     let rejected: Bool
+    /// A new code has just gone out.
+    var resent = false
+    /// What the right code does is delete, so the button says that.
+    var deletes = false
     let onConfirm: @MainActor (String) -> Void
     let onResend: @MainActor () -> Void
     let onDismiss: @MainActor () -> Void
@@ -243,6 +249,7 @@ struct HandoverProofSheet: View {
     @Environment(\.appLocale) private var appLocale
 
     @State private var code = ""
+    @FocusState private var isFieldFocused: Bool
 
     /// #228: the `*Key` constants beside each English convenience getter on
     /// `HandoverConfirmation` exist for exactly this — a surface that knows its
@@ -256,9 +263,9 @@ struct HandoverProofSheet: View {
         ConfirmSheet(
             title: t(HandoverConfirmation.titleKey),
             message: HandoverConfirmation.whereToLook(kind, locale: appLocale),
-            confirmLabel: t(HandoverConfirmation.submitKey),
+            confirmLabel: t(deletes ? "common.delete" : HandoverConfirmation.submitKey),
+            destructive: deletes,
             pending: pending,
-            error: rejected ? t(HandoverConfirmation.rejectedKey) : nil,
             confirmEnabled: HandoverConfirmation.isCode(code),
             onConfirm: { onConfirm(code) },
             onDismiss: onDismiss
@@ -275,14 +282,16 @@ struct HandoverProofSheet: View {
                     .autocorrectionDisabled()
                     .disabled(pending)
                     .accessibilityLabel(t(HandoverConfirmation.fieldKey))
+                    .focused($isFieldFocused)
+                InlineError(rejected ? t(HandoverConfirmation.rejectedKey) : nil)
                 // Only on the email path. There is nothing to resend to somebody
                 // whose app is generating the codes, and the button would imply
                 // otherwise.
                 if kind == .email {
-                    Button(t(HandoverConfirmation.resendKey)) { onResend() }
+                    Button(t(resent ? HandoverConfirmation.resentKey : HandoverConfirmation.resendKey)) { onResend() }
                         .buttonStyle(.secondary)
                         .controlSize(.small)
-                        .disabled(pending)
+                        .disabled(pending || resent)
                 }
             }
             .padding(.top, 10)
@@ -296,6 +305,11 @@ struct HandoverProofSheet: View {
         // authenticator code has rotated by then, so pressing it again was certain to
         // fail — and on the emailed path it spent another of the five attempts doing so.
         .onChange(of: rejected) { _, nowRejected in if nowRejected { code = "" } }
-        .onChange(of: pending) { _, isPending in if rejected, !isPending { code = "" } }
+        .onChange(of: pending) { _, isPending in
+            guard !isPending else { return }
+            if rejected { code = "" }
+            isFieldFocused = true
+        }
+        .onAppear { isFieldFocused = true }
     }
 }
