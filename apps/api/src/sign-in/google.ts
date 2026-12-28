@@ -2,6 +2,7 @@ import { createRemoteJWKSet, jwtVerify } from "jose";
 
 import type { Env } from "../env";
 import { fetchWithDeadline } from "../http/deadline";
+import { notOffered } from "./providers";
 import { readEmail } from "./request";
 import { RefusalError } from "./refusals";
 import { toBase64Url } from "./secrets";
@@ -21,7 +22,7 @@ export interface Google {
 export function googleOf(env: Env): Google {
   const { GOOGLE_SIGN_IN_CLIENT_ID: clientId, GOOGLE_SIGN_IN_CLIENT_SECRET: clientSecret } = env;
   if (clientId === undefined || clientSecret === undefined) {
-    throw new RefusalError(400, "validation_failed", "Unsupported provider: provider is not enabled");
+    throw notOffered();
   }
   return { clientId, clientSecret };
 }

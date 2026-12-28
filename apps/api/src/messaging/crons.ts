@@ -38,7 +38,6 @@ import { getDb } from "../db";
 import type { Env } from "../env";
 import { captureException, errorLogText, reportHandledFailure, scrubbedError } from "../observability/capture";
 import { isEndedCall, telnyxRequest } from "../telnyx/client";
-import { processResendEvent } from "../webhooks/resend";
 import {
   nextWebhookAttempt,
   recordWebhookFailure,
@@ -88,7 +87,7 @@ const PRUNE_BATCH = 5000;
 const SWEEP_CLAIM_LEASE_MS = 10 * 60 * 1000;
 
 interface WebhookEventRow {
-  provider: "telnyx" | "stripe" | "resend";
+  provider: "telnyx" | "stripe";
   event_id: string;
   event_type: string;
   payload: Record<string, unknown>;
@@ -157,13 +156,6 @@ export async function sweepWebhookEvents(env: Env): Promise<void> {
       switch (row.provider) {
         case "telnyx": {
           await dispatchTelnyxEvent(env, row.payload);
-          break;
-        }
-        case "resend": {
-          await processResendEvent(
-            env,
-            row.payload as unknown as Parameters<typeof processResendEvent>[1],
-          );
           break;
         }
         case "stripe": {

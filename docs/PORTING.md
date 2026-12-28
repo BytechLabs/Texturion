@@ -514,7 +514,7 @@ P6. On messaging_port_status → 'ported' (porting_order.messaging_changed):
        telnyx_phone_number_id = (lookupOwnedNumber(phone_e164) — the number is now Telnyx-owned).
     b. assignNumbersToCampaign() (§3.7 / R3) — assign to the approved campaign.
     c. port_requests.ported_at = now.
-    d. Resend email "Your number is live on Loonext" (owner + admins); PostHog `port_completed`.
+    d. email "Your number is live on Loonext" (owner + admins); PostHog `port_completed`.
     e. if wants_bridge_number and a bridge exists: email nudging the owner they can now release it.
 ```
 
@@ -809,7 +809,7 @@ false urgency, no "instant."
 
 **Email triggers** (owner + active admins, bypassing `notification_prefs` like other operational emails,
 SPEC §8): submitted, FOC confirmed, messaging live (port completed), exception/needs-fix, messaging
-exception. Reuse the Resend `sendEmail` + `billingRecipients` path in `provisioning.ts`/`registration.ts`.
+exception. Reuse the `sendEmail` + `billingRecipients` path in `provisioning.ts`/`registration.ts`.
 
 ---
 

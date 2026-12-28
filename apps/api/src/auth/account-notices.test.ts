@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { supabaseStub } from "../test/routes-harness";
 import { completeEnv, stubFetch } from "../test/support";
 import { sendSecondFactorNotices } from "./account-notices";
+import { EMAIL_URL, sendKey, sentEmail } from "../test/email-support";
 
 const CLAIM = "/rest/v1/rpc/claim_second_factor_notices";
 const RELEASE = "/rest/v1/rpc/release_second_factor_notice";
@@ -22,11 +23,13 @@ function setup(providerStatus: number, locale: string | null) {
     },
   ]);
   sb.on("POST", RELEASE, () => null);
+  sb.on("POST", "/rest/v1/rpc/api_claim_email_send", () => null);
+  sb.on("POST", "/rest/v1/rpc/api_finish_email_send", () => null);
   const email: Request[] = [];
   stubFetch((url, request) => {
-    if (url.href !== "https://api.resend.com/emails") return undefined;
+    if (url.href !== EMAIL_URL) return undefined;
     email.push(request.clone());
-    return Response.json({ id: "notice" }, { status: providerStatus });
+    return Response.json({ MessageId: "notice" }, { status: providerStatus });
   }, sb.route);
   return { env, sb, email };
 }
@@ -40,8 +43,10 @@ describe("telling somebody an authenticator was added to their account", () => {
     await sendSecondFactorNotices(env);
 
     expect(email).toHaveLength(1);
-    expect(email[0].headers.get("Idempotency-Key")).toBe(`second-factor-added:${FACTOR_ID}`);
-    await expect(email[0].json()).resolves.toMatchObject({ to: ["tech@example.test"], subject });
+    expect(sb.find("POST", "/rest/v1/rpc/api_claim_email_send").map((call) => call.body)).toEqual([
+      { p_key: sendKey(`second-factor-added:${FACTOR_ID}`, "tech@example.test") },
+    ]);
+    await expect(sentEmail(email[0])).resolves.toMatchObject({ to: ["tech@example.test"], subject });
     expect(sb.find("POST", RELEASE)).toHaveLength(0);
   });
 

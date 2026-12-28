@@ -96,6 +96,16 @@ function codeFrom(secret: string, away = 0): string {
   return String(number % 1_000_000).padStart(6, "0");
 }
 
+/**
+ * The code before the current one. The server takes it until the next half minute starts,
+ * so with little of this one left it waits.
+ */
+async function lastCodeFrom(secret: string): Promise<string> {
+  const left = 30_000 - (Date.now() % 30_000);
+  if (left < 3000) await new Promise((resolve) => { setTimeout(resolve, left); });
+  return codeFrom(secret, -1);
+}
+
 const forgetTries = () => h.sql("delete from sign_in.tries");
 /** As if the last email had gone out a while ago. */
 const waitForNextEmail = () => h.sql("update sign_in.codes set created_at = created_at - interval '2 minutes'");
@@ -206,10 +216,10 @@ describe.runIf(process.env.LOONEXT_E2E_SIGN_IN_DATABASE_URL)("signing in on our 
     it("can ask for another code right away when the email didn't leave", async () => {
       const address = newAddress();
       const env = getEnv(h.env);
-      const { RESEND_API_BASE: works } = env;
-      env.RESEND_API_BASE = "http://127.0.0.1:9";
+      const { SES_API_BASE: works } = env;
+      env.SES_API_BASE = "http://127.0.0.1:9";
       const failed = await post("/signup", { email: address, password: PASSWORD });
-      env.RESEND_API_BASE = works;
+      env.SES_API_BASE = works;
       expect(failed.status).toBe(503);
       await newPerson(address);
     });
@@ -401,7 +411,7 @@ describe.runIf(process.env.LOONEXT_E2E_SIGN_IN_DATABASE_URL)("signing in on our 
       const person = await newPerson();
       const { data } = await person.app.auth.mfa.enroll({ factorType: "totp", friendlyName: "Phone" });
       if (data?.type !== "totp") throw new Error("no authenticator was set up");
-      const proved = await person.app.auth.mfa.challengeAndVerify({ factorId: data.id, code: codeFrom(data.totp.secret, -1) });
+      const proved = await person.app.auth.mfa.challengeAndVerify({ factorId: data.id, code: await lastCodeFrom(data.totp.secret) });
       expect(proved.error).toBeNull();
       return { ...person, factorId: data.id, secret: data.totp.secret, uri: data.totp.uri, qr: data.totp.qr_code };
     }
@@ -719,6 +729,142 @@ describe.runIf(process.env.LOONEXT_E2E_SIGN_IN_DATABASE_URL)("signing in on our 
       const state = (await leave()).searchParams.get("state");
       const back = await comeBack(state, "error=access_denied");
       expect(back.searchParams.get("error")).toBe("access_denied");
+    });
+  });
+
+  describe("Apple, from the iPhone app", () => {
+    let appleKey: CryptoKey;
+    let attempts = 0;
+
+    beforeAll(async () => {
+      const pair = await generateKeyPair("RS256");
+      appleKey = pair.privateKey;
+      const certificate = { ...(await exportJWK(pair.publicKey)), kid: "apple-1", alg: "RS256", use: "sig" };
+      // Apple has no address of ours to point at, so only its keys are stood in for.
+      const real = globalThis.fetch;
+      vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+        const { host } = new URL(input instanceof Request ? input.url : input);
+        if (host !== "appleid.apple.com") return real(input, init);
+        return Response.json({ keys: [certificate] });
+      });
+    });
+
+    afterAll(() => {
+      vi.unstubAllGlobals();
+    });
+
+    /** What the app made up for one sign-in. Apple sees only its hash. */
+    function newNonce(): string {
+      attempts += 1;
+      return `nonce-${attempts}`.padEnd(43, "x");
+    }
+
+    const hashed = (nonce: string) => createHash("sha256").update(nonce).digest("hex");
+
+    async function tokenFrom(claims: Record<string, unknown>, nonce: string, key: CryptoKey = appleKey): Promise<string> {
+      const now = Math.floor(Date.now() / 1000);
+      return new SignJWT({
+        iss: "https://appleid.apple.com", aud: "com.loonext.ios", iat: now, exp: now + 86_400,
+        nonce: hashed(nonce), nonce_supported: true, email_verified: true, ...claims,
+      }).setProtectedHeader({ alg: "RS256", kid: "apple-1" }).sign(key);
+    }
+
+    const bring = async (idToken: string, nonce: string, provider = "apple") =>
+      post("/token?grant_type=id_token", { provider, id_token: idToken, nonce });
+
+    async function arrive(claims: Record<string, unknown>): Promise<Response> {
+      const nonce = newNonce();
+      return bring(await tokenFrom(claims, nonce), nonce);
+    }
+
+    const userOf = async (answer: Response) => (await answer.json<{ user: { id: string; email: string } }>()).user;
+
+    it("signs a new person in, and the same person after that", async () => {
+      const address = newAddress();
+      const first = await arrive({ sub: `a-${address}`, email: address.toUpperCase(), email_verified: "true" });
+      expect(first.status).toBe(200);
+      const { access_token: token, refresh_token: next, user } = await first.json<{
+        access_token: string; refresh_token: string; user: { id: string };
+      }>();
+      expect(user).toMatchObject({ email: address, app_metadata: { provider: "apple", providers: ["apple"] } });
+      expect(decodeJwt(token)).toMatchObject({ aal: "aal1", amr: [{ method: "oauth" }] });
+      expect((await post("/token?grant_type=refresh_token", { refresh_token: next })).status).toBe(200);
+
+      // The address can change at Apple. The person stays the same.
+      const later = await arrive({ sub: `a-${address}`, email: newAddress() });
+      await expect(userOf(later)).resolves.toMatchObject({ id: user.id, email: address });
+    });
+
+    it("takes the address Apple makes for somebody who hides theirs", async () => {
+      const address = `${h.runId}.hidden@privaterelay.appleid.com`.toLowerCase();
+      const answer = await arrive({ sub: "a-hidden", email: address, is_private_email: "true" });
+      await expect(userOf(answer)).resolves.toMatchObject({ email: address });
+    });
+
+    it("joins the account that has the address, and still asks for its second factor", async () => {
+      const { app, address, user } = await newPerson();
+      const { data } = await app.auth.mfa.enroll({ factorType: "totp" });
+      if (data?.type !== "totp") throw new Error("no authenticator was set up");
+      await app.auth.mfa.challengeAndVerify({ factorId: data.id, code: codeFrom(data.totp.secret) });
+
+      const answer = await arrive({ sub: `a-${address}`, email: address });
+      const { access_token: token, user: joined } = await answer.json<{ access_token: string; user: { id: string } }>();
+      expect(joined).toMatchObject({ id: user.id, app_metadata: { providers: ["email", "apple"] } });
+      expect(decodeJwt(token).aal).toBe("aal1");
+      await expect(codeOf(await send("PUT", "/user", { password: OTHER_PASSWORD }, token))).resolves.toBe("insufficient_aal");
+    });
+
+    it("throws out what a stranger set up for an address they never proved", async () => {
+      const address = newAddress();
+      await device().auth.signUp({ email: address, password: OTHER_PASSWORD, options: { data: { full_name: "Mallory" } } });
+      const answer = await arrive({ sub: `a-${address}`, email: address });
+      await expect(userOf(answer)).resolves.toMatchObject({ app_metadata: { providers: ["apple"] } });
+      expect((await signIn(address, OTHER_PASSWORD)).error).toMatchObject({ code: "invalid_credentials" });
+    });
+
+    it("refuses a token that isn't for our app, isn't Apple's, or is old", async () => {
+      const address = newAddress();
+      const now = Math.floor(Date.now() / 1000);
+      const { privateKey: strangersKey } = await generateKeyPair("RS256");
+      const wrong: Record<string, unknown>[] = [
+        { aud: "com.somebody.else" }, { iss: "https://accounts.google.com" },
+        { iat: now - 1200 }, { iat: now - 1200, exp: now - 600 }, { nonce: "something else" }, { nonce: undefined },
+        { sub: undefined }, { iat: undefined }, { exp: undefined },
+      ];
+      for (const claims of wrong) {
+        await expect(codeOf(await arrive({ sub: `a-${address}`, email: address, ...claims }))).resolves.toBe("bad_jwt");
+      }
+      const nonce = newNonce();
+      const forged = await tokenFrom({ sub: `a-${address}`, email: address }, nonce, strangersKey);
+      const unsigned = `${Buffer.from('{"alg":"none"}').toString("base64url")}.${forged.split(".")[1]}.`;
+      for (const token of [forged, unsigned, "nonsense"]) {
+        await expect(codeOf(await bring(token, nonce))).resolves.toBe("bad_jwt");
+      }
+      expect(h.sql(`select count(*) from auth.users where email = '${address}'`).trim()).toBe("0");
+    });
+
+    it("opens one session for each token", async () => {
+      const address = newAddress();
+      const nonce = newNonce();
+      const token = await tokenFrom({ sub: `a-${address}`, email: address }, nonce);
+      expect((await bring(token, nonce)).status).toBe(200);
+      await expect(codeOf(await bring(token, nonce))).resolves.toBe("bad_jwt");
+    });
+
+    it("refuses an address Apple hasn't checked, and somebody without one", async () => {
+      for (const claims of [{ email: newAddress(), email_verified: false }, { email: newAddress(), email_verified: "false" }, {}]) {
+        const answer = await arrive({ sub: `a-nobody-${h.runId}`, ...claims });
+        await expect(codeOf(answer)).resolves.toBe("provider_email_needs_verification");
+      }
+    });
+
+    it("lets nobody into a closed account, or in with another provider's name", async () => {
+      const { address, user } = await newPerson();
+      h.sql(`update auth.users set banned_until = now() + interval '1 day' where id = '${user.id}'`);
+      await expect(codeOf(await arrive({ sub: `a-${address}`, email: address }))).resolves.toBe("user_banned");
+      const nonce = newNonce();
+      const token = await tokenFrom({ sub: `a-${address}`, email: address }, nonce);
+      await expect(codeOf(await bring(token, nonce, "google"))).resolves.toBe("validation_failed");
     });
   });
 

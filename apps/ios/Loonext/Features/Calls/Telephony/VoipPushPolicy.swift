@@ -16,20 +16,6 @@ struct VoipPushPolicy {
         case connect(companyId: String)
     }
 
-    enum Watchdog: Equatable {
-        case inviteArrived
-        case answeredElsewhere
-    }
-
-    private static let inviteTimeout: Duration = .seconds(20)
-    private let sleep: @MainActor (Duration) async -> Void
-
-    init(sleep: @escaping @MainActor (Duration) async -> Void = { duration in
-        try? await Task.sleep(for: duration)
-    }) {
-        self.sleep = sleep
-    }
-
     func incoming(
         _ payload: [AnyHashable: Any],
         workspaceNumbers: Set<String>?,
@@ -57,11 +43,6 @@ struct VoipPushPolicy {
     func wake(activeCompanyId: String?, lastCompanyId: String?) -> Wake {
         guard let company = activeCompanyId ?? lastCompanyId else { return .failed }
         return .connect(companyId: company)
-    }
-
-    func afterWatchdog(hasInvite: @MainActor () -> Bool) async -> Watchdog {
-        await sleep(Self.inviteTimeout)
-        return hasInvite() ? .inviteArrived : .answeredElsewhere
     }
 
     private static func parseMetadata(_ value: Any?) -> [String: Any] {

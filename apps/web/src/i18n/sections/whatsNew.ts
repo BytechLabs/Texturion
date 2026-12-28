@@ -2,6 +2,8 @@
 import type { Translated } from "../translated";
 
 export const whatsNewEn = {
+  forYouInOneListTitle: "For you is one short list",
+  forYouInOneListBody: "What needs you now is on top: a text that didn’t go, today’s visits, a new customer, a late task, somebody who called. Everything else is one line, such as the money you’re owed. Press a line to open it.",
   inviteWithALinkTitle: "Invite somebody with a link",
   inviteWithALinkBody: "On the Team page, type a name and text them the link, no email needed. Choose their role and which numbers they can use before they join, and change it any time by pressing their name.",
   olderIphonesTitle: "Loonext runs on iPhones with iOS 17 and later",
@@ -24,11 +26,11 @@ export const whatsNewEn = {
   bookedVisitsReachCustomersBody: "When you book a visit, choose “Text Maria about this visit” and Loonext sends the day and time. Your reminders follow if you use them, and if the visit moves the customer gets a text you can edit or stop.",
   leadSourcesCardTitle: "See where your customers come from",
   leadSourcesCardBody: "In Settings, Numbers, press a number and say whether it's on the truck, in the ad or somewhere else. Its calls and texts are counted for you, and For you shows which source brings the most customers.",
-  setupInTheAppTitle: "Set up a business from your phone",
-  setupInTheAppBody: "Set up a business in the Android and iPhone apps: its name, a number, the plan and US registration. If the carriers ever need something from you, your phone says so and opens the page to fix it.",
 };
 
 export const whatsNewFr: Translated<typeof whatsNewEn> = {
+  forYouInOneListTitle: "Pour vous tient en une courte liste",
+  forYouInOneListBody: "Ce qui vous attend est en haut : un texto non envoyé, les visites du jour, un nouveau client, une tâche en retard, un appel manqué. Le reste tient en une ligne, comme l’argent qu’on vous doit. Touchez-la pour l’ouvrir.",
   inviteWithALinkTitle: "Invitez quelqu’un avec un lien",
   inviteWithALinkBody: "Dans Équipe, entrez un nom et textez-lui le lien, sans courriel. Choisissez son rôle et les numéros qu’il peut utiliser avant son arrivée, et changez-les quand vous voulez en touchant son nom.",
   olderIphonesTitle: "Loonext marche sur les iPhone dès iOS 17",
@@ -51,6 +53,4 @@ export const whatsNewFr: Translated<typeof whatsNewEn> = {
   bookedVisitsReachCustomersBody: "Une visite planifiée peut être annoncée au client par texto, avec la date et l’heure. Vos rappels suivent si vous en utilisez, et si elle change, il reçoit un texto que vous pouvez modifier ou arrêter.",
   leadSourcesCardTitle: "Sachez d’où viennent vos clients",
   leadSourcesCardBody: "Dans Paramètres, Numéros, choisissez un numéro et dites s’il est sur le camion ou dans la publicité. Ses appels et ses textos sont comptés pour vous, et l’onglet Pour vous montre la source qui amène le plus de clients.",
-  setupInTheAppTitle: "Configurez une entreprise sur votre téléphone",
-  setupInTheAppBody: "Configurez une entreprise dans les apps Android et iPhone : nom, numéro, forfait et inscription américaine. Si les opérateurs ont besoin de vous, votre téléphone vous le dit et ouvre la bonne page.",
 };

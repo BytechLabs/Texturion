@@ -118,12 +118,14 @@ const VARS = {
   TELNYX_VOICE_CONNECTION_ID: "2000000000000000001",
   STRIPE_SECRET_KEY: "sk_test_local_theme_audit",
   STRIPE_WEBHOOK_SECRET: "whsec_local_theme_audit",
-  RESEND_API_KEY: "re_local_theme_audit",
+  SES_REGION: "us-east-2",
+  SES_ACCESS_KEY_ID: "local-theme-audit",
+  SES_SECRET_ACCESS_KEY: "local-theme-audit",
   // Required and validated as a URL. Nothing is ever sent to it: the audit
   // opens pages, and a DSN on a domain that does not resolve simply drops.
   APP_ORIGIN: "http://localhost:3100",
   API_ORIGIN: "http://127.0.0.1:8787",
-  RESEND_FROM: "Loonext <notifications@loonext.local>",
+  EMAIL_FROM: "Loonext <notifications@loonext.local>",
   STRIPE_STARTER_PRICE_ID: "price_starter_licensed_0001",
   STRIPE_PRO_PRICE_ID: "price_pro_licensed_0001",
   STRIPE_STARTER_OVERAGE_PRICE_ID: "price_starter_overage_0001",

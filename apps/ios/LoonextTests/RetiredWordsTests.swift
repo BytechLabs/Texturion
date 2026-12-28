@@ -45,7 +45,6 @@ final class RetiredWordsTests: XCTestCase {
     /// word is not banned: this matches the phrases a phone line turns up in.
     private let lineExceptions: [String: String] = [
         "shell.phoneLine": "#877 groups Messages and Calls by phone line",
-        "shell.allPhoneLines": "#877 filters Lou activity locally",
     ]
 
     private func saysThread(_ value: String) -> Bool {

@@ -144,6 +144,8 @@ jobs:
           app="$RUNNER_TEMP/ios-qa-build/Build/Products/QA-iphonesimulator/Loonext.app"
           /usr/libexec/PlistBuddy -c 'Print :LoonextQAApiURL' "$app/Info.plist" | grep -Fx 'http://127.0.0.1:8765'
           xcrun simctl install "$QA_SIMULATOR" "$app"
+          # Asked for on the first start; the system's question would cover the screen.
+          xcrun simctl privacy "$QA_SIMULATOR" grant microphone com.loonext.ios.qa
 
       - name: Run scenario and capture evidence
         timeout-minutes: 70

@@ -5,8 +5,8 @@
  * A profile signs its member in on the app's own login page the first time
  * the app sends it there, and keeps the session for later runs. A kept session
  * is a known device: the app mails the account holder about every session id
- * it has not seen (apps/api auth/new-device-notice.ts), and each mail spends
- * the guard's Resend budget. The UI steps
+ * it has not seen (apps/api auth/new-device-notice.ts), and each mail is
+ * one more through the guard. The UI steps
  * find controls by role and English name, the way a member does ("Answer",
  * "Hang up", "Call"). The web app has no test-id contract for calls yet;
  * `SELECTORS` is the one place to change when it lands.

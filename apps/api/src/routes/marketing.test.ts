@@ -34,6 +34,7 @@ import { supabaseStub } from '../test/routes-harness';
 import type { SupabaseStub } from '../test/routes-harness';
 import { completeEnv, stubFetch } from '../test/support';
 import type { FetchRoute } from '../test/support';
+import { EMAIL_URL, sentEmail } from "../test/email-support";
 
 const IP = "203.0.113.9";
 const TOKEN = "7f4c1d2e-1111-4222-8333-444455556666";
@@ -120,9 +121,9 @@ function buildWorld(
 
   const resendCalls: Record<string, unknown>[] = [];
   const resendRoute: FetchRoute = async (url, request) => {
-    if (url.href !== "https://api.resend.com/emails") return undefined;
-    resendCalls.push(await request.clone().json<Record<string, unknown>>());
-    return Response.json({ id: `email_${resendCalls.length}` });
+    if (url.href !== EMAIL_URL) return undefined;
+    resendCalls.push(await sentEmail(request));
+    return Response.json({ MessageId: `email_${resendCalls.length}` });
   };
 
   stubFetch(resendRoute, sb.route);
@@ -400,7 +401,7 @@ describe("POST /marketing/comparison", () => {
     ]);
     sb.on("PATCH", "/rest/v1/marketing_contacts", () => []);
     const failing: FetchRoute = async (url) =>
-      url.href === "https://api.resend.com/emails"
+      url.href === EMAIL_URL
         ? Response.json({ message: "boom" }, { status: 500 })
         : undefined;
     stubFetch(failing, sb.route);

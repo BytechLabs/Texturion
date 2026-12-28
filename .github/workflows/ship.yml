@@ -204,7 +204,7 @@ jobs:
       - name: Build api Worker
         run: pnpm --filter @loonext/api exec wrangler deploy --dry-run --outdir=dist
 
-      # Before the api Worker, which hands it every file to delete (D307).
+      # Before the api Worker, which hands it every file to delete (D312).
       - name: Deploy keeper Worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

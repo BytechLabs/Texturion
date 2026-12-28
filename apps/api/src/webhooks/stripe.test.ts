@@ -33,7 +33,7 @@ import {
   suspendCompanyNumbers,
 } from "../test/telnyx-doubles/provisioning";
 import { submitRegistration } from "../test/telnyx-doubles/registration";
-import { resendAnswer, sentTogether } from "../test/resend-support";
+import { AMAZON_EMAIL, emailIn, emailsIn } from "../test/email-support";
 
 vi.mock(import("../observability/capture"), async () =>
   (await import("../test/capture-mock")).captureModuleMock(),
@@ -299,7 +299,7 @@ function recipientEndpoints(profiles: { user_id: string; locale: string }[] = []
       id: "22222222-2222-4222-8222-222222222222",
       email: "admin@example.com",
     })),
-    endpoint("POST", /api\.resend\.com\/emails/, (call) => resendAnswer(call.json())),
+    endpoint("POST", AMAZON_EMAIL, () => ({ MessageId: "email_1" })),
     // #252: the grace warning now reaches the phone too, because losing a
     // business number is too consequential to depend on email alone. Nobody is
     // subscribed in the billing suites, so it is a quiet no-op — the push has
@@ -591,9 +591,9 @@ describe("§9 event → state table", () => {
       email_key: "numbers_held:cs_1",
     });
 
-    const emails = harness.callsTo("POST", /api\.resend\.com\/emails/);
-    expect(emails).toHaveLength(1);
-    const email = sentTogether(emails[0].json() as { to: string[]; subject: string; text: string });
+    const emails = harness.callsTo("POST", AMAZON_EMAIL);
+    expect(emailsIn(emails)).toHaveLength(1);
+    const [email] = emailsIn(emails);
     expect(email.subject).toBe("One of your numbers is on hold");
     // It names the number, says the plan's figure, and never says "released" —
     // because nothing was.
@@ -607,7 +607,7 @@ describe("§9 event → state table", () => {
 
   it("retries a failed held-number email after checkout provisions the number", async () => {
     const event = eventOf("checkout.session.completed", checkoutSessionFixture());
-    let resendAvailable = false;
+    let emailAvailable = false;
     const held = {
       id: "b1f1f6a1-2c3d-4e5f-8a9b-0c1d2e3f4a5b",
       number_e164: "+14155550102",
@@ -628,10 +628,10 @@ describe("§9 event → state table", () => {
       ]),
       endpoint(
         "POST",
-        /api\.resend\.com\/emails/,
-        (call) => resendAvailable
-          ? resendAnswer(call.json())
-          : new Response("service unavailable", { status: 503 }),
+        AMAZON_EMAIL,
+        () => emailAvailable
+          ? { MessageId: "email_1" }
+          : new Response("refused", { status: 400 }),
       ),
       endpoint("DELETE", /\/rest\/v1\/email_ledger/, () => []),
       endpoint("GET", /\/rest\/v1\/webhook_events\?select=provider/, () => [{
@@ -676,10 +676,11 @@ describe("§9 event → state table", () => {
     expect(released).toHaveLength(1);
     expect(released[0].url.searchParams.get("email_key")).toBe("eq.numbers_held:cs_1");
 
-    resendAvailable = true;
+    emailAvailable = true;
     await sweepWebhookEvents(env);
 
-    expect(harness.callsTo("POST", /api\.resend\.com\/emails/)).toHaveLength(2);
+    // Two people, each written to on both tries.
+    expect(harness.callsTo("POST", AMAZON_EMAIL)).toHaveLength(4);
     expect(harness.callsTo("DELETE", /email_ledger/)).toHaveLength(1);
     expect(harness.callsTo("PATCH", /webhook_events/).at(-1)?.json()).toEqual({
       processed_at: expect.any(String),
@@ -757,8 +758,8 @@ describe("§9 event → state table", () => {
       ]),
       endpoint(
         "POST",
-        /api\.resend\.com\/emails/,
-        () => new Response("service unavailable", { status: 503 }),
+        AMAZON_EMAIL,
+        () => new Response("refused", { status: 400 }),
       ),
       endpoint("DELETE", /\/rest\/v1\/email_ledger/, () => []),
       ...ledgerEndpoints(),
@@ -832,7 +833,7 @@ describe("§9 event → state table", () => {
     );
 
     expect(response.status).toBe(200);
-    expect(harness.callsTo("POST", /api\.resend\.com\/emails/)).toHaveLength(0);
+    expect(harness.callsTo("POST", AMAZON_EMAIL)).toHaveLength(0);
     expect(reported()).toContain(heldNoticeNoRecipientsAlert({ companyId: COMPANY_ID, held: 1 }));
   });
 
@@ -858,7 +859,7 @@ describe("§9 event → state table", () => {
     );
     expect(response.status).toBe(200);
     expect(harness.callsTo("POST", /email_ledger/)).toHaveLength(0);
-    expect(harness.callsTo("POST", /api\.resend\.com\/emails/)).toHaveLength(0);
+    expect(harness.callsTo("POST", AMAZON_EMAIL)).toHaveLength(0);
   });
 
   it("checkout.session.completed (DUPLICATE): cancels the orphan subscription and does NOT provision", async () => {
@@ -1240,7 +1241,7 @@ describe("§9 event → state table", () => {
         id: OWNER_ID,
         email: "owner@acme.test",
       })),
-      endpoint("POST", /api\.resend\.com\/emails/, (call) => resendAnswer(call.json())),
+      endpoint("POST", AMAZON_EMAIL, () => ({ MessageId: "email_1" })),
     ]);
     await deliver(
       // The event body still claims no pending cancellation; the re-fetch wins.
@@ -1282,7 +1283,7 @@ describe("§9 event → state table", () => {
     await deliver(eventOf("customer.subscription.updated", subscriptionFixture()), harness);
 
     expect(harness.callsTo("PATCH", /companies/)).not.toHaveLength(0);
-    expect(harness.callsTo("POST", /api\.resend\.com\/emails/)).toHaveLength(0);
+    expect(harness.callsTo("POST", AMAZON_EMAIL)).toHaveLength(0);
     expect(harness.callsTo("POST", /audit_log/)).toHaveLength(0);
   });
 
@@ -1354,10 +1355,10 @@ describe("§9 event → state table", () => {
     expect(graceInserts).toEqual([
       { company_id: COMPANY_ID, canceled_at: canceledAt, threshold_day: 1 },
     ]);
-    const emails = harness.callsTo("POST", /api\.resend\.com/);
-    expect(emails).toHaveLength(1);
-    expect(sentTogether(emails[0].json() as { to: string[] })).toMatchObject({
-      from: env.RESEND_FROM,
+    const emails = harness.callsTo("POST", AMAZON_EMAIL);
+    expect(emailsIn(emails)).toHaveLength(1);
+    expect(emailsIn(emails)[0]).toMatchObject({
+      from: env.EMAIL_FROM,
       to: ["owner@example.com", "admin@example.com"],
     });
   });
@@ -1377,7 +1378,7 @@ describe("§9 event → state table", () => {
       harness,
     );
     expect(suspendCompanyNumbers).toHaveBeenCalledOnce();
-    expect(harness.callsTo("POST", /api\.resend\.com/)).toHaveLength(0);
+    expect(harness.callsTo("POST", AMAZON_EMAIL)).toHaveLength(0);
   });
 
   it("customer.subscription.deleted only mirrors a closed workspace", async () => {
@@ -1401,7 +1402,7 @@ describe("§9 event → state table", () => {
     expect(harness.callsTo("PATCH", /companies/)).toHaveLength(1);
     expect(suspendCompanyNumbers).not.toHaveBeenCalled();
     expect(harness.callsTo("POST", /grace_notices/)).toHaveLength(0);
-    expect(harness.callsTo("POST", /api\.resend\.com/)).toHaveLength(0);
+    expect(harness.callsTo("POST", AMAZON_EMAIL)).toHaveLength(0);
   });
 
   it("invoice.paid: re-fetch mirrors the subscription back to active", async () => {
@@ -1474,9 +1475,9 @@ describe("§9 event → state table", () => {
     expect(harness.callsTo("PATCH", /companies/)[0].json()).toMatchObject({
       subscription_status: "past_due",
     });
-    const emails = harness.callsTo("POST", /api\.resend\.com/);
-    expect(emails).toHaveLength(1);
-    const email = sentTogether(emails[0].json() as { to: string[]; subject: string; text: string });
+    const emails = harness.callsTo("POST", AMAZON_EMAIL);
+    expect(emailsIn(emails)).toHaveLength(1);
+    const [email] = emailsIn(emails);
     expect(email.subject).toContain("payment failed");
     expect(email.text).toContain("https://invoice.stripe.test/i/in_1");
   });
@@ -1494,7 +1495,7 @@ describe("§9 event → state table", () => {
     ]);
     await deliver(eventOf("invoice.payment_failed", invoiceFixture()), harness);
 
-    const emails = harness.callsTo("POST", /api\.resend\.com/).map((call) => call.json());
+    const emails = harness.callsTo("POST", AMAZON_EMAIL).map((call) => emailIn(call.json()));
     expect(emails).toHaveLength(2);
     expect(emails).toEqual(expect.arrayContaining([
       expect.objectContaining({
@@ -1530,7 +1531,7 @@ describe("§9 event → state table", () => {
       subscription_status: "active",
     });
     // …but texting isn't paused, so the alarming dunning email must NOT send.
-    expect(harness.callsTo("POST", /api\.resend\.com/)).toHaveLength(0);
+    expect(harness.callsTo("POST", AMAZON_EMAIL)).toHaveLength(0);
   });
 
   it("invoice.payment_failed with us_registration metadata rolls back the WHOLE enable-us write (retry unblocked, §2)", async () => {
@@ -1572,7 +1573,7 @@ describe("§9 event → state table", () => {
     expect(harness.callsTo("POST", /api\.stripe\.com\/v1\/invoices\/.*\/void/))
       .toHaveLength(1);
     // No subscription on the fee invoice → no dunning email, no status mirror.
-    expect(harness.callsTo("POST", /api\.resend\.com/)).toHaveLength(0);
+    expect(harness.callsTo("POST", AMAZON_EMAIL)).toHaveLength(0);
     expect(harness.callsTo("GET", /api\.stripe\.com/)).toHaveLength(0);
   });
 
@@ -1699,11 +1700,11 @@ describe("§9 event → state table", () => {
         claimed.delete(`${key}:fr-CA`);
         return new Response(null, { status: 204 });
       }),
-      endpoint("POST", /api\.resend\.com\/emails/, (call) => {
-        const french = call.headers.get("idempotency-key")?.endsWith(":fr-CA");
+      endpoint("POST", AMAZON_EMAIL, (call) => {
+        const french = emailIn(call.json()).to[0] === "admin@example.com";
         return french && !frenchDeliveryAvailable
-          ? new Response("service unavailable", { status: 503 })
-          : resendAnswer(call.json());
+          ? new Response("refused", { status: 400 })
+          : { MessageId: "email_1" };
       }),
       ...ledgerEndpoints(),
       endpoint("GET", /api\.stripe\.com\/v1\/invoices\/in_1/, () => ({
@@ -1736,18 +1737,16 @@ describe("§9 event → state table", () => {
       harness,
     );
     expect(harness.callsTo("PATCH", /companies/)).toHaveLength(0);
-    const emails = harness.callsTo("POST", /api\.resend\.com\/emails/);
+    const emails = harness.callsTo("POST", AMAZON_EMAIL);
     expect(emails).toHaveLength(3);
-    for (const [locale, address, subject, count] of [
-      ["en", "owner@example.com", "confirm your Loonext payment", 1],
-      ["fr-CA", "admin@example.com", "confirmez votre paiement Loonext", 2],
+    for (const [address, subject, count] of [
+      ["owner@example.com", "confirm your Loonext payment", 1],
+      ["admin@example.com", "confirmez votre paiement Loonext", 2],
     ] as const) {
-      const attempts = emails.filter((call) =>
-        call.headers.get("idempotency-key") === `${COMPANY_ID}:${key}:${locale}`);
+      const attempts = emails.map((call) => emailIn(call.json())).filter(({ to }) => to[0] === address);
       expect(attempts).toHaveLength(count);
       for (const attempt of attempts) {
-        expect(attempt.json()).toMatchObject({
-          to: [address],
+        expect(attempt).toMatchObject({
           subject: expect.stringContaining(subject),
           text: expect.stringContaining("https://invoice.stripe.test/i/current"),
         });
@@ -1772,7 +1771,7 @@ describe("§9 event → state table", () => {
       eventOf("invoice.payment_action_required", invoiceFixture()),
       harness,
     );
-    expect(harness.callsTo("POST", /api\.resend\.com/)).toHaveLength(0);
+    expect(harness.callsTo("POST", AMAZON_EMAIL)).toHaveLength(0);
   });
 
   it("a processing failure records attempts + last_error for the sweeper cron", async () => {
@@ -2202,7 +2201,7 @@ describe("missed-cancellation backstop (#21)", () => {
         threshold_day: 1,
       },
     ]);
-    expect(harness.callsTo("POST", /api\.resend\.com/)).toHaveLength(1);
+    expect(emailsIn(harness.callsTo("POST", AMAZON_EMAIL))).toHaveLength(1);
   });
 
   it("moves an early request anchor to service end without duplicating day 1", async () => {
@@ -2235,7 +2234,7 @@ describe("missed-cancellation backstop (#21)", () => {
       p_new_canceled_at: STRIPE_CANCELED_ISO,
     });
     expect(suspendCompanyNumbers).toHaveBeenCalledOnce(); // idempotent
-    expect(harness.callsTo("POST", /api\.resend\.com/)).toHaveLength(0);
+    expect(harness.callsTo("POST", AMAZON_EMAIL)).toHaveLength(0);
   });
 });
 
@@ -2271,7 +2270,7 @@ describe("one-shot email ledger (#52)", () => {
       company_id: COMPANY_ID,
       email_key: "invoice_payment_failed:in_1:1",
     });
-    expect(first.callsTo("POST", /api\.resend\.com/)).toHaveLength(1);
+    expect(emailsIn(first.callsTo("POST", AMAZON_EMAIL))).toHaveLength(1);
 
     // A sweeper-style re-run of the same attempt: claim conflicts, no email.
     const replay = buildHarness();
@@ -2279,7 +2278,7 @@ describe("one-shot email ledger (#52)", () => {
       eventOf("invoice.payment_failed", invoiceFixture({ attempt_count: 1 })),
       replay,
     );
-    expect(replay.callsTo("POST", /api\.resend\.com/)).toHaveLength(0);
+    expect(replay.callsTo("POST", AMAZON_EMAIL)).toHaveLength(0);
 
     // Stripe's NEXT retry (a genuinely new failure) still notifies.
     const nextAttempt = buildHarness();
@@ -2287,7 +2286,7 @@ describe("one-shot email ledger (#52)", () => {
       eventOf("invoice.payment_failed", invoiceFixture({ attempt_count: 2 })),
       nextAttempt,
     );
-    expect(nextAttempt.callsTo("POST", /api\.resend\.com/)).toHaveLength(1);
+    expect(emailsIn(nextAttempt.callsTo("POST", AMAZON_EMAIL))).toHaveLength(1);
   });
 });
 
@@ -2444,8 +2443,8 @@ describe("pending ports on paid checkout (PORTING.md §4 / D16 bridge number)", 
           claimed.delete(`port_documents_needed:${PORT_ID}`);
           return new Response(null, { status: 204 });
         }),
-        ...(failSend ? [endpoint("POST", /api\.resend\.com\/emails/, () =>
-          Response.json({ message: "Delivery unavailable" }, { status: 503 }),
+        ...(failSend ? [endpoint("POST", AMAZON_EMAIL, () =>
+          Response.json({ message: "Delivery refused" }, { status: 400 }),
         )] : []),
         ...portEndpoints({
           id: PORT_ID,
@@ -2470,7 +2469,7 @@ describe("pending ports on paid checkout (PORTING.md §4 / D16 bridge number)", 
       company_id: COMPANY_ID,
       email_key: `port_documents_needed:${PORT_ID}`,
     });
-    expect(first.callsTo("POST", /api\.resend\.com\/emails/)).toHaveLength(1);
+    expect(emailsIn(first.callsTo("POST", AMAZON_EMAIL))).toHaveLength(1);
     expect(first.callsTo("DELETE", /email_ledger/)).toHaveLength(1);
     expect(provisionCompanyNumber).toHaveBeenCalledOnce();
     expect(submitRegistration).toHaveBeenCalledOnce();
@@ -2482,13 +2481,13 @@ describe("pending ports on paid checkout (PORTING.md §4 / D16 bridge number)", 
       }),
       rerun,
     );
-    expect(rerun.callsTo("POST", /api\.resend\.com\/emails/)).toHaveLength(1);
+    expect(emailsIn(rerun.callsTo("POST", AMAZON_EMAIL))).toHaveLength(1);
     const duplicate = buildHarness();
     await deliver(
       eventOf("checkout.session.completed", checkoutSessionFixture(), { id: "evt_port_nudge_3" }),
       duplicate,
     );
-    expect(duplicate.callsTo("POST", /api\.resend\.com\/emails/)).toHaveLength(0);
+    expect(duplicate.callsTo("POST", AMAZON_EMAIL)).toHaveLength(0);
   });
 
   it("a pending port WITHOUT the bridge opt-in starts the saga and buys nothing extra", async () => {

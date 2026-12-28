@@ -43,6 +43,7 @@ test("ops.yml checks the backups on a schedule, and holds no key of a database",
   assert.match(ops, /schedule:[\s\S]*?- cron:/);
   assert.match(ops, /run: bash scripts\/amazon\/check-backups\.sh/);
   assert.match(ops, /build\.sh "\$GITHUB_SHA" set-flag/);
+  assert.match(ops, /build\.sh "\$GITHUB_SHA" app-switch/);
   assert.doesNotMatch(ops, /secrets\./);
 });
 

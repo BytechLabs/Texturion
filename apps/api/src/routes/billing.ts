@@ -68,7 +68,7 @@ import { getStripe, retrieveSubscription, Stripe } from '../billing/stripe';
 import type { AppEnv, MemberRole } from "../context";
 import { getDb } from "../db";
 import { emailLayout, toHtml } from "../email/html";
-import { sendEmail } from "../email/resend";
+import { sendEmail } from "../email/send";
 import { callerIp } from "../public-links/guard";
 import { getEnv } from '../env';
 import type { Env } from '../env';
@@ -889,6 +889,7 @@ billingRoutes.post("/money-back", async (c) => {
         subject: `Money back: ${company.name}`,
         text,
         html: emailLayout(toHtml(text)),
+        orThrow: true,
       });
     } catch (error) {
       // Nobody was told, so it must not look asked for. The app offers it again.

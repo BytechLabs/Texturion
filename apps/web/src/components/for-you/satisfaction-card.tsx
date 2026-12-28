@@ -31,7 +31,7 @@ import { ArrowRight, TrendingDown, TrendingUp } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
-import { MeasureCard } from "@/components/for-you/measure-card";
+import { Section } from "@/components/for-you/section";
 import { ProportionRing } from "@/components/ui/proportion-ring";
 import { LoadError } from "@/components/ui/load-error";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -280,8 +280,9 @@ export function SatisfactionCard() {
   }
 
   return (
-    <MeasureCard
-      title={t("inbox.satisfactionTitle")}
+    <Section
+      label={t("inbox.satisfactionTitle")}
+      glance={report.data?.average == null ? undefined : `${formatSatisfaction(report.data.average)}/5`}
       action={
         /* The same control, in the same place, as the card above it.
            *Applying: the Safety Principle — two panels on one surface that
@@ -299,7 +300,7 @@ export function SatisfactionCard() {
       }
     >
       {reportBody}
-    </MeasureCard>
+    </Section>
   );
 }
 

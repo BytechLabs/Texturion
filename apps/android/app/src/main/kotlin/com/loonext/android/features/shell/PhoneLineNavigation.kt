@@ -43,22 +43,12 @@ internal fun phoneLineName(line: PhoneNumberSummary): String {
 internal fun PhoneLineMenu(
     numbers: List<PhoneNumberSummary>,
     selected: PhoneNumberSummary?,
-    allowAll: Boolean = false,
     onSelect: (String?) -> Unit,
-    labelKey: String = "shell.phoneLine",
-    allowCopy: Boolean = true,
-    allNumbersKey: String = "shell.allPhoneLines",
 ) {
     val lines = availableLines(numbers)
     if (lines.isEmpty()) return
-    val all = t(allNumbersKey)
-    val options = buildList<SelectOption<String?>> {
-        if (allowAll) add(SelectOption(null, all))
-        lines.forEach { line ->
-            add(SelectOption(line.id, phoneLineName(line), copyValue = line.number_e164.takeIf { allowCopy }))
-        }
-    }
-    SelectField(options = options, selected = selected?.id, onSelect = onSelect, label = t(labelKey))
+    val options = lines.map { SelectOption<String?>(it.id, phoneLineName(it), copyValue = it.number_e164) }
+    SelectField(options = options, selected = selected?.id, onSelect = onSelect, label = t("shell.phoneLine"))
 }
 
 private enum class ConversationsPart { Inbox, Calls, Scheduled }
@@ -78,7 +68,7 @@ internal fun ConversationsHeader(
         Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (onlyLine(numbers) == null) PhoneLineMenu(numbers, selected, allowAll = false, onSelect = onSelectLine)
+        if (onlyLine(numbers) == null) PhoneLineMenu(numbers, selected, onSelect = onSelectLine)
         SegmentedControl(
             segments = listOf(
                 Segment(ConversationsPart.Inbox, t("shell.navInbox")),

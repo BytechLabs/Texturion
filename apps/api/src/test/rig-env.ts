@@ -27,7 +27,7 @@ export function rigEnv(overrides: Record<string, unknown> = {}): Bindings {
     TELNYX_API_KEY: "rig-caller-token-0123456789",
     TELNYX_API_BASE: RIG_TELNYX_API_BASE,
     TELNYX_BILLING_GROUP_ID: "bg-nonprod",
-    RESEND_API_BASE: "https://edge.rig.internal/g/resend",
+    SES_API_BASE: "https://edge.rig.internal/g/email",
     FCM_API_BASE: RIG_FCM_API_BASE,
     FCM_OAUTH_TOKEN_URL: "https://edge.rig.internal/g/fcm-token",
     STRIPE_SECRET_KEY: "sk_test_rig_sandbox_0123456789",

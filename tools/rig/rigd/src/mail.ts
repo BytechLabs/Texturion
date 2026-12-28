@@ -1,7 +1,7 @@
 /**
  * The robot's mailbox: mail the edge's email handler received for the robot's
  * address, stored on the rig for S34 to read. Only mail the rig's own API sent
- * through Resend should arrive, and it is kept a week at most.
+ * through Amazon should arrive, and it is kept a week at most.
  */
 import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

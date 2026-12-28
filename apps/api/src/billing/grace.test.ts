@@ -18,8 +18,9 @@ import {
   releaseCompanyNumbers,
 } from "../test/telnyx-doubles/provisioning";
 import { deactivateCampaign } from "../test/telnyx-doubles/registration";
+import { AMAZON_EMAIL, EMAIL_URL, emailsIn } from "../test/email-support";
 
-const env = { ...completeEnv(), RESEND_FROM_CRITICAL: "critical@example.com" };
+const env = { ...completeEnv(), EMAIL_FROM_CRITICAL: "critical@example.com" };
 const COMPANY_ID = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
 const CANCELED_AT = "2026-06-01T00:00:00.000Z";
 
@@ -66,7 +67,7 @@ function graceEndpoints(state: GraceState): StubEndpoint[] {
       email: "owner@example.com",
     })),
     endpoint("POST", /\/rest\/v1\/email_ledger/, (call) => [call.json()]),
-    endpoint("POST", /api\.resend\.com\/emails/, () => ({ id: "email_1" })),
+    endpoint("POST", AMAZON_EMAIL, () => ({ MessageId: "email_1" })),
     // #252: the warning now also goes to the phone, because losing a business
     // number is too consequential to depend on one channel. Answering "nobody
     // subscribed" makes it a silent no-op here — these tests are about the
@@ -82,14 +83,7 @@ function run(state: GraceState, now: Date): { harness: Harness; done: Promise<vo
 }
 
 function sentEmails(harness: Harness) {
-  return harness
-    .callsTo("POST", /api\.resend\.com/)
-    .map((call) => call.json() as {
-      from: string;
-      subject: string;
-      to: string[];
-      text: string;
-    });
+  return emailsIn(harness.callsTo("POST", AMAZON_EMAIL));
 }
 
 beforeEach(() => {
@@ -135,12 +129,12 @@ describe("runGraceJob — day 1/15/27/30 transitions, ledger-gated", () => {
     const emails = sentEmails(harness);
     expect(emails).toHaveLength(1);
     expect(emails[0].subject).toContain("canceled");
-    expect(emails[0].from).toBe(env.RESEND_FROM_CRITICAL);
+    expect(emails[0].from).toBe(env.EMAIL_FROM_CRITICAL);
     expect(emails[0].to).toEqual(["owner@example.com"]);
     // Ledger insert strictly precedes the email on the wire.
     const insertIndex = harness.calls.indexOf(inserts[0]);
     const emailIndex = harness.calls.findIndex((call) =>
-      call.url.href.includes('api.resend.com'),
+      call.url.href === EMAIL_URL,
     );
     expect(insertIndex).toBeLessThan(emailIndex);
     expect(releaseCompanyNumbers).not.toHaveBeenCalled();
@@ -266,7 +260,7 @@ describe("runGraceJob — day 1/15/27/30 transitions, ledger-gated", () => {
     const emails = sentEmails(harness);
     expect(emails).toHaveLength(1);
     expect(emails[0].subject).toContain("has been released");
-    expect(emails[0].from).toBe(env.RESEND_FROM_CRITICAL);
+    expect(emails[0].from).toBe(env.EMAIL_FROM_CRITICAL);
 
     // #54: the released email is ledgered insert-first as threshold_day 30,
     // and the insert strictly precedes the email on the wire.
@@ -281,7 +275,7 @@ describe("runGraceJob — day 1/15/27/30 transitions, ledger-gated", () => {
     });
     const claimIndex = harness.calls.indexOf(claim!);
     const emailIndex = harness.calls.findIndex((call) =>
-      call.url.href.includes('api.resend.com'),
+      call.url.href === EMAIL_URL,
     );
     expect(claimIndex).toBeLessThan(emailIndex);
   });
@@ -390,7 +384,7 @@ describe("runGraceJob — day 1/15/27/30 transitions, ledger-gated", () => {
         email: "owner@example.com",
       })),
       endpoint("POST", /\/rest\/v1\/email_ledger/, (call) => [call.json()]),
-      endpoint("POST", /api\.resend\.com\/emails/, () => ({ id: "email_1" })),
+      endpoint("POST", AMAZON_EMAIL, () => ({ MessageId: "email_1" })),
     ]);
     stubFetch(harness.route);
 
@@ -538,7 +532,7 @@ describe("#252 — the release warning does not depend on email alone", () => {
 
     await runGraceJob(env, daysAfterCancel(1.2));
 
-    const emails = harness.callsTo("POST", /api\.resend\.com\/emails/);
+    const emails = harness.callsTo("POST", AMAZON_EMAIL);
     const pushes = harness.callsTo("GET", /\/rest\/v1\/push_subscriptions/);
     // Both channels, for one warning.
     expect(emails.length).toBeGreaterThan(0);
@@ -572,7 +566,7 @@ describe("#252 — the release warning does not depend on email alone", () => {
 
     await runGraceJob(env, daysAfterCancel(1.2));
 
-    expect(harness.callsTo("POST", /api\.resend\.com\/emails/).length,
+    expect(harness.callsTo("POST", AMAZON_EMAIL).length,
     ).toBeGreaterThan(0);
   });
 });

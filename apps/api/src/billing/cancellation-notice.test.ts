@@ -17,6 +17,7 @@ import { supabaseStub } from "../test/routes-harness";
 import { completeEnv, stubFetch } from '../test/support';
 import type { FetchRoute } from '../test/support';
 import { isNewCancellation, noticeCancellation } from "./cancellation-notice";
+import { EMAIL_URL, sentEmail } from "../test/email-support";
 
 const env = completeEnv();
 const COMPANY_ID = "8a1b3c5d-7e9f-4a2b-8c4d-6e8f0a2b4c6d";
@@ -111,12 +112,12 @@ describe("the notice itself", () => {
       email: "owner@acme.test",
     }));
     const emails: Record<string, unknown>[] = [];
-    const resend: FetchRoute = async (url, request) => {
-      if (url.href !== "https://api.resend.com/emails") return undefined;
-      emails.push(await request.clone().json<Record<string, unknown>>());
-      return Response.json({ id: "email_1" });
+    const emailRoute: FetchRoute = async (url, request) => {
+      if (url.href !== EMAIL_URL) return undefined;
+      emails.push(await sentEmail(request));
+      return Response.json({ MessageId: "email_1" });
     };
-    return { sb, audits, audiences, emails, routes: [sb.route, resend] };
+    return { sb, audits, audiences, emails, routes: [sb.route, emailRoute] };
   }
 
   const company = { id: COMPANY_ID, name: "Acme Plumbing", owner_user_id: OWNER_ID };

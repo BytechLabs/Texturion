@@ -10,7 +10,7 @@
  *
  * One Durable Object holds the whole switch so its state is single-threaded
  * and survives between requests. A path no handler knows answers
- * `200 {"data":{}}`, which also stands in for Stripe and Resend when the API
+ * `200 {"data":{}}`, which also stands in for Stripe and Amazon when the API
  * Worker is pointed here for them.
  */
 import { createVoiceModel } from '../e2e/fake-telnyx-voice.ts';

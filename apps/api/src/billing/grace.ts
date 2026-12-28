@@ -42,7 +42,7 @@ export const GRACE_PERIOD_DAYS = CANCELLATION_GRACE_DAYS;
  * #54: the synthetic `grace_notices.threshold_day` for the day-30 "number
  * released" email. The release email shares the warnings' insert-first ledger
  * so an overlapping cron run can never double-send it, and a run that crashed
- * after releasing (or a failed Resend call) sends it on the next run instead
+ * after releasing (or a failed email send) sends it on the next run instead
  * of silently returning at the release-state check.
  */
 export const GRACE_RELEASED_NOTICE_DAY = 30;

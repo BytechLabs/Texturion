@@ -39,7 +39,7 @@ describe("without the Telnyx key", () => {
     const health = await healthOf(h, "robot");
     expect(health.ok).toBe(false);
     expect(health.telnyx).toMatchObject({ key: "absent", rule: "telnyx.key_missing" });
-    expect((await h.call("/resend/emails", { body: { to: "delivered@resend.dev", subject: "s" } })).status).toBe(200);
+    expect((await h.call("/fcm-token", { body: {} })).status).toBe(200);
   });
 
   it("runs the upkeep cron without touching Telnyx", async () => {
