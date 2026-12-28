@@ -1,0 +1,349 @@
+name: iPhone
+
+# Whether the iPhone app compiles and passes its tests, and the only checks that need a Mac.
+# checks.yml calls this file on a pull request and main.yml on main, so both run the same.
+#
+# In a file of its own because GitHub has few Macs and gives a job up after about fifteen
+# minutes without one. On main the app waits for these tests before it goes to Apple, and
+# nothing else does (D318).
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  # Only a few Macs run at once and each iPhone job holds one for most of an hour, so a
+  # change that can't reach the app or its tests doesn't ask for one, on a pull request or
+  # on main. A release always asks, and so does one started by hand.
+  ios-needed:
+    name: What needs a Mac
+    runs-on: ubuntu-latest
+    outputs:
+      tests: ${{ github.event_name == 'workflow_dispatch' || steps.release.outputs.waiting == 'true' || steps.tests.outputs.run }}
+      oldest: ${{ github.event_name == 'workflow_dispatch' || steps.release.outputs.waiting == 'true' || steps.oldest.outputs.run }}
+    steps:
+      # Depth 2: the parent is what a pull request is compared with, and on main the
+      # commit before.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      # A commit on top of a release that isn't cut yet can be the one that ships it.
+      - id: release
+        if: github.event_name == 'push'
+        run: node scripts/ci/release-waiting.mjs
+
+      - id: tests
+        run: node scripts/ci/ios-needed.mjs --since HEAD^
+
+      # D261: the app runs on iOS 17 and later. A pull request asks for those tests by its
+      # label "test iOS 17", and main when the iPhone app changed or a release is cut.
+      - id: oldest
+        env:
+          ASKED: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'test iOS 17') }}
+        run: |
+          if [ "$ASKED" != true ] || git diff --quiet HEAD^ HEAD -- apps/ios .github .release-please-manifest.json; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  ios:
+    name: iOS (build + unit tests)
+    needs: ios-needed
+    if: needs.ios-needed.outputs.tests == 'true'
+    # Started again, it asks for one of GitHub's Intel Macs, which have a line of their own.
+    runs-on: ${{ github.run_attempt > 1 && 'macos-26-intel' || 'macos-latest' }}
+    defaults:
+      run:
+        working-directory: apps/ios
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      # The app uses iOS 26's glass where the phone has it, so Xcode 26+ is
+      # required. Runner images ship several Xcodes; pick the newest 26.x and fail with the
+      # available list if none exists (means the image is too old).
+      - name: Select Xcode 26
+        run: |
+          ls -d /Applications/Xcode*.app
+          XCODE=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -z "$XCODE" ]; then
+            echo "::error::No Xcode 26 on this image — see the list above; bump runs-on to a newer macOS image."
+            exit 1
+          fi
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        run: bash ../../.github/scripts/install-tool.sh xcodegen
+
+      - name: Generate project
+        run: xcodegen generate
+
+      - name: Pick a simulator
+        id: sim
+        run: |
+          xcrun simctl list devices available
+          # The plain-text `head -1` used to choose the OLDEST installed iOS
+          # runtime. A runner with 26.2, 26.4 and 26.5 therefore built against
+          # 26.2, and a future image reorder could change screenshot pixels with
+          # no app change. Read the structured list, choose the newest runtime,
+          # and prefer one representative phone within it.
+          UDID=$(
+            xcrun simctl list devices available -j |
+            python3 -c '
+          import json, re, sys
+
+          rows = []
+          for runtime, devices in json.load(sys.stdin).get("devices", {}).items():
+              match = re.search(r"\.iOS-(\d+(?:-\d+)*)$", runtime)
+              if match is None:
+                  continue
+              version = tuple(int(part) for part in match.group(1).split("-"))
+              for device in devices:
+                  name = device.get("name", "")
+                  udid = device.get("udid", "")
+                  if device.get("isAvailable", True) and name.startswith("iPhone") and udid:
+                      rows.append((version, name == "iPhone 17 Pro", name, udid))
+
+          if not rows:
+              raise SystemExit(1)
+          print(max(rows)[3])
+          '
+          )
+          if [ -z "$UDID" ]; then
+            echo "::error::No available iPhone simulator on this image."
+            exit 1
+          fi
+          xcrun simctl list devices available | grep "$UDID"
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          # Started here so its first-boot work overlaps the build, not the tests.
+          xcrun simctl boot "$UDID"
+
+      # App Store Connect rejects an upload whose CFBundleVersion repeats one it
+      # already accepted, so the build number cannot stay hardcoded at 1. The git
+      # commit count is monotonic by construction and needs no stored state — the
+      # same source Android's versionCode uses, so the two platforms stay in step.
+      # project.yml keeps 1/1.0.0 as the local-dev fallback; archives should pass
+      # the same override (see docs/RELEASING.md).
+      - name: Compute build number
+        id: build_number
+        run: echo "value=$(git rev-list --count HEAD)" >> "$GITHUB_OUTPUT"
+
+      # The committed Package.resolved is what GitHub's dependency graph, and with it
+      # Dependabot alerts, reads for Swift. Xcode rewrites it when project.yml asks for
+      # versions it does not pin, so a difference means the committed copy is stale.
+      - name: The committed lockfile is what Xcode resolves
+        run: |
+          LOCKFILE=Loonext.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+          xcodebuild -resolvePackageDependencies -project Loonext.xcodeproj
+          if [ -n "$(git status --porcelain -- "$LOCKFILE")" ]; then
+            cat "$LOCKFILE"
+            echo "::error file=apps/ios/$LOCKFILE::Xcode resolved the Swift packages differently from the committed Package.resolved. Commit the version printed above in its place."
+            exit 1
+          fi
+
+      - name: Build
+        run: |
+          xcodebuild build \
+            -IDEBuildingContinueBuildingAfterErrors=YES \
+            -project Loonext.xcodeproj \
+            -scheme Loonext \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            CURRENT_PROJECT_VERSION="${{ steps.build_number.outputs.value }}" \
+            CODE_SIGNING_ALLOWED=NO
+
+      # The build above and the tests are Debug. A preview that used a Debug-only sample
+      # compiled here and stopped ios-v0.33.0 on the day it shipped, so build that one too.
+      # Without optimising, which took 17 minutes and finds no mistakes in our code.
+      - name: Build what ships
+        run: |
+          xcodebuild build \
+            -IDEBuildingContinueBuildingAfterErrors=YES \
+            -project Loonext.xcodeproj \
+            -scheme Loonext \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            SWIFT_COMPILATION_MODE=singlefile \
+            SWIFT_OPTIMIZATION_LEVEL=-Onone \
+            GCC_OPTIMIZATION_LEVEL=0 \
+            CODE_SIGNING_ALLOWED=NO
+
+      # #238: the scheme's tests are LoonextTests and LoonextUITests. The second
+      # target runs performAccessibilityAudit() over the primary flows, so an
+      # unnamed control, small hit region, low contrast or clipped large text
+      # fails here. It is the OS's audit and not VoiceOver; the spoken pass
+      # stays a person with a phone (docs/ACCESSIBILITY.md).
+      - name: Unit and accessibility audit tests
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -IDEBuildingContinueBuildingAfterErrors=YES \
+            -project Loonext.xcodeproj \
+            -scheme Loonext \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -resultBundlePath "$RUNNER_TEMP/ios-tests.xcresult" \
+            CODE_SIGNING_ALLOWED=NO | tee /tmp/ios-tests.log
+
+      # [#599] A SKIPPED TEST REPORTS GREEN, WHICH IS BACKWARDS.
+      #
+      # Two cases in ThreadControllerResyncTests skipped on EVERY run of this job
+      # from the day they were written — the keychain a simulator host does not
+      # have — and one of them was the #215 contract that a message the backend
+      # holds, which no realtime event delivered, is recovered. Nothing in the
+      # summary said so: an XCTSkip is indistinguishable from a pass here.
+      #
+      # LoonextTests already made this decision once, for a different cause. See
+      # MissingSource.swift: six source scans used to throw XCTSkip when they
+      # could not read the file they check, and every one was converted to a
+      # failure because "the conditions that produce a missing file are exactly
+      # the conditions under which the scan has verified nothing at all". An
+      # environment a test needs and does not have is the same shape.
+      #
+      # This is the backstop, not the rule. The rule is not to write one.
+      - name: No test may skip its way to green
+        run: |
+          if grep -q "Test skipped" /tmp/ios-tests.log; then
+            echo "::error::An iOS test skipped. A skip reports as a pass, so the"
+            echo "::error::property it asserts is unproven and nothing says so."
+            grep "Test skipped" /tmp/ios-tests.log | sed 's/^/  /'
+            exit 1
+          fi
+          echo "No test skipped."
+
+      # #540: pictures a person can inspect, not pixel goldens. The hosted test
+      # renders the real ForYouList in both themes and at normal/accessibility
+      # text sizes, keeps every viewport as an XCTAttachment, and asserts the
+      # images are not blank. Exporting from the xcresult is the supported path
+      # that preserves successful-test attachments; writing into a simulator
+      # container would leave the host guessing where Xcode installed the app.
+      # Also when a test failed: a failing accessibility audit is exactly when
+      # someone needs to see the screen it measured.
+      - name: Export dashboard screenshots
+        if: ${{ !cancelled() }}
+        run: |
+          if [ ! -d "$RUNNER_TEMP/ios-tests.xcresult" ]; then
+            echo "No test results to export: the tests never ran."
+            exit 0
+          fi
+          ATTACHMENTS="$RUNNER_TEMP/ios-dashboard-screenshots"
+          xcrun xcresulttool export attachments \
+            --path "$RUNNER_TEMP/ios-tests.xcresult" \
+            --output-path "$ATTACHMENTS"
+          COUNT=$(find "$ATTACHMENTS" -type f -name '*.png' | wc -l | tr -d ' ')
+          if [ "$COUNT" -lt 8 ]; then
+            echo "::error::Expected at least two pages for each dashboard variant; exported $COUNT PNGs."
+            exit 1
+          fi
+          echo "Exported $COUNT dashboard screenshot pages."
+
+      - name: Upload dashboard screenshots
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ios-dashboard-screenshots
+          path: ${{ runner.temp }}/ios-dashboard-screenshots
+          retention-days: 14
+
+      - name: Export Planner screenshots
+        if: ${{ !cancelled() }}
+        run: |
+          SOURCE="$RUNNER_TEMP/ios-dashboard-screenshots"
+          TARGET="$RUNNER_TEMP/ios-planner"
+          if [ ! -f "$SOURCE/manifest.json" ]; then exit 0; fi
+          mkdir -p "$TARGET"
+          jq -r '.. | objects | select((.suggestedHumanReadableName? // "") | test("planner (day|hours)")) | [.exportedFileName, .suggestedHumanReadableName] | @tsv' "$SOURCE/manifest.json" |
+            while IFS=$'\t' read -r file title; do
+              case "$title" in
+                *day*light*) cp "$SOURCE/$file" "$TARGET/day-light.png" ;;
+                *day*dark*) cp "$SOURCE/$file" "$TARGET/day-dark.png" ;;
+                *hours*light*) cp "$SOURCE/$file" "$TARGET/hours-light.png" ;;
+                *hours*dark*) cp "$SOURCE/$file" "$TARGET/hours-dark.png" ;;
+              esac
+            done
+          test "$(find "$TARGET" -name '*.png' -size +0 | wc -l | tr -d ' ')" -eq 4
+
+      - name: Upload Planner screenshots
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ios-planner
+          path: ${{ runner.temp }}/ios-planner
+          retention-days: 14
+
+  # D261: the compiler refuses a newer API on every pull request. This runs the same tests
+  # on an iPhone Xs with iOS 17, which catches what only shows when it runs.
+  ios-oldest:
+    name: iOS 17 (tests on the oldest iPhone)
+    needs: ios-needed
+    if: needs.ios-needed.outputs.oldest == 'true'
+    # Started again, it asks for one of GitHub's Intel Macs, which have a line of their own.
+    runs-on: ${{ github.run_attempt > 1 && 'macos-26-intel' || 'macos-latest' }}
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: apps/ios
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Select Xcode 26
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -z "$XCODE" ]; then
+            echo "::error::No Xcode 26 on this image; bump runs-on to a newer macOS image."
+            exit 1
+          fi
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        run: bash ../../.github/scripts/install-tool.sh xcodegen
+
+      - name: Generate project
+        run: xcodegen generate
+
+      - name: Get an iPhone with iOS 17
+        id: sim
+        run: |
+          UDID=$(bash ../../.github/scripts/ios-simulator.sh 17.5)
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$UDID"
+
+      - name: Unit and accessibility audit tests
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project Loonext.xcodeproj \
+            -scheme Loonext \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -resultBundlePath "$RUNNER_TEMP/ios-17-tests.xcresult" \
+            CODE_SIGNING_ALLOWED=NO | tee /tmp/ios-17-tests.log
+
+      - name: No test may skip its way to green
+        run: |
+          if grep "Test skipped" /tmp/ios-17-tests.log; then
+            echo "::error::An iOS test skipped on iOS 17."
+            exit 1
+          fi
+
+      - name: Export screenshots
+        if: ${{ !cancelled() }}
+        run: |
+          if [ ! -d "$RUNNER_TEMP/ios-17-tests.xcresult" ]; then exit 0; fi
+          xcrun xcresulttool export attachments \
+            --path "$RUNNER_TEMP/ios-17-tests.xcresult" \
+            --output-path "$RUNNER_TEMP/ios-17-screenshots"
+
+      - name: Upload screenshots
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ios-17-screenshots
+          path: ${{ runner.temp }}/ios-17-screenshots
+          retention-days: 14

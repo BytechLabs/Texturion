@@ -33,7 +33,7 @@ test("the app and what its tests read need a Mac", () => {
     "apps/ios/Loonext/Info.plist",
     "packages/shared/vectors/a-new-one.json",
     "supabase/migrations/20270101000000_new.sql",
-    ".github/workflows/checks.yml",
+    ".github/workflows/iphone.yml",
     ".github/scripts/ios-simulator.sh",
     ".release-please-manifest.json",
   ]) {

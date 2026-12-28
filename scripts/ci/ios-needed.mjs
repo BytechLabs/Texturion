@@ -25,7 +25,7 @@ const REPO_PATH = /"((?:apps|docs|packages|scripts|supabase|tools)\/[\w./-]+)"/g
 const ALWAYS = [
   "apps/ios",
   ".release-please-manifest.json",
-  ".github/workflows/checks.yml",
+  ".github/workflows/iphone.yml",
   ".github/scripts/install-tool.sh",
   ".github/scripts/ios-simulator.sh",
   "scripts/ci/ios-needed.mjs",
