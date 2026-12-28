@@ -17,6 +17,7 @@ import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -145,6 +146,27 @@ class TaskListTest {
         compose.onNodeWithContentDescription("9:00 AM $sign", substring = true).assertExists()
         compose.onNodeWithContentDescription("2:30 PM $sign", substring = true).assertExists()
         compose.keepPicture("tasks-elsewhere")
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `only a visit that comes too late or that the customer confirmed has a sign`() {
+        now = ZonedDateTime.now(ZoneId.of("America/Toronto"))
+        val nine = now.plusDays(1).withHour(9).withMinute(0)
+        val visit = task("a").copy(title = "Pick up breakers", scheduled_at = nine.toInstant().toString())
+        val confirmed = task("b").copy(
+            title = "Seal the driveway", scheduled_at = nine.plusHours(2).toInstant().toString(), confirmed_at = now.toInstant().toString(),
+        )
+        val late = task("c").copy(
+            title = "Replace the panel", scheduled_at = nine.plusHours(4).toInstant().toString(), due_on = now.toLocalDate().toString(),
+        )
+        val due = task("d").copy(title = "Furnace inspection", due_on = nine.toLocalDate().toString())
+        show(visit, confirmed, late, due)
+        assertEquals(listOf("Tomorrow"), headings())
+        compose.onAllNodesWithContentDescription("Confirmed").assertCountEquals(1)
+        compose.onAllNodesWithContentDescription("After its due date", substring = true).assertCountEquals(1)
+        compose.onAllNodesWithContentDescription("Due ", substring = true).assertCountEquals(1)
+        compose.keepPicture("tasks-signs")
     }
 
     @Test

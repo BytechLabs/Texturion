@@ -192,26 +192,18 @@ internal fun TaskMarks(task: Task) {
     PriorityMark(task.priority)
     RepeatMark(task.repeat)
     LabelChips(task.labels)
-    VisitMarks(task.calendar_hold, confirmed = task.confirmed_at != null)
+    if (task.calendar_hold) CalendarHold()
 }
 
 /** What is known about the visit: held in a calendar until booked, or confirmed by the customer. */
 @Composable
-internal fun VisitMarks(calendarHold: Boolean, confirmed: Boolean, inWords: Boolean = false) {
-    if (calendarHold) {
-        Text(t("contactsTasks.calendarHold"), style = MaterialTheme.typography.labelSmall)
-    }
-    if (confirmed && inWords) {
-        RecordSign(Icons.Outlined.EventAvailable, t("contactsTasks.confirmed"))
-    } else if (confirmed) {
-        Icon(
-            Icons.Outlined.EventAvailable,
-            contentDescription = t("contactsTasks.confirmed"),
-            modifier = Modifier.size(IconSize.Small),
-            tint = MaterialTheme.colorScheme.primary,
-        )
-    }
+internal fun VisitMarks(calendarHold: Boolean, confirmed: Boolean) {
+    if (calendarHold) CalendarHold()
+    if (confirmed) RecordSign(Icons.Outlined.EventAvailable, t("contactsTasks.confirmed"))
 }
+
+@Composable
+private fun CalendarHold() = Text(t("contactsTasks.calendarHold"), style = MaterialTheme.typography.labelSmall)
 
 internal data class SheetOption(val id: String, val label: String, val fill: Color? = null)
 

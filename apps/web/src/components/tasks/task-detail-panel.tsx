@@ -70,7 +70,7 @@ import type { TaskScope } from "./task-planning";
 import { ScopeDialog } from "./task-planning-ui";
 import { TaskSource } from "./task-source";
 import { TaskVisits } from "./task-visits";
-import { dueBeforeVisit, doneWhen, formatWhen, taskGroup, taskWhen } from "./task-when";
+import { doneWhen, dueBeforeVisit, formatWhen, taskGroup, taskWhen } from "./task-when";
 import { useRemoveTask } from "./use-remove-task";
 import { useSetTaskReminders, useTaskFollow } from "./use-task-mutations";
 import { useVisitCrews } from "./use-visit-crews";
@@ -292,7 +292,7 @@ function TaskDetailLoaded({
   const marks = (
     <span className="flex items-center gap-1.5">
       <TaskCalendarHold task={task} />
-      <TaskConfirmation task={task} inWords />
+      <TaskConfirmation task={task} />
     </span>
   );
   const canConfirm = canChange && (task.confirmed_at !== null || (!task.done && (due !== null || booked !== null)));

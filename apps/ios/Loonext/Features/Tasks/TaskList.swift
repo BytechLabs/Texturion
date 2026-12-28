@@ -247,11 +247,7 @@ private struct TaskListRow: View {
                 Group {
                     if let when {
                         HStack(spacing: 4) {
-                            if let due = row.dueBeforeVisit {
-                                Image(systemName: "exclamationmark.triangle")
-                                    .foregroundStyle(BrandColor.overdueAmber)
-                                    .accessibilityLabel(PlannerWarning(reason: "due", due: due).text(locale: appLocale) ?? "")
-                            }
+                            if row.when?.booked == true, !task.done { VisitSign(row: row) }
                             Text(when)
                                 .foregroundStyle(row.isLate ? BrandColor.overdueAmber : BrandColor.muted600)
                         }

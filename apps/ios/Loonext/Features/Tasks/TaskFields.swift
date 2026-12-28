@@ -159,17 +159,13 @@ struct TaskFields: View {
         _ title: String,
         spoken: String? = nil,
         color: Color = BrandColor.ink,
-        action: (@MainActor () -> Void)?
+        iconColor: Color? = nil,
+        action: @escaping @MainActor () -> Void
     ) -> some View {
-        let row = TaskRow(icon: icon, iconColor: color == BrandColor.ink ? BrandColor.muted600 : color) {
-            Text(title).foregroundStyle(color)
-        }
-        if let action {
-            Button(action: action) { row }
-                .buttonStyle(.plain)
-                .accessibilityLabel(spoken ?? title)
-        } else {
-            row.accessibilityLabel(spoken ?? title)
+        Button(action: action) {
+            TaskRow(icon: icon, iconColor: iconColor ?? (color == BrandColor.ink ? BrandColor.muted600 : color)) {
+                Text(title).foregroundStyle(color)
+            }
         }
     }
 
@@ -256,7 +252,7 @@ struct TaskFields: View {
             // Somebody goes after the day it is due, and that day can still be met.
             let isTooLate = !values.isOverdue && values.repeatRule == nil && !values.isDone
                 && values.booked.map { $0.day > due.when.day } == true
-            let isLate = isTooLate || (values.isOverdue && (!isBooked || values.isVisitOver))
+            let isLate = values.isOverdue && (!isBooked || values.isVisitOver)
             TaskRowWithActions(isLate: isLate) {
                 pressable(
                     isTooLate ? "exclamationmark.triangle" : "calendar",
@@ -264,7 +260,8 @@ struct TaskFields: View {
                         values.isOverdue ? "thread.leadWasDue" : "contactsTasks.dueWhen",
                         ["when": words(due.when)]
                     ),
-                    color: isLate ? LeadTone.late.ink : BrandColor.ink
+                    color: isLate ? LeadTone.late.ink : BrandColor.ink,
+                    iconColor: isTooLate ? BrandColor.overdueAmber : nil
                 ) { sheet = .due }
             } actions: {
                 if !isBooked { dateMarks }

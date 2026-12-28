@@ -740,7 +740,7 @@ private fun TaskDetailFields(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                VisitMarks(task.calendar_hold, confirmed = task.confirmed_at != null, inWords = true)
+                VisitMarks(task.calendar_hold, confirmed = task.confirmed_at != null)
             }
         }
     } else {

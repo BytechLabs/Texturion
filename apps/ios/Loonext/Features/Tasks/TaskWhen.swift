@@ -66,7 +66,8 @@ struct DatedTask: Identifiable, Sendable {
         }
         guard let when else { return nil }
         let said = formatWhen(when, clock: clock, underHeading: underHeading && !isLate, locale: locale)
-        if said.isEmpty { return nil }
+        // Under its own day its word is enough: a bare time there is a visit, with somebody going.
+        if said.isEmpty { return AppStrings.translate(locale, "contactsTasks.dueOnly") }
         if when.booked { return said }
         if overdue && underHeading { return said.prefix(1).uppercased() + said.dropFirst() }
         return AppStrings.translate(

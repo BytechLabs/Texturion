@@ -177,7 +177,12 @@ export function TaskFields({
       {booking}
       {isShown("due", due !== null && !done) && (
         // Once somebody is going, its visit is the date to go by, as in the list.
-        <FieldRow icon={missesDue ? TriangleAlert : CalendarDays} action={dueMarks} late={missesDue || (overdue && !(bookedDay && bookedDay >= today))}>
+        <FieldRow
+          icon={missesDue ? TriangleAlert : CalendarDays}
+          iconClass={missesDue ? "text-warning" : undefined}
+          action={dueMarks}
+          late={overdue && !(bookedDay && bookedDay >= today)}
+        >
           <DueField value={due} onCommit={onDue} defaultOpen={adding === "due"}>
             <FieldButton empty={!due} title={missesDue ? t("tasks.planWarnDue", { day: formatScheduleDay(due?.day ?? "", t.locale) }) : undefined}>
               {due ? t(overdue ? "thread.leadWasDue" : "tasks.dueWhen", { when: formatWhen(dueWhen(due, clock), clock, t) }) : t("tasks.addDueDate")}
