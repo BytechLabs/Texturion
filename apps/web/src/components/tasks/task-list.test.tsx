@@ -94,7 +94,10 @@ describe("the groups", () => {
       task("c"),
     ];
     renderList();
-    expect(within(await section("Today")).getByText("Maria Alvarez, 14 Birch Lane")).toBeDefined();
+    const today = within(await section("Today"));
+    expect(today.getByText("Maria Alvarez, 14 Birch Lane")).toBeDefined();
+    // A bare time there would be a visit, so what is only due says so.
+    expect(today.getByText("Due")).toBeDefined();
     expect(screen.getAllByRole("heading").map((heading) => heading.textContent)).toEqual(["Overdue", "Today", "No date"]);
   });
 

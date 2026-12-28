@@ -160,6 +160,9 @@ final class TaskWhenTests: XCTestCase {
         XCTAssertEqual(words(task("a", booked: at(24, 9))), "tomorrow 9 AM")
         XCTAssertEqual(words(task("a", due: at(23, 8))), "Was due today 8 AM")
         XCTAssertEqual(words(task("a", due: at(23, 8)), underHeading: true), "Today 8 AM")
+        XCTAssertEqual(words(task("a", on: "2026-12-24"), underHeading: true), "Due")
+        XCTAssertEqual(words(task("a", due: at(24, 9)), underHeading: true), "Due 9 AM")
+        XCTAssertEqual(words(task("a", booked: at(24, 9)), underHeading: true), "9 AM")
         XCTAssertNil(words(task("a")))
         XCTAssertEqual(words(task("a", booked: at(24, 9)), locale: MessageLocale.frCA), "demain 9\u{A0}h")
     }

@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.EventAvailable
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -310,6 +311,20 @@ internal fun TaskListRow(
     }
 }
 
+/** What is out of the ordinary about a visit: it comes after the due date, or the customer confirmed it. */
+@Composable
+private fun VisitSign(task: Task, now: ZonedDateTime) {
+    val missed = dueBeforeVisit(task, now)
+    if (missed == null && task.confirmed_at == null) return
+    Icon(
+        if (missed != null) Icons.Outlined.WarningAmber else Icons.Outlined.EventAvailable,
+        contentDescription = missed?.let { warningText(PlannerWarning("due", due = it.toString()), LocalAppLocale.current) }
+            ?: t("contactsTasks.confirmed"),
+        tint = if (missed != null) warningInk() else MaterialTheme.colorScheme.primary,
+        modifier = Modifier.size(IconSize.Small),
+    )
+}
+
 @Composable
 private fun RowDetails(task: Task, time: TaskWhen?, now: ZonedDateTime, underHeading: Boolean) {
     val locale = LocalAppLocale.current
@@ -329,14 +344,7 @@ private fun RowDetails(task: Task, time: TaskWhen?, now: ZonedDateTime, underHea
     ) {
         if (timing != null) {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                dueBeforeVisit(task, now)?.let { due ->
-                    Icon(
-                        Icons.Outlined.WarningAmber,
-                        contentDescription = warningText(PlannerWarning("due", due = due.toString()), locale),
-                        tint = warningInk(),
-                        modifier = Modifier.size(IconSize.Small),
-                    )
-                }
+                if (time?.booked == true && !task.done) VisitSign(task, now)
                 Text(
                     timing.visible,
                     style = MaterialTheme.typography.bodySmall,
@@ -360,8 +368,8 @@ private fun RowDetails(task: Task, time: TaskWhen?, now: ZonedDateTime, underHea
 }
 
 /**
- * "9 AM", "Due Fri 3 PM" or "Was due Dec 24", read aloud with its full date. Null when the heading
- * already said it. Under "Overdue" the date is enough.
+ * "9 AM", "Due Fri 3 PM" or "Was due Dec 24", read aloud with its full date. Under its own day "Due"
+ * is enough: a bare time there is a visit, with somebody going. Under "Overdue" the date is.
  */
 internal fun taskTiming(
     time: TaskWhen,
@@ -370,17 +378,21 @@ internal fun taskTiming(
     isLate: Boolean,
     underHeading: Boolean = false,
     phone: ZoneId = ZoneId.systemDefault(),
-): TimedText? {
+): TimedText {
     val key = if (isLate) "thread.leadWasDue" else "contactsTasks.dueWhen"
     fun due(text: String) = if (time.booked) text else AppStrings.translate(locale, key, mapOf("when" to text))
 
-    val shown = formatWhen(time, now, locale, underHeading && !isLate, phone).ifEmpty { return null }
-    val visible = if (isLate && underHeading) shown.replaceFirstChar { it.uppercase() } else due(shown)
+    val shown = formatWhen(time, now, locale, underHeading && !isLate, phone)
+    val visible = when {
+        shown.isEmpty() -> AppStrings.translate(locale, "contactsTasks.dueOnly")
+        isLate && underHeading -> shown.replaceFirstChar { it.uppercase() }
+        else -> due(shown)
+    }
     return TimedText(visible, due(exactWhen(time, locale)))
 }
 
 /** The same where visits stand among other work, so they say what they are: "Booked Fri 9 AM", "Was booked Dec 22". */
-internal fun namedTaskTiming(time: TaskWhen, now: ZonedDateTime, locale: String, isLate: Boolean): TimedText? {
+internal fun namedTaskTiming(time: TaskWhen, now: ZonedDateTime, locale: String, isLate: Boolean): TimedText {
     if (!time.booked) return taskTiming(time, now, locale, isLate)
     val key = if (time.day < now.toLocalDate()) "thread.leadWasBooked" else "contactsTasks.bookedWhen"
     fun booked(text: String) = AppStrings.translate(locale, key, mapOf("when" to text))

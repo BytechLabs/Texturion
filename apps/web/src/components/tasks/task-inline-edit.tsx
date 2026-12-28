@@ -1,7 +1,7 @@
 "use client";
 
 import { roleHasCapability } from "@loonext/shared";
-import { CalendarPlus, TriangleAlert, UserPlus } from "lucide-react";
+import { CalendarCheck, CalendarPlus, TriangleAlert, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -87,15 +87,22 @@ export function InlineWhen({ task, clock, underHeading }: WhenProps) {
   const shown = upperFirst(formatWhen(when, clock, t, { underHeading }));
   const due = dueBeforeVisit(task, clock);
   const warning = due && t("tasks.planWarnDue", { day: formatScheduleDay(due, t.locale) });
-  const sign = warning && <TriangleAlert className="mr-1 inline size-3.5 shrink-0 align-[-2px] text-warning" strokeWidth={2} role="img" aria-label={warning} />;
+  let news = warning;
+  let sign = null;
+  if (warning) {
+    sign = <TriangleAlert className="mr-1 inline size-3.5 shrink-0 align-[-2px] text-warning" strokeWidth={2} role="img" aria-label={warning} />;
+  } else if (task.confirmed_at) {
+    news = t("tasks.confirmed");
+    sign = <CalendarCheck className="mr-1 inline size-3.5 shrink-0 align-[-2px] text-success" strokeWidth={2} role="img" aria-label={news} />;
+  }
   if (!roleHasCapability(role, "conversations.note")) return <span className="px-1.5 text-[13px] tabular-nums text-app-muted">{sign}{shown}</span>;
   return (
     <>
       <button
         type="button"
         className={WHEN_CLASS}
-        aria-label={[t("tasks.bookedWhen", { when: full }), warning].filter(Boolean).join(", ")}
-        title={warning ?? undefined}
+        aria-label={[t("tasks.bookedWhen", { when: full }), news].filter(Boolean).join(", ")}
+        title={news ?? undefined}
         aria-haspopup="dialog"
         onClick={() => setBooking({ visit: visitAhead(task, clock) })}
       >
@@ -111,13 +118,20 @@ function InlineDue({ task, clock, underHeading }: WhenProps) {
   const update = useUpdateTask();
   const overdue = isOverdue(task, clock);
   const due = taskDue(task, clock);
-  const shown = due && formatWhen(dueWhen(due, clock), clock, t, { underHeading: underHeading && !overdue });
-  const label = due
-    ? t(overdue ? "thread.leadWasDue" : "tasks.dueWhen", { when: formatWhen(dueWhen(due, clock), clock, t) })
-    : t("tasks.addDueDate");
-  const words = shown && (underHeading ? upperFirst(shown) : label);
-  const canWrite = useCanWrite();
-  if (!canWrite) return words && <span className={cn(READ_CLASS, overdue && "text-warning")}>{words}</span>;
+  const when = due && formatWhen(dueWhen(due, clock), clock, t, { underHeading: underHeading && !overdue });
+  let shown;
+  if (when === "") shown = t("tasks.dueOnly");
+  else if (when && overdue) shown = underHeading ? upperFirst(when) : t("thread.leadWasDue", { when });
+  // Its word stays under "Today" too: a bare time there is a visit, with somebody going.
+  else if (when) shown = t("tasks.dueWhen", { when });
+  let label = t("tasks.addDueDate");
+  if (due) {
+    const day = dueWhen(due, clock);
+    // What the heading says comes last, so the words on the button stay together.
+    label = shown && when && underHeading && !overdue
+      ? `${shown}, ${formatWhen({ ...day, at: null }, clock, t)}`
+      : t(overdue ? "thread.leadWasDue" : "tasks.dueWhen", { when: formatWhen(day, clock, t) });
+  }
 
   return (
     <DueField
@@ -135,8 +149,7 @@ function InlineDue({ task, clock, underHeading }: WhenProps) {
         onClick={(event) => event.stopPropagation()}
         className={cn(WHEN_CLASS, overdue && "text-warning hover:text-warning", !shown && REVEAL_CLASS)}
       >
-        {/* Under "Overdue" the date is enough. A time under "Today" says that it is due, or it reads as a visit. */}
-        {shown ? (underHeading && overdue ? upperFirst(shown) : t(overdue ? "thread.leadWasDue" : "tasks.dueWhen", { when: shown })) : <CalendarPlus className="size-4" strokeWidth={1.75} aria-hidden />}
+        {shown ?? <CalendarPlus className="size-4" strokeWidth={1.75} aria-hidden />}
       </button>
     </DueField>
   );

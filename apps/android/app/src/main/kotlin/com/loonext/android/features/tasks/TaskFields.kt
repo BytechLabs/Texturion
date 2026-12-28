@@ -198,8 +198,13 @@ internal fun TaskFields(
             // Once somebody is going, its visit is the date to go by, as in the list.
             // Somebody goes after the day it is due, and that day can still be met.
             val tooLate = !isPast && values.repeat == null && bookedDay != null && bookedDay > due.day
-            val late = tooLate || (isPast && (bookedDay == null || bookedDay < today))
-            FieldRow(if (tooLate) Icons.Outlined.WarningAmber else Icons.Outlined.CalendarToday, late = late, action = dueMarks) {
+            val late = isPast && (bookedDay == null || bookedDay < today)
+            FieldRow(
+                if (tooLate) Icons.Outlined.WarningAmber else Icons.Outlined.CalendarToday,
+                late = late,
+                iconInk = if (tooLate) warningInk() else MaterialTheme.colorScheme.onSurfaceVariant,
+                action = dueMarks,
+            ) {
                 FieldButton(
                     text = t(if (isPast) "thread.leadWasDue" else "contactsTasks.dueWhen", "when" to formatWhen(due.toWhen(now.zone), now, locale)),
                     onClick = { pick(Picking.Due) },

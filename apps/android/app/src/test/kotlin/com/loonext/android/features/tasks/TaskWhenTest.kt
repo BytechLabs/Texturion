@@ -45,6 +45,9 @@ class TaskWhenTest {
         assertEquals("Was due today 8 AM", words(task("a", dueAt = at(23, 8))))
         assertEquals("Today 8 AM", words(task("a", dueAt = at(23, 8)), underHeading = true))
         assertEquals("tomorrow 9 AM", words(task("a", scheduledAt = at(24, 9))))
+        assertEquals("Due", words(task("a", dueOn = "2026-12-24"), underHeading = true))
+        assertEquals("Due 9 AM", words(task("a", dueAt = at(24, 9)), underHeading = true))
+        assertEquals("9 AM", words(task("a", scheduledAt = at(24, 9)), underHeading = true))
     }
 
     @Test

@@ -21,7 +21,7 @@ import { cn } from "@/lib/utils";
 
 import { AssigneeStack } from "./assignee-field";
 import { useTaskRowActions } from "./task-actions";
-import { TaskCalendarHold, TaskChecklistProgress, TaskConfirmation, TaskDoneCheckbox } from "./task-atoms";
+import { TaskCalendarHold, TaskChecklistProgress, TaskDoneCheckbox } from "./task-atoms";
 import { taskAssigneeIds } from "./task-assignees";
 import { TaskBulkBar } from "./task-bulk-bar";
 import { useTaskClock } from "./task-clock";
@@ -309,7 +309,6 @@ function TaskRowView({
             <RepeatMark repeat={task.repeat} />
             <LabelChips labels={task.labels} />
             <TaskCalendarHold task={task} />
-            <TaskConfirmation task={task} />
           </div>
         </div>
         {showPeople && (

@@ -243,6 +243,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.markNotDone" to "Mark not done",
         "contactsTasks.overdue" to "Overdue",
         "contactsTasks.dueWhen" to "Due {when}",
+        "contactsTasks.dueOnly" to "Due",
         "contactsTasks.today" to "Today",
         "contactsTasks.tomorrow" to "Tomorrow",
         "contactsTasks.bulkFailed" to "That didn't go through. Nothing was changed.",
@@ -1087,6 +1088,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.markNotDone" to "Marquer comme non terminée",
         "contactsTasks.overdue" to "En retard",
         "contactsTasks.dueWhen" to "Échéance {when}",
+        "contactsTasks.dueOnly" to "Échéance",
         "contactsTasks.today" to "Aujourd'hui",
         "contactsTasks.tomorrow" to "Demain",
         "contactsTasks.bulkFailed" to
