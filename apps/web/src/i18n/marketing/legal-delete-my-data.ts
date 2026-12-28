@@ -8,7 +8,7 @@ export const legalDeleteMyDataEn = {
     "How to delete your Loonext account or close your workspace, what happens to your data when you do, what we are required to keep, and for how long.",
   title: "Delete your data",
   breadcrumbLabel: "Delete your data",
-  lastUpdated: "December 24, 2026",
+  lastUpdated: "December 27, 2026",
   summary:
     "You can delete your own account, or close a whole workspace, from inside Loonext. No email to us, and no waiting on support. Deleting your account signs you out everywhere and takes your name off the product. Closing a workspace ends it for everyone on it, stops billing, and erases everything in it after 30 days, including the phone number. Two things outlive both, and we say plainly why: anyone who replied STOP stays on the do-not-text list, and a stripped record that consent existed is kept for three years because the law requires it.",
 
@@ -44,13 +44,15 @@ export const legalDeleteMyDataEn = {
   whenWorkspace:
     "**Closing a workspace takes effect immediately and finishes in 30 days.** Access ends, the number stops working and billing stops the moment you confirm. The erasing itself happens 30 days later. Until then the owner can log in and reopen the workspace with everything in it, phone number included. Once that window passes, nobody can undo it, including us.",
   boundaryIntro:
-    "Closing a workspace erases what is in it. One thing sits outside every workspace, so it is worth naming rather than leaving to be discovered.",
+    "Closing a workspace erases what is in it. Two things are still there afterwards, so they are worth naming rather than leaving to be discovered.",
   boundaryItem:
     "If you sent us a message through the contact form on our website, that is held outside any workspace, so closing one does not remove it. It is deleted on its own schedule after a year, and you can ask us to remove it sooner.",
+  boundaryBackups:
+    "Backup copies of our database can still hold what was deleted for about three months. We only use them to recover the database or a customer's account after something goes wrong, and each copy deletes itself.",
   recordsOne:
     "Owners and admins can delete a single message, a whole conversation, a call or a voicemail from the conversation or the call log. Deleted items go to the **Trash**, in the main menu of the web app and the phone apps, and disappear from the inbox, search, the call log, exports and integrations at once. Anyone with that permission can restore them for 30 days.",
   recordsTwo:
-    "After 30 days, or when someone chooses **Delete forever**, the item is erased for good: the message text, photos and files, voicemail recordings and their transcripts, and any summaries made from them. A text you already sent cannot be taken back from the customer's phone; deleting it removes it from Loonext only. What stays: a STOP and the proof of consent behind it, and the counts we bill from (message segments, call minutes and usage records), which hold no message content.",
+    "After 30 days, or when someone chooses **Delete forever**, the item is erased for good: the message text, photos and files, voicemail recordings and their transcripts, and any summaries made from them. Backup copies can still hold it for a while, as section 6 says. A text you already sent cannot be taken back from the customer's phone; deleting it removes it from Loonext only. What stays: a STOP and the proof of consent behind it, and the counts we bill from (message segments, call minutes and usage records), which hold no message content.",
   recordsContact:
     "Deleting a contact moves it to the Trash, where it can be restored for 30 days. Its conversations stay. After that, or when someone chooses “Delete forever,” we erase the contact’s profile details. We keep its primary number and consent records.",
   helpUser:
@@ -65,7 +67,7 @@ export const legalDeleteMyDataFr: Translated<typeof legalDeleteMyDataEn> = {
     "Comment supprimer votre compte Loonext ou fermer votre espace de travail, ce qui arrive à vos données, ce que la loi nous oblige à conserver et pendant combien de temps.",
   title: "Supprimer vos données",
   breadcrumbLabel: "Supprimer vos données",
-  lastUpdated: "24 décembre 2026",
+  lastUpdated: "27 décembre 2026",
   summary:
     "Vous pouvez supprimer votre propre compte ou fermer tout un espace de travail directement dans Loonext. Aucun courriel à nous envoyer et aucune attente auprès du soutien. La suppression de votre compte vous déconnecte partout et retire votre nom du produit. La fermeture d'un espace de travail y met fin pour tous ses membres, arrête la facturation et efface tout son contenu après 30 jours, y compris le numéro de téléphone. Deux éléments subsistent, et nous expliquons clairement pourquoi : toute personne qui a répondu STOP demeure sur la liste d'exclusion des textos, et une preuve minimale du consentement est conservée pendant trois ans parce que la loi l'exige.",
 
@@ -101,13 +103,15 @@ export const legalDeleteMyDataFr: Translated<typeof legalDeleteMyDataEn> = {
   whenWorkspace:
     "**La fermeture d'un espace de travail prend effet immédiatement et se termine après 30 jours.** L'accès prend fin, le numéro cesse de fonctionner et la facturation s'arrête dès votre confirmation. L'effacement lui-même a lieu 30 jours plus tard. D'ici là, la personne propriétaire peut se connecter et rouvrir l'espace avec tout son contenu, y compris le numéro de téléphone. Après ce délai, personne ne peut revenir en arrière, pas même nous.",
   boundaryIntro:
-    "La fermeture d'un espace de travail efface ce qu'il contient. Un élément se trouve à l'extérieur de tous les espaces de travail; mieux vaut le nommer que vous laisser le découvrir plus tard.",
+    "La fermeture d'un espace de travail efface ce qu'il contient. Deux éléments demeurent encore après; mieux vaut les nommer que vous laisser les découvrir plus tard.",
   boundaryItem:
     "Si vous nous avez envoyé un message au moyen du formulaire de contact de notre site Web, il est conservé à l'extérieur de tout espace de travail; la fermeture d'un espace ne le supprime donc pas. Il est supprimé selon son propre calendrier après un an, et vous pouvez nous demander de le supprimer plus tôt.",
+  boundaryBackups:
+    "Les copies de sauvegarde de notre base de données peuvent encore contenir ce qui a été supprimé pendant environ trois mois. Nous les utilisons uniquement pour récupérer la base de données ou le compte d'un client après un problème, et chaque copie se supprime d'elle-même.",
   recordsOne:
     "Les propriétaires et les administrateurs peuvent supprimer un message, toute une conversation, un appel ou un message vocal depuis la conversation ou le journal d'appels. Les éléments supprimés vont dans la **corbeille**, dans le menu principal de l'application web et des applications mobiles, et disparaissent aussitôt de la boîte de réception, de la recherche, du journal d'appels, des exportations et des intégrations. Toute personne qui a cette permission peut les restaurer pendant 30 jours.",
   recordsTwo:
-    "Après 30 jours, ou lorsque quelqu'un choisit **Supprimer définitivement**, l'élément est effacé pour de bon : le texte du message, les photos et les fichiers, les enregistrements de messages vocaux et leurs transcriptions, ainsi que les résumés qui en ont été tirés. Un texto déjà envoyé ne peut pas être retiré du téléphone du client; le supprimer ne le retire que de Loonext. Ce qui demeure : un STOP et la preuve de consentement qui s'y rattache, ainsi que les compteurs sur lesquels nous facturons (segments de messages, minutes d'appel et enregistrements d'utilisation), qui ne contiennent aucun contenu de message.",
+    "Après 30 jours, ou lorsque quelqu'un choisit **Supprimer définitivement**, l'élément est effacé pour de bon : le texte du message, les photos et les fichiers, les enregistrements de messages vocaux et leurs transcriptions, ainsi que les résumés qui en ont été tirés. Les copies de sauvegarde peuvent encore le contenir un certain temps, comme l'explique la section 6. Un texto déjà envoyé ne peut pas être retiré du téléphone du client; le supprimer ne le retire que de Loonext. Ce qui demeure : un STOP et la preuve de consentement qui s'y rattache, ainsi que les compteurs sur lesquels nous facturons (segments de messages, minutes d'appel et enregistrements d'utilisation), qui ne contiennent aucun contenu de message.",
   recordsContact:
     "Un contact supprimé va dans la corbeille, où il peut être restauré pendant 30 jours. Ses conversations restent. Après ce délai, ou quand quelqu’un choisit « Supprimer définitivement », nous effaçons son profil. Nous conservons son numéro principal et ses registres de consentement.",
   helpUser:

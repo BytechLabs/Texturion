@@ -29,7 +29,7 @@
  * email or questionnaire from silently omitting a boundary while still letting
  * the wording be translated.
  */
-export const DELETION_GAPS = ["contact_form_message"] as const;
+export const DELETION_GAPS = ["contact_form_message", "backup_copies"] as const;
 export type DeletionGap = (typeof DELETION_GAPS)[number];
 
 /** The reversible window, in days. One number, quoted by every surface. */

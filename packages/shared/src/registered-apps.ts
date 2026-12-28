@@ -124,6 +124,8 @@ function entryProblems(app: RegisteredApp): string[] {
   const say = (what: string) => problems.push(`${app.id} ${what}`);
 
   if (!app.reviewed) say("is not reviewed, and only a reviewed app is on this list");
+  // scripts/ops/app-switch.mjs and ops.yml read this word as every app at once.
+  if (app.id === "everything") say("has the id that our off switch reads as every app");
   if (app.name !== app.name.trim() || /[\p{Cc}\p{Cf}]/u.test(app.name)) say("has a name with stray spaces or control characters");
   if (isOurName(app.name)) say("carries our own name");
 

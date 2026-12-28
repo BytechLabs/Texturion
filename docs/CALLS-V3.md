@@ -996,7 +996,7 @@ state, drops expired local rings, and attests only while it has no engaged leg.
 If the server returns `recent_leg`, the client waits four seconds and checks
 its local legs again before one retry. A body-less request still takes T4a.
 
-On iOS the phone's own calling system (CallKit) owns every call (D311):
+On iOS the phone's own calling system (CallKit) owns every call (D315):
 
 - **The ring is a call from the push on.** The VoIP push puts it in the app's
   state before its INVITE, so nothing that asks "is there a call?" can miss it.
