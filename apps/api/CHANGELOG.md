@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.38.0](https://github.com/BytechLabs/Texturion/compare/api-v0.37.0...api-v0.38.0) (2026-12-28)
+
+
+### Features
+
+* **api:** a locked copy of deleted files is kept for 90 days ([#1573](https://github.com/BytechLabs/Texturion/issues/1573)) ([669d868](https://github.com/BytechLabs/Texturion/commit/669d86888db5c209b3c11aa8cd9d00e54cdb959e))
+* **clients:** a code before anything is deleted for good ([#1587](https://github.com/BytechLabs/Texturion/issues/1587)) ([203f9cc](https://github.com/BytechLabs/Texturion/commit/203f9cc0389cb1500f76e83919b2732a1e41b7bd))
+* **clients:** a new voicemail stands out in Calls ([c16a95c](https://github.com/BytechLabs/Texturion/commit/c16a95c21bee79ccd5e4c439b92320b5cd30023e))
+* **clients:** automatic texts are off until you turn them on ([#1603](https://github.com/BytechLabs/Texturion/issues/1603)) ([51571c8](https://github.com/BytechLabs/Texturion/commit/51571c8630ac432a7d2d53f8ffb3027a26efd6bf))
+* **clients:** cancel any time, payments aren't refunded ([#1586](https://github.com/BytechLabs/Texturion/issues/1586)) ([5db8bd6](https://github.com/BytechLabs/Texturion/commit/5db8bd6cc34cf8b02d47cf8e69398a4f6429b9d4))
+* **clients:** lists show who is blocked or opted out ([891196c](https://github.com/BytechLabs/Texturion/commit/891196c4e3c704bedb47bc48088cb2bbd73add4f))
+* **clients:** one name for saved replies, and less to press ([a02218b](https://github.com/BytechLabs/Texturion/commit/a02218bd3eb81746a772ef5a11441e3bd177dae5))
+* **clients:** owners hear that the emergency reply went off ([#1605](https://github.com/BytechLabs/Texturion/issues/1605)) ([a2c9e7c](https://github.com/BytechLabs/Texturion/commit/a2c9e7cc88ba8dbb5c583880db9a73886858cb3d))
+* **clients:** search shows what it found, and why ([600441d](https://github.com/BytechLabs/Texturion/commit/600441d483768591d457da7de009a2a2d2d36650))
+* **clients:** text a customer a receipt for what they paid ([f29b247](https://github.com/BytechLabs/Texturion/commit/f29b2478e62cdab43ca9c509629f2ace14a7aa3b))
+
+
+### Bug Fixes
+
+* **api:** a missing conversation is said in your language ([#1602](https://github.com/BytechLabs/Texturion/issues/1602)) ([7b9d2a7](https://github.com/BytechLabs/Texturion/commit/7b9d2a7ad6631a5e22cfb880c1fa5dbfa695b746))
+* **api:** an email says when Google or Apple opens your account ([#1595](https://github.com/BytechLabs/Texturion/issues/1595)) ([2f4cbb5](https://github.com/BytechLabs/Texturion/commit/2f4cbb565a56ec0b6b8174f01d49ff9b99d1032a))
+* **api:** an email says when your second step is taken away ([#1589](https://github.com/BytechLabs/Texturion/issues/1589)) ([656a5b3](https://github.com/BytechLabs/Texturion/commit/656a5b3750beb068286b59365423d1384702e770))
+* **api:** one open day in a week you're closed counts ([b4bb96a](https://github.com/BytechLabs/Texturion/commit/b4bb96ae0f4ebed11e3b3eb24ca047a980f1a104))
+* **clients:** a scheduled text has one name in French ([809bb53](https://github.com/BytechLabs/Texturion/commit/809bb535942206b233429b919b842c8e6f362628))
+* **clients:** new customers, calls and alerts count correctly ([e776fa9](https://github.com/BytechLabs/Texturion/commit/e776fa9eefdfd5c18786f0bf067a8fe95667abcf))
+* **clients:** pressing create again never makes a second task ([11fa2df](https://github.com/BytechLabs/Texturion/commit/11fa2df689bdd19ab01bb5d21a4b7ecf45a2fcff))
+* **clients:** settings say when your last words weren't saved ([ed0cb29](https://github.com/BytechLabs/Texturion/commit/ed0cb29e8656d7bac6248eb9d107e7f5b35121ae))
+
 ## [0.37.0](https://github.com/BytechLabs/Texturion/compare/api-v0.36.1...api-v0.37.0) (2026-12-28)
 
 
