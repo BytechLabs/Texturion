@@ -5,6 +5,7 @@ import android.app.Application
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Intent
 import android.media.AudioAttributes
 import android.media.RingtoneManager
@@ -19,6 +20,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
@@ -123,4 +125,52 @@ class CallNotificationsTest {
 
         assertNull(posted("s3"))
     }
+
+    @Test
+    fun `a ring is titled with the name, else the number as people write it`() {
+        val notifier = CallNotifier(context)
+        notifier.showIncoming("named", "Sam", "+14155550134")
+        notifier.showIncoming("number", "+14155550134", "+14155550134")
+        notifier.showIncoming("hidden", "", "")
+
+        assertEquals("Sam", title("named"))
+        assertEquals("(415) 555-0134", title("number"))
+        assertEquals("Incoming call", title("hidden"))
+    }
+
+    @Test
+    fun `learning the name changes the ring that is showing and keeps it ringing`() {
+        val notifier = CallNotifier(context)
+        notifier.showIncoming("s4", "", "+14155550134")
+        notifier.updateIncoming("s4", "Sam", "+14155550134")
+
+        assertEquals("Sam", title("s4"))
+        val flags = posted("s4")!!.flags
+        assertTrue("still rings until it is answered", flags and Notification.FLAG_INSISTENT != 0)
+        assertEquals("Android silences an insistent ring whose update may not alert", 0, flags and Notification.FLAG_ONLY_ALERT_ONCE)
+
+        notifier.cancelIncoming("s4")
+        notifier.updateIncoming("s4", "Sam Again", "+14155550134")
+        assertNull("a ring that ended does not come back", posted("s4"))
+    }
+
+    @Test
+    fun `the call you are in uses the system's call notice with Hang up`() {
+        val service = Robolectric.buildService(CallForegroundService::class.java)
+        CallForegroundService.start(context, title = "Sam", sinceMs = 1_000L, ongoing = true)
+        val request = shadowOf(context).nextStartedService
+        service.create().get().onStartCommand(request, 0, 1)
+
+        val notice = shadowOf(service.get()).lastForegroundNotification
+        assertEquals("android.app.Notification\$CallStyle", notice.extras.getString(Notification.EXTRA_TEMPLATE))
+        assertEquals(2, notice.extras.getInt(Notification.EXTRA_CALL_TYPE))
+        assertEquals("ongoing_calls", notice.channelId)
+        assertTrue(notice.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
+        assertNotNull("a tap goes back to the call", notice.contentIntent)
+        val hangUp = notice.extras.getParcelable(Notification.EXTRA_HANG_UP_INTENT, PendingIntent::class.java)
+        assertEquals(CallNotifier.ACTION_HANG_UP, shadowOf(hangUp).savedIntent.action)
+    }
+
+    private fun title(session: String): String? =
+        posted(session)?.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString()
 }

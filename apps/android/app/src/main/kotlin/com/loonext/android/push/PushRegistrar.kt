@@ -245,6 +245,7 @@ internal object PushPrefs {
     private const val KEY_TOKEN = "token"
     private const val KEY_ROW_ID = "row_id"
     private const val KEY_PERMISSION_REQUESTED = "permission_requested"
+    private const val KEY_MICROPHONE_REQUESTED = "microphone_requested"
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
@@ -280,5 +281,12 @@ internal object PushPrefs {
 
     fun setPermissionRequested(context: Context) {
         prefs(context).edit().putBoolean(KEY_PERMISSION_REQUESTED, true).apply()
+    }
+
+    fun microphoneRequested(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_MICROPHONE_REQUESTED, false)
+
+    fun setMicrophoneRequested(context: Context) {
+        prefs(context).edit().putBoolean(KEY_MICROPHONE_REQUESTED, true).apply()
     }
 }
