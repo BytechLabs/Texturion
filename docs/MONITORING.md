@@ -593,7 +593,7 @@ its own dashboard.
   when its run fails, and the person who triggered any other run (**Settings →
   Notifications → Actions**, "only notify for failed workflows"). `ops.yml`
   runs `scripts/amazon/check-backups.sh` every morning, so that email also comes
-  when the database can't go back 14 days, the newest minute it can go back to is
+  when the database can't go back 35 days, the newest minute it can go back to is
   over an hour old, or Amazon couldn't be asked. Dependabot
   alerts and security updates are on, and dependency review fails a pull
   request that adds a high-severity advisory.

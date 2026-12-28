@@ -12,6 +12,8 @@ struct Consultation: Sendable {
 enum CoreEvent: Sendable, Equatable {
     case incomingRinging(CallSnapshot)
     case outgoingPlaced(CallSnapshot)
+    /// The person's Answer reached the phone network.
+    case answerSent(id: String)
 }
 
 /// #186 item 6 — whether a transient Telnyx SDK error is worth surfacing to the
@@ -50,6 +52,11 @@ enum SoftphoneErrorGate {
 /// - Max 2 concurrent calls; answering the second holds the first; a third
 ///   inbound declines immediately so the answer race resolves elsewhere.
 /// - Recovery never rebuilds the client while any call is live (#138).
+/// - A call exists from the first moment anybody knows of it. One announced by a
+///   push is in `state` before its INVITE, so every rule about calls counts it.
+/// - Only `ensureConnected` opens a connection, for a registration and for a
+///   push alike, and never while a call lives on the one there is.
+/// - `hangup` always ends the call here, whatever the phone network answers.
 @MainActor
 @Observable
 final class SoftphoneCore {
@@ -81,8 +88,19 @@ final class SoftphoneCore {
     /// `PLACEMENT_TIMEOUT_MS` (48s); injectable so the timeout path is unit-testable.
     @ObservationIgnored private let placementTimeout: Duration
 
+    /// How long a pushed ring may wait for its INVITE.
+    @ObservationIgnored private let inviteTimeout: Duration
+
+    /// How long an answered ring may take to become a call.
+    @ObservationIgnored private let answerTimeout: Duration
+    @ObservationIgnored private let liveCheckEvery: Duration
+
     private(set) var state = SoftphoneSnapshot() {
-        didSet { onState?(state) }
+        didSet {
+            onState?(state)
+            // A recovery that waited for a call to end happens now (#138).
+            if oldValue.anyEngaged, !state.anyEngaged, state.status != .ready { scheduleRecover() }
+        }
     }
     private(set) var consultation: Consultation?
     @ObservationIgnored private var consultInviteWatchdog: Task<Void, Never>?
@@ -126,8 +144,22 @@ final class SoftphoneCore {
     /// `resolveSession`. Pruned to the calls in state on every insert.
     @ObservationIgnored private var ringSessions: [String: String] = [:]
 
+    /// Rings a VoIP push announced whose INVITE is still on its way, with what
+    /// the push said: the next connection needs it to fetch that INVITE.
+    @ObservationIgnored private var awaitingInvite: [String: [String: Any]] = [:]
+
+    /// Awaited rings the person already answered. The INVITE is answered as it
+    /// lands.
+    @ObservationIgnored private var answerOnInvite: Set<String> = []
+
+    /// Rings declined before their INVITE landed. The late INVITE is hung up
+    /// instead of ringing again.
+    @ObservationIgnored private var declinedEarly: [String] = []
+
     @ObservationIgnored private var connectTask: Task<Void, Error>?
     @ObservationIgnored private var recoverTask: Task<Void, Never>?
+    @ObservationIgnored private var registrationTask: Task<Void, Never>?
+    @ObservationIgnored private var liveCheckTask: Task<Void, Never>?
 
     /// #186 item 6 — consecutive `SdkEvent.error`s since the last `.ready`. A
     /// single socket error is routine mobile churn that `scheduleRecover` heals
@@ -186,6 +218,9 @@ final class SoftphoneCore {
         // #213: past the server's 45s ring window so a late op INVITE can't arrive
         // after the timeout and be mistaken for a fresh inbound ring (matches web).
         placementTimeout: Duration = .seconds(48),
+        inviteTimeout: Duration = .seconds(20),
+        answerTimeout: Duration = CallWakePolicy.answerFailsafe,
+        liveCheckEvery: Duration = .seconds(20),
         now: @escaping () -> Date = { Date() }
     ) {
         self.api = api
@@ -193,6 +228,9 @@ final class SoftphoneCore {
         self.recoverDebounce = recoverDebounce
         self.readyTimeout = readyTimeout
         self.placementTimeout = placementTimeout
+        self.inviteTimeout = inviteTimeout
+        self.answerTimeout = answerTimeout
+        self.liveCheckEvery = liveCheckEvery
         self.now = now
         sdk.onEvent = { [weak self] event in
             self?.onSdkEvent(event)
@@ -208,6 +246,7 @@ final class SoftphoneCore {
         if !callerIdName.isBlank { self.callerIdName = callerIdName }
         if switching {
             // A different company means a different credential — rebuild.
+            letGoOfEveryCall()
             sdk.disconnect()
             state = CallStateMachine.disconnected(state)
         }
@@ -219,10 +258,11 @@ final class SoftphoneCore {
     func stop() {
         companyId = nil
         callerIdName = ""
-        // A ring is only dropped: a teammate may still answer it.
-        for call in state.calls where call.phase != .ringing { handles[call.id]?.end() }
+        letGoOfEveryCall()
         recoverTask?.cancel()
         recoverTask = nil
+        registrationTask?.cancel()
+        registrationTask = nil
         ringTtlTask?.cancel()
         ringTtlTask = nil
         consultInviteWatchdog?.cancel()
@@ -240,9 +280,20 @@ final class SoftphoneCore {
         resolvingLegs = []
         ringFirstSeen = [:]
         ringSessions = [:]
+        awaitingInvite = [:]
+        answerOnInvite = []
+        declinedEarly = []
         consecutiveSdkErrors = 0
         sdk.disconnect()
         state = SoftphoneSnapshot()
+    }
+
+    /// The connection under every call is about to go. A ring is only dropped: a
+    /// teammate may still answer it.
+    private func letGoOfEveryCall() {
+        for call in state.liveCalls {
+            if call.phase == .ringing { dropRing(call.id) } else { hangup(call.id) }
+        }
     }
 
     /// PushKit token arrival/rotation. Attaches to the next registration; if
@@ -260,7 +311,10 @@ final class SoftphoneCore {
         // Mid-connect: the in-flight connect reads the fresh token itself.
     }
 
-    /// Mint a fresh token and register — single-flight, no-op unless down.
+    /// Mint a fresh token and open the connection. The only place that does, so
+    /// two can never cut each other off: single-flight, a no-op unless down, and
+    /// never while a call lives on the connection there is. A ring that waits
+    /// for its INVITE gets a connection that fetches it.
     func ensureConnected() async throws {
         guard companyId != nil else { return }
         // Single-flight: wait out any in-flight attempt (ignoring ITS
@@ -269,7 +323,7 @@ final class SoftphoneCore {
         while let inFlight = connectTask {
             _ = try? await inFlight.value
         }
-        guard state.status == .disconnected, let company = companyId else { return }
+        guard state.status == .disconnected, !callOnTheLine, let company = companyId else { return }
         let task = Task<Void, Error> { [weak self] in
             // Clear the single-flight slot from INSIDE the attempt so waiters
             // resume with it already empty (no spin between them).
@@ -280,18 +334,48 @@ final class SoftphoneCore {
                 let minted = try await self.api.mintToken(companyId: company)
                 // Signed out, or switched workspace, while the token was made.
                 guard self.companyId == company else { throw CancellationError() }
+                // A call came in meanwhile, so the connection there was works.
+                guard self.state.status != .ready, !self.callOnTheLine else { throw CancellationError() }
+                // Said again, because a push that rang meanwhile asked for a
+                // new connection, and this one is it.
+                self.state = CallStateMachine.connecting(self.state)
                 try self.sdk.connect(
                     token: minted.token,
                     callerIdName: self.callerIdName,
-                    pushDeviceToken: self.pushDeviceToken
+                    pushDeviceToken: self.pushDeviceToken,
+                    pushedCall: self.oldestAwaitedPush
                 )
             } catch {
-                self.state = CallStateMachine.disconnected(self.state)
+                if self.state.status == .connecting {
+                    self.state = CallStateMachine.disconnected(self.state)
+                }
                 throw error
             }
+            self.watchRegistration()
         }
         connectTask = task
         try await task.value
+    }
+
+    /// A call the phone network is carrying to this phone right now.
+    private var callOnTheLine: Bool {
+        state.calls.contains { $0.isEngaged && handles[$0.id] != nil }
+    }
+
+    private var oldestAwaitedPush: [String: Any]? {
+        state.calls.first { awaitingInvite[$0.id] != nil }.flatMap { awaitingInvite[$0.id] }
+    }
+
+    /// A connection that never says it is ready, nor that it failed, would leave
+    /// the phone silent for good. It counts as failed after a while.
+    private func watchRegistration() {
+        registrationTask?.cancel()
+        registrationTask = Task { [weak self, readyTimeout] in
+            do { try await Task.sleep(for: readyTimeout) } catch { return }
+            guard let self, self.state.status == .connecting else { return }
+            self.state = CallStateMachine.disconnected(self.state)
+            self.scheduleRecover()
+        }
     }
 
     func awaitReady() async throws {
@@ -315,27 +399,21 @@ final class SoftphoneCore {
     /// while healthy; NEVER rebuilds while a call is live (#138) — the
     /// call-end path re-arms it once the line clears.
     func scheduleRecover() {
-        if state.status == .ready { return }
-        if recoverTask != nil { return }
+        guard companyId != nil, state.status != .ready, recoverTask == nil else { return }
         recoverTask = Task { [weak self, recoverDebounce] in
             try? await Task.sleep(for: recoverDebounce)
             guard let self else { return }
             self.recoverTask = nil
             if self.state.status == .ready { return }
-            // #195 F3 honest gate: only a GENUINELY ENGAGED leg defers recovery
-            // (#138's "never rebuild while a call is live"). A silenced/stale
-            // RINGING zombie is presentation debris, not a call — letting it
-            // wedge recovery is how a dead socket stayed dead for good. The
-            // reap (F1) and TTL sweep (F2) clear such debris so this passes.
-            if self.state.anyEngaged { return }
+            // `ensureConnected` itself refuses while a call is on the line.
             try? await self.ensureConnected()
         }
     }
 
     /// Status-pill tap: force a rebuild now (still refuses during a call).
     func retryNow() {
-        // #195 F3: same honest gate as scheduleRecover — an engaged leg refuses
-        // the rebuild; a zombie ring must never block the user's own retry.
+        // #195 F3: an engaged leg refuses the rebuild; a zombie ring must never
+        // block the user's own retry.
         if state.anyEngaged { return }
         sdk.disconnect()
         state = CallStateMachine.disconnected(state)
@@ -349,15 +427,65 @@ final class SoftphoneCore {
     /// F1/F2 reap), then, if nothing else is genuinely engaged, rebuild the
     /// socket outright (mint-on-connect is the designed recovery) so at most
     /// ONE call is ever lost to a zombie socket. No leg is hung up here.
-    func forceRecoverAfterAnswerFailure(stuckId: String) {
+    private func forceRecoverAfterAnswerFailure(stuckId: String) {
         if let call = state.calls.first(where: { $0.id == stuckId }),
            call.phase == .ringing {
-            dropRingingPresentation(stuckId)
+            dropRing(stuckId)
         }
         if state.anyEngaged { return }
         sdk.disconnect()
         state = CallStateMachine.disconnected(state)
         Task { try? await self.ensureConnected() }
+    }
+
+    // MARK: - Pushed rings
+
+    /// A VoIP push rang. The call exists from this moment, INVITE or not. False
+    /// when this phone can't take it.
+    @discardableResult
+    func ringFromPush(_ ring: CallSnapshot, companyId company: String, metadata: [String: Any]) -> Bool {
+        // A push that launched the app comes before any screen named the
+        // workspace.
+        if companyId == nil { companyId = company }
+        // The INVITE can win the race over an open connection.
+        if let known = state.calls.first(where: { $0.id == ring.id }) { return known.phase == .ringing }
+        guard !declinedEarly.contains(ring.id),
+              state.liveCalls.count < Self.maxConcurrentCalls else { return false }
+        // The connection from before the phone slept is dead, whatever it says,
+        // and the push names the call a new one has to fetch. One that carries
+        // a call, or waits for one already, brings this call too.
+        let hasWorkingLine = callOnTheLine || !awaitingInvite.isEmpty
+            || (state.status == .ready && (!pendingPlacements.isEmpty || consultation != nil))
+        awaitingInvite[ring.id] = metadata
+        ringFirstSeen[ring.id] = now()
+        let ringing = CallStateMachine.incoming(state, ring)
+        state = hasWorkingLine ? ringing : CallStateMachine.disconnected(ringing)
+        ensureRingTtlSweep()
+        Task { await self.fetchInvite(ring.id) }
+        return true
+    }
+
+    /// Connect for an awaited ring, trying again while the phone finds its
+    /// network, and let the ring go when no INVITE comes: somebody answered
+    /// elsewhere, or the caller gave up.
+    private func fetchInvite(_ id: String) async {
+        let clock = ContinuousClock()
+        let deadline = clock.now.advanced(by: inviteTimeout)
+        var connected = false
+        while awaitingInvite[id] != nil, clock.now < deadline {
+            if !connected {
+                do {
+                    try await ensureConnected()
+                    connected = true
+                } catch let error as ApiError where (400 ..< 500).contains(error.httpStatus) {
+                    break
+                } catch {
+                    // No network yet. Tried again below.
+                }
+            }
+            try? await Task.sleep(for: min(.seconds(1), inviteTimeout))
+        }
+        if awaitingInvite[id] != nil { dropRing(id) }
     }
 
     func clearError() {
@@ -367,11 +495,6 @@ final class SoftphoneCore {
     /// Surface a client-side failure (mic permission, CallKit refusal).
     func reportUiError(_ message: String) {
         state = CallStateMachine.error(state, message)
-    }
-
-    /// Whether the SDK still holds a live leg for this call id.
-    func hasHandle(_ id: String) -> Bool {
-        handles[id] != nil
     }
 
     // MARK: - SDK events
@@ -430,6 +553,21 @@ final class SoftphoneCore {
         sessionHeader: String?,
         legKind: String?
     ) {
+        // An INVITE only comes in over a connection that works.
+        if state.status != .ready { state = CallStateMachine.ready(state) }
+        if let declined = declinedEarly.firstIndex(of: handle.id) {
+            declinedEarly.remove(at: declined)
+            handle.end()
+            return
+        }
+        // A pushed ring that turns out to be something else than a ring to this
+        // member (their own outbound leg, a call that is over) comes off the
+        // screen.
+        let isOwnLeg = legKind == "consult-s" || sessionHeader.map {
+            recentlyEndedSessions.contains($0) || pendingPlacements[$0] != nil
+                || cancelledPlacements.contains($0)
+        } == true
+        if isOwnLeg, awaitingInvite[handle.id] != nil { dropRing(handle.id) }
         if legKind == "consult-s" {
             if let pending = consultation, pending.sessionId == sessionHeader, pending.senderLegId == nil {
                 acceptConsultSender(handle, pending: pending)
@@ -455,12 +593,15 @@ final class SoftphoneCore {
                 return
             }
         }
-        if state.calls.contains(where: { $0.id == handle.id }) { return }
-        // Beyond the two-call ceiling: decline immediately so the answer race
-        // resolves elsewhere without waiting out the ring timeout.
-        if state.liveCalls.count >= Self.maxConcurrentCalls {
-            handle.end()
-            return
+        let wasAwaited = awaitingInvite.removeValue(forKey: handle.id) != nil
+        if !wasAwaited {
+            if state.calls.contains(where: { $0.id == handle.id }) { return }
+            // Beyond the two-call ceiling: decline immediately so the answer race
+            // resolves elsewhere without waiting out the ring timeout.
+            if state.liveCalls.count >= Self.maxConcurrentCalls {
+                handle.end()
+                return
+            }
         }
         let number = callerNumber ?? ""
         let trimmedName = (callerName ?? "").trimmingCharacters(in: .whitespaces)
@@ -477,9 +618,13 @@ final class SoftphoneCore {
         )
         handles[handle.id] = handle
         sdkPhases[handle.id] = .ringing
-        // #195 F2: start this ring's TTL clock and ensure the sweep is running.
-        ringFirstSeen[handle.id] = now()
-        state = CallStateMachine.incoming(state, snapshot)
+        if wasAwaited {
+            state = CallStateMachine.identified(state, snapshot)
+        } else {
+            // #195 F2: start this ring's TTL clock and ensure the sweep is running.
+            ringFirstSeen[handle.id] = now()
+            state = CallStateMachine.incoming(state, snapshot)
+        }
         if let session = sessionHeader, !session.isEmpty {
             let live = Set(state.calls.map(\.id))
             ringSessions = ringSessions.filter { live.contains($0.key) }
@@ -488,6 +633,7 @@ final class SoftphoneCore {
         watch(handle)
         ensureRingTtlSweep()
         onEvent?(.incomingRinging(snapshot))
+        if answerOnInvite.remove(handle.id) != nil { sendAnswer(handle) }
     }
 
     private func acceptConsultSender(_ handle: any SdkCallHandle, pending: Consultation) {
@@ -585,6 +731,8 @@ final class SoftphoneCore {
 
     private func onPhase(_ handle: any SdkCallHandle, _ phase: CallPhase) {
         let id = handle.id
+        // Word from a leg this phone already let go of changes nothing.
+        guard handles[id] === handle else { return }
         sdkPhases[id] = phase
         pendingHold.remove(id)
         let before = state
@@ -599,6 +747,7 @@ final class SoftphoneCore {
             // #195 F2: an answered leg is no longer a ring — stop its TTL clock
             // (a live call must never be swept).
             ringFirstSeen.removeValue(forKey: id)
+            keepCheckingLiveCalls()
             // One active audio path: SDK-hold whichever call was active before
             // this one connected (the reducer already demoted it in state).
             if let previousActive = before.activeId, previousActive != id {
@@ -620,11 +769,6 @@ final class SoftphoneCore {
             sdkPhases.removeValue(forKey: id)
             resolvingLegs.remove(id)
             ringFirstSeen.removeValue(forKey: id) // #195 F2: clock dies with leg
-            // A recovery may have been deferred while this call held the
-            // client (#138) — re-arm once the line is genuinely idle (#195 F3).
-            if state.status != .ready && !state.anyEngaged {
-                scheduleRecover()
-            }
         }
     }
 
@@ -677,11 +821,12 @@ final class SoftphoneCore {
     /// again after a rebuild, so nothing else will ever clear it. Drop the
     /// ringing presentation now so no immortal zombie wedges the recovery/wake
     /// gates. State hygiene, not teardown: no BYE, no decline — the server owns
-    /// the legs. (iOS has no held-INVITE concept, so the Android held-invite
+    /// the legs. A ring that waits for its INVITE stays: the next connection
+    /// fetches it. (iOS has no held-INVITE concept, so the Android held-invite
     /// reap has no counterpart here.)
     private func reapOnClientDeath() {
-        for call in state.calls where call.phase == .ringing {
-            dropRingingPresentation(call.id)
+        for call in state.calls where call.phase == .ringing && awaitingInvite[call.id] == nil {
+            dropRing(call.id)
         }
     }
 
@@ -713,17 +858,12 @@ final class SoftphoneCore {
                 : nil
         }
         for id in expiredIds {
-            dropRingingPresentation(id)
+            dropRing(id)
         }
         // Prune stray timestamps for ids no longer ringing so the sweep's own
         // liveness check can reach empty.
         let tracked = Set(state.calls.filter { $0.phase == .ringing }.map(\.id))
         ringFirstSeen = ringFirstSeen.filter { tracked.contains($0.key) }
-        // A recovery may have been deferred behind the stale ring — re-arm once
-        // the line is genuinely idle (#195 F3).
-        if state.status != .ready && !state.anyEngaged {
-            scheduleRecover()
-        }
     }
 
     /// Drop ONE still-RINGING call's local presentation (F1/F2/F5): forget its
@@ -732,7 +872,10 @@ final class SoftphoneCore {
     /// a ringing call out). The state change drives the CallKit teardown
     /// (`syncCallKit` reports ended) exactly like a real ring death. NEVER ends
     /// the leg — the server owns it (no `handle.end`, no BYE).
-    private func dropRingingPresentation(_ id: String) {
+    func dropRing(_ id: String) {
+        guard state.calls.first(where: { $0.id == id })?.phase == .ringing else { return }
+        awaitingInvite.removeValue(forKey: id)
+        answerOnInvite.remove(id)
         handles.removeValue(forKey: id)
         sdkPhases.removeValue(forKey: id)
         resolvingLegs.remove(id)
@@ -848,28 +991,43 @@ final class SoftphoneCore {
         state = CallStateMachine.placing(state, snapshot)
     }
 
-    /// Answer a ringing call; any active call is held first (call waiting).
-    func answer(_ id: String) {
-        guard let handle = handles[id],
-              let call = state.calls.first(where: { $0.id == id }),
-              call.phase == .ringing
-        else { return }
-        if let active = state.activeId, active != id {
-            requestHold(active, hold: true)
+    /// Answer a ringing call; any active call is held first (call waiting). One
+    /// that still waits for its INVITE is answered as that lands. Every answer
+    /// comes from CallKit, which hears `answerSent` when it is out. False when
+    /// there is nothing to answer.
+    @discardableResult
+    func answer(_ id: String) -> Bool {
+        guard state.calls.first(where: { $0.id == id })?.phase == .ringing else { return false }
+        watchAnswer(id)
+        if awaitingInvite[id] != nil {
+            answerOnInvite.insert(id)
+            return true
         }
-        handle.answer()
-        // The caller may have hung up in the same instant — the ring's end
-        // event clears the chip silently.
+        guard let handle = handles[id] else { return false }
+        sendAnswer(handle)
+        return true
     }
 
-    /// CallKit performed the SDK-level answer itself (answerFromCallkit) —
-    /// run only the call-waiting bookkeeping: hold whatever call is active.
-    func noteAnswerIntent(_ id: String) {
-        guard let call = state.calls.first(where: { $0.id == id }),
-              call.phase == .ringing
-        else { return }
-        if let active = state.activeId, active != id {
+    private func sendAnswer(_ handle: any SdkCallHandle) {
+        if let active = state.activeId, active != handle.id {
             requestHold(active, hold: true)
+        }
+        // The caller may have hung up in the same instant — the ring's end
+        // event clears the call silently.
+        handle.answer()
+        onEvent?(.answerSent(id: handle.id))
+    }
+
+    /// #195 F5 — a failed answer never materializes a live leg. After the bind
+    /// deadline the stuck ring is dropped and, only if nothing else is engaged,
+    /// the zombie socket rebuilt, so at most ONE call is lost to it. A call that
+    /// went active, or is gone, is left alone.
+    private func watchAnswer(_ id: String) {
+        Task { [weak self, answerTimeout] in
+            try? await Task.sleep(for: answerTimeout)
+            guard let self, self.state.calls.first(where: { $0.id == id })?.phase == .ringing
+            else { return }
+            self.forceRecoverAfterAnswerFailure(stuckId: id)
         }
     }
 
@@ -879,6 +1037,7 @@ final class SoftphoneCore {
             recentlyEndedSessions.append(sessionId)
             if recentlyEndedSessions.count > Self.recentSessionLimit { recentlyEndedSessions.removeFirst() }
         }
+        endCalls(of: sessionId)
         guard let pending = pendingPlacements.removeValue(forKey: sessionId) else { return }
         pending.timeout.cancel()
         state = CallStateMachine.placementFailed(
@@ -886,7 +1045,46 @@ final class SoftphoneCore {
         )
     }
 
-    /// Decline a ringing call / hang up a live one — same SDK verb.
+    /// The server says the customer's call is over. The phone network's own
+    /// goodbye is lost when the connection drops mid-call, and this phone then
+    /// stayed in a call with nobody.
+    private func endCalls(of sessionId: String) {
+        for call in state.liveCalls where pendingPlacements[call.id] == nil {
+            guard call.sessionId == sessionId || ringSessions[call.id] == sessionId else { continue }
+            if call.phase == .ringing { dropRing(call.id) } else { hangup(call.id) }
+        }
+    }
+
+    /// While a call is up, ask now and then. Both ways of hearing that the other
+    /// side hung up need a connection, and a phone can lose that without noticing.
+    private func keepCheckingLiveCalls() {
+        guard liveCheckTask == nil else { return }
+        liveCheckTask = Task { [weak self, liveCheckEvery] in
+            while true {
+                try? await Task.sleep(for: liveCheckEvery)
+                guard let self, self.state.calls.contains(where: { $0.phase == .active || $0.phase == .held })
+                else { break }
+                await self.checkLiveCalls()
+            }
+            self?.liveCheckTask = nil
+        }
+    }
+
+    /// Ask the server whether the calls on this phone are still going. Also for
+    /// the moments an update may have been missed: back in the app, back online.
+    func checkLiveCalls() async {
+        guard let company = companyId else { return }
+        for call in state.liveCalls where call.phase == .active || call.phase == .held {
+            guard let session = call.sessionId ?? ringSessions[call.id],
+                  let live = try? await api.sessionState(companyId: company, sessionId: session),
+                  companyId == company, live.state?.hasPrefix("ended_") == true
+            else { continue }
+            onCallSessionEnded(session)
+        }
+    }
+
+    /// Decline a ringing call / hang up a live one. Whatever the phone network
+    /// answers, or doesn't, the call is over here when this returns.
     func hangup(_ id: String) {
         // #213: cancelling a placement that is still "Calling…" (no op INVITE
         // yet). Its chip id is S and there is no SDK call to hang up; mark S
@@ -898,27 +1096,31 @@ final class SoftphoneCore {
             state = CallStateMachine.dismissed(state, id: id)
             return
         }
+        if awaitingInvite[id] != nil {
+            declinedEarly.append(id)
+            if declinedEarly.count > Self.recentSessionLimit { declinedEarly.removeFirst() }
+            dropRing(id)
+            return
+        }
         guard let handle = handles[id] else {
             // Already torn down — just clear the chip.
             state = CallStateMachine.dismissed(state, id: id)
             return
         }
         handle.end()
+        onPhase(handle, .ended)
     }
 
-    /// Hold/unhold flip — unholding another call swaps the active audio.
-    func toggleHold(_ id: String) {
+    /// Hold or resume one call. Resuming puts another active call on hold.
+    func setHeld(_ id: String, held: Bool) {
         guard let call = state.calls.first(where: { $0.id == id }) else { return }
-        switch call.phase {
-        case .held:
+        if held {
+            if call.phase == .active { requestHold(id, hold: true) }
+        } else if call.phase == .held {
             if let active = state.activeId, active != id {
                 requestHold(active, hold: true)
             }
             requestHold(id, hold: false)
-        case .active:
-            requestHold(id, hold: true)
-        default:
-            break
         }
     }
 

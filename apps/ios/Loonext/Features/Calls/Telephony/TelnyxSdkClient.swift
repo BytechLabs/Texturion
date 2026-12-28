@@ -1,5 +1,4 @@
 import Foundation
-import CallKit
 import AVFAudio
 @preconcurrency import TelnyxRTC
 
@@ -12,17 +11,32 @@ import AVFAudio
 /// delegate calls back on its own threads, so every callback hops onto the
 /// main actor before touching state.
 @MainActor
-final class TelnyxSdkClient: NSObject, SoftphoneSdk {
+final class TelnyxSdkClient: SoftphoneSdk {
     var onEvent: ((SdkEvent) -> Void)?
 
     private var client: TxClient?
+    /// Hears the client above and no other, so nothing a replaced connection
+    /// still says can touch the calls of the one that took its place.
+    private var ear: TelnyxEar?
     private var handles: [UUID: TelnyxCallHandle] = [:]
 
-    func connect(token: String, callerIdName: String, pushDeviceToken: String?) throws {
+    /// The audio session CallKit has turned on, kept so that a client built
+    /// after that moment gets it too and the call isn't silent.
+    private var activeAudio: AVAudioSession?
+
+    func connect(
+        token: String,
+        callerIdName: String,
+        pushDeviceToken: String?,
+        pushedCall: [String: Any]?
+    ) throws {
         disconnect()
         let next = TxClient()
-        next.delegate = self
+        let nextEar = TelnyxEar(owner: self)
+        next.delegate = nextEar
         client = next
+        ear = nextEar
+        if let activeAudio { next.enableAudioSession(audioSession: activeAudio) }
         let config = TxConfig(
             token: token,
             // Registering the PushKit VoIP token at login is what lets the
@@ -32,14 +46,22 @@ final class TelnyxSdkClient: NSObject, SoftphoneSdk {
             pushDeviceToken: pushDeviceToken,
             reconnectClient: true
         )
-        try next.connect(txConfig: config)
+        if let pushedCall {
+            // Connects too, and names the call whose INVITE it has to bring.
+            try next.processVoIPNotification(
+                txConfig: config,
+                serverConfiguration: TxServerConfiguration(),
+                pushMetaData: pushedCall
+            )
+        } else {
+            try next.connect(txConfig: config)
+        }
     }
 
     func disconnect() {
         guard let previous = client else { return }
         client = nil
-        // A stale client's straggler delegate events must not flip the fresh
-        // one's state — cut the delegate before tearing it down.
+        ear = nil
         previous.delegate = nil
         previous.disconnect()
         handles.removeAll()
@@ -80,7 +102,7 @@ final class TelnyxSdkClient: NSObject, SoftphoneSdk {
             callId: callId,
             clientState: clientState
         )
-        let handle = TelnyxCallHandle(call: call, uuid: callId)
+        let handle = makeHandle(call, callId)
         handles[callId] = handle
         return handle
     }
@@ -94,68 +116,32 @@ final class TelnyxSdkClient: NSObject, SoftphoneSdk {
         }
     }
 
-    // MARK: - CallKit passthroughs
-
-    /// Answer via the SDK's CallKit path — it also parks the action until the
-    /// pushed call's INVITE lands (the VoIP-wake answer race).
-    func answerFromCallKit(_ action: CXAnswerCallAction) {
-        client?.answerFromCallkit(answerAction: action)
-    }
-
-    /// End via the SDK's CallKit path (fulfills the action itself).
-    func endFromCallKit(_ action: CXEndCallAction) {
-        client?.endCallFromCallkit(endAction: action)
-    }
-
-    /// Whether the SDK currently tracks a call for this CallKit UUID.
-    func hasCall(uuid: UUID) -> Bool {
-        client?.getCall(callId: uuid) != nil
-    }
-
-    /// VoIP-push wake: hand the push metadata to the SDK so it connects and
-    /// attaches the pushed INVITE. Creates the client when the app was
-    /// launched cold by the push.
-    func processVoIPNotification(
-        token: String,
-        pushDeviceToken: String?,
-        pushMetaData: [String: Any]
-    ) throws {
-        let target: TxClient
-        if let client {
-            target = client
-        } else {
-            target = TxClient()
-            target.delegate = self
-            client = target
-        }
-        let config = TxConfig(
-            token: token,
-            pushDeviceToken: pushDeviceToken,
-            reconnectClient: true
-        )
-        try target.processVoIPNotification(
-            txConfig: config,
-            serverConfiguration: TxServerConfiguration(),
-            pushMetaData: pushMetaData
-        )
-    }
-
     /// MUST be driven from CXProviderDelegate didActivate/didDeactivate.
     func enableAudioSession(_ session: AVAudioSession) {
+        activeAudio = session
         client?.enableAudioSession(audioSession: session)
     }
 
     func disableAudioSession(_ session: AVAudioSession) {
+        activeAudio = nil
         client?.disableAudioSession(audioSession: session)
     }
 
-    // MARK: - Delegate plumbing (hops to MainActor)
+    // MARK: - From the SDK
 
-    private func trackIncoming(_ call: TelnyxRTC.Call) {
+    private func makeHandle(_ call: TelnyxRTC.Call, _ callId: UUID) -> TelnyxCallHandle {
+        TelnyxCallHandle(call: call, uuid: callId) { [weak self] in
+            self?.client?.getCall(callId: callId)
+        }
+    }
+
+    fileprivate func isListening(to one: TelnyxEar) -> Bool { one === ear }
+
+    fileprivate func trackIncoming(_ call: TelnyxRTC.Call) {
         guard let info = call.callInfo else { return }
         let callId = info.callId
         if handles[callId] != nil { return }
-        let handle = TelnyxCallHandle(call: call, uuid: callId)
+        let handle = makeHandle(call, callId)
         handles[callId] = handle
         // #212 caller-id: the INVITE `from` (info.callerNumber) is Telnyx-
         // rewritten to the business number for WebRTC legs, so prefer the
@@ -182,7 +168,7 @@ final class TelnyxSdkClient: NSObject, SoftphoneSdk {
         ))
     }
 
-    private func routePhase(_ callId: UUID, _ phase: CallPhase?) {
+    fileprivate func routePhase(_ callId: UUID, _ phase: CallPhase?) {
         guard let handle = handles[callId] else { return }
         handle.onPhase?(phase)
         if phase == .ended {
@@ -209,22 +195,38 @@ final class TelnyxSdkClient: NSObject, SoftphoneSdk {
     }
 }
 
-extension TelnyxSdkClient: TxClientDelegate {
+/// One client's delegate. Each callback hops to the main actor, where it counts
+/// only while its client is still the one in use.
+@MainActor
+private final class TelnyxEar: NSObject {
+    private weak var owner: TelnyxSdkClient?
+
+    init(owner: TelnyxSdkClient) {
+        self.owner = owner
+    }
+
+    private var listener: TelnyxSdkClient? {
+        guard let owner, owner.isListening(to: self) else { return nil }
+        return owner
+    }
+}
+
+extension TelnyxEar: TxClientDelegate {
     nonisolated func onSocketConnected() {
         // Connected != registered; READY is the ring-eligible moment.
     }
 
     nonisolated func onSocketDisconnected() {
-        Task { @MainActor in self.onEvent?(.disconnected) }
+        Task { @MainActor in self.listener?.onEvent?(.disconnected) }
     }
 
     nonisolated func onClientError(error: Error) {
         let message = error.localizedDescription
-        Task { @MainActor in self.onEvent?(.error(message)) }
+        Task { @MainActor in self.listener?.onEvent?(.error(message)) }
     }
 
     nonisolated func onClientReady() {
-        Task { @MainActor in self.onEvent?(.ready) }
+        Task { @MainActor in self.listener?.onEvent?(.ready) }
     }
 
     nonisolated func onPushDisabled(success: Bool, message: String) {}
@@ -232,22 +234,21 @@ extension TelnyxSdkClient: TxClientDelegate {
     nonisolated func onSessionUpdated(sessionId: String) {}
 
     nonisolated func onCallStateUpdated(callState: CallState, callId: UUID) {
-        let mapped = Self.phase(from: callState)
-        Task { @MainActor in self.routePhase(callId, mapped) }
+        let mapped = TelnyxSdkClient.phase(from: callState)
+        Task { @MainActor in self.listener?.routePhase(callId, mapped) }
     }
 
     nonisolated func onIncomingCall(call: TelnyxRTC.Call) {
-        Task { @MainActor in self.trackIncoming(call) }
+        Task { @MainActor in self.listener?.trackIncoming(call) }
     }
 
     nonisolated func onRemoteCallEnded(callId: UUID, reason: CallTerminationReason?) {
-        Task { @MainActor in self.routePhase(callId, .ended) }
+        Task { @MainActor in self.listener?.routePhase(callId, .ended) }
     }
 
-    /// A VoIP-push call's INVITE landed — same ring path as a live invite
-    /// (the core dedups by call id).
+    /// The INVITE of a call a push announced: the same path as any other.
     nonisolated func onPushCall(call: TelnyxRTC.Call) {
-        Task { @MainActor in self.trackIncoming(call) }
+        Task { @MainActor in self.listener?.trackIncoming(call) }
     }
 }
 
@@ -256,12 +257,18 @@ extension TelnyxSdkClient: TxClientDelegate {
 private final class TelnyxCallHandle: SdkCallHandle {
     let id: String
     let uuid: UUID
-    private let call: TelnyxRTC.Call
+    private let first: TelnyxRTC.Call
+    private let current: () -> TelnyxRTC.Call?
+
+    /// After a dropped connection the SDK carries the call on in a new object;
+    /// hanging up or muting the old one does nothing.
+    private var call: TelnyxRTC.Call { current() ?? first }
 
     var onPhase: ((CallPhase?) -> Void)?
 
-    init(call: TelnyxRTC.Call, uuid: UUID) {
-        self.call = call
+    init(call: TelnyxRTC.Call, uuid: UUID, current: @escaping () -> TelnyxRTC.Call?) {
+        self.first = call
+        self.current = current
         self.uuid = uuid
         self.id = uuid.uuidString.lowercased()
     }
@@ -271,7 +278,13 @@ private final class TelnyxCallHandle: SdkCallHandle {
     var telnyxSessionId: String? { call.telnyxSessionId?.uuidString.lowercased() }
 
     func answer() {
-        call.answer()
+        guard let live = current() else {
+            // The leg died with its connection: take the ring down rather than
+            // leave an Answer that does nothing.
+            onPhase?(.ended)
+            return
+        }
+        live.answer()
     }
 
     func end() {

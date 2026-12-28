@@ -41,6 +41,7 @@ const live = {
   telnyx: `KEY${"ABCDEF".repeat(5)}_readablestem`,
   supabase: ["sb", "secret", "readable-stem-for-this-test"].join("_"),
   loonext: ["lnx", "readable-stem-as-long-as-a-key-we-really-make"].join("_"),
+  appToken: ["loonext", "at", "1", "ReadableStemForThisTest".repeat(3).slice(0, 65)].join("_"),
   pooler: [
     "postgresql://postgres.projectrefstem:",
     "stem-password-for-a-test",
@@ -58,15 +59,17 @@ describe("what it reads as a live secret", () => {
     ["telnyx-v2-key", live.telnyx],
     ["supabase-secret-key", live.supabase],
     ["loonext-api-key", live.loonext],
+    ["loonext-app-token", live.appToken],
     ["pooler-url-with-password", live.pooler],
   ])("reads %s", (shape, value) => {
     expect(shapesOf(`STRIPE_OR_WHATEVER=${value}\n`)).toEqual([shape]);
     expect(shapesOf(`const value = "${value}";`)).toEqual([shape]);
   });
 
-  it("names six shapes, and every one is exercised above", () => {
+  it("names seven shapes, and every one is exercised above", () => {
     expect(guard.SHAPES.map((shape) => shape.name).toSorted()).toEqual([
       "loonext-api-key",
+      "loonext-app-token",
       "pooler-url-with-password",
       "stripe-live-restricted-key",
       "stripe-live-secret-key",
@@ -89,9 +92,18 @@ describe("what it reads as a live secret", () => {
 });
 
 describe("what it reads through escapes", () => {
-  const everyKey = [live.stripe, live.restricted, live.telnyx, live.supabase, live.loonext, live.pooler].join("\n");
+  const everyKey = [
+    live.stripe,
+    live.restricted,
+    live.telnyx,
+    live.supabase,
+    live.loonext,
+    live.appToken,
+    live.pooler,
+  ].join("\n");
   const allShapes = [
     "loonext-api-key",
+    "loonext-app-token",
     "pooler-url-with-password",
     "stripe-live-restricted-key",
     "stripe-live-secret-key",

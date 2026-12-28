@@ -893,6 +893,52 @@ const AUDIT_LINES: Record<AuditAction, AuditLine> = {
     en: ({ who, title }) => `${who} revoked the API key ${title}`,
     fr: ({ who, title }) => `${who} a révoqué la clé API ${title}`,
   },
+  "app_connection.allowed": {
+    kind: "settings",
+    en: ({ who }) => `${who} allowed an app to connect`,
+    fr: ({ who }) => `${who} a autorisé la connexion d'une application`,
+  },
+  "app_connection.ended": {
+    kind: "settings",
+    en: ({ who }) => `${who} disconnected an app because a copy of its access was used`,
+    fr: ({ who }) => `${who} a déconnecté une application, car une copie de son accès a été utilisée`,
+  },
+  "app_connection.refresh_sent_twice": {
+    kind: "settings",
+    en: ({ who }) => `${who} refused a request that a connected app sent twice`,
+    fr: ({ who }) => `${who} a refusé une demande qu'une application connectée a envoyée deux fois`,
+  },
+  "app_limit.changed": {
+    kind: "settings",
+    en: ({ who }) => `${who} changed a limit for connected apps`,
+    fr: ({ who }) => `${who} a modifié une limite des applications connectées`,
+  },
+
+  "company_app.created": {
+    kind: "settings",
+    en: ({ who, title }) => `${who} created the app ${title}`,
+    fr: ({ who, title }) => `${who} a créé l'application ${title}`,
+  },
+  "company_app.changed": {
+    kind: "settings",
+    en: ({ who, title }) => `${who} changed what the app ${title} can do`,
+    fr: ({ who, title }) => `${who} a modifié ce que l'application ${title} peut faire`,
+  },
+  "company_app.token_replaced": {
+    kind: "settings",
+    en: ({ who, title }) => `${who} replaced the token of the app ${title}`,
+    fr: ({ who, title }) => `${who} a remplacé le jeton de l'application ${title}`,
+  },
+  "company_app.renamed": {
+    kind: "settings",
+    en: ({ who, title }) => `${who} renamed an app to ${title}`,
+    fr: ({ who, title }) => `${who} a renommé une application en ${title}`,
+  },
+  "company_app.removed": {
+    kind: "settings",
+    en: ({ who, title }) => `${who} removed the app ${title}`,
+    fr: ({ who, title }) => `${who} a supprimé l'application ${title}`,
+  },
 
   "billing.plan_changed": {
     kind: "billing",

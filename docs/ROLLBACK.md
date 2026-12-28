@@ -46,6 +46,22 @@ bash scripts/amazon/build.sh main set-flag --key kill:ai --company <uuid> --off 
 bash scripts/amazon/build.sh main set-flag --key kill:ai --company <uuid> --clear --apply   # undo
 ```
 
+**Connected apps** (D275) have switches of their own, read on an app's every
+request. One app off for every workspace, or every app at once while people go
+on working in Loonext. Nothing is disconnected, so an app carries on once it is
+back on:
+
+```bash
+bash scripts/amazon/build.sh main app-switch --app <id> --off --note "why" --apply
+bash scripts/amazon/build.sh main app-switch --everything --off --note "why" --apply
+bash scripts/amazon/build.sh main app-switch --app <id> --on --note "why" --apply   # back on
+```
+
+Off is the server's to press too; back on is the database owner's alone, which
+is why it runs beside the database. If a press says lock timeout, a press or a
+back on of the same switch was left unfinished: if it was not ours, end the
+server's database sessions, then press again.
+
 A per-workspace override beats the global switch in **both** directions, which
 is also how a fix ships to the founder's workspace first.
 
@@ -160,13 +176,26 @@ It takes effect at once, without a deploy. Everybody signs in again, because eac
 knows its own sign-ins. Later than that, mend it at Amazon.
 
 **Data was lost or damaged at Amazon.** The database can go back to any minute of the last
-14 days. That makes a second database beside the first, so nothing is overwritten:
+35 days. That makes a second database beside the first, so nothing is overwritten:
 
 ```bash
 aws rds restore-db-instance-to-point-in-time --region us-east-2 \
   --source-db-instance-identifier loonext \
   --target-db-instance-identifier loonext-restored \
   --restore-time <2026-01-31T12:00:00Z> \
+  --db-parameter-group-name <the first one's> --vpc-security-group-ids <the first one's> \
+  --publicly-accessible --enable-iam-database-authentication --deletion-protection \
+  --enable-cloudwatch-logs-exports '["postgresql"]'
+```
+
+**From before those 35 days** there is a copy of every Sunday, kept for 90 days. List them, and use the ARN of the one you want:
+
+```bash
+aws backup list-recovery-points-by-backup-vault --region us-east-2 --backup-vault-name loonext \
+  --query 'RecoveryPoints[].[CreationDate,RecoveryPointArn]' --output table
+aws rds restore-db-instance-from-db-snapshot --region us-east-2 \
+  --db-snapshot-identifier <that ARN> \
+  --db-instance-identifier loonext-restored --db-instance-class db.t4g.micro \
   --db-parameter-group-name <the first one's> --vpc-security-group-ids <the first one's> \
   --publicly-accessible --enable-iam-database-authentication --deletion-protection \
   --enable-cloudwatch-logs-exports '["postgresql"]'

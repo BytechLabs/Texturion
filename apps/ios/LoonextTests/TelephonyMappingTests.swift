@@ -11,10 +11,10 @@ import XCTest
 /// - `TelephonyMappingTests` — the CallKit-action <-> SDK-op table against
 ///   `SoftphoneCore` with a fake SDK + fake backend. Each CallKit action's
 ///   core-side half is what `CallsManager.wireCallKit` routes into:
-///   CXAnswerCallAction -> noteAnswerIntent + SDK answer; CXEndCallAction ->
-///   hangup/dismiss; CXSetHeldCallAction -> toggleHold; CXSetMutedCallAction
+///   CXAnswerCallAction -> answer; CXEndCallAction ->
+///   hangup/dismiss; CXSetHeldCallAction -> setHeld; CXSetMutedCallAction
 ///   -> setMuted; CXPlayDTMFCallAction -> dtmf per digit; the group swap is
-///   toggleHold on a held call (hold-active-then-unhold-target).
+///   setHeld(false) on a held call (hold-active-then-unhold-target).
 
 // MARK: - Fakes (the Android twins' FakeSdk/FakeHandle shapes, on MainActor)
 
@@ -40,10 +40,13 @@ private final class FakeHandle: SdkCallHandle {
 
     func answer() { answered = true }
 
+    /// Off for a leg whose connection is gone.
+    var saysWhenItEnds = true
+
     func end() {
         ended = true
         // The SDK reports DONE after a hangup — mirror it.
-        onPhase?(.ended)
+        if saysWhenItEnds { onPhase?(.ended) }
     }
 
     func hold() { holds += 1 }
@@ -73,12 +76,20 @@ private final class FakeSdk: SoftphoneSdk {
     var disconnects = 0
     var readyOnConnect = true
     var lastPushDeviceToken: String?
+    /// The call each connection was opened to fetch, nil for a registration.
+    var pushedCallIds: [String?] = []
     var nextOutboundSessionId: String?
     var placed: [Placed] = []
     var outboundHandles: [FakeHandle] = []
 
-    func connect(token: String, callerIdName: String, pushDeviceToken: String?) throws {
+    func connect(
+        token: String,
+        callerIdName: String,
+        pushDeviceToken: String?,
+        pushedCall: [String: Any]?
+    ) throws {
         connects += 1
+        pushedCallIds.append(pushedCall?["call_id"] as? String)
         lastPushDeviceToken = pushDeviceToken
         if readyOnConnect { onEvent?(.ready) }
     }
@@ -511,6 +522,296 @@ final class TelephonyMappingTests: XCTestCase {
         return op
     }
 
+    // MARK: pushed rings
+
+    /// What `CallsManager` does with a VoIP push, after telling CallKit.
+    @discardableResult
+    private func push(_ id: String, _ core: SoftphoneCore) -> Bool {
+        let ring = CallSnapshot(
+            id: id, direction: .inbound, peerName: "Incoming call", peerNumber: "", phase: .ringing
+        )
+        return core.ringFromPush(ring, companyId: "company-1", metadata: ["call_id": id])
+    }
+
+    private func patientCore(
+        inviteTimeout: Duration = .seconds(20),
+        answerTimeout: Duration = .seconds(12),
+        liveCheckEvery: Duration = .seconds(20)
+    ) -> (SoftphoneCore, FakeSdk, FakeBackend) {
+        let backend = FakeBackend()
+        let sdk = FakeSdk()
+        let core = SoftphoneCore(
+            api: backend, sdk: sdk, recoverDebounce: .milliseconds(5), readyTimeout: .seconds(5),
+            inviteTimeout: inviteTimeout, answerTimeout: answerTimeout, liveCheckEvery: liveCheckEvery
+        )
+        return (core, sdk, backend)
+    }
+
+    func testAPushedRingIsACallFromTheMomentThePushArrives() async throws {
+        let (core, sdk, _) = makeCore()
+        var gone = false
+        push("in-1", core)
+        XCTAssertEqual(.ringing, core.state.calls.first?.phase)
+        XCTAssertTrue(core.state.anyEngaged)
+        core.onState = { if !$0.liveCalls.contains(where: { $0.id == "in-1" }) { gone = true } }
+
+        // One connection, and it is the one that fetches this call.
+        try await waitFor("the push's connection") { sdk.connects == 1 }
+        XCTAssertEqual(["in-1"], sdk.pushedCallIds)
+        sdk.emit(.disconnected)
+        sdk.emit(.error("socket"))
+        sdk.emit(.ready)
+        XCTAssertFalse(gone, "the ring stays on screen while its INVITE is on the way")
+
+        sdk.ring(FakeHandle(id: "in-1", callControlId: "ccid"), name: "Dana", number: "+16045550109")
+        XCTAssertFalse(gone)
+        XCTAssertEqual(1, core.state.calls.count)
+        XCTAssertEqual("Dana", core.state.calls.first?.peerName)
+        XCTAssertEqual("+16045550109", core.state.calls.first?.peerNumber)
+    }
+
+    func testNothingElseConnectsWhileARingWaitsForItsInvite() async throws {
+        let (core, sdk, backend) = makeCore()
+        try await startReady(core)
+        push("in-1", core)
+        try await waitFor("the push's connection") { sdk.connects == 2 }
+
+        core.start(companyId: "company-1")
+        core.retryNow()
+        core.setPushDeviceToken("fresh")
+        push("in-1", core)
+        try await core.onIncomingCallPush(sessionId: sessionA)
+        try await Task.sleep(for: .milliseconds(60))
+
+        XCTAssertEqual([nil, "in-1"], sdk.pushedCallIds)
+        XCTAssertEqual(0, sdk.disconnects)
+        XCTAssertTrue(backend.ringMeCalls.isEmpty, "the push already brings the call")
+    }
+
+    func testAConnectionBeingMadeWhenAPushRingsBecomesThePushsOwn() async throws {
+        let (core, sdk, backend) = makeCore()
+        backend.whileMinting = { [weak core] in
+            guard let core, core.state.calls.isEmpty else { return }
+            self.push("in-1", core)
+        }
+        core.start(companyId: "company-1")
+        try await waitFor("the connection") { sdk.connects == 1 }
+        try await Task.sleep(for: .milliseconds(60))
+
+        XCTAssertEqual(["in-1"], sdk.pushedCallIds, "one connection, never a second that cuts it off")
+        XCTAssertEqual(1, backend.tokenMints)
+    }
+
+    func testAnInviteThatBeatsThePushsConnectionKeepsTheLineItCameOn() async throws {
+        let (core, sdk, backend) = makeCore()
+        try await startReady(core)
+        backend.whileMinting = { sdk.ring(FakeHandle(id: "in-1", callControlId: "ccid")) }
+        push("in-1", core)
+        try await waitFor("token") { backend.tokenMints == 2 }
+        try await Task.sleep(for: .milliseconds(30))
+
+        XCTAssertEqual(1, sdk.connects)
+        XCTAssertEqual(.ready, core.state.status)
+        XCTAssertEqual(.ringing, core.state.calls.first?.phase)
+    }
+
+    func testARingToSomeoneOnACallComesOverTheLineTheyAreOn() async throws {
+        let (core, sdk, _) = makeCore()
+        try await startReady(core)
+        let first = FakeHandle(id: "in-1", callControlId: "a")
+        sdk.ring(first)
+        core.answer("in-1")
+        first.report(.active)
+
+        push("in-2", core)
+        try await Task.sleep(for: .milliseconds(30))
+        XCTAssertEqual(1, sdk.connects)
+        XCTAssertEqual(.active, core.state.calls.first?.phase)
+
+        sdk.ring(FakeHandle(id: "in-2", callControlId: "b"))
+        XCTAssertEqual([.active, .ringing], core.state.calls.map(\.phase))
+    }
+
+    func testOpeningTheAppDuringACallLeavesItsConnectionAlone() async throws {
+        let (core, sdk, _) = makeCore()
+        try await startReady(core)
+        let ring = FakeHandle(id: "in-1", callControlId: "ccid")
+        sdk.ring(ring)
+        ring.report(.active)
+        sdk.emit(.disconnected)
+
+        core.start(companyId: "company-1")
+        try await Task.sleep(for: .milliseconds(30))
+
+        XCTAssertEqual(1, sdk.connects)
+        XCTAssertEqual(.active, core.state.calls.first?.phase)
+    }
+
+    func testAnAnswerBeforeTheInviteIsSentAsItLands() async throws {
+        let (core, sdk, _) = makeCore()
+        var sent: [String] = []
+        core.onEvent = { if case .answerSent(let id) = $0 { sent.append(id) } }
+        push("in-1", core)
+        XCTAssertTrue(core.answer("in-1"))
+        XCTAssertTrue(sent.isEmpty, "there is nothing to answer yet")
+
+        let ring = FakeHandle(id: "in-1", callControlId: "ccid")
+        sdk.ring(ring)
+        XCTAssertTrue(ring.answered)
+        XCTAssertEqual(["in-1"], sent)
+        ring.report(.active)
+        XCTAssertEqual("in-1", core.state.activeId)
+    }
+
+    func testAnAnswerThatNeverBecomesACallEndsAndTheNextCallRings() async throws {
+        let (core, sdk, _) = patientCore(answerTimeout: .milliseconds(30))
+        push("in-1", core)
+        core.answer("in-1")
+        try await waitFor("the ring to go") { core.state.calls.isEmpty }
+        XCTAssertFalse(core.answer("in-1"), "nothing is left to answer")
+
+        try await waitFor("a fresh connection") { core.state.status == .ready }
+        XCTAssertTrue(push("in-2", core))
+        sdk.ring(FakeHandle(id: "in-2", callControlId: "ccid"))
+        XCTAssertEqual("in-2", core.state.liveCalls.first?.id)
+    }
+
+    func testDecliningBeforeTheInviteHangsTheLateOneUp() async throws {
+        let (core, sdk, _) = makeCore()
+        push("in-1", core)
+        core.hangup("in-1")
+        XCTAssertTrue(core.state.calls.isEmpty)
+        XCTAssertFalse(push("in-1", core), "a push that arrives twice does not ring again")
+
+        let late = FakeHandle(id: "in-1", callControlId: "ccid")
+        sdk.ring(late)
+        XCTAssertTrue(late.ended)
+        XCTAssertTrue(core.state.calls.isEmpty, "it does not ring a second time")
+    }
+
+    func testARingWhoseInviteNeverComesEndsAndTheLineIsReadyAgain() async throws {
+        let (core, sdk, _) = patientCore(inviteTimeout: .milliseconds(40))
+        sdk.readyOnConnect = false
+        push("in-1", core)
+        try await waitFor("the ring to go") { core.state.calls.isEmpty }
+        XCTAssertFalse(core.state.anyEngaged)
+        sdk.emit(.disconnected)
+        sdk.readyOnConnect = true
+        try await waitFor("reconnect") { core.state.status == .ready }
+        XCTAssertEqual(["in-1", nil], sdk.pushedCallIds)
+    }
+
+    func testAThirdCallNeverRings() async throws {
+        let (core, sdk, _) = makeCore()
+        try await startReady(core)
+        for id in ["a", "b"] { sdk.ring(FakeHandle(id: id, callControlId: id)) }
+        XCTAssertFalse(push("in-3", core))
+        XCTAssertEqual(2, core.state.calls.count)
+    }
+
+    func testAnOutboundLegThatAPushAnnouncedConnectsInsteadOfRinging() async throws {
+        let (core, sdk, backend) = makeCore()
+        try await startReady(core)
+        backend.nextSessionId = sessionA
+        try await core.placeCall(displayName: "Ari", to: "+15552223333")
+        push("op-1", core)
+        let op = FakeHandle(id: "op-1", callControlId: "ccid")
+        sdk.ring(op, sessionHeader: sessionA)
+
+        XCTAssertTrue(op.answered)
+        XCTAssertEqual(["op-1"], core.state.calls.map(\.id))
+        XCTAssertEqual(.outbound, core.state.calls.first?.direction)
+        XCTAssertEqual(1, sdk.connects)
+    }
+
+    func testAConnectionThatNeverSaysAnythingIsTriedAgain() async throws {
+        let backend = FakeBackend()
+        let sdk = FakeSdk()
+        sdk.readyOnConnect = false
+        let core = SoftphoneCore(
+            api: backend, sdk: sdk, recoverDebounce: .milliseconds(5), readyTimeout: .milliseconds(30)
+        )
+        core.start(companyId: "company-1")
+        try await waitFor("a second try") { sdk.connects >= 2 }
+    }
+
+    // MARK: a call the other side ended
+
+    func testTheServersEndClosesACallThePhoneNetworkNeverSaidGoodbyeTo() async throws {
+        let (core, sdk, _) = makeCore()
+        try await startReady(core)
+        let ring = FakeHandle(id: "in-1", callControlId: "ccid")
+        sdk.ring(ring, sessionHeader: sessionA)
+        ring.report(.active)
+
+        core.onCallSessionEnded(sessionB)
+        XCTAssertEqual(.active, core.state.calls.first?.phase)
+        core.onCallSessionEnded(sessionA)
+
+        XCTAssertTrue(ring.ended)
+        XCTAssertEqual(.ended, core.state.calls.first?.phase)
+        XCTAssertFalse(core.state.anyEngaged, "the next call can ring")
+    }
+
+    func testComingBackToTheAppChecksThatTheCallIsStillGoing() async throws {
+        let (core, sdk, backend) = makeCore()
+        try await startReady(core)
+        let ring = FakeHandle(id: "in-1", callControlId: "ccid")
+        sdk.ring(ring, sessionHeader: sessionA)
+        ring.report(.active)
+
+        backend.liveState = "answered"
+        await core.checkLiveCalls()
+        XCTAssertEqual(.active, core.state.calls.first?.phase)
+
+        backend.liveState = "ended_answered"
+        await core.checkLiveCalls()
+        XCTAssertEqual(.ended, core.state.calls.first?.phase)
+    }
+
+    func testACallIsCheckedWhileItGoesOnToo() async throws {
+        let (core, sdk, backend) = patientCore(liveCheckEvery: .milliseconds(20))
+        try await startReady(core)
+        let ring = FakeHandle(id: "in-1", callControlId: "ccid")
+        sdk.ring(ring, sessionHeader: sessionA)
+        backend.liveState = "answered"
+        ring.report(.active)
+        try await Task.sleep(for: .milliseconds(60))
+        XCTAssertEqual(.active, core.state.calls.first?.phase)
+
+        backend.liveState = "ended_answered"
+        try await waitFor("the end") { core.state.calls.first?.phase == .ended }
+    }
+
+    func testEndEndsTheCallThoughTheLegBehindItIsGone() async throws {
+        let (core, sdk, _) = makeCore()
+        try await startReady(core)
+        let ring = FakeHandle(id: "in-1", callControlId: "ccid")
+        ring.saysWhenItEnds = false
+        sdk.ring(ring)
+        ring.report(.active)
+
+        core.hangup("in-1")
+        XCTAssertEqual(.ended, core.state.calls.first?.phase)
+        XCTAssertFalse(core.state.anyEngaged)
+
+        ring.report(.active)
+        XCTAssertEqual(.ended, core.state.calls.first?.phase, "a leg that was let go can't come back")
+    }
+
+    func testSwitchingWorkspaceEndsTheCallItsConnectionCarried() async throws {
+        let (core, sdk, _) = makeCore()
+        try await startReady(core)
+        let ring = FakeHandle(id: "in-1", callControlId: "ccid")
+        sdk.ring(ring)
+        ring.report(.active)
+
+        core.start(companyId: "company-2")
+
+        XCTAssertFalse(core.state.anyEngaged)
+        try await waitFor("reconnect") { sdk.connects == 2 }
+    }
+
     // MARK: signing out
 
     func testSigningOutHangsUpAndLeavesThePhoneNetwork() async throws {
@@ -869,25 +1170,6 @@ final class TelephonyMappingTests: XCTestCase {
         XCTAssertEqual(.held, core.state.calls.first { $0.id == "in-1" }?.phase)
     }
 
-    func testNoteAnswerIntentHoldsTheActiveCallWithoutAnsweringItself() async throws {
-        // The CallKit answer path: the SDK's answerFromCallkit does the
-        // answer; the core runs ONLY the call-waiting bookkeeping.
-        let (core, sdk, _) = makeCore()
-        try await startReady(core)
-
-        let first = FakeHandle(id: "in-1")
-        sdk.ring(first, name: "First")
-        core.answer("in-1")
-        first.report(.active)
-
-        let second = FakeHandle(id: "in-2")
-        sdk.ring(second, name: "Second")
-        core.noteAnswerIntent("in-2")
-
-        XCTAssertEqual(1, first.holds)
-        XCTAssertFalse(second.answered, "the SDK CallKit path answers, not the core")
-    }
-
     func testAThirdConcurrentInboundIsDeclinedImmediately() async throws {
         let (core, sdk, _) = makeCore()
         try await startReady(core)
@@ -923,7 +1205,7 @@ final class TelephonyMappingTests: XCTestCase {
         second.report(.active)
 
         // Swap back to the first call (the group-swap op).
-        core.toggleHold("in-1")
+        core.setHeld("in-1", held: false)
         XCTAssertEqual(1, second.holds, "the active second call got an SDK hold")
         XCTAssertEqual(1, first.unholds, "the held first call got an SDK unhold")
     }
@@ -934,16 +1216,16 @@ final class TelephonyMappingTests: XCTestCase {
         let handle = try await placeAndConnect(core, sdk, backend, session: sessionA, opId: "op-1")
         handle.report(.active)
 
-        core.toggleHold(handle.id)
+        core.setHeld(handle.id, held: true)
         XCTAssertEqual(1, handle.holds)
         // A second command before the SDK reports back must not fight the
         // first (pendingHold single-flight).
-        core.toggleHold(handle.id)
+        core.setHeld(handle.id, held: true)
         XCTAssertEqual(1, handle.holds)
         XCTAssertEqual(0, handle.unholds)
 
         handle.report(.held)
-        core.toggleHold(handle.id)
+        core.setHeld(handle.id, held: false)
         XCTAssertEqual(1, handle.unholds)
     }
 
@@ -1237,7 +1519,7 @@ final class TelephonyMappingTests: XCTestCase {
     func testAFailedAnswerRebuildsTheZombieSocketExactlyOnce() async throws {
         // #195 F5: an ANSWERED ring that never goes active is the zombie-socket
         // signature — drop the stuck presentation and rebuild the socket once.
-        let (core, sdk, backend) = makeCore()
+        let (core, sdk, backend) = patientCore(answerTimeout: .milliseconds(30))
         try await startReady(core)
 
         let ringLeg = FakeHandle(id: "in-1", callControlId: "ccid-1")
@@ -1247,8 +1529,7 @@ final class TelephonyMappingTests: XCTestCase {
         // No active report ever lands — the leg is stuck ringing.
         XCTAssertEqual(.ringing, core.state.calls.first?.phase)
 
-        core.forceRecoverAfterAnswerFailure(stuckId: "in-1")
-        XCTAssertTrue(core.state.calls.isEmpty, "the stuck answered ring was dropped")
+        try await waitFor("the stuck answered ring to go") { core.state.calls.isEmpty }
 
         try await waitFor("socket rebuild after answer failure") {
             core.state.status == .ready && backend.tokenMints == 2
@@ -1258,7 +1539,7 @@ final class TelephonyMappingTests: XCTestCase {
 
     func testAnswerFailureNeverRebuildsWhileAnotherCallIsEngaged() async throws {
         // #195 F5 gate: a genuinely engaged second call vetoes the rebuild.
-        let (core, sdk, backend) = makeCore()
+        let (core, sdk, backend) = patientCore(answerTimeout: .milliseconds(30))
         try await startReady(core)
 
         let live = FakeHandle(id: "in-1", callControlId: "ccid-1")
@@ -1270,10 +1551,8 @@ final class TelephonyMappingTests: XCTestCase {
         sdk.ring(stuck, name: "Second")
         core.answer("in-2") // stays ringing — never binds
 
-        core.forceRecoverAfterAnswerFailure(stuckId: "in-2")
-
         // The stuck ring is dropped, but the live call vetoes the rebuild.
-        XCTAssertNil(core.state.calls.first { $0.id == "in-2" })
+        try await waitFor("the stuck ring to go") { !core.state.calls.contains { $0.id == "in-2" } }
         XCTAssertEqual(.active, core.state.calls.first { $0.id == "in-1" }?.phase)
         try await Task.sleep(for: .milliseconds(50))
         XCTAssertEqual(1, sdk.connects, "an engaged leg vetoed the socket rebuild")

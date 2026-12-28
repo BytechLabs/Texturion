@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.37.0](https://github.com/BytechLabs/Texturion/compare/api-v0.36.1...api-v0.37.0) (2026-12-28)
+
+
+### Features
+
+* **clients:** what needs you now is one short list ([#1493](https://github.com/BytechLabs/Texturion/issues/1493)) ([efaa1cb](https://github.com/BytechLabs/Texturion/commit/efaa1cbbbee616844ed422644f2997661611c684))
+
+
+### Bug Fixes
+
+* **api:** a photo opens when its small copy is gone ([#1529](https://github.com/BytechLabs/Texturion/issues/1529)) ([b9c4a2e](https://github.com/BytechLabs/Texturion/commit/b9c4a2e3f819969a4782c5742915b689d4cc2b23))
+* **api:** overnight hours and your own emergency words count ([#1539](https://github.com/BytechLabs/Texturion/issues/1539)) ([6a711aa](https://github.com/BytechLabs/Texturion/commit/6a711aa944bc2c50e4dd60cef82c0288cd6fdb58))
+* **api:** reminders name the right day and go on after a yes ([#1540](https://github.com/BytechLabs/Texturion/issues/1540)) ([e7b5bef](https://github.com/BytechLabs/Texturion/commit/e7b5bef7591716e571ccf1141998238150032e4b))
+* **api:** tell api clients how long to wait at the limit ([#1527](https://github.com/BytechLabs/Texturion/issues/1527)) ([1c08179](https://github.com/BytechLabs/Texturion/commit/1c081799644759a58b1e9bab621aa3125eb54a7a))
+* **contacts:** merging customers keeps every address and detail ([#1546](https://github.com/BytechLabs/Texturion/issues/1546)) ([15075b3](https://github.com/BytechLabs/Texturion/commit/15075b3a22767f5d68813c4525217bfd06cfabd8))
+* **ios:** sign in with Apple, and with Google from Chrome ([#1583](https://github.com/BytechLabs/Texturion/issues/1583)) ([d2a9c00](https://github.com/BytechLabs/Texturion/commit/d2a9c00c40180c610a2b1e64c8787e7324edc108))
+
 ## [0.36.1](https://github.com/BytechLabs/Texturion/compare/api-v0.36.0...api-v0.36.1) (2026-12-27)
 
 
