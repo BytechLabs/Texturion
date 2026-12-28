@@ -98,6 +98,18 @@ begin
   perform pg_temp.want('A weekend is closed', public.dispatch_day_closed(company, tue + 4), 'closed');
   perform pg_temp.want('A holiday is closed', public.dispatch_day_closed(company, tue + 28), 'holiday');
   perform pg_temp.want('A working day is open', public.dispatch_day_closed(company, tue), null);
+
+  -- A shut week with one day open in it: the day counts, whichever was entered first.
+  update public.companies set business_hours_exceptions = business_hours_exceptions || jsonb_build_array(
+      jsonb_build_object('from', tue + 34, 'to', tue + 38, 'hours', null),
+      jsonb_build_object('from', tue + 36, 'to', tue + 36, 'hours', jsonb_build_object('open', '10:00', 'close', '12:00')))
+   where id = company;
+  perform pg_temp.want('The shut week', public.dispatch_day_closed(company, tue + 35), 'holiday');
+  perform pg_temp.want('The open day in it', public.dispatch_day_closed(company, tue + 36), null);
+  perform pg_temp.want('The Planner says the same',
+    (select string_agg(day ->> 'closed', ' ' order by day ->> 'date')
+       from jsonb_array_elements(public.api_dispatch_read(company, owner_id, tue + 35, 3, null) -> 'days') day), 'true false true');
+
   select id into third from public.tasks where series_id = series and occurrence_no = 3;
   delete from public.task_schedule_blocks b using public.tasks t where t.id = b.task_id and t.series_id = series;
   result := public.api_planner_save_repeating(company, owner_id,
