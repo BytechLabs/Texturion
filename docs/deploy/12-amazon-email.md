@@ -60,3 +60,6 @@ on top.
 
 Make a new one in **IAM → Users → loonext-email-sender → Security credentials**, set
 both Worker secrets, then deactivate and delete the old one there.
+
+For the key Gmail uses, run `node scripts/amazon/gmail-key.mjs`, put the new username and
+password into Gmail, then deactivate and delete the old one under `loonext-gmail-sender`.

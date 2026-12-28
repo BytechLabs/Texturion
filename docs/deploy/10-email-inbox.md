@@ -54,14 +54,19 @@ Mail to those addresses now lands in your personal inbox. Filters/labels in Gmai
 
 Replying from your personal address looks amateur; wire Gmail's "Send mail as":
 
-1. In the AWS email project ([12](./12-amazon-email.md)), **SES → SMTP settings → Create
-   SMTP credentials**. In IAM, let that user send only from `support@loonext.com`: copy
-   the policy of `loonext-email-sender` and change the address. The key of the app sends
-   from `noreply@` only, so it can't be used here.
+The app's own key sends from `noreply@` only. Gmail has one of its own, of the user
+`loonext-gmail-sender` in [`amazon-email.yaml`](./amazon-email.yaml). It can send from
+every address at `loonext.com` except `noreply@`, so `info@` or `billing@` later needs
+no second one, only a route in section A.
+
+1. Sign in to the AWS email project ([12](./12-amazon-email.md)) with `aws login`, then run
+   `node scripts/amazon/gmail-key.mjs`. In that project **Systems Manager → Parameter
+   Store** then has `/loonext/gmail/username` and `/loonext/gmail/password`. **Show
+   decrypted value** shows them.
 2. Gmail → Settings → **Accounts and Import → Send mail as → Add another email address**.
 3. Name: `Loonext Support`, address `support@loonext.com`, untick "treat as alias".
-4. SMTP server: the one on the SES page, port `587`, with the username and password of
-   step 1.
+4. SMTP server `email-smtp.us-east-2.amazonaws.com`, port `587`, TLS, with the username
+   and password of step 1.
 5. Verify with the code Gmail sends (it arrives via the Email Routing forward).
 
 ## C. DNS records checklist (deliverability + anti-spoofing, industry standard)
