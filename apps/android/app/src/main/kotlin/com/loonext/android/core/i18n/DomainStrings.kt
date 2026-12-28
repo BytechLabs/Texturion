@@ -553,11 +553,11 @@ object DomainStrings : AppStrings.Section {
         "domain.handoverWhereAuthenticator" to
             "Open your authenticator app and enter the six-digit code it shows.",
         "domain.handoverWhereEmail" to
-            "We've emailed a six-digit code to the address on your account. " +
-            "It works once, and expires in ten minutes.",
+            "We emailed a code to the address on your account.",
         "domain.handoverField" to "Six-digit code",
         "domain.handoverSubmit" to "Confirm",
-        "domain.handoverResend" to "Send it again",
+        "domain.handoverResend" to "Send a new code",
+        "domain.handoverResent" to "New code sent",
         // ONE message for wrong, expired, already used, and out of attempts —
         // the server refuses to distinguish them, so the client must not invent
         // a distinction it declined to make.
@@ -1151,11 +1151,11 @@ object DomainStrings : AppStrings.Section {
             "Ouvrez votre application d'authentification et entrez le code à six " +
             "chiffres qu'elle affiche.",
         "domain.handoverWhereEmail" to
-            "Nous avons envoyé un code à six chiffres par courriel à l'adresse de " +
-            "votre compte. Il fonctionne une seule fois et expire dans dix minutes.",
+            "Nous avons envoyé un code par courriel à l'adresse de votre compte.",
         "domain.handoverField" to "Code à six chiffres",
         "domain.handoverSubmit" to "Confirmer",
-        "domain.handoverResend" to "Envoyer de nouveau",
+        "domain.handoverResend" to "Envoyer un nouveau code",
+        "domain.handoverResent" to "Nouveau code envoyé",
         "domain.handoverRejected" to
             "Ce code n'a pas fonctionné. Demandez-en un nouveau et réessayez.",
 

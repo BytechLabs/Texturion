@@ -209,6 +209,7 @@ export const miscEn = {
      cases where no server sentence exists: the client refused before sending,
      and the body came back unreadable. */
   apiSignedOut: "You're signed out. Sign in again.",
+  codeNotEntered: "Nothing changed. The code wasn't entered.",
   apiServerError: "Something went wrong on our end. Try again in a moment.",
 
   /* ── Un-blocking notifications, per browser (lib/push/support.ts) ─────────
@@ -474,6 +475,7 @@ export const miscFr: Translated<typeof miscEn> = {
 
   // --- Les deux phrases du client API ---------------------------------------
   apiSignedOut: "Vous êtes déconnecté. Connectez-vous de nouveau.",
+  codeNotEntered: "Rien n’a changé, car le code n’a pas été entré.",
   apiServerError:
     "Une erreur s'est produite de notre côté. Réessayez dans un moment.",
 

@@ -28,6 +28,8 @@ data class ErrorEnvelope(val error: ErrorBody) {
          * that finds the failure in the logs.
          */
         val request_id: String? = null,
+        /** The action that needs a code first. The same request goes through once it is given. */
+        val prove: String? = null,
     )
 }
 
@@ -99,6 +101,8 @@ class ApiException(
     val messageKey: String? = null,
     /** Values for a `{name}` inside [messageKey]'s sentence. */
     val messageVars: Map<String, String> = emptyMap(),
+    /** The action the server wants proved first. See [com.loonext.android.core.ownership.ProofDesk]. */
+    val prove: String? = null,
 ) : Exception(message)
 
 /**

@@ -61,6 +61,10 @@ internal class TaskTestServer(private val preferences: SessionPreferencesRule) :
     @Volatile
     var refusal: MockResponse? = null
 
+    /** Answers a write by its route before anything else does, or null to leave it. */
+    @Volatile
+    var writes: (String) -> MockResponse? = { null }
+
     fun answer(route: String, body: String) {
         answers[route] = MockResponse(body = body)
     }
@@ -111,6 +115,7 @@ internal class TaskTestServer(private val preferences: SessionPreferencesRule) :
             if (path != "/v1/tasks/enrich") sent += "$route$query $body".trim()
             if (route == "POST /v1/tasks") keys += request.headers["Idempotency-Key"].orEmpty()
             refusal?.let { return it }
+            writes(route)?.let { return it }
             if (path.startsWith("/v1/tasks/t1/checklist")) return changeChecklist(request.method, path.substringAfter("checklist").trim('/'), body)
             if (path == "/v1/tasks/t1" && request.method == "PATCH") change(Json.parseToJsonElement(body).jsonObject)
             if (path == "/v1/tasks/t1/subscription") task = JsonObject(task + ("subscribed" to JsonPrimitive(request.method != "DELETE")))

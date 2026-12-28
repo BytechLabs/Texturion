@@ -47,6 +47,7 @@ import { billingRecipients } from "../billing/recipients";
 import { emailLayout, escapeHtml, renderEmailHtml } from "../email/html";
 import { capture } from "../analytics/posthog";
 import { requireCapability } from "../auth/company";
+import { requireProofToGiveRole } from "../auth/confirm-action";
 import { revokeSessions } from "../auth/revoke-sessions";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
@@ -289,6 +290,8 @@ teamRoutes.patch("/members/:id", requireCapability("team.manage"), async (c) => 
       { key: SELF_DOWNGRADE_REQUIRED_MESSAGE_KEY },
     );
   }
+  const refused = await requireProofToGiveRole(c, body.role, target.role as MemberRole);
+  if (refused) return refused;
 
   const updated = unwrap<Record<string, unknown>[]>(
     await db
@@ -843,6 +846,8 @@ async function createOrResendInvite(c: Context<AppEnv>) {
   if (body && !body.email && !body.name) {
     return errorResponse(c, "validation_failed", "Say who the link is for.", { key: "apiRefusals.teamLinkNeedsName" });
   }
+  const refused = body && (await requireProofToGiveRole(c, body.role));
+  if (refused) return refused;
   const db = getDb(env);
   // Used only when the invite turns out to be a link.
   const token = generateToken();
@@ -1033,6 +1038,8 @@ teamRoutes.patch("/invites/:id", requireCapability("team.manage"), async (c) => 
   );
   if (!current) return errorResponse(c, "not_found", "No pending invite to change.", { key: "apiRefusals.teamInviteGone" });
   if (role && current.email === null && roleHasCapability(role, "team.manage")) return linkNeedsAnEmail(c);
+  const refused = role && (await requireProofToGiveRole(c, role, current.role as MemberRole));
+  if (refused) return refused;
 
   const changed = unwrap<unknown>(
     await db.from("invites").update({ role, numbers })

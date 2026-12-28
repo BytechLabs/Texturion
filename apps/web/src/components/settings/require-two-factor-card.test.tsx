@@ -427,7 +427,7 @@ describe("…and when the server asks who is doing this", () => {
     mount(card());
     turnItOff();
 
-    // A dialog whose only working control is "Send it again" has wasted a trip.
+    // A dialog whose only working control is "Send a new code" has wasted a trip.
     // `relax_mfa` is this card's action: a code minted for a different one is
     // refused by the same server it would be posted back to.
     expect(requestCode).toHaveBeenCalledWith("relax_mfa");
@@ -498,7 +498,7 @@ describe("…and when the server asks who is doing this", () => {
       screen.queryByRole("button", { name: sayEnglish(HANDOVER_CONFIRM_SUBMIT) }),
     ).toBeNull();
     expect(busySubmit().disabled).toBe(true);
-    // "Send it again" goes with it. A fresh code minted over a save already carrying
+    // "Send a new code" goes with it. A fresh code minted over a save already carrying
     // the old one invalidates the digits in flight — the same lockout, from the
     // other end.
     expect(

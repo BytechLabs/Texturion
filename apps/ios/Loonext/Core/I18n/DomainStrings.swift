@@ -483,11 +483,11 @@ enum DomainStrings {
             "domain.handoverWhereAuthenticator":
                 "Open your authenticator app and enter the six-digit code it shows.",
             "domain.handoverWhereEmail":
-                "We've emailed a six-digit code to the address on your account. It "
-                + "works once, and expires in ten minutes.",
+                "We emailed a code to the address on your account.",
             "domain.handoverField": "Six-digit code",
             "domain.handoverSubmit": "Confirm",
-            "domain.handoverResend": "Send it again",
+            "domain.handoverResend": "Send a new code",
+            "domain.handoverResent": "New code sent",
             "domain.handoverRejected":
                 "That code didn't work. Ask for a new one and try again.",
             // ── An arrow and a circle on a photo — PhotoMarkup.swift ────────────────
@@ -994,12 +994,11 @@ enum DomainStrings {
                 "Ouvrez votre application d'authentification et entrez le code à six "
                 + "chiffres qu'elle affiche.",
             "domain.handoverWhereEmail":
-                "Nous avons envoyé un code à six chiffres par courriel à l'adresse de "
-                + "votre compte. Il fonctionne une seule fois et expire dans dix "
-                + "minutes.",
+                "Nous avons envoyé un code par courriel à l'adresse de votre compte.",
             "domain.handoverField": "Code à six chiffres",
             "domain.handoverSubmit": "Confirmer",
-            "domain.handoverResend": "Envoyer de nouveau",
+            "domain.handoverResend": "Envoyer un nouveau code",
+            "domain.handoverResent": "Nouveau code envoyé",
             "domain.handoverRejected":
                 "Ce code n'a pas fonctionné. Demandez-en un nouveau et réessayez.",
             // ── An arrow and a circle on a photo — PhotoMarkup.swift ────────────────

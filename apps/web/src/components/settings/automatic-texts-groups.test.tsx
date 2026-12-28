@@ -35,12 +35,12 @@ afterEach(cleanup);
 
 describe("asking how it went after a task", () => {
   it("shows the text a customer gets, with the business named", () => {
-    open();
+    open({ rating_ask_enabled: true });
     expect(screen.queryByText(/Thanks for having Ace Plumbing out/)).not.toBeNull();
   });
 
-  it("puts its timing away while it is off", () => {
-    open({ rating_ask_enabled: false });
+  it("is off, with its timing away, until somebody turns it on (D316)", () => {
+    open();
     expect(screen.queryByLabelText("Wait before asking")).toBeNull();
     expect(screen.queryByText(/Thanks for having/)).toBeNull();
   });
@@ -48,7 +48,7 @@ describe("asking how it went after a task", () => {
   it("saves the one setting that changed", () => {
     open();
     fireEvent.click(screen.getByRole("switch", { name: "Ask how it went after a task" }));
-    expect(save.mock.calls[0][0]).toEqual({ rating_ask_enabled: false });
+    expect(save.mock.calls[0][0]).toEqual({ rating_ask_enabled: true });
   });
 });
 
@@ -79,8 +79,8 @@ describe("more options", () => {
     expect(screen.queryByText(WAITS)).toBeNull();
   });
 
-  it("read an older server's missing settings as on", () => {
-    open();
+  it("read an older server's missing holds as on", () => {
+    open({ rating_ask_enabled: true });
     fireEvent.click(screen.getByRole("button", MORE));
     for (const control of screen.getAllByRole("switch")) {
       expect(control.getAttribute("aria-checked")).toBe("true");

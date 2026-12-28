@@ -59,7 +59,7 @@ internal object AutoTexts {
         listOf(30, 60, 180, 360, 720, 1440), 180,
     ) { it.auto_reply_cooldown_minutes }
 
-    /** One boolean setting; every boolean defaults on. */
+    /** One boolean setting. The holds start on, and what texts a customer starts off (D316). */
     class BoolField(
         val key: String,
         val labelKey: String,

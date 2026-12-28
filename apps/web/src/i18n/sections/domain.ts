@@ -151,12 +151,13 @@ export const domainEn = {
    */
   handoverField: "Six-digit code",
   handoverRejected: "That code didn't work. Ask for a new one and try again.",
-  handoverResend: "Send it again",
+  handoverResend: "Send a new code",
+  handoverResent: "New code sent",
   handoverSubmit: "Confirm",
   handoverSubmitting: "Confirming…",
   handoverTitle: "Confirm it's you",
   handoverWhereAuthenticator: "Open your authenticator app and enter the six-digit code it shows.",
-  handoverWhereEmail: "We've emailed a six-digit code to the address on your account. It works once, and expires in ten minutes.",
+  handoverWhereEmail: "We emailed a code to the address on your account.",
 
 
   /*
@@ -489,12 +490,13 @@ export const domainFr: Translated<typeof domainEn> = {
 
   handoverField: "Code à six chiffres",
   handoverRejected: "Ce code n'a pas fonctionné. Demandez-en un nouveau et réessayez.",
-  handoverResend: "Envoyer de nouveau",
+  handoverResend: "Envoyer un nouveau code",
+  handoverResent: "Nouveau code envoyé",
   handoverSubmit: "Confirmer",
   handoverSubmitting: "Confirmation…",
   handoverTitle: "Confirmez votre identité",
   handoverWhereAuthenticator: "Ouvrez votre application d'authentification et entrez le code à six chiffres qu'elle affiche.",
-  handoverWhereEmail: "Nous avons envoyé un code à six chiffres par courriel à l'adresse de votre compte. Il fonctionne une seule fois et expire dans dix minutes.",
+  handoverWhereEmail: "Nous avons envoyé un code par courriel à l'adresse de votre compte.",
 
 
   categoryAssignments: "Conversations et tâches qui me sont assignées",

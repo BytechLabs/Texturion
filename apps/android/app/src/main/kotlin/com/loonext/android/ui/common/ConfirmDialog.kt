@@ -15,6 +15,7 @@ import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -22,6 +23,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.t
+
+/** True while the app asks for a code: the dialog that led to it steps aside until then. */
+val LocalAskingForCode = compositionLocalOf { false }
 
 /**
  * #733: the one confirm dialog. Calm body copy, an outline Cancel and a filled
@@ -57,6 +61,7 @@ fun ConfirmDialog(
     /** A body with a compact time in it: what a screen reader says in place of [body]. */
     bodySpoken: String? = null,
 ) {
+    if (LocalAskingForCode.current) return
     AlertDialog(
         onDismissRequest = { if (!pending && dismissLabel != null) onDismiss() },
         title = { Text(title) },

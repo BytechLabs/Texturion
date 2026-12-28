@@ -268,6 +268,9 @@ const ambientEmailRoutes: FetchRoute[] = [
     url.pathname === "/rest/v1/webhook_endpoints"
       ? Response.json([])
       : undefined,
+  // Every delete is counted. Nobody has deleted much.
+  (url) =>
+    url.pathname === "/rest/v1/rpc/api_count_deletes" ? Response.json(true) : undefined,
 ];
 
 /** A PostgREST table write that did not ask for its rows back: no `.select()` after it. */

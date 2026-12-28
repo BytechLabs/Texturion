@@ -110,6 +110,7 @@ import com.loonext.android.features.onboarding.MemberOrientation
 import com.loonext.android.features.onboarding.MicrophoneAsk
 import com.loonext.android.features.onboarding.NotificationPrimer
 import com.loonext.android.features.onboarding.shouldShowOrientation
+import com.loonext.android.features.settings.ProofPrompt
 import com.loonext.android.features.settings.RegistrationScreen
 import com.loonext.android.features.settings.LEAD_SOURCES_ANCHOR
 import com.loonext.android.features.settings.NEEDS_YOU_ANCHOR
@@ -572,11 +573,13 @@ private fun Root(graph: AppGraph, deepLinks: MutableStateFlow<DeepLink?>) {
         }
 
         is RootState.Ready -> key(current.companyId) {
-            ReadyShell(
-                graph, current.me, current.companyId, root, deepLinks,
-                staleWorkspace = current.stale,
-                justPaid = paidCompanyId == current.companyId,
-            )
+            ProofPrompt(graph, current.me.user_id) {
+                ReadyShell(
+                    graph, current.me, current.companyId, root, deepLinks,
+                    staleWorkspace = current.stale,
+                    justPaid = paidCompanyId == current.companyId,
+                )
+            }
         }
     }
 }

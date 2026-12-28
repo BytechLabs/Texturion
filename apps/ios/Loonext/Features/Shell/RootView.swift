@@ -78,6 +78,7 @@ struct RootView: View {
                     justPaid: unpaidCompanyId == companyId
                 )
                 .id(companyId) // workspace switch = fresh shell state
+                .modifier(ProofPromptHost(graph: graph))
             }
         }
         // #218: the adaptive Paper & Olive canvas sits behind EVERY gate state,

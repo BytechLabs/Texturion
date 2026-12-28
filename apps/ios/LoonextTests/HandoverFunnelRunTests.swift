@@ -118,11 +118,11 @@ final class HandoverFunnelRunTests: XCTestCase {
                         #"{"error":{"code":"mfa_reprove_required","#
                             + #""message":"Confirm with your authenticator app."}}"#
                     )
-            // GET /v1/mfa lists VERIFIED factors only, so the first is a real one.
+            // GET /v1/mfa lists VERIFIED factors only. The code comes from the second one.
             case "/v1/mfa":
                 return (
                     200,
-                    #"{"enrolled":true,"factors":[{"id":"factor-1","#
+                    #"{"enrolled":true,"factors":[{"id":"factor-0"},{"id":"factor-1","#
                         + #""friendly_name":"Phone","status":"verified"}]}"#
                 )
             default:
@@ -137,6 +137,9 @@ final class HandoverFunnelRunTests: XCTestCase {
         Recorder { path, _ in
             if path.hasSuffix("/challenge") {
                 return (200, #"{"id":"chal-1"}"#)
+            }
+            if path.hasSuffix("/factor-0/verify") {
+                return (422, "{}")
             }
             if path.hasSuffix("/verify") {
                 return (
@@ -289,7 +292,7 @@ final class HandoverFunnelRunTests: XCTestCase {
             gotrue.seen.contains { $0.path.hasSuffix("/challenge") },
             "the provider was never asked to challenge the factor: \(gotrue.paths)"
         )
-        let verifies = gotrue.seen.filter { $0.path.hasSuffix("/verify") }
+        let verifies = gotrue.seen.filter { $0.path.hasSuffix("/factor-1/verify") }
         XCTAssertEqual(verifies.count, 1, "expected exactly one verify, got \(verifies.count)")
         XCTAssertTrue(
             verifies.first?.body.contains(code) == true,

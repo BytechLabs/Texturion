@@ -327,7 +327,7 @@ describe("releasing a text-enabled number, when the server asks who is doing thi
     refuseOnce("confirmation_code_required");
     pressRemoveTexting();
 
-    // A dialog whose only working control is "Send it again" has wasted a trip.
+    // A dialog whose only working control is "Send a new code" has wasted a trip.
     expect(requestCode).toHaveBeenCalledWith("release_number");
     await answer("123456");
 
@@ -349,7 +349,7 @@ describe("releasing a text-enabled number, when the server asks who is doing thi
     // stayed green.
     //
     // The sequence is ordinary. The code has not arrived, so the owner presses
-    // "Send it again" — and then, while that request is still out, presses Confirm
+    // "Send a new code" — and then, while that request is still out, presses Confirm
     // on digits from the older email. Without the guard that fires a DELETE at the
     // number a second time.
     refuseOnce("confirmation_code_required");

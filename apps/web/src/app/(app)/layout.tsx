@@ -9,6 +9,7 @@ import { AppShell } from "@/components/shell/app-shell";
 import { MfaGate } from "@/components/shell/mfa-gate";
 import { PhoneLineProvider } from "@/components/shell/phone-line";
 import { PortalScope } from "@/components/shell/portal-scope";
+import { ProofPrompt } from "@/components/shell/proof-prompt";
 import { UpdatePrompt } from "@/components/shell/update-prompt";
 import { InertWhileAriaHidden } from "@/components/a11y/inert-while-aria-hidden";
 import { Toaster } from "@/components/ui/sonner";
@@ -79,6 +80,7 @@ export default function AppLayout({
               it is the same class of concern: a rule about what happens to the
               app while something is portalled over it. */}
           <InertWhileAriaHidden />
+          <ProofPrompt />
           {/* app-scope: calm palette + Golos; font-sans now resolves to Golos
               here. h-svh so the shell owns the viewport. */}
           <div

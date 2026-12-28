@@ -29,6 +29,7 @@ import com.loonext.android.core.diag.Telemetry
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.UiLocale
 import com.loonext.android.core.net.ApiClient
+import com.loonext.android.core.ownership.ProofDesk
 import com.loonext.android.core.net.ConnectionWatch
 import com.loonext.android.core.realtime.RealtimeClient
 import com.loonext.android.core.update.InstallUpdateWhenAway
@@ -139,6 +140,7 @@ class AppGraph(
         offlineReads = offlineReads,
         isOffline = { connectionWatch.offline.value },
         savedTicks = { outbox.savedTicks() },
+        proofs = ProofDesk(appScope),
     )
     /**
      * #339: the public update policy. Its own client-free repository on

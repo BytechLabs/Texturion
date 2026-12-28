@@ -167,6 +167,7 @@ const SUITES = [
   "thread_summary",
   "dashboard_panels",
   "ownership_codes",
+  "proof_before_deleting",
   "work_phase",
   "referral_months",
   "referral_payout",
