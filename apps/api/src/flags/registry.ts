@@ -113,6 +113,18 @@ export const FEATURE_FLAGS = {
     owner: "founder",
     removeBy: "2030-01-01",
   },
+  // -------------------------------------------------------------------------
+  // Rollouts. Default OFF, switched on for one workspace at a time.
+  // -------------------------------------------------------------------------
+  "rollout:lou": {
+    what:
+      "Lets the people of a workspace ask Lou about its records (D267). Off, the " +
+      "workspace is answered as if Lou was never set up, and nothing is read or spent.",
+    default: false,
+    kind: "rollout",
+    owner: "founder",
+    removeBy: "2027-06-30",
+  },
 } as const satisfies Record<string, FlagSpec>;
 
 export type FlagKey = keyof typeof FEATURE_FLAGS;
