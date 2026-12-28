@@ -38,6 +38,7 @@ import { getDb } from "../db";
 import { getEnv } from '../env';
 import type { Env } from '../env';
 import { ApiError, errorResponse } from "../http/errors";
+import { findKeptNumber } from "../telnyx/kept-numbers";
 import { uploadPortDocument } from "../telnyx/porting";
 import { attachHostedOrderDocuments, cancelTextEnablement, deleteHostedOrder, expireTextEnablementOrders, ORDER_COLUMNS, requestHostedVerificationCodes, resumeTextEnablement, submitHostedVerificationCode } from '../telnyx/text-enablement';
 import type { TextEnablementOrderRow } from '../telnyx/text-enablement';
@@ -256,6 +257,8 @@ textEnablementRoutes.post("/", requireCapability("numbers.manage"), async (c) =>
     phoneE164: body.phone_e164,
     companyId,
   });
+
+  if (await findKeptNumber(db, body.phone_e164)) return numberInUse(c);
 
   // #108/#110: text-enable a number INTO capacity the company already pays for
   // — no new charge. The RPC adds companies.paid_extra_numbers to the included
@@ -645,7 +648,7 @@ textEnablementRoutes.post("/:id/resubmit", requireCapability("numbers.manage"), 
   if (liveError) {
     throw new Error(`phone_numbers lookup failed: ${liveError.message}`);
   }
-  if ((live ?? []).length > 0) return numberInUse(c);
+  if ((live ?? []).length > 0 || (await findKeptNumber(db, order.phone_e164))) return numberInUse(c);
   const withinCap = await consumeResubmit(db, order);
   if (!withinCap) {
     return errorResponse(

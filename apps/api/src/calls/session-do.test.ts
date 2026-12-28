@@ -985,6 +985,14 @@ describe("CallSessionDO — outbound (oc) sessions (#211)", () => {
     expect(calls.hangups).toContain("attacker-ccid");
   });
 
+  it("refuses a call to a number its workspace gave up, instead of letting it ring", async () => {
+    const { instance, calls } = makeDO({ initiated: "given-up" });
+    await instance.onTelnyxEvent(initiatedEvent("to-a-kept-number"));
+    await instance.whenIdle();
+    expect(calls.hangups).toEqual(["reject:cust-ccid"]);
+    expect(calls.dials).toHaveLength(0);
+  });
+
   it("a bri tag on an OUTGOING leg is hung up and never reaches the inbound mint", async () => {
     // This is the cross-tenant half. `bri`/`vmi` matched neither disjunct of the
     // old drop condition (not `memberState`, and the second required

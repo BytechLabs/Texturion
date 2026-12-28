@@ -1373,7 +1373,9 @@ describe("what the runners take from the app, the seed and the sandbox", () => {
   it("expects grace's own notices, from the cron the API runs grace on", () => {
     const grace = source("apps/api/src/billing/grace.ts");
     expect(grace).toContain(`export const GRACE_RELEASED_NOTICE_DAY = ${RELEASE_NOTICE_DAY};`);
-    expect(source("apps/api/src/index.ts")).toContain(`"${GRACE_CRON}": [job("job:grace-and-release", runGraceJob)]`);
+    expect(source("apps/api/src/index.ts")).toMatch(
+      new RegExp(`"${GRACE_CRON.replaceAll("*", String.raw`\*`)}": \\[\\s*job\\("job:grace-and-release", runGraceJob\\)`),
+    );
   });
 
   it("bills against the plan and meter stripe-setup makes", () => {

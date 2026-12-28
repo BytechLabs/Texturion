@@ -203,7 +203,8 @@ all**; Stripe's dashboard is the source of truth for that window, not our ledger
 ### Telnyx — numbers
 
 **Does not roll back.** A number ordered after the restore point still belongs to
-us and is missing from our tables. A number *released* after the restore point is
+us and is missing from our tables. A number that went back to
+the carrier after the restore point (30 days after it was given up, D322) is
 gone from the carrier's pool and may already belong to another business — while
 our restored table says it is ours.
 

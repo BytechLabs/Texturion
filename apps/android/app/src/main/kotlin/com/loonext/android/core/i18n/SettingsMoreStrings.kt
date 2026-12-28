@@ -167,7 +167,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.releaseConfirm" to "Release number",
         "settingsMore.keepNumber" to "Keep the number",
         "settingsMore.typeToConfirm" to "Type {text} to confirm",
-        "settingsMore.numberReleased" to "{number} released.",
+        "settingsMore.numberReleased" to "{number} released. You have 30 days to take it back.",
         "settingsMore.codeSent" to "Sent. Check your email.",
         "settingsMore.numberBeingSetUp" to "Your number is being set up.",
         "settingsMore.setupRestarted" to "Setup restarted. You won't be charged again.",
@@ -1104,21 +1104,19 @@ object SettingsMoreStrings : AppStrings.Section {
             "reused from a previous business. We've been alerted and we're on it; " +
             "you don't need to do anything yet.",
 
-        // -- Giving a number up for good (#523) -------------------------------
-        // Two whole sentences, because the last clause of the plain one is false
-        // for a hold: a workspace on hold is over its allowance by definition, so
-        // releasing brings it back TO the allowance and no further.
+        // -- Giving a number up, and taking it back within a month (D322) -----
         "settingsMore.releaseBody" to
-            "This gives the number up for good. Customers who text it won't reach you, " +
-            "and you can't get the same number back. It doesn't change your plan or " +
-            "what you pay. A number is included, so you can set up a new one here " +
-            "afterward. Type the number to confirm.",
-        "settingsMore.releaseBodyHeld" to
-            "This is a number your plan doesn't cover, and releasing it is the other way " +
-            "out of that hold. It ends the hold by giving the number up rather than " +
-            "by bringing it back. Customers who text it won't reach you afterward, and " +
-            "you can't get the same number back. Your plan stops being over its " +
-            "allowance, and what you pay doesn't change. Type the number to confirm.",
+            "Customers who text or call it won't reach you. You have 30 days to take it " +
+            "back, then it's gone for good.",
+        "settingsMore.releasedUntil" to "Released. Take it back by {date}.",
+        "settingsMore.takeBackTitle" to "Take back {number}?",
+        "settingsMore.takeBackBody" to "Customers can text and call you on it again right away.",
+        "settingsMore.takeBackBodyOnHold" to
+            "Your plan has no room for it, so it comes back on hold, which costs nothing. " +
+            "You can't text or answer calls from it until it's on your plan.",
+        "settingsMore.takeBackConfirm" to "Take it back",
+        "settingsMore.takeBackDone" to "{number} is yours again.",
+        "settingsMore.takeBackDoneOnHold" to "{number} is yours again, on hold.",
 
         // -- Why this workspace cannot buy one more number (#464, #522) -------
         "settingsMore.extraNumberCountry" to
@@ -1277,11 +1275,11 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.numberHoldSeeHow" to "Voir comment le récupérer",
         "settingsMore.statusActionNeeded" to "Action requise",
         "settingsMore.statusFailed" to "Configuration impossible",
-        "settingsMore.releaseTitle" to "Libérer {number} ?",
+        "settingsMore.releaseTitle" to "Libérer le {number} ?",
         "settingsMore.releaseConfirm" to "Libérer le numéro",
         "settingsMore.keepNumber" to "Garder le numéro",
         "settingsMore.typeToConfirm" to "Tapez {text} pour confirmer",
-        "settingsMore.numberReleased" to "{number} libéré.",
+        "settingsMore.numberReleased" to "{number} libéré. Vous avez 30 jours pour le reprendre.",
         "settingsMore.codeSent" to "Envoyé. Vérifiez vos courriels.",
         "settingsMore.numberBeingSetUp" to "Votre numéro est en cours de configuration.",
         "settingsMore.setupRestarted" to
@@ -2238,21 +2236,19 @@ object SettingsMoreStrings : AppStrings.Section {
             "numéro réutilisé d'une entreprise précédente. Nous avons été avertis et " +
             "nous nous en occupons ; vous n'avez rien à faire pour le moment.",
 
-        // Copié de `settingsMore.releaseBodyPlain` / `releaseBodyOverAllowance`
-        // sur le web, caractère pour caractère.
         "settingsMore.releaseBody" to
-            "Cela abandonne le numéro pour de bon. Les clients qui le textent ne vous " +
-            "joindront plus, et vous ne pouvez pas récupérer le même numéro. Cela ne " +
-            "change ni votre forfait ni ce que vous payez. Un numéro est inclus, " +
-            "alors vous pouvez en configurer un nouveau ici par la suite. Tapez le " +
-            "numéro pour confirmer.",
-        "settingsMore.releaseBodyHeld" to
-            "Ce numéro n'est pas couvert par votre forfait, et le libérer est l'autre " +
-            "façon de sortir de cette attente. Cela met fin à l'attente en " +
-            "abandonnant le numéro plutôt qu'en le rétablissant. Les clients qui le " +
-            "textent ne vous joindront plus par la suite, et vous ne pouvez pas " +
-            "récupérer le même numéro. Votre forfait cesse de dépasser son allocation, " +
-            "et ce que vous payez ne change pas. Tapez le numéro pour confirmer.",
+            "Les clients qui textent ou appellent ce numéro ne vous joindront plus. Vous avez " +
+            "30 jours pour le reprendre, puis il est perdu pour de bon.",
+        "settingsMore.releasedUntil" to "Libéré. Vous pouvez le reprendre jusqu'au {date}.",
+        "settingsMore.takeBackTitle" to "Reprendre le {number} ?",
+        "settingsMore.takeBackBody" to
+            "Les clients pourront de nouveau vous texter et vous appeler à ce numéro dès maintenant.",
+        "settingsMore.takeBackBodyOnHold" to
+            "Votre forfait n'a pas de place pour ce numéro, il revient donc en attente, sans frais. " +
+            "Vous ne pourrez ni texter ni répondre aux appels avec ce numéro tant qu'il n'est pas dans votre forfait.",
+        "settingsMore.takeBackConfirm" to "Reprendre le numéro",
+        "settingsMore.takeBackDone" to "Le {number} est de nouveau à vous.",
+        "settingsMore.takeBackDoneOnHold" to "Le {number} est de nouveau à vous, en attente.",
 
         "settingsMore.extraNumberCountry" to
             "Les numéros supplémentaires sont offerts aux espaces de travail " +

@@ -365,6 +365,10 @@ data class PhoneNumberSummary(
     val health: NumberHealth? = null,
     val suspended_at: String? = null,
     val released_at: String? = null,
+    /** GET /v1/numbers only, for the owner: until when a released number can be taken back. */
+    val kept_until: String? = null,
+    /** With `kept_until`: the plan has no room, so the number would come back on hold. */
+    val comes_back_on_hold: Boolean = false,
     val failure_reason: String? = null,
     val provision_attempts: Int? = null,
     val retrying: Boolean? = null,

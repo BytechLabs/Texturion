@@ -3,6 +3,7 @@
 import { isRegistrationNeed, NEEDS_YOU_ANCHOR } from "@/components/registration/needs-you";
 import { AddNumberCard } from "@/components/settings/add-number-card";
 import { LeadSourcesCard } from "@/components/settings/lead-sources-card";
+import { KeptNumberRow } from "@/components/settings/kept-number-row";
 import { LandlineRow } from "@/components/settings/landline-row";
 import { MyAccessCard } from "@/components/settings/my-access-card";
 import { needsNumberChoice, NumberRow } from "@/components/settings/number-row";
@@ -100,6 +101,7 @@ function Numbers({
   const canAdd = isActive && roleHasCapability(role, "numbers.manage");
   const canEdit = roleHasCapability(role, "settings.manage");
   const inUse = all.filter((number) => number.status !== "released");
+  const kept = all.filter((number) => number.status === "released" && number.kept_until);
   const isUnfinished = isRegistrationUnfinished(company, registration.data);
   const isRegistered = needsRegistration(company) && !isUnfinished;
   const needs = company.needs_you;
@@ -152,14 +154,14 @@ function Numbers({
 
   return (
     <div id="numbers-list" className="space-y-6">
-      {inUse.length === 0 && !canAdd && (
+      {inUse.length + kept.length === 0 && !canAdd && (
         <p className="rounded-lg border bg-card px-5 py-5 text-sm text-muted-foreground sm:px-6">
           {t("appShell.numbersNoneYet")}
         </p>
       )}
       {isRegistrationStuck && <RegistrationSection company={company} />}
       {/* What waits for somebody comes before the numbers that work. */}
-      {rows.length + transfers.length + landlines.length > 0 && (
+      {rows.length + transfers.length + landlines.length + kept.length > 0 && (
         <ul className="divide-y divide-border-subtle rounded-lg border bg-card px-5 sm:px-6">
           {landlineRows(true)}
           {transferRows(true)}
@@ -186,6 +188,11 @@ function Numbers({
           ))}
           {transferRows(false)}
           {landlineRows(false)}
+          {kept.map((number) => (
+            <li key={number.id}>
+              <KeptNumberRow number={number} until={number.kept_until!} />
+            </li>
+          ))}
         </ul>
       )}
       {(ports.isError || orders.isError) && (

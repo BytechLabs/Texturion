@@ -180,7 +180,7 @@ import { signInRoutes } from "./sign-in/routes";
 import { startNextVisits } from "./crons/next-visits";
 import { expirePaymentRequests } from "./crons/payment-requests";
 import { pollPortRequests } from "./telnyx/porting";
-import { reconcileNumbers, sweepStuckProvisioning } from "./telnyx/provisioning";
+import { reconcileNumbers, releaseKeptNumbers, sweepStuckProvisioning } from "./telnyx/provisioning";
 import { reconcileTextEnablement } from "./telnyx/text-enablement";
 import { TelnyxApiError } from "./telnyx/client";
 import { TELNYX_PARTITION_CAPABILITY } from "./telnyx/ownership";
@@ -811,7 +811,11 @@ export const CRON_JOBS: Record<CronSchedule, readonly CronEntry[]> = {
   "10 13 * * *": [job("job:poll-port-requests", pollPortRequests)],
   // Grace & release: day-1/15/27 warnings, day-30 release + campaign
   // deactivation.
-  "0 14 * * *": [job("job:grace-and-release", runGraceJob)],
+  "0 14 * * *": [
+    job("job:grace-and-release", runGraceJob),
+    // A number somebody gave up goes back to the carrier once its month is over.
+    job("job:release-kept-numbers", releaseKeptNumbers),
+  ],
   // Subscription reconcile: re-mirror non-active companies from Stripe;
   // report stale invites.
   "0 15 * * *": [

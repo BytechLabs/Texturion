@@ -114,7 +114,7 @@ function customerCopy(
     subject: `Someone has requested to move ${phone} away from ${companyName}`,
     text:
       `Hi,\n\nWe have been told that ${phone} is being moved to another ` +
-      `provider. Nothing has changed yet and the number still works here.\n\n` +
+      `provider. Nothing has changed yet.\n\n` +
       `If this is you, no action is needed and we are sorry to see you go. ` +
       `Reply and tell us what went wrong if you have a minute.\n\n` +
       `IF THIS IS NOT YOU, act today. A phone number moved without permission ` +
@@ -176,13 +176,13 @@ async function handleOneNumber(
   notice: PortOutNotice,
   phone: string,
 ): Promise<void> {
-  const { data: rows, error } = await db
-    .from("phone_numbers")
-    .select("id,company_id,status,companies(name)")
-    .eq("number_e164", phone)
-    // A row that was released or has already moved away is a former holder's.
-    .in("status", ["active", "suspended"])
-    .limit(1);
+  const rowsWithNumber = () =>
+    db.from("phone_numbers").select("id,company_id,status,companies(name)").eq("number_e164", phone);
+  // A row that went back to the carrier or has already moved away is a former holder's.
+  let { data: rows, error } = await rowsWithNumber().in("status", ["active", "suspended"]).limit(1);
+  if (!error && rows?.length === 0) {
+    ({ data: rows, error } = await rowsWithNumber().not("kept_until", "is", null).limit(1));
+  }
   if (error) throw new Error(`port-out number lookup failed: ${error.message}`);
 
   const row = (rows ?? [])[0] as unknown as
@@ -214,14 +214,24 @@ async function handleOneNumber(
   }
   if (claimed !== true) return; // already seen
 
-  // The number is actually gone: stop treating it as ours.
-  if (notice.status === "ported" && row) {
-    const { error: updateError } = await db
-      .from("phone_numbers")
-      .update({ status: "ported_out", ported_out_at: new Date().toISOString() })
-      .eq("id", row.id);
-    if (updateError) {
-      throw new Error(`port-out status update failed: ${updateError.message}`);
+  // The number is actually gone: stop treating it as ours. One that was given up stays
+  // released, since it holds no place on the plan (D322). It goes first: after that nobody
+  // can take it back, and one taken back just before is caught by the second.
+  const isGone = notice.status === "ported" && row !== undefined;
+  if (isGone) {
+    const ported_out_at = new Date().toISOString();
+    for (const [statuses, left] of [
+      [["released"], { kept_until: null }],
+      [["active", "suspended"], { status: "ported_out" }],
+    ] as const) {
+      const { error: updateError } = await db
+        .from("phone_numbers")
+        .update({ ...left, ported_out_at })
+        .eq("id", row.id)
+        .in("status", statuses);
+      if (updateError) {
+        throw new Error(`port-out status update failed: ${updateError.message}`);
+      }
     }
   }
 
@@ -237,7 +247,7 @@ async function handleOneNumber(
       targetId: row?.id ?? null,
       before: { status: row?.status ?? null },
       after: {
-        status: notice.status === "ported" ? "ported_out" : (row?.status ?? null),
+        status: isGone && row.status !== "released" ? "ported_out" : (row?.status ?? null),
         portout_id: notice.portoutId,
         carrier_name: notice.carrierName,
         foc_date: notice.focDate,

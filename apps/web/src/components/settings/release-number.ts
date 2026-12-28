@@ -1,13 +1,7 @@
-import { DEFAULT_LOCALE } from "@loonext/shared";
-
-import type { NumberHoldState } from "@/components/settings/number-hold";
-import { makeTranslate } from '@/i18n/translate';
-import type { Translate } from '@/i18n/translate';
 import type { NumberStatus } from "@/lib/api/types";
 
 /**
- * #523 — the ONE rule for when a number may be given up, and the words that go
- * with it.
+ * #523 — the ONE rule for when a number may be given up. The owner can take it back for 30 days (D322).
  *
  * # Why one file, and why it reads like the Kotlin
  *
@@ -83,52 +77,4 @@ export function mayReleaseNumber(
       return false;
     }
   }
-}
-
-/**
- * #523 — what giving this number up actually does, which is not the same
- * sentence for a working line and a held one.
- *
- * THE SHIPPED WEB COPY IS FALSE FOR A HOLD, and the last clause is the expensive
- * part: "a number is included, so you can set up a new one here afterward". A
- * workspace is on hold BECAUSE the included number is already in use, so
- * releasing brings it back TO the allowance and no further. Somebody who
- * believed that sentence would give up the number they had and then be charged
- * for a paid extra, or refused outright at the Starter cap. Both phones already
- * branch this; web did not, and web is the one client where a held BOUGHT number
- * could always be released — so web is exactly where that sentence was being
- * read under a hold.
- *
- * THE HELD BRANCH NAMES THE ALTERNATIVE FIRST. Bringing the number back leaves
- * the line working, and the control for it is a link away on the same card, so a
- * reader who has arrived at the irreversible button by process of elimination
- * should be told there was no elimination to do. That is what the friction is
- * for; the type-the-number box is the pause, this is the reason to use it.
- *
- * THE THIRD BRANCH IS THE ONE WEB NEEDS AND THE PHONES DO NOT. `NumberHoldState`
- * has an "unknown" answer — suspended, subscription live, and we were not in a
- * position to ask why (see `number-hold.ts` for why that is not guessed at). The
- * allowance sentence would be a guess there, and the replacement promise would
- * be a guess in the direction that costs money, so this branch says plainly that
- * we cannot tell and points at the screen that can. `subscription_inactive`
- * lands here too and is unreachable by construction — `mayReleaseNumber` refuses
- * that state — but it is answered rather than assumed away, so loosening the
- * gate later cannot silently resurrect a false promise.
- */
-export function releaseNumberBody(
-  hold: NumberHoldState | null | undefined,
-  /**
-   * #228: the reader's words. Defaulted to English so `release-number.test.ts`
-   * — which has no provider and asserts the shipped sentence rather than a
-   * paraphrase of it — keeps reading exactly what it read before.
-   */
-  t: Translate = makeTranslate(DEFAULT_LOCALE),
-): string {
-  if (!hold) {
-    return t("settingsMore.releaseBodyPlain");
-  }
-  if (hold.kind === "over_allowance") {
-    return t("settingsMore.releaseBodyOverAllowance");
-  }
-  return t("settingsMore.releaseBodyUnknownHold");
 }

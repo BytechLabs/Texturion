@@ -63,6 +63,7 @@ vi.mock("@/lib/api/companies", () => ({
   useUpdateCompany: () => ({ isPending: false, mutate: vi.fn() }),
 }));
 vi.mock("@/lib/api/numbers", () => ({
+  useTakeBackNumber: () => ({ isPending: false, mutate: vi.fn() }),
   useNumbers: () => ({
     isPending: false,
     isError: false,
@@ -372,6 +373,19 @@ describe("the order of the page", () => {
     expect(html).toContain("Loading numbers");
     expect(html).not.toContain("card:");
   });
+});
+
+it("lists a released number last, and only while it can be taken back", () => {
+  const released = { ...activeNumber(), status: "released" as const };
+  state.numbers = [
+    { ...released, id: "kept", number_e164: "+14155550144", kept_until: "2027-01-27T12:00:00Z" },
+    { ...released, id: "gone", number_e164: "+14155550145", kept_until: null },
+    activeNumber(),
+  ];
+  const html = render();
+  expect(html).toContain("Released. Take it back by Jan 27, 2027.");
+  expect(html.indexOf("(415) 555-0144")).toBeGreaterThan(html.indexOf("card:active"));
+  expect(html).not.toContain("(415) 555-0145");
 });
 
 describe("adding a number", () => {

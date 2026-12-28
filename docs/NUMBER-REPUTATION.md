@@ -102,9 +102,9 @@ number is on their van and their invoices.
 - The old number stays ours until the customer confirms the change has
   propagated to their listings.
 
-**Never release the old number the same day.** Closing a workspace releases the
-number at Telnyx immediately and it may already belong to somebody else
-(`docs/OPERATIONS.md`) — the same irreversibility applies here.
+**Never release the old number the same day.** The owner can take a released number
+back for 30 days (D322), but nobody can reach the business on it in that time. After
+that it goes back to Telnyx and may belong to somebody else.
 
 ---
 

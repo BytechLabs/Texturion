@@ -233,7 +233,8 @@ Before the button, not after:
 
 - Everything in the workspace is erased in 30 days: messages, photos,
   voicemails, contacts, tasks, notes.
-- Access ends now. The number is released now, and it cannot be got back.
+- Access ends now. The numbers are kept until the 30 days are up, then they go back to the
+  phone company and cannot be got back.
 - Anyone who told you to stop texting stays on the do-not-text list. That is
   the law and it protects them, not us.
 - A record that consent existed is kept for three years, with names and

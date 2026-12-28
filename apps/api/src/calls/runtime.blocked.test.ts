@@ -117,3 +117,25 @@ describe("#696 inbound: a blocked number is refused before the crew is rung", ()
     expect(ask?.url.searchParams.get("phone_e164")).toBe(`eq.${CALLER}`);
   });
 });
+
+describe("a call to a number its workspace gave up", () => {
+  it.each([
+    [[{ id: NUMBER_ID, company_id: COMPANY_ID }], "given-up"],
+    [[], "drop"],
+  ])("with %j still kept, it is answered with %s", async (kept, answer) => {
+    const numbers = stubRoute(
+      (url) => url.pathname.endsWith("/phone_numbers"),
+      ({ url }) => (url.searchParams.has("kept_until") ? kept : []),
+    );
+    stubFetch(numbers.route);
+    await expect(
+      createSessionRuntime(env).loadInitiatedContext({
+        call_session_id: "sess-kept",
+        call_control_id: "ccid-kept",
+        to: "+14155550144",
+        from: CALLER,
+      }),
+    ).resolves.toBe(answer);
+    expect(numbers.calls[1].url.searchParams.get("kept_until")).toBe("not.is.null");
+  });
+});

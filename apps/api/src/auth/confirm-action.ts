@@ -176,15 +176,16 @@ export async function requireActionConfirmation(
     p_code: code,
   });
   if (error) throw new Error(`api_use_ownership_code failed: ${error.message}`);
-  if (data !== true) {
-    // One message for wrong, expired, already used and out of attempts. See above.
-    return errorResponse(
-      c,
-      "confirmation_code_required",
-      "That code did not work. Ask for a new one and try again.",
-    );
-  }
-  return null;
+  return data === true ? null : codeRefused(c);
+}
+
+/** One message for wrong, expired, already used and out of attempts. See above. */
+export function codeRefused(c: Context<AppEnv>): Response {
+  return errorResponse(
+    c,
+    "confirmation_code_required",
+    "That code did not work. Ask for a new one and try again.",
+  );
 }
 
 /**

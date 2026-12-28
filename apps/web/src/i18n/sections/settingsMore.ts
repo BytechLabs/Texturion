@@ -465,33 +465,28 @@ export const settingsMoreEn = {
   rejectionTakeMeToIt: "Take me to it",
   rejectionGetHelp: "Get help from us",
 
-  /* Giving a number up for good (#523) */
+  /* Giving a number up, and taking it back within a month (D322) */
   releaseTitle: "Release {number}?",
   releaseTypeToConfirm: "Type {number} to confirm",
   releaseKeep: "Keep the number",
   releaseConfirm: "Release number",
   releasing: "Releasing…",
-  releaseDone: "{number} released.",
+  releaseDone: "{number} released. You have 30 days to take it back.",
   releaseFailed: "Couldn't release the number. Try again.",
-  releaseBodyPlain:
-    "This gives the number up for good. Customers who text it won't reach " +
-    "you, and you can't get the same number back. It doesn't change your " +
-    "plan or what you pay. A number is included, so you can set up a new " +
-    "one here afterward. Type the number to confirm.",
-  releaseBodyOverAllowance:
-    "This is a number your plan doesn't cover, and releasing it is the other " +
-    "way out of that hold. It ends the hold by giving the number up rather " +
-    "than by bringing it back. Customers who text it won't reach you " +
-    "afterward, and you can't get the same number back. Your plan stops " +
-    "being over its allowance, and what you pay doesn't change. Type the " +
-    "number to confirm.",
-  releaseBodyUnknownHold:
-    "This number is already on hold, and releasing it ends the hold by giving " +
-    "the number up rather than by bringing it back. Customers who text it " +
-    "won't reach you afterward, and you can't get the same number back. What " +
-    "you pay doesn't change. We can't tell from here whether your plan has " +
-    "room for a replacement. Check Billing before you give this one up. Type " +
-    "the number to confirm.",
+  releaseBody:
+    "Customers who text or call it won't reach you. You have 30 days to take it " +
+    "back, then it's gone for good.",
+  releasedUntil: "Released. Take it back by {date}.",
+  takeBackTitle: "Take back {number}?",
+  takeBackBody: "Customers can text and call you on it again right away.",
+  takeBackBodyOnHold:
+    "Your plan has no room for it, so it comes back on hold, which costs nothing. " +
+    "You can't text or answer calls from it until it's on your plan.",
+  takeBackConfirm: "Take it back",
+  takeBackPending: "Taking it back…",
+  takeBackDone: "{number} is yours again.",
+  takeBackDoneOnHold: "{number} is yours again, on hold.",
+  takeBackFailed: "Couldn't take the number back. Try again.",
 
   /* Appointment reminders (#237) */
   discard: "Discard",
@@ -1471,29 +1466,23 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   releaseKeep: "Garder le numéro",
   releaseConfirm: "Libérer le numéro",
   releasing: "Libération…",
-  releaseDone: "{number} libéré.",
+  releaseDone: "{number} libéré. Vous avez 30 jours pour le reprendre.",
   releaseFailed: "Impossible de libérer le numéro. Réessayez.",
-  releaseBodyPlain:
-    "Cela abandonne le numéro pour de bon. Les clients qui le textent ne vous " +
-    "joindront plus, et vous ne pouvez pas récupérer le même numéro. Cela ne " +
-    "change ni votre forfait ni ce que vous payez. Un numéro est inclus, " +
-    "alors vous pouvez en configurer un nouveau ici par la suite. Tapez le " +
-    "numéro pour confirmer.",
-  releaseBodyOverAllowance:
-    "Ce numéro n'est pas couvert par votre forfait, et le libérer est l'autre " +
-    "façon de sortir de cette attente. Cela met fin à l'attente en " +
-    "abandonnant le numéro plutôt qu'en le rétablissant. Les clients qui le " +
-    "textent ne vous joindront plus par la suite, et vous ne pouvez pas " +
-    "récupérer le même numéro. Votre forfait cesse de dépasser son allocation, " +
-    "et ce que vous payez ne change pas. Tapez le numéro pour confirmer.",
-  releaseBodyUnknownHold:
-    "Ce numéro est déjà en attente, et le libérer met fin à l'attente en " +
-    "abandonnant le numéro plutôt qu'en le rétablissant. Les clients qui le " +
-    "textent ne vous joindront plus par la suite, et vous ne pouvez pas " +
-    "récupérer le même numéro. Ce que vous payez ne change pas. Nous ne " +
-    "pouvons pas savoir d'ici si votre forfait a de la place pour un " +
-    "remplacement. Consultez la facturation avant d'abandonner celui-ci. " +
-    "Tapez le numéro pour confirmer.",
+  releaseBody:
+    "Les clients qui textent ou appellent ce numéro ne vous joindront plus. Vous avez " +
+    "30 jours pour le reprendre, puis il est perdu pour de bon.",
+  releasedUntil: "Libéré. Vous pouvez le reprendre jusqu'au {date}.",
+  takeBackTitle: "Reprendre le {number} ?",
+  takeBackBody:
+    "Les clients pourront de nouveau vous texter et vous appeler à ce numéro dès maintenant.",
+  takeBackBodyOnHold:
+    "Votre forfait n'a pas de place pour ce numéro, il revient donc en attente, sans frais. " +
+    "Vous ne pourrez ni texter ni répondre aux appels avec ce numéro tant qu'il n'est pas dans votre forfait.",
+  takeBackConfirm: "Reprendre le numéro",
+  takeBackPending: "Reprise…",
+  takeBackDone: "Le {number} est de nouveau à vous.",
+  takeBackDoneOnHold: "Le {number} est de nouveau à vous, en attente.",
+  takeBackFailed: "Impossible de reprendre le numéro. Réessayez.",
 
   discard: "Abandonner",
   saveFailedGenericRetry: "L'enregistrement a échoué. Réessayez.",

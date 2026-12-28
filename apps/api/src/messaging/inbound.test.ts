@@ -1692,3 +1692,32 @@ describe("handleInboundMessage — a keyword with punctuation is still the keywo
     expect(away.claim.calls).toHaveLength(0);
   });
 });
+
+describe("a text to a number its workspace gave up", () => {
+  function keptStub(kept: Record<string, unknown>[]): Stub {
+    return stubRoute(restMatch(env, "GET", "phone_numbers"), ({ url }) =>
+      url.searchParams.has("kept_until") ? kept : [],
+    );
+  }
+
+  it.each(["STOP", "Arrêtez de m'écrire"])("records %j for the company and nothing else", async (text) => {
+    const optOut = stubRoute(restMatch(env, "POST", "opt_outs"), () => new Response(null, { status: 201 }));
+    const number = keptStub([{ id: NUMBER_ID, company_id: COMPANY_ID }]);
+    stubFetch(number.route, optOut.route);
+
+    await handleInboundMessage(env, inboundEvent({ text }));
+
+    expect(optOut.calls.map((call) => call.body)).toEqual([
+      expect.objectContaining({ company_id: COMPANY_ID, phone_e164: "+16135551000", source: "stop_keyword" }),
+    ]);
+  });
+
+  it("ignores any other text to it, and a STOP to a number that went back", async () => {
+    const number = keptStub([]);
+    stubFetch(number.route);
+    await handleInboundMessage(env, inboundEvent({ text: "Are you open?" }));
+    expect(number.calls).toHaveLength(1);
+    await handleInboundMessage(env, inboundEvent({ text: "STOP" }));
+    expect(number.calls).toHaveLength(3);
+  });
+});

@@ -419,6 +419,19 @@ describe("POST /v1/text-enablements", () => {
     expect(h.telnyx.calls).toHaveLength(0);
   });
 
+  it("409s a number another workspace gave up and can still take back", async () => {
+    const h = buildHarness();
+    h.rest.insert("phone_numbers", {
+      company_id: "99999999-9999-4999-8999-999999999999",
+      status: "released",
+      number_e164: NUMBER_E164,
+      kept_until: "2099-01-01T00:00:00.000Z",
+    });
+    const res = await h.request("/v1/text-enablements", jsonInit("POST", { phone_e164: NUMBER_E164 }, KEY));
+    expect(res.status).toBe(409);
+    expect(h.rest.rows("text_enablement_orders")).toHaveLength(0);
+  });
+
   // #108/#110: text-enablement counts the company's PAID extra-number capacity
   // from companies.paid_extra_numbers (the slot RPC reads it under its row
   // lock) — the route makes NO Stripe call.

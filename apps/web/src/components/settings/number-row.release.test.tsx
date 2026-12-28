@@ -5,17 +5,13 @@
  *
  * THIS FILE EXISTS BECAUSE NOTHING ASSERTED THE CONTROL RENDERS AT ALL. A
  * verifier deleted the whole owner block from `NumberRow` and 1953 tests
- * passed. Release is the one action on this screen a customer cannot take back
+ * passed. Release is the one action on this screen a customer has a month to undo
  * and the only way to stop paying rent on a line they no longer want; it had
  * less coverage than the copy button beside it.
  *
  * WHAT IS PINNED. The gate (`mayReleaseNumber` plus `workspace.own`) has its own
  * unit suite; what cannot be checked there is whether the component still asks
- * it, and whether pressing the button produces the words that go with the state.
- * So these render, and the copy ones click. Asserting the paragraph through
- * `releaseNumberBody` rather than as a literal keeps the catalogue the source of
- * truth instead of making this file a ceiling on editing it — except for the one
- * clause the defect is about, which is named outright.
+ * it, and what pressing the button opens.
  */
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -24,7 +20,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { NumberHoldState } from "./number-hold";
 import type { NumberStatus, PhoneNumberSummary } from "@/lib/api/types";
 import { NumberRow } from "./number-row";
-import { releaseNumberBody } from "./release-number";
 
 const state = vi.hoisted(() => ({ role: "owner" as string }));
 
@@ -182,34 +177,11 @@ describe("NumberRow offers Release — the guard that did not exist", () => {
   });
 });
 
-describe("…and the confirmation describes the number in front of you", () => {
-  it("does not promise a free replacement to somebody on hold — C3", () => {
-    // The defect. A workspace is on hold BECAUSE the included number is already
-    // in use, so releasing brings it back TO the allowance and no further:
-    // believing this sentence costs a paid extra, or a refusal at the Starter
-    // cap after the number is already gone.
-    const hold: NumberHoldState = { kind: "over_allowance" };
-    show({ status: "suspended", hold });
-
+describe("…and the confirmation", () => {
+  it("says how long the number can be taken back", () => {
+    show({ status: "suspended", hold: { kind: "over_allowance" } });
     fireEvent.click(releaseControl()!);
-    const dialog = screen.getByRole("dialog");
-    expect(dialog.textContent).toContain(releaseNumberBody(hold));
-    expect(dialog.textContent).not.toContain(
-      "you can set up a new one here afterward",
-    );
-  });
-
-  it("keeps that promise where it is true", () => {
-    // The other direction, and the common one: an ordinary working number, no
-    // hold, plan-included replacement available.
-    show({ status: "active" });
-
-    fireEvent.click(releaseControl()!);
-    const dialog = screen.getByRole("dialog");
-    expect(dialog.textContent).toContain(releaseNumberBody(null));
-    expect(dialog.textContent).toContain(
-      "you can set up a new one here afterward",
-    );
+    expect(screen.getByRole("dialog").textContent).toContain("You have 30 days to take it back");
   });
 
   it("still makes the owner type the number", () => {

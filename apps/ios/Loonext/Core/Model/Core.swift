@@ -353,6 +353,10 @@ struct PhoneNumberSummary: Codable, Sendable {
     var health: NumberHealth? = nil
     let suspended_at: String?
     let released_at: String?
+    /// GET /v1/numbers only, for the owner: until when a released number can be taken back.
+    var kept_until: String? = nil
+    /// With `kept_until`: the plan has no room, so the number would come back on hold.
+    var comes_back_on_hold: Bool? = nil
     let failure_reason: String?
     let provision_attempts: Int?
     let retrying: Bool?

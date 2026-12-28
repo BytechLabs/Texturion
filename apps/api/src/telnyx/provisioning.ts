@@ -85,6 +85,8 @@ export interface PhoneNumberRow {
   provisioning_lease_until?: string | null;
   /** Deterministic Telnyx Idempotency-Key for this row's order; null until claimed. Managed via {@link claimOrderIdempotencyKey}. */
   telnyx_order_idempotency_key?: string | null;
+  /** Until when the carrier still holds a released number, so that it can be taken back. */
+  kept_until?: string | null;
   /** Immutable row-creation time — the dwell anchor for the stuck-pending flip (never updated_at, which the lease bumps every cron). */
   created_at?: string;
   updated_at?: string;
@@ -114,7 +116,10 @@ const NUMBER_COLUMNS =
   "id,company_id,status,source,provisioning_key,requested_area_code,country," +
   "number_e164,requested_number_e164,telnyx_phone_number_id,telnyx_order_id,provision_attempts," +
   "last_provision_error,provision_failure_reason,chosen_number_e164," +
-  "created_at,updated_at";
+  "kept_until,created_at,updated_at";
+
+/** A number somebody gave up is still ours at the carrier until it goes back. */
+const STILL_AT_THE_CARRIER = "status.neq.released,kept_until.not.is.null";
 
 /** SPEC §4.3: an exhausted budget is reported as an error after 5 failed attempts. */
 export const MAX_PROVISION_ATTEMPTS = 5;
@@ -576,7 +581,7 @@ async function adoptOrphanNumber(
     .from("phone_numbers")
     .select("number_e164,requested_number_e164,telnyx_phone_number_id")
     .eq("company_id", company.id)
-    .neq("status", "released");
+    .or(STILL_AT_THE_CARRIER);
   if (error) throw new Error(`phone_numbers lookup failed: ${error.message}`);
   const knownE164 = new Set(
     (data ?? [])
@@ -1219,41 +1224,118 @@ export async function releaseNumberRow(
       released_at: new Date().toISOString(),
     });
   }
-  if (row.telnyx_phone_number_id) {
-    // D142: GET-then-check. The id is this environment's own, but the account
-    // is shared, so nothing is DELETEd until Telnyx confirms the number is in
-    // this partition. Null means it is already gone.
-    const current = await fetchTelnyxNumber(env, row.telnyx_phone_number_id);
-    if (current && !ownsTelnyxNumber(env, current)) {
-      // Our own row holds this id, which is evidence enough that the number is
-      // ours to manage, whatever its customer_reference says.
-      await reportOwnershipMismatch(
-        env,
-        [current],
-        `the release of row ${row.id}`,
-      );
-      // Kept un-released: "released" would claim a number we did not give up.
-      throw new TelnyxPartitionRefusalError(row.telnyx_phone_number_id, row.id);
-    }
-    if (current) {
-      try {
-        await telnyxRequest(env, {
-          method: "DELETE",
-          path: `/v2/phone_numbers/${row.telnyx_phone_number_id}`,
-        });
-      } catch (error) {
-        // Already released on the Telnyx side → converge; anything else must
-        // keep the row un-released so the daily cron retries.
-        if (!(error instanceof TelnyxApiError && error.status === 404)) {
-          throw error;
-        }
-      }
-    }
-  }
+  await deleteAtCarrier(env, row);
   return updateNumberRow(getDb(env), row.id, {
     status: "released",
     released_at: new Date().toISOString(),
   });
+}
+
+/** Tolerates a number that is already gone. Every other failure is thrown, to be tried again. */
+async function deleteAtCarrier(env: Env, row: PhoneNumberRow): Promise<void> {
+  if (!row.telnyx_phone_number_id) return;
+  // D142: GET-then-check. The id is this environment's own, but the account
+  // is shared, so nothing is DELETEd until Telnyx confirms the number is in
+  // this partition. Null means it is already gone.
+  const current = await fetchTelnyxNumber(env, row.telnyx_phone_number_id);
+  if (current && !ownsTelnyxNumber(env, current)) {
+    // Our own row holds this id, which is evidence enough that the number is
+    // ours to manage, whatever its customer_reference says.
+    await reportOwnershipMismatch(
+      env,
+      [current],
+      `the release of row ${row.id}`,
+    );
+    // Kept un-released: "released" would claim a number we did not give up.
+    throw new TelnyxPartitionRefusalError(row.telnyx_phone_number_id, row.id);
+  }
+  if (current) {
+    try {
+      await telnyxRequest(env, {
+        method: "DELETE",
+        path: `/v2/phone_numbers/${row.telnyx_phone_number_id}`,
+      });
+    } catch (error) {
+      // Already released on the Telnyx side → converge; anything else must
+      // keep the row un-released so the daily cron retries.
+      if (!(error instanceof TelnyxApiError && error.status === 404)) {
+        throw error;
+      }
+    }
+  }
+}
+
+/** How long somebody can take back a number they gave up. */
+export const NUMBER_KEPT_DAYS = 30;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * An owner gives a number up. The workspace is without it from now on, and the carrier
+ * gets it back a month later ({@link releaseKeptNumbers}). A landline stays with its own
+ * carrier, so there is nothing to keep, and neither is there for one that never worked.
+ */
+export async function giveUpNumber(env: Env, row: PhoneNumberRow): Promise<PhoneNumberRow> {
+  const isKept =
+    row.source !== "hosted" &&
+    row.telnyx_phone_number_id !== null &&
+    (row.status === "active" || row.status === "suspended");
+  if (!isKept) return releaseNumberRow(env, row);
+  const now = Date.now();
+  return updateNumberRow(getDb(env), row.id, {
+    status: "released",
+    released_at: new Date(now).toISOString(),
+    kept_until: new Date(now + NUMBER_KEPT_DAYS * DAY_MS).toISOString(),
+  });
+}
+
+/** Whether the carrier still holds a kept number for us. */
+export async function isStillOurs(env: Env, telnyxPhoneNumberId: string): Promise<boolean> {
+  const number = await fetchTelnyxNumber(env, telnyxPhoneNumberId);
+  return number !== null && ownsTelnyxNumber(env, number);
+}
+
+/** Whether another row runs on the same number at the carrier. Its line must not be cut. */
+async function isInServiceElsewhere(db: SupabaseClient, row: PhoneNumberRow): Promise<boolean> {
+  if (!row.telnyx_phone_number_id) return false;
+  const { data, error } = await db
+    .from("phone_numbers")
+    .select("id")
+    .eq("telnyx_phone_number_id", row.telnyx_phone_number_id)
+    .neq("status", "released")
+    .limit(1);
+  if (error) throw new Error(`phone_numbers lookup failed: ${error.message}`);
+  return data.length > 0;
+}
+
+/**
+ * Hands the numbers whose month is over by this moment back to the carrier, or all of one
+ * workspace's when it is being erased. One failure doesn't stop the others, and the next run tries again.
+ */
+export async function releaseKeptNumbers(
+  env: Env,
+  which: Date | { companyId: string },
+): Promise<void> {
+  const db = getDb(env);
+  const kept = db.from("phone_numbers").select(NUMBER_COLUMNS).eq("status", "released");
+  // The hour keeps this apart from somebody taking the number back at the last moment.
+  const { data, error } = await (which instanceof Date
+    ? kept.lte("kept_until", new Date(which.getTime() - 60 * 60 * 1000).toISOString())
+    : kept.not("kept_until", "is", null).eq("company_id", which.companyId));
+  if (error) throw new Error(`kept numbers lookup failed: ${error.message}`);
+
+  const failures: unknown[] = [];
+  for (const row of (data ?? []) as unknown as PhoneNumberRow[]) {
+    try {
+      if (!(await isInServiceElsewhere(db, row))) await deleteAtCarrier(env, row);
+      await updateNumberRow(db, row.id, { kept_until: null });
+    } catch (error_) {
+      // Already alerted, and no retry can clear it. See releaseCompanyNumbers.
+      if (!(error_ instanceof TelnyxPartitionRefusalError)) failures.push(error_);
+    }
+  }
+  if (failures.length > 0) {
+    throw new AggregateError(failures, `${failures.length} kept numbers could not be handed back`);
+  }
 }
 
 export { TelnyxPartitionRefusalError as TelnyxPartitionRefusal };
@@ -1426,7 +1508,7 @@ export async function reconcileNumbers(
   const { data: knownRows, error: knownError } = await db
     .from("phone_numbers")
     .select("company_id,status,source,number_e164,requested_number_e164,telnyx_phone_number_id")
-    .neq("status", "released");
+    .or(STILL_AT_THE_CARRIER);
   if (knownError) {
     throw new Error(`phone_numbers lookup failed: ${knownError.message}`);
   }

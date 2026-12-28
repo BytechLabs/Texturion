@@ -76,7 +76,7 @@ import { runReferralMonthsJob } from "./referrals/referrals";
 import { composeRoutes } from "./routes/compose";
 import { conversationsRoutes } from "./routes/conversations";
 import { pollPortRequests } from "./telnyx/porting";
-import { reconcileNumbers, sweepStuckProvisioning } from "./telnyx/provisioning";
+import { reconcileNumbers, releaseKeptNumbers, sweepStuckProvisioning } from "./telnyx/provisioning";
 import { reconcileTextEnablement } from "./telnyx/text-enablement";
 import { reconcileVoiceEnablement } from "./telnyx/voice";
 import {
@@ -595,7 +595,7 @@ describe("scheduled jobs (SPEC §11: cron map ↔ wrangler.jsonc lockstep)", () 
       runAupSignalsJob,
     ]);
     expect(runs("10 13 * * *")).toEqual([pollPortRequests]);
-    expect(runs("0 14 * * *")).toEqual([runGraceJob]);
+    expect(runs("0 14 * * *")).toEqual([runGraceJob, releaseKeptNumbers]);
     expect(runs("0 15 * * *")).toEqual([runSubscriptionReconcileJob, runReferralMonthsJob]);
     // #331: our opt-out list against the carrier's.
     expect(runs("45 15 * * *")).toEqual([reconcileOptOuts]);

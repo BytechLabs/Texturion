@@ -26,7 +26,8 @@ export const phoneNumberMachine = defineMachine<PhoneNumberState>({
     provisioning: ["active", "provision_failed", "released"],
     active: ["suspended", "released", "ported_out"],
     suspended: ["active", "released", "ported_out"],
-    released: [],
+    // Only while the carrier still keeps it, which phone_numbers_transition_guard checks.
+    released: ["active", "suspended"],
     provision_failed: ["provisioning", "released"],
     ported_out: [],
   },

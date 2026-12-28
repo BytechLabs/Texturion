@@ -13,6 +13,11 @@ func numbersWithCard(_ numbers: [PhoneNumberSummary]) -> [PhoneNumberSummary] {
     }
 }
 
+/// Released numbers the owner can still take back. Only the owner is sent `kept_until`.
+func numbersToTakeBack(_ numbers: [PhoneNumberSummary]) -> [PhoneNumberSummary] {
+    numbers.filter { $0.status == NumberStatus.released && $0.kept_until != nil }
+}
+
 /// Whether a transfer still has something to report. Once the number has moved and can text, its own
 /// card says everything. A number on hold or released says it there too, so a finished transfer never
 /// reads as good news over it.

@@ -28,11 +28,11 @@
       "href": "/trash",
       "en": {
         "title": "A code before anything is gone for good",
-        "body": "Deleting forever, erasing a customer, deleting more than 50 things in an hour and making somebody an admin now ask for a code from your email or authenticator app. One code lasts ten minutes."
+        "body": "Deleting forever, erasing a customer, deleting over 50 things in an hour and making somebody an admin now ask for a code from your email or authenticator app. A number you release can be taken back for 30 days."
       },
       "fr": {
         "title": "Un code avant de supprimer pour de bon",
-        "body": "Un code, reçu par courriel ou donné par votre application d’authentification, est demandé pour supprimer définitivement, effacer un client, supprimer plus de 50 choses en une heure ou nommer un administrateur."
+        "body": "Supprimer définitivement, effacer un client, supprimer plus de 50 choses en une heure ou nommer un administrateur demande un code. Un numéro libéré peut être repris pendant 30 jours."
       }
     },
     {

@@ -211,7 +211,7 @@ const PORT_COLUMNS =
 const PHONE_COLUMNS =
   "id,company_id,status,provisioning_key,requested_area_code,country," +
   "number_e164,telnyx_phone_number_id,telnyx_order_id,provision_attempts," +
-  "last_provision_error,updated_at";
+  "last_provision_error,updated_at,kept_until";
 
 /** PORTING.md §4 failure handling: bounded resume attempts, like provisioning. */
 export const MAX_PORT_ATTEMPTS = 5;
@@ -867,6 +867,8 @@ async function runP6Completion(
   }
   // Idempotency guard — P6 already ran (or was resubscribe-adopted).
   if (phone.status === "active" && row.ported_at) return row;
+  // Its owner gave it up since. The carrier repeats itself, and only they take it back (D322).
+  if (phone.status === "released" && phone.kept_until) return row;
 
   if (phone.status !== "active") {
     // P6a — the number is now Telnyx-owned; resolve its id from the listing.

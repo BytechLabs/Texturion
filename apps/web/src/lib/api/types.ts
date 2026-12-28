@@ -363,6 +363,10 @@ export interface PhoneNumberSummary {
   /** Present on GET /v1/numbers rows; absent from the company-view embed. */
   suspended_at?: string | null;
   released_at?: string | null;
+  /** GET /v1/numbers only, for the owner: until when a released number can be taken back. */
+  kept_until?: string | null;
+  /** With `kept_until`: the plan has no room, so the number would come back on hold. */
+  comes_back_on_hold?: boolean;
   /**
    * Honest-status fields — present on BOTH read surfaces for a provision_failed
    * number (optional so cached pre-fix shapes stay assignable). `failure_reason`

@@ -735,45 +735,7 @@ class HeldNumbersTest {
         )
     }
 
-    /**
-     * THE SENTENCE THAT WOULD HAVE COST SOMEBODY A NUMBER.
-     *
-     * The shipped body ends "a number is included, so you can set up a new one
-     * here afterward". A workspace on hold is over its allowance by definition,
-     * so releasing brings it back TO the allowance and no further — somebody who
-     * believed that would give up the number they had and then be charged for an
-     * extra, or refused outright at the Starter cap.
-     */
-    @Test
-    fun `the held release never promises a free replacement`() {
-        val held = releaseNumberBody(heldOverAllowance = true)
-        assertFalse(
-            "releasing a held number does not leave an included number to claim: $held",
-            held.contains("set up a new one"),
-        )
-        assertTrue(
-            "and the reader must be told this is not the only way out, in front of " +
-                "the irreversible press: $held",
-            held.contains("rather than by bringing it back"),
-        )
-        assertTrue("the permanence still has to be said: $held", held.contains("can't get the same number back"))
-
-        // The working-number body is untouched, which is the half that was right.
-        val working = releaseNumberBody(heldOverAllowance = false)
-        assertTrue(working.contains("set up a new one here afterward"))
-        assertTrue(
-            "the two bodies must actually differ, or the branch is decoration",
-            working != held,
-        )
-    }
-
-    /**
-     * The wiring: the row is no longer gated as a whole, and the dialog is TOLD
-     * which state it is confirming rather than deciding again.
-     *
-     * The one thing worse than no Release button on a held number is one whose
-     * confirmation describes a different number.
-     */
+    /** The wiring: the row is no longer gated as a whole. */
     @Test
     fun `the numbers screen asks the gate rather than testing the status itself`() {
         val src = readMainSource("features/settings/NumbersSection.kt")
@@ -784,15 +746,6 @@ class HeldNumbersTest {
         assertTrue(
             "and drawn from it, not from the active-only row gate",
             src.contains("if (releasable && canRelease)"),
-        )
-        assertTrue(
-            "the dialog must be told which state it is confirming",
-            src.contains("heldOverAllowance = heldOverAllowance"),
-        )
-        assertTrue(
-            "and its words must come from the shared copy, which is where the false " +
-                "sentence was fixed",
-            src.contains("releaseNumberBody(heldOverAllowance, locale)"),
         )
     }
 

@@ -1,5 +1,6 @@
 import type { AssignableRole, NumberAccessExplanation, NumberAccessLevel } from "@loonext/shared";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { QueryClient } from "@tanstack/react-query";
 
 import { useCompanyId } from "@/lib/company/provider";
 
@@ -171,7 +172,7 @@ export function useReleaseNumber() {
   const queryClient = useQueryClient();
   return useMutation({
     // #537 audit: `code` is the confirmation the server asks for before a number
-    // is given up for good. Sent only on a retry — the first attempt is what tells
+    // is given up. Sent only on a retry — the first attempt is what tells
     // us which of the two proofs it wants.
     mutationFn: ({ numberId, code }: { numberId: string; code?: string }) =>
       apiFetch<PhoneNumberSummary>(`/v1/numbers/${numberId}`, {
@@ -180,28 +181,38 @@ export function useReleaseNumber() {
         body: code === undefined ? undefined : { confirmation_code: code },
       }),
     onSuccess: (released) => {
-      queryClient.setQueryData<Page<PhoneNumberSummary>>(
-        keys.numbers(companyId),
-        (page) =>
-          page
-            ? {
-                ...page,
-                data: page.data.map((n) =>
-                  n.id === released.id ? released : n,
-                ),
-              }
-            : page,
-      );
-      void queryClient.invalidateQueries({
-        queryKey: keys.company(companyId),
-        refetchType: "active",
-      });
+      showNumber(queryClient, companyId, released);
       void queryClient.invalidateQueries({
         queryKey: keys.textEnablements.all(companyId),
         refetchType: "active",
       });
     },
   });
+}
+
+/** POST /v1/numbers/:id/take-back: the owner takes back a number they released (D322). */
+export function useTakeBackNumber() {
+  const companyId = useCompanyId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (numberId: string) =>
+      apiFetch<PhoneNumberSummary>(`/v1/numbers/${numberId}/take-back`, { method: "POST", companyId }),
+    onSuccess: (number) => showNumber(queryClient, companyId, number),
+  });
+}
+
+/** Shows a changed number at once, then asks again for what may have changed with it. */
+function showNumber(queryClient: QueryClient, companyId: string, number: PhoneNumberSummary) {
+  queryClient.setQueryData<Page<PhoneNumberSummary>>(keys.numbers(companyId), (page) =>
+    page ? { ...page, data: page.data.map((n) => (n.id === number.id ? number : n)) } : page,
+  );
+  for (const queryKey of [
+    keys.numbers(companyId),
+    keys.heldNumbers(companyId),
+    keys.company(companyId),
+  ]) {
+    void queryClient.invalidateQueries({ queryKey, refetchType: "active" });
+  }
 }
 
 /** #106: the number's access shape (GET /v1/numbers/:id/access, O/A). */

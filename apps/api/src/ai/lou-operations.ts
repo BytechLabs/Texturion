@@ -331,6 +331,7 @@ export const LOU_NEVER: readonly string[] = [
   "PUT /v1/numbers/:id/access/people/:userId",
   "PUT /v1/numbers/:id/access",
   "POST /v1/numbers/:id/remediate",
+  "POST /v1/numbers/:id/take-back",
   "POST /v1/on-call",
   "DELETE /v1/on-call/:id",
   "POST /v1/on-call/alerts/:id/acknowledge",

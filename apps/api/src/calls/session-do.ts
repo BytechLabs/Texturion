@@ -1554,6 +1554,11 @@ export class CallSessionDO extends DurableObject<Env> {
         shaken_stir_attestation: payload.shaken_stir_attestation,
         caller_id_name: payload.caller_id_name,
       });
+      if (context === "given-up") {
+        // The carrier still brings us its calls, and nobody is going to answer.
+        await this.rt.telnyx.reject(payload.call_control_id ?? "", "CALL_REJECTED");
+        return null;
+      }
       if (context === "drop" || context === "replay-ended") return null;
       return { event: { type: "initiated", context } };
     }

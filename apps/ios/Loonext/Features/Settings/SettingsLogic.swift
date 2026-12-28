@@ -2906,53 +2906,6 @@ func mayReleaseNumber(
     }
 }
 
-/// What giving this number up MEANS — which is two different things.
-///
-/// # The held row is not the ordinary one
-///
-/// The ordinary sentence ends "It doesn't change your plan or what you pay — a
-/// number is included, so you can set up a new one here afterward", and for a
-/// line on hold the second half of that is false. A workspace is holding a
-/// number precisely because the one its plan includes is already in use: release
-/// the held row and the replacement it just promised is a paid extra. It is also
-/// answering the wrong question. Somebody releasing a held number is not
-/// swapping a working line for another one — they are choosing between the two
-/// ways a hold can end, and the one this sheet performs is the permanent one.
-///
-/// # What the held sentence says instead
-///
-/// That the hold is not the loss — texts and calls still arrive today, and this
-/// is what ends that — and that the other way out closes with it.
-///
-/// # It is `heldOverAllowance`, not `onHold`
-///
-/// The parameter used to be `status == suspended`, which cannot tell an
-/// allowance hold from a past-due suspension — and the held sentence is written
-/// for exactly one of those. "Bringing it back from Settings › Billing stops
-/// being an option" describes a choice between two ways to end an allowance
-/// hold; said to somebody whose card was declined it frames a billing failure as
-/// a decision they are making, and the route it says is closing is one they
-/// never had. Two things now keep them apart: `mayReleaseNumber` refuses to draw
-/// the control at all while the subscription is down, so that reader cannot
-/// reach this sheet, and the parameter names the state rather than the status,
-/// so a future caller has to think about which one it means.
-///
-/// It still names no CAUSE beyond that. Whether an allowance hold came from a
-/// win-back onto a smaller plan or from a plan change is decided by
-/// `GET /v1/billing/held-numbers`, which this screen may not read.
-///
-/// # No figure appears in either branch
-///
-/// The price of the alternative belongs to the served answer on the billing
-/// screen (`HeldNumbersCard`). A number typed here would be a second price book,
-/// on a screen taking consent for something irreversible.
-func releaseNumberMessage(heldOverAllowance: Bool, locale: String? = nil) -> String {
-    AppStrings.translate(
-        locale,
-        heldOverAllowance ? "settings.releaseBodyHeld" : "settings.releaseBodyPlain"
-    )
-}
-
 // MARK: - #583 / D131 — the two sentences that promise a customer their money back
 
 /// Hand-port of `prepaidConversionCopy` in

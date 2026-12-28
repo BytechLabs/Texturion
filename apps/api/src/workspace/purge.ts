@@ -32,7 +32,7 @@ import type { Env } from "../env";
 import { MMS_BUCKET } from "../messaging/media";
 import { VOICEMAILS_BUCKET } from "../messaging/inbound-ring";
 import { ATTACHMENTS_BUCKET } from "../routes/core/attachments";
-import { releaseCompanyNumbers } from "../telnyx/provisioning";
+import { releaseCompanyNumbers, releaseKeptNumbers } from "../telnyx/provisioning";
 import { deactivateCampaign } from "../telnyx/registration";
 import { removeExportObjects } from "./export";
 import { sendDeletionEmail, workspacePurgedEmail } from "./deletion-emails";
@@ -269,6 +269,7 @@ async function purgeWorkspace(
   let calendarCleanupUnconfirmedCount = 0;
 
   await releaseCompanyNumbers(env, companyId);
+  await releaseKeptNumbers(env, { companyId });
   await deactivateCampaign(env, companyId);
 
   const deadline = Date.now() + WORKSPACE_BUDGET_MS;

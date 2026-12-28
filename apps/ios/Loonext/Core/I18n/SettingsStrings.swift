@@ -1258,16 +1258,6 @@ private let settingsCoreEn: [String: String] = [
             + "it hasn't come back yet. Get in touch and we'll finish it; you "
             + "won't be charged again.",
     "settings.reinstateTitle": "Bring back {number}?",
-    "settings.releaseBodyHeld":
-        "This gives the number up for good. It's on hold, not gone. Texts "
-            + "and calls still reach it, and releasing ends that too. You can't "
-            + "get the same number back, and bringing it back from Settings › "
-            + "Billing stops being an option. Type the number to confirm.",
-    "settings.releaseBodyPlain":
-        "This gives the number up for good. Customers who text it won't "
-            + "reach you, and you can't get the same number back. It doesn't "
-            + "change your plan or what you pay. A number is included, so you "
-            + "can set up a new one here afterward. Type the number to confirm.",
     "settings.textBackDefault":
         "Sorry we missed your call! This is {business_name}. Reply here "
             + "with your address and what you need, and we'll get you booked in.",
@@ -1648,18 +1638,6 @@ private let settingsCoreFr: [String: String] = [
             + "nous terminerons l'opération ; vous ne serez pas facturé de "
             + "nouveau.",
     "settings.reinstateTitle": "Ramener {number} ?",
-    "settings.releaseBodyHeld":
-        "Cela abandonne le numéro pour de bon. Il est en attente, pas "
-            + "perdu. Les textos et les appels s'y rendent toujours, et le "
-            + "libérer met fin à cela aussi. Vous ne pouvez pas récupérer le "
-            + "même numéro, et le ramener depuis Paramètres › Facturation cesse "
-            + "d'être possible. Tapez le numéro pour confirmer.",
-    "settings.releaseBodyPlain":
-        "Cela abandonne le numéro pour de bon. Les clients qui le textent "
-            + "ne vous joindront plus, et vous ne pouvez pas récupérer le même "
-            + "numéro. Cela ne change ni votre forfait ni ce que vous payez. Un "
-            + "numéro est inclus, alors vous pouvez en configurer un nouveau ici "
-            + "par la suite. Tapez le numéro pour confirmer.",
     "settings.textBackDefault":
         "Desole, nous avons manque votre appel. Ici {business_name}. "
             + "Repondez ici avec votre adresse et ce dont vous avez besoin, et "

@@ -747,80 +747,11 @@ final class HeldNumbersTests: XCTestCase {
         )
     }
 
-    /// The sheet that takes the confirmation says what releasing THIS row does.
-    ///
-    /// The one paragraph it used to carry ends "a number is included, so you can
-    /// set up a new one here afterward", and for a held row that is false: the
-    /// included number is already in use, which is why this one is on hold, so
-    /// the replacement it promises is a paid extra.
-    func testTheReleaseSheetSaysWhatGivingUpTHISROWDoes() throws {
-        let source = try numbersSource()
+    /// The note above the button comes from the shared sentence, not a fourth copy of it.
+    func testTheNumbersScreenTakesTheHoldNoteFromTheSharedSentence() throws {
         XCTAssertTrue(
-            source.contains("releaseNumberMessage(heldOverAllowance: heldOverAllowance, locale: appLocale)"),
-            "the release sheet stopped asking which kind of row it is releasing"
-        )
-        // And what it is handed is the ALLOWANCE hold rather than the status. A
-        // past-due suspension is not a choice between two ways out, and the
-        // held paragraph — "bringing it back from Settings › Billing stops being
-        // an option" — describes a route that reader never had.
-        let derived = try window(
-            source,
-            from: "private var heldOverAllowance: Bool {",
-            to: "\n    }"
-        )
-        XCTAssertTrue(
-            derived.contains("NumberStatus.suspended")
-                && derived.contains("company.subscriptionActive"),
-            "the sheet is back to reading a bare status, which cannot tell an "
-                + "allowance hold from a declined card. Derivation was: \(derived)"
-        )
-        XCTAssertFalse(
-            source.contains("so you can set up a new one here"),
-            "the free-replacement promise is typed into the sheet again, where it "
-                + "is false for every held row"
-        )
-        // And the note above the button still comes from the shared sentence
-        // rather than a fourth copy of it.
-        XCTAssertTrue(
-            source.contains("suspendedNumberNote(subscriptionStatus, canManageBilling:"),
+            try numbersSource().contains("suspendedNumberNote(subscriptionStatus, canManageBilling:"),
             "the numbers screen is describing the hold in its own words again"
-        )
-    }
-
-    /// The two messages are two decisions.
-    func testReleasingAHeldNumberDoesNotPromiseAFreeReplacement() {
-        let held = releaseNumberMessage(heldOverAllowance: true)
-        let ordinary = releaseNumberMessage(heldOverAllowance: false)
-        XCTAssertNotEqual(
-            held, ordinary,
-            "one paragraph is being shown for two different decisions"
-        )
-        for promise in ["set up a new one", "doesn't change your plan", "what you pay"] {
-            XCTAssertFalse(
-                held.contains(promise),
-                "releasing a held number was said to cost nothing and to be "
-                    + "replaceable for free — the included number is already in "
-                    + "use, so the replacement is a paid extra: \(held)"
-            )
-        }
-        // What it says instead: the hold is not the loss, and the other way out
-        // closes with it.
-        XCTAssertTrue(held.contains("on hold, not gone"))
-        XCTAssertTrue(held.contains("still reach it"))
-        XCTAssertTrue(held.contains("Settings › Billing"))
-        // Neither branch quotes a price. The only figure in this product for
-        // ending a hold is the served one on the billing card.
-        for message in [held, ordinary] {
-            XCTAssertFalse(typesAPrice("\"\(message)\""), "a price was typed into a release sheet")
-            XCTAssertTrue(message.contains("for good"), "the permanence stopped being said")
-            XCTAssertTrue(
-                message.hasSuffix("Type the number to confirm."),
-                "the typed confirmation stopped being asked for"
-            )
-        }
-        XCTAssertTrue(
-            ordinary.contains("set up a new one here afterward"),
-            "the ordinary release lost the reassurance that is true for it"
         )
     }
 

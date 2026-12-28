@@ -147,12 +147,24 @@ private let settingsMoreNumbersEn: [String: String] = [
         + "starts.",
     "settingsMore.numberBeingSetUp": "Your number is being set up.",
     "settingsMore.numberCopied": "Number copied.",
-    "settingsMore.numberReleased": "{number} released.",
+    "settingsMore.numberReleased": "{number} released. You have 30 days to take it back.",
     "settingsMore.numberUnreliable": "Messages from this number aren't arriving reliably",
     "settingsMore.pickAtLeastOne": "Pick at least one person, or choose Everyone.",
     "settingsMore.release": "Release",
     "settingsMore.releaseConfirm": "Release number",
+    "settingsMore.releaseBody":
+        "Customers who text or call it won't reach you. You have 30 days to take it back, "
+        + "then it's gone for good.",
     "settingsMore.releaseTitle": "Release {number}?",
+    "settingsMore.releasedUntil": "Released. Take it back by {date}.",
+    "settingsMore.takeBackTitle": "Take back {number}?",
+    "settingsMore.takeBackBody": "Customers can text and call you on it again right away.",
+    "settingsMore.takeBackBodyOnHold":
+        "Your plan has no room for it, so it comes back on hold, which costs nothing. "
+        + "You can't text or answer calls from it until it's on your plan.",
+    "settingsMore.takeBackConfirm": "Take it back",
+    "settingsMore.takeBackDone": "{number} is yours again.",
+    "settingsMore.takeBackDoneOnHold": "{number} is yours again, on hold.",
     "settingsMore.setupRestarted": "Setup restarted. You won't be charged again.",
     "settingsMore.statusActionNeeded": "Action needed",
     "settingsMore.statusFailed": "Couldn't set up",
@@ -212,13 +224,26 @@ private let settingsMoreNumbersFr: [String: String] = [
         + "votre abonnement.",
     "settingsMore.numberBeingSetUp": "Votre numéro est en cours de configuration.",
     "settingsMore.numberCopied": "Numéro copié.",
-    "settingsMore.numberReleased": "{number} libéré.",
+    "settingsMore.numberReleased": "{number} libéré. Vous avez 30 jours pour le reprendre.",
     "settingsMore.numberUnreliable": "Les textos de ce numéro n'arrivent pas de façon fiable",
     "settingsMore.pickAtLeastOne":
         "Choisissez au moins une personne, ou sélectionnez Tout le monde.",
     "settingsMore.release": "Libérer",
     "settingsMore.releaseConfirm": "Libérer le numéro",
-    "settingsMore.releaseTitle": "Libérer {number} ?",
+    "settingsMore.releaseBody":
+        "Les clients qui textent ou appellent ce numéro ne vous joindront plus. Vous avez "
+        + "30 jours pour le reprendre, puis il est perdu pour de bon.",
+    "settingsMore.releaseTitle": "Libérer le {number} ?",
+    "settingsMore.releasedUntil": "Libéré. Vous pouvez le reprendre jusqu'au {date}.",
+    "settingsMore.takeBackTitle": "Reprendre le {number} ?",
+    "settingsMore.takeBackBody":
+        "Les clients pourront de nouveau vous texter et vous appeler à ce numéro dès maintenant.",
+    "settingsMore.takeBackBodyOnHold":
+        "Votre forfait n'a pas de place pour ce numéro, il revient donc en attente, sans frais. "
+        + "Vous ne pourrez ni texter ni répondre aux appels avec ce numéro tant qu'il n'est pas dans votre forfait.",
+    "settingsMore.takeBackConfirm": "Reprendre le numéro",
+    "settingsMore.takeBackDone": "Le {number} est de nouveau à vous.",
+    "settingsMore.takeBackDoneOnHold": "Le {number} est de nouveau à vous, en attente.",
     "settingsMore.setupRestarted":
         "Configuration relancée. Vous ne serez pas facturé de nouveau.",
     "settingsMore.statusActionNeeded": "Action requise",

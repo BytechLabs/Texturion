@@ -230,6 +230,12 @@ enum ApiErrorStrings {
                 "Idempotency-Key header (a client-generated UUID) is required.",
             "apiRefusals.numberAlreadyReleased":
                 "This number is already released.",
+            "apiRefusals.numberTakeBackNeedsPlan":
+                "Your plan isn't active right now. Once it is, you can take this number back.",
+            "apiRefusals.numberTakeBackOneOnHold":
+                "Another number is already on hold. Add it to your plan or release it, then take this one back.",
+            "apiRefusals.numberWentBack":
+                "This number went back to the phone company, so it can't be taken back.",
             "apiRefusals.numberRetryInProgress":
                 "A retry is already in progress.",
             "apiRefusals.portDocumentsRequired":
@@ -665,6 +671,12 @@ enum ApiErrorStrings {
                 "L’en-tête Idempotency-Key doit contenir un UUID généré par le client.",
             "apiRefusals.numberAlreadyReleased":
                 "Ce numéro a déjà été libéré.",
+            "apiRefusals.numberTakeBackNeedsPlan":
+                "Votre forfait n’est pas actif en ce moment. Dès qu’il le sera, vous pourrez reprendre ce numéro.",
+            "apiRefusals.numberTakeBackOneOnHold":
+                "Un autre numéro est déjà en attente. Ajoutez-le à votre forfait ou libérez-le, puis reprenez celui-ci.",
+            "apiRefusals.numberWentBack":
+                "Ce numéro est retourné chez l’opérateur, il ne peut plus être repris.",
             "apiRefusals.numberRetryInProgress":
                 "Une nouvelle tentative est déjà en cours.",
             "apiRefusals.portDocumentsRequired":

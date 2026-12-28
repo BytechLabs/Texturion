@@ -1537,7 +1537,7 @@ describe("DELETE /v1/numbers/:id", () => {
     expect(del!.pathname).toBe("/v1/subscription_items/si_extra");
   });
 
-  it("releases via Telnyx and marks the row released (§12 step 18)", async () => {
+  it("keeps a number for a month before the carrier gets it back", async () => {
     const harness = buildHarness();
     harness.state.role = "owner";
     const row = harness.rest.insert("phone_numbers", {
@@ -1548,83 +1548,177 @@ describe("DELETE /v1/numbers/:id", () => {
       number_e164: "+12125550123",
       telnyx_phone_number_id: "pn-1",
     });
-    harness.telnyx.on("GET", /^\/v2\/phone_numbers\/pn-1$/, () => ({
-      data: { id: "pn-1", billing_group_id: null },
-    }));
-    harness.telnyx.on(
-      "DELETE",
-      /^\/v2\/phone_numbers\/pn-1$/,
-      () => new Response(null, { status: 204 }),
-    );
 
     const res = await harness.request(`/v1/numbers/${row.id}`, {
       method: "DELETE",
       ...withCode(),
     });
     expect(res.status).toBe(200);
-    const body = await res.json<Record<string, unknown>>();
+    const body = await res.json<{ status: string; released_at: string; kept_until: string }>();
     expect(body.status).toBe("released");
-    expect(Boolean(body.released_at)).toBe(true);
-    expect(harness.telnyx.callsTo("DELETE", /phone_numbers/)).toHaveLength(1);
-    expect(harness.rest.rows("phone_numbers")[0].status).toBe("released");
+    expect(Date.parse(body.kept_until) - Date.parse(body.released_at)).toBe(30 * 24 * 60 * 60 * 1000);
+    expect(harness.telnyx.calls).toHaveLength(0);
   });
 
-  it("keeps the row un-released when Telnyx errors (cron retries)", async () => {
+  it("gives a number that never worked back at once", async () => {
     const harness = buildHarness();
     harness.state.role = "owner";
     const row = harness.rest.insert("phone_numbers", {
       company_id: COMPANY_ID,
-      status: "suspended",
+      status: "provision_failed",
+      provisioning_key: "cs_1",
+      country: "US",
+    });
+    const res = await harness.request(`/v1/numbers/${row.id}`, { method: "DELETE", ...withCode() });
+    await expect(res.json()).resolves.toMatchObject({ status: "released", kept_until: null });
+  });
+
+  it("brings a number on hold back into the place that came free", async () => {
+    const stripe = stripeStub({ items: [] });
+    const harness = buildHarness({ plan: "starter", stripe_subscription_id: "sub_1" }, [stripe.route]);
+    harness.state.role = "owner";
+    const claims: Record<string, unknown>[] = [];
+    harness.rest.rpc("claim_number_allowance", (args) => {
+      claims.push(args);
+      return { applied: true, plan_known: true, restored: [], held: [] };
+    });
+    const [active] = ["active", "suspended"].map((status, i) =>
+      harness.rest.insert("phone_numbers", {
+        company_id: COMPANY_ID,
+        status,
+        provisioning_key: `cs_${i}`,
+        country: "US",
+        number_e164: `+1212555000${i}`,
+        telnyx_phone_number_id: `pn-${i}`,
+      }),
+    );
+    await harness.request(`/v1/numbers/${active.id}`, { method: "DELETE", ...withCode() });
+    expect(claims).toEqual([
+      expect.objectContaining({ p_company_id: COMPANY_ID, p_included: 1, p_paid_extras: 0, p_prefer_id: null }),
+    ]);
+  });
+});
+
+describe("POST /v1/numbers/:id/take-back (D322)", () => {
+  function kept(company: Record<string, unknown> = {}, number: Record<string, unknown> = {}) {
+    const harness = buildHarness({ paused_at: null, deleted_at: null, ...company });
+    harness.state.role = "owner";
+    const row = harness.rest.insert("phone_numbers", {
+      company_id: COMPANY_ID,
+      status: "released",
       provisioning_key: "cs_1",
       country: "US",
       number_e164: "+12125550123",
       telnyx_phone_number_id: "pn-1",
+      released_at: new Date().toISOString(),
+      kept_until: new Date(Date.now() + 60_000).toISOString(),
+      ...number,
+    });
+    const outcome = { value: "active" };
+    const calls: Record<string, unknown>[] = [];
+    harness.rest.rpc("api_take_back_number", (args) => {
+      calls.push(args);
+      if (["active", "suspended"].includes(outcome.value)) {
+        Object.assign(row, { status: outcome.value, released_at: null, kept_until: null });
+      }
+      return outcome.value;
     });
     harness.telnyx.on("GET", /^\/v2\/phone_numbers\/pn-1$/, () => ({
       data: { id: "pn-1", billing_group_id: null },
     }));
-    harness.telnyx.on("DELETE", /^\/v2\/phone_numbers\/pn-1$/, () =>
-      telnyxError(500, "10000"),
-    );
-    const res = await harness.request(`/v1/numbers/${row.id}`, {
-      method: "DELETE",
-      ...withCode(),
-    });
-    expect(res.status).toBe(500);
-    expect(harness.rest.rows("phone_numbers")[0].status).toBe("suspended");
+    const takeBack = () => harness.request(`/v1/numbers/${row.id}/take-back`, { method: "POST" });
+    return { harness, row, outcome, calls, takeBack };
+  }
+
+  it.each(["active", "suspended"])("gives the number back, and says it is %s", async (status) => {
+    const { row, outcome, calls, takeBack } = kept();
+    outcome.value = status;
+    const res = await takeBack();
+    expect(res.status).toBe(200);
+    await expect(res.json()).resolves.toMatchObject({ id: row.id, status, kept_until: null });
+    expect(calls).toEqual([{ p_company_id: COMPANY_ID, p_number_id: row.id, p_included: 2 }]);
+
+    // The answer got lost and the button is pressed again.
+    expect((await takeBack()).status).toBe(200);
+    expect(calls).toHaveLength(1);
   });
 
-  it("never DELETEs a number outside this environment's partition (D142)", async () => {
-    // A customer's number that gained a billing group is no longer production's
-    // to give up. The owner's release fails loudly and the row is kept, rather
-    // than a DELETE reaching a number another environment manages.
-    const harness = buildHarness();
+  it("is for the owner, and so is knowing about it", async () => {
+    const { harness, calls, takeBack } = kept();
+    harness.state.role = "admin";
+    expect((await takeBack()).status).toBe(403);
+    expect(calls).toHaveLength(0);
+    const list = async () =>
+      (await (await harness.request("/v1/numbers")).json<{ data: { kept_until: string | null }[] }>()).data;
+    expect((await list())[0].kept_until).toBeNull();
     harness.state.role = "owner";
-    const row = harness.rest.insert("phone_numbers", {
-      company_id: COMPANY_ID,
-      status: "active",
-      provisioning_key: "cs_1",
-      country: "US",
-      number_e164: "+12125550123",
-      telnyx_phone_number_id: "pn-1",
-    });
-    harness.telnyx.on("GET", /^\/v2\/phone_numbers\/pn-1$/, () => ({
-      data: { id: "pn-1", customer_reference: COMPANY_ID, billing_group_id: "bg-nonprod" },
-    }));
-    harness.telnyx.on(
-      "DELETE",
-      /^\/v2\/phone_numbers\/pn-1$/,
-      () => new Response(null, { status: 204 }),
-    );
+    expect((await list())[0].kept_until).not.toBeNull();
+  });
 
-    const res = await harness.request(`/v1/numbers/${row.id}`, {
-      method: "DELETE",
-      ...withCode(),
-    });
+  it.each([
+    { others: 1, extras: 0, onHold: false },
+    { others: 2, extras: 0, onHold: true },
+    { others: 2, extras: 1, onHold: false },
+  ])("says how it would come back with %j", async ({ others, extras, onHold }) => {
+    const { harness } = kept({ paid_extra_numbers: extras });
+    for (let index = 0; index < others; index += 1) {
+      harness.rest.insert("phone_numbers", { company_id: COMPANY_ID, status: "active", number_e164: `+1212555014${index}` });
+    }
+    const list = await (await harness.request("/v1/numbers")).json<{ data: { comes_back_on_hold: boolean }[] }>();
+    expect(list.data.map((number) => number.comes_back_on_hold)).toEqual([onHold, ...Array.from({ length: others }, () => false)]);
+  });
 
-    expect(res.status).toBe(500);
-    expect(harness.telnyx.callsTo("DELETE", /phone_numbers/)).toHaveLength(0);
-    expect(harness.rest.rows("phone_numbers")[0].status).toBe("active");
+  it("no longer offers a number whose month is over", async () => {
+    const { harness } = kept({}, { kept_until: new Date(Date.now() - 1000).toISOString() });
+    const list = await (await harness.request("/v1/numbers")).json<{ data: { kept_until: string | null }[] }>();
+    expect(list.data[0].kept_until).toBeNull();
+  });
+
+  it.each([{ subscription_status: "past_due" }, { paused_at: "2026-12-01T00:00:00.000Z" }, { plan: null }])(
+    "waits for the plan with %j",
+    async (company) => {
+      const { calls, takeBack } = kept(company);
+      expect((await takeBack()).status).toBe(409);
+      expect(calls).toHaveLength(0);
+    },
+  );
+
+  it("refuses once the carrier has the number", async () => {
+    for (const number of [{ kept_until: null }, { telnyx_phone_number_id: "pn-gone" }]) {
+      const { harness, calls, takeBack } = kept({}, number);
+      harness.telnyx.on("GET", /^\/v2\/phone_numbers\/pn-gone$/, () => telnyxError(404, "10005"));
+      const res = await takeBack();
+      expect(res.status).toBe(409);
+      await expect(res.text()).resolves.toContain("went back to the phone company");
+      expect(calls).toHaveLength(0);
+    }
+  });
+
+  it.each([
+    ["gone", "went back to the phone company"],
+    ["sole_prop_cap", "allows 1 phone number"],
+    ["no_room", "already on hold"],
+    ["needs_plan", "plan isn't active"],
+  ])("explains %s", async (value, words) => {
+    const { outcome, takeBack } = kept();
+    outcome.value = value;
+    const res = await takeBack();
+    expect(res.status).toBe(409);
+    await expect(res.text()).resolves.toContain(words);
+  });
+
+  it("answers two presses at the same moment alike", async () => {
+    const { harness, row, takeBack } = kept();
+    harness.rest.rpc("api_take_back_number", () => {
+      Object.assign(row, { status: "active", kept_until: null });
+      return "gone";
+    });
+    expect((await takeBack()).status).toBe(200);
+  });
+
+  it("404s for another workspace's number", async () => {
+    const { takeBack } = kept({}, { company_id: "99999999-9999-4999-8999-999999999999" });
+    expect((await takeBack()).status).toBe(404);
   });
 });
 

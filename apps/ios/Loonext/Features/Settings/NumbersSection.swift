@@ -53,7 +53,8 @@ struct NumbersSectionView: View {
                     usTextingEnabled: company.us_texting_enabled,
                     registration: data.registration
                 )
-                if inUse.isEmpty && !canAdd {
+                let kept = numbersToTakeBack(data.numbers)
+                if inUse.isEmpty && kept.isEmpty && !canAdd {
                     SettingsCard(title: AppStrings.translate(appLocale, "settingsMore.yourNumber")) {
                         ReadOnlyLine(AppStrings.translate(appLocale, "settingsMore.noNumberYet"))
                     }
@@ -70,7 +71,12 @@ struct NumbersSectionView: View {
                 let landlines = bannerNumberFirst(data.textEnablements, need, e164: \.phone_e164)
                     .filter { isLandlineOrderOpen($0) }
                 numberRows(
-                    numbersWithCard(inUse), ports: ports, landlines: landlines, isOnly: inUse.count == 1, refresh
+                    numbersWithCard(inUse),
+                    ports: ports,
+                    landlines: landlines,
+                    kept: kept,
+                    isOnly: inUse.count == 1,
+                    refresh
                 )
                 // Directly under the numbers while it is what stops them texting,
                 // and out of the way once it is done.
@@ -176,6 +182,7 @@ struct NumbersSectionView: View {
         _ numbers: [PhoneNumberSummary],
         ports: [PortRequest],
         landlines: [TextEnablementOrder],
+        kept: [PhoneNumberSummary],
         isOnly: Bool,
         _ refresh: @escaping @MainActor () -> Void
     ) -> some View {
@@ -185,6 +192,7 @@ struct NumbersSectionView: View {
             + numbers.filter { !needsNumberChoice($0) }.map(NumberListRow.number)
             + ports.filter { !portNeedsSomebody($0) }.map(NumberListRow.transfer)
             + landlines.filter { !landlineNeedsSomebody($0) }.map(NumberListRow.landline)
+            + kept.map(NumberListRow.kept)
         let activeCount = numbers.count { $0.status == NumberStatus.active }
         let asked = sources.flatMap { $0.asksAboutNumbers(count: activeCount) ? $0 : nil }
         if !rows.isEmpty {
@@ -207,6 +215,8 @@ struct NumbersSectionView: View {
                                 isNamedByBanner: order.phone_e164 == company.needs_you?.number,
                                 onChanged: refresh
                             )
+                        case .kept(let number):
+                            KeptNumberRow(scope: scope, number: number, onChanged: refresh)
                         case .number(let number):
                             NumberRow(
                                 scope: scope,
@@ -234,12 +244,91 @@ private enum NumberListRow: Identifiable {
     case number(PhoneNumberSummary)
     case transfer(PortRequest)
     case landline(TextEnablementOrder)
+    /// Released, and the owner can still take it back.
+    case kept(PhoneNumberSummary)
 
     var id: String {
         switch self {
         case .number(let number): "number-\(number.id)"
         case .transfer(let port): "transfer-\(port.id)"
         case .landline(let order): "landline-\(order.id)"
+        case .kept(let number): "kept-\(number.id)"
+        }
+    }
+}
+
+/// A number in a title, never split across two lines.
+private func onOneLine(_ number: String) -> String {
+    number.replacingOccurrences(of: " ", with: "\u{00A0}")
+}
+
+/// A released number that the owner can still take back.
+private struct KeptNumberRow: View {
+    let scope: SettingsScope
+    let number: PhoneNumberSummary
+    let onChanged: @MainActor () -> Void
+
+    @State private var isOpen = false
+    @State private var pending = false
+    @State private var error: String?
+
+    @Environment(\.appLocale) private var appLocale
+
+    private var display: String { formatPhone(number.number_e164) }
+
+    var body: some View {
+        let detail = AppStrings.translate(
+            appLocale,
+            "settingsMore.releasedUntil",
+            ["date": TimestampFormat.calendarDate(number.kept_until, locale: appLocale)]
+        )
+        ItemRow(
+            title: display,
+            detail: TimedText(visible: detail, spoken: detail),
+            onOpen: {
+                error = nil
+                isOpen = true
+            }
+        )
+        .sheet(isPresented: $isOpen) {
+            ConfirmSheet(
+                title: AppStrings.translate(
+                    appLocale, "settingsMore.takeBackTitle", ["number": onOneLine(display)]
+                ),
+                message: AppStrings.translate(
+                    appLocale,
+                    number.comes_back_on_hold == true
+                        ? "settingsMore.takeBackBodyOnHold" : "settingsMore.takeBackBody"
+                ),
+                confirmLabel: AppStrings.translate(appLocale, "settingsMore.takeBackConfirm"),
+                pending: pending,
+                error: error,
+                onConfirm: takeBack,
+                onDismiss: { if !pending { isOpen = false } }
+            )
+        }
+    }
+
+    private func takeBack() {
+        pending = true
+        error = nil
+        Task {
+            defer { pending = false }
+            do {
+                let back = try await scope.repo.takeBackNumber(scope.companyId, numberId: number.id)
+                scope.showMessage(
+                    AppStrings.translate(
+                        appLocale,
+                        back.status == NumberStatus.active
+                            ? "settingsMore.takeBackDone" : "settingsMore.takeBackDoneOnHold",
+                        ["number": display]
+                    )
+                )
+                isOpen = false
+                onChanged()
+            } catch {
+                self.error = error.userMessage
+            }
         }
     }
 }
@@ -271,13 +360,6 @@ private struct NumberRow: View {
             numberE164: number.number_e164,
             subscriptionActive: company.subscriptionActive
         )
-    }
-
-    /// #523 — the hold this row may be about, worked out ONCE. It is the
-    /// allowance hold specifically, suspended while the subscription is live,
-    /// so the release sheet's paragraph is always true.
-    private var heldOverAllowance: Bool {
-        number.status == NumberStatus.suspended && company.subscriptionActive
     }
 
     /// #722: and the server's list must offer the remediation.
@@ -385,8 +467,7 @@ private struct NumberRow: View {
             if releasable {
                 ReleaseNumberSheet(
                     scope: scope,
-                    number: number,
-                    heldOverAllowance: heldOverAllowance
+                    number: number
                 ) {
                     panel = nil
                     onChanged()
@@ -527,19 +608,13 @@ private struct NumberActionsSheet: View {
 private struct ReleaseNumberSheet: View {
     let scope: SettingsScope
     let number: PhoneNumberSummary
-    /// #523 — this row is held because the plan covers fewer numbers than the
-    /// workspace has, decided by the card that opened this sheet. Handed down
-    /// rather than re-derived from `status`, which cannot tell that hold from a
-    /// past-due suspension and would put the wrong paragraph in front of
-    /// somebody whose card was declined.
-    let heldOverAllowance: Bool
     let onReleased: @MainActor () -> Void
     let onDismiss: @MainActor () -> Void
 
     @State private var typed = ""
     @State private var pending = false
     @State private var error: String?
-    // #537 audit: permanent, and whoever holds this number next receives the texts
+    // #537 audit: whoever holds this number after its 30 days receives the texts
     // this business's customers send it. Typing the number guards against a slip; it
     // is no guard at all against somebody who is not the owner.
     @State private var proof: HandoverProof?
@@ -563,13 +638,11 @@ private struct ReleaseNumberSheet: View {
             title: AppStrings.translate(
                 appLocale,
                 isLandline ? "settingsMore.hostedRemoveTitle" : "settingsMore.releaseTitle",
-                ["number": display]
+                ["number": onOneLine(display)]
             ),
-            // #523: the ordinary sentence promises a free replacement, which is
-            // false for a row on hold.
-            message: isLandline
-                ? AppStrings.translate(appLocale, "settingsMore.hostedRemoveBody")
-                : releaseNumberMessage(heldOverAllowance: heldOverAllowance, locale: appLocale),
+            message: AppStrings.translate(
+                appLocale, isLandline ? "settingsMore.hostedRemoveBody" : "settingsMore.releaseBody"
+            ),
             confirmLabel: AppStrings.translate(
                 appLocale, isLandline ? "settingsMore.hostedRemoveTexting" : "settingsMore.releaseConfirm"
             ),
@@ -594,8 +667,8 @@ private struct ReleaseNumberSheet: View {
                 .disabled(pending)
                 .padding(.top, 10)
         }
-        // #537 audit: the proof the server asks for before the number is gone for
-        // good. A sheet over this one — presented from inside the presented view, so
+        // #537 audit: the proof the server asks for before the number is released.
+        // A sheet over this one — presented from inside the presented view, so
         // it stacks rather than fighting it for the screen.
         .sheet(item: $proof) { pendingProof in
             HandoverProofSheet(

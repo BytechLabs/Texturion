@@ -301,13 +301,21 @@ const ALLOWED: Record<string, { count: number; why: string }> = {
 
 
 
+  "telnyx/kept-numbers.ts::phone_numbers": {
+    count: 1,
+    why:
+      "a text, call or carrier notice for a number somebody gave up: the lookup is what " +
+      "says whose it was, and no answer goes to the sender",
+  },
   "telnyx/provisioning.ts::phone_numbers": {
-    count: 3,
+    count: 5,
     why:
       "provisioning reconcile: finds numbers wedged mid-order, all tenants. " +
       "The third was hidden until the predicate required a real filter — it " +
       "sweeps `.neq(\"status\", \"released\")` platform-wide and merely SELECTS " +
-      "company_id, which is the reconcile's output, not its scope",
+      "company_id, which is the reconcile's output, not its scope. " +
+      "The daily hand-back takes every workspace's numbers whose month is over, and asks " +
+      "whether anybody else runs on the same line before it is cut",
   },
   "telnyx/provisioning.ts::port_requests": {
     count: 1,

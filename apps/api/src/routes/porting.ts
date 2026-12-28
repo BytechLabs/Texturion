@@ -19,6 +19,7 @@ import {
   parseWith,
   pathUuid,
 } from "./core/http";
+import { findKeptNumber } from "../telnyx/kept-numbers";
 import { cancelPortRequest, checkPortability, hasRequiredDocuments, PortDocumentsMissingError, startPortSaga, submitPortRequest, uploadPortDocument } from '../telnyx/porting';
 import { PORT_CREDENTIAL_FIELDS, sealPortCredential } from "../telnyx/port-credentials";
 import type { PortabilityResult, PortRequestRow } from '../telnyx/porting';
@@ -259,7 +260,7 @@ async function refuseNumberInService(
     .in("status", ["active", "suspended"])
     .limit(1);
   if (error) throw new Error(`phone_numbers lookup failed: ${error.message}`);
-  if ((data ?? []).length === 0) return null;
+  if ((data ?? []).length === 0 && !(await findKeptNumber(db, phoneE164))) return null;
   return errorResponse(
     c,
     "conflict",

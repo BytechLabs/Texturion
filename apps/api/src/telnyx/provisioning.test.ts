@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { closeOutDeadProvisioning, MAX_PROVISION_ATTEMPTS, provisionCompanyNumber, reconcileNumbers, releaseCompanyNumbers, releaseNumberRow, resumeProvisioning, suspendCompanyNumbers, sweepStuckProvisioning, TelnyxPartitionRefusal } from './provisioning';
+import { closeOutDeadProvisioning, MAX_PROVISION_ATTEMPTS, provisionCompanyNumber, reconcileNumbers, releaseCompanyNumbers, releaseKeptNumbers, releaseNumberRow, resumeProvisioning, suspendCompanyNumbers, sweepStuckProvisioning, TelnyxPartitionRefusal } from './provisioning';
 import type { PhoneNumberRow } from './provisioning';
 import { emailRoute, FakeRest, registerProvisioningRpcs, telnyxError, TelnyxMock } from './test-support';
 import type { SentEmailCapture } from './test-support';
@@ -980,6 +980,26 @@ describe("double-order fail-safes (§4.3)", () => {
     expect(deleted).toBe("pn-orphan"); // the extra number was reclaimed
   });
 
+  it("leaves a number alone that somebody gave up and can still take back", async () => {
+    const { env, rest, telnyx } = setup();
+    rest.insert("phone_numbers", {
+      company_id: COMPANY_ID,
+      status: "released",
+      provisioning_key: CHECKOUT,
+      country: "US",
+      number_e164: "+12125550001",
+      telnyx_phone_number_id: "pn-kept",
+      kept_until: "2027-01-27T12:00:00.000Z",
+    });
+    telnyx.on("GET", /^\/v2\/phone_numbers$/, () => ({
+      data: [{ id: "pn-kept", phone_number: "+12125550001", customer_reference: COMPANY_ID }],
+      meta: { total_pages: 1 },
+    }));
+
+    await reconcileNumbers(env);
+    expect(telnyx.callsTo("DELETE", /phone_numbers/)).toHaveLength(0);
+  });
+
   it("leaves a number alone while a hosted order is waiting for it", async () => {
     const { env, rest, telnyx } = setup();
     rest.insert("phone_numbers", {
@@ -1755,6 +1775,33 @@ describe("D142 — the shared-account partition", () => {
       );
     });
 
+    it("buys a new number rather than adopting the one the company gave up", async () => {
+      const { env, rest, telnyx } = setup();
+      rest.insert("phone_numbers", {
+        company_id: COMPANY_ID,
+        status: "released",
+        provisioning_key: "k-kept",
+        country: "US",
+        number_e164: "+12125550999",
+        telnyx_phone_number_id: "pn-kept",
+        kept_until: "2027-01-27T12:00:00.000Z",
+      });
+      orderingTelnyx(telnyx, {
+        id: "pn-kept",
+        phone_number: "+12125550999",
+        customer_reference: COMPANY_ID,
+        billing_group_id: null,
+      });
+
+      const row = await provisionCompanyNumber(env, {
+        companyId: COMPANY_ID,
+        checkoutSessionId: CHECKOUT,
+      });
+
+      expect(row?.telnyx_phone_number_id).toBe("pn-1");
+      expect(telnyx.callsTo("POST", /number_orders/)).toHaveLength(1);
+    });
+
     it("the rig adopts an orphan in its own group", async () => {
       const { env: base, telnyx } = setup();
       const env = { ...base, TELNYX_BILLING_GROUP_ID: RIG_GROUP };
@@ -1833,6 +1880,54 @@ describe("D142 — the shared-account partition", () => {
         "DELETE /v2/phone_numbers/pn-1",
       ]);
       expect(rest.rows("phone_numbers")[0].status).toBe("released");
+    });
+
+    it("hands back the numbers whose month is over, and goes on after one that fails", async () => {
+      const { env, rest, telnyx } = setup();
+      const now = new Date("2027-01-27T14:00:00.000Z");
+      for (const [id, keptUntil] of [
+        ["pn-1", "2027-01-27T12:00:00.000Z"],
+        ["pn-2", "2027-01-27T12:00:00.000Z"],
+        // Within the hour, in which somebody may just be taking it back.
+        ["pn-3", "2027-01-27T13:30:00.000Z"],
+      ]) {
+        Object.assign(insertHeld(rest, id, `+1212555000${id.at(-1)}`), { status: "released", kept_until: keptUntil });
+        telnyx.on("GET", new RegExp(`^/v2/phone_numbers/${id}$`), () => ({ data: { id, billing_group_id: null } }));
+      }
+      telnyx.on("DELETE", /^\/v2\/phone_numbers\/pn-1$/, () => telnyxError(500, "10000"));
+      telnyx.on("DELETE", /^\/v2\/phone_numbers\/pn-2$/, () => new Response(null, { status: 204 }));
+
+      await expect(releaseKeptNumbers(env, now)).rejects.toThrow("1 kept numbers");
+
+      expect(rest.rows("phone_numbers").map((row) => row.kept_until)).toEqual([
+        "2027-01-27T12:00:00.000Z",
+        null,
+        "2027-01-27T13:30:00.000Z",
+      ]);
+      expect(telnyx.callsTo("DELETE", /pn-3/)).toHaveLength(0);
+    });
+
+    it("never cuts a line another number runs on by now", async () => {
+      const { env, rest, telnyx } = setup();
+      Object.assign(insertHeld(rest), { status: "released", kept_until: "2027-01-01T00:00:00.000Z" });
+      Object.assign(insertHeld(rest), { status: "active", company_id: "99999999-9999-4999-8999-999999999999" });
+
+      await releaseKeptNumbers(env, new Date("2027-01-27T14:00:00.000Z"));
+
+      expect(telnyx.calls).toHaveLength(0);
+      expect(rest.rows("phone_numbers")[0].kept_until).toBeNull();
+    });
+
+    it("hands back all of a workspace's when it is erased", async () => {
+      const { env, rest, telnyx } = setup();
+      Object.assign(insertHeld(rest), { status: "released", kept_until: "2099-01-01T00:00:00.000Z" });
+      telnyx.on("GET", /^\/v2\/phone_numbers\/pn-1$/, () => ({ data: { id: "pn-1", billing_group_id: null } }));
+      telnyx.on("DELETE", /^\/v2\/phone_numbers\/pn-1$/, () => new Response(null, { status: 204 }));
+
+      await releaseKeptNumbers(env, { companyId: COMPANY_ID });
+
+      expect(telnyx.callsTo("DELETE", /pn-1/)).toHaveLength(1);
+      expect(rest.rows("phone_numbers")[0].kept_until).toBeNull();
     });
 
     it("NEVER DELETEs a number outside the partition, keeps the row, and pages", async () => {

@@ -209,7 +209,8 @@ Each entry lists the transitions the definition allows, the guards that exist to
 ### phone_number
 
 - **States:** `provisioning`, `active`, `suspended`, `released`, `provision_failed`, `ported_out`.
-- **Edges:** `provisioning -> active | provision_failed | released`; `provision_failed -> provisioning (remediate) | released`; `active -> suspended | released | ported_out`; `suspended -> active | released | ported_out`.
+- **Edges:** `provisioning -> active | provision_failed | released`; `provision_failed -> provisioning (remediate) | released`; `active -> suspended | released | ported_out`; `suspended -> active | released | ported_out`; `released -> active | suspended`, only while `kept_until` is set: for 30 days the number is still at the carrier and the owner can take it back (D322).
+- **Taken back** by `api_take_back_number` (`supabase/migrations/20270101213000_a_number_given_up_is_kept_for_a_month.sql`).
 - **Writers (seven, no owner):** provisioning saga `apps/api/src/telnyx/provisioning.ts:446,545,756,917,1105,1201,1237`; remediation `apps/api/src/routes/numbers.ts:1506` (atomic re-arm guarded by `.eq("status","provision_failed")`); hosted number `apps/api/src/telnyx/text-enablement.ts:341,371`; port activation `apps/api/src/telnyx/porting.ts:867`; port-out `apps/api/src/telnyx/portout.ts:216`; billing suspension `apps/api/src/routes/billing.ts:2297` (**direct write**); SQL `claim_number_allowance` (`supabase/migrations/20260805120000_number_allowance_claim.sql:241`) and `close_out_dead_provisioning` (`supabase/migrations/20260805140000_close_out_dead_provisioning.sql:106`).
 - `provisioning.ts` funnels most writes through a generic `updateNumberRow(db, rowId, patch)`, so the status is not visible at the call site.
 - **Entry-only proof:** `apps/api/src/telnyx/portout.test.ts`, "marks the number gone, alerts ops and emails the customer once". The other entry effects are timestamp stamps.

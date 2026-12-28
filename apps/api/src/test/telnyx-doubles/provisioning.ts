@@ -71,6 +71,10 @@ export const releaseCompanyNumbers = vi.fn<
   (env: Env, companyId: string) => Promise<void>
 >(async () => {});
 
+export const releaseKeptNumbers = vi.fn<
+  (env: Env, which: { now: Date } | { companyId: string }) => Promise<void>
+>(async () => {});
+
 /**
  * #526: the daily grace job asks this for every cancelled workspace. The
  * default answer is the healthy one — eligible, nothing to close out — so the

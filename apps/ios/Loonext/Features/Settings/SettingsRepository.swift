@@ -787,6 +787,11 @@ struct SettingsRepository: Sendable {
         return .object(["requested_area_code": .string(number.areaCode)])
     }
 
+    /// POST /v1/numbers/:id/take-back: the owner takes back a number they released (D322).
+    func takeBackNumber(_ companyId: String, numberId: String) async throws -> PhoneNumberSummary {
+        try await api.post("/v1/numbers/\(numberId)/take-back", body: JSONValue.object([:]), companyId: companyId)
+    }
+
     /// DELETE /v1/numbers/:id — owner-only; returns the released row.
     /// `code` is the #537 confirmation. Sent only on a retry: the first attempt is
     /// what tells us which of the two proofs the server wants.

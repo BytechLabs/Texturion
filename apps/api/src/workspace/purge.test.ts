@@ -13,7 +13,7 @@ import { supabaseStub } from '../test/routes-harness';
 import type { SupabaseStub } from '../test/routes-harness';
 import { completeEnv, stubFetch } from '../test/support';
 import type { FetchRoute } from '../test/support';
-import { releaseCompanyNumbers } from "../telnyx/provisioning";
+import { releaseCompanyNumbers, releaseKeptNumbers } from "../telnyx/provisioning";
 import { deactivateCampaign } from "../telnyx/registration";
 import { purgeClosedWorkspaces } from "./purge";
 import { EMAIL_URL, sentEmail } from "../test/email-support";
@@ -219,6 +219,7 @@ describe(purgeClosedWorkspaces, () => {
     await purgeClosedWorkspaces(env);
 
     expect(releaseCompanyNumbers).toHaveBeenCalledExactlyOnceWith(env, COMPANY_ID);
+    expect(releaseKeptNumbers).toHaveBeenCalledExactlyOnceWith(env, { companyId: COMPANY_ID });
     expect(deactivateCampaign).toHaveBeenCalledExactlyOnceWith(env, COMPANY_ID);
   });
 

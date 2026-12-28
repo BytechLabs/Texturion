@@ -40,6 +40,7 @@ import { scanAttachment } from "../attachments/scan";
 import { bytesMatchDeclaredType } from "../routes/core/attachments";
 import type { ConversationEventRow } from "../routes/core/events";
 import { listCarrierOptOuts } from "../telnyx/opt-outs";
+import { findKeptNumber } from "../telnyx/kept-numbers";
 import { enqueueWebhookEvent } from "../webhooks/outbound";
 import { maybeSendAwayReply } from "./away-reply";
 import { maybeSendOffRamp } from "./off-ramp";
@@ -292,7 +293,11 @@ export async function handleInboundMessage(
     | { id: string; company_id: string; status: string; companies?: InboundCompany | null }
     | undefined;
   if (!number) {
-    console.warn(`message.received for unknown number — ignored`);
+    // A number the workspace gave up takes no texts. A customer who says stop to it
+    // still means the company, which may take the number back.
+    const kept = isStopRequest(payload.text ?? "") ? await findKeptNumber(db, toE164) : null;
+    if (kept) await recordStop(db, kept.company_id, fromE164);
+    else console.warn(`message.received for a number out of service — ignored`);
     return;
   }
 
@@ -785,6 +790,24 @@ async function sendNotificationBudgetAlert(
   });
 }
 
+function isStopRequest(body: string): boolean {
+  return STOP_KEYWORDS.has(normaliseKeyword(body)) || isFrenchStopRequest(body);
+}
+
+async function recordStop(db: SupabaseClient, companyId: string, phoneE164: string): Promise<void> {
+  const { error } = await db.from("opt_outs").upsert(
+    {
+      company_id: companyId,
+      phone_e164: phoneE164,
+      source: "stop_keyword",
+      created_by: null,
+      revoked_at: null,
+    },
+    { onConflict: "company_id,phone_e164" },
+  );
+  if (error) throw new Error(`opt_outs upsert failed: ${error.message}`);
+}
+
 /**
  * §5 opt-out model, app-side: STOP-family writes/updates the opt_outs row
  * (source 'stop_keyword'); START-family revokes. Both write the matching
@@ -812,18 +835,8 @@ async function handleOptOutKeywords(
 ): Promise<boolean> {
   const keyword = normaliseKeyword(args.body);
 
-  if (STOP_KEYWORDS.has(keyword) || isFrenchStopRequest(args.body)) {
-    const { error } = await db.from("opt_outs").upsert(
-      {
-        company_id: args.companyId,
-        phone_e164: args.fromE164,
-        source: "stop_keyword",
-        created_by: null,
-        revoked_at: null,
-      },
-      { onConflict: "company_id,phone_e164" },
-    );
-    if (error) throw new Error(`opt_outs upsert failed: ${error.message}`);
+  if (isStopRequest(args.body)) {
+    await recordStop(db, args.companyId, args.fromE164);
 
     if (!args.recordEvent) return true;
     const { error: eventError } = await db.from("conversation_events").insert({

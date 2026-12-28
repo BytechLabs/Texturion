@@ -39,6 +39,7 @@ import { notifyIncomingCall } from '../notifications/incoming-call';
 import type { IncomingCallPushReport } from '../notifications/incoming-call';
 import { notifyCallEnd } from "../notifications/call-end";
 import { isDefiniteRefusal, TelnyxApiError, telnyxRequest } from "../telnyx/client";
+import { findKeptNumber } from "../telnyx/kept-numbers";
 
 import type { CallStep } from "./call-steps";
 import { speechVoice } from "./speech";
@@ -137,7 +138,7 @@ export interface SessionRuntime {
      *  the terminal for a customer-leg teardown. Routine dead-leg races
      *  still never throw (that's telephony). */
     hangup(ccid: string): Promise<"ok" | "dead">;
-    reject(ccid: string, cause: "USER_BUSY"): Promise<void>;
+    reject(ccid: string, cause: "USER_BUSY" | "CALL_REJECTED"): Promise<void>;
     speak(
       ccid: string,
       payload: string,
@@ -171,7 +172,7 @@ export interface SessionRuntime {
     call_screening_result?: string;
     shaken_stir_attestation?: string;
     caller_id_name?: string;
-  }): Promise<InitiatedContext | "drop" | "replay-ended">;
+  }): Promise<InitiatedContext | "drop" | "given-up" | "replay-ended">;
   /** End a leg nobody was authorized to place (calls/unauthorized-leg.ts). */
   endUnauthorizedLeg(leg: UnauthorizedLeg): Promise<void>;
   /** #211 T-O1: the pre-reduce I/O for a 4-part oc call.initiated — consume the
@@ -672,7 +673,10 @@ export function createSessionRuntime(env: Env, waitUntil?: WaitUntil): SessionRu
             ring_seconds: number | null;
           }
         | undefined;
-      if (!number) return "drop"; // a number we do not own
+      if (!number) {
+        // Anything else is a number we do not own.
+        return (await findKeptNumber(db, payload.to)) ? "given-up" : "drop";
+      }
 
       // Replay guard (§4 T1): an initiated redelivered after the call ended.
       const { data: priorRows, error: priorError } = await db

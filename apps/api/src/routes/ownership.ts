@@ -42,6 +42,7 @@ import { recordAuditFromRequest } from "../audit/log";
 import { sendProofCode } from "../auth/account-notices";
 import { requireCapability } from "../auth/company";
 import {
+  codeRefused,
   CONFIRMABLE_ACTIONS,
   PROVED_ACTIONS,
   requireActionConfirmation,
@@ -376,14 +377,7 @@ ownershipRoutes.post(
       p_code: body.code,
     });
     if (error) throw new Error(`api_prove_sign_in failed: ${error.message}`);
-    if (data !== true) {
-      return errorResponse(
-        c,
-        "confirmation_code_required",
-        "That code did not work. Ask for a new one and try again.",
-      );
-    }
-    return c.json({ confirmed: true });
+    return data === true ? c.json({ confirmed: true }) : codeRefused(c);
   },
 );
 

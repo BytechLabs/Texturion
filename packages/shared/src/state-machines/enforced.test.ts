@@ -136,7 +136,7 @@ describe("#722 enforced machines", () => {
     } else if (REMAINING_GUARDS.has(fn)) {
       migration = "20261111400000_the_remaining_machines_keep_their_lifecycles.sql";
     } else if (fn === "phone_numbers_transition_guard") {
-      migration = "20261111330000_a_number_keeps_its_lifecycle.sql";
+      migration = "20270101213000_a_number_given_up_is_kept_for_a_month.sql";
     } else if (fn.endsWith("_status_forward_only")) {
       migration = "20261111340000_registrations_and_text_enablement_keep_their_lifecycles.sql";
     } else if (CALENDAR_GUARDS.has(fn)) {

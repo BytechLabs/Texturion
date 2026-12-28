@@ -65,6 +65,7 @@ import com.loonext.android.core.model.NumberStatus
 import com.loonext.android.core.ownership.HandoverConfirmation
 import com.loonext.android.core.model.PhoneNumberSummary
 import com.loonext.android.core.model.Capability
+import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.ui.common.AppSheet
 import com.loonext.android.ui.common.ItemRow
 import com.loonext.android.ui.common.LoadError
@@ -77,6 +78,7 @@ import com.loonext.android.ui.common.CopyablePhoneNumber
 import com.loonext.android.ui.common.rememberCacheFirst
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.userMessage
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -224,7 +226,8 @@ fun NumbersSection(
             }
             val inUse = data.numbers.filter { it.status != NumberStatus.RELEASED }
             val canAdd = SettingsRoleGate.canManageNumbers(scope.role) && company.subscriptionActive
-            if (inUse.isEmpty() && !canAdd) {
+            val kept = data.numbers.filter { it.status == NumberStatus.RELEASED && it.kept_until != null }
+            if (inUse.isEmpty() && kept.isEmpty() && !canAdd) {
                 SettingsCard(title = t("settingsMore.yourNumber")) {
                     ReadOnlyLine(t("settingsMore.noNumberYet"))
                 }
@@ -245,7 +248,7 @@ fun NumbersSection(
             // app's banner names first of all. One on its way in goes last.
             val activeCount = inUse.count { it.status == NumberStatus.ACTIVE }
             val (unpicked, working) = numbersWithCard(inUse).partition(::needsNumberChoice)
-            val rows = stuckLandlines + stuckPorts + unpicked + working + movingPorts + movingLandlines
+            val rows = stuckLandlines + stuckPorts + unpicked + working + movingPorts + movingLandlines + kept
             if (rows.isNotEmpty()) {
                 PaperCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
@@ -259,7 +262,9 @@ fun NumbersSection(
                                 is TextEnablementOrder -> key(row.id) {
                                     LandlineRow(scope, row, row.phone_e164 == need?.number, onChanged = refresh)
                                 }
-                                is PhoneNumberSummary -> NumberRow(
+                                is PhoneNumberSummary -> if (row.status == NumberStatus.RELEASED) {
+                                    KeptNumberRow(scope, row, onChanged = refresh)
+                                } else NumberRow(
                                     scope = scope,
                                     company = company,
                                     number = row,
@@ -327,10 +332,6 @@ private fun NumberRow(
     onChanged: () -> Unit,
 ) {
     val locale = LocalAppLocale.current
-    // #523: the hold this row may be about, worked out once. The control and
-    // the confirmation both read it, so they are about the same state.
-    val heldOverAllowance =
-        number.status == NumberStatus.SUSPENDED && company.subscriptionActive
     // #722: and the server's list must offer the remediation.
     val choosable = SettingsRoleGate.canManageNumbers(scope.role) && needsNumberChoice(number) &&
         number.allowed_actions.allows("remediate")
@@ -389,7 +390,6 @@ private fun NumberRow(
         NumberPanel.Release -> ReleaseNumberDialog(
             scope = scope,
             number = number,
-            heldOverAllowance = heldOverAllowance,
             onDismiss = close,
             onReleased = {
                 close()
@@ -410,6 +410,62 @@ private fun NumberRow(
             },
         )
     }
+}
+
+/** A released number that the owner can still take back. */
+@Composable
+private fun KeptNumberRow(scope: SettingsScope, number: PhoneNumberSummary, onChanged: () -> Unit) {
+    val locale = LocalAppLocale.current
+    val display = formatPhone(number.number_e164)
+    var isOpen by remember { mutableStateOf(false) }
+    var pending by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val coroutines = rememberCoroutineScope()
+
+    ItemRow(
+        title = display,
+        detail = plain(
+            t("settingsMore.releasedUntil", "date" to TimestampFormat.calendarDate(number.kept_until, locale)),
+        ),
+        onOpen = {
+            error = null
+            isOpen = true
+        },
+    )
+    if (!isOpen) return
+    ConfirmDialog(
+        title = t("settingsMore.takeBackTitle", "number" to display.replace(' ', '\u00A0')),
+        body = t(
+            if (number.comes_back_on_hold) "settingsMore.takeBackBodyOnHold" else "settingsMore.takeBackBody",
+        ),
+        confirmLabel = t("settingsMore.takeBackConfirm"),
+        pending = pending,
+        error = error,
+        onDismiss = { if (!pending) isOpen = false },
+        onConfirm = {
+            pending = true
+            error = null
+            coroutines.launch {
+                try {
+                    val back = scope.repo.takeBackNumber(scope.companyId, number.id)
+                    val done = if (back.status == NumberStatus.ACTIVE) {
+                        "settingsMore.takeBackDone"
+                    } else {
+                        "settingsMore.takeBackDoneOnHold"
+                    }
+                    scope.showMessage(AppStrings.translate(locale, done, mapOf("number" to display)))
+                    isOpen = false
+                    onChanged()
+                } catch (cause: CancellationException) {
+                    throw cause
+                } catch (cause: Exception) {
+                    error = cause.userMessage(locale)
+                } finally {
+                    pending = false
+                }
+            }
+        },
+    )
 }
 
 /** What a number's row opens: what is worth knowing about it, and what can be done with it. */
@@ -543,29 +599,10 @@ private fun NumberStatusPill(number: PhoneNumberSummary) {
 // Release (owner-only, type-the-number confirmation)
 // ---------------------------------------------------------------------------
 
-/**
- * Giving a number up, with the words that are true of THIS number.
- *
- * #523 SPLIT THE BODY IN TWO, because the one that shipped is false in both
- * directions for a held line. "A number is included, so you can set up a new one
- * here afterward" is the worst of it: a workspace on hold is over its allowance
- * by definition, so releasing brings it back TO the allowance — somebody who
- * followed that sentence would try to add a number and be charged for an extra
- * or refused at the Starter cap, having given up the number they already had.
- *
- * The held branch also says the thing the reader most needs to hear before an
- * irreversible press: this is not the only way out. Bringing it back leaves the
- * line working, and it is one screen tap away on the same card. Naming the
- * alternative in front of the destructive control is the honest shape of
- * *Ethical Friction* — the type-to-confirm below is the pause, this is the
- * reason somebody might use it.
- */
 @Composable
 private fun ReleaseNumberDialog(
     scope: SettingsScope,
     number: PhoneNumberSummary,
-    /** #523: this number is on hold because the plan does not cover it. */
-    heldOverAllowance: Boolean,
     onDismiss: () -> Unit,
     onReleased: () -> Unit,
 ) {
@@ -584,7 +621,7 @@ private fun ReleaseNumberDialog(
     val matches = expectedDigits.isNotEmpty() &&
         (typedDigits == expectedDigits || "1$typedDigits" == expectedDigits)
 
-    // #537 audit: permanent, and whoever holds this number next receives the texts
+    // #537 audit: whoever holds this number after its 30 days receives the texts
     // this business's customers send it. Typing the number guards against a slip; it
     // is no guard at all against somebody who is not the owner.
     var proof by remember { mutableStateOf<HandoverProof?>(null) }
@@ -636,9 +673,9 @@ private fun ReleaseNumberDialog(
     ConfirmDialog(
         title = t(
             if (isLandline) "settingsMore.hostedRemoveTitle" else "settingsMore.releaseTitle",
-            "number" to display,
+            "number" to display.replace(' ', '\u00A0'),
         ),
-        body = if (isLandline) t("settingsMore.hostedRemoveBody") else releaseNumberBody(heldOverAllowance, locale),
+        body = if (isLandline) t("settingsMore.hostedRemoveBody") else t("settingsMore.releaseBody"),
         confirmLabel = t(if (isLandline) "settingsMore.hostedRemoveTexting" else "settingsMore.releaseConfirm"),
         destructive = true,
         pending = pending,
@@ -1239,31 +1276,6 @@ internal fun mayReleaseNumber(
         else -> false
     }
 }
-
-/**
- * #523 — what giving this number up actually does, which is not the same
- * sentence for a working line and a held one.
- *
- * THE SHIPPED COPY IS FALSE FOR A HOLD, and the last clause is the expensive
- * part: "a number is included, so you can set up a new one here afterward". A
- * workspace on hold is over its allowance by definition, so releasing brings it
- * back TO the allowance and no further — somebody who believed that sentence
- * would give up the number they had and then be charged for an extra, or refused
- * outright at the Starter cap.
- *
- * THE HELD BRANCH NAMES THE ALTERNATIVE FIRST. Bringing the number back leaves
- * the line working and the control for it is on the same card, so a reader who
- * has arrived at the irreversible button by process of elimination should be
- * told there was no elimination to do. That is what the friction is for; the
- * type-the-number box below is the pause, this is the reason to use it.
- */
-internal fun releaseNumberBody(
-    heldOverAllowance: Boolean,
-    locale: String? = null,
-): String = AppStrings.translate(
-    locale,
-    if (heldOverAllowance) "settingsMore.releaseBodyHeld" else "settingsMore.releaseBody",
-)
 
 /**
  * #464: why this workspace cannot buy one more number, or null when it can.

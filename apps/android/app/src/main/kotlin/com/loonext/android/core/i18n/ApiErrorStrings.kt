@@ -229,6 +229,12 @@ object ApiErrorStrings : AppStrings.Section {
             "Idempotency-Key header (a client-generated UUID) is required.",
         "apiRefusals.numberAlreadyReleased" to
             "This number is already released.",
+        "apiRefusals.numberTakeBackNeedsPlan" to
+            "Your plan isn't active right now. Once it is, you can take this number back.",
+        "apiRefusals.numberTakeBackOneOnHold" to
+            "Another number is already on hold. Add it to your plan or release it, then take this one back.",
+        "apiRefusals.numberWentBack" to
+            "This number went back to the phone company, so it can't be taken back.",
         "apiRefusals.numberRetryInProgress" to
             "A retry is already in progress.",
         "apiRefusals.portDocumentsRequired" to
@@ -663,6 +669,12 @@ object ApiErrorStrings : AppStrings.Section {
             "L’en-tête Idempotency-Key doit contenir un UUID généré par le client.",
         "apiRefusals.numberAlreadyReleased" to
             "Ce numéro a déjà été libéré.",
+        "apiRefusals.numberTakeBackNeedsPlan" to
+            "Votre forfait n’est pas actif en ce moment. Dès qu’il le sera, vous pourrez reprendre ce numéro.",
+        "apiRefusals.numberTakeBackOneOnHold" to
+            "Un autre numéro est déjà en attente. Ajoutez-le à votre forfait ou libérez-le, puis reprenez celui-ci.",
+        "apiRefusals.numberWentBack" to
+            "Ce numéro est retourné chez l’opérateur, il ne peut plus être repris.",
         "apiRefusals.numberRetryInProgress" to
             "Une nouvelle tentative est déjà en cours.",
         "apiRefusals.portDocumentsRequired" to

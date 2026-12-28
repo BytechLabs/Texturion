@@ -83,7 +83,7 @@ export interface FakeConfig {
   speakResult?: () => boolean;
   /** #309: null = no recorded greeting, which is every workspace by default. */
   greetingAudioUrl?: () => string | null;
-  initiated?: InitiatedContext | "drop" | "replay-ended";
+  initiated?: InitiatedContext | "drop" | "given-up" | "replay-ended";
   /** #211: what loadOutboundInitiatedContext returns for a 4-part oc initiated. */
   outboundInitiated?: OutboundInitiatedContext | "reject" | "drop";
   adoptionRow?: AdoptionRow | null;

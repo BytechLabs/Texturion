@@ -791,6 +791,10 @@ class SettingsRepository(
             ),
         )
 
+    /** POST /v1/numbers/:id/take-back: the owner takes back a number they released (D322). */
+    suspend fun takeBackNumber(companyId: String, numberId: String): PhoneNumberSummary =
+        api.post("/v1/numbers/${pathSegment(numberId)}/take-back", JsonObject(emptyMap()), companyId = companyId)
+
     suspend fun numberAccess(companyId: String, numberId: String): NumberAccess =
         api.get("/v1/numbers/${pathSegment(numberId)}/access", companyId = companyId)
 

@@ -108,29 +108,33 @@ describe("reading a port-out notice", () => {
 
 describe("a port-out webhook delivered twice (#722)", () => {
   /** The ledger the claim RPC keeps: the first delivery wins, a replay loses. */
-  function ledgerDb(rowStatus = "active") {
+  function ledgerDb(rowStatus = "active", isKept = false) {
     const seen = new Set<string>();
     const numbers: Record<string, unknown>[] = [];
+    const found = (isFound: boolean) => ({
+      limit: async () => ({
+        data: isFound
+          ? [{ id: "n-1", company_id: "c-1", status: rowStatus, companies: { name: "Acme" } }]
+          : [],
+        error: null,
+      }),
+    });
     return {
       numbers,
       from: () => ({
         select: () => ({
           eq: () => ({
-            in: (_column: string, statuses: string[]) => ({
-              limit: async () => ({
-                data: statuses.includes(rowStatus)
-                  ? [{ id: "n-1", company_id: "c-1", status: rowStatus, companies: { name: "Acme" } }]
-                  : [],
-                error: null,
-              }),
-            }),
+            in: (_column: string, statuses: string[]) => found(statuses.includes(rowStatus)),
+            not: () => found(isKept),
           }),
         }),
         update: (patch: Record<string, unknown>) => ({
-          eq: async () => {
-            numbers.push(patch);
-            return { error: null };
-          },
+          eq: () => ({
+            in: async (_column: string, statuses: string[]) => {
+              if (statuses.includes(rowStatus)) numbers.push(patch);
+              return { error: null };
+            },
+          }),
         }),
       }),
       rpc: async (_fn: string, args: Record<string, string>) => {
@@ -156,6 +160,17 @@ describe("a port-out webhook delivered twice (#722)", () => {
       expect(db.numbers).toHaveLength(0);
     },
   );
+
+  it("tells the company about a number it gave up and can still take back", async () => {
+    const db = ledgerDb("released", true);
+    world.db = db;
+    await handlePortOutEvent(
+      completeEnv(),
+      event({ portout_id: "po-kept", status: "ported", phone_numbers: ["+16135551001"] }),
+    );
+    expect(db.numbers).toEqual([{ kept_until: null, ported_out_at: expect.any(String) }]);
+    expect(world.sendEmail).toHaveBeenCalledOnce();
+  });
 
   it("marks the number gone, alerts ops and emails the customer once", async () => {
     const db = ledgerDb();

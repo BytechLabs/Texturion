@@ -288,9 +288,6 @@ export function NumberRow({
       {canRelease && (
         <ReleaseNumberDialog
           number={number}
-          /* A held number's confirmation would promise a free replacement it
-             cannot deliver without this. */
-          hold={hold}
           {...dialog("release")}
         />
       )}

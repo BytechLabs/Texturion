@@ -26,6 +26,7 @@ import com.loonext.android.core.model.RejectionDomain
 import com.loonext.android.core.model.SubscriptionStatus
 import com.loonext.android.core.model.explainRejection
 import com.loonext.android.features.tasks.TaskTestServer
+import com.loonext.android.ui.common.keepPicture
 import com.loonext.android.ui.common.previewMe
 import com.loonext.android.ui.theme.LoonextTheme
 import org.junit.Assert.assertEquals
@@ -55,6 +56,7 @@ class NumbersSectionTest {
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     private var openedPlans = false
+    private val messages = mutableListOf<String>()
     private var onHold = emptyList<PhoneNumberSummary>()
 
     @Before
@@ -103,7 +105,7 @@ class NumbersSectionTest {
             companyId = "co_1",
             me = previewMe(),
             role = role,
-            showMessage = {},
+            showMessage = { messages += it },
         )
         compose.setContent {
             LoonextTheme {
@@ -269,6 +271,26 @@ class NumbersSectionTest {
         compose.onNodeWithText("Bring it back for \$5/mo").performClick()
         waitFor("Bring (416) 555-0145 back?")
         compose.onNodeWithText("Release").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a released number can be taken back until its date`() {
+        val released = number("+14165550144", status = "released")
+        show(
+            "starter",
+            released.replace("\"n+14165550144\"", "\"kept\"").replace("}", ""","kept_until":"2027-01-27T17:00:00Z","comes_back_on_hold":true}"""),
+            number("+14165550145", status = "released"),
+        )
+        server.answer("POST /v1/numbers/kept/take-back", number("+14165550144", status = "suspended"))
+        waitFor("Released. Take it back by Jan 27, 2027.")
+        compose.onNodeWithText("(416) 555-0145").assertDoesNotExist()
+
+        compose.keepPicture("a released number")
+        open("(416) 555-0144")
+        compose.onNodeWithText("so it comes back on hold", substring = true).assertExists()
+        compose.keepPicture("taking a number back")
+        compose.onNodeWithText("Take it back").performClick()
+        compose.waitUntil(30_000) { "(416) 555-0144 is yours again, on hold." in messages }
     }
 
     @Test

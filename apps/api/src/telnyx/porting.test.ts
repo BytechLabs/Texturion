@@ -604,6 +604,24 @@ describe("handlePortingEvent — §5.1 transitions", () => {
     expect(emails.filter((e) => e.subject.includes("live on Loonext"))).toHaveLength(0);
   });
 
+  it("leaves a number alone that its owner gave up since", async () => {
+    const { env, rest } = setup({
+      telnyx_porting_order_id: ORDER_ID,
+      status: "ported",
+      messaging_port_status: "ported",
+      ported_at: new Date().toISOString(),
+    });
+    Object.assign(rest.rows("phone_numbers")[0], { status: "released", kept_until: "2099-01-01T00:00:00.000Z" });
+
+    await handlePortingEvent(env, {
+      data: {
+        event_type: "porting_order.messaging_changed",
+        payload: { id: ORDER_ID, messaging_port_status: "ported" },
+      },
+    });
+    expect(rest.rows("phone_numbers")[0].status).toBe("released");
+  });
+
   // #50: the messaging track's guarded transition table — Telnyx retries
   // failed deliveries for hours, so stale messaging_changed values can land
   // after messaging already ported. None of them may regress the terminal

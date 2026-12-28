@@ -210,7 +210,7 @@
       "config": "apps/api/wrangler.jsonc",
       "cron": "0 14 * * *",
       "class": "run-expect-refusal",
-      "jobs": ["job:grace-and-release"],
+      "jobs": ["job:grace-and-release", "job:release-kept-numbers"],
       "note": "S29 fires this after backdating a workspace's cancellation. The release deletes every number that workspace holds (provisioning.ts releaseCompanyNumbers), so S29's workspace must hold no standing number: QA-C as RIG.md 3.3 lists it holds DEV-C1. See defects.",
       "refusals": [
         {

@@ -5,7 +5,7 @@ import {
   isValidBusinessHours,
   isValidHoursExceptions,
   NANP_AREA_CODES,
-  resolveNumberIdentity,RING_SECONDS_MAX,RING_SECONDS_MIN,stateMachines
+  resolveNumberIdentity,RING_SECONDS_MAX,RING_SECONDS_MIN,roleHasCapability,stateMachines
 } from "@loonext/shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Hono } from "hono";
@@ -30,6 +30,7 @@ import { MAX_LEGS_PER_SESSION } from "../calls/transitions";
 import {
   convergeExtraNumberQuantity,
   countNonReleasedNumbers,
+  countSuspendedNumbers,
   desiredExtraQuantity,
   extraNumberPrice,
   extraNumberPurchasable,
@@ -38,6 +39,7 @@ import {
   syncPaidExtraCapacity,
 } from "../billing/extra-numbers";
 import { idempotencyKey } from "../billing/idempotency";
+import { claimNumberAllowance } from "../billing/number-allowance";
 import { PENDING_PLAN_NUMBER_LIMIT } from "../billing/pending-plan";
 import { loadNumberHealth } from "../messaging/number-health-read";
 import { NUMBER_PROVISION_CHURN_CAP, PLAN_LIMITS } from '../billing/plans';
@@ -54,7 +56,7 @@ import {
   parseWith,
   pathUuid,
 } from "./core/http";
-import { areaCodeOf, MAX_PROVISION_ATTEMPTS, releaseNumberRow, resumeProvisioning } from '../telnyx/provisioning';
+import { areaCodeOf, giveUpNumber, isStillOurs, MAX_PROVISION_ATTEMPTS, resumeProvisioning } from '../telnyx/provisioning';
 import type { PhoneNumberRow } from '../telnyx/provisioning';
 
 /**
@@ -69,7 +71,7 @@ const NUMBER_COLUMNS =
   "requested_area_code,country," +
   "number_e164,requested_number_e164,telnyx_phone_number_id,telnyx_order_id,provision_attempts," +
   "last_provision_error,provision_failure_reason,updated_at,created_at," +
-  "suspended_at,released_at";
+  "suspended_at,released_at,kept_until";
 
 /** What a number can keep for itself. Null in a column follows the workspace. */
 const OWN_SETTING_COLUMNS = [
@@ -131,6 +133,13 @@ function sanitizeNumber(row: NumberRowFull, role: MemberRole) {
     created_at: row.created_at ?? null,
     suspended_at: row.suspended_at ?? null,
     released_at: row.released_at ?? null,
+    // Until when this person can take the number back. Null for anybody who can't.
+    kept_until:
+      roleHasCapability(role, "workspace.own") &&
+      row.kept_until &&
+      Date.parse(row.kept_until) > Date.now()
+        ? row.kept_until
+        : null,
   };
 }
 
@@ -145,6 +154,19 @@ async function listCompanyNumbers(
     .order("created_at", { ascending: true });
   if (error) throw new Error(`phone_numbers lookup failed: ${error.message}`);
   return (data ?? []) as unknown as NumberRowFull[];
+}
+
+/** Whether one more number would work, counted as `api_take_back_number` counts it. */
+async function planHasRoom(db: SupabaseClient, companyId: string, rows: NumberRowFull[]): Promise<boolean> {
+  const { data, error } = await db
+    .from("companies")
+    .select("plan,paid_extra_numbers")
+    .eq("id", companyId)
+    .limit(1);
+  if (error) throw new Error(`companies lookup failed: ${error.message}`);
+  const [company]: { plan: PlanId | null; paid_extra_numbers: number }[] = data;
+  const included = company.plan ? PLAN_LIMITS[company.plan].numbers : 0;
+  return rows.filter((row) => row.status !== "released").length < included + company.paid_extra_numbers;
 }
 
 /** GET /v1/numbers — any member: list numbers with status (SPEC §7). */
@@ -206,9 +228,15 @@ numbersRoutes.get("/", async (c) => {
 
   // A company holds at most 2 numbers (SPEC §2) — the list envelope keeps the
   // §7 shape with no second page ever.
+  const numbers = visible.map((row) => sanitizeNumber(row, c.get("role")));
+  const isFull =
+    numbers.some((number) => number.kept_until !== null) &&
+    !(await planHasRoom(db, c.get("companyId"), rows));
   return c.json({
-    data: visible.map((row) => ({
-      ...sanitizeNumber(row, c.get("role")),
+    data: visible.map((row, index) => ({
+      ...numbers[index],
+      // What taking this number back would do now (D322).
+      comes_back_on_hold: numbers[index].kept_until !== null && isFull,
       // A workspace with one number sets everything on the workspace, so the
       // apps offer a number's own settings only once there is a second number
       // or something here to undo.
@@ -679,6 +707,7 @@ numbersRoutes.post("/provision", requireCapability("numbers.manage"), async (c) 
 /**
  * DELETE /v1/numbers/:id — owner only (SPEC §7, §12 step 18): release a
  * number (type-to-confirm in the UI, needed pre-downgrade, never automatic).
+ * It can be taken back for a month (D322, POST /v1/numbers/:id/take-back).
  */
 /**
  * The body exists only to carry the confirmation code (#537 audit). A DELETE with a
@@ -697,22 +726,15 @@ numbersRoutes.delete("/:id", requireCapability("workspace.own"), async (c) => {
   const companyId = c.get("companyId");
   const body = await parseOptionalJsonBody(c, releaseBodySchema);
 
-  const { data, error } = await db
-    .from("phone_numbers")
-    .select(NUMBER_COLUMNS)
-    .eq("id", id)
-    .eq("company_id", companyId)
-    .limit(1);
-  if (error) throw new Error(`phone_numbers lookup failed: ${error.message}`);
-  const row = (data?.[0] ?? null) as unknown as NumberRowFull | null;
-  if (!row) return errorResponse(c, "not_found", "No such number.");
+  const row = await findNumber(db, companyId, id);
+  if (!row) return noSuchNumber(c);
   if (row.status === "released") {
     return errorResponse(c, "conflict", "This number is already released.", { key: "apiRefusals.numberAlreadyReleased" });
   }
 
-  // #537 audit: permanent, and whoever holds this number next receives the texts
-  // this business's customers send it. Typing the number to confirm guards against a
-  // slip; it is no guard at all against somebody who is not the owner. Asked AFTER
+  // #537 audit: the line goes silent at once, and whoever holds this number after its
+  // month receives the texts this business's customers send it. Typing the number to
+  // confirm guards against a slip; it is no guard at all against somebody who is not the owner. Asked AFTER
   // the lookup so an already-released number still says so plainly rather than
   // demanding a code for something that cannot happen.
   const refused = await requireActionConfirmation(
@@ -723,7 +745,7 @@ numbersRoutes.delete("/:id", requireCapability("workspace.own"), async (c) => {
   );
   if (refused) return refused;
 
-  const released = await releaseNumberRow(env, row);
+  const released = await giveUpNumber(env, row);
 
   // #105: releasing a PAID extra stops its billing right away — converge the
   // Stripe quantity down to the formula (credit rides the next invoice).
@@ -732,7 +754,7 @@ numbersRoutes.delete("/:id", requireCapability("workspace.own"), async (c) => {
   try {
     const { data: companyRows } = await db
       .from("companies")
-      .select("plan,stripe_subscription_id")
+      .select("plan,stripe_subscription_id,subscription_status,paused_at")
       .eq("id", companyId)
       .limit(1);
     const company = (companyRows?.[0] ?? null);
@@ -746,6 +768,10 @@ numbersRoutes.delete("/:id", requireCapability("workspace.own"), async (c) => {
         stripeSubscriptionId: company.stripe_subscription_id,
         now: new Date(),
       });
+      const isPlanRunning = company.subscription_status === "active" && !company.paused_at;
+      if (isPlanRunning && (await countSuspendedNumbers(db, companyId)) > 0) {
+        await fillPlanFromHold(db, companyId, company.plan);
+      }
     }
   } catch (error_) {
     void reportHandledFailure(env, "extra-number-release-convergence", error_, {
@@ -755,6 +781,104 @@ numbersRoutes.delete("/:id", requireCapability("workspace.own"), async (c) => {
 
   return c.json(sanitizeNumber(released as NumberRowFull, c.get("role")));
 });
+
+/** The place a released number leaves goes to one on hold, which would otherwise be sold for it. */
+async function fillPlanFromHold(db: SupabaseClient, companyId: string, plan: PlanId): Promise<void> {
+  const { data, error } = await db
+    .from("companies")
+    .select("paid_extra_numbers")
+    .eq("id", companyId)
+    .limit(1);
+  if (error) throw new Error(`companies lookup failed: ${error.message}`);
+  await claimNumberAllowance(db, {
+    companyId,
+    included: PLAN_LIMITS[plan].numbers,
+    paidExtras: data[0].paid_extra_numbers,
+  });
+}
+
+/**
+ * POST /v1/numbers/:id/take-back — owner only: undo a release while the carrier
+ * still keeps the number for us (D322). It works again at once when the plan has room
+ * for it. When it has none the number comes back on hold, which costs nothing, and its
+ * own row then offers to add it to the plan.
+ */
+numbersRoutes.post("/:id/take-back", requireCapability("workspace.own"), async (c) => {
+  const env = getEnv(c.env);
+  const db = getDb(env);
+  const id = pathUuid(c, "id");
+  const companyId = c.get("companyId");
+
+  const row = await findNumber(db, companyId, id);
+  if (!row) return noSuchNumber(c);
+  // Pressed twice, or a second time after the answer was lost.
+  if (row.status !== "released") return c.json(sanitizeNumber(row, c.get("role")));
+
+  const { data, error } = await db
+    .from("companies")
+    .select("plan,subscription_status,paused_at")
+    .eq("id", companyId)
+    .is("deleted_at", null)
+    .limit(1);
+  if (error) throw new Error(`companies lookup failed: ${error.message}`);
+  const company = data[0] as
+    | { plan: PlanId | null; subscription_status: string; paused_at: string | null }
+    | undefined;
+  const needsPlan = () =>
+    errorResponse(c, "conflict", "Your plan isn't active right now. Once it is, you can take this number back.", {
+      key: "apiRefusals.numberTakeBackNeedsPlan",
+    });
+  if (!company?.plan || company.subscription_status !== "active" || company.paused_at) return needsPlan();
+
+  const gone = () =>
+    errorResponse(c, "conflict", "This number went back to the phone company, so it can't be taken back.", {
+      key: "apiRefusals.numberWentBack",
+    });
+  if (!row.kept_until || !row.telnyx_phone_number_id || !(await isStillOurs(env, row.telnyx_phone_number_id))) {
+    return gone();
+  }
+
+  const { data: outcome, error: takeBackError } = await db.rpc("api_take_back_number", {
+    p_company_id: companyId,
+    p_number_id: id,
+    p_included: PLAN_LIMITS[company.plan].numbers,
+  });
+  if (takeBackError?.code === PENDING_PLAN_NUMBER_LIMIT) {
+    return errorResponse(c, "conflict", "Your scheduled plan has no room for another phone number.", { key: "apiRefusals.scheduledPlanNumberLimit" });
+  }
+  // Another workspace has it in service by now.
+  if (takeBackError?.code === "23505") return gone();
+  if (takeBackError) throw new Error(`api_take_back_number failed: ${takeBackError.message}`);
+  if (outcome === "sole_prop_cap") {
+    return errorResponse(c, "conflict", "Sole Proprietor registration allows 1 phone number.", {
+      key: "apiRefusals.soleProprietorNumberLimit",
+    });
+  }
+  if (outcome === "no_room") {
+    return errorResponse(c, "conflict", "Another number is already on hold. Add it to your plan or release it, then take this one back.", {
+      key: "apiRefusals.numberTakeBackOneOnHold",
+    });
+  }
+  if (outcome === "needs_plan") return needsPlan();
+
+  const back = await findNumber(db, companyId, id);
+  // A second press at the same moment finds the number back already.
+  if (!back || back.status === "released") return gone();
+  return c.json(sanitizeNumber(back, c.get("role")));
+});
+
+const noSuchNumber = (c: Context<AppEnv>) => errorResponse(c, "not_found", "No such number.");
+
+async function findNumber(db: SupabaseClient, companyId: string, id: string): Promise<NumberRowFull | null> {
+  const { data, error } = await db
+    .from("phone_numbers")
+    .select(NUMBER_COLUMNS)
+    .eq("id", id)
+    .eq("company_id", companyId)
+    .limit(1);
+  if (error) throw new Error(`phone_numbers lookup failed: ${error.message}`);
+  return (data?.[0] ?? null) as unknown as NumberRowFull | null;
+}
 
 /**
  * #106: who can use a number, in the settings model's three shapes. `everyone`

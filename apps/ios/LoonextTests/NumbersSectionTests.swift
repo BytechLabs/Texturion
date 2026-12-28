@@ -99,6 +99,14 @@ final class NumbersSectionTests: XCTestCase {
         XCTAssertTrue(numbersWithCard(rows).isEmpty)
     }
 
+    func testAReleasedNumberCanBeTakenBackWhileItIsKept() {
+        var kept = row("kept", status: NumberStatus.released)
+        kept.kept_until = "2027-01-27T17:00:00Z"
+        XCTAssertEqual(
+            numbersToTakeBack([row(), kept, row("gone", status: NumberStatus.released)]).map(\.id), ["kept"]
+        )
+    }
+
     func testATransferStaysUntilItsNumberCanText() throws {
         let moved = [row(source: "ported")]
         XCTAssertTrue(isTransferOpen(try transfer(PortStatus.inProcess), in: []))

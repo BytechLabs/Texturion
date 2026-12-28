@@ -12131,3 +12131,12 @@ Most of what somebody deletes can be put back from the Trash for 30 days. What i
 - **No screen handles it.** The server's refusal names what it wants proved, the app's one request path asks for it, and the same request goes out again. Another step is covered once its route asks.
 - **The typed word is gone from "Delete forever".** A code proves more than a word anybody can type, and two questions for one act are one too many. "ERASE" stays for erasing a customer, because one press there takes everything about a customer at once.
 - An app from before this shows the server's sentence, which says to update.
+
+## D322 - a number given up is held for 30 days
+
+- **An owner who releases a number can take it back for 30 days**, from the same row on the Numbers page. A number is printed on a van and in a hundred phones, so one press must not lose it.
+- **For the workspace it is released at once.** It frees its place on the plan, costs nothing, and nobody is reached on it. A call is refused, a text isn't kept, and STOP still counts.
+- **It comes back working when the plan has room, and on hold when it doesn't.** Taking it back never charges anybody. Bringing it off hold is the step that already names a price. One number comes back on hold at a time, because a held number costs us rent.
+- **Only the owner sees the row and its date.** They are the one who may release a number.
+- **After 30 days it goes back to the phone company**, in the daily run, and so do the held numbers of a workspace that is erased. A landline that only texts through us, or a number that never worked, has nothing to hold.
+- **A held number can still be moved to another carrier**, but nobody can bring it into another workspace. It was theirs.

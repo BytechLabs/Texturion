@@ -901,11 +901,12 @@ describe("a number already in service, and what is stored", () => {
       company_id: "99999999-9999-4999-8999-999999999999",
       status,
       number_e164: PORT_E164,
+      kept_until: status === "released" ? "2099-01-01T00:00:00.000Z" : null,
     });
   }
 
-  it.each(["active", "suspended"])(
-    "refuses a transfer of a number that is %s in another workspace",
+  it.each(["active", "suspended", "released"])(
+    "refuses a transfer of a number that is %s and held in another workspace",
     async (status) => {
       const harness = buildHarness();
       live(harness, status);
