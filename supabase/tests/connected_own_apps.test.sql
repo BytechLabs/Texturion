@@ -249,6 +249,11 @@ begin
   perform pg_temp.must('CO-2 its token answers with the app and its workspace',
     v_holder.connection_id = v_row.id and v_holder.company_id = v_c1 and v_holder.company_app_id = v_made.company_app_id
     and v_holder.person_id is null and v_holder.scopes = array['contacts:read', 'messages:send']);
+  perform pg_temp.must('CO-2 and in the same answer with its kind and the one number it is held to',
+    v_holder.kind = 'app' and not v_holder.all_numbers
+    and v_holder.number_ids = (select array_agg(phone_number_id) from public.app_connection_numbers
+                                where connection_id = v_row.id)
+    and cardinality(v_holder.number_ids) = 1);
   perform pg_temp.must('CO-2 its token opens no other door',
     not exists (select 1 from public.app_token_holder(pg_temp.hash_of('two'), 'mcp')));
   perform pg_temp.must('CO-2 the token is kept as a bot''s own, with no end of its own',
@@ -381,6 +386,8 @@ begin
     and (select count(*) from public.app_connection_numbers where connection_id = v_connection) = 0);
   perform pg_temp.must('CO-3 its token goes on, with what it may do now',
     (select scopes from public.app_token_holder(pg_temp.hash_of('two'), 'public_api')) = array['contacts:read', 'tasks:write']);
+  perform pg_temp.must('CO-3 and with every number it answers no list',
+    (select all_numbers and number_ids is null from public.app_token_holder(pg_temp.hash_of('two'), 'public_api')));
   perform pg_temp.must('CO-3 the workspace''s history has what it could do before and after',
     (select count(*) from public.audit_log
       where company_id = v_c1 and action = 'company_app.changed' and actor_user_id = v_admin and target_id = v_app::text
@@ -601,6 +608,60 @@ begin
   perform public.company_app_create(v_c2, v_other, 'Night dispatch', array['contacts:read'], true, null, null,
     pg_temp.hash_of('five-other'), 'lnx_app_1_Sample');
   raise notice 'CO-5 PASSED: apps made in a day are counted with the connections a person allowed';
+end $$;
+
+-- ===========================================================================
+-- CO-6. A token answers with the numbers of its own connection, which are the
+--       workspace's own at that moment, and with nobody else's.
+-- ===========================================================================
+do $$
+declare
+  v_owner constant uuid := 'c0ac0000-0000-4000-8000-000000000001';
+  v_other constant uuid := 'c0ac0000-0000-4000-8000-000000000004';
+  v_c1    constant uuid := 'c0ac0000-0000-4000-8000-0000000000c1';
+  v_c2    constant uuid := 'c0ac0000-0000-4000-8000-0000000000c2';
+  v_b1    constant uuid := 'c0ac0000-0000-4000-8000-0000000000b1';
+  v_b2    constant uuid := 'c0ac0000-0000-4000-8000-0000000000b2';
+  v_b3    constant uuid := 'c0ac0000-0000-4000-8000-0000000000b3';
+  v_one uuid;
+begin
+  -- Room under the count of a day, which is not what this is about.
+  reset role;
+  alter table public.app_connections disable trigger user;
+  update public.app_connections set connected_at = clock_timestamp() - interval '25 hours', granted_at = clock_timestamp() - interval '25 hours';
+  alter table public.app_connections enable trigger user;
+  set local role service_role;
+
+  select connection_id into v_one from public.company_app_create(v_c1, v_owner, 'Lists one', array['contacts:read'], false,
+    array[v_b1], null, pg_temp.hash_of('six-one'), 'lnx_app_1_Sample');
+  perform public.company_app_create(v_c1, v_owner, 'Lists two', array['contacts:read'], false,
+    array[v_b2], null, pg_temp.hash_of('six-two'), 'lnx_app_1_Sample');
+  perform public.company_app_create(v_c1, v_owner, 'Lists both', array['contacts:read'], false,
+    array[v_b2, v_b1], null, pg_temp.hash_of('six-both'), 'lnx_app_1_Sample');
+  perform public.company_app_create(v_c2, v_other, 'Lists far', array['contacts:read'], false,
+    array[v_b3], null, pg_temp.hash_of('six-far'), 'lnx_app_1_Sample');
+
+  perform pg_temp.must('CO-6 each token answers with its own connection''s numbers',
+    (select number_ids from public.app_token_holder(pg_temp.hash_of('six-one'), 'public_api')) is not distinct from array[v_b1]
+    and (select number_ids from public.app_token_holder(pg_temp.hash_of('six-two'), 'public_api')) is not distinct from array[v_b2]
+    and (select number_ids from public.app_token_holder(pg_temp.hash_of('six-both'), 'public_api')) is not distinct from array[v_b1, v_b2]
+    and (select number_ids from public.app_token_holder(pg_temp.hash_of('six-far'), 'public_api')) is not distinct from array[v_b3]);
+
+  -- A number that is another workspace's now is on nobody's list here.
+  update public.phone_numbers set company_id = v_c2 where id = v_b2;
+  perform pg_temp.must('CO-6 a number that moved to another workspace drops out of the list',
+    (select number_ids from public.app_token_holder(pg_temp.hash_of('six-both'), 'public_api')) is not distinct from array[v_b1]
+    and (select number_ids from public.app_token_holder(pg_temp.hash_of('six-far'), 'public_api')) is not distinct from array[v_b3]);
+  perform pg_temp.must('CO-6 an app left with no number answers an empty list, which is not every number',
+    (select number_ids is not distinct from '{}'::uuid[] and not all_numbers and cardinality(scopes) = 1
+       from public.app_token_holder(pg_temp.hash_of('six-two'), 'public_api')));
+
+  -- The server takes a number away, and the list is then empty too.
+  delete from public.app_connection_numbers where connection_id = v_one;
+  perform pg_temp.must('CO-6 with its one number taken away the list is empty',
+    (select number_ids is not distinct from '{}'::uuid[] and not all_numbers
+       from public.app_token_holder(pg_temp.hash_of('six-one'), 'public_api')));
+  raise notice 'CO-6 PASSED: a token answers with the numbers of its own connection and workspace';
 end $$;
 
 rollback;

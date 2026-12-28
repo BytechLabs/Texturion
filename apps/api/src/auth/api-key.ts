@@ -2,6 +2,7 @@ import { API_KEY_PREFIX, API_KEY_REQUESTS_PER_MINUTE, apiKeyAllows, PUBLIC_API_V
 import type { ApiKeyScope, MemberRole } from '@loonext/shared';
 import { defineMiddleware } from "hono/handler";
 
+import { hasAppTokenShape } from "../connected-apps/token";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { getEnv } from "../env";
@@ -85,6 +86,9 @@ function presentedToken(header: string | undefined): string | null {
   // Long enough to be one of ours, bounded so a megabyte of "Bearer aaaa…"
   // cannot make us hash it.
   if (token.length < 20 || token.length > 200) return null;
+  // A connected app's own token also starts `lnx_`. It is never a key, so it is
+  // never looked up as one.
+  if (hasAppTokenShape(token, "app")) return null;
   return token;
 }
 

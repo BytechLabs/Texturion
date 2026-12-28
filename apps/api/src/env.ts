@@ -454,6 +454,17 @@ const envSchema = z.object({
    */
   PUBLIC_API_RATE_LIMITER: rateLimiterSchema.optional(),
   /**
+   * D275: the counters for connected apps, one for each step a limit counted
+   * where the request arrives can take. Which limit uses which is worked out
+   * from packages/shared/data/app-limits.json in connected-apps/edge-count.ts.
+   * Optional like their neighbours; production does not answer a connected app
+   * without the one a limit needs.
+   */
+  APP_COUNT_10_PER_MINUTE: rateLimiterSchema.optional(),
+  APP_COUNT_60_PER_MINUTE: rateLimiterSchema.optional(),
+  APP_COUNT_300_PER_MINUTE: rateLimiterSchema.optional(),
+  APP_COUNT_600_PER_MINUTE: rateLimiterSchema.optional(),
+  /**
    * Per-number limiter for the keep-your-number ownership-verification
    * endpoints (SPEC §10 DoS posture), declared in wrangler.jsonc like
    * SEND_RATE_LIMITER. POST /v1/text-enablements/:id/verification-codes makes

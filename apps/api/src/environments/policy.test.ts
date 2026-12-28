@@ -237,6 +237,8 @@ const INERT_OUTSIDE_RIG: Record<string, ((env: Env) => void) | "constant"> = {
     expect(policy.allowsCarrierReceiptLookup(env)).toBe(deployEnv(env) === "production"),
   requiresRequestCounters: (env) =>
     expect(policy.requiresRequestCounters(env)).toBe(deployEnv(env) === "production"),
+  requiresAppRequestCounters: (env) =>
+    expect(policy.requiresAppRequestCounters(env)).toBe(deployEnv(env) !== "local"),
   webPushRoute: (env) =>
     expect(policy.webPushRoute(env, new URL("https://fcm.googleapis.com/fcm/send/token")))
       .toEqual({ url: "https://fcm.googleapis.com/fcm/send/token" }),

@@ -554,6 +554,7 @@ export {
   isReservedAppName,
   REGISTERED_APPS,
   registeredApp,
+  registeredAppOfId,
   registeredAppProblems,
   registeredAppRedirects,
   registeredAppWebhookHost,

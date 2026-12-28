@@ -380,6 +380,38 @@
         "simple": { "limit": 60, "period": 60 }
       },
       {
+        // D275: connected apps are counted where the request arrives, in the
+        // four steps `EDGE_STEPS_PER_MINUTE` names in packages/shared. A limit's
+        // number comes from packages/shared/data/app-limits.json, and it picks
+        // the counter with that step: a number here is never a limit by
+        // itself. The key says which limit and for whom, so one counter serves
+        // every limit of its step. connected-apps/edge-count.ts holds the
+        // names, and a test holds these four to the steps. Production does not
+        // answer a connected app without them.
+        "name": "APP_COUNT_10_PER_MINUTE",
+        "type": "ratelimit",
+        "namespace_id": "1701",
+        "simple": { "limit": 10, "period": 60 }
+      },
+      {
+        "name": "APP_COUNT_60_PER_MINUTE",
+        "type": "ratelimit",
+        "namespace_id": "1702",
+        "simple": { "limit": 60, "period": 60 }
+      },
+      {
+        "name": "APP_COUNT_300_PER_MINUTE",
+        "type": "ratelimit",
+        "namespace_id": "1703",
+        "simple": { "limit": 300, "period": 60 }
+      },
+      {
+        "name": "APP_COUNT_600_PER_MINUTE",
+        "type": "ratelimit",
+        "namespace_id": "1704",
+        "simple": { "limit": 600, "period": 60 }
+      },
+      {
         // D142: the ring-beacon relay, keyed on company + user. Each beacon is
         // a PostHog event a member's own device sends, so a client stuck in a
         // loop would otherwise spend the project's event quota. A ring reaches
