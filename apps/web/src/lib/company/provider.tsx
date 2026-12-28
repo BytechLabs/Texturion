@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { publicEnv } from "@/env";
 import { LocaleProvider, useT } from "@/i18n/provider";
+import { keys } from "@/lib/api/keys";
 import { meCompanyQueryOptions, useMe } from "@/lib/api/me";
 import type { ClosedWorkspace, MemberRole, Membership } from "@/lib/api/types";
 import { useSession } from "@/lib/auth/use-session-ready";
@@ -87,6 +88,9 @@ export interface CompanyContextValue {
 }
 
 const CompanyContext = createContext<CompanyContextValue | null>(null);
+
+/** About seven seconds, with the waits of useMe. */
+const FAILURES_BEFORE_SAYING_SO = 2;
 
 /**
  * Resolves the active company from GET /v1/me, persists the choice in a
@@ -232,6 +236,12 @@ export function CompanyProvider({
   // Anonymous, like the uncredentialed fetch that will reuse it.
   preconnect(API_ORIGIN, { crossOrigin: "anonymous" });
 
+  /** At once, instead of when the next try is due. */
+  async function tryAgain() {
+    await queryClient.cancelQueries({ queryKey: keys.me, exact: true });
+    await me.refetch();
+  }
+
   // A session that resolved to "no session" is NOT loading — it is a dead end.
   // The middleware fails open, so nothing downstream redirects, and this gate
   // used to sit on "Loading your workspace…" forever with no sign-out and no
@@ -247,7 +257,8 @@ export function CompanyProvider({
 
   // Only a FIRST load that failed. A background refetch that fails keeps the
   // cached /me, and with it the shell, realtime and the softphone.
-  if (me.isLoadingError) {
+  // It is said after some seconds without a signal, while the retries go on: they take over a minute.
+  if (me.isLoadingError || (me.isPending && me.failureCount > FAILURES_BEFORE_SAYING_SO)) {
     // The last retry-only dead end from the #207 gate-escape audit: with /me
     // failed, memberships are unknowable, so no workspace switcher is possible
     // here - but sign-out must still be reachable (shared GateSignOut, the
@@ -259,7 +270,8 @@ export function CompanyProvider({
         <p className="text-sm text-muted-foreground">
           {t("misc.workspaceLoadFailed")}
         </p>
-        <Button onClick={() => void me.refetch()} variant="outline" size="sm">
+        {/* Away from "Sign out": without a signal nobody gets back in. */}
+        <Button onClick={() => void tryAgain()} variant="outline" className="mb-6 h-11 px-6">
           {t("common.retry")}
         </Button>
         <GateSignOut />
