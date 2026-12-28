@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.34.0](https://github.com/BytechLabs/Texturion/compare/android-v0.33.1...android-v0.34.0) (2026-12-28)
+
+
+### Features
+
+* **clients:** invite a teammate with a link you text them ([#1492](https://github.com/BytechLabs/Texturion/issues/1492)) ([ab3cb1e](https://github.com/BytechLabs/Texturion/commit/ab3cb1e755b7ef30e8e52808ae9759b94adb86f6))
+* **clients:** what needs you now is one short list ([#1493](https://github.com/BytechLabs/Texturion/issues/1493)) ([efaa1cb](https://github.com/BytechLabs/Texturion/commit/efaa1cbbbee616844ed422644f2997661611c684))
+
+
+### Bug Fixes
+
+* **android:** a new text shows at the top of the open inbox ([#1523](https://github.com/BytechLabs/Texturion/issues/1523)) ([adb3464](https://github.com/BytechLabs/Texturion/commit/adb3464032699dbb3e8b9b31b3d07dbf79cfb06b))
+* **clients:** a file you attach shows its name, not its size ([#1503](https://github.com/BytechLabs/Texturion/issues/1503)) ([debb5f7](https://github.com/BytechLabs/Texturion/commit/debb5f71a6150abb1c25c04ba6c933b792e0fd24))
+* **clients:** a menu row no longer moves under your finger ([#1567](https://github.com/BytechLabs/Texturion/issues/1567)) ([e79e848](https://github.com/BytechLabs/Texturion/commit/e79e848c7876ed49e99faf4a087b551ba14d08c8))
+
 ## [0.33.1](https://github.com/BytechLabs/Texturion/compare/android-v0.33.0...android-v0.33.1) (2026-12-27)
 
 
