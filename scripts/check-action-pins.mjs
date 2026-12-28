@@ -460,7 +460,7 @@ if (!only) {
   // membership check could not fail — but "ship.yml went missing" has to stay a
   // loud failure rather than one fewer file to walk.
   const present = new Set(files.map((file) => basename(file)));
-  for (const name of ["ship.yml", "main.yml", "checks.yml", "security.yml"]) {
+  for (const name of ["ship.yml", "ship-iphone.yml", "main.yml", "checks.yml", "iphone.yml", "security.yml"]) {
     if (!present.has(name)) {
       vacuous.push(`${name} is expected in ${WORKFLOW_DIR} and is not — it moved or was renamed.`);
     }

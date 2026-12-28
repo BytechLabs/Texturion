@@ -166,12 +166,22 @@ class TelnyxSdkClient(
     }
 }
 
-/** One SDK call behind the testable handle interface. */
+/**
+ * One SDK call behind the testable handle interface.
+ *
+ * After a reconnect, such as Wi-Fi to mobile data, the SDK carries on with a NEW Call
+ * under the same id, and mute, hold or a digit sent to the old one reach nothing. So
+ * every use looks up the call the client has now. The state flow is shared by both.
+ */
 private class TelnyxCallHandle(
     private val client: TelnyxClient,
-    private val call: com.telnyx.webrtc.sdk.Call,
+    private val first: com.telnyx.webrtc.sdk.Call,
 ) : SdkCallHandle {
-    override val id: String = call.callId.toString()
+    private val callId = first.callId
+    override val id: String = callId.toString()
+
+    private val call: com.telnyx.webrtc.sdk.Call
+        get() = client.getActiveCalls()[callId] ?: first
 
     override val callControlId: String?
         get() = call.getTelnyxCallControlId()
@@ -179,7 +189,7 @@ private class TelnyxCallHandle(
     override val telnyxSessionId: String?
         get() = call.getTelnyxSessionId()?.toString()
 
-    override val phases: Flow<CallPhase?> = call.callStateFlow.map { state ->
+    override val phases: Flow<CallPhase?> = first.callStateFlow.map { state ->
         when (state) {
             is CallState.NEW, is CallState.CONNECTING, is CallState.RINGING ->
                 CallPhase.CONNECTING
@@ -195,15 +205,15 @@ private class TelnyxCallHandle(
     }
 
     override fun accept(destinationNumber: String) {
-        client.acceptCall(call.callId, destinationNumber)
+        client.acceptCall(callId, destinationNumber)
     }
 
     override fun end() {
-        client.endCall(call.callId)
+        client.endCall(callId)
     }
 
     override fun toggleHold() {
-        call.onHoldUnholdPressed(call.callId)
+        call.onHoldUnholdPressed(callId)
     }
 
     override fun setMuted(muted: Boolean) {
@@ -211,6 +221,6 @@ private class TelnyxCallHandle(
     }
 
     override fun dtmf(digit: String) {
-        call.dtmf(call.callId, digit)
+        call.dtmf(callId, digit)
     }
 }

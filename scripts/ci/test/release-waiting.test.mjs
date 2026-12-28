@@ -24,7 +24,7 @@ test("only a run that carries the release cuts it, and such a run checks the iPh
   const main = read(".github/workflows/main.yml");
   assert.match(main, /skip-github-release: \$\{\{ steps\.carries\.outputs\.waiting != 'true' \}\}/);
   assert.ok(main.indexOf("release-waiting.mjs") < main.indexOf("googleapis/release-please-action@"));
-  const checks = read(".github/workflows/checks.yml");
+  const checks = read(".github/workflows/iphone.yml");
   for (const output of ["tests", "oldest"]) {
     assert.match(checks, new RegExp(`${output}: \\$\\{\\{ [^\\n]*steps\\.release\\.outputs\\.waiting == 'true' \\|\\| steps\\.${output}\\.`));
   }
