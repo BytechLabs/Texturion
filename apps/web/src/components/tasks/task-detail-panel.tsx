@@ -70,7 +70,7 @@ import type { TaskScope } from "./task-planning";
 import { ScopeDialog } from "./task-planning-ui";
 import { TaskSource } from "./task-source";
 import { TaskVisits } from "./task-visits";
-import { doneWhen, formatWhen, taskGroup, taskWhen } from "./task-when";
+import { dueBeforeVisit, doneWhen, formatWhen, taskGroup, taskWhen } from "./task-when";
 import { useRemoveTask } from "./use-remove-task";
 import { useSetTaskReminders, useTaskFollow } from "./use-task-mutations";
 import { useVisitCrews } from "./use-visit-crews";
@@ -412,6 +412,7 @@ function TaskDetailLoaded({
             dueMarks={!booked && marks}
             due={due}
             overdue={isOverdue(task, clock)}
+            missesDue={dueBeforeVisit(task, clock) !== null}
             onDue={(day) => save(dueRequest(day, clock), "tasks.dueChangeFailed")}
             assigneeIds={taskAssigneeIds(task)}
             peopleAreNamed={crews.coverAll || Boolean(finisher && doneBy && sameCrew(taskAssigneeIds(task), [doneBy]))}

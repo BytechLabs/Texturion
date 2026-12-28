@@ -286,6 +286,15 @@ class TaskDetailTest {
 
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `a task whose visit comes after its due date says both`() {
+        show(""""assignee_ids":["usr_1"],"scheduled_at":"$nine","due_on":"${LocalDate.now()}"""")
+        compose.onNodeWithText("Booked tomorrow 9 AM", substring = true).assertExists()
+        compose.onNodeWithText("Due today").assertExists()
+        compose.keepPicture("visit-after-due")
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `every visit still ahead has a line that opens that visit`() {
         val days = (0L until 6).map { tomorrow.plusDays(it) }
         plan(*days.mapIndexed { at, day -> PlannerBooking("b$at", "t1", "usr_2", day.toString(), "09:00", "17:00") }.toTypedArray())

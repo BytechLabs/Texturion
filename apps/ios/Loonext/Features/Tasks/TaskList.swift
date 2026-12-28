@@ -246,8 +246,15 @@ private struct TaskListRow: View {
             WrappingRows(spacing: 10, lineSpacing: 0) {
                 Group {
                     if let when {
-                        Text(when)
-                            .foregroundStyle(row.isLate ? BrandColor.overdueAmber : BrandColor.muted600)
+                        HStack(spacing: 4) {
+                            if let due = row.dueBeforeVisit {
+                                Image(systemName: "exclamationmark.triangle")
+                                    .foregroundStyle(BrandColor.overdueAmber)
+                                    .accessibilityLabel(PlannerWarning(reason: "due", due: due).text(locale: appLocale) ?? "")
+                            }
+                            Text(when)
+                                .foregroundStyle(row.isLate ? BrandColor.overdueAmber : BrandColor.muted600)
+                        }
                     }
                     if !place.isEmpty {
                         Text(place).foregroundStyle(BrandColor.muted600)

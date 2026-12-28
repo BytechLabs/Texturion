@@ -103,7 +103,7 @@ describe("the groups", () => {
     team.timezone = "Asia/Tokyo";
     server.open = [task("a", { due_at: "2026-12-23T23:00:00Z" })];
     renderList();
-    expect(within(await section("Tomorrow")).getByText("8 AM GMT+9")).toBeDefined();
+    expect(within(await section("Tomorrow")).getByText("Due 8 AM GMT+9")).toBeDefined();
   });
 
   it("reads every page before grouping, and shows 20 of a long group", async () => {

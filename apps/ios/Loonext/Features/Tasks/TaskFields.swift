@@ -253,10 +253,13 @@ struct TaskFields: View {
         }
         if let due = values.due {
             // Once somebody is going, its visit is the date to go by, as in the list.
-            let isLate = values.isOverdue && (!isBooked || values.isVisitOver)
+            // Somebody goes after the day it is due, and that day can still be met.
+            let isTooLate = !values.isOverdue && values.repeatRule == nil && !values.isDone
+                && values.booked.map { $0.day > due.when.day } == true
+            let isLate = isTooLate || (values.isOverdue && (!isBooked || values.isVisitOver))
             TaskRowWithActions(isLate: isLate) {
                 pressable(
-                    "calendar",
+                    isTooLate ? "exclamationmark.triangle" : "calendar",
                     text(
                         values.isOverdue ? "thread.leadWasDue" : "contactsTasks.dueWhen",
                         ["when": words(due.when)]

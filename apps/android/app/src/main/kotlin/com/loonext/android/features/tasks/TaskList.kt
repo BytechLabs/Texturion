@@ -19,6 +19,9 @@ import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -45,6 +48,7 @@ import com.loonext.android.core.model.Page
 import com.loonext.android.core.model.Task
 import com.loonext.android.core.model.doneToggleAllowed
 import com.loonext.android.ui.common.EmptyState
+import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.PickedMark
@@ -309,10 +313,12 @@ internal fun TaskListRow(
 @Composable
 private fun RowDetails(task: Task, time: TaskWhen?, now: ZonedDateTime, underHeading: Boolean) {
     val locale = LocalAppLocale.current
+    // While a visit is still to come, an old due date makes nothing late.
+    val isLate = isOverdue(task, now) && time?.booked != true
     val timing = if (task.done) {
         doneTiming(task.done_at, now, locale, underHeading = true)
     } else {
-        time?.let { taskTiming(it, now, locale, isOverdue(task, now), underHeading) }
+        time?.let { taskTiming(it, now, locale, isLate, underHeading) }
     }
     val customer = task.contact?.name?.ifBlank { null } ?: task.call?.let { taskCallerName(it, locale) }
     val place = listOfNotNull(customer, task.addr_street?.ifBlank { null }).joinToString(", ")
@@ -322,12 +328,22 @@ private fun RowDetails(task: Task, time: TaskWhen?, now: ZonedDateTime, underHea
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         if (timing != null) {
-            Text(
-                timing.visible,
-                style = MaterialTheme.typography.bodySmall,
-                color = if (isOverdue(task, now)) warningInk() else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.spokenAs(timing),
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                dueBeforeVisit(task, now)?.let { due ->
+                    Icon(
+                        Icons.Outlined.WarningAmber,
+                        contentDescription = warningText(PlannerWarning("due", due = due.toString()), locale),
+                        tint = warningInk(),
+                        modifier = Modifier.size(IconSize.Small),
+                    )
+                }
+                Text(
+                    timing.visible,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (isLate) warningInk() else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.spokenAs(timing),
+                )
+            }
         }
         if (place.isNotEmpty()) {
             Text(

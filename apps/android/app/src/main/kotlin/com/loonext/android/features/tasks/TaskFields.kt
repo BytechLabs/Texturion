@@ -20,6 +20,7 @@ import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Repeat
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -195,8 +196,10 @@ internal fun TaskFields(
         if (due != null && !done) {
             val isPast = due.isPast(now.toLocalDateTime())
             // Once somebody is going, its visit is the date to go by, as in the list.
-            val late = isPast && (bookedDay == null || bookedDay < today)
-            FieldRow(Icons.Outlined.CalendarToday, late = late, action = dueMarks) {
+            // Somebody goes after the day it is due, and that day can still be met.
+            val tooLate = !isPast && values.repeat == null && bookedDay != null && bookedDay > due.day
+            val late = tooLate || (isPast && (bookedDay == null || bookedDay < today))
+            FieldRow(if (tooLate) Icons.Outlined.WarningAmber else Icons.Outlined.CalendarToday, late = late, action = dueMarks) {
                 FieldButton(
                     text = t(if (isPast) "thread.leadWasDue" else "contactsTasks.dueWhen", "when" to formatWhen(due.toWhen(now.zone), now, locale)),
                     onClick = { pick(Picking.Due) },
