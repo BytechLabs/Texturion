@@ -12132,3 +12132,16 @@ Most of what somebody deletes can be put back from the Trash for 30 days. What i
 - **No screen handles it.** The server's refusal names what it wants proved, the app's one request path asks for it, and the same request goes out again. Another step is covered once its route asks.
 - **The typed word is gone from "Delete forever".** A code proves more than a word anybody can type, and two questions for one act are one too many. "ERASE" stays for erasing a customer, because one press there takes everything about a customer at once.
 - An app from before this shows the server's sentence, which says to update.
+
+## D325 - what a workspace's bot adds and changes, and under whose name (adds to D275 and D314)
+
+- **What a bot does is recorded under the bot.** A record names the app's connection where it would name a crew member, and never both. Whoever made the bot is not named, so its work stays its own when that person leaves.
+- **An app is the last one to change a record only until the next change.** Naming a crew member takes the app away. So does any change that doesn't name the app: a restore, an import, a merge, a purge. No list and no history puts down to an app what somebody else did after it. What Loonext keeps for itself, such as the place on the map, is not a change.
+- **Only an app of the same workspace can be named.** The database refuses any other.
+- **A bot adds a customer and changes one.** It doesn't take a customer out of the Trash: what the crew deleted stays deleted until one of them restores it. A customer who was purged from the Trash is gone, so a bot adds them as new, under its own name. A customer who was erased on request, or is being erased, is never added again by a bot, so a sync's next run doesn't bring them back. Someone in the workspace can add them.
+- **A bot is answered with what it may read.** A bot that may add customers and not read them gets back the customer's id, the number and the fields it sent. The answer is 201 when it added the customer and 200 when they were there already.
+- **Sending a customer as they already are changes nothing.** Nothing is written, so the customer isn't shown as changed by the bot.
+- **Every ask a bot makes to add or change a record is counted for the day**, for the app and for all of the workspace's apps together, before anything is looked up and whatever comes of it. A full count refuses the ask and says when it starts again. When the count can't be taken, nothing is looked up or written. An app that may add customers can tell from the answers whether a number is a customer's, which is why no answer is free.
+- **A customer's history says which app added them and which app made each change.** Taking a customer out of the Trash is never recorded as an app's doing.
+- **Wherever an app's name stands, the screen says it is an app.** The server says so beside every such name, so an app called like a crew member isn't taken for one. The three apps show this before any bot can be made. Until then they show such a line as done by Loonext.
+- Tasks and texts stay closed to a bot until they are recorded the same way. An API key adds and changes exactly as before, as the person who made it.

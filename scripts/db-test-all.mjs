@@ -280,6 +280,7 @@ const SUITES = [
   "connected_own_apps",
   "connected_app_counts",
   "connected_app_switches",
+  "connected_app_did_it",
   "lou_reader",
   "lou_search",
   "lou_spend",
