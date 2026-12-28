@@ -252,16 +252,17 @@ struct TaskFields: View {
             )
         }
         if let due = values.due {
-            TaskRowWithActions(isLate: values.isOverdue) {
+            // Once somebody is going, its visit is the date to go by, as in the list.
+            let isLate = values.isOverdue && (!isBooked || values.isVisitOver)
+            TaskRowWithActions(isLate: isLate) {
                 pressable(
                     "calendar",
                     text(
                         values.isOverdue ? "thread.leadWasDue" : "contactsTasks.dueWhen",
                         ["when": words(due.when)]
                     ),
-                    color: values.isOverdue ? LeadTone.late.ink : BrandColor.ink,
-                    action: opens(.due)
-                )
+                    color: isLate ? LeadTone.late.ink : BrandColor.ink
+                ) { sheet = .due }
             } actions: {
                 if !isBooked { dateMarks }
             }
