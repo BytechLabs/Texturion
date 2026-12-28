@@ -1529,8 +1529,6 @@ object ThreadStrings : AppStrings.Section {
 
         // --- The destination clock ---------------------------------------------------------
         "thread.theirTimeSet" to "Il est environ {time} là-bas.",
-        "thread.theirTimeAreaCode" to
-            "Il est environ {time} là-bas, d'après l'indicatif régional.",
         "thread.theirTimeUnknown" to
             "Il est environ {time} à votre entreprise. Nous ne connaissons pas son fuseau horaire.",
         "thread.setTheirTimezone" to "Régler son fuseau horaire",

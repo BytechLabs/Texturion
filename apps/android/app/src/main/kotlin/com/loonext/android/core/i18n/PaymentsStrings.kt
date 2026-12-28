@@ -37,6 +37,7 @@ object PaymentsStrings : AppStrings.Section {
         "payments.byOther" to "Another way",
         "payments.markedPaid" to "{amount} marked as paid.",
         "payments.notPaid" to "Mark not paid",
+        "payments.textReceipt" to "Text a receipt",
         "payments.recorded" to "{amount} recorded.",
         "payments.changeFailed" to "That didn't save. Try again.",
         "payments.owedTitle" to "Money you're owed",
@@ -49,7 +50,7 @@ object PaymentsStrings : AppStrings.Section {
         "payments.requestSms" to
             "{business}: {amount} for {description}.\nPay securely here:\n{url}",
         "payments.stripeNeeds" to "Stripe still needs:",
-        "payments.refundedBack" to "{amount} went back to them.",
+        "payments.refundedPart" to "{refunded} of {amount} refunded",
         "payments.disputedNote" to
             "Their bank has pulled this back. Stripe has emailed you what it needs.",
 
@@ -156,6 +157,7 @@ object PaymentsStrings : AppStrings.Section {
         "payments.byOther" to "Autre moyen",
         "payments.markedPaid" to "{amount}, c'est payé.",
         "payments.notPaid" to "Marquer non payé",
+        "payments.textReceipt" to "Envoyer un reçu",
         "payments.recorded" to "{amount} noté.",
         "payments.changeFailed" to "L'enregistrement a échoué. Réessayez.",
         "payments.owedTitle" to "On vous doit",
@@ -168,7 +170,7 @@ object PaymentsStrings : AppStrings.Section {
         "payments.requestSms" to
             "{business} : {amount} pour {description}.\nPayez en toute sécurité ici :\n{url}",
         "payments.stripeNeeds" to "Stripe a encore besoin de :",
-        "payments.refundedBack" to "{amount} leur a été remboursé.",
+        "payments.refundedPart" to "{refunded} sur {amount} remboursés",
         "payments.disputedNote" to
             "Leur banque a repris ce paiement. Stripe vous a écrit pour la suite.",
 

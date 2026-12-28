@@ -124,6 +124,7 @@ import {
   pathUuid,
   unwrap,
   unwrapOptional,
+  withoutAccents,
 } from "./core/http";
 
 type Db = ReturnType<typeof getDb>;
@@ -326,9 +327,10 @@ function applyTaskFilters<T>(query: T, filters: TaskFilters): T {
   if (filters.source === "none") q = q.is("message_id", null).is("source_call_id", null);
   if (filters.hasAttachments) q = q.eq("task_has_attachments", "true");
   if (filters.search) {
+    const words = filters.searchCol === TASK_SEARCH_TEXT ? withoutAccents(filters.search) : filters.search;
     const number = /^#?t?-?(\d{1,9})$/i.exec(filters.search)?.[1];
     q = number === undefined
-      ? q.ilike(filters.searchCol, `%${escapeLike(filters.search)}%`)
+      ? q.ilike(filters.searchCol, `%${escapeLike(words)}%`)
       : q.or(`${filters.searchCol}.ilike.%${number}%,number.eq.${Number(number)}`);
   }
   if (filters.referencedHidden !== undefined && filters.referencedHidden.length > 0) {

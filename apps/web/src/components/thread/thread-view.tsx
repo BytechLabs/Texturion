@@ -6,6 +6,7 @@ import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 
 import { ContactPanel } from "@/components/contact-panel/contact-panel";
 import { PanelResizeHandle, usePanelWidth } from "@/components/thread/panel-width";
@@ -39,6 +40,7 @@ import type {
 } from "@/lib/api/types";
 import { useUsage } from "@/lib/api/usage";
 import { contactDisplayName, formatPhone } from "@/lib/format/phone";
+import { restoreComposerDraft } from "@/lib/messaging/composer-drafts";
 import { useDocumentTitle } from "@/lib/push/document-title";
 import {
   inboxHref,
@@ -417,6 +419,12 @@ function ThreadLoaded({
       else if (view !== null) showPanel(null, "replace");
       if (taskId !== null) closeThreadTask();
     },
+    onWrite: canText
+      ? (text) => {
+          if (covers) showPanel(null, "replace");
+          if (!restoreComposerDraft(conversationId, text, "sms")) toast.info(t("thread.finishCurrentDraft"));
+        }
+      : undefined,
   });
   /** To a message, from the panel: on a phone the panel gives way to it. */
   const jumpTo = (id: string) => {
@@ -431,6 +439,7 @@ function ThreadLoaded({
   const showWhatWasSent = () => {
     if (windowHasNewer) jumpToLatest();
   };
+  const [justScheduled, setJustScheduled] = useState<ScheduledMessage | null>(null);
 
   const threadNotices = (
     <AlertBanner
@@ -555,6 +564,7 @@ function ThreadLoaded({
               {waiting.length > 0 && <ScheduledStrip rows={waiting} clock={conversation.destination_clock} />}
             </>
           )}
+          justScheduled={justScheduled}
           onJumpToLatest={jumpToLatest}
           onSelectPhone={canLinkPhones ? setMessagePhone : undefined}
           allowFailureActions={canText}
@@ -618,6 +628,7 @@ function ThreadLoaded({
               }}
               onTyping={() => presence.onTyping()}
               onSent={showWhatWasSent}
+              onScheduled={setJustScheduled}
               moneyActions={money.actions}
               catchUp={{
                 shown: catchUp.hintShown,

@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -102,6 +103,8 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -1119,7 +1122,7 @@ fun ThreadComposer(
             // drag detector only sees gestures the field ignores — text selection
             // and cursor-handle drags consume their events first.
             val swipeThresholdPx = with(LocalDensity.current) { 56.dp.toPx() }
-            Row(
+            WritingRow(
                 Modifier
                     .fillMaxWidth()
                     .padding(start = 12.dp, end = 12.dp, top = if (isNote) 0.dp else 8.dp, bottom = 8.dp)
@@ -1148,239 +1151,239 @@ fun ThreadComposer(
                         }
                     }
                     .padding(horizontal = 6.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.Bottom,
-            ) {
-                if (!isNote) {
-                    Box {
-                        IconButton(onClick = { attachMenuOpen = true }, modifier = Modifier.touchTarget()) {
+                before = {
+                    if (!isNote) {
+                        Box {
+                            IconButton(onClick = { attachMenuOpen = true }, modifier = Modifier.touchTarget()) {
+                                Icon(
+                                    Icons.Filled.Add,
+                                    contentDescription = t("thread.addToMessage"),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            AttachmentMenu(
+                                picker = attachmentPicker,
+                                enabled = state.photos.size < MAX_PHOTOS,
+                                expanded = attachMenuOpen,
+                                dismiss = { attachMenuOpen = false },
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text(t("thread.noteForTheCrew")) },
+                                    leadingIcon = {
+                                        Icon(Icons.AutoMirrored.Outlined.StickyNote2, contentDescription = null)
+                                    },
+                                    onClick = {
+                                        attachMenuOpen = false
+                                        haptics.tap()
+                                        state.mode = ComposerMode.Note
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(t("thread.savedReply")) },
+                                    leadingIcon = {
+                                        Icon(Icons.Filled.Description, contentDescription = null)
+                                    },
+                                    onClick = {
+                                        attachMenuOpen = false
+                                        templatePickerOpen = true
+                                    },
+                                )
+                                if (onNewQuote != null) {
+                                    DropdownMenuItem(
+                                        text = { Text(t("quotes.newQuote")) },
+                                        leadingIcon = {
+                                            Icon(Icons.Outlined.DescriptionOutlined, contentDescription = null)
+                                        },
+                                        onClick = {
+                                            attachMenuOpen = false
+                                            onNewQuote()
+                                        },
+                                    )
+                                }
+                                if (onAskForPayment != null) {
+                                    DropdownMenuItem(
+                                        text = { Text(t("payments.recordAction")) },
+                                        leadingIcon = {
+                                            Icon(Icons.Outlined.Payments, contentDescription = null)
+                                        },
+                                        onClick = {
+                                            attachMenuOpen = false
+                                            onAskForPayment()
+                                        },
+                                    )
+                                }
+                            }
+                        }
+
+                        // Lou sits in the row, not inside the overflow: asking for a
+                        // draft was two taps and a menu, which is more work than
+                        // typing the reply.
+                        if (suggestReplies != null) {
+                            IconButton(
+                                onClick = { askForSuggestions() },
+                                enabled = !suggesting,
+                            ) {
+                                AiOrb(
+                                    state = if (suggesting) AiOrbState.Thinking else AiOrbState.Idle,
+                                    contentDescription = if (state.text.isBlank()) {
+                                        t("thread.draftWithLou")
+                                    } else {
+                                        t("thread.finishWithLou")
+                                    },
+                                )
+                            }
+                        }
+                    } else {
+                        Box {
+                            IconButton(
+                                onClick = { attachMenuOpen = true },
+                                enabled = state.files.size < MAX_NOTE_FILES,
+                            ) {
+                                Icon(
+                                    Icons.Filled.AttachFile,
+                                    contentDescription = t("thread.attachFilesToNote"),
+                                    tint = NoteYellow.ink(),
+                                )
+                            }
+                            AttachmentMenu(
+                                picker = attachmentPicker,
+                                enabled = state.files.size < MAX_NOTE_FILES,
+                                expanded = attachMenuOpen,
+                                dismiss = { attachMenuOpen = false },
+                            )
+                        }
+
+                        // #507. In the row beside the paperclip rather than behind a
+                        // menu, for the reason Lou's orb is: somebody who has just hung
+                        // up and is standing at a truck will type the note before they
+                        // will find a two-tap affordance.
+                        if (transcribeWrapUp != null) {
+                            WrapUpMicButton(
+                                phase = wrapUpPhase,
+                                onStart = suspend {
+                                    val granted = context.checkSelfPermission(
+                                        Manifest.permission.RECORD_AUDIO,
+                                    ) == PackageManager.PERMISSION_GRANTED
+                                    when {
+                                        // Asked at the point of use, never on arrival:
+                                        // the microphone makes sense here and nowhere
+                                        // else in a messaging screen.
+                                        !granted -> {
+                                            micPermission.launch(Manifest.permission.RECORD_AUDIO)
+                                            false
+                                        }
+                                        // A mic held by a live call, or an OEM that
+                                        // refuses the encoder. Says so and stops —
+                                        // there is still a keyboard.
+                                        //
+                                        // Off the main thread: prepare() writes a file
+                                        // header and start() blocks until the audio
+                                        // source opens, which is a couple of hundred
+                                        // milliseconds on a mid-range phone and would
+                                        // otherwise be a stutter under the finger.
+                                        !withContext(Dispatchers.IO) { wrapUpRecorder.start() } -> {
+                                            onNotice(micStartFailedCopy)
+                                            false
+                                        }
+
+                                        else -> {
+                                            haptics.tap()
+                                            wrapUpElapsed = 0
+                                            wrapUpPhase = WrapUpPhase.Recording
+                                            true
+                                        }
+                                    }
+                                },
+                                onFinish = finishWrapUp,
+                            )
+                        }
+                    }
+                },
+                field = {
+                    ComposerField(
+                        value = state.text,
+                        onValueChange = { value ->
+                            // "/" in an empty text draft opens saved replies instead.
+                            if (!isNote && state.text.isEmpty() && value == "/") {
+                                templatePickerOpen = true
+                            } else {
+                                state.onTextChange(value)
+                                if (!isNote && value.isNotEmpty()) onTyping?.invoke()
+                                // "@" at the start of a note or after a space names a
+                                // teammate. Mid-word it belongs to an email address or
+                                // a rate like "2 hrs @ $95", so the picker stays shut
+                                // and the character is always kept.
+                                // A single appended character, so a stale "@" already
+                                // sitting at the end cannot re-open the picker on an
+                                // unrelated edit.
+                                if (isNote &&
+                                    value.length == state.text.length + 1 &&
+                                    value.startsWith(state.text) &&
+                                    MentionLogic.isMentionTrigger(value, value.length)
+                                ) {
+                                    mentionPickerOpen = true
+                                }
+                                // Drafts were written for what was typed a moment ago;
+                                // once that changes they are stale, so they go rather
+                                // than sit there offering to overwrite newer words.
+                                if (suggestions.isNotEmpty()) suggestions = emptyList()
+                            }
+                        },
+                        placeholder = if (isNote) t("thread.notePlaceholder")
+                        else t("thread.textPlaceholder"),
+                        onCaretChange = { caret = it },
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                    )
+                },
+                after = {
+                    // #233: send later, as a visible control beside Send rather than a
+                    // long-press on it.
+                    //
+                    // Web splits the send pill, which works with a cursor; a 40dp pill
+                    // split under a thumb gives neither half Material's minimum touch
+                    // target. A long-press would fit, but IconButton owns its own tap
+                    // gesture (see WrapUpMicButton) and — more to the point — a gesture
+                    // with no glyph is a feature only the people who already know about
+                    // it can use.
+                    //
+                    // It appears only when there are words to schedule and hides again
+                    // the moment the box is empty, so it is never furniture. Send keeps
+                    // the filled pill and stays the single primary.
+                    // *Applying: Zen of Clarity & Relationship Strength.*
+                    if (canScheduleLater) {
+                        IconButton(onClick = {
+                            haptics.tap()
+                            sendLaterOpen = true
+                        }) {
                             Icon(
-                                Icons.Filled.Add,
-                                contentDescription = t("thread.addToMessage"),
+                                Icons.Outlined.Schedule,
+                                contentDescription = t("thread.sendLater"),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        AttachmentMenu(
-                            picker = attachmentPicker,
-                            enabled = state.photos.size < MAX_PHOTOS,
-                            expanded = attachMenuOpen,
-                            dismiss = { attachMenuOpen = false },
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text(t("thread.noteForTheCrew")) },
-                                leadingIcon = {
-                                    Icon(Icons.AutoMirrored.Outlined.StickyNote2, contentDescription = null)
-                                },
-                                onClick = {
-                                    attachMenuOpen = false
-                                    haptics.tap()
-                                    state.mode = ComposerMode.Note
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(t("thread.savedReply")) },
-                                leadingIcon = {
-                                    Icon(Icons.Filled.Description, contentDescription = null)
-                                },
-                                onClick = {
-                                    attachMenuOpen = false
-                                    templatePickerOpen = true
-                                },
-                            )
-                            if (onNewQuote != null) {
-                                DropdownMenuItem(
-                                    text = { Text(t("quotes.newQuote")) },
-                                    leadingIcon = {
-                                        Icon(Icons.Outlined.DescriptionOutlined, contentDescription = null)
-                                    },
-                                    onClick = {
-                                        attachMenuOpen = false
-                                        onNewQuote()
-                                    },
-                                )
-                            }
-                            if (onAskForPayment != null) {
-                                DropdownMenuItem(
-                                    text = { Text(t("payments.recordAction")) },
-                                    leadingIcon = {
-                                        Icon(Icons.Outlined.Payments, contentDescription = null)
-                                    },
-                                    onClick = {
-                                        attachMenuOpen = false
-                                        onAskForPayment()
-                                    },
-                                )
-                            }
-                        }
                     }
 
-                    // Lou sits in the row, not inside the overflow: asking for a
-                    // draft was two taps and a menu, which is more work than
-                    // typing the reply.
-                    if (suggestReplies != null) {
-                        IconButton(
-                            onClick = { askForSuggestions() },
-                            enabled = !suggesting,
-                        ) {
-                            AiOrb(
-                                state = if (suggesting) AiOrbState.Thinking else AiOrbState.Idle,
-                                contentDescription = if (state.text.isBlank()) {
-                                    t("thread.draftWithLou")
-                                } else {
-                                    t("thread.finishWithLou")
-                                },
+                    FilledIconButton(
+                        onClick = { submit() },
+                        enabled = canSend,
+                        colors = if (isNote) {
+                            IconButtonDefaults.filledIconButtonColors(
+                                containerColor = NoteYellow.ink(),
+                                contentColor = NoteYellow.fill(),
                             )
-                        }
-                    }
-                } else {
-                    Box {
-                        IconButton(
-                            onClick = { attachMenuOpen = true },
-                            enabled = state.files.size < MAX_NOTE_FILES,
-                        ) {
-                            Icon(
-                                Icons.Filled.AttachFile,
-                                contentDescription = t("thread.attachFilesToNote"),
-                                tint = NoteYellow.ink(),
-                            )
-                        }
-                        AttachmentMenu(
-                            picker = attachmentPicker,
-                            enabled = state.files.size < MAX_NOTE_FILES,
-                            expanded = attachMenuOpen,
-                            dismiss = { attachMenuOpen = false },
-                        )
-                    }
-
-                    // #507. In the row beside the paperclip rather than behind a
-                    // menu, for the reason Lou's orb is: somebody who has just hung
-                    // up and is standing at a truck will type the note before they
-                    // will find a two-tap affordance.
-                    if (transcribeWrapUp != null) {
-                        WrapUpMicButton(
-                            phase = wrapUpPhase,
-                            onStart = suspend {
-                                val granted = context.checkSelfPermission(
-                                    Manifest.permission.RECORD_AUDIO,
-                                ) == PackageManager.PERMISSION_GRANTED
-                                when {
-                                    // Asked at the point of use, never on arrival:
-                                    // the microphone makes sense here and nowhere
-                                    // else in a messaging screen.
-                                    !granted -> {
-                                        micPermission.launch(Manifest.permission.RECORD_AUDIO)
-                                        false
-                                    }
-                                    // A mic held by a live call, or an OEM that
-                                    // refuses the encoder. Says so and stops —
-                                    // there is still a keyboard.
-                                    //
-                                    // Off the main thread: prepare() writes a file
-                                    // header and start() blocks until the audio
-                                    // source opens, which is a couple of hundred
-                                    // milliseconds on a mid-range phone and would
-                                    // otherwise be a stutter under the finger.
-                                    !withContext(Dispatchers.IO) { wrapUpRecorder.start() } -> {
-                                        onNotice(micStartFailedCopy)
-                                        false
-                                    }
-
-                                    else -> {
-                                        haptics.tap()
-                                        wrapUpElapsed = 0
-                                        wrapUpPhase = WrapUpPhase.Recording
-                                        true
-                                    }
-                                }
-                            },
-                            onFinish = finishWrapUp,
-                        )
-                    }
-                }
-
-                ComposerField(
-                    value = state.text,
-                    onValueChange = { value ->
-                        // "/" in an empty text draft opens saved replies instead.
-                        if (!isNote && state.text.isEmpty() && value == "/") {
-                            templatePickerOpen = true
                         } else {
-                            state.onTextChange(value)
-                            if (!isNote && value.isNotEmpty()) onTyping?.invoke()
-                            // "@" at the start of a note or after a space names a
-                            // teammate. Mid-word it belongs to an email address or
-                            // a rate like "2 hrs @ $95", so the picker stays shut
-                            // and the character is always kept.
-                            // A single appended character, so a stale "@" already
-                            // sitting at the end cannot re-open the picker on an
-                            // unrelated edit.
-                            if (isNote &&
-                                value.length == state.text.length + 1 &&
-                                value.startsWith(state.text) &&
-                                MentionLogic.isMentionTrigger(value, value.length)
-                            ) {
-                                mentionPickerOpen = true
-                            }
-                            // Drafts were written for what was typed a moment ago;
-                            // once that changes they are stale, so they go rather
-                            // than sit there offering to overwrite newer words.
-                            if (suggestions.isNotEmpty()) suggestions = emptyList()
-                        }
-                    },
-                    placeholder = if (isNote) t("thread.notePlaceholder")
-                    else t("thread.textPlaceholder"),
-                    onCaretChange = { caret = it },
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(horizontal = 4.dp),
-                )
-
-                // #233: send later, as a visible control beside Send rather than a
-                // long-press on it.
-                //
-                // Web splits the send pill, which works with a cursor; a 40dp pill
-                // split under a thumb gives neither half Material's minimum touch
-                // target. A long-press would fit, but IconButton owns its own tap
-                // gesture (see WrapUpMicButton) and — more to the point — a gesture
-                // with no glyph is a feature only the people who already know about
-                // it can use.
-                //
-                // It appears only when there are words to schedule and hides again
-                // the moment the box is empty, so it is never furniture. Send keeps
-                // the filled pill and stays the single primary.
-                // *Applying: Zen of Clarity & Relationship Strength.*
-                if (canScheduleLater) {
-                    IconButton(onClick = {
-                        haptics.tap()
-                        sendLaterOpen = true
-                    }) {
+                            IconButtonDefaults.filledIconButtonColors()
+                        },
+                        modifier = Modifier.padding(start = 4.dp).touchTarget(),
+                    ) {
                         Icon(
-                            Icons.Outlined.Schedule,
-                            contentDescription = t("thread.sendLater"),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            Icons.AutoMirrored.Filled.Send,
+                            contentDescription = if (isNote) t("thread.saveNote")
+                            else t("thread.sendMessage"),
                         )
                     }
-                }
-
-                FilledIconButton(
-                    onClick = { submit() },
-                    enabled = canSend,
-                    colors = if (isNote) {
-                        IconButtonDefaults.filledIconButtonColors(
-                            containerColor = NoteYellow.ink(),
-                            contentColor = NoteYellow.fill(),
-                        )
-                    } else {
-                        IconButtonDefaults.filledIconButtonColors()
-                    },
-                    modifier = Modifier.padding(start = 4.dp).touchTarget(),
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.Send,
-                        contentDescription = if (isNote) t("thread.saveNote")
-                        else t("thread.sendMessage"),
-                    )
-                }
-            }
+                },
+            )
 
             if (!isNote) {
                 ComposerHints(
@@ -1610,6 +1613,41 @@ private fun ReplySuggestionsRow(
     }
 }
 
+/**
+ * The words between their buttons while they fit on one line, and over them, as wide
+ * as the box, once they need more. Beside four buttons a phone has room for three words.
+ */
+@Composable
+private fun WritingRow(
+    modifier: Modifier,
+    before: @Composable RowScope.() -> Unit,
+    field: @Composable () -> Unit,
+    after: @Composable RowScope.() -> Unit,
+) {
+    val line = MaterialTheme.typography.bodyLarge.lineHeight
+    Layout(contents = listOf({ Row(content = before) }, field, { Row(content = after) }), modifier) { (start, middle, end), constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val left = start.single().measure(loose)
+        val right = end.single().measure(loose)
+        val beside = (constraints.maxWidth - left.width - right.width).coerceAtLeast(0)
+        val words = middle.single()
+        val isOver = words.minIntrinsicHeight(beside) > line.toPx() * 1.5f + (FIELD_PADDING * 2).toPx()
+        // Clear of the box's round corners.
+        val inset = if (isOver) 8.dp.roundToPx() else left.width
+        val text = words.measure(Constraints.fixedWidth(if (isOver) constraints.maxWidth - inset * 2 else beside))
+        val buttons = maxOf(left.height, right.height)
+        val height = if (isOver) text.height + buttons else maxOf(text.height, buttons)
+        layout(constraints.maxWidth, height) {
+            left.placeRelative(0, height - left.height)
+            text.placeRelative(inset, if (isOver) 0 else height - text.height)
+            right.placeRelative(constraints.maxWidth - right.width, height - right.height)
+        }
+    }
+}
+
+/** Inside the field, above and below its words. */
+private val FIELD_PADDING = 10.dp
+
 /** Plain auto-grow field: 1→6 lines then internal scroll. */
 @Composable
 fun ComposerField(
@@ -1639,7 +1677,7 @@ fun ComposerField(
         modifier = modifier,
         // The padding is inside the field, so a tap above or below the line still lands in it.
         decorationBox = { inner ->
-            Box(Modifier.padding(vertical = 10.dp)) {
+            Box(Modifier.padding(vertical = FIELD_PADDING)) {
                 if (value.isEmpty()) {
                     Text(
                         placeholder,

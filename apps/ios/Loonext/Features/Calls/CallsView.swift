@@ -113,7 +113,7 @@ struct CallsView: View {
         }
         .task(id: "\(companyId)|\(phoneLineId ?? "")|\(filter.rawValue)|\(reason ?? "")|\(refreshKey)") { await reload() }
         .onChange(of: phoneLineId) { _, _ in
-            ongoing = []
+            keepLog([])
             startOver()
         }
         .onChange(of: filter) { _, _ in startOver() }
@@ -625,6 +625,7 @@ struct CallsView: View {
                 // Keep the stale list on a quiet refetch failure.
             } else {
                 nextCursor = nil
+                keepLog([])
                 state = .failed(error.userMessage)
             }
         }

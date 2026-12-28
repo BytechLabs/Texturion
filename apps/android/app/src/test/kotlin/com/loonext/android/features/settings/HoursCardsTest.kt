@@ -292,6 +292,7 @@ class HoursCardsTest {
             if (isOpen) MissedCallTextCard(it, company) { next -> company = next }
         }
         refusesPatches = true
+        compose.openCard()
 
         compose.onNodeWithText("Call you back soon.").performScrollTo()
             .performTextReplacement("Text us your address.")

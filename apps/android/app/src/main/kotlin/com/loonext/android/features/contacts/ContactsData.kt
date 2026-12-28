@@ -267,14 +267,6 @@ class ContactMutations(private val api: ApiClient, baseUrl: String) {
         companyId = companyId,
     )
 
-    /**
-     * Mint a fresh signed voicemail playback URL — on demand, per view, NEVER
-     * cached (SPEC: signed attachment URLs are always fetched on view). Same
-     * data path as the call log's player (features/calls/CallsData.kt).
-     */
-    suspend fun voicemail(companyId: String, sessionId: String): ContactVoicemailPlayback =
-        api.get("/v1/calls/${pathSegment(sessionId)}/voicemail", companyId = companyId)
-
     /** Raw UTF-8-BOM CSV of what the search, the tag and the [field] leave on the list (≤50k rows). */
     suspend fun exportCsv(
         companyId: String,

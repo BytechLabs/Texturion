@@ -114,6 +114,8 @@ internal fun rememberThreadMoney(
     onNotice: (String) -> Unit,
     /** A form is about to open, in the panel. */
     onOpenForm: () -> Unit,
+    /** Puts words in the message box. Null where the customer can't be texted. */
+    onWrite: ((String) -> Unit)?,
 ): ThreadMoney {
     val detail = controller.conversation
     if (detail == null || detail.viewer_level == "note") return ThreadMoney()
@@ -136,6 +138,7 @@ internal fun rememberThreadMoney(
         // The ask went out as an ordinary text, so the transcript has a
         // message the timeline does not know about yet.
         onSent = controller::refreshAfterReconnect,
+        onWrite = onWrite,
         onSendAgain = controller::sendAgain,
         deliveryTick = controller.deliveryTick,
         formOpen = asking,

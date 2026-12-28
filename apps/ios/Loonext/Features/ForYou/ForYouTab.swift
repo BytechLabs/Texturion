@@ -134,105 +134,23 @@ struct ForYouTab: View {
 
     var body: some View {
         Group {
-            switch loadedScope == queueScope ? state : .loading {
-            case .loading:
-                queuePlaceholder { CenteredLoading() }
-            case .failed(let message):
-                queuePlaceholder { LoadError(message: message) { refreshKey += 1 } }
-            case .ready(let forYou):
-                ForYouList(
-                    forYou: forYou,
-                    spamReview: spamReview,
-                    onAnswerSpamReview: { conversationId, notSpam in
-                        Task {
-                            do {
-                                try await graph.forYouApi.answerSpamReview(
-                                    companyId: companyId,
-                                    conversationId: conversationId,
-                                    notSpam: notSpam
-                                )
-                            } catch {
-                                AppRouter.shared.say(error.userMessage)
-                            }
-                            refreshKey += 1
-                        }
-                    },
-                    recentCalls: recentCalls,
-                    // #287: already server-filtered to unanswered.
-                    outstandingQuotes: outstandingQuotes,
-                    outstandingQuoteTotal: outstandingQuoteTotal,
-                    // Chasing writes a note on a thread, which read_only cannot
-                    // do. The queue itself stays — the list is the report, and
-                    // an observer who can see every thread should be able to
-                    // see the money in them.
-                    chasedQuotes: MemberRole.has(
-                        me.memberships.first { $0.company_id == companyId }?.role,
-                        Capability.conversationsNote
-                    ) ? chasedQuotes : nil,
-                    onChaseQuote: { quote, note in chase(quote, note: note) },
-                    // #239: nil while it loads — the card says so rather than
-                    // showing a zero.
-                    responseTime: responseTime,
-                    responseDays: responseDays,
-                    onResponseWindow: { responseDays = $0 },
-                    // #354: nil while it loads, and the card says nothing.
-                    satisfaction: satisfaction,
-                    referralMoment: referralAnswered ? nil : referralMoment,
-                    referrals: referrals,
-                    onReferralAnswered: { Task { await answerReferralAsk() } },
-                    pipeline: pipeline,
-                    leadSources: leadSources,
-                    onOpenConversation: { AppRouter.shared.openConversationId = $0 },
-                    onTaskDone: { setDone($0, true) },
-                    readState: readState,
-                    onOpenNotifications: onOpenNotifications,
-                    onOpenCalls: onOpenCalls,
-                    onRefresh: {
-                        await reload()
-                        await reloadRecentCalls()
-                        await reloadPipeline()
-                        await reloadOutstandingQuotes()
-                    },
-                    company: me.company,
-                    onOpenContacts: { AppRouter.shared.openContacts = true },
-                    onOpenSettings: { AppRouter.shared.openSettingsSection = $0 },
-                    onOpenLeadSources: {
-                        AppRouter.shared.openSettingsAnchor = leadSourcesAnchor
-                        AppRouter.shared.openSettingsSection = .numbers
-                    },
-                    // #508: arm the destination BEFORE the tab switch, so the
-                    // inbox reads it whether it is already on screen or gets
-                    // composed by the switch. The token makes a second tap
-                    // re-apply the filter.
-                    onOpenUnanswered: {
-                        unansweredTaps += 1
-                        AppRouter.shared.inboxDestination = InboxDestination(
-                            filter: .awaiting,
-                            token: unansweredTaps
-                        )
-                        AppRouter.shared.openInbox = true
-                    },
-                    // #540/#736: what this member has put away, how the page is
-                    // arranged, and the door to change it.
-                    hidden: hidden,
-                    layout: layout,
-                    editing: editing,
-                    layoutFailed: layoutFailed,
-                    onToggleEditing: { editing.toggle() },
-                    onSaveLayout: { next, message in saveLayout(next, message) },
-                    onSaveHidden: { next in saveHidden(next) },
-                    onAnnounce: { message in announce(message) },
-                    scheduleDecisions: ScheduleDecisionsSection(
-                        api: graph.forYouApi,
-                        companyId: companyId,
-                        refreshKey: refreshKey,
-                        onChanged: { refreshKey += 1 },
-                        onShown: { showsScheduleDecisions = $0 }
-                    ),
-                    showsScheduleDecisions: showsScheduleDecisions,
-                    linePicker: linePicker,
-                    lineFiltered: selectedLine != nil
-                )
+            if let loaded {
+                page(loaded)
+            } else {
+                VStack(alignment: .leading, spacing: 14) {
+                    header
+                    if loadedScope == queueScope, case .failed(let message) = state {
+                        LoadError(message: message) { refreshKey += 1 }
+                    } else {
+                        PaperCard { ListSkeleton(rows: 5, avatar: true, lines: 2, inset: 16) }
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 0)
+                    }
+                }
+                .padding(.horizontal, 18)
+                .padding(.top, 8)
+                .contentMaxWidth()
+                .background(BrandColor.canvas)
             }
         }
         .task(id: "\(companyId)#\(selectedLine?.id ?? "")#\(refreshKey)") { await reload() }
@@ -376,9 +294,13 @@ struct ForYouTab: View {
 
     private func answerSpamReview(_ conversationId: String, _ notSpam: Bool) {
         Task {
-            try? await graph.forYouApi.answerSpamReview(
-                companyId: companyId, conversationId: conversationId, notSpam: notSpam
-            )
+            do {
+                try await graph.forYouApi.answerSpamReview(
+                    companyId: companyId, conversationId: conversationId, notSpam: notSpam
+                )
+            } catch {
+                AppRouter.shared.say(error.userMessage)
+            }
             refreshKey += 1
         }
     }

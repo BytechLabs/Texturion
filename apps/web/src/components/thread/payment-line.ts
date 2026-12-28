@@ -174,8 +174,8 @@ export type NarratedPaymentEventType =
  * Each verb is one this feature already ships, which is what keeps the timeline
  * and the strip one product rather than two glossaries: "asked for" is the
  * composer's own button (`payments.askFor`), "called off" is what the customer
- * page calls cancelling an ask, "went back to them" is the strip's refund line
- * (`payments.refundedBack`), and the strip's dispute row already says their
+ * page calls cancelling an ask, "went back to them" is what a refund
+ * does, and the strip's dispute row already says their
  * bank pulled it back (`payments.disputedNote`).
  *
  * ## Who each line credits

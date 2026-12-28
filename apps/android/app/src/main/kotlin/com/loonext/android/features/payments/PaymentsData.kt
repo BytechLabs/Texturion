@@ -135,6 +135,8 @@ data class PaymentRequest(
     val paid_at: String? = null,
     /** How the money came: card, or one of [PAID_BY_HAND]. Null from an older API. */
     val paid_by: String? = null,
+    /** Once it is paid: what to text them as a receipt, in their language. */
+    val receipt_text: String? = null,
     val refunded_at: String? = null,
     /** Null unless refunded; a PARTIAL refund is less than [amount_cents]. */
     val amount_refunded_cents: Int? = null,

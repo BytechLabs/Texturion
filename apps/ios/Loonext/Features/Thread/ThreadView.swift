@@ -476,11 +476,17 @@ private struct ThreadBody: View {
     }
 
     private func readMoney(_ detail: ConversationDetail) -> ThreadMoney {
-        ThreadMoney(
+        let canText = canContactPhone && composerBanner(detail) == nil
+        let write: @MainActor (String) -> Void = { text in
+            panels = []
+            writeToThem(text)
+        }
+        return ThreadMoney(
             moneyState,
             canAct: viewerRole(detail) != MemberRole.readOnly,
             locale: appLocale,
             onBook: { bookingTask = BookingTask(id: $0) },
+            onWrite: canText ? write : nil,
             // The ask went out as an ordinary text, which the transcript has not seen.
             onSent: { controller.refreshAfterReconnect() }
         )
@@ -1347,7 +1353,7 @@ private struct ThreadBody: View {
             }
         }
         if allowFailureActions {
-            actions.onSendAgain = { draftFailedText(message.body) }
+            actions.onSendAgain = { writeToThem(message.body) }
             actions.onCall = {
                 guard let detail = controller.conversation else { return }
                 startCall(detail: detail, contactName: contactName)
@@ -1356,7 +1362,8 @@ private struct ThreadBody: View {
         return actions
     }
 
-    private func draftFailedText(_ body: String) {
+    /// Words for the customer, in the box to read before they go.
+    private func writeToThem(_ body: String) {
         guard composer.text.isBlank, composer.photos.isEmpty, composer.files.isEmpty else {
             controller.notifyExternally(AppStrings.translate(appLocale, "thread.finishCurrentDraft"))
             return

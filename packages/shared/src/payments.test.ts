@@ -14,7 +14,7 @@ import {
   payoutReadinessCopy,
   payoutRequirementCopy,
 } from "./payments";
-import { paymentAmountProblemCopy, paymentRequestSms } from "./payments-copy";
+import { paymentAmountProblemCopy, paymentReceiptSms, paymentRequestSms } from "./payments-copy";
 
 /** #228 — resolve a catalogue key the way the three strips do. */
 function look(table: unknown, key: string): string {
@@ -217,6 +217,29 @@ describe(paymentRequestSms, () => {
     for (const banned of ["click here", "urgent", "immediately", "act now"]) {
       expect(text.toLowerCase()).not.toContain(banned);
     }
+  });
+});
+
+describe(paymentReceiptSms, () => {
+  const paid = {
+    businessName: "Northline Plumbing",
+    amountCents: 45_000,
+    currency: "cad",
+    description: "Water heater",
+    paidBy: "cash",
+    // Still the evening before in Toronto.
+    paidAt: "2026-12-28T02:00:00Z",
+    timeZone: "America/Toronto",
+    locale: "en",
+  } as const;
+
+  it.each([
+    [{}, "Receipt from Northline Plumbing: $450 paid in cash on December 27, 2026 (Water heater). Thank you!"],
+    [{ paidBy: "other" }, "Receipt from Northline Plumbing: $450 paid on December 27, 2026 (Water heater). Thank you!"],
+    [{ paidBy: null }, "Receipt from Northline Plumbing: $450 paid on December 27, 2026 (Water heater). Thank you!"],
+    [{ locale: "fr-CA" }, "Reçu de Northline Plumbing : 450 $ payés en argent comptant le 27 décembre 2026 (Water heater). Merci!"],
+  ] as const)("says who was paid, how much, what for, how and when (%o)", (over, text) => {
+    expect(paymentReceiptSms({ ...paid, ...over }).replaceAll("\u00A0", " ")).toBe(text);
   });
 });
 

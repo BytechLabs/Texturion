@@ -222,7 +222,7 @@ function Choices({ action, variant }: { action: RecordAction; variant: Variant }
  * A menu holds the focus until it is gone and then gives it back, so an action that
  * puts the cursor somewhere (`afterClose`) runs at that moment, in place of giving it back.
  */
-function useActionsAfterClose(actions: readonly RecordAction[]) {
+export function useActionsAfterClose<Action extends Pick<RecordAction, "onSelect" | "afterClose">>(actions: readonly Action[]) {
   const waiting = useRef<RecordAction["onSelect"]>(undefined);
   return {
     actions: actions.map((action) =>

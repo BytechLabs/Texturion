@@ -123,7 +123,7 @@ function buildHarness(options: {
   rest.table("feature_flag_overrides");
   rest.table("messaging_registrations");
 
-  rest.insert("companies", { id: COMPANY_ID, name: "Northline Plumbing", country: "US", locale: options.locale });
+  rest.insert("companies", { id: COMPANY_ID, name: "Northline Plumbing", country: "US", locale: options.locale, timezone: "America/Toronto" });
   // `profiles` has no email column; the owner's email is on the auth user.
   rest.insert("profiles", { id: OWNER_ID });
   rest.insert("contacts", { id: CONTACT_ID, name: "Maria", address: null, timezone: null });
@@ -141,7 +141,7 @@ function buildHarness(options: {
     // FakeRest does not resolve PostgREST embeds, so the joined shapes the
     // route selects are seeded on the row itself.
     phone_numbers: { number_e164: "+14155550100", status: "active" },
-    companies: { name: "Northline Plumbing" },
+    companies: { name: "Northline Plumbing", timezone: "America/Toronto" },
   });
   if (options.account !== null) {
     rest.insert("stripe_connect_accounts", {
@@ -807,6 +807,37 @@ describe("#224 the customer's page", () => {
     const response = await harness.request("/pay/".concat("a".repeat(43)));
 
     await expect(response.json()).resolves.toMatchObject(expected);
+  });
+
+  it("has the words for a receipt once it is paid, and the day on the customer's page", async () => {
+    const row = {
+      company_id: COMPANY_ID,
+      conversation_id: CONVERSATION_ID,
+      contact_id: CONTACT_ID,
+      amount_cents: 25_000,
+      currency: "usd",
+      description: "Deposit",
+      expires_at: "2099-09-01T00:00:00Z",
+    };
+    const paid = { ...row, id: "55555555-0000-4000-8000-000000000055", status: "paid", paid_by: "cash", paid_at: "2026-08-01T02:00:00Z" };
+    const harness = buildHarness({
+      requests: [
+        paid,
+        { ...row, id: "55555555-0000-4000-8000-000000000056", status: "requested" },
+        { ...paid, id: "55555555-0000-4000-8000-000000000057", refunded_at: "2026-08-02T00:00:00Z", amount_refunded_cents: 10_000 },
+      ],
+    });
+    const list = await harness.request(`/v1/conversations/${CONVERSATION_ID}/payment-requests`);
+    const { payment_requests: rows } = await list.json<{ payment_requests: { id: string; receipt_text: string | null }[] }>();
+    expect(Object.fromEntries(rows.map(({ id, receipt_text }) => [id.slice(-2), receipt_text]))).toEqual({
+      55: "Receipt from Northline Plumbing: $250 paid in cash on July 31, 2026 (Deposit). Thank you!",
+      56: null,
+      57: null,
+    });
+
+    harness.rest.rpc("api_resolve_public_link", () => ({ ok: true, company_id: COMPANY_ID, subject_id: paid.id }));
+    const page = await harness.request("/pay/".concat("a".repeat(43)));
+    await expect(page.json()).resolves.toMatchObject({ state: "paid", paid_on: "July 31, 2026" });
   });
 
   it("withholds the card form once the money is in", async () => {

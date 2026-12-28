@@ -140,7 +140,10 @@ class ForYouTasksTest {
                "marked_at":"2026-12-20T14:00:00Z","inbound_since":3,"last_inbound_at":"2026-12-26T14:00:00Z"}]}""",
         )
         open()
-        waitFor("Not spam")
+        waitFor("Marked spam, still texting")
+        compose.onNodeWithText("Marked spam, still texting").performClick()
+        waitFor("Dana Whitcomb")
+        compose.onNodeWithText("Dana Whitcomb").performClick()
         server.refusal = MockResponse(code = 403, body = """{"error":{"code":"forbidden","message":"You can't change this conversation."}}""")
         compose.onNodeWithText("Not spam").performClick()
         waitFor("You can't change this conversation.")

@@ -4,6 +4,18 @@ import type { WhatsNewEntry } from "./whats-new";
 export const WHATS_NEW_ENTRIES: WhatsNewEntry[] = [
   {
     date: "2026-12-27",
+    title: "whatsNew.forYouInOneListTitle",
+    body: "whatsNew.forYouInOneListBody",
+    href: "/for-you",
+  },
+  {
+    date: "2026-12-27",
+    title: "whatsNew.inviteWithALinkTitle",
+    body: "whatsNew.inviteWithALinkBody",
+    href: "/settings/team",
+  },
+  {
+    date: "2026-12-27",
     title: "whatsNew.textsThatDidNotSendTitle",
     body: "whatsNew.textsThatDidNotSendBody",
     href: "/inbox",
@@ -61,17 +73,5 @@ export const WHATS_NEW_ENTRIES: WhatsNewEntry[] = [
     title: "whatsNew.bookedVisitsReachCustomersTitle",
     body: "whatsNew.bookedVisitsReachCustomersBody",
     href: "/tasks/planner",
-  },
-  {
-    date: "2026-12-24",
-    title: "whatsNew.leadSourcesCardTitle",
-    body: "whatsNew.leadSourcesCardBody",
-    href: "/settings/numbers",
-  },
-  {
-    date: "2026-12-24",
-    title: "whatsNew.setupInTheAppTitle",
-    body: "whatsNew.setupInTheAppBody",
-    href: "/settings/numbers",
   },
 ];

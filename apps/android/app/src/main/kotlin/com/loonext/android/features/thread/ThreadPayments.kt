@@ -77,6 +77,8 @@ fun threadPayments(
      * the timeline does not know about yet.
      */
     onSent: () -> Unit,
+    /** Puts words in the message box. Null where the customer can't be texted. */
+    onWrite: ((String) -> Unit)? = null,
     /** Sends a text that never arrived again. */
     onSendAgain: suspend (messageId: String) -> Unit = {},
     /** Goes up when a text of this conversation failed, or went out after all. */
@@ -172,7 +174,7 @@ fun threadPayments(
     val open = formOpen && canAct && account != null
     return MoneyPart(
         rows = rows,
-        lines = paymentRowsToShow(rows).map { paymentLine(it, changer.takeIf { canAct }) },
+        lines = paymentRowsToShow(rows).map { paymentLine(it, changer.takeIf { canAct }, onWrite) },
         formOpen = open,
         failed = requestsState is LoadState.Failed,
         retry = { requestsRefresh++ },
