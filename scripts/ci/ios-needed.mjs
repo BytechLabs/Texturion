@@ -75,9 +75,9 @@ export function migrationCounts(sql, functions) {
 }
 
 /** The first change the iPhone job can notice, or undefined when there is none. */
-export function firstThatCounts(changed, read, counts = () => true) {
+export function firstThatCounts(changed, read, counts = () => true, always = ALWAYS) {
   return changed.find((path) =>
-    [...ALWAYS, ...read].some((place) => isAtOrUnder(path, place) && (place !== MIGRATIONS || counts(path))),
+    [...always, ...read].some((place) => isAtOrUnder(path, place) && (place !== MIGRATIONS || counts(path))),
   );
 }
 

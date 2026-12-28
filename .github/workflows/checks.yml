@@ -1767,19 +1767,39 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
+          fetch-depth: 2
+
+      # It holds a machine for about half an hour, so a change that can't reach the app
+      # or its tests stops here. A release always goes on, and so does a run started by hand.
+      - id: release
+        if: github.event_name == 'push'
+        working-directory: .
+        run: node scripts/ci/release-waiting.mjs
+
+      - id: changed
+        working-directory: .
+        run: node scripts/ci/android-needed.mjs --since HEAD^
+
+      - id: needed
+        env:
+          NEEDED: ${{ github.event_name == 'workflow_dispatch' || steps.release.outputs.waiting == 'true' || steps.changed.outputs.run == 'true' }}
+        run: echo "run=$NEEDED" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        if: steps.needed.outputs.run == 'true'
         with:
           distribution: temurin
           java-version: "21"
 
       - uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
+        if: steps.needed.outputs.run == 'true'
 
       # compileSdk 37 — newer than the image's preinstalled set. NOTE the repo
       # package id is the minor-versioned "android-37.0" (run 2: plain
       # "android-37" does not exist); build-tools top out at 36.x, which AGP 9.3
       # is happy with.
       - name: Install SDK 37
+        if: steps.needed.outputs.run == 'true'
         uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3.2.2
         with:
           packages: "platforms;android-37.0 build-tools;36.0.0 platform-tools"
@@ -1799,6 +1819,7 @@ jobs:
       # rather than serving a stale jar, and `restore-keys` lets a bump start
       # from the previous cache instead of cold.
       - name: Cache the Robolectric runtime jars
+        if: steps.needed.outputs.run == 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.m2/repository/org/robolectric
@@ -1806,6 +1827,7 @@ jobs:
           restore-keys: robolectric-${{ runner.os }}-
 
       - name: Unit tests
+        if: steps.needed.outputs.run == 'true'
         run: ./gradlew :app:testDebugUnitTest
 
       # D142: the nonprod build type exists only when every loonextNonprod*
@@ -1814,6 +1836,7 @@ jobs:
       # here with stand-in rig values (nothing is built, so the files need not
       # exist), then again with a production app host, which must be refused.
       - name: Configure the nonprod build type
+        if: steps.needed.outputs.run == 'true'
         run: |
           set -euo pipefail
           common=(
@@ -1839,6 +1862,7 @@ jobs:
       # files take the place of the rig's own, which are gitignored
       # (apps/android/.gitignore).
       - name: Unit tests (nonprodDebug)
+        if: steps.needed.outputs.run == 'true'
         run: |
           set -euo pipefail
           for dir in app/src/nonprod app/src/nonprodDebug; do
@@ -1863,9 +1887,11 @@ jobs:
       # is monotonic by construction and needs no stored state — the same source
       # the iOS build number uses, so the platforms stay in step.
       - name: Assemble debug APK
+        if: steps.needed.outputs.run == 'true'
         run: ./gradlew :app:assembleDebug -PloonextVersionCode="$(git rev-list --count HEAD)"
 
       - name: Upload APK
+        if: steps.needed.outputs.run == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: loonext-debug-apk
@@ -1881,9 +1907,11 @@ jobs:
       # comes out unsigned and needs no stand-in key), as an APK. Its mapping is
       # not uploaded: only ship.yml sends one to PostHog, for the build it releases.
       - name: Assemble the shrunk release build
+        if: steps.needed.outputs.run == 'true'
         run: ./gradlew :app:assembleRelease
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        if: steps.needed.outputs.run == 'true'
         with:
           node-version: 22
 
@@ -1891,4 +1919,5 @@ jobs:
       # each class that lost its name or was stripped. What it expects of each
       # library is in app/r8-inventory.json.
       - name: Check what R8 kept
+        if: steps.needed.outputs.run == 'true'
         run: node scripts/check-shrunk-build.mjs
