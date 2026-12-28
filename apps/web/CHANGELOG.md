@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.39.0](https://github.com/BytechLabs/Texturion/compare/web-v0.38.1...web-v0.39.0) (2026-12-28)
+
+
+### Features
+
+* **clients:** invite a teammate with a link you text them ([#1492](https://github.com/BytechLabs/Texturion/issues/1492)) ([ab3cb1e](https://github.com/BytechLabs/Texturion/commit/ab3cb1e755b7ef30e8e52808ae9759b94adb86f6))
+* **clients:** what needs you now is one short list ([#1493](https://github.com/BytechLabs/Texturion/issues/1493)) ([efaa1cb](https://github.com/BytechLabs/Texturion/commit/efaa1cbbbee616844ed422644f2997661611c684))
+
+
+### Bug Fixes
+
+* **clients:** a file you attach shows its name, not its size ([#1503](https://github.com/BytechLabs/Texturion/issues/1503)) ([debb5f7](https://github.com/BytechLabs/Texturion/commit/debb5f71a6150abb1c25c04ba6c933b792e0fd24))
+* **legal:** privacy pages say how long backups keep deleted data ([#1570](https://github.com/BytechLabs/Texturion/issues/1570)) ([a085f0a](https://github.com/BytechLabs/Texturion/commit/a085f0a697e65ba56b58490172bf952b70544066))
+* **web:** a French time stays on one line ([#1542](https://github.com/BytechLabs/Texturion/issues/1542)) ([29f142e](https://github.com/BytechLabs/Texturion/commit/29f142eaf3b932eb3dd1b5c4be5ee0ff49d9d743))
+* **web:** a long text keeps its width on a phone ([#1550](https://github.com/BytechLabs/Texturion/issues/1550)) ([751810b](https://github.com/BytechLabs/Texturion/commit/751810b4804ab4fc953af4199c487e63fec71da2))
+* **web:** easier to read a failed text and a long count ([#1537](https://github.com/BytechLabs/Texturion/issues/1537)) ([c2556ed](https://github.com/BytechLabs/Texturion/commit/c2556edbab53a1abf02c954469ab4b84cdd6984c))
+* **web:** two-factor offers only what the sign-in page can ask for ([#1558](https://github.com/BytechLabs/Texturion/issues/1558)) ([e1ea35a](https://github.com/BytechLabs/Texturion/commit/e1ea35a781047acb2977e3ceffea7f5cc9be4ff4))
+* **web:** undo works while a task or a form is open ([#1536](https://github.com/BytechLabs/Texturion/issues/1536)) ([6da9164](https://github.com/BytechLabs/Texturion/commit/6da916435a3d16a6809d5b2d6a757ae619416ab5))
+* **web:** you're told when a change wasn't saved ([#1541](https://github.com/BytechLabs/Texturion/issues/1541)) ([5730f36](https://github.com/BytechLabs/Texturion/commit/5730f36ac7b61ea4b031a5f2187e692c253787d3))
+
 ## [0.38.1](https://github.com/BytechLabs/Texturion/compare/web-v0.38.0...web-v0.38.1) (2026-12-27)
 
 
