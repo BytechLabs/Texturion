@@ -144,6 +144,20 @@ class PlannerDataTest {
     }
 
     @Test
+    fun `a visit after the day its task is due says so`() {
+        fun clash(due: String, repeats: Boolean = false, date: String = FRI) =
+            week.copy(tasks = listOf(paint.copy(due = due, repeats = repeats)), bookings = emptyList())
+                .clashOf(BookingChoice("paint", listOf("dana"), listOf(date), "13:00", "14:00"))
+        assertEquals(PlannerWarning("due", due = THU), clash(due = THU))
+        assertEquals("After its due date, Thu Dec 24", warningText(clash(due = THU)!!, "en"))
+        assertEquals(null, clash(due = THU, date = THU))
+        // It was late already, or the repeat made the date.
+        assertEquals(null, clash(due = "2026-12-22"))
+        assertEquals(null, clash(due = THU, repeats = true))
+        assertEquals(null, warningText(PlannerWarning("something new"), "en"))
+    }
+
+    @Test
     fun `a visit shows what the server found until it is changed`() {
         val visit = booked.copy(warning = PlannerWarning("travel", minutes = 20))
         val choice = BookingChoice("faucet", listOf("sam"), listOf(THU), "13:00", "14:00")

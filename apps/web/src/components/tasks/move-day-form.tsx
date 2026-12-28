@@ -13,7 +13,7 @@ import { useT } from "@/i18n/provider";
 import { formatScheduleDay, formatWallDay, formatWallDays, formatWallTimes } from "@/lib/format/time";
 
 import { BookingDaysGrid } from "./booking-days-grid";
-import { areAllOff, bookedOn, hasWork, useBookingDays, useDayMove } from "./planner-data";
+import { areAllOff, bookedOn, hasWork, pastDue, useBookingDays, useDayMove } from "./planner-data";
 import type { BookingChange, DayMove, PlannerWeek } from "./planner-data";
 import { EachName, WarningLine } from "./planner-views";
 
@@ -58,7 +58,7 @@ export function MoveDayForm({ week: opened, dates, people, saving, onMove }: {
     if (timeBefore(visit)) return 0;
     return visit.warning || visit.assignee_ids.length === 0 ? 1 : 2;
   };
-  const visits = (move?.visits ?? []).toSorted((a, b) => a.date.localeCompare(b.date) || rank(a) - rank(b));
+  const visits = (move?.visits ?? []).map((visit) => ({ ...visit, warning: visit.warning ?? pastDue(week, visit) })).toSorted((a, b) => a.date.localeCompare(b.date) || rank(a) - rank(b));
   /** The day marked in the grid isn't said again. A visit it has no room for goes to another, maybe past the days on screen. */
   const isElsewhere = visits.some((visit) => visit.date !== move?.to || !week.days.includes(visit.date));
   const isReady = move !== undefined && !isPlaceholderData && move.save.length + move.remove.length > 0;

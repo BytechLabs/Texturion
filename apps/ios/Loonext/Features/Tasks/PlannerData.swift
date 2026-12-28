@@ -11,6 +11,8 @@ struct PlannerWarning: Decodable, Equatable, Sendable {
     let reason: String
     var minutes: Double? = nil
     var title: String? = nil
+    /// For "due", which is said here and not by the server: the day the task is due.
+    var due: String? = nil
 
     /// Nil for a reason this version doesn't know.
     func text(locale: String?) -> String? {
@@ -22,6 +24,10 @@ struct PlannerWarning: Decodable, Equatable, Sendable {
             let short = String(Int((minutes ?? 0).rounded(.up)))
             return AppStrings.translate(locale, "contactsTasks.planWarnTravel", ["minutes": short])
         case "window": return AppStrings.translate(locale, "contactsTasks.planWarnWindow")
+        case "due":
+            guard let due else { return nil }
+            let day = TimestampFormat.weekdayDate(PlannerClock.day(due), includeYear: false, locale: locale, timeZone: .gmt)
+            return AppStrings.translate(locale, "contactsTasks.planWarnDue", ["day": day])
         default: return nil
         }
     }
@@ -663,6 +669,14 @@ extension PlannerWeek {
         return BookingTimes(start: day.free, end: PlannerClock.time(day.free, plus: task?.minutes ?? usualMinutes))
     }
 
+    /// A visit after the day its task is due, while that day can still be met. Moving one of a task
+    /// that repeats breaks no promise: the repeat made its due date.
+    func pastDue(_ taskId: String, on date: String) -> PlannerWarning? {
+        guard let task = task(taskId), let due = task.due, !task.done, task.repeats != true, due >= today, date > due
+        else { return nil }
+        return PlannerWarning(reason: "due", due: due)
+    }
+
     /// What is wrong with a booking while it is being made. The drive there and the customer's
     /// own hours are only known to the server, so for a visit nobody has changed yet its own
     /// warning counts.
@@ -671,14 +685,15 @@ extension PlannerWeek {
         let isAsBooked = !editing.isEmpty && choice.dates.count == 1
             && Set(editing.compactMap(\.assignee_id)) == Set(choice.assigneeIds)
             && editing.allSatisfy { $0.date == choice.dates[0] && $0.start == times.start && $0.end == times.end }
-        if isAsBooked { return editing.compactMap(\.warning).first }
+        let late = choice.dates.max().flatMap { pastDue(choice.taskId, on: $0) }
+        if isAsBooked { return editing.compactMap(\.warning).first ?? late }
         let going = people.filter { choice.assigneeIds.contains($0.id) }
         for date in choice.dates.sorted() where date >= today {
             for person in going {
                 if let found = clash(of: person, on: date, times, taskId: choice.taskId) { return found }
             }
         }
-        return nil
+        return late
     }
 
     private func clash(of person: PlannerPerson, on date: String, _ times: BookingTimes, taskId: String) -> PlannerWarning? {

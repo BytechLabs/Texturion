@@ -846,7 +846,7 @@ private fun ToBookLine(week: PlannerWeek, onBookAll: () -> Unit, onPick: (Planne
 private fun BookingCards(week: PlannerWeek, bookings: List<PlannerBooking>, isUnderOff: Boolean, onOpen: (PlannerBooking) -> Unit) {
     for (booking in bookings) {
         val task = week.task(booking.task_id) ?: continue
-        BookingCard(booking, task, isUnderOff) { onOpen(booking) }
+        BookingCard(booking, task, booking.warning ?: week.pastDue(task.id, booking.date), isUnderOff) { onOpen(booking) }
     }
 }
 
@@ -854,12 +854,13 @@ private fun BookingCards(week: PlannerWeek, bookings: List<PlannerBooking>, isUn
 private fun BookingCard(
     booking: PlannerBooking,
     task: PlannerTask,
+    warning: PlannerWarning?,
     /** Their day off is said right above, so the card has only the sign. */
     isUnderOff: Boolean,
     onOpen: () -> Unit,
 ) {
     val locale = LocalAppLocale.current
-    val isSaidAbove = isUnderOff && booking.warning?.reason == "off"
+    val isSaidAbove = isUnderOff && warning?.reason == "off"
     PlannerCard(onOpen, tint = MaterialTheme.colorScheme.primaryContainer) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(
@@ -885,7 +886,7 @@ private fun BookingCard(
             textDecoration = TextDecoration.LineThrough.takeIf { task.done },
         )
         task.placeLine?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-        if (!isSaidAbove) booking.warning?.let { WarningRow(it) }
+        if (!isSaidAbove) warning?.let { WarningRow(it) }
     }
 }
 
@@ -961,7 +962,9 @@ private fun Muted(text: String) = Text(
 )
 
 @Composable
-internal fun WarningRow(warning: PlannerWarning) = WarningLine(warningText(warning, LocalAppLocale.current))
+internal fun WarningRow(warning: PlannerWarning) {
+    warningText(warning, LocalAppLocale.current)?.let { WarningLine(it) }
+}
 
 @Composable
 internal fun WarningLine(text: String, ink: Color = Color.Unspecified) {
@@ -971,7 +974,8 @@ internal fun WarningLine(text: String, ink: Color = Color.Unspecified) {
     }
 }
 
-internal fun warningText(warning: PlannerWarning, locale: String): String = when (warning.reason) {
+/** Null for a reason this version doesn't know. */
+internal fun warningText(warning: PlannerWarning, locale: String): String? = when (warning.reason) {
     "overlap" -> AppStrings.translate(locale, "contactsTasks.planWarnOverlap", mapOf("title" to warning.title.orEmpty()))
     "off" -> AppStrings.translate(locale, "contactsTasks.planWarnOff")
     "travel" -> AppStrings.translate(
@@ -980,5 +984,13 @@ internal fun warningText(warning: PlannerWarning, locale: String): String = when
         mapOf("minutes" to (warning.minutes ?: 0).toString()),
     )
     "window" -> AppStrings.translate(locale, "contactsTasks.planWarnWindow")
-    else -> AppStrings.translate(locale, "contactsTasks.planWarnHours")
+    "hours" -> AppStrings.translate(locale, "contactsTasks.planWarnHours")
+    "due" -> warning.due?.let {
+        AppStrings.translate(
+            locale,
+            "contactsTasks.planWarnDue",
+            mapOf("day" to TimestampFormat.weekdayDate(LocalDate.parse(it), false, locale)),
+        )
+    }
+    else -> null
 }

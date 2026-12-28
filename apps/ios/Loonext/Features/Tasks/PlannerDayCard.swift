@@ -253,7 +253,8 @@ struct PlannerDayCard: View {
 
     /// Under a day off that is said right above, a visit has only the sign.
     private func card(_ booking: PlannerBooking, _ task: PlannerTask, isUnderOff: Bool) -> some View {
-        let isSaidAbove = isUnderOff && booking.warning?.reason == "off"
+        let warning = booking.warning ?? week.pastDue(task.id, on: booking.date)
+        let isSaidAbove = isUnderOff && warning?.reason == "off"
         return Button { onOpen(booking) } label: {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 5) {
@@ -283,7 +284,7 @@ struct PlannerDayCard: View {
                         .font(.golos(13))
                         .multilineTextAlignment(.leading)
                 }
-                if !isSaidAbove, let warning = booking.warning?.text(locale: appLocale) {
+                if !isSaidAbove, let warning = warning?.text(locale: appLocale) {
                     PlannerWarningRow(text: warning)
                 }
             }

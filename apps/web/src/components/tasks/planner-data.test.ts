@@ -104,6 +104,18 @@ describe("what is wrong with a booking while it is made", () => {
     expect(clashOf({ ...crew, tasks: [task("paint"), { ...task("quote"), done: true }] }, at("10:00", "12:00"))).toBeNull();
   });
 
+  it("says that a visit comes after the day the task is due", () => {
+    const paint = (fields: Partial<PlannerTask>, today = "2026-12-21") =>
+      ({ ...crew, today, tasks: [{ ...task("paint"), due: "2026-12-22", ...fields }, task("quote")] });
+    const next = at("11:00", "12:00", ["mia"], ["2026-12-22", "2026-12-23"]);
+    expect(clashOf(paint({}), next)).toEqual({ reason: "due", due: "2026-12-22" });
+    expect(clashOf(paint({}), at("11:00", "12:00", ["mia"]))).toBeNull();
+    expect(clashOf(paint({}), at("07:30", "08:30", ["sam"]))).toEqual({ reason: "hours" });
+    // It was late already, or the repeat made the date.
+    expect(clashOf(paint({}, "2026-12-23"), next)).toBeNull();
+    expect(clashOf(paint({ repeats: true }), next)).toBeNull();
+  });
+
   it("shows what the server found until the visit is changed", () => {
     const visit = { ...booking("b2", { start: "13:00", end: "14:00" }), warning: { reason: "travel" as const, minutes: 20 } };
     expect(clashOf(crew, at("13:00", "14:00"), [visit])).toEqual(visit.warning);

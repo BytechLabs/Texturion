@@ -248,6 +248,21 @@ final class PlannerDataTests: XCTestCase {
         XCTAssertNil(clash("12:00", "14:00"))
     }
 
+    func testAVisitAfterTheDayItsTaskIsDueSaysSo() {
+        var sink = task("sink", due: "2026-12-24")
+        func late(_ task: PlannerTask, today: String = "2026-12-24", on date: String = "2026-12-26") -> PlannerWarning? {
+            PlannerWeek(today: today, days: [today], people: [], tasks: [task], bookings: [], more_tasks: false)
+                .pastDue(task.id, on: date)
+        }
+        XCTAssertEqual(late(sink), PlannerWarning(reason: "due", due: "2026-12-24"))
+        XCTAssertEqual(late(sink)?.text(locale: "en"), "After its due date, Thu Dec 24")
+        XCTAssertNil(late(sink, on: "2026-12-24"))
+        // It was late already, or the repeat made the date.
+        XCTAssertNil(late(sink, today: "2026-12-25"))
+        sink.repeats = true
+        XCTAssertNil(late(sink))
+    }
+
     func testAVisitShowsWhatTheServerFoundUntilItIsChanged() {
         let week = makeWeek()
         var visit = week.bookings[0]

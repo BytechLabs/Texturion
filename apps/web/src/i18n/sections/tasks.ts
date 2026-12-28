@@ -122,6 +122,7 @@ export const tasksEn = {
   planWarnHours: "Outside working hours",
   planWarnTravel: "Needs {minutes} more min to drive there",
   planWarnWindow: "Outside the customer's hours",
+  planWarnDue: "After its due date, {day}",
   // -------------------------------------------------------------------------
   // Shared task vocabulary.
   // -------------------------------------------------------------------------
@@ -639,6 +640,7 @@ export const tasksFr: Translated<typeof tasksEn> = {
   planWarnHours: "Hors des heures de travail",
   planWarnTravel: "Il manque {minutes} min pour s'y rendre",
   planWarnWindow: "Hors des disponibilités du client",
+  planWarnDue: "Après l'échéance du {day}",
   // -------------------------------------------------------------------------
   // Shared task vocabulary.
   // -------------------------------------------------------------------------
