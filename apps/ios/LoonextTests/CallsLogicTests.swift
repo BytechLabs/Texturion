@@ -15,10 +15,13 @@ final class CallsLogicTests: XCTestCase {
         answeredByName: String? = nil,
         conversationId: String? = nil,
         contactId: String? = nil,
-        returned: Bool? = nil
+        returned: Bool? = nil,
+        heard: Bool? = nil,
+        startedAt: String = "2026-07-15T12:00:00Z",
+        id: String = "c1"
     ) -> Call {
         Call(
-            id: "c1",
+            id: id,
             call_session_id: "sess-1",
             caller_e164: callerE164,
             contact_id: contactId,
@@ -34,8 +37,9 @@ final class CallsLogicTests: XCTestCase {
             voicemail_seconds: nil,
             answered_by_user_id: nil,
             answered_by_name: answeredByName,
-            started_at: "2026-07-15T12:00:00Z",
-            returned: returned
+            started_at: startedAt,
+            returned: returned,
+            voicemail_heard: heard
         )
     }
 
@@ -103,11 +107,11 @@ final class CallsLogicTests: XCTestCase {
         XCTAssertEqual("Voicemail", callOutcomeLabel(call(outcome: "voicemail")))
         XCTAssertEqual("Answered", callOutcomeLabel(call(outcome: "answered")))
         XCTAssertEqual(
-            "Answered, 4m 32s",
+            "Answered, 4 min",
             callOutcomeLabel(call(outcome: "answered", forwardSeconds: 272))
         )
         XCTAssertEqual(
-            "You called, 58s",
+            "You called, 58 sec",
             callOutcomeLabel(call(
                 outcome: "answered",
                 direction: "outbound",
@@ -136,19 +140,19 @@ final class CallsLogicTests: XCTestCase {
         let answered = call(outcome: "answered", forwardSeconds: 66, answeredByName: "Sam")
 
         XCTAssertEqual("Manqué. L'appelant a raccroché", callOutcomeLabel(missed, locale: locale))
-        XCTAssertEqual("Message vocal. Personne n'a répondu à temps", callOutcomeLabel(voicemail, locale: locale))
+        XCTAssertEqual("Message vocal", callOutcomeLabel(voicemail, locale: locale))
         voicemail.routing = "after_hours"
         XCTAssertEqual("Message vocal. Hors des heures, personne de garde", callOutcomeLabel(voicemail, locale: locale))
-        XCTAssertEqual("Répondu par Sam, 1 min 6 s", callOutcomeLabel(answered, locale: locale))
+        XCTAssertEqual("Répondu par Sam, 1 min", callOutcomeLabel(answered, locale: locale))
         XCTAssertEqual("Appel en cours…", callOutcomeLabel(call(direction: "outbound"), locale: locale))
-        XCTAssertEqual("Answered by Sam, 1m 6s", callOutcomeLabel(answered, locale: "en"))
+        XCTAssertEqual("Answered by Sam, 1 min", callOutcomeLabel(answered, locale: "en"))
     }
 
     func testAnsweredCallNamesTheActingPlacerOrAnswerer() {
         // #191: name the placer of an outbound call and the answerer of an
         // inbound one, mirroring the web's callOutcomeLabel exactly.
         XCTAssertEqual(
-            "Sam called, 3m 12s",
+            "Sam called, 3 min",
             callOutcomeLabel(call(
                 outcome: "answered",
                 direction: "outbound",
@@ -157,7 +161,7 @@ final class CallsLogicTests: XCTestCase {
             ))
         )
         XCTAssertEqual(
-            "Answered by Sam, 4m 32s",
+            "Answered by Sam, 4 min",
             callOutcomeLabel(call(
                 outcome: "answered",
                 direction: "inbound",
@@ -181,6 +185,168 @@ final class CallsLogicTests: XCTestCase {
         XCTAssertFalse(isActionableMiss(call(outcome: "missed", direction: "outbound")))
         XCTAssertFalse(isActionableMiss(call(outcome: "answered")))
         XCTAssertFalse(isActionableMiss(call(outcome: "missed", returned: true)))
+        var optedOut = call(outcome: "missed")
+        optedOut.opted_out = true
+        XCTAssertFalse(isActionableMiss(optedOut))
+    }
+
+    func testNobodyRingsAStrangersLikelySpamBack() {
+        XCTAssertFalse(isActionableMiss(call(outcome: "missed", screening: "spam_likely")))
+        XCTAssertTrue(isActionableMiss(call(outcome: "missed", contactName: "Maria", screening: "spam_likely")))
+        XCTAssertEqual(callsToReturn([call(outcome: "voicemail", screening: "spam_likely")]), ["c1"])
+    }
+
+    func testACallerWithSeveralCallsHasOneToReturnTheNewest() {
+        let calls = [
+            call(outcome: "missed", contactId: "maria", id: "3"),
+            call(outcome: "voicemail", contactId: "maria", id: "2"),
+            call(outcome: "missed", callerE164: "+14155550123", id: "leo"),
+            call(outcome: "missed", id: "hidden"),
+            call(outcome: "missed", id: "hidden-too"),
+            call(outcome: "answered", contactId: "sam", id: "sam"),
+            call(outcome: "missed", contactId: "ana", returned: true, id: "ana"),
+        ]
+        XCTAssertEqual(callsToReturn(calls), ["3", "leo", "hidden", "hidden-too"])
+    }
+
+    private func folded(_ calls: [Call]) throws -> [String] {
+        var toronto = Calendar(identifier: .gregorian)
+        toronto.timeZone = try XCTUnwrap(TimeZone(identifier: "America/Toronto"))
+        return foldCalls(calls, calendar: toronto).map { "\($0.id) \($0.times)" }
+    }
+
+    private func miss(
+        _ id: String, outcome: String = "missed", direction: String = "inbound", contactId: String? = "maria",
+        startedAt: String = "2026-08-08T18:00:00Z"
+    ) -> Call {
+        call(outcome: outcome, direction: direction, contactId: contactId, startedAt: startedAt, id: id)
+    }
+
+    func testSomebodyWhoRangThreeTimesIsOneRow() throws {
+        XCTAssertEqual(try folded([miss("a"), miss("b"), miss("c")]), ["a 3"])
+        XCTAssertEqual(
+            try folded([miss("a", direction: "outbound"), miss("b", direction: "outbound")]), ["a 2"]
+        )
+        let number = "+14155550123"
+        XCTAssertEqual(
+            try folded(["a", "b"].map { call(outcome: "missed", callerE164: number, id: $0) }), ["a 2"]
+        )
+        XCTAssertEqual(try folded([]), [])
+    }
+
+    func testOnlyTheSameCallersMissesInARowFold() throws {
+        let between = [
+            ("somebody else rang in between", miss("b", contactId: "jake")),
+            ("a caller with no number", miss("b", contactId: nil)),
+            ("a voicemail, which holds words", miss("b", outcome: "voicemail")),
+            ("a talk", miss("b", outcome: "answered")),
+            ("a call the other way", miss("b", direction: "outbound")),
+            ("another day", miss("b", startedAt: "2026-08-07T18:00:00Z")),
+        ]
+        for (why, other) in between {
+            XCTAssertEqual(try folded([miss("a"), other, miss("c")]), ["a 1", "b 1", "c 1"], why)
+        }
+        XCTAssertEqual(try folded([miss("a", contactId: nil), miss("b", contactId: nil)]), ["a 1", "b 1"])
+    }
+
+    /// The day is the one on the reader's own clock, not UTC's.
+    func testADayIsTheReadersOwn() throws {
+        XCTAssertEqual(
+            try folded([miss("a", startedAt: "2026-08-09T01:00:00Z"), miss("b", startedAt: "2026-08-08T23:00:00Z")]),
+            ["a 2"]
+        )
+        XCTAssertEqual(
+            try folded([miss("a", startedAt: "2026-08-08T05:00:00Z"), miss("b", startedAt: "2026-08-08T03:00:00Z")]),
+            ["a 1", "b 1"]
+        )
+    }
+
+    func testAFoldedRowSaysHowMany() {
+        var missed = call(outcome: "missed")
+        missed.ended_reason = "caller_hung_up"
+        let called = call(outcome: "missed", direction: "outbound")
+        XCTAssertEqual(callOutcomeLabel(missed, times: 3), "Missed 3 times")
+        XCTAssertEqual(callOutcomeLabel(called, times: 2), "Called 2 times, no answer")
+        XCTAssertEqual(callOutcomeLabel(missed, locale: "fr-CA", times: 3), "Manqué 3 fois")
+        XCTAssertEqual(callOutcomeLabel(called, locale: "fr-CA", times: 2), "Appelé 2 fois, sans réponse")
+    }
+
+    func testANewVoicemailIsOneNobodyHeardOrGotBackTo() {
+        XCTAssertTrue(isNewVoicemail(call(outcome: "voicemail", heard: false)))
+        XCTAssertTrue(isNewVoicemail(call(outcome: "voicemail", returned: false, heard: false)))
+        XCTAssertFalse(isNewVoicemail(call(outcome: "voicemail", heard: true)))
+        XCTAssertFalse(isNewVoicemail(call(outcome: "voicemail", returned: true, heard: false)))
+        XCTAssertFalse(isNewVoicemail(call(outcome: "missed", heard: false)))
+        XCTAssertFalse(isNewVoicemail(call(outcome: "voicemail", direction: "outbound", heard: false)))
+        // An older server says nothing about it, and nothing is marked.
+        XCTAssertFalse(isNewVoicemail(call(outcome: "voicemail")))
+    }
+
+    private func company(_ extra: [String: Any] = [:]) throws -> CompanyView {
+        let plain: [String: Any] = [
+            "id": "co-1", "name": "Brightside Plumbing", "country": "CA", "us_texting_enabled": false,
+            "requested_area_code": "416", "timezone": "America/Toronto", "subscription_status": "active",
+            "business_hours": [String: Any](),
+            "created_at": "2026-01-01T00:00:00Z", "updated_at": "2026-01-01T00:00:00Z",
+        ]
+        let data = try JSONSerialization.data(withJSONObject: plain.merging(extra) { _, new in new })
+        return try JSONDecoder().decode(CompanyView.self, from: data)
+    }
+
+    /// The cases of the web's `text-back-offer.test.tsx`.
+    func testTextingBackIsOfferedToSomebodyWhoCanTurnItOnAndMissedACall() throws {
+        let missed = [call(outcome: CallOutcome.missed, contactName: "Owen Price")]
+        XCTAssertTrue(offersTextBack(try company(), role: MemberRole.owner, calls: missed))
+        XCTAssertTrue(offersTextBack(try company(), role: MemberRole.admin, calls: missed))
+        XCTAssertFalse(offersTextBack(try company(), role: MemberRole.member, calls: missed))
+        XCTAssertFalse(offersTextBack(try company(), role: nil, calls: missed))
+    }
+
+    func testTextingBackIsNotOfferedWhenNobodyWasMissed() throws {
+        let others = [
+            [],
+            [call(outcome: CallOutcome.answered)],
+            [call(outcome: CallOutcome.missed, direction: "outbound")],
+            [call(outcome: CallOutcome.missed, callerName: "SPAM LIKELY")],
+        ]
+        for calls in others {
+            XCTAssertFalse(offersTextBack(try company(), role: MemberRole.owner, calls: calls))
+        }
+    }
+
+    func testTextingBackIsNotOfferedOnceUsedOrWhereNoTextCanGoOut() throws {
+        func offers(_ extra: [String: Any]) throws -> Bool {
+            offersTextBack(
+                try company(extra), role: MemberRole.owner, calls: [call(outcome: CallOutcome.missed)]
+            )
+        }
+        XCTAssertFalse(try offers(["mctb_enabled": true]))
+        XCTAssertFalse(try offers(["mctb_message": "Hi"]), "it was used and turned off")
+        XCTAssertFalse(try offers(["country": "US"]), "US texting isn't approved yet")
+        XCTAssertTrue(try offers(["country": "US", "registration": ["campaign": campaign("approved")]]))
+        XCTAssertFalse(try offers(["country": "US", "registration": ["campaign": campaign("pending")]]))
+        XCTAssertFalse(try offers(["numbers": [number("hosted")]]), "a landline rings elsewhere")
+        XCTAssertTrue(try offers(["numbers": [number("hosted"), number("loonext")]]))
+    }
+
+    private func campaign(_ status: String) -> [String: Any] {
+        ["kind": "campaign", "status": status, "sole_proprietor": false, "submission_count": 1]
+    }
+
+    private func number(_ source: String) -> [String: Any] {
+        [
+            "id": "n-\(source)", "status": NumberStatus.active, "country": "CA",
+            "number_e164": "+14165550134", "created_at": "2026-01-01T00:00:00Z", "source": source,
+        ]
+    }
+
+    func testAVoicemailsWordsAreShownOnlyWhenThereAreSome() {
+        var voicemail = call(outcome: "voicemail")
+        XCTAssertNil(voicemailWords(voicemail))
+        voicemail.voicemail_transcript = "  "
+        XCTAssertNil(voicemailWords(voicemail))
+        voicemail.voicemail_transcript = "The sink leaks again."
+        XCTAssertEqual(voicemailWords(voicemail), "The sink leaks again.")
     }
 
     private struct ScreeningVector: Decodable {
@@ -278,23 +444,23 @@ final class CallsLogicTests: XCTestCase {
     }
 
     func testDurationsFormatLikeTheWeb() {
-        XCTAssertEqual("58s", formatCallDuration(58))
-        XCTAssertEqual("4m 32s", formatCallDuration(272))
-        XCTAssertEqual("2m", formatCallDuration(120))
-        XCTAssertEqual("0s", formatCallDuration(-5))
+        XCTAssertEqual("58 sec", formatCallDuration(58))
+        XCTAssertEqual("4 min", formatCallDuration(272))
+        XCTAssertEqual("2 min", formatCallDuration(120))
+        XCTAssertEqual("0 sec", formatCallDuration(-5))
     }
 
     func testACallOverAnHourReadsWithHours() {
         // #570: it read "183m 12s". Nothing caps talk time — the timeouts in the
         // call code bound RINGING and a transfer, not a connected call.
-        XCTAssertEqual("3h 3m", formatCallDuration(3 * 3600 + 3 * 60 + 12))
-        XCTAssertEqual("1h", formatCallDuration(3600))
+        XCTAssertEqual("3 hr 3 min", formatCallDuration(3 * 3600 + 3 * 60 + 12))
+        XCTAssertEqual("1 hr", formatCallDuration(3600))
         // The hour boundary, both sides.
-        XCTAssertEqual("59m 59s", formatCallDuration(3599))
-        XCTAssertEqual("1h", formatCallDuration(3601))
-        // Seconds are dropped past an hour and kept under one.
-        XCTAssertEqual("1h", formatCallDuration(3600 + 59))
-        XCTAssertEqual("59s", formatCallDuration(59))
+        XCTAssertEqual("59 min", formatCallDuration(3599))
+        XCTAssertEqual("1 hr", formatCallDuration(3601))
+        // Seconds are kept under a minute only.
+        XCTAssertEqual("1 hr", formatCallDuration(3600 + 59))
+        XCTAssertEqual("59 sec", formatCallDuration(59))
     }
 
     func testTheLiveClockAndTheLoggedDurationAgree() {
@@ -303,7 +469,7 @@ final class CallsLogicTests: XCTestCase {
         // depending on whether it was still happening.
         let oneHourTwoMinutes = 3600 + 2 * 60 + 33
         XCTAssertEqual("1:02:33", formatTimer(elapsedMs: oneHourTwoMinutes * 1000))
-        XCTAssertEqual("1h 2m", formatCallDuration(oneHourTwoMinutes))
+        XCTAssertEqual("1 hr 2 min", formatCallDuration(oneHourTwoMinutes))
     }
 
     func testTheLiveTimerFormatsMinutesAndHours() {

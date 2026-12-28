@@ -24,7 +24,8 @@ import { afterResponse } from "../http/after-response";
 import { ApiError, errorResponse } from "../http/errors";
 import { reportHandledFailure } from "../observability/capture";
 import { dispositionOptions } from "../storage/disposition";
-import { buildDataExports, EXPORTS_BUCKET, listExportFileNames } from "../workspace/export";
+import { EXPORTS_BUCKET } from "../storage/buckets";
+import { buildDataExports, listExportFileNames } from "../workspace/export";
 import { parseJsonBody, parseWith, unwrap } from "./core/http";
 import { exportZipLinks } from "./export-download";
 

@@ -41,7 +41,9 @@ final class RingCardTests: XCTestCase {
                 showMessage: { _ in }
             )
             VStack {
+                // Found by a search, it is open.
                 RingCard(scope: scope, company: workspace, onCompanyUpdated: { _ in })
+                    .environment(\.settingsAnchor, "phone-ringing")
                 Spacer()
             }
             .padding(16)

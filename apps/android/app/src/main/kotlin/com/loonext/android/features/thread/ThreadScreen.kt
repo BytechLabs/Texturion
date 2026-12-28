@@ -644,6 +644,16 @@ private fun ThreadLoaded(
         }
     }
 
+    // What you put off comes into view the same way, and is read out: no notice repeats it.
+    LaunchedEffect(controller.justScheduled) {
+        val row = controller.justScheduled ?: return@LaunchedEffect
+        controller.jumpToLatest()
+        listState.animateScrollToItem(0)
+        @Suppress("DEPRECATION")
+        announceView.announceForAccessibility(scheduledWords(row, locale))
+        controller.justScheduled = null
+    }
+
     // Any OTHER new row (teammate message, note, task line): stick to bottom
     // when already there, otherwise surface the "New message" pill instead of
     // silently growing the list below the fold (founder: needs a subtle

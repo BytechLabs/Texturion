@@ -1,5 +1,6 @@
 package com.loonext.android.features.auth
 
+import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.autofill.ContentType
@@ -24,6 +25,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.loonext.android.core.auth.AppPrefs
 import com.loonext.android.core.auth.AuthManager
+import com.loonext.android.core.auth.PendingOAuth
 import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.core.auth.SessionStore
 import com.loonext.android.core.auth.SupabaseAuth
@@ -72,6 +74,7 @@ class AuthFlowNavigationTest {
     private val sent = CopyOnWriteArrayList<String>()
     private lateinit var manager: AuthManager
     private lateinit var sessions: SessionStore
+    private lateinit var model: AuthViewModel
 
     @Before
     fun show() {
@@ -90,7 +93,7 @@ class AuthFlowNavigationTest {
             sessions,
             AppPrefs(context),
         )
-        val model = ViewModelProvider(
+        model = ViewModelProvider(
             compose.activity,
             viewModelFactory { initializer { AuthViewModel(manager) } },
         )[AuthViewModel::class]
@@ -182,6 +185,35 @@ class AuthFlowNavigationTest {
         compose.waitUntil(10_000) { compose.waitForIdle(); signedIn() }
         assertTrue(manager.choosingPassword.value)
         assertTrue("""verify {"type":"recovery","email":"$EMAIL","token":"123456"}""" in sent)
+    }
+
+    @Test
+    fun `looking at the app while Google is still open in the browser doesn't end that sign-in`() {
+        val prefs = AppPrefs(compose.activity.applicationContext)
+        fun started(ago: Long) = PendingOAuth("state-1", "verifier-1", System.currentTimeMillis() - ago)
+        runBlocking { prefs.savePendingOAuth(started(ago = 60_000)) }
+
+        model.onAuthScreenResumed()
+        awaitTextAfter("Google sign-in didn't finish. Try again.", seconds = 3)
+        assertEquals("verifier-1", runBlocking { prefs.pendingOAuth() }?.verifier)
+
+        answers["token"] = MockResponse(body = SESSION)
+        model.onOAuthRedirect(Uri.parse("com.loonext.android://auth-callback?state=state-1&code=code-1"))
+        compose.waitUntil(10_000) { compose.waitForIdle(); signedIn() }
+        assertTrue("""token {"auth_code":"code-1","code_verifier":"verifier-1"}""" in sent)
+
+        // One too old to finish is thrown away.
+        runBlocking { prefs.savePendingOAuth(started(ago = OAUTH_PENDING_TTL_MILLIS + 1)) }
+        model.onAuthScreenResumed()
+        compose.waitUntil(10_000) {
+            ShadowLooper.idleMainLooper(3, TimeUnit.SECONDS)
+            runBlocking { prefs.pendingOAuth() } == null
+        }
+    }
+
+    private fun awaitTextAfter(text: String, seconds: Long) = compose.waitUntil(10_000) {
+        ShadowLooper.idleMainLooper(seconds, TimeUnit.SECONDS)
+        compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
     }
 
     @Test

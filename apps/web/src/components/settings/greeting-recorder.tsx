@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Mic, PhoneOutgoing, Square } from "lucide-react";
 import { toast } from "sonner";
 
+import { useKeepsCardOpen } from "@/components/settings/section";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -65,6 +66,14 @@ export function freeGreetingName(base: string, recordings: { name: string }[]): 
   return name;
 }
 
+/** Stops the microphone and forgets what it has so far. */
+function dropRecording(recorder: MediaRecorder | null) {
+  if (!recorder || recorder.state === "inactive") return;
+  recorder.onstop = null;
+  recorder.stop();
+  for (const track of recorder.stream.getTracks()) track.stop();
+}
+
 /** Nothing can be recorded until one goes. Any of them can, without being put to use first. */
 function FullGreetings({
   recordings,
@@ -101,7 +110,7 @@ function FullGreetings({
     <>
       {/* One dialog at a time. Keeping the picked one goes back to the list. */}
       <Dialog open={open && deleting === null} onOpenChange={(next) => !next && onClose()}>
-        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-md">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{t("settingsMore.greetingsFull", { count: recordings.length })}</DialogTitle>
             <DialogDescription>{t("settingsMore.greetingDeleteOne")}</DialogDescription>
@@ -198,6 +207,10 @@ export function GreetingRecorder({ useFor }: { useFor: GreetingUse }) {
     toast.success(t(words.saved));
   }, [arrived, refetchCompany, t, words]);
 
+  useKeepsCardOpen(recording || take !== null || awaitedName !== null);
+  // Leaving must not leave the microphone open.
+  useEffect(() => () => dropRecording(recorder.current), []);
+
   function showError(error: unknown, fallback: MessageKey) {
     toast.error(error instanceof ApiError ? error.message : t(fallback));
   }
@@ -271,13 +284,8 @@ export function GreetingRecorder({ useFor }: { useFor: GreetingUse }) {
 
   /** Drops what the microphone has so far. */
   function recordByPhone() {
-    const rec = recorder.current;
-    if (recording && rec) {
-      rec.onstop = null;
-      rec.stop();
-      for (const track of rec.stream.getTracks()) track.stop();
-      setRecording(false);
-    }
+    dropRecording(recorder.current);
+    setRecording(false);
     setMicDenied(false);
     setPhoneCall({ phase: "form", name: suggestedName, to: "" });
   }
@@ -365,19 +373,12 @@ export function GreetingRecorder({ useFor }: { useFor: GreetingUse }) {
       <Dialog open={phoneCall !== null} onOpenChange={(open) => !open && setPhoneCall(null)}>
         <DialogContent className="sm:max-w-md">
           {phoneCall?.phase === "calling" ? (
-            <>
-              <DialogHeader>
-                <DialogTitle>
-                  {t("settingsMore.greetingCallingNow", { number: phoneCall.to })}
-                </DialogTitle>
-                <DialogDescription>{t("settingsMore.greetingPhoneSteps")}</DialogDescription>
-              </DialogHeader>
-              <DialogFooter>
-                <Button variant="outline" onClick={() => setPhoneCall(null)}>
-                  {t("common.close")}
-                </Button>
-              </DialogFooter>
-            </>
+            <DialogHeader>
+              <DialogTitle>
+                {t("settingsMore.greetingCallingNow", { number: phoneCall.to })}
+              </DialogTitle>
+              <DialogDescription>{t("settingsMore.greetingPhoneSteps")}</DialogDescription>
+            </DialogHeader>
           ) : (
             <>
               <DialogHeader>
@@ -410,9 +411,6 @@ export function GreetingRecorder({ useFor }: { useFor: GreetingUse }) {
                 )}
               </div>
               <DialogFooter>
-                <Button variant="outline" onClick={() => setPhoneCall(null)}>
-                  {t("common.cancel")}
-                </Button>
                 <Button
                   onClick={() => void callMe()}
                   disabled={

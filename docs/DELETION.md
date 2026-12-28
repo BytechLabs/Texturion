@@ -52,9 +52,9 @@ still exist.
 
 Reversal is possible at any point in phase 1 and impossible once phase 2 starts.
 
-Backup copies of the database still hold what was erased, for 90 days at most (D305). The
-legal pages say so. If a whole database is ever restored from one, erase again what was erased
-since that copy.
+Backup copies of the database (D305) and the locked copies of deleted files (D312) still hold
+what was erased, for 90 days at most. The legal pages say so. If a whole database is ever
+restored from one, erase again what was erased since that copy.
 
 ---
 
@@ -131,7 +131,9 @@ deleted explicitly at step 14: `call_member_legs`, `company_ai_settings`,
 ### Outside the database
 
 A teardown that leaves a customer's voicemail audio in a bucket has not deleted
-anything meaningful. All four are **Supabase Storage**, not R2:
+anything meaningful. All four are folders in the R2 bucket `loonext-files`. A deleted
+file goes to the `loonext-keeper` Worker, which copies it into locked storage and then
+deletes it. The copy deletes itself after 90 days (D312). An export gets no copy:
 
 - **`attachments`** — note and task files. Paths come from step 5.
 - **`mms-media`** — inbound and outbound picture messages. Paths from step 4.
@@ -237,7 +239,7 @@ Before the button, not after:
 - A record that consent existed is kept for three years, with names and
   message contents removed.
 - Until the 30 days are up, this can be undone by contacting us. After that it
-  cannot be undone by anyone.
+  no longer can.
 
 And in writing, twice (#371). The screen that said all of this is one the
 person is signed out of a second later, so it is also emailed:

@@ -32,7 +32,8 @@ const waiting = (id: string, extra: Partial<Scheduled.ScheduledMessage> = {}) =>
 const show = (...rows: unknown[]) => {
   render(<ScheduledStrip rows={rows as Scheduled.ScheduledMessage[]} clock={null} />);
 };
-const open = (name: string) => fireEvent.keyDown(screen.getByRole("button", { name }), { key: "Enter" });
+// The line under a text belongs to the button, so its name starts with the text.
+const open = (text: string) => fireEvent.keyDown(screen.getByRole("button", { name: (name) => name.startsWith(text) }), { key: "Enter" });
 
 beforeEach(() => {
   world.update.mockReset().mockResolvedValue({});

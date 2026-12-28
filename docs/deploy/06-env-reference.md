@@ -230,7 +230,7 @@ artifact is never deployed).
 
 | Name | Secret? | Source | Used at |
 |------|:------:|--------|---------|
-| `CLOUDFLARE_API_TOKEN` | yes | Cloudflare → My Profile → API Tokens (Workers Scripts + DNS edit + **Cache Purge**) | the `backend` job's `env:` block in `ship.yml` |
+| `CLOUDFLARE_API_TOKEN` | yes | Cloudflare → My Profile → API Tokens (Workers Scripts + Queues + Workers R2 Storage read + Hyperdrive read + DNS edit + **Cache Purge**) | the `backend` job's `env:` block in `ship.yml` |
 | `CLOUDFLARE_ACCOUNT_ID` | yes | Cloudflare dashboard (account ID) | the `backend` job's `env:` block in `ship.yml` |
 | `CLOUDFLARE_ZONE_ID` | yes | Cloudflare → loonext.com zone → Overview → Zone ID | the `backend` job's “Purge Cloudflare cache” step in `ship.yml` |
 | `NEXT_PUBLIC_SUPABASE_URL` | yes (as GitHub secret) | Supabase Project URL | the `backend` job's `env:` block in `ship.yml` (CI uses a fixed placeholder instead — the `build` job's `env:` block in `checks.yml`) |

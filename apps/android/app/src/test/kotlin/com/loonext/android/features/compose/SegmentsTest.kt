@@ -149,7 +149,7 @@ class SegmentsTest {
         val two = segmentMeter("a".repeat(200))
         assertTrue(two.visible)
         assertEquals(2, two.segments)
-        assertEquals("Sent in 2 parts", two.label)
+        assertEquals("Counts as 2 messages", two.label)
         assertFalse(two.warn)
         val four = segmentMeter("a".repeat(500))
         assertTrue(four.warn)

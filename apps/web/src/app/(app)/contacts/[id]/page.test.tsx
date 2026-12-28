@@ -9,7 +9,7 @@ import type { ContactDetail } from "@/lib/api/types";
 import ContactDetailPage from "./page";
 
 /**
- * #73: the contact detail screen gains a "Message" action so a user can start
+ * #73: the contact detail screen gains a "Text" action so a user can start
  * texting a known contact without retyping their number — it routes to the
  * compose flow with the recipient prefilled (/inbox/new?contact=<id>).
  */
@@ -311,19 +311,18 @@ describe("/contacts/[id] tags and unmerge (#695)", () => {
   });
 });
 
-describe("/contacts/[id] Message action (#73)", () => {
-  it("offers a Message action that prefills compose with this contact", () => {
+describe("/contacts/[id] Text action (#73)", () => {
+  it("offers a Text action that prefills compose with this contact", () => {
     const html = render("c-1");
-    expect(html).toContain("Message");
+    expect(html).toContain(">Text<");
     expect(html).toContain('href="/inbox/new?contact=c-1"');
   });
 
-  it("keeps the Message action available for an opted-out contact", () => {
-    // The composer's own opt-out banner does the honest gating; the entry point
-    // stays so the user can still open the (blocked) thread and see why.
+  it("offers no text and no call to somebody who opted out", () => {
     state.contact = contact({ opted_out: true });
     const html = render("c-1");
-    expect(html).toContain('href="/inbox/new?contact=c-1"');
+    expect(html).not.toContain("/inbox/new?contact=c-1");
+    expect(html).not.toContain('aria-label="Call ');
     expect(html).toContain("Opted out");
   });
 
@@ -425,7 +424,7 @@ describe("/contacts/[id] details", () => {
       fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
       return items;
     };
-    expect(menu("(212) 555-0177")).toEqual(["Message", "Call", "Copy number"]);
+    expect(menu("(212) 555-0177")).toEqual(["Text", "Call", "Copy number"]);
     expect(menu("(212) 555-0178")).toEqual(["Copy number"]);
     expect(screen.getByText("Opted out of texts")).toBeInstanceOf(Element);
   });

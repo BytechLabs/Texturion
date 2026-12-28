@@ -25,3 +25,17 @@ struct LineActionButtons: View {
         }
     }
 }
+
+/// The words of a button that opens a menu, with the arrow that says so.
+struct MenuButtonLabel: View {
+    let title: String
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(title)
+            Image(systemName: "chevron.down")
+                .font(.scaled(IconSize.small, weight: .medium))
+                .accessibilityHidden(true)
+        }
+    }
+}

@@ -6,7 +6,7 @@
  * lines etc depending on name of who answered."*
  *
  * Literally the name of who ANSWERED, not who called. `callOutcomeLabel` renders
- * "Answered by <display_name> · 4m 32s" and `display_name` is capped at 80
+ * "Answered by <display_name> · 4 min" and `display_name` is capped at 80
  * characters (apps/api/src/routes/me.ts), so the second line of a row could carry
  * ~100 characters with nothing constraining it. It wrapped to three lines, and the
  * "Spam likely" chip beside it — with no `shrink-0` — was squeezed past its own

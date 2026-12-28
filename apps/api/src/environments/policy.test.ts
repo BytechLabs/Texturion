@@ -239,6 +239,8 @@ const INERT_OUTSIDE_RIG: Record<string, ((env: Env) => void) | "constant"> = {
     expect(policy.requiresRequestCounters(env)).toBe(deployEnv(env) === "production"),
   requiresAppRequestCounters: (env) =>
     expect(policy.requiresAppRequestCounters(env)).toBe(deployEnv(env) !== "local"),
+  keepsDeletedFiles: (env) =>
+    expect(policy.keepsDeletedFiles(env)).toBe(deployEnv(env) === "production"),
   webPushRoute: (env) =>
     expect(policy.webPushRoute(env, new URL("https://fcm.googleapis.com/fcm/send/token")))
       .toEqual({ url: "https://fcm.googleapis.com/fcm/send/token" }),

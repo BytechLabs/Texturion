@@ -94,9 +94,6 @@ export function ProvisionNumberDialog({
           </p>
         )}
         <DialogFooter>
-          <Button variant="outline" onClick={() => reset(false)}>
-            {t("common.cancel")}
-          </Button>
           <Button disabled={!picked || provision.isPending} onClick={submit}>
             {provision.isPending
               ? t("settingsMore.provisionSettingUp")

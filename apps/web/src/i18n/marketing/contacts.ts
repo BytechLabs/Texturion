@@ -19,7 +19,7 @@ export const contactsEn = {
   serviceBy: "Dale, Oct 14, 2025",
   voicemailLine: "Voicemail left, 23s",
   voicemailBy: "The customer, Oct 2, 2025",
-  callLine: "Incoming call, answered, talked 4m 12s",
+  callLine: "Incoming call, answered, talked 4 min",
   callBy: "Priya, Aug 21, 2024",
 } as const;
 
@@ -38,7 +38,7 @@ export const contactsFr: Translated<typeof contactsEn> = {
   serviceBy: "Dale, 14 oct. 2025",
   voicemailLine: "Message vocal laissé, 23 s",
   voicemailBy: "Le client, 2 oct. 2025",
-  callLine: "Appel entrant, pris, 4 min 12 s de conversation",
+  callLine: "Appel entrant, pris, 4 min de conversation",
   callBy: "Priya, 21 août 2024",
 };
 

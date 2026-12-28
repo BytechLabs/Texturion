@@ -124,7 +124,7 @@ final class SendLaterTests: XCTestCase {
 
     func testTheQuietHoursWarningNamesTheHourAndOffersBothDoors() {
         let message = quietHoursScheduleMessage(localHour: 23)
-        XCTAssertTrue(message.contains("11pm"), message)
+        XCTAssertTrue(message.contains("11\u{00A0}PM"), message)
         XCTAssertTrue(
             message.hasSuffix(ScheduledSend.copyLine("quiet_hours_choice")),
             message
@@ -133,7 +133,7 @@ final class SendLaterTests: XCTestCase {
 
     func testTheQuietHoursWarningUsesACanadianFrenchHour() {
         let message = quietHoursScheduleMessage(localHour: 21, locale: "fr-CA")
-        XCTAssertTrue(message.hasPrefix("Il sera environ 21 h chez ce client."), message)
+        XCTAssertTrue(message.hasPrefix("Il sera environ 21\u{00A0}h chez ce client."), message)
     }
 
     func testAndFallsBackToTheHourlessSentenceWhenTheClockIsUnknown() {
@@ -152,8 +152,8 @@ final class SendLaterTests: XCTestCase {
 
     func testMiddayAndMidnightBothReadAsClockTimes() {
         // 0 and 12 are where a naive `hour % 12` prints "0am" and "0pm".
-        XCTAssertTrue(quietHoursScheduleMessage(localHour: 0).contains("12am"))
-        XCTAssertTrue(quietHoursScheduleMessage(localHour: 12).contains("12pm"))
+        XCTAssertTrue(quietHoursScheduleMessage(localHour: 0).contains("12\u{00A0}AM"))
+        XCTAssertTrue(quietHoursScheduleMessage(localHour: 12).contains("12\u{00A0}PM"))
     }
 
     // MARK: - sendAtOf
@@ -217,6 +217,8 @@ final class SendLaterTests: XCTestCase {
 
     func testAWaitingTextSaysWhenItGoesOutOrWhyItHasNot() {
         XCTAssertTrue(scheduledWords(waiting("a"), locale: "en").hasPrefix("Goes out "))
+        // The hour and its AM never part at the end of a line.
+        XCTAssertFalse(scheduledWords(waiting("a"), locale: "en").contains("11 AM"))
         XCTAssertEqual(scheduledWords(waiting("a", at: "2020-01-05T16:00:00Z"), locale: "en"), "Going out now")
         XCTAssertEqual(scheduledWords(waiting("a", at: "not a time"), locale: "en"), "Waiting")
         XCTAssertEqual(scheduledWords(waiting("a", status: "held"), locale: "fr-CA"), "En attente")

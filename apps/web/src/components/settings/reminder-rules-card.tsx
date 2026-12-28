@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { MERGE_FIELD_TOKENS, REMINDER_RULES_CAP, reminderOffsetLabel } from "@loonext/shared";
 
 import { MessageBox, useMessageWords } from "@/components/settings/auto-message-field";
+import { lowerFirst, upperFirst } from "@/components/tasks/task-when";
 import { SimpleSelect } from "@/components/ui/simple-select";
 import { SettingsCard } from "@/components/settings/section";
 import { Button } from "@/components/ui/button";
@@ -15,6 +16,7 @@ import { LoadError } from "@/components/ui/load-error";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { useT } from "@/i18n/provider";
+import type { Translate } from "@/i18n/provider";
 import { ApiError } from "@/lib/api/error";
 import { useReminderRules, useSaveReminderRules } from '@/lib/api/appointment-reminders';
 import type { ReminderRule } from '@/lib/api/appointment-reminders';
@@ -61,6 +63,12 @@ function contentOf(rules: DraftRule[]): ReminderRule[] {
   return rules.map(({ offset_minutes, body, enabled }) => ({ offset_minutes, body, enabled }));
 }
 
+/** "The day before, 2 hours before", or "Off". */
+function reminderSummary(rules: DraftRule[], t: Translate): string {
+  const on = rules.filter((rule) => rule.enabled).map((rule) => reminderOffsetLabel(rule.offset_minutes, t));
+  return on.map((when, index) => index === 0 ? when : lowerFirst(when)).join(", ") || upperFirst(t("settings.choiceDefaultOff"));
+}
+
 export function ReminderRulesCard({
   businessName,
   canEdit,
@@ -86,6 +94,7 @@ export function ReminderRulesCard({
       <SettingsCard id="appointment-reminders"
         title={t("settingsMore.remindersTitle")}
         description={t("settingsMore.remindersDescription")}
+        summary={query.isError ? undefined : t("shell.loading")}
       >
         {query.isError ? (
           <LoadError variant="inline" onRetry={() => void query.refetch()} />
@@ -146,6 +155,7 @@ export function ReminderRulesCard({
     <SettingsCard id="appointment-reminders"
       title={t("settingsMore.remindersTitle")}
       description={t("settingsMore.remindersDescription")}
+      summary={dirty && !save.isPending ? undefined : reminderSummary(saved, t)}
     >
       <div className="space-y-5">
         {draft.map((rule, index) => {

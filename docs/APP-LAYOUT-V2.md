@@ -291,8 +291,8 @@ stepper** next to the character meter. **Both are removed:**
   manual grow/shrink control. This matches every modern composer; the field just grows.
 - **Segment count** is **not a stepper** — you can't "step" how many SMS parts a message is; it's
   computed. Replace it with a **quiet inline segment hint**: a single `stone-400` 12px line that
-  **appears only past 120 chars** (`Sent in 2 parts`), turning amber only at ≥4 parts, with the
-  plain tooltip from APP-UI-ELEVATION §3.2 ("Longer texts are sent in parts — this one's 4 parts").
+  **appears only past 120 chars** (`Counts as 2 messages`), turning amber only from 4, with the
+  sentence from the Usage page as its tooltip.
   Never the word "segment," never a stepper, never a +/−. Tabular numerals.
 
 **Auditable:** no up/down/stepper buttons exist in the composer; send is derived from field content;

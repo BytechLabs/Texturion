@@ -61,6 +61,9 @@ function routeSources(): { name: string; src: string }[] {
  * out loud why a write is safe for an observer.
  */
 const SELF_SCOPED_WRITES = new Set([
+  // D267: asking Lou changes no record. It reads what the asker may already
+  // read, and counts what the question cost.
+  "POST /lou/answers",
   // Your own notification settings and delivery targets.
   "PUT /notification-prefs",
   "POST /push-subscriptions",

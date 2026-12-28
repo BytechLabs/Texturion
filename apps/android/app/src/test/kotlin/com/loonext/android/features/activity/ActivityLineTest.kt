@@ -93,7 +93,7 @@ class ActivityLineTest {
     @Test
     fun `says how long the call lasted and why it ended`() {
         assertEquals(
-            "Call ended, after 12s. " + AppStrings.translate(null, "shell.callEndedCallerHungUp"),
+            "Call ended, after 12 sec. " + AppStrings.translate(null, "shell.callEndedCallerHungUp"),
             say(step("call_ended", buildJsonObject { put("reason", "caller_hung_up"); put("seconds", 12) })),
         )
         assertEquals(

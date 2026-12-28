@@ -29,6 +29,7 @@ export const AI_MODELS: Readonly<Record<string, AiModelRate>> = {
   "@cf/openai/whisper-large-v3-turbo": { kind: "audio", perMinute: 46 },
   // Unpriced in the app's table; billed here at the turbo model's rate.
   "@cf/openai/whisper": { kind: "audio", perMinute: 46 },
+  "@cf/google/embeddinggemma-2": { kind: "embedding", perMillion: 155 },
 };
 
 /**
@@ -37,7 +38,8 @@ export const AI_MODELS: Readonly<Record<string, AiModelRate>> = {
  */
 export type AiModelRate =
   | { kind: "text"; inPerMillion: number; outPerMillion: number }
-  | { kind: "audio"; perMinute: number };
+  | { kind: "audio"; perMinute: number }
+  | { kind: "embedding"; perMillion: number };
 
 /** Workers AI's default when a request names no `max_tokens`. */
 export const AI_DEFAULT_MAX_TOKENS = 256;

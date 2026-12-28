@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 
@@ -51,7 +51,7 @@ it("opens a prefilled business dialer before any call is placed", async () => {
   expect(screen.getByRole("button", { name: "thread.copyPhoneNumber" })).toBeInstanceOf(Element);
   fireEvent.click(screen.getByRole("button", { name: "thread.callWithLoonext" }));
   await expect(screen.findByRole("dialog", { name: "shell.dialANumber" })).resolves.toBeInstanceOf(Element);
-  expect(screen.getByText("+14165550182")).toBeInstanceOf(Element);
+  expect(within(screen.getByRole("dialog")).getByRole("status").textContent).toBe("(416) 555-0182");
   expect(document.querySelector('a[href^="tel:"]')).toBeNull();
   expect(placeCall).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "shell.call" }));

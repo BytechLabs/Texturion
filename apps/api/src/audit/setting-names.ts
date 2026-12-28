@@ -174,7 +174,7 @@ export const SETTING_NAMES: Record<string, SettingName> = {
   // Automatic texts
   hold_scheduled_on_reply: {
     en: "holding scheduled texts when a customer replies",
-    "fr-CA": "la retenue des textos planifiés quand un client répond",
+    "fr-CA": "la retenue des textos programmés quand un client répond",
   },
   hold_reminders_on_reply: {
     en: "holding reminders when a customer replies",

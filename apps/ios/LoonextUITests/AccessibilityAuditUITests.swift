@@ -186,7 +186,7 @@ final class AccessibilityAuditUITests: XCTestCase {
             let row = app.descendants(matching: .any)
                 .matching(NSPredicate(
                     format: "label CONTAINS %@ AND NOT (label BEGINSWITH %@) AND NOT (label BEGINSWITH %@)",
-                    "Dana Whitcomb", "Call back", "Message"
+                    "Maria Alvarez", "Call back", "Text"
                 ))
                 .firstMatch
             XCTAssertTrue(row.waitForExistence(timeout: 20), "the first call row never appeared")
@@ -511,11 +511,15 @@ final class AccessibilityAuditUITests: XCTestCase {
     private func evidenceCallingSettings(_ theme: String) {
         let app = launchEvidence("callingSettings", theme)
         defer { app.terminate() }
-        let note = element(app, labelContains: "chose this on")
-        for _ in 0..<14 where !note.exists {
+        let card = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Send to voicemail")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 20), "the after-hours card never appeared")
+        attach(app, "callingSettings shut", theme)
+        for _ in 0..<14 where !card.isHittable {
             app.swipeUp()
             sleep(1)
         }
+        card.tap()
+        let note = element(app, labelContains: "chose this on")
         XCTAssertTrue(note.waitForExistence(timeout: 20), "the choice note never appeared")
         attach(app, "callingSettings", theme)
     }
@@ -578,7 +582,7 @@ final class AccessibilityAuditUITests: XCTestCase {
             XCTAssertTrue(app.frame.contains(filter.frame), "\(filter.label) extends outside the display")
         }
         filters[1].tap()
-        let row = element(app, labelContains: "Dana Whitcomb")
+        let row = element(app, labelContains: "Maria Alvarez")
         XCTAssertTrue(row.waitForExistence(timeout: 20))
         XCTAssertGreaterThanOrEqual(row.frame.minX, app.frame.minX)
         XCTAssertLessThanOrEqual(row.frame.maxX, app.frame.maxX)

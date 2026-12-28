@@ -9,8 +9,9 @@
  * failed silently, which is the worst way to fail somebody. The warning is the
  * feature.
  */
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { renderOpen } from "@/test/open-cards";
 import { AfterHoursCallsCard } from "./after-hours-calls-card";
 
 // #725: the effect note reads company and query context these tests do not mount.
@@ -62,13 +63,13 @@ describe("#278 after-hours calling", () => {
     // #278's own devil's-advocate section: a badly-built phone tree makes a
     // small business sound like a call centre. Ring-all stays the recommended
     // shape, so it is first and it is where every workspace starts.
-    render(<AfterHoursCallsCard company={company()} canEdit />);
+    renderOpen(<AfterHoursCallsCard company={company()} canEdit />);
     const chosen = screen.getByRole("radio", { checked: true });
     expect(chosen.textContent).toMatch(/ring everyone/i);
   });
 
   it("AH-C2: with no hours set, it offers the hours instead of choices that would do nothing", () => {
-    render(<AfterHoursCallsCard company={company({ business_hours: {} })} canEdit />);
+    renderOpen(<AfterHoursCallsCard company={company({ business_hours: {} })} canEdit />);
     expect(screen.queryByRole("radio")).toBeNull();
     expect(screen.getByRole("link", { name: "Set business hours" }).getAttribute("href")).toBe(
       "/settings/business-hours",
@@ -78,7 +79,7 @@ describe("#278 after-hours calling", () => {
   it("AH-C3: each option says what a caller and a crew actually get", () => {
     // "On-call only" is a label. "Everyone else's phone stays quiet" is the
     // decision somebody is making.
-    render(<AfterHoursCallsCard company={company()} canEdit />);
+    renderOpen(<AfterHoursCallsCard company={company()} canEdit />);
     const options = screen.getAllByRole("radio");
     expect(options).toHaveLength(3);
     expect(options[1].textContent).toMatch(/on call/i);
@@ -90,7 +91,7 @@ describe("#278 after-hours calling", () => {
   });
 
   it("AH-C4: choosing sends exactly the one field", () => {
-    render(<AfterHoursCallsCard company={company()} canEdit />);
+    renderOpen(<AfterHoursCallsCard company={company()} canEdit />);
     fireEvent.click(screen.getAllByRole("radio")[2]);
     expect(updateMutate).toHaveBeenCalledWith(
       { after_hours_calls: "voicemail" },
@@ -103,14 +104,14 @@ describe("#278 after-hours calling", () => {
     // no effect, and a settings screen full of those is how people stop
     // reading them.
     greetingRows.current = [{ id: "g1", name: "After hours" }];
-    const { unmount } = render(
+    const { unmount } = renderOpen(
       <AfterHoursCallsCard company={company()} canEdit />,
     );
     expect(screen.queryByLabelText("Callers hear")).toBeNull();
     expect(screen.queryByRole("button", { name: "after_hours" })).toBeNull();
     unmount();
 
-    render(
+    renderOpen(
       <AfterHoursCallsCard
         company={company({ after_hours_calls: "voicemail" })}
         canEdit
@@ -121,7 +122,7 @@ describe("#278 after-hours calling", () => {
   });
 
   it("AH-C6: a member who cannot edit sees the state, not the controls", () => {
-    render(<AfterHoursCallsCard company={company()} canEdit={false} />);
+    renderOpen(<AfterHoursCallsCard company={company()} canEdit={false} />);
     for (const option of screen.getAllByRole("radio")) {
       expect((option as HTMLButtonElement).disabled).toBe(true);
     }
