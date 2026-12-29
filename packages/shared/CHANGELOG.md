@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.32.0](https://github.com/BytechLabs/Texturion/compare/shared-v0.31.0...shared-v0.32.0) (2026-12-29)
+
+
+### Features
+
+* **web:** follow a call from one number into the shared inbox ([#1618](https://github.com/BytechLabs/Texturion/issues/1618)) ([9aeee5a](https://github.com/BytechLabs/Texturion/commit/9aeee5a861603b41b5d3a9cdddc4614cf7a0b2d1))
+
+
+### Bug Fixes
+
+* **api:** an emoji in a long text no longer stops For you opening ([#1609](https://github.com/BytechLabs/Texturion/issues/1609)) ([dfae412](https://github.com/BytechLabs/Texturion/commit/dfae4128be60f0971428a727ab126bd285eaa6c2))
+
 ## [0.31.0](https://github.com/BytechLabs/Texturion/compare/shared-v0.30.0...shared-v0.31.0) (2026-12-28)
 
 
