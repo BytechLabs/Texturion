@@ -19,23 +19,24 @@ import { LanguageSwitch } from "./language-switch";
  *   and makes them find it again in a language they just told us they prefer.
  */
 
-const pathname = { current: "/contact" };
-vi.mock("next/navigation", () => ({
-  usePathname: () => pathname.current,
+const route = { segments: ["contact"] };
+vi.mock(import("next/navigation"), () => ({
+  useSelectedLayoutSegments: () => route.segments,
+  usePathname: () => "/",
 }));
 
 afterEach(cleanup);
 
 describe("the language switch", () => {
   it("offers French on a page that has French", () => {
-    pathname.current = "/contact";
+    route.segments = ["contact"];
     render(<LanguageSwitch />);
     const link = screen.getByRole("link", { name: "Français" });
     expect(link.getAttribute("href")).toBe("/fr/contact");
   });
 
   it("offers English from the French page, back to the same page", () => {
-    pathname.current = "/fr/contact";
+    route.segments = ["fr", "contact"];
     render(<LanguageSwitch />);
     const link = screen.getByRole("link", { name: "English" });
     // Not "/" — the whole point of the rule.
@@ -54,15 +55,25 @@ describe("the language switch", () => {
       TRANSLATED_PAGES.some((page) => page.en === untranslated),
       "pick a path the registry does not carry",
     ).toBe(false);
-    pathname.current = untranslated;
+    route.segments = [untranslated.slice(1)];
     const { container } = render(<LanguageSwitch />);
     expect(container.innerHTML).toBe("");
+  });
+
+  it("distinguishes the homepage from the blog served at the same pathname", () => {
+    route.segments = [];
+    const { rerender } = render(<LanguageSwitch />);
+    expect(screen.getByRole("link").getAttribute("href")).toBe("/fr");
+
+    route.segments = ["blog"];
+    rerender(<LanguageSwitch />);
+    expect(screen.queryByRole("link")).toBeNull();
   });
 
   it("names the destination language in that language", () => {
     // "Français" is the only word on an English page a French reader is
     // guaranteed to understand, which is the whole reason it is not "French".
-    pathname.current = "/contact";
+    route.segments = ["contact"];
     render(<LanguageSwitch />);
     expect(screen.queryByText("French")).toBeNull();
     expect(screen.getByText("Français")).toBeInstanceOf(Element);
@@ -72,7 +83,7 @@ describe("the language switch", () => {
     // The label is in a different language from the page around it. Without
     // `lang`, a screen reader says "Français" with an English voice — the one
     // word on the page that has to be right to be useful.
-    pathname.current = "/contact";
+    route.segments = ["contact"];
     render(<LanguageSwitch />);
     const link = screen.getByRole("link", { name: "Français" });
     expect(link.getAttribute("lang")).toBe("fr-CA");

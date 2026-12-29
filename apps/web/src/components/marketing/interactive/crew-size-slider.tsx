@@ -17,7 +17,7 @@ import type { MarketingLocale } from "@/i18n/marketing/footer";
 import { compareUiCopy } from "@/i18n/marketing/compare-ui";
 import { homeCopy } from "@/i18n/marketing/home";
 import { usePriceAudience } from "@/components/marketing/pricing/plan-price";
-import { formatMoney } from '@loonext/shared';
+import { formatMoney } from "@loonext/shared/public-site";
 import type { BillingCurrency } from '@loonext/shared';
 import { useId, useState } from "react";
 

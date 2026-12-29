@@ -1,3 +1,4 @@
+import { fill } from "@/i18n/marketing/fill";
 import { threadDemoCopy } from '@/i18n/marketing/thread-demo';
 import type { ThreadDemoCopy } from '@/i18n/marketing/thread-demo';
 import type { MarketingLocale } from "@/i18n/marketing/footer";
@@ -9,12 +10,9 @@ import { avatarInitials } from "@loonext/shared";
  * app's real thread built from the app's own component patterns and tokens.
  *
  * It is designed to sit INSIDE a marketing <PanelFrame>, whose `.app-scope`
- * wrapper resolves every app token here to the product's real values: petrol
- * `--primary` outbound bubbles (`app-bubble-out` carries its own AA text
- * pair), the amber internal-note card, the calm paper ground, the app's radii
- * (`rounded-app-bub` with the squared inner corner, exactly like
- * components/thread/message-bubble.tsx). Marketing cobalt NEVER appears in
- * here; nothing in this file references an --fr-* token.
+ * wrapper resolves the actual bubble, paper and note colours. Match the
+ * directions in components/thread/message-bubble.tsx. A private note spans
+ * the thread so it cannot be mistaken for a message sent to the customer.
  *
  * The app's thread components (MessageBubble, ThreadHeader) and
  * the inbox <StatusPill> are reproduced as static DOM with the same classes
@@ -22,13 +20,14 @@ import { avatarInitials } from "@loonext/shared";
  * whole app catalogue on every trade page's first load.
  *
  * Accessibility: the thread adds no tab stops (DESIGN-DIRECTION §7); the
- * photo placeholders carry content-describing labels. No text in this file
+ * sample photos have localized descriptions. No text in this file
  * is a label about the artifact (Law 1): the caption lives on the PanelFrame
  * outside, and no demo-labeling chip is attached (owner amendment 2026-07-08).
  */
 
 import { CheckCheck, Lock } from "lucide-react";
 
+import { CustomerPhoto } from "@/components/marketing/customer-photo";
 import { DemoStatusPill, VoicemailPill } from "@/components/marketing/thread-demo/thread-primitives";
 import { formatCallDuration } from "@/lib/format/call-duration";
 import { cn } from "@/lib/utils";
@@ -81,41 +80,6 @@ function Header({
   );
 }
 
-/** The photo a customer sent, drawn: a floor drain with water over it, or a thermostat with a fault on it. */
-function Photo({ of, label }: { of: "drain" | "thermostat"; label: string }) {
-  return (
-    <svg viewBox="0 0 112 112" role="img" aria-label={label} className="size-28 rounded-app-ctrl">
-      {of === "drain" ? (
-        <>
-          <rect width="112" height="112" fill="#a7a297" />
-          <path d="M0 37h112M0 75h112M37 0v112M75 0v112" stroke="#8d887d" strokeWidth="2" />
-          <path
-            d="M12 60c-2-24 18-42 44-42 28 0 46 16 45 41-1 24-20 38-46 37-25-1-41-14-43-36Z"
-            fill="#6f6a5c"
-            opacity="0.75"
-          />
-          <circle cx="56" cy="57" r="21" fill="#4a4840" stroke="#c9c6bd" strokeWidth="3" />
-          <path d="M44 48h24M41 57h30M44 66h24" stroke="#1f1e1a" strokeWidth="4" strokeLinecap="round" />
-        </>
-      ) : (
-        <>
-          <rect width="112" height="112" fill="#d9d3c7" />
-          <rect x="16" y="26" width="80" height="60" rx="8" fill="#f6f4ef" stroke="#b8b2a5" strokeWidth="2" />
-          <rect x="24" y="34" width="50" height="44" rx="3" fill="#a9b8a0" />
-          <path
-            d="M44 44H32v24h12M32 56h10M52 44v12h12M64 44v24"
-            fill="none"
-            stroke="#20261d"
-            strokeWidth="4"
-            strokeLinecap="square"
-          />
-          <path d="M85 41v8M81 45h8M81 67h8" stroke="#6f6a5c" strokeWidth="2.5" strokeLinecap="round" />
-        </>
-      )}
-    </svg>
-  );
-}
-
 function InboundBeat({
   beat,
 }: {
@@ -123,9 +87,9 @@ function InboundBeat({
 }) {
   return (
     <div className="flex w-full flex-col items-start gap-1">
-      {beat.photo && <Photo of={beat.photo.of} label={beat.photo.label} />}
+      {beat.photo && <CustomerPhoto photo={beat.photo} className="size-28 rounded-app-ctrl" />}
       <div
-        className="max-w-[85%] whitespace-pre-wrap break-words rounded-app-bub border border-app-line bg-app-paper px-3.5 py-2.5 text-[14px] leading-[1.5] text-app-ink [border-top-left-radius:5px] md:max-w-[80%]"
+        className="max-w-[82%] whitespace-pre-wrap break-words rounded-app-bub bg-app-bubble-in px-3.5 py-2.5 text-[14px] leading-[1.5] text-app-ink [border-bottom-left-radius:5px] md:max-w-[85%]"
       >
         {beat.body}
       </div>
@@ -144,23 +108,15 @@ function OutboundBeat({
   return (
     <div className="flex w-full flex-col items-end gap-1">
       <div
-        className="app-bubble-out max-w-[85%] whitespace-pre-wrap break-words rounded-app-bub px-3.5 py-2.5 text-[14px] leading-[1.5] [border-top-right-radius:5px] md:max-w-[80%]"
+        className="app-bubble-out max-w-[82%] whitespace-pre-wrap break-words rounded-app-bub px-3.5 py-2.5 text-[14px] leading-[1.5] [border-bottom-right-radius:5px] md:max-w-[85%]"
       >
         {beat.body}
       </div>
-      <span className="flex items-center gap-1.5">
-        {/* The app's G5 delivery-state line: time · Delivered ✓✓. */}
-        <span className="text-[12px] text-muted-foreground">
-          <span>{beat.time}</span>
-          <span aria-hidden> · </span>
-          <span>
-            {threadCopy.delivered}{" "}
-            <CheckCheck
-              aria-hidden
-              className="inline size-3"
-              strokeWidth={1.75}
-            />
-          </span>
+      <span className="flex flex-wrap justify-end gap-x-2 text-[12px] text-muted-foreground">
+        <span>{beat.time}</span>
+        <span>
+          {threadCopy.delivered}{" "}
+          <CheckCheck aria-hidden className="inline size-3" strokeWidth={1.75} />
         </span>
       </span>
     </div>
@@ -177,11 +133,11 @@ function NoteBeat({
   return (
     <div className="flex w-full flex-col items-end gap-1">
       <div
-        className="max-w-[85%] whitespace-pre-wrap break-words rounded-app-bub border border-app-amber-line bg-app-amber-bg px-3.5 py-2.5 text-[14px] leading-[1.5] text-app-amber-ink [border-bottom-right-radius:5px] md:max-w-[80%]"
+        className="w-full whitespace-pre-wrap break-words rounded-app-bub bg-app-note px-3.5 py-2.5 text-[14px] leading-[1.5] text-app-note-ink"
       >
-        <span className="mb-1 flex items-center gap-1 text-[11px] font-semibold text-app-amber">
-          <Lock className="size-3" strokeWidth={1.75} aria-hidden />
-          {threadCopy.internalNote} · {beat.by}
+        <span className="mb-1 flex items-center gap-1 text-xs font-semibold">
+          <Lock className="size-3 shrink-0" strokeWidth={1.75} aria-hidden />
+          {fill(threadCopy.internalNote, { name: beat.by })}
         </span>
         {beat.body}
       </div>
@@ -195,7 +151,7 @@ function NoteBeat({
  * `components/thread/system-line.tsx` `eventSentence`, so the six trade pages
  * cannot describe calling in words the product would never print.
  */
-function callSentence(
+export function callSentence(
   beat: TradeCallBeat,
   copy: ThreadDemoCopy,
 ): string {

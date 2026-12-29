@@ -23,6 +23,7 @@ import { CountryProvider } from "@/components/marketing/country";
 // entirely in the content component, so that is what gets rendered here — the
 // async shell only fetches the feed.
 import { StatusContent } from "@/components/marketing/status-content";
+import { pricingEn } from "@/i18n/marketing/pricing";
 import { EMPTY_STATUS_FEED } from "@/lib/marketing/status-feed";
 import CompareIndexPage from "@/app/(marketing)/compare/page";
 import HeymarketPage from "@/app/(marketing)/compare/heymarket/page";
@@ -95,9 +96,13 @@ describe("sweep verify: each newly-gated surface is clean in both modes", () => 
 
   it("pricing", () => {
     const u = us(<PricingPage />);
-    expect(u).toContain("First month, US shops");
+    expect(u).toContain(pricingEn.builderFirstMonth);
+    expect(u).toContain(pricingEn.builderRegLine);
+    expect(u).not.toContain(pricingEn.ledgerNoRegisterTerm);
 
     const c = ca(<PricingPage />);
-    expect(c).not.toContain("First month, US shops");
+    expect(c).toContain(pricingEn.ledgerNoRegisterTerm);
+    expect(c).not.toContain(pricingEn.builderFirstMonth);
+    expect(c).not.toContain(pricingEn.builderRegLine);
   });
 });

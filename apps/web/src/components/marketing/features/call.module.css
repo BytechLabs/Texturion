@@ -1,0 +1,216 @@
+.stage {
+  container: lines / inline-size;
+  isolation: isolate;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 5.37vw;
+  color: #fafaf8;
+}
+.wire {
+  container-type: size;
+  position: absolute;
+  z-index: -1;
+  width: max(135%, 64vw);
+  height: max(147%, calc(100svh + 4vw));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.wire img {
+  width: 100%;
+  max-height: 100%;
+  filter: drop-shadow(0.6vw 1.2vw 1.12vw #1014053b);
+}
+@container (aspect-ratio < 1280/1337) {
+  .wire img {
+    width: auto;
+    height: 100%;
+  }
+}
+.line {
+  font-size: max(1rem, 3.26cqw);
+  width: 81%;
+  transform: translate(9%) rotate(-6deg);
+}
+.line:first-of-type {
+  transform: translate(-5%) rotate(6.5deg);
+}
+.line:last-of-type {
+  transform: translate(-9%) rotate(4deg);
+}
+.bar {
+  background: #1a1b19;
+  color: #fafaf8;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.06fr);
+  align-items: center;
+  gap: 0.64em;
+  border-radius: 1.75em;
+  box-shadow:
+    inset 0 0 0.055em 0.085em #696962,
+    0.06em 0.17em 0.03em 0.024em #000,
+    0 0.95em 1.28em #10130852;
+  padding: 1.14em 1.04em 1.14em 1.5em;
+  text-align: left;
+  line-height: 1.11;
+  letter-spacing: -0.023em;
+  overflow-wrap: anywhere;
+  font-weight: 505;
+}
+.bar strong {
+  display: block;
+  font-size: 1.46em;
+  font-weight: 550;
+  letter-spacing: -0.045em;
+}
+.bar div span {
+  display: block;
+  font-size: 0.91em;
+  color: #d9dbd4;
+  margin-top: 0.27em;
+}
+.bar button,
+.stopped {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.56em;
+  min-height: max(44px, 3.32em);
+  font-weight: 578;
+  padding: 0.79em 1.24em;
+  letter-spacing: -0.026em;
+  text-align: center;
+  min-width: 0;
+}
+.bar button {
+  border-radius: 99em;
+  background: var(--fr-brand);
+  color: var(--fr-on-brand);
+  cursor: pointer;
+}
+.bar button:hover {
+  background: #fff;
+}
+.bar button:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 4px;
+}
+.bar svg {
+  width: 1.17em;
+  height: 1.17em;
+  flex-shrink: 0;
+}
+.line[data-quiet="true"] .bar {
+  transform: scale(0.94);
+  background: #30312d;
+  box-shadow:
+    inset 0 0 0.05em 0.08em #63645e,
+    0 0.48em 0.85em rgb(14 16 8 / 0.17);
+  color: #ced1c8;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wire {
+    animation: wind 0.94s cubic-bezier(0.25, 0.73, 0.21, 1);
+  }
+  .bar {
+    transition:
+      transform 0.5s cubic-bezier(0.15, 0.86, 0.24, 1),
+      background-color 0.42s,
+      box-shadow 0.42s,
+      color 0.46s;
+  }
+  .line:has(button:is(:hover, :focus-visible)) .bar {
+    transform: translateY(-0.26em) scale(1.02);
+  }
+  .bar button {
+    transition:
+      background-color 0.28s,
+      transform 0.3s;
+  }
+  .bar button:active {
+    transform: scale(0.93);
+  }
+}
+@keyframes wind {
+  from {
+    transform: rotate(-11deg) translate(14%) scaleY(1.18);
+  }
+}
+@media (max-width: 59.99rem) {
+  .stage {
+    margin-top: 3.3rem;
+    margin-bottom: 0;
+    padding-block: 12vw 21vw;
+    gap: 10vw;
+  }
+  .wire {
+    width: 98%;
+    height: 101%;
+    transform: rotate(34deg) scale(1.29);
+    left: 11%;
+  }
+  .line {
+    font-size: max(0.92rem, 3.55cqw);
+    width: 86%;
+  }
+  .line:first-of-type {
+    transform: translate(-4%) rotate(5deg);
+  }
+  .line:last-of-type {
+    transform: translate(-7%) rotate(5deg);
+  }
+}
+@container lines (width<30rem) {
+  .line {
+    width: 87%;
+  }
+  .bar {
+    padding: 0.97em 0.9em 0.97em 1.12em;
+  }
+  .bar strong {
+    font-size: 1.21em;
+  }
+  .bar button,
+  .stopped {
+    padding: 0.65em 0.9em;
+  }
+  .bar {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.28fr);
+  }
+}
+@container lines (width<21rem) {
+  .line,
+  .line:first-of-type,
+  .line:last-of-type {
+    transform: none;
+    width: 95%;
+  }
+  .bar {
+    padding-inline: 0.83em;
+    gap: 0.45em;
+  }
+  .bar strong {
+    font-size: 1.12em;
+  }
+  .bar button,
+  .stopped {
+    min-height: 3.72em;
+    gap: 0.4em;
+    padding-inline: 0.55em;
+    font-size: 0.94em;
+  }
+}
+@container lines (width<17rem) {
+  .bar {
+    grid-template-columns: 100%;
+  }
+}
+@media (scripting: none) {
+  .bar button {
+    display: none;
+  }
+}

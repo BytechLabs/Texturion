@@ -32,6 +32,7 @@ import type { Translated } from "../translated";
  */
 export const footerEn = {
   brandLine: "The shared inbox for your crew.",
+  top: "Back to top",
   homeAria: "Loonext home",
 
   headingProduct: "Product",
@@ -41,11 +42,11 @@ export const footerEn = {
   headingLegal: "Legal",
 
   sharedInbox: "Shared inbox",
-  calls: "Calls and voicemail",
+  calls: "Team calling",
   tasks: "Tasks",
   reminders: "Appointment reminders",
   contacts: "Contacts",
-  assistant: "Lou, your assistant",
+  assistant: "Lou, your AI agent",
   businessNumber: "Your business number",
   compliance: "Compliance built in",
   templatesAndTags: "Saved replies and tags",
@@ -88,6 +89,7 @@ export const footerEn = {
 
 export const footerFr: Translated<typeof footerEn> = {
   brandLine: "La ligne partagée de votre équipe.",
+  top: "Haut de page",
   homeAria: "Accueil Loonext",
 
   headingProduct: "Produit",
@@ -97,11 +99,11 @@ export const footerFr: Translated<typeof footerEn> = {
   headingLegal: "Juridique",
 
   sharedInbox: "Boîte de réception partagée",
-  calls: "Appels et messagerie vocale",
+  calls: "Appels en équipe",
   tasks: "Tâches",
   reminders: "Rappels de rendez-vous",
-  contacts: "Contacts",
-  assistant: "Lou, votre adjoint",
+  contacts: "Clients",
+  assistant: "Lou, votre agent IA",
   businessNumber: "Votre numéro d'entreprise",
   compliance: "La conformité intégrée",
   templatesAndTags: "Réponses enregistrées et étiquettes",

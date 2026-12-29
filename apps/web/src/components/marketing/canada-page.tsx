@@ -10,6 +10,7 @@ export function CanadaPageBody({ locale = "en" }: { locale?: MarketingLocale }) 
   return (
     <PublicPage
       path={LIVE_ROUTES.canada}
+      art="numbers"
       words={CANADA_WORDS[locale]}
       pictures={[
         <BusinessNumberVisual key="number" locale={locale} />,

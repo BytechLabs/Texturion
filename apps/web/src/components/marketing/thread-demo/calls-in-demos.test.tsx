@@ -1,39 +1,13 @@
-/**
- * #491: the demos must show the product, and half the product is calling.
- *
- * Calling has shipped on every plan since D36 to D43, and every scripted
- * thread on the marketing site was made of texts, which is most of why the
- * site read as a texting tool. These guards are written to FAIL when that
- * regresses, and they are derived rather than listed, because #491's own
- * post-mortem found five guards that had pinned a literal and become the
- * thing blocking the correction:
- *
- * - The demo sentences are compared against the APP'S OWN `eventSentence`,
- *   not against strings copied out of it. Change the product's wording and
- *   these fail until the marketing copy follows.
- * - The "every thread depicts a call" check enumerates the script modules'
- *   exports, so a NEW script that forgets calls fails on arrival.
- * - The deep-dive caption count is derived from the script's own step
- *   numbers, so inserting a step without writing its caption fails.
- */
-
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import type { ConversationEvent } from "@/lib/api/types";
 import { eventSentence } from "@/components/thread/system-line";
 import * as tradeScriptModule from "../trades/scripts";
-import { TradeThread } from "../trades/trade-thread";
+import { callSentence, TradeThread } from "../trades/trade-thread";
 import type { TradeCallBeat, TradeScript } from "../trades/scripts";
-import * as demoScriptModule from "./script";
-import type { CallBeat, ThreadScript } from "./script";
-import { StaticThread } from "./static-thread";
-import { DEEP_DIVE_CAPTIONS } from "./thread-deep-dive-static";
-import { callSentence, MISSED_CALL_TEXT_BACK_LINE } from "./thread-primitives";
+import { threadDemoEn } from "@/i18n/marketing/thread-demo";
 
-// SystemLine pulls in the voicemail player, whose data hook chains to the
-// env-validated API client. Mocked out so this stays a pure-sentence test
-// (same treatment as thread/system-line.test.tsx).
 vi.mock("@/components/calls/voicemail-player", () => ({
   VoicemailPlayer: () => null,
 }));
@@ -50,28 +24,23 @@ vi.mock("next/font/local", () => ({
 /* Collect every script the site ships, from the modules themselves.           */
 /* -------------------------------------------------------------------------- */
 
-type AnyScript = ThreadScript | TradeScript;
-type AnyCallBeat = CallBeat | TradeCallBeat;
-
-function scriptsIn(mod: Record<string, unknown>): [string, AnyScript][] {
+function scriptsIn(mod: Record<string, unknown>): [string, TradeScript][] {
   return Object.entries(mod).filter(
-    (entry): entry is [string, AnyScript] =>
+    (entry): entry is [string, TradeScript] =>
       typeof entry[1] === "object" &&
       entry[1] !== null &&
       Array.isArray((entry[1] as { beats?: unknown }).beats),
   );
 }
 
-const DEMO_SCRIPTS = scriptsIn(demoScriptModule);
 const TRADE_SCRIPTS = scriptsIn(tradeScriptModule);
-const ALL_SCRIPTS = [...DEMO_SCRIPTS, ...TRADE_SCRIPTS];
 
-function callsIn(script: AnyScript): AnyCallBeat[] {
-  return script.beats.filter((b): b is AnyCallBeat => b.kind === "call");
+function callsIn(script: TradeScript): TradeCallBeat[] {
+  return script.beats.filter((b): b is TradeCallBeat => b.kind === "call");
 }
 
 /** The conversation event the product would have written for this beat. */
-function eventFor(beat: AnyCallBeat): ConversationEvent {
+function eventFor(beat: TradeCallBeat): ConversationEvent {
   const payload: Record<string, unknown> = { direction: beat.direction };
   if (beat.voicemail) {
     payload.kind = "voicemail";
@@ -95,9 +64,9 @@ function eventFor(beat: AnyCallBeat): ConversationEvent {
 describe("the demos speak the product's own call language", () => {
   it("every scripted call renders the sentence the app would print", () => {
     const seen: string[] = [];
-    for (const [name, script] of ALL_SCRIPTS) {
+    for (const [name, script] of TRADE_SCRIPTS) {
       for (const beat of callsIn(script)) {
-        const mine = callSentence(beat);
+        const mine = callSentence(beat, threadDemoEn);
         const theirs = eventSentence(eventFor(beat), () => null);
         expect(mine, `${name}/${beat.id} drifted from the product`).toBe(
           theirs,
@@ -107,11 +76,11 @@ describe("the demos speak the product's own call language", () => {
     }
     // Guard the guard: if the mapping above ever stops finding calls, the
     // loop passes vacuously. It must have actually compared something.
-    expect(seen.length).toBeGreaterThanOrEqual(ALL_SCRIPTS.length);
+    expect(seen.length).toBeGreaterThanOrEqual(TRADE_SCRIPTS.length);
   });
 
   it("the text-back line is the app's missed_call sentence, verbatim", () => {
-    expect(MISSED_CALL_TEXT_BACK_LINE).toBe(
+    expect(threadDemoEn.missedCallTextBack).toBe(
       eventSentence(
         {
           id: "e-1",
@@ -129,11 +98,10 @@ describe("the demos speak the product's own call language", () => {
 
 describe("every thread demo on the site shows calls, not just texts", () => {
   it("finds the scripts (the enumeration itself still works)", () => {
-    expect(DEMO_SCRIPTS.length).toBeGreaterThanOrEqual(2);
     expect(TRADE_SCRIPTS.length).toBeGreaterThanOrEqual(6);
   });
 
-  it.each(ALL_SCRIPTS)("%s depicts at least one call", (_name, script) => {
+  it.each(TRADE_SCRIPTS)("%s depicts at least one call", (_name, script) => {
     expect(callsIn(script).length).toBeGreaterThanOrEqual(1);
   });
 
@@ -156,7 +124,7 @@ describe("every thread demo on the site shows calls, not just texts", () => {
   });
 
   it("a voicemail always carries its words (#367), never a bare player", () => {
-    for (const [name, script] of ALL_SCRIPTS) {
+    for (const [name, script] of TRADE_SCRIPTS) {
       for (const beat of callsIn(script)) {
         if (!beat.voicemail) continue;
         expect(
@@ -169,60 +137,26 @@ describe("every thread demo on the site shows calls, not just texts", () => {
   });
 });
 
-describe("the home deep-dive walks the call, and its captions keep up", () => {
-  const script = demoScriptModule.WATER_HEATER_SCRIPT;
-
-  it("opens on the call, before any text", () => {
-    const [firstBeat] = script.beats;
-    expect(firstBeat.kind).toBe("call");
-    expect(DEEP_DIVE_CAPTIONS[0].toLowerCase()).toContain("call");
-  });
-
-  it("has exactly one caption per numbered step (derived, not counted)", () => {
-    const steps = script.beats
-      .map((b) => b.step)
-      .filter((s): s is number => typeof s === "number");
-    expect(new Set(steps).size).toBe(DEEP_DIVE_CAPTIONS.length);
-    expect(Math.max(...steps)).toBe(DEEP_DIVE_CAPTIONS.length);
-  });
-
-  it("marks the assignment beat instead of trusting a step number", () => {
-    // The header's assignee used to appear at `step >= 3`, which pointed at
-    // the wrong beat as soon as one was inserted ahead of it.
-    const flagged = script.beats.filter(
-      (b) => b.kind === "event" && b.revealsAssignee,
-    );
-    expect(flagged).toHaveLength(1);
-    expect(Boolean(script.assignee)).toBe(true);
-  });
-});
-
 describe("the call depiction obeys the demo laws", () => {
-  it("adds no tab stops, even with a voicemail player on screen", () => {
+  it("keeps static conversations free of fake controls", () => {
     for (const [name, script] of TRADE_SCRIPTS) {
       const html = renderToStaticMarkup(
-        <TradeThread script={script as TradeScript} />,
+        <TradeThread script={script} />,
       );
       expect(html, `${name} added an interactive control`).not.toMatch(
         /<(button|input|textarea|select|a) /,
       );
     }
-    const demo = renderToStaticMarkup(
-      <StaticThread script={demoScriptModule.WATER_HEATER_SCRIPT} />,
-    );
-    expect(demo).not.toMatch(/<(button|input|textarea|select|a) /);
   });
 
-  it("keeps marketing cobalt out of the product frame (Law 2)", () => {
-    const demo = renderToStaticMarkup(
-      <StaticThread script={demoScriptModule.WATER_HEATER_SCRIPT} />,
-    );
-    expect(demo).not.toContain("--fr-");
-    expect(demo).not.toContain("2740DE");
+  it.each(TRADE_SCRIPTS)("%s keeps marketing colours out of the product frame", (_name, script) => {
+    const html = renderToStaticMarkup(<TradeThread script={script} />);
+    expect(html).not.toContain("--fr-");
+    expect(html).not.toContain("2740DE");
   });
 
   it("writes no em- or en-dashes into any script string (Law 6)", () => {
-    for (const [name, script] of ALL_SCRIPTS) {
+    for (const [name, script] of TRADE_SCRIPTS) {
       const text = JSON.stringify(script);
       expect(text, `${name} contains a dash`).not.toContain("—");
       expect(text, `${name} contains a dash`).not.toContain("–");

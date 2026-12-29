@@ -177,6 +177,11 @@ function ledgerFor(
       detail: copy.ledgerExtraDetail,
     },
     {
+      id: "extra-minutes",
+      term: copy.ledgerMinutesTerm,
+      detail: copy.ledgerMinutesDetail,
+    },
+    {
       id: "storage",
       term: copy.ledgerStorageTerm,
       figure: copy.ledgerStorageFigure,

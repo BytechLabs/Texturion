@@ -280,7 +280,7 @@ describe("#238 WCAG 2.2 criteria beyond the named three", () => {
     expect(layout.indexOf("{children}")).toBeLessThan(layout.indexOf("<AuthHelp />"));
 
     const help = code("components/auth/auth-help.tsx");
-    expect(help).toContain('href="/contact"');
+    expect(help).toContain('href={siteFromApp("/contact", t.locale)}');
     expect(help).toContain("onboarding.authHelpLink");
   });
 

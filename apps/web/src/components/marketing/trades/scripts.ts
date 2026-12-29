@@ -11,6 +11,7 @@ import { hvacCopy } from "@/i18n/marketing/for-hvac";
 import { landscapersCopy } from "@/i18n/marketing/for-landscapers";
 import { plumbersCopy } from "@/i18n/marketing/for-plumbers";
 import { salonsCopy } from "@/i18n/marketing/for-salons";
+import type { MessagePhoto } from "@/i18n/marketing/inbox-example";
 import { keepMarks } from "@/i18n/marketing/public-page";
 import { demoClock } from "@/lib/marketing/demo-clock";
 
@@ -21,8 +22,8 @@ export interface TradeInboundBeat {
   kind: "inbound";
   body: string;
   time: string;
-  /** A drawn photo, and what it shows. */
-  photo?: { of: "drain" | "thermostat"; label: string };
+  /** A sample customer photo and its localized description. */
+  photo?: MessagePhoto;
 }
 
 export interface TradeNoteBeat {

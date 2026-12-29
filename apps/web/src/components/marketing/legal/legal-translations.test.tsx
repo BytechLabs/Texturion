@@ -19,6 +19,19 @@ function render(body: React.ReactNode) {
   );
 }
 
+it.each(["en", "fr-CA"] as const)("compares both plans at the pricing link in %s", (locale) => {
+  const html = render(<FairUsePageBody locale={locale} />);
+  const comparison = html.split('id="allowances"')[1]?.split("</table>")[0] ?? "";
+  const figures = [...comparison.matchAll(/<td>([^<]+)<\/td>/g)].map((cell) => cell[1].replaceAll(/\s/g, ""));
+  expect(comparison).toContain('scope="col">Starter');
+  expect(comparison).toContain('scope="col">Pro');
+  expect(figures).toEqual(
+    locale === "en"
+      ? ["2,500", "6,000", "500", "2,500", "1¢", "1¢", "3¢", "2.5¢"]
+      : ["2500", "6000", "500", "2500", "1¢", "1¢", "3¢", "2,5¢"],
+  );
+});
+
 describe("#228 the seven non-contract legal documents render in French", () => {
   const pages = [
     {

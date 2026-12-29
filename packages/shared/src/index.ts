@@ -1091,9 +1091,9 @@ export {
   type Resolved,
 } from "./number-identity";
 
+export { normalizeDeviceLocale } from "./device-locale";
 export {
   LOCALES,
-  normalizeDeviceLocale,
   resolveUiLocale,
   DEFAULT_LOCALE,
   LOCALE_LABELS,

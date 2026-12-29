@@ -8,7 +8,8 @@ export const businessNumberEn = {
   metaTitle: "A local business number for texting, and it's yours",
   metaDescription:
     "Pick a local number in the area code you choose, usually live in a minute or two, or bring the number on your trucks. Porting is free. Two numbers on Pro. One flat monthly price.",
-  pickerLabel: "City or area code",
+  pickerLabel: "Sample numbers in Austin, Texas",
+  pickerArea: "Example area code for Toronto, Ontario",
   pickerMasked: "You'll get a (437) number",
   transferRequested: "Transfer requested",
   transferDate: "Switch-over date confirmed",
@@ -21,7 +22,8 @@ export const businessNumberFr: Translated<typeof businessNumberEn> = {
   metaTitle: "Un numéro d'entreprise local pour les textos, et il est à vous",
   metaDescription:
     "Choisissez un numéro local dans l'indicatif régional de votre choix, actif en général en une minute ou deux, ou apportez le numéro qui est sur vos camions. Le transfert est gratuit. Deux numéros sur Pro. Un seul prix fixe par mois.",
-  pickerLabel: "Ville ou indicatif régional",
+  pickerLabel: "Exemples de numéros à Austin, au Texas",
+  pickerArea: "Exemple d’indicatif pour Toronto, en Ontario",
   pickerMasked: "Vous aurez un numéro en (437)",
   transferRequested: "Transfert demandé",
   transferDate: "Date de basculement confirmée",
@@ -32,8 +34,8 @@ export const businessNumberFr: Translated<typeof businessNumberEn> = {
 
 export const BUSINESS_NUMBER_WORDS: Record<MarketingLocale, PageWords> = {
   en: {
-    title: "A local number for your business.",
-    line: "Customers call and text one number, and the whole crew answers. Pick a new one near you, or bring the one you have.",
+    title: "Your business number.",
+    line: "Pick a local number or bring the one you have. Your team takes calls and texts without giving out personal numbers.",
     shows: "Choosing a local number by its area code",
     parts: [
       {
@@ -63,7 +65,7 @@ export const BUSINESS_NUMBER_WORDS: Record<MarketingLocale, PageWords> = {
     questions: [
       {
         q: "Can I choose the area code?",
-        a: "Yes. Type your city or area code when you sign up. If it has no numbers left, you get one from your state or province.",
+        a: "Yes. Enter your city or area code during setup. If there are no numbers left in that area code, check nearby options.",
       },
       {
         q: "Do we keep the number if we leave?",
@@ -72,8 +74,8 @@ export const BUSINESS_NUMBER_WORDS: Record<MarketingLocale, PageWords> = {
     ],
   },
   "fr-CA": {
-    title: "Un numéro local pour votre entreprise.",
-    line: "Vos clients appellent ou écrivent au même numéro, et toute l'équipe répond. Choisissez-en un nouveau près de chez vous, ou apportez le vôtre.",
+    title: "Votre numéro d’entreprise.",
+    line: "Gardez votre numéro ou choisissez un numéro local. Votre équipe reçoit appels et textos sans donner de numéro personnel.",
     shows: "Le choix d'un numéro local par son indicatif régional",
     parts: [
       {
@@ -103,7 +105,7 @@ export const BUSINESS_NUMBER_WORDS: Record<MarketingLocale, PageWords> = {
     questions: [
       {
         q: "Puis-je choisir l'indicatif régional ?",
-        a: "Oui. Tapez votre ville ou votre indicatif à l'inscription. S'il n'y a plus de numéros, vous en obtenez un de votre province ou de votre État.",
+        a: "Oui. Entrez votre ville ou votre indicatif régional pendant la configuration. Si aucun numéro n’est disponible dans cet indicatif, regardez les options à proximité.",
       },
       {
         q: "Gardons-nous le numéro si nous partons ?",

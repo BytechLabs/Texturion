@@ -442,7 +442,7 @@ describe("subprocessors — the vendor ledger survives", () => {
   });
 });
 
-describe("refunds: what is refunded, and who keeps the old guarantee (D310)", () => {
+describe("refunds and the current exceptions (D310)", () => {
   const html = PAGES[5].html.replaceAll("&#x27;", "'");
 
   it("says a payment isn't refunded, and names the exceptions", () => {
@@ -451,25 +451,23 @@ describe("refunds: what is refunded, and who keeps the old guarantee (D310)", ()
     expect(html).toContain("the months you haven't used");
     expect(html).toContain("The law where you are requires it");
   });
-
-  it("still honours the guarantee for whoever signed up with it", () => {
-    expect(html).toContain("you still have it");
-    expect(html).toContain("refund your first invoice in full, the registration fee included");
+  it("shows only the current policy and how to request a refund", () => {
+    expect(html).toContain("How to ask");
+    expect(html).not.toMatch(/guarantee|refund your first invoice|you still have it/i);
   });
 });
 
-describe("nothing else promises the money back (D310)", () => {
+describe("public policy and marketing copy (D310)", () => {
   const SOURCES = import.meta.glob<string>(
     ["/src/i18n/**/*.ts", "/src/app/**/*.mdx", "/src/lib/marketing/*.ts", "!/src/**/*.test.ts"],
     { eager: true, query: "?raw", import: "default" },
   );
-  const KEEPS_IT = /legal-(terms|refunds)\.ts$/;
 
-  it("only the terms and the refunds page mention the old guarantee", () => {
+  it("keeps the previous offer out of all copy, including terms and refunds", () => {
     const files = Object.entries(SOURCES);
     expect(files.length).toBeGreaterThan(50);
     const promising = files
-      .filter(([path, text]) => !KEEPS_IT.test(path) && /money-back|garantie de remboursement|full refund|remboursement complet/i.test(text))
+      .filter(([, text]) => /money.back|garantie de remboursement|full refund|remboursement complet|30.day guarantee|garantie de 30.jours/i.test(text))
       .map(([path]) => path);
     expect(promising).toEqual([]);
   });

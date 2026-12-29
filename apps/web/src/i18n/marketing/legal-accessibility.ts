@@ -124,9 +124,9 @@ export const accessibilityVerifiedFr: Record<
   "2.2.2 Pause, Stop, Hide": {
     criterion: "**2.2.2** Mettre en pause, arrêter, masquer",
     holds:
-      "L’animation de la page d’accueil peut être mise en pause et reprise. Une pause enregistrée empêche son démarrage lors d’une visite ultérieure.",
+      "L’animation d’entrée s’arrête automatiquement. Le défilement et le mouvement du pointeur animent le combiné. Les scènes restent fixes quand la réduction des animations est activée.",
     sourceHolds:
-      "The homepage animation can be paused and resumed. A saved pause keeps it from starting on a later visit.",
+      "The introductory motion settles on its own. Scrolling and pointer movement control the artwork. Reduced motion keeps the scenes still.",
   },
   "2.3.3 Animation from Interactions": {
     criterion: "**2.3.3** Animation déclenchée par les interactions",
@@ -201,9 +201,9 @@ export const accessibilityVerifiedFr: Record<
   "3.1.1 Language of Page": {
     criterion: "**3.1.1** Langue de la page",
     holds:
-      "L'attribut lang du document suit le réglage de la personne plutôt que celui de la compilation, afin qu'un lecteur d'écran lise le français avec une voix française",
+      "Dès le chargement de chaque page du site, les lecteurs d’écran savent s’ils doivent utiliser le français canadien ou l’anglais. Dans l’application, chaque membre peut choisir sa langue.",
     sourceHolds:
-      "The document's lang follows the READER's own setting rather than the build's, so a screen reader speaks French with a French voice instead of an English one",
+      "Each marketing page tells screen readers to use English or Canadian French as soon as it loads. In the app, each member can choose their language.",
   },
   "1.3.5 Identify Input Purpose": {
     criterion: "**1.3.5** Identifier la finalité de la saisie",

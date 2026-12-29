@@ -100,7 +100,7 @@ describe("fr primitives — the FIRST RESPONSE component kit", () => {
     );
     expect(frost).toContain("--fr-frost");
     expect(frost).toContain('id="pattern"');
-    expect(frost).toContain("max-w-[72rem]");
+    expect(frost).toContain("fr-width");
     const cobalt = renderToStaticMarkup(
       <FrSection ground="cobalt">x</FrSection>,
     );

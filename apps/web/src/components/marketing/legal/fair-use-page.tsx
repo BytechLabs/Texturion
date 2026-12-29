@@ -1,3 +1,5 @@
+import { VOICE_OVERAGE_CENTS_PER_MINUTE } from "@loonext/shared";
+
 import {
   LegalLink,
   LegalPage,
@@ -7,11 +9,54 @@ import { LegalRichText } from "@/components/marketing/legal/legal-rich-text";
 import { ExtraNumberPrice, PlanPrice } from "@/components/marketing/pricing/plan-price";
 import type { MarketingLocale } from "@/i18n/marketing/footer";
 import { legalFairUseCopy } from "@/i18n/marketing/legal-fair-use";
+import { PLAN_PRICING } from "@/lib/api/types";
 import { SUPPORT_EMAIL } from "@/lib/marketing/business";
 import { localizedPath } from "@/lib/marketing/translated-pages";
 
+import styles from "./allowances.module.css";
+
 const EN_PATH = "/legal/fair-use";
 const FR_PATH = "/fr/utilisation-equitable";
+
+/** Keep the comparison with the policy. Only this page publishes allowances
+ * (D34). Minutes match PLAN_VOICE_MINUTES in apps/api/src/billing/plans.ts. */
+function Allowances({ locale }: { locale: MarketingLocale }) {
+  const copy = legalFairUseCopy(locale);
+  const format = new Intl.NumberFormat(locale);
+  const cents = (value: number) => format.format(value) + (locale === "fr-CA" ? "\u00A0¢" : "¢");
+  const minute = cents(VOICE_OVERAGE_CENTS_PER_MINUTE.usd);
+  const { starter, pro } = PLAN_PRICING;
+  const rows = [
+    [copy.callMinutes, format.format(2500), format.format(6000)],
+    [copy.sentTexts, format.format(starter.includedTexts), format.format(pro.includedTexts)],
+    [copy.extraMinute, minute, minute],
+    [copy.extraText, cents(starter.overageCentsPerText), cents(pro.overageCentsPerText)],
+  ];
+
+  return (
+    <div id="allowances" className={styles.summary}>
+      <table aria-label={copy.sectionIncluded}>
+        <thead>
+          <tr>
+            <th scope="col">{copy.perMonth}</th>
+            <th scope="col">Starter</th>
+            <th scope="col">Pro</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(([label, base, plus]) => (
+            <tr key={label}>
+              <th scope="row">{label}</th>
+              <td>{base}</td>
+              <td>{plus}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p>{copy.summary}</p>
+    </div>
+  );
+}
 
 export function FairUsePageBody({ locale = "en" }: { locale?: MarketingLocale }) {
   const copy = legalFairUseCopy(locale);
@@ -35,7 +80,7 @@ export function FairUsePageBody({ locale = "en" }: { locale?: MarketingLocale })
   return (
     <LegalPage
       title={copy.title}
-      summary={copy.summary}
+      summary={<Allowances locale={locale} />}
       lastUpdated={copy.lastUpdated}
       lastUpdatedIso="2026-12-28"
       breadcrumbLabel={copy.breadcrumbLabel}
