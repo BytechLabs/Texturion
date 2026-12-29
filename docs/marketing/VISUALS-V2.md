@@ -31,10 +31,8 @@ brand hired a photographer, an illustrator, and a type designer. Not clip-art, n
   salon owner, hands + a phone showing texts, real work sites, a crew. Warm and genuine, NOT
   corporate-stock-cheese, NOT staged handshakes. Consistent color/warmth grade so the set feels
   curated by one art director.
-- **Pipeline:** download the chosen shots, optimize to pre-sized WebP + AVIF at exact display
-  sizes, `width`/`height` set (zero CLS), lazy below the fold, blur-up placeholder, `alt` text.
-  Store under `apps/web/public/img/` with a manifest + a credits file (photographer + source) for
-  attribution and license record. Commit the assets.
+- The stock photo collection has been retired. Use the [current art inventory](art-inventory.md)
+  for production assets and source files.
 - **Honesty unchanged:** real illustrative photography is fine; still NO fake customer logos,
   testimonials, ratings, or invented metrics.
 

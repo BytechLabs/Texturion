@@ -82,11 +82,8 @@ depth, not decoration-for-its-own-sake.
 
 ## 4. Production plan (for the iteration that builds this)
 
-1. **Screenshot pipeline:** boot the real seeded stack (Supabase + API + web dev), seed rich
-   realistic demo data, drive the app with the Preview/Playwright tooling to capture the §1A
-   set at 2× (desktop 1440, mobile 390), light + dark. Post-process to pre-sized WebP/AVIF,
-   store under `apps/web/public/shots/` with explicit width/height. Commit the capture script
-   so shots are reproducible.
+1. **Product screenshots** follow the [current capture instructions](screenshots.md).
+   Preserve the original pixels, set the dimensions and keep the small previews separate.
 2. **Illustration/infographic system:** build an SVG component library under
    `components/marketing/art/` — spot illustrations + infographics as React SVG components,
    themeable, reduced-motion-aware, with a shared visual grammar. No external image files for
