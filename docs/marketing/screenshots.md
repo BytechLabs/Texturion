@@ -1,5 +1,7 @@
 # Public website screenshots
 
+**Status: RECORD.** This lists the sources and capture settings for the screenshots in the public site.
+
 The homepage and feature pages use real views of the app with sample data. A screenshot opens at full resolution. The separately labeled handoff example lets a visitor try a conversation with Robin. It does not send messages or make calls.
 
 ## Where each screenshot came from

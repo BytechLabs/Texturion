@@ -1,5 +1,7 @@
 # Public website art
 
+**Status: CURRENT DIRECTION.** Use this inventory when adding or replacing site artwork.
+
 The [art source and instructions](../../apps/web/scripts/art/README.md) cover the
 receiver, keys, cables, example job photos and link cards. The site serves the
 production files from `apps/web/public/site/`. Keep the PNG masters outside the build.
