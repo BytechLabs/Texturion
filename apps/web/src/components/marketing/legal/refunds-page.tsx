@@ -22,8 +22,7 @@ export function RefundsPageBody({ locale = "en" }: { locale?: MarketingLocale })
       path={french ? "/fr/remboursements" : PATH}
       sections={[
         { id: "exceptions", number: "1", heading: copy.sectionExceptions },
-        { id: "guarantee", number: "2", heading: copy.sectionBefore },
-        { id: "request", number: "3", heading: copy.sectionRequest },
+        { id: "request", number: "2", heading: copy.sectionRequest },
       ]}
       locale={locale}
     >
@@ -35,12 +34,7 @@ export function RefundsPageBody({ locale = "en" }: { locale?: MarketingLocale })
         </ul>
       </LegalSectionBlock>
 
-      <LegalSectionBlock id="guarantee" number="2" heading={copy.sectionBefore}>
-        <p>{copy.beforeOne}</p>
-        <p>{copy.beforeTwo}</p>
-      </LegalSectionBlock>
-
-      <LegalSectionBlock id="request" number="3" heading={copy.sectionRequest}>
+      <LegalSectionBlock id="request" number="2" heading={copy.sectionRequest}>
         <p>
           <LegalRichText
             text={copy.request}

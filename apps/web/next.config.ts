@@ -124,10 +124,7 @@ const nextConfig: NextConfig = {
       "*.md": { loaders: ["./loaders/markdown-source-loader.mjs"], as: "*.js" },
     },
   },
-  // Hide the `next dev` indicator (the floating "N" badge). It's dev-only, but
-  // the marketing screenshots are captured against the running dev server
-  // (apps/web/scripts/capture-shots.mjs), so leaving it on baked the badge into
-  // committed product shots. Off means every capture is clean chrome.
+  // Keep the Next.js badge out of product captures from the local demo.
   devIndicators: false,
   // Barrel-import optimization (iteration-4 Lighthouse fix): the marketing +
   // app code imports named exports from the `lucide-react` and `radix-ui`

@@ -1,0 +1,524 @@
+.deal,
+.answers,
+.row {
+  padding: clamp(4rem, 6vw, 10.5rem) var(--site-gutter);
+}
+.deal {
+  display: grid;
+  grid-template-columns: minmax(0, 1.85fr) minmax(0, 3fr);
+  gap: 4.2vw 2.2vw;
+  align-items: start;
+}
+.planHeading h2,
+.answers h2,
+.row h2 {
+  letter-spacing: -0.065em;
+  line-height: 0.9;
+  font-weight: 545;
+  margin-left: -0.047em;
+}
+.planHeading h2 {
+  font-size: 12.65vw;
+  max-width: 2.65em;
+}
+.planHeading p,
+.plans li,
+.row p {
+  font-size: clamp(1.17rem, 1.54vw, 2.65rem);
+  font-weight: 500;
+  line-height: 1.23;
+  letter-spacing: -0.031em;
+}
+.planHeading p {
+  max-width: 19.8em;
+  margin-top: 2.46vw;
+}
+.planHeading [role="radiogroup"] {
+  max-width: 100%;
+  flex-wrap: wrap;
+  padding: 0.2em;
+  margin-top: 1.66vw;
+  font-size: clamp(1rem, 1.19vw, 2rem);
+  background: color-mix(in srgb, var(--fr-ink) 8%, transparent);
+}
+.planHeading [role="radio"] {
+  flex: 1 1 auto;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  min-width: 0;
+  min-height: 2.75rem;
+  font-size: inherit;
+  font-weight: 565;
+  padding: 0.62em 1.1em;
+}
+.planHeading [aria-checked="true"] {
+  color: var(--fr-on-olive);
+  background: var(--fr-olive);
+}
+.plans {
+  container-type: inline-size;
+}
+.plans li {
+  display: grid;
+  position: relative;
+  grid-template-columns: 1.08fr 1fr 1.11fr;
+  grid-template-areas: "key name cost" "key info link";
+  gap: 1.16em 1.04em;
+  border-top: 1px solid color-mix(in srgb, var(--fr-ink) 35%, transparent);
+  padding-block: clamp(2rem, 3.67vw, 6rem);
+  align-items: center;
+}
+.plans li:last-child {
+  padding-bottom: 2.82vw;
+}
+.plans h3,
+.cost strong {
+  font-weight: 550;
+  line-height: 0.98;
+  letter-spacing: -0.058em;
+}
+.plans h3 {
+  grid-area: name;
+  font-size: clamp(2.19rem, 4.15vw, 7.5rem);
+}
+.key {
+  grid-area: key;
+  position: relative;
+  align-self: stretch;
+  pointer-events: none;
+}
+/* A view timeline may force layout of the animated grid item even when
+   it's well off screen. Its unanimated picture can still defer the image. */
+@supports (overflow-clip-margin: 8rem) {
+  .key,
+  .key picture {
+    content-visibility: auto;
+    overflow-clip-margin: 8rem;
+  }
+  .key picture {
+    position: absolute;
+    inset: 0;
+  }
+}
+.key img {
+  width: 101%;
+  max-width: none;
+  position: absolute;
+  left: 48%;
+  top: 50%;
+  translate: -50% -50%;
+  filter: drop-shadow(0.15em 0.35em 0.3em rgb(32 30 15/0.26));
+}
+.cost {
+  grid-area: cost;
+}
+.cost strong {
+  font-size: clamp(2.64rem, 5.02vw, 9rem);
+  white-space: nowrap;
+  margin-right: 0.08em;
+}
+.cost strong:lang(fr) {
+  font-size: clamp(2.54rem, 4.05vw, 7rem);
+}
+.cost p {
+  font-size: 0.85em;
+  margin-top: 0.22em;
+  color: var(--fr-ink-70);
+}
+.includes {
+  grid-area: info;
+}
+.choose,
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  gap: 0.8em;
+  font-size: clamp(1rem, 1.42vw, 2.62rem);
+  letter-spacing: -0.023em;
+  font-weight: 540;
+}
+.link {
+  min-height: 2.75rem;
+  padding-block: 0.38em;
+  border-bottom: 1px solid;
+}
+.link svg,
+.choose svg {
+  width: 1.15em;
+  height: 1.15em;
+  flex: none;
+}
+.link:focus-visible,
+.choose:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+}
+.choose {
+  grid-area: link;
+  justify-content: space-between;
+  padding: 0.91em 1.34em;
+  line-height: 1.14;
+  color: var(--fr-on-olive);
+  background: var(--fr-olive);
+  border-radius: 99em;
+}
+.choose::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.choose:focus-visible {
+  outline-color: var(--fr-ink);
+}
+.choose:is(:focus-visible, :hover) {
+  background: var(--fr-brand);
+  color: var(--fr-inverse);
+}
+.terms {
+  grid-column: 1/-1;
+  border-top: 1px solid var(--fr-rule);
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 2rem;
+  padding-top: 2vw;
+}
+.terms > p {
+  max-width: 51em;
+  font-size: clamp(1.045rem, 1.29vw, 2.35rem);
+  line-height: 1.32;
+  letter-spacing: -0.016em;
+}
+.terms a {
+  flex-shrink: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .choose,
+  .link svg {
+    transition:
+      color 0.2s,
+      background-color 0.2s,
+      transform 0.29s ease-out;
+  }
+  .link:hover svg {
+    transform: translate(0.1em, -0.12em);
+  }
+  .key img {
+    transition: transform 0.46s cubic-bezier(0.19, 0.77, 0.26, 1.32);
+  }
+  .plans li:has(.choose:is(:focus-visible, :hover)) img {
+    transform: translateY(-4%) rotate(11deg) scale(1.04);
+  }
+  .plans li:nth-child(2):has(.choose:is(:focus-visible, :hover)) img {
+    transform: translateY(-4%) rotate(-13deg) scale(1.04);
+  }
+  .plans li:has(.choose:active) img {
+    scale: 0.94;
+    translate: -50% -48%;
+  }
+  @supports (animation-timeline: view()) {
+    .key {
+      --spin: -41deg;
+      animation: drop linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 37%;
+    }
+    .plans li:nth-child(2) .key {
+      --spin: 51deg;
+    }
+  }
+}
+:global([data-exchange][data-still]) ~ .deal .key {
+  animation: none;
+}
+@keyframes drop {
+  from {
+    transform: translateY(33%) rotate(var(--spin)) scale(0.88);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@media (max-width: 78rem) {
+  .deal {
+    grid-template-columns: minmax(0, 1.72fr) minmax(0, 3.2fr);
+  }
+  .planHeading h2 {
+    font-size: 11.88vw;
+  }
+  .choose {
+    padding: 0.96em 1.1em;
+  }
+  .plans li {
+    gap: 1.3em 0.72em;
+  }
+  .cost {
+    font-size: 0.92em;
+  }
+}
+@media (max-width: 65rem) {
+  .deal {
+    display: block;
+  }
+  .planHeading {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 2rem;
+    margin-bottom: 3.5rem;
+  }
+  .planHeading h2 {
+    font-size: 12vw;
+    max-width: 100%;
+  }
+  .planHeading p {
+    max-width: 26em;
+  }
+  .planHeading [role="radiogroup"] {
+    flex-shrink: 0;
+  }
+  .plans li {
+    grid-template-columns: 0.83fr 1fr 1fr;
+    column-gap: 1.88rem;
+  }
+  .plans h3 {
+    font-size: 5.6vw;
+  }
+  .cost strong,
+  .cost strong:lang(fr) {
+    font-size: 6.2vw;
+  }
+  .terms {
+    padding-top: 1.88rem;
+    margin-top: 1rem;
+  }
+}
+@media (max-width: 47rem) {
+  .deal,
+  .answers,
+  .row {
+    padding-block: 3.4rem;
+  }
+  .planHeading {
+    display: block;
+    margin-bottom: 1.8rem;
+  }
+  .planHeading h2 {
+    font-size: 17.5vw;
+  }
+  .planHeading p,
+  .row p {
+    margin-top: 1.36rem;
+    max-width: 26em;
+  }
+  .planHeading [role="radiogroup"] {
+    margin-top: 1.32rem;
+  }
+  .plans li,
+  .plans li:last-child {
+    padding-block: 2rem;
+  }
+  .cost strong:lang(fr) {
+    font-size: 2.55rem;
+  }
+  .terms {
+    margin: 0;
+    flex-direction: column;
+    gap: 1rem;
+  }
+}
+@container (max-width:37rem) {
+  .plans li {
+    grid-template-areas: "key name name" "key info info" "cost cost link";
+    grid-template-columns: 32% 1fr auto;
+    gap: 0.66rem 0.66rem;
+    font-size: 1.125rem;
+  }
+  .key img {
+    max-width: 10.4rem;
+  }
+  .key {
+    min-height: min(7.7rem, 26cqw);
+  }
+  .plans h3 {
+    font-size: clamp(2.2rem, 10cqw, 3.5rem);
+    align-self: end;
+  }
+  .includes {
+    align-self: start;
+  }
+  .cost,
+  .choose {
+    margin-top: 1.08rem;
+  }
+  .cost strong,
+  .cost strong:lang(fr) {
+    font-size: clamp(2.14rem, 9.6cqw, 3rem);
+  }
+  .cost span {
+    font-size: 1rem;
+  }
+  .choose {
+    padding-inline: 1em;
+    gap: 0.66rem;
+  }
+}
+@container (max-width:20.8rem) {
+  .plans li {
+    grid-template-areas: "key name" "key info" "cost cost" "link link";
+    grid-template-columns: 32% 1fr;
+  }
+  .key img {
+    width: 114%;
+  }
+  .cost p {
+    float: right;
+    max-width: 44%;
+    margin-top: 0;
+    font-size: 0.92em;
+  }
+  .cost {
+    align-items: center;
+  }
+  .choose {
+    margin-top: 0.52rem;
+  }
+}
+
+.faq {
+  background: var(--fr-frost);
+}
+.answers {
+  display: grid;
+  grid-template-columns: 1.85fr 3fr;
+  align-items: start;
+  gap: 2.2vw;
+}
+.answers h2 {
+  font-size: 7.09vw;
+  line-height: 0.95;
+  max-width: 7.8ch;
+}
+.answers .link {
+  margin-top: 2vw;
+}
+.answers > div:last-child {
+  border-top: 1px solid var(--fr-rule);
+}
+.answers summary {
+  padding-block: 1em;
+  font-size: clamp(1.3rem, 1.96vw, 3.35rem);
+  font-weight: 540;
+  letter-spacing: -0.033em;
+}
+.answers summary svg {
+  width: 1.08em;
+  height: 1.08em;
+}
+.answers summary:hover {
+  color: var(--fr-ink-70);
+}
+.close {
+  background: var(--fr-brand);
+  color: var(--fr-inverse);
+}
+.row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 2rem;
+}
+.row h2 {
+  max-width: 16ch;
+  font-size: 7.88vw;
+  text-wrap: balance;
+  line-height: 0.965;
+}
+.row h2:lang(fr) {
+  font-size: 7.15vw;
+  max-width: 15ch;
+}
+.row p {
+  margin-top: 2vw;
+}
+.action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  background: var(--fr-inverse);
+  color: var(--fr-on-inverse);
+  gap: 1.65em;
+  font-weight: 560;
+  font-size: clamp(1.25rem, 1.87vw, 3.8rem);
+  line-height: 1.24;
+  padding: 0.93em 1.39em;
+  letter-spacing: -0.022em;
+  border-radius: 3em;
+}
+.action svg {
+  width: 1.27em;
+  height: 1.27em;
+  flex-shrink: 0;
+}
+.action:hover {
+  background: var(--fr-on-inverse);
+  color: var(--fr-inverse);
+}
+.action:focus-visible {
+  outline: 2px solid var(--fr-inverse);
+  outline-offset: 4px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .action {
+    transition:
+      background 0.25s,
+      color 0.25s;
+  }
+  .action svg {
+    transition: transform 0.3s ease-out;
+  }
+  .action:hover svg {
+    transform: translate(0.14em, -0.14em);
+  }
+}
+@media (max-width: 61rem) {
+  .answers {
+    grid-template-columns: 1.55fr 3fr;
+  }
+  .answers .link {
+    margin-top: 1.7rem;
+  }
+}
+@media (max-width: 48rem) {
+  .answers,
+  .row {
+    display: block;
+  }
+  .answers h2 {
+    max-width: 10ch;
+    font-size: 14vw;
+  }
+  .answers .link {
+    margin-top: 1.68rem;
+  }
+  .answers > div:last-child,
+  .row > a {
+    margin-top: 2.5rem;
+  }
+  .row h2,
+  .row h2:lang(fr) {
+    font-size: 11.45vw;
+  }
+  .row p {
+    margin-top: 1.46rem;
+  }
+}
+.answers,
+.row,
+.deal {
+  overflow-wrap: anywhere;
+}

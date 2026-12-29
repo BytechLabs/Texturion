@@ -1,4 +1,4 @@
-import { isReferralCode, normalizeReferralCode } from "@loonext/shared";
+import { isReferralCode, normalizeReferralCode } from "@loonext/shared/public-site";
 
 /**
  * #501 — carrying `?ref=CODE` from the link somebody was sent to the moment a

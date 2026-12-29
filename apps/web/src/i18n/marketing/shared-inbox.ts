@@ -3,68 +3,47 @@ import type { Translated } from "../translated";
 import type { MarketingLocale } from "./footer";
 import type { PageWords } from "./public-page";
 
-/** What the pictures on /features/shared-inbox say: the inbox, and a conversation with a note in it. */
 export const sharedInboxEn = {
   metaTitle: "Shared text inbox for the whole crew",
   metaDescription:
     "Every customer text, in one inbox the whole crew can see. Assign one owner per conversation, reply from any phone, search everything. One flat price for the team.",
-  listOpen: "Open",
   listDrainSnippet: "Basement floor drain is backing up again",
-  listKarenSnippet: "Tomorrow between 9 and 11 works. Thank you so much",
-  listScheduled: "Scheduled",
-  listQuoteSnippet: "You: Here's the quote for the water heater swap",
-  listQuoteSent: "Quote sent",
-  listGateSnippet: "Gate code is 4482, dog is friendly",
-  listDoneSnippet: "You: All done, you're good to run the washer.",
-  listTuesday: "Tue",
+  example: "See a private note",
   listNguyen: "Nguyen family",
   listHenderson: "The Hendersons",
-  noteAsk: "Hi, the pipe behind the garage is dripping again. Can somebody come Thursday?",
-  noteBody: "Gate code is 4482, dog is friendly. Quote high, last visit ran long.",
-  noteReply: "Marcus will be there Thursday at 9. He'll fix the drip and check the valve.",
 } as const;
 
 export const sharedInboxFr: Translated<typeof sharedInboxEn> = {
   metaTitle: "Boîte de réception partagée pour toute l'équipe",
   metaDescription:
     "Chaque texto de client, dans une seule boîte que toute l'équipe voit. Attribuez un responsable par conversation, répondez depuis n'importe quel téléphone, cherchez dans tout. Un seul prix fixe pour l'équipe.",
-  listOpen: "Ouvertes",
   listDrainSnippet: "Le drain de plancher du sous-sol refoule encore",
-  listKarenSnippet: "Demain entre 9 h et 11 h, ça marche. Merci beaucoup",
-  listScheduled: "Planifié",
-  listQuoteSnippet: "Vous : Voici la soumission pour le remplacement du chauffe-eau",
-  listQuoteSent: "Soumission envoyée",
-  listGateSnippet: "Le code de la barrière est 4482, le chien est gentil",
-  listDoneSnippet: "Vous : C'est terminé, vous pouvez faire fonctionner la laveuse.",
-  listTuesday: "mar.",
+  example: "Voir une note privée",
   listNguyen: "Famille Nguyen",
   listHenderson: "Les Henderson",
-  noteAsk: "Bonjour, le tuyau derrière le garage coule encore. Quelqu'un peut passer jeudi ?",
-  noteBody: "Le code de la barrière est 4482, le chien est gentil. Soumissionnez haut, la dernière visite a été longue.",
-  noteReply: "Marcus sera là jeudi à 9 h. Il va réparer la fuite et vérifier la valve.",
 };
 
 export const SHARED_INBOX_WORDS: Record<MarketingLocale, PageWords> = {
   en: {
-    title: "The whole crew sees every customer text.",
-    line: "Customers text or call one number, and it shows up on every crew member's phone. Whoever is free answers.",
-    shows:
-      "An inbox with five customers: one new text about a drain, a visit scheduled with Karen, and a quote sent to the Nguyen family",
+    title: "Shared inbox.",
+    line: "Calls, photos and texts stay together for each customer. Anyone on your team can pick up the conversation.",
+    shows: "Open conversations with texts about a leaking faucet and an estimate, each assigned to a teammate.",
     parts: [
       {
         title: "Notes the customer never sees.",
         body: "Gate codes, what to charge, what went wrong last time. Write it right in the conversation, and only your crew can read it.",
-        shows: "A customer asks for a visit, Priya leaves the crew a note with the gate code, and the customer gets a time",
+        shows: "Sam leaves a private note about a water heater quote in the conversation with Maria.",
+      },
+      {
+        title: "Find the quote from March.",
+        body: "Search your team’s texts by name, number or a word you remember. Try “heater” or “drain”.",
+        shows: "Search sample messages to find an earlier quote for the Hendersons.",
       },
     ],
     points: [
       {
-        title: "Nobody answers twice",
+        title: "See who’s replying",
         body: "Put one person's name on a conversation. You also see when a teammate is already writing a reply.",
-      },
-      {
-        title: "Find what you quoted in March",
-        body: "Search every text by name, by number, or by a word like valve.",
       },
       {
         title: "When somebody leaves",
@@ -87,25 +66,25 @@ export const SHARED_INBOX_WORDS: Record<MarketingLocale, PageWords> = {
     ],
   },
   "fr-CA": {
-    title: "Toute l'équipe voit chaque texto de client.",
-    line: "Les clients écrivent ou appellent à un seul numéro, et ça apparaît sur le téléphone de chacun dans l'équipe. La personne libre répond.",
-    shows:
-      "Une boîte de réception avec cinq clients : un nouveau texto au sujet d'un drain, une visite planifiée avec Karen et une soumission envoyée à la famille Nguyen",
+    title: "Boîte partagée.",
+    line: "Appels, photos et textos restent ensemble pour chaque client. Un collègue peut reprendre la conversation à tout moment.",
+    shows: "Les filtres de la boîte de réception permettent de voir les conversations ouvertes, fermées ou en attente de réponse.",
     parts: [
       {
         title: "Des notes que le client ne voit jamais.",
         body: "Le code de la barrière, le prix à demander, ce qui a mal tourné la dernière fois. Écrivez-le dans la conversation : seule votre équipe peut le lire.",
-        shows: "Un client demande une visite, Priya laisse à l'équipe une note avec le code de la barrière, et le client reçoit une heure",
+        shows: "Une note privée en préparation dans la conversation de Maria indique où trouver la vanne du chauffe-eau.",
+      },
+      {
+        title: "Retrouvez la soumission de mars.",
+        body: "Cherchez un nom, un numéro ou un mot dans les textos de l’équipe. Essayez « chauffe-eau » ou « drain ».",
+        shows: "Cherchez dans les textos d’exemple pour retrouver une soumission envoyée aux Henderson.",
       },
     ],
     points: [
       {
-        title: "Personne ne répond en double",
+        title: "Voyez qui répond",
         body: "Mettez le nom d'une personne sur la conversation. Vous voyez aussi quand un collègue est déjà en train de répondre.",
-      },
-      {
-        title: "Retrouvez la soumission de mars",
-        body: "Cherchez dans tous les textos par nom, par numéro ou par un mot comme valve.",
       },
       {
         title: "Quand quelqu'un quitte l'équipe",

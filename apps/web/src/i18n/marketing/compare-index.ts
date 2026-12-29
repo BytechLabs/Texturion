@@ -41,7 +41,7 @@ export const compareIndexEn = {
     "We don't chase Google reviews. That's Podium's home turf, and if reviews are load-bearing for you, it's the better buy.",
   dialerTitle: "No full dialer.",
   dialerBody:
-    "Loonext answers calls as well as texts, on every plan: they ring your whole crew right in the app, unanswered ones take a voicemail we write down, you call customers back on your business number, and the ones you miss get an automatic text back. What it is not is a call center, so a business that lives on phone menus, queues and all-day inbound volume belongs on Quo.",
+    "Loonext includes calls and texts on every plan. Calls ring your team in the app. You can read voicemail, return calls from the business number and turn on text replies for missed calls. If you need phone menus and queues for a busy call center, consider Quo.",
   switchTitle: "Whatever you run today, switching is small.",
   switchLead:
     "Loonext sits comfortably next to your current tool while you move: sign up, pick or transfer a number, invite the crew by link, and shift the texting at your own pace.",
@@ -99,7 +99,7 @@ export const compareIndexFr: Translated<typeof compareIndexEn> = {
     "Nous ne sollicitons pas les avis Google. C'est le terrain de Podium; si les avis sont essentiels à votre entreprise, c'est le meilleur achat.",
   dialerTitle: "Aucun composeur téléphonique complet.",
   dialerBody:
-    "Loonext répond aux appels comme aux textos sur chaque forfait : les appels sonnent chez toute l'équipe dans l'application, les appels sans réponse laissent un message vocal que nous transcrivons, vous rappelez au moyen du numéro d'entreprise et les appels manqués reçoivent un texto automatique. Ce n'est toutefois pas un centre d'appels; une entreprise qui vit de menus téléphoniques, de files et d'appels entrants toute la journée devrait choisir Quo.",
+    "Chaque forfait Loonext inclut les appels et les textos. Les appels sonnent chez toute l’équipe dans l’application. Vous pouvez lire les messages vocaux, rappeler avec le numéro d’entreprise et activer les réponses par texto aux appels manqués. Pour un centre d’appels qui utilise des menus et des files d’attente, pensez à Quo.",
   switchTitle: "Quel que soit votre outil actuel, le passage est simple.",
   switchLead:
     "Loonext peut rester à côté de votre outil actuel pendant la transition : créez le compte, choisissez ou transférez un numéro, invitez l'équipe par lien et déplacez les textos à votre rythme.",

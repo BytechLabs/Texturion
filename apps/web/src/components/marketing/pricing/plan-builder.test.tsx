@@ -141,8 +141,8 @@ describe("<PlanBuilder> SSR default (complete without JavaScript, zero fake stat
     // No provider above it, so this is the site-wide "us" default.
     expect(html).toContain(USD.starter);
     expect(html).toContain(USD.firstMonth);
-    expect(html).toContain("One-time US registration, first month only");
-    expect(html).toContain("First month, US shops");
+    expect(html).toContain("One-time US registration");
+    expect(html).toContain("First month total");
     // The fee is a separate line, never rolled into the monthly figure.
     expect(html).not.toContain(`${USD.firstMonth}/mo`);
   });
@@ -208,8 +208,8 @@ describe("<PlanBuilder> country toggle (US default, Canada one tap)", () => {
   );
 
   it("US view: the registration fee is its own first-month line, in US dollars", () => {
-    expect(usHtml).toContain("One-time US registration, first month only");
-    expect(usHtml).toContain("First month, US shops");
+    expect(usHtml).toContain("One-time US registration");
+    expect(usHtml).toContain("First month total");
     expect(usHtml).toContain(USD.starter);
     expect(usHtml).toContain(USD.fee);
     expect(usHtml).toContain(USD.firstMonth);
@@ -218,8 +218,8 @@ describe("<PlanBuilder> country toggle (US default, Canada one tap)", () => {
   });
 
   it("Canada view: no registration fee, and the first month equals the monthly total", () => {
-    expect(caHtml).not.toContain("One-time US registration, first month only");
-    expect(caHtml).not.toContain("First month, US shops");
+    expect(caHtml).not.toContain("One-time US registration");
+    expect(caHtml).not.toContain("First month total");
     expect(caHtml).not.toContain(USD.firstMonth);
     expect(caHtml).not.toContain(CANADA.firstMonth);
     expect(caHtml).not.toMatch(/registration|first month/i);

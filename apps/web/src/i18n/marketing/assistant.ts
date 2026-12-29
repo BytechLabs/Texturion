@@ -3,139 +3,129 @@ import type { Translated } from "../translated";
 import type { MarketingLocale } from "./footer";
 import type { PageWords } from "./public-page";
 
-/** What the pictures on /features/assistant say: a leaking water heater, three drafts, and the task made from it. */
 export const assistantEn = {
-  metaTitle: "Lou, the assistant that drafts and never sends",
+  metaTitle: "Lou, the AI agent for your service team",
   metaDescription:
-    "Lou drafts replies for you to edit, writes voicemails down so you can read them, and fills in a job's address and due date from the customer's own words. A person always sends. Included on every plan.",
-  visualIncoming:
-    "Hi, my water heater is leaking all over the basement floor. Can somebody come today? I'm at 114 Bishop St.",
-  visualDrafts: "Lou's drafts",
-  visualDraftToday: "Yes, we can come today. What time suits you?",
-  visualDraftPhoto:
-    "Sorry to hear that. Can you shut off the water at the tank and text us a photo?",
-  visualDraftLater: "Thanks for the address. We'll check our day and text you a time.",
-  taskHeading: "New task",
-  taskTitle: "Water heater leaking",
-  taskDue: "Due today",
-  taskAddress: "114 Bishop St",
-  taskCreate: "Create task",
+    "Catch up on conversations, draft a customer reply and turn a text into a job with Lou, the AI agent included in every Loonext plan.",
+  summary: "Lou’s catch-up",
+  asked: "Karen’s water heater is leaking. She asks for a visit before 4 PM.",
+  originalAsk: "The water heater’s leaking. Could you come before 4? I have to pick up the kids.",
+  promised: "Sam can get there between 2 and 3 PM.",
+  originalPromise: "Hi Karen, it’s Sam. I can stop by between 2 and 3 today.",
+  open: "Karen asked for a call on the way.",
+  originalOpen: "That works. Can you call when you’re on your way? I’ll put the dog inside.",
+  askExample: "Lou, who’s free tomorrow?",
 } as const;
 
 export const assistantFr: Translated<typeof assistantEn> = {
-  metaTitle: "Lou, l'adjoint qui rédige et n'envoie jamais",
+  metaTitle: "Lou, l’agent IA de votre équipe de service",
   metaDescription:
-    "Lou rédige des réponses que vous modifiez, écrit les messages vocaux pour que vous puissiez les lire, et remplit l'adresse et l'échéance d'un travail à partir des mots mêmes du client. Une personne envoie toujours. Inclus dans tous les forfaits.",
-  visualIncoming:
-    "Bonjour, mon chauffe-eau coule partout sur le plancher du sous-sol. Quelqu'un peut passer aujourd'hui\u00A0? Je suis au 114, rue Bishop.",
-  visualDrafts: "Les propositions de Lou",
-  visualDraftToday: "Oui, on peut passer aujourd'hui. Quelle heure vous convient\u00A0?",
-  visualDraftPhoto:
-    "Désolé d'apprendre ça. Pouvez-vous fermer l'eau au réservoir et nous envoyer une photo\u00A0?",
-  visualDraftLater:
-    "Merci pour l'adresse. On regarde notre journée et on vous revient avec une heure.",
-  taskHeading: "Nouvelle tâche",
-  taskTitle: "Chauffe-eau qui coule",
-  taskDue: "Échéance : aujourd'hui",
-  taskAddress: "114, rue Bishop",
-  taskCreate: "Créer la tâche",
+    "Retrouvez le fil, préparez une réponse et créez une tâche à partir d’un texto avec Lou, l’agent IA inclus dans tous les forfaits Loonext.",
+  summary: "Résumé de Lou",
+  asked: "Le chauffe-eau de Karen coule. Elle demande une visite avant 16 h.",
+  originalAsk: "Le chauffe-eau coule. Pourriez-vous venir avant 16 h? Je dois aller chercher les enfants.",
+  promised: "Sam peut passer entre 14 h et 15 h.",
+  originalPromise: "Bonjour Karen, c’est Sam. Je peux passer entre 14 h et 15 h aujourd’hui.",
+  open: "Karen demande un appel avant l’arrivée.",
+  originalOpen: "Parfait. Pouvez-vous m’appeler quand vous serez en route? Je vais rentrer le chien.",
+  askExample: "Lou, qui est libre demain?",
 };
 
 export const ASSISTANT_WORDS: Record<MarketingLocale, PageWords> = {
   en: {
-    title: "Lou writes the reply. You press Send.",
-    line: "Lou is the assistant inside Loonext. It drafts your texts and writes things down for you. Nothing it writes reaches a customer until somebody on your crew sends it.",
-    shows: "A customer's text about a leaking water heater, and three replies Lou wrote for you to choose from",
+    title: "Lou, your AI agent.",
+    line: "Lou catches you up on a conversation, drafts a reply and turns a customer’s text into a task. Included in both plans.",
+    shows:
+      "A sample conversation with Karen Mullins, summarized by Lou. Open a line to read the original message.",
     parts: [
       {
-        title: "The address is already filled in.",
-        body: "Make a task from a text, and Lou copies in the address and the day the customer wrote. You check it and save.",
-        shows: "A new task with the day, the customer and the address filled in",
+        title: "Tell Lou about your business.",
+        body: "If you take emergency calls until 10 PM, put that in your business description. Lou can use it to draft a reply when someone asks how late you work.",
+        shows: "The Lou page with a Springfield plumber’s business description and six features the team can turn on or off.",
+      },
+      {
+        title: "What’s next for Lou?",
+        body: "We’re building Ask Lou to help you plan the day. Lou will check your inbox and schedule, find customers still waiting for a reply and suggest what to do next.",
+        shows: "An example of a question the team is developing Ask Lou to answer.",
       },
     ],
     points: [
       {
-        title: "Read your voicemails",
-        body: "Lou writes out what the caller said, so you can read it on a noisy job.",
+        title: "Reply to a customer",
+        body: "Lou drafts a text using the conversation so far. Pick a reply and put it in your own words.",
       },
       {
-        title: "Catch up on a long conversation",
-        body: "Lou lists what the customer asked, what your crew said and what is still open.",
+        title: "Set up the job",
+        body: "Turn a text into a task. Lou fills in the address and due date from the customer’s message.",
       },
       {
-        title: "Say your notes after a call",
-        body: "Tell Lou what happened, and it types the note. It records only you.",
-      },
-      {
-        title: "Switch off what you don't want",
-        body: "Each of these has its own switch.",
+        title: "Leave a voice note",
+        body: "After the call, say “Call ahead so Karen can bring the dog inside.” Lou writes it down for the crew.",
       },
     ],
     questions: [
       {
-        q: "Does Lou know what we do?",
-        a: 'Only what you tell it. Write one sentence, such as "We paint houses in Calgary", and Lou uses it in its drafts. Without it, Lou never says what you offer.',
+        q: "Are our messages used to train AI?",
+        a: "No. Neither Loonext nor our AI provider uses your texts or voicemails for training.",
       },
       {
-        q: "Do our messages train an AI?",
-        a: "No. We don't use your texts or voicemails to train anything, and neither does Cloudflare, the company that runs Lou's AI for us.",
+        q: "Can I choose which features to use?",
+        a: "Yes. Each Lou feature has its own switch in Settings.",
       },
       {
-        q: "Is there a limit?",
-        a: "Yes, a monthly one for each thing Lou does. If you reach one, that part stops until the 1st and you pay nothing more.",
+        q: "Are there usage limits?",
+        a: "Yes. Each feature has a monthly allowance. If you reach it, that feature pauses until the first of the next month. There’s no extra charge.",
       },
     ],
   },
   "fr-CA": {
-    title: "Lou rédige la réponse. Vous l'envoyez.",
-    line: "Lou est l'adjoint intégré à Loonext. Il rédige vos textos et prend des notes pour vous. Rien de ce qu'il écrit n'arrive à un client avant que votre équipe l'envoie.",
-    shows: "Le texto d'un client au sujet d'un chauffe-eau qui coule, et trois réponses de Lou au choix",
+    title: "Lou, votre agent IA.",
+    line: "Lou résume la conversation, propose une réponse et transforme le texto d’un client en tâche. Les deux forfaits incluent Lou.",
+    shows:
+      "Un exemple de conversation avec Karen Mullins, résumé par Lou. Ouvrez une ligne pour lire le message d’origine.",
     parts: [
       {
-        title: "L'adresse est déjà remplie.",
-        body: "Créez une tâche à partir d'un texto, et Lou y met l'adresse et la date que le client a écrites. Vous vérifiez, puis vous enregistrez.",
-        shows: "Une nouvelle tâche avec la date, le client et l'adresse déjà remplis",
+        title: "Décrivez votre entreprise à Lou.",
+        body: "Vous prenez les appels d’urgence jusqu’à 22 h? Indiquez-le dans la description de votre entreprise. Lou peut s’en servir pour préparer une réponse quand un client vous demande vos heures.",
+        shows: "Les réglages de Lou montrent les six fonctions et les heures d’urgence d’une entreprise de plomberie.",
+      },
+      {
+        title: "La prochaine étape pour Lou",
+        body: "On travaille sur une fonction pour planifier la journée avec Lou. Lou pourra consulter vos échanges et votre horaire, repérer les clients qui attendent une réponse et proposer la suite.",
+        shows: "Une question à laquelle Lou pourra répondre avec la fonction en cours de développement.",
       },
     ],
     points: [
       {
-        title: "Lisez vos messages vocaux",
-        body: "Lou met par écrit ce que la personne a dit. Vous le lisez même sur un chantier bruyant.",
+        title: "Répondre à un client",
+        body: "Lou rédige des réponses à partir de la conversation. Choisissez-en une et adaptez-la à votre façon.",
       },
       {
-        title: "Rattrapez une longue conversation",
-        body: "Lou indique ce que le client a demandé, ce que l'équipe a répondu et ce qui reste à régler.",
+        title: "Préparer le travail",
+        body: "Créez une tâche à partir d’un texto. Lou y inscrit l’adresse et la date que le client a indiquées.",
       },
       {
-        title: "Dictez vos notes après un appel",
-        body: "Dites à Lou ce qui s'est passé, et il tape la note. Il n'enregistre que vous.",
-      },
-      {
-        title: "Désactivez ce que vous ne voulez pas",
-        body: "Chacune de ces fonctions a son propre interrupteur.",
+        title: "Dicter une note",
+        body: "Après l’appel, dictez « Appelle en route pour que Karen fasse entrer le chien. » Lou en fait une note pour l’équipe.",
       },
     ],
     questions: [
       {
-        q: "Est-ce que Lou sait ce qu'on fait ?",
-        a: "Seulement ce que vous lui dites. Écrivez une phrase, comme « Nous peignons des maisons à Calgary », et Lou s'en sert dans ses réponses. Sans elle, il ne dit jamais ce que vous offrez.",
+        q: "Nos messages servent-ils à entraîner une IA?",
+        a: "Non. Ni Loonext ni notre fournisseur d’IA n’utilisent vos textos ou vos messages vocaux à des fins d’entraînement.",
       },
       {
-        q: "Nos messages servent-ils à entraîner une IA ?",
-        a: "Non. Nous n'utilisons ni vos textos ni vos messages vocaux pour entraîner quoi que ce soit, et Cloudflare, l'entreprise qui fait tourner l'IA de Lou pour nous, non plus.",
+        q: "Peut-on choisir les fonctions à utiliser?",
+        a: "Oui. Vous pouvez activer ou désactiver chaque fonction de Lou dans les paramètres.",
       },
       {
-        q: "Y a-t-il une limite ?",
-        a: "Oui, une par mois pour chaque fonction. Si vous l'atteignez, cette fonction s'arrête jusqu'au 1er, et vous ne payez rien de plus.",
+        q: "Y a-t-il des limites d’utilisation?",
+        a: "Oui, une limite mensuelle par fonction. Une fois la limite atteinte, cette fonction est suspendue jusqu’au premier du mois suivant, sans frais supplémentaires.",
       },
     ],
   },
 };
 
-const ASSISTANT_COPY = { en: assistantEn, "fr-CA": assistantFr } as const;
-
-export type AssistantCopy = typeof assistantEn | typeof assistantFr;
-
-export function assistantCopy(locale: MarketingLocale = "en"): AssistantCopy {
-  return ASSISTANT_COPY[locale] ?? assistantEn;
+export function assistantCopy(locale: MarketingLocale = "en") {
+  return locale === "fr-CA" ? assistantFr : assistantEn;
 }

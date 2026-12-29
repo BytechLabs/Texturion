@@ -1,0 +1,27 @@
+/* The surrounding composition reserves the space. Leave one axis of the
+   render automatic so an empty alt image can disappear if decoding fails. */
+.art {
+  aspect-ratio: auto;
+}
+
+/* These two drawings fit within the opaque faces of the full keys, even
+   as the images tilt on hover. They work before hydration and offline. */
+.star::before,
+.hash::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  top: 50%;
+  left: 49%;
+  width: 51%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  rotate: -10deg;
+  border-radius: 19%;
+  box-shadow: 0 0 0 1px #161712;
+  background: #f2f0e6 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 18V82M22 34L78 66M22 66L78 34' stroke='%23161712' stroke-width='11'/%3E%3C/svg%3E");
+}
+.hash::before {
+  rotate: 12deg;
+  background: #c4fa2d url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M39 18L32 82M68 18L61 82M18 36H82M18 64H82' stroke='%23161712' stroke-width='9'/%3E%3C/svg%3E");
+}

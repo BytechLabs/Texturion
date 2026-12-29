@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { SiteLink } from "@/components/marketing/site-link";
 
 import { Dateline } from "@/components/marketing/fr";
 import type { MarketingLocale } from "@/i18n/marketing/footer";
@@ -37,8 +37,8 @@ export function LegalPage({
   children,
 }: {
   title: string;
-  /** The plain English summary: 3 or 4 sentences, every one true. */
-  summary: string;
+  /** A plain-language summary, including a comparison table on fair use. */
+  summary: string | React.ReactElement;
   /** Human display date, e.g. "July 2, 2026". */
   lastUpdated: string;
   /** ISO date for the <time> element, e.g. "2026-07-02". Defaults to the
@@ -60,7 +60,7 @@ export function LegalPage({
           { name: breadcrumbLabel, path },
         ])}
       />
-      <article className="mx-auto w-full max-w-[68ch] px-6 md:px-8">
+      <article className="mx-auto w-full max-w-[68ch] px-[min(6vw,1.5rem)] md:px-8 [overflow-wrap:anywhere]">
         <header>
           <h1 className="font-display text-[2rem] font-extrabold leading-[1.1] tracking-[-0.01em] text-[color:var(--fr-ink)] sm:text-[2.5rem] text-balance">
             {title}
@@ -72,11 +72,13 @@ export function LegalPage({
 
           {/* The one chip legal pages get (§5.1): Frost, ink text, and under
               it the true summary in plain English. */}
-          <div className="mt-8 rounded-xl bg-[color:var(--fr-frost)] p-5 sm:p-6">
+          <div className="mt-8 rounded-xl bg-[color:var(--fr-frost)] p-[min(5vw,1.25rem)] sm:p-6">
             <Dateline tone="frost" className="bg-[color:var(--fr-card)]">
               {copy.summaryLabel}
             </Dateline>
-            <p className="fr-body mt-3 text-[color:var(--fr-ink)]">{summary}</p>
+            <div className="fr-body mt-3 text-[color:var(--fr-ink)]">
+              {typeof summary === "string" ? <p>{summary}</p> : summary}
+            </div>
           </div>
 
           {/* Quiet contents: mono numbers, no box, no rules. */}
@@ -84,7 +86,7 @@ export function LegalPage({
             <ol className="space-y-1.5">
               {sections.map((s) => (
                 <li key={s.id}>
-                  <Link
+                  <SiteLink
                     href={`#${s.id}`}
                     className="group inline-flex items-baseline gap-2.5 text-[0.9375rem] text-[color:var(--fr-ink-70)] transition-colors duration-200 ease-out hover:text-[color:var(--fr-olive)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--fr-olive)]"
                   >
@@ -95,7 +97,7 @@ export function LegalPage({
                       {s.number ?? "·"}
                     </span>
                     {s.heading}
-                  </Link>
+                  </SiteLink>
                 </li>
               ))}
             </ol>
@@ -122,9 +124,9 @@ export function LegalLink({
   // Hash anchors, mailto:, and external http(s) links stay a plain <a>.
   if (href.startsWith("/") && !href.startsWith("//")) {
     return (
-      <Link href={href} className={className}>
+      <SiteLink href={href} className={className}>
         {children}
-      </Link>
+      </SiteLink>
     );
   }
   return (

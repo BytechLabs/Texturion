@@ -1,180 +1,70 @@
 "use client";
 
-/**
- * Missed-text calculator, v4 "FIRST RESPONSE" (COPY-DECK v2 §S8 "DO THE
- * MATH"). Pure arithmetic done in the open, never an asserted industry stat:
- * we only multiply what the visitor types, and the formula is always visible.
- *
- * Color law: the output figure is the ONE sanctioned Flare display element
- * (whitelist §3.4.3: 48px or larger, bold, mono, via <MonoFigure
- * tone="flare">). Everything else is ink and cobalt. Law 5 note for callers:
- * this figure is a display-scale accent, so its band must not also carry a
- * cobalt display element.
- *
- * Math (§S8): missed/week × booking rate × average job value × 4.33 weeks.
- * Keyboard-accessible controlled inputs, tabular numerals, aria-live output.
- */
-
-import type { MarketingLocale } from "@/i18n/marketing/footer";
-import { homeCopy } from "@/i18n/marketing/home";
 import { useId, useState } from "react";
 
-import { formatMoney } from '@loonext/shared';
-import type { BillingCurrency } from '@loonext/shared';
+import { usePriceAudience } from "@/components/marketing/pricing/plan-price";
+import type { MarketingLocale } from "@/i18n/marketing/footer";
 
-import { MonoFigure } from "@/components/marketing/fr";
-import {
-  usePriceAudience,
-} from "@/components/marketing/pricing/plan-price";
+import { DEFAULT_ESTIMATE, estimateFields, MonthlyEstimate } from "./missed-text-calculator-static";
+import type { Estimate } from "./missed-text-calculator-static";
 
-const WEEKS_PER_MONTH = 4.33;
-
-/**
- * The visitor's own dollars, in the currency their country implies (#328).
- *
- * ONE currency across the whole card, deliberately. The job value they type,
- * the monthly figure we multiply out of it, and the plan price at the bottom
- * are set against each other in the same sentence, so a Canadian reading a CAD
- * plan price under a USD loss would be comparing two different things — and it
- * would look right, because both start with a "$".
- *
- * It used to say `currency: "USD"` outright, which was a claim about somebody
- * else's money: these are the reader's numbers, not a price of ours.
- */
-function money(dollars: number, currency: BillingCurrency, locale: MarketingLocale): string {
-  return formatMoney(Math.round(dollars * 100), currency, currency, locale);
-}
-
-/** A labelled numeric field with a range slider + exact number input. */
-function Field({
-  label,
-  value,
-  min,
-  max,
-  step,
-  display,
-  onChange,
-}: {
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  step: number;
-  /** The value as the reader's language writes it. */
-  display?: string;
-  onChange: (n: number) => void;
-}) {
+export function MissedTextCalculator({ locale = "en" }: { locale?: MarketingLocale } = {}) {
+  const [values, setValues] = useState<Estimate>(DEFAULT_ESTIMATE);
+  const [empty, setEmpty] = useState<keyof Estimate | null>(null);
+  const currency = usePriceAudience();
   const id = useId();
+
   return (
     <div>
-      <label
-        htmlFor={id}
-        className="flex items-baseline justify-between text-[0.875rem] font-semibold text-[color:var(--fr-ink)]"
-      >
-        <span>{label}</span>
-        <span className="fr-mono-data text-[color:var(--fr-ink)]">
-          {display ?? value}
-        </span>
-      </label>
-      <input
-        id={id}
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
-        className="mt-2 h-1.5 w-full cursor-pointer appearance-none rounded-full bg-[color:var(--fr-frost)] accent-[color:var(--fr-olive)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--fr-olive)]"
-      />
-      <input
-        type="number"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        onChange={(e) => {
-          const n = Number(e.target.value);
-          if (!Number.isNaN(n)) onChange(Math.min(max, Math.max(min, n)));
-        }}
-        aria-label={`${label} (exact value)`}
-        className="fr-mono-data mt-2 w-full rounded-[10px] border border-[color:var(--fr-frost)] bg-[color:var(--fr-card)] px-3 py-1.5 text-[color:var(--fr-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--fr-olive)]"
-      />
-    </div>
-  );
-}
-
-export function MissedTextCalculator({
-  locale = "en",
-}: {
-  locale?: MarketingLocale;
-} = {}) {
-  const copy = homeCopy(locale);
-  const [missed, setMissed] = useState(5);
-  const [ratePct, setRatePct] = useState(25);
-  const [value, setValue] = useState(250);
-  const currency = usePriceAudience();
-
-  const rate = ratePct / 100;
-  const percent = rate.toLocaleString(locale, { style: "percent" });
-  const weekly = missed * rate * value;
-  const monthly = Math.round(weekly * WEEKS_PER_MONTH);
-
-  return (
-    <div className="fr-card p-6">
-      <div className="grid gap-5">
-        <Field
-          label={copy.mathMissed}
-          value={missed}
-          min={0}
-          max={50}
-          step={1}
-          onChange={setMissed}
-        />
-        <Field
-          label={copy.mathBooked}
-          value={ratePct}
-          min={0}
-          max={100}
-          step={5}
-          display={percent}
-          onChange={setRatePct}
-        />
-        <Field
-          label={copy.mathJobValue}
-          value={value}
-          min={0}
-          max={5000}
-          step={50}
-          display={money(value, currency, locale)}
-          onChange={setValue}
-        />
+      <div className="space-y-3">
+        {estimateFields(values, currency, locale).map(({ key, label, max, display }) => {
+          const value = values[key];
+          const fieldId = `${id}-${key}`;
+          const prefix = key === "job" && locale === "en";
+          const suffix = key === "job" && locale === "fr-CA";
+          function update(raw: string) {
+            setEmpty(raw === "" ? key : null);
+            const amount = Math.max(0, Math.min(max, Math.round(Number(raw))));
+            setValues((previous) => ({ ...previous, [key]: amount }));
+          }
+          return (
+            <div className="min-h-20 text-[color:var(--fr-ink)]" key={key}>
+              <label htmlFor={fieldId} className="block text-base font-medium">
+                {label}
+              </label>
+              <div className="mt-2 flex items-center gap-4">
+                <input
+                  id={fieldId}
+                  type="range"
+                  min={0}
+                  max={max}
+                  value={value}
+                  aria-valuetext={display}
+                  onChange={(event) => update(event.currentTarget.value)}
+                  className="frn-focus h-11 min-w-0 flex-1 cursor-pointer accent-[color:var(--fr-olive)]"
+                />
+                <div className="flex h-11 w-28 items-center gap-1 rounded-lg border border-[color:var(--fr-ink-55)] bg-[color:var(--fr-card)] px-3 text-base tabular-nums focus-within:outline-2 focus-within:outline-offset-2">
+                  {prefix && <span aria-hidden>$</span>}
+                  <input
+                    aria-label={label}
+                    type="number"
+                    min={0}
+                    max={max}
+                    inputMode="numeric"
+                    value={empty === key ? "" : value}
+                    onBlur={() => setEmpty(null)}
+                    onChange={(event) => update(event.currentTarget.value)}
+                    className="h-full min-w-0 flex-1 outline-none"
+                  />
+                  {suffix && <span aria-hidden>$</span>}
+                  {key === "booked" && <span aria-hidden>%</span>}
+                </div>
+              </div>
+            </div>
+          );
+        })}
       </div>
-
-      <div className="mt-6 rounded-[10px] bg-[color:var(--fr-frost)] p-5">
-        <p aria-live="polite">
-          <span className="block text-[0.9375rem] text-[color:var(--fr-ink)]">
-            {copy.mathThatsAbout}
-          </span>
-          {/* The one Flare display element (§3.4.3): 48px+, bold, mono. */}
-          <MonoFigure
-            value={money(monthly, currency, locale)}
-            suffix={copy.mathPerMonth}
-            tone="flare"
-            className="mt-1"
-          />
-          <span className="mt-4 block text-[0.9375rem] text-[color:var(--fr-ink)]">
-            {copy.mathLost}
-          </span>
-        </p>
-        {/* The formula, always visible: we show our work (§S8). */}
-        <p className="fr-mono-data mt-3 text-[0.8125rem] text-[color:var(--fr-ink-55)]">
-          {missed} × {percent} × {money(value, currency, locale)} × {copy.mathWeeks}
-        </p>
-      </div>
-
-      <p className="mt-4 text-[0.8125rem] leading-relaxed text-[color:var(--fr-ink-55)]">
-        {copy.mathNote}
-      </p>
+      <MonthlyEstimate values={values} currency={currency} locale={locale} />
     </div>
   );
 }

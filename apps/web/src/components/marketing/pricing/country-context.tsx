@@ -12,10 +12,4 @@
  * deterministically with `initialCountry`.
  */
 
-export {
-  COUNTRY_OPTIONS,
-  CountryProvider,
-  useCountry,
-  type Country,
-  type CountryLabel,
-} from "@/components/marketing/country/country-context";
+export { CountryProvider, useCountry, type Country } from "@/components/marketing/country/country-context";

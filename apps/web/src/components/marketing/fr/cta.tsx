@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { SiteLink } from "@/components/marketing/site-link";
 
 import { cn } from "@/lib/utils";
 
@@ -39,16 +39,13 @@ export function CtaButton({
   ariaLabel?: string;
 }) {
   const base = cn(
-    "font-body-mkt inline-flex items-center justify-center rounded-full text-center font-semibold whitespace-nowrap",
-    "transition-colors duration-200 ease-out",
+    "font-body-mkt inline-flex items-center justify-center max-w-full rounded-full text-center font-semibold whitespace-normal [overflow-wrap:anywhere]",
+    // Keyboard focus should be visible immediately, even while the fill is changing.
+    "transition-[background-color,color,border-color] duration-200 ease-out motion-reduce:transition-none",
     "focus-visible:outline-2 focus-visible:outline-offset-2",
     size === "lg" ? "px-8 py-4 text-base" : "px-7 py-3.5 text-[0.9375rem]",
   );
   const variants = {
-    // #494: the ONE lime moment on a marketing page. Everything around it is
-    // neutral, which is what lets a single fill carry the brand — an accent
-    // used on every surface stops being an accent and becomes a cast, which is
-    // what the olive palette had become.
     primary: cn(
       "bg-[color:var(--fr-brand)] text-[color:var(--fr-on-brand)]",
       "hover:bg-[color:var(--fr-brand-hover)]",
@@ -88,9 +85,9 @@ export function CtaButton({
   const cls = cn(base, variants[variant], className);
 
   return href.startsWith("/") ? (
-    <Link href={href} className={cls} aria-label={ariaLabel}>
+    <SiteLink href={href} className={cls} aria-label={ariaLabel}>
       {children}
-    </Link>
+    </SiteLink>
   ) : (
     <a href={href} className={cls} aria-label={ariaLabel}>
       {children}

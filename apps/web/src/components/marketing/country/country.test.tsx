@@ -10,7 +10,7 @@ import {
 
 /**
  * The site-wide country infrastructure (owner ruling v1): the persistence
- * contract, the branch helpers, the nav selector, and the first-visit chooser.
+ * contract, the branch helpers, the header and the plan selector.
  *
  * The repo runs vitest in the node environment (no jsdom), so client behavior is
  * covered two ways: the persistence logic lives in pure helpers exercised
@@ -35,11 +35,23 @@ import { CountryOnly, CountryText } from "./country-only";
 import { CountrySelector } from "./country-selector";
 import {
   COUNTRY_STORAGE_KEY,
+  countryStorage,
   isCountry,
   readStoredCountry,
   writeStoredCountry,
 } from "./country-storage";
-import { HeroCountryChooser } from "./hero-country-chooser";
+import { Nav } from "../nav";
+
+const { route } = vi.hoisted(() => ({ route: vi.fn((): string[] => []) }));
+
+vi.mock(import("next/navigation"), async (original) => ({
+  ...(await original()),
+  useSelectedLayoutSegments: route,
+}));
+
+vi.mock("next/font/local", () => ({
+  default: () => ({ variable: "font-mock", className: "font-mock" }),
+}));
 
 /**
  * #328 — the figures each country's visitor is charged, read from the one book.
@@ -108,6 +120,21 @@ describe("country-storage (the persistence contract, framework-free)", () => {
     expect(
       readStoredCountry(fakeStorage({ [COUNTRY_STORAGE_KEY]: "france" })),
     ).toBeNull();
+  });
+
+  it("keeps the page usable when accessing the storage object itself is blocked", () => {
+    vi.stubGlobal("window", {
+      get localStorage() {
+        throw new DOMException("Blocked", "SecurityError");
+      },
+    });
+    try {
+      expect(countryStorage()).toBeNull();
+      expect(readStoredCountry(countryStorage())).toBeNull();
+      expect(() => writeStoredCountry(countryStorage(), "ca")).not.toThrow();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("treats missing/unavailable storage as no choice (SSR, private mode)", () => {
@@ -206,23 +233,31 @@ describe("<CountrySelector> (the nav radiogroup)", () => {
   });
 });
 
-describe("<HeroCountryChooser> (first-visit affordance)", () => {
-  it("renders the prompt and both choices in the server HTML (hasChosen is false on SSR)", () => {
-    const html = renderToStaticMarkup(<HeroCountryChooser />);
-    expect(html).toContain("Where do you run your business");
-    expect(html).toContain("United States");
-    expect(html).toContain("Canada");
-    expect(html).toContain('role="group"');
+describe("Public header", () => {
+  it("overlays only the homepages on the first render, including after a blog rewrite", () => {
+    route.mockReturnValueOnce([]);
+    expect(us(<Nav />)).toContain('data-home=""');
+    route.mockReturnValueOnce(["fr"]);
+    expect(ca(<Nav locale="fr-CA" />)).toContain('data-home=""');
+    route.mockReturnValueOnce(["blog"]);
+    expect(us(<Nav />)).not.toContain('data-home=""');
+    route.mockReturnValueOnce(["fr", "tarifs"]);
+    expect(ca(<Nav locale="fr-CA" />)).not.toContain('data-home=""');
+  });
+
+  it("starts its accessible name with the visible country code in either language", () => {
+    expect(us(<Nav />)).toContain('aria-label="US (United States), Where are your customers?"');
+    expect(ca(<Nav locale="fr-CA" />)).toContain('aria-label="CA (Canada), Où sont vos clients?"');
+    expect(us(<Nav locale="fr-CA" />)).toContain('aria-label="É.-U. (États-Unis), Où sont vos clients?"');
   });
 });
 
 describe("the country infrastructure never renders an em-dash (Law 6)", () => {
-  it("holds across the selector, the chooser, and both branch outputs", () => {
+  it("holds across the selector and both branch outputs", () => {
     const html = renderToStaticMarkup(
       <>
         <CountrySelector />
         <CountrySelector fullLabels />
-        <HeroCountryChooser />
         {/* A representative money sentence, priced from the book rather than
             typed: this test is about the dash, and a literal figure here would
             still be a second copy of the price (#328). */}

@@ -21,10 +21,9 @@
  * set the other and the email carries an address the pages say we do not have.
  * Ops still sets them in exactly one file.
  */
-import {LEGAL_ENTITY_NAME, MAILING_ADDRESS} from "@loonext/shared";
+import { LEGAL_ENTITY_NAME, MAILING_ADDRESS } from "@loonext/shared/public-site";
 
-export { LEGAL_ENTITY_NAME, MAILING_ADDRESS } from "@loonext/shared";
-
+export { LEGAL_ENTITY_NAME, MAILING_ADDRESS } from "@loonext/shared/public-site";
 
 /** Support email, the only support channel (BLUEPRINT §2: no chat, no phone). */
 export const SUPPORT_EMAIL = "support@loonext.com";

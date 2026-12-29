@@ -29,7 +29,6 @@ vi.mock("next/link", () => ({
   },
 }));
 
-
 afterEach(() => {
   cleanup();
   prefetchByHref.clear();

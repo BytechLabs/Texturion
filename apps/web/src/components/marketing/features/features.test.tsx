@@ -1,4 +1,4 @@
-/** The pictures on the feature pages, the frames they sit in, and what search engines are told. */
+/** The product views on feature pages and what search engines see. */
 
 import { requireString } from "../../../lib/api/test-support";
 import { readFileSync } from "node:fs";
@@ -20,21 +20,20 @@ import {
 import {
   metadata as templatesMetadata,
 } from "@/app/(marketing)/features/templates-and-tags/page";
-import { BrowserFrame } from "@/components/marketing/frame/browser-frame";
-import { PhoneFrame } from "@/components/marketing/frame/phone-frame";
 import { CompliancePageBody } from "../compliance-page";
 import { ConsentVisual } from "./consent-visual";
-import { InboxListVisual } from "./inbox-list-visual";
+import { ProductScreen } from "../product-screen";
+import { SHARED_INBOX_WORDS } from "@/i18n/marketing/shared-inbox";
+import { TEMPLATES_WORDS } from "@/i18n/marketing/templates";
 import { OptOutVisual } from "./opt-out-visual";
 import { QuietHoursVisual } from "./quiet-hours-visual";
-import { QuotesVisual } from "./quotes-visual";
 
 const EMBEDS: Record<string, string> = {
-  inbox: renderToStaticMarkup(<InboxListVisual />),
+  inbox: renderToStaticMarkup(<ProductScreen name="inbox" locale="en" alt={SHARED_INBOX_WORDS.en.shows} />),
   consent: renderToStaticMarkup(<ConsentVisual />),
   optOut: renderToStaticMarkup(<OptOutVisual />),
   quietHours: renderToStaticMarkup(<QuietHoursVisual />),
-  quotes: renderToStaticMarkup(<QuotesVisual />),
+  quotes: renderToStaticMarkup(<ProductScreen name="saved-replies" locale="en" alt={TEMPLATES_WORDS.en.parts[0].shows} />),
 };
 
 /**
@@ -87,44 +86,22 @@ describe("product embeds keep APP tokens (Law 2)", () => {
     },
   );
 
-  it("the embeds draw with the app's own utility tokens", () => {
-    expect(EMBEDS.inbox).toMatch(/bg-primary/); // the unread petrol dot
-    expect(EMBEDS.inbox).toMatch(/app-tint/); // avatar + assign highlight
+  it("uses app captures for the inbox and tags while preserving the live examples", () => {
+    expect(EMBEDS.inbox).toContain('src="/site/screens/inbox.webp"');
+    expect(EMBEDS.quotes).toContain('src="/site/screens/saved-replies.webp"');
     expect(EMBEDS.optOut).toContain("This customer texted STOP");
     expect(EMBEDS.quietHours).toMatch(/9:14 PM/);
   });
 });
 
-describe("v4 frame chrome", () => {
-  it("BrowserFrame: clean white card, NO faux-browser chrome or URL (#84), no hairline borders (Law 10)", () => {
-    const html = renderToStaticMarkup(
-      <BrowserFrame>
-        <div>content</div>
-      </BrowserFrame>,
-    );
-    expect(html).toContain("content");
-    expect(html).toContain("--fr-card");
-    // #84: the three-dot "Mac shell" + mono URL chip are gone.
-    expect(html).not.toContain("loonext.com");
-    expect(html).not.toContain("fr-mono-data");
-    expect(html).not.toContain("--fr-frost");
-    expect(html).not.toMatch(/border-b|border-\[color:var\(--hairline\)\]/);
-  });
-
-  it("PhoneFrame: Dispatch Ink bezel; the push banner mark is the double-o brand tile (#206)", () => {
-    const html = renderToStaticMarkup(
-      <PhoneFrame pushBanner={{ title: "Loonext", body: "New text from Karen M" }}>
-        <div>screen</div>
-      </PhoneFrame>,
-    );
-    expect(html).toContain("--fr-ink");
-    expect(html).toContain("New text from Karen M");
-    // The app's own icon inside the frame is the paper tile with the two
-    // rings (ink + olive) — the OLD petrol loon tile is gone for good.
-    expect(html).toContain("#FDFDF9"); // paper tile
-    expect(html).toContain("#66801F"); // the olive second ring
-    expect(html).not.toContain("#0F766E");
-    expect(html).not.toContain("--fr-olive");
+describe("product screenshots", () => {
+  it.each(["inbox", "quotes"])("%s has a full-size link while the preview loads", (key) => {
+    const html = EMBEDS[key];
+    const url = /<img[^>]+src="([^"]+)"/.exec(html)?.[1];
+    expect(url).toMatch(/^\/site\/screens\/.+\.webp$/);
+    expect(html).toContain(`href="${url}"`);
+    expect(html).toContain("data:image/webp;base64,");
+    expect(html).toContain("aspect-ratio:");
   });
 });
 

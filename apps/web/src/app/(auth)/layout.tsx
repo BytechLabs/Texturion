@@ -5,9 +5,12 @@ import { AuthHelp } from "@/components/auth/auth-help";
 import { Wordmark } from "@/components/shell/wordmark";
 import { AUTH_LOCALE_HEADER, authLocale } from "@/i18n/auth-locale";
 import { LocaleProvider } from "@/i18n/provider";
+import { siteFromApp } from "@/lib/marketing/site";
 
 import { AppProviders } from "../app-providers";
 import { RootDocument, metadata as rootMetadata } from "../root-document";
+
+import styles from "./entry.module.css";
 
 export { viewport } from "../root-document";
 
@@ -39,13 +42,13 @@ export default async function AuthLayout({
         {/* §3.5: one centered card on the stone-50 field, generous air above the
             form (≥15vh top) so the first taste of the app feels calm and
             premium; 24px card padding; the wordmark sits quietly above. */}
-        <div className="flex min-h-svh flex-col items-center px-4 pb-16 pt-[15vh]">
-          <Wordmark href="/" className="mb-8 text-xl" />
-          <div className="w-full max-w-sm rounded-lg border border-border bg-card p-6">
+        <main className={`${styles.field} flex min-h-svh flex-col items-center px-4 pb-16 pt-[15vh]`}>
+          <Wordmark href={siteFromApp("/", locale)} className={`${styles.wordmark} mb-8 text-xl`} />
+          <div className={`${styles.card} w-full max-w-sm rounded-lg border border-border bg-card p-6`}>
             {children}
           </div>
           <AuthHelp />
-        </div>
+        </main>
       </AppProviders>
     </LocaleProvider>
   );

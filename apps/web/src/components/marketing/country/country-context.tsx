@@ -7,13 +7,7 @@
  * visitor sees only the Canada story (same-day texting, no registration, no
  * fee). Nothing pairs the two stories in the same copy.
  *
- * One provider backs everything: the nav CountrySelector, the first-visit
- * HeroCountryChooser, the branch helpers (CountryOnly / CountryText), and the
- * existing /pricing toggle (which now consumes THIS context via the thin
- * re-export at components/marketing/pricing/country-context.tsx). There is no
- * second provider anywhere; the nav control and the pricing toggle move the
- * same state.
- *
+ * The header, home page and pricing controls share this provider.
  */
 
 import { usePathname } from "next/navigation";
@@ -22,40 +16,22 @@ import type { ReactNode } from 'react';
 
 import type { MarketingLocale } from "@/i18n/marketing/footer";
 
-import { readStoredCountry, writeStoredCountry } from './country-storage';
-import type {Country} from './country-storage';
+import { countryStorage, isCountry, readStoredCountry, writeStoredCountry } from "./country-storage";
+import type { Country } from "./country-storage";
 
 export { type Country } from './country-storage';
-
-
-export interface CountryLabel {
-  id: Country;
-  /** The long label, e.g. "United States" (nav full mode, hero chooser). */
-  label: string;
-  /** The compact label for the nav bar, e.g. "US". */
-  short: string;
-}
-
-/** The two choices, in control order (US first: the larger market, the default). */
-export const COUNTRY_OPTIONS: readonly CountryLabel[] = [
-  { id: "us", label: "United States", short: "US" },
-  { id: "ca", label: "Canada", short: "CA" },
-] as const;
 
 interface CountryContextValue {
   country: Country;
   locale: MarketingLocale;
-  /** Set the country, mark the visitor as having chosen, and persist it. */
+  /** Set the country and persist the choice when storage is available. */
   setCountry: (country: Country) => void;
-  /** True once the visitor has picked (this session, or via a stored choice). */
-  hasChosen: boolean;
 }
 
 const CountryContext = createContext<CountryContextValue>({
   country: "us",
   locale: "en",
   setCountry: () => {},
-  hasChosen: false,
 });
 
 export function CountryProvider({
@@ -69,27 +45,42 @@ export function CountryProvider({
 }) {
   const pathname = usePathname();
   const [chosenCountry, setChosenCountry] = useState<Country | null>(null);
-  const country = chosenCountry ?? (pathname === "/canada" ? "ca" : initialCountry);
-  const hasChosen = chosenCountry !== null;
+  const pricing = pathname === "/pricing" || pathname === "/fr/tarifs";
+  const [quoteCountry, setQuoteCountry] = useState<Country | null>(null);
+  const country = (pricing ? quoteCountry : null) ?? chosenCountry ?? (pathname === "/canada" ? "ca" : initialCountry);
+
+  // Opening someone else's quote should reproduce its registration fee
+  // without changing the reader's saved country on other pages (D200).
+  useEffect(() => {
+    if (!pricing) return;
+    function restoreQuote() {
+      const market = new URLSearchParams(window.location.search).get("market");
+      setQuoteCountry(isCountry(market) ? market : null);
+    }
+    restoreQuote();
+    window.addEventListener("popstate", restoreQuote);
+    return () => window.removeEventListener("popstate", restoreQuote);
+  }, [pricing]);
 
   useEffect(() => {
-    const stored = readStoredCountry(
-      typeof window === "undefined" ? null : window.localStorage,
-    );
+    const stored = readStoredCountry(countryStorage());
     if (stored) setChosenCountry(stored);
   }, []);
 
   const setCountry = useCallback((next: Country) => {
     setChosenCountry(next);
-    writeStoredCountry(
-      typeof window === "undefined" ? null : window.localStorage,
-      next,
-    );
-  }, []);
+    writeStoredCountry(countryStorage(), next);
+    if (pricing) {
+      setQuoteCountry(next);
+      const url = new URL(window.location.href);
+      url.searchParams.set("market", next);
+      window.history.replaceState(null, "", url);
+    }
+  }, [pricing]);
 
   const value = useMemo(
-    () => ({ country, locale, setCountry, hasChosen }),
-    [country, locale, setCountry, hasChosen],
+    () => ({ country, locale, setCountry }),
+    [country, locale, setCountry],
   );
 
   return (
@@ -98,7 +89,7 @@ export function CountryProvider({
 }
 
 /**
- * Read the current country, the setter, and hasChosen. Returns the "us" default
+ * Read the current country, locale and setter. Returns the "us" default
  * outside a provider (it never throws), so any component that reads country
  * still renders standalone, e.g. in a unit test.
  */

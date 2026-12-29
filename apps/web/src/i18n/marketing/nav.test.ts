@@ -12,6 +12,7 @@ import {
   SECONDARY_CTA_LABEL,
   tradesMenuFor,
 } from "@/components/marketing/nav-links";
+import { shellEn, shellFr } from "@/i18n/sections/shell";
 
 import { footerEn, footerFr } from "./footer";
 import { navCopy, navEn, navFr } from "./nav";
@@ -35,8 +36,8 @@ describe("the English nav is unchanged by having a catalogue behind it", () => {
     expect(items.find((i) => i.label === "Shared inbox")?.description).toBe(
       "Every text in one inbox the whole crew can see.",
     );
-    expect(items.find((i) => i.label === "Lou, your assistant")?.description).toBe(
-      "Drafts replies and writes voicemails down. Never sends.",
+    expect(items.find((i) => i.label === "Lou, your AI agent")?.description).toBe(
+      "Catch up on customer requests and turn them into jobs.",
     );
   });
 
@@ -97,7 +98,7 @@ describe("the French nav", () => {
 
   it("leaves the names alone", () => {
     const labels = navMenusFor(fr).flatMap((m) => m.items.map((i) => i.label));
-    expect(labels).toContain("Lou, votre adjoint");
+    expect(labels).toContain("Lou, votre agent IA");
     expect(labels).toContain("Loonext vs Heymarket");
     expect(labels).toContain("HVAC");
   });
@@ -151,12 +152,19 @@ describe("the two nav catalogues", () => {
     expect(Object.keys(navFr).toSorted()).toEqual(Object.keys(navEn).toSorted());
   });
 
+  it("uses the app’s customer list label in the product menu and footer", () => {
+    expect(navEn.contacts).toBe(shellEn.navContacts);
+    expect(footerEn.contacts).toBe(shellEn.navContacts);
+    expect(navFr.contacts).toBe(shellFr.navContacts);
+    expect(footerFr.contacts).toBe(shellFr.navContacts);
+  });
+
   it("differ everywhere except the names", () => {
     const identical = (Object.keys(navEn) as (keyof typeof navEn)[]).filter(
       (key) => navEn[key] === navFr[key],
     );
     expect(identical.toSorted()).toEqual(
-      ["compareHeymarket", "compareQuo", "contacts", "countryCanada", "hvac", "salons"].toSorted(),
+      ["compareHeymarket", "compareQuo", "countryCanada", "hvac", "salons"].toSorted(),
     );
   });
 
@@ -180,7 +188,7 @@ describe("the nav's own furniture", () => {
     expect(navFr.ariaPrimary).toBe('Principale');
     expect(navFr.homeAria).toBe('Accueil Loonext');
     expect(navFr.openMenu).toBe('Ouvrir le menu');
-    expect(navFr.logIn).toBe('Se connecter');
+    expect(navFr.logIn).toBe('Connexion');
   });
 
   it('keeps the English ones exactly as the bar reads today', () => {

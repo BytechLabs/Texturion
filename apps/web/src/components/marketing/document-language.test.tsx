@@ -4,24 +4,12 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { DocumentLanguage } from "./document-language";
 
-/**
- * WCAG 2.2 §3.1.1 Language of Page, on the marketing routes.
- *
- * `/fr/contact` shipped French content inside `<html lang="en">`, in the same
- * week `docs/ACCESSIBILITY.md` gained a row claiming §3.1.1. The claim and the
- * page disagreed, and the claim is the one handed to a buyer — so this is a
- * gap I opened, closed, and checked.
- *
- * A screen reader picks its pronunciation from that attribute. French read by
- * an English engine is every word correct and none of it French.
- */
-
 afterEach(() => {
   cleanup();
   document.documentElement.lang = "en";
 });
 
-describe("the marketing document declares its own language", () => {
+describe("a shared document uses the recipient’s language", () => {
   it("says fr-CA on a French route", () => {
     render(<DocumentLanguage locale="fr-CA" />);
     expect(document.documentElement.lang).toBe("fr-CA");

@@ -1,22 +1,18 @@
-/**
- * Pure persistence helpers for the site-wide country choice.
- *
- * These are deliberately framework-free (no React, no "use client") so the
- * persistence contract can be unit-tested against a plain fake Storage in the
- * node test environment (the repo has no jsdom). The provider in
- * country-context.tsx is the only production caller; it passes
- * window.localStorage.
- *
- * Owner ruling: the SSR default is always "us". A returning visitor's choice
- * lives in localStorage under one key and is adopted client-side after
- * hydration (a brief flash for a returning Canadian is acceptable, the same as
- * the existing /pricing toggle).
- */
+/** A saved US or Canadian market overrides the locale default after hydration. */
 
 export type Country = "us" | "ca";
 
 /** The single localStorage key that holds the visitor's country choice. */
 export const COUNTRY_STORAGE_KEY = "loonext.country";
+
+/** Some privacy settings throw while reading the storage property itself. */
+export function countryStorage(): Storage | null {
+  try {
+    return typeof window === "undefined" ? null : window.localStorage;
+  } catch {
+    return null;
+  }
+}
 
 /** Narrow an unknown value (e.g. a raw localStorage string) to a Country. */
 export function isCountry(value: unknown): value is Country {

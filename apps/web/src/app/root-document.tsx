@@ -107,15 +107,19 @@ export const viewport: Viewport = {
 export function RootDocument({
   children,
   locale = "en",
+  marketing = false,
 }: Readonly<{
   children: React.ReactNode;
   locale?: Locale;
+  marketing?: boolean;
 }>) {
   return (
     // suppressHydrationWarning: next-themes mutates <html class> before React
     // hydrates (class-strategy dark mode, G2).
     <html lang={locale} suppressHydrationWarning>
-      <body className={`${inter.variable} font-sans antialiased`}>
+      {/* MarketingShell owns its fonts. A document-level Inter face can
+          trigger a download in WebKit before any body text uses the font. */}
+      <body className={marketing ? "antialiased" : `${inter.variable} font-sans antialiased`}>
         {/* Global providers = ThemeProvider only (app-providers.tsx carries the
             Query/tooltip/toaster/service-worker weight for signed-in routes). */}
         {/* #501: remembers ?ref= before the visitor walks away from the

@@ -29,6 +29,8 @@
  * solo operator decays.
  */
 
+import { compareIndexEn } from "@/i18n/marketing/compare-index";
+
 export interface HonestOmission {
   title: string;
   body: string;
@@ -66,12 +68,7 @@ export const HONEST_OMISSIONS: HonestOmission[] = [
   },
   {
     title: "No full dialer.",
-    body:
-      "Loonext answers calls as well as texts, on every plan: they ring your whole " +
-      "crew right in the app, unanswered ones take a voicemail we write down, you " +
-      "call customers back on your business number, and the ones you miss get an " +
-      "automatic text back. What it is not is a call center, so a business that " +
-      "lives on phone menus, queues and all-day inbound volume belongs on Quo.",
+    body: compareIndexEn.dialerBody,
     // D36-D43 shipped calling as a shared line. What is still refused is the PBX
     // half, which is why this body concedes the positioning while stating
     // plainly what IS included — the shape #334 asks corrections to preserve.

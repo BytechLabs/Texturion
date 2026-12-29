@@ -3,51 +3,23 @@ import type { Translated } from "../translated";
 import type { MarketingLocale } from "./footer";
 import type { PageWords } from "./public-page";
 
-/** What the picture on /features/contacts says: one customer's page, in the app's own words. */
 export const contactsEn = {
   metaTitle: "One history for every customer",
   metaDescription:
     "Every text, call, voicemail and photo you have exchanged with a customer, on one timeline, with their address and your private notes. Import your list with a CSV. One flat price for the crew.",
-  address: "Address",
-  addressValue: "41 Warbler Lane",
-  notes: "Notes",
-  notesValue: "Dog in the crate. Key under the mat.",
-  activity: "Activity",
-  textLine: "Text received",
-  textBy: "The customer, Mar 4, 2026",
-  serviceLine: "Task done: Furnace service",
-  serviceBy: "Dale, Oct 14, 2025",
-  voicemailLine: "Voicemail left, 23s",
-  voicemailBy: "The customer, Oct 2, 2025",
-  callLine: "Incoming call, answered, talked 4 min",
-  callBy: "Priya, Aug 21, 2024",
 } as const;
 
 export const contactsFr: Translated<typeof contactsEn> = {
   metaTitle: "Un seul historique par client",
   metaDescription:
     "Chaque texto, appel, message vocal et photo échangés avec un client, sur une seule ligne du temps, avec son adresse et vos notes privées. Importez votre liste par CSV. Un seul prix fixe pour toute l'équipe.",
-  address: "Adresse",
-  addressValue: "41, allée Warbler",
-  notes: "Notes",
-  notesValue: "Chien dans la cage. Clé sous le paillasson.",
-  activity: "Activité",
-  textLine: "Texto reçu",
-  textBy: "Le client, 4 mars 2026",
-  serviceLine: "Tâche terminée : Entretien de la fournaise",
-  serviceBy: "Dale, 14 oct. 2025",
-  voicemailLine: "Message vocal laissé, 23 s",
-  voicemailBy: "Le client, 2 oct. 2025",
-  callLine: "Appel entrant, pris, 4 min de conversation",
-  callBy: "Priya, 21 août 2024",
 };
 
 export const CONTACTS_WORDS: Record<MarketingLocale, PageWords> = {
   en: {
-    title: "Every customer's history on one page.",
+    title: "One page for each customer.",
     line: "Their texts, calls, voicemails and past jobs, with the address and your notes. Read it in the van before you knock.",
-    shows:
-      "Karen Mullins's page: her address, a note about the dog and the key, and two years of texts, calls and jobs",
+    shows: "Maria Alvarez’s contact page includes two addresses, a gate code and a note to text before arriving.",
     parts: [],
     points: [
       {
@@ -79,10 +51,9 @@ export const CONTACTS_WORDS: Record<MarketingLocale, PageWords> = {
     ],
   },
   "fr-CA": {
-    title: "Tout l'historique d'un client sur une page.",
+    title: "Une page pour chaque client.",
     line: "Ses textos, ses appels, ses messages vocaux et les travaux déjà faits, avec l'adresse et vos notes. Lisez-la dans le camion avant de cogner.",
-    shows:
-      "La page de Karen Mullins : son adresse, une note sur le chien et la clé, et deux ans de textos, d'appels et de travaux",
+    shows: "La fiche de Maria Alvarez comprend deux adresses, le code du portail et une note pour écrire avant d’arriver.",
     parts: [],
     points: [
       {
@@ -114,11 +85,3 @@ export const CONTACTS_WORDS: Record<MarketingLocale, PageWords> = {
     ],
   },
 };
-
-const CONTACTS_COPY = { en: contactsEn, "fr-CA": contactsFr } as const;
-
-export type ContactsCopy = typeof contactsEn | typeof contactsFr;
-
-export function contactsCopy(locale: MarketingLocale = "en"): ContactsCopy {
-  return CONTACTS_COPY[locale] ?? contactsEn;
-}
