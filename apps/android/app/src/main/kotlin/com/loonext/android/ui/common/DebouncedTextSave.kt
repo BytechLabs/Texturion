@@ -20,7 +20,8 @@ import kotlinx.coroutines.withContext
 internal class DebouncedTextSave(
     private val scope: CoroutineScope,
     initial: String,
-    private val save: suspend (String) -> Boolean,
+    /** `was` is the text it was written over. */
+    private val save: suspend (text: String, was: String) -> Boolean,
 ) {
     private var saved = initial.trim()
     private var pending: String? = null
@@ -84,7 +85,7 @@ internal class DebouncedTextSave(
         scope.launch {
             var isSaved = false
             try {
-                isSaved = withContext(NonCancellable) { save(value) }
+                isSaved = withContext(NonCancellable) { save(value, saved) }
             } finally {
                 if (isSaved) {
                     saved = value
@@ -133,13 +134,13 @@ internal fun rememberDebouncedTextSave(
     appScope: CoroutineScope,
     initial: String,
     onLost: () -> Unit = {},
-    save: suspend (String) -> Boolean,
+    save: suspend (text: String, was: String) -> Boolean,
 ): DebouncedTextSave = key(fieldKey, appScope) {
     val currentSave = rememberUpdatedState(save)
     val currentOnLost by rememberUpdatedState(onLost)
     val autosave = remember {
         val scope = CoroutineScope(appScope.coroutineContext + Dispatchers.Main.immediate)
-        DebouncedTextSave(scope, initial) { currentSave.value(it) }
+        DebouncedTextSave(scope, initial) { text, was -> currentSave.value(text, was) }
     }
     DisposableEffect(autosave) {
         onDispose {

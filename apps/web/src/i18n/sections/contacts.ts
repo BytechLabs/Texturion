@@ -201,17 +201,16 @@ export const contactsEn = {
   mergeFailed: "Couldn't merge those. Try again in a moment.",
 
   // ── Undoing a merge ─────────────────────────────────────────────────────
-  mergedFromLine: "Merged from {name} ({date})",
+  mergedFromLine: "Merged with {name}",
   unmergeAction: "Unmerge",
   unmergeTitle: "Unmerge {name}?",
   unmergeBody:
-    "{name} comes back as its own customer, with its own number. Their " +
-    "conversations stay under this contact, because there is no telling which " +
-    "conversation came from which record. If either number was opted out, it stays " +
-    "opted out.",
+    "{name} becomes a separate customer again, with their own number, " +
+    "conversations, calls and tasks. If either number was opted out, it " +
+    "stays opted out.",
   unmergeConfirm: "Unmerge",
   unmerging: "Unmerging…",
-  unmerged: "Unmerged. {name} is its own customer again.",
+  unmerged: "Unmerged. {name} is a separate customer again.",
   unmergeFailed: "Couldn't unmerge. Try again in a moment.",
   mergedUndone: "Merge undone.",
 
@@ -427,7 +426,7 @@ export const contactsFr: Translated<typeof contactsEn> = {
   carrierOptOutNote:
     "Ce client a texté STOP : son fournisseur bloque donc vos textos. Lui seul " +
     "peut annuler ce blocage, en textant START à votre numéro.",
-  markOptedIn: "Réactiver les envois",
+  markOptedIn: "Marquer comme réabonné",
   working: "En cours…",
   optedInAgain: "Envois réactivés.",
   optOutUpdateFailed: "Impossible de modifier le désabonnement.",
@@ -449,7 +448,7 @@ export const contactsFr: Translated<typeof contactsEn> = {
 
   // ── D'où vient ce client ────────────────────────────────────────────────
   leadSourceGroup: "D'où il vient",
-  sourceFromLine: "la ligne composée",
+  sourceFromLine: "le numéro composé",
   sourceSaidSo: "quelqu'un l'a indiqué",
   sourceNotAsked: "Pas encore demandé. Demandez-lui comment il vous a connu.",
   addLeadSource: "Ajouter une source",
@@ -572,14 +571,13 @@ export const contactsFr: Translated<typeof contactsEn> = {
   mergeFailed: "Impossible de fusionner. Réessayez dans un moment.",
 
   // ── Annuler une fusion ──────────────────────────────────────────────────
-  mergedFromLine: "Fusionné depuis {name} ({date})",
+  mergedFromLine: "Fusionné avec {name}",
   unmergeAction: "Défusionner",
   unmergeTitle: "Défusionner {name} ?",
   unmergeBody:
-    "{name} redevient un client distinct, avec son propre numéro. Ses " +
-    "conversations restent sous cette fiche, car on ne peut pas savoir quel " +
-    "fil venait de quelle fiche. Si l'un des numéros était désabonné, il le " +
-    "reste.",
+    "{name} redevient un client distinct, avec son numéro, ses " +
+    "conversations, ses appels et ses tâches. Si l'un des numéros était " +
+    "désabonné, il le reste.",
   unmergeConfirm: "Défusionner",
   unmerging: "Défusion…",
   unmerged: "Défusionné. {name} est de nouveau un client distinct.",

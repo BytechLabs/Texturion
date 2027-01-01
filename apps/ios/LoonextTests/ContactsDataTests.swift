@@ -154,6 +154,11 @@ final class ContactsDataTests: XCTestCase {
             String(decoding: try JSONEncoder().encode(contactFieldBody("name", "Dana")), as: UTF8.self),
             "{\"name\":\"Dana\"}"
         )
+        // Only the notes keep what a colleague wrote meanwhile.
+        XCTAssertEqual(contactFieldBody("name", "Dana", was: "Dan"), .object(["name": .string("Dana")]))
+        XCTAssertEqual(
+            contactFieldBody("notes", nil, was: "Dog"), .object(["notes": .null, "notes_was": .string("Dog")])
+        )
     }
 
     func testCreateBodyOmitsAbsentOptionals() throws {

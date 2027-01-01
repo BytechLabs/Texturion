@@ -160,7 +160,8 @@ internal fun IconTextButton(icon: ImageVector, label: String, onClick: () -> Uni
 @Composable
 internal fun FieldText(
     value: String,
-    onSave: (String) -> Unit,
+    /** `was` is the text it was written over. */
+    onSave: (text: String, was: String) -> Unit,
     label: String,
     maxLength: Int,
     modifier: Modifier = Modifier,
@@ -184,6 +185,7 @@ internal fun FieldText(
     var field by remember { mutableStateOf(TextFieldValue(value)) }
     var shown by remember { mutableStateOf(value) }
     var saved by remember { mutableStateOf(value) }
+    var base by remember { mutableStateOf(value) }
     var failures by remember { mutableIntStateOf(saveFailures) }
     var focused by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(startsFocused) }
@@ -193,7 +195,10 @@ internal fun FieldText(
     if (value != shown) {
         // Words still being typed are not replaced by a reload. The same words are left
         // alone too, because setting them again puts the cursor at the start.
-        if (field.text == saved && field.text != value) field = TextFieldValue(value)
+        if (field.text == saved) {
+            if (field.text != value) field = TextFieldValue(value)
+            base = value
+        }
         shown = value
         saved = value
     }
@@ -212,7 +217,8 @@ internal fun FieldText(
         if (text == saved.trim()) return
         saved = text
         field = field.copy(text = text)
-        currentOnSave(text)
+        currentOnSave(text, base)
+        base = text
     }
     DisposableEffect(Unit) { onDispose { save() } }
     // Android can close an app in the background without disposing its screen.
@@ -224,7 +230,7 @@ internal fun FieldText(
         field = if (text == next.text && text.length <= maxLength) next else next.copy(text = text.take(maxLength))
         if (asTyped && field.text != saved) {
             saved = field.text
-            onSave(field.text)
+            onSave(field.text, base)
         }
     }
 

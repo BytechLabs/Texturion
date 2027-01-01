@@ -4,9 +4,12 @@ import Foundation
 /// next try.
 @MainActor
 final class DebouncedTextSave {
+    /// Saves a text. `was` is the one it was written over.
+    typealias Save = @MainActor (_ text: String, _ was: String) async -> Bool
+
     private struct Edit {
         let value: String
-        let save: @MainActor (String) async -> Bool
+        let save: Save
     }
 
     private var saved: String
@@ -20,7 +23,7 @@ final class DebouncedTextSave {
         saved = initial.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    func schedule(_ draft: String, save: @escaping @MainActor (String) async -> Bool) {
+    func schedule(_ draft: String, save: @escaping Save) {
         pending = Edit(value: draft.trimmingCharacters(in: .whitespacesAndNewlines), save: save)
         timer?.cancel()
         timer = Task {
@@ -78,7 +81,7 @@ final class DebouncedTextSave {
             return true
         }
         let attempt = Task {
-            let isSaved = await edit.save(edit.value)
+            let isSaved = await edit.save(edit.value, saved)
             if isSaved {
                 saved = edit.value
                 if pending?.value == edit.value { pending = nil }

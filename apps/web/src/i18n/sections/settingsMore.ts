@@ -116,7 +116,7 @@ export const settingsMoreEn = {
   numberHoldPastDue: "The last payment didn't go through.",
   numberHoldCanceled: "The subscription is canceled.",
   numberHoldStillGets:
-    "This number still gets texts and calls, but you can't send or answer from it.",
+    "This number still gets texts, but you can't send from it, and callers hear that it isn't taking calls.",
   numberHoldAskOwner: "Ask an owner or admin to bring it back.",
   numberHoldSeeHow: "See how to bring it back",
 
@@ -143,41 +143,27 @@ export const settingsMoreEn = {
 
   /* How this number answers (#307) */
   numberIdentityTitle: "How this number answers",
-  numberIdentityDescription:
-    "Anything you leave alone follows your workspace. Change one here and it " +
-    "only affects this number.",
   numberIdentitySaved: "Saved. New callers hear this straight away.",
   numberIdentityMctbLabel: "Text back a missed caller",
-  numberIdentityMctbHint: "Sent from this number when a call goes unanswered.",
-  numberIdentityVoiceLabel: "Voicemail voice",
   numberIdentityWrittenGreeting: "The written greeting, read aloud",
-  numberIdentityVoiceHint:
-    "A recording that will not play falls back to the words below, so a " +
-    "caller never hears silence.",
+  numberIdentityOwnGreeting: "This number's own words, read aloud",
   numberIdentityAfterHoursLabel: "After-hours calls",
   numberIdentityRingEveryone: "Ring everyone",
   numberIdentityOnCallOnly: "Ring only whoever's on call",
   numberIdentityTakeMessage: "Send to voicemail",
-  numberIdentityAfterHoursHint:
-    "Outside this number's hours. If nobody is on call, “Ring only whoever's on call” rings " +
-    "everyone.",
   numberIdentityRingLabel: "How the phones ring",
   numberIdentityRingAll: "All at once",
   numberIdentityRingInTurn: "One at a time",
   numberIdentityRingSecondsLabel: "How long they ring",
-  numberRingLength: "{seconds} seconds (about {rings} rings)",
+  ringSeconds: "{seconds} seconds",
+  numberRingLength: "{seconds} seconds, about {rings} rings",
   numberIdentityNameLabel: "Name for this number",
   numberIdentityNameHint:
     "Used in the greeting, on missed-call texts, and wherever this number " +
     "introduces itself.",
   numberIdentityVoicemailLabel: "Voicemail greeting",
-  numberIdentityVoicemailHint: "What a caller hears when nobody picks up.",
   numberIdentityAwayLabel: "After-hours reply",
-  numberIdentityAwayHint:
-    "The text sent when somebody messages this number outside your hours.",
   numberIdentityMctbTextLabel: "Missed-call text",
-  numberIdentityMctbTextHint:
-    "What a caller gets when nobody picks up and they hang up.",
 
   /* Tell your customers where you went (#481) */
   offRampTitle: "Tell your customers where you went",
@@ -1102,8 +1088,8 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
     "Choisissez un numéro pour réessayer.",
   numberChooseAction: "Choisir un numéro",
   numberWhoCanUseAction: "Qui peut utiliser ce numéro",
-  numberHowItAnswersAction: "Comment cette ligne répond",
-  numberWhenOpenAction: "Quand cette ligne est ouverte",
+  numberHowItAnswersAction: "Comment ce numéro répond",
+  numberWhenOpenAction: "Quand ce numéro est ouvert",
   numberReleaseAction: "Libérer",
 
   numberHealthTitle:
@@ -1123,8 +1109,8 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   numberHoldPastDue: "Le dernier paiement n'a pas été accepté.",
   numberHoldCanceled: "L'abonnement est annulé.",
   numberHoldStillGets:
-    "Ce numéro reçoit encore les textos et les appels, mais vous ne pouvez " +
-    "pas envoyer ni répondre.",
+    "Ce numéro reçoit encore les textos, mais vous ne pouvez pas envoyer, et les " +
+    "appelants entendent qu'il ne prend pas d'appels.",
   numberHoldAskOwner:
     "Demandez à un propriétaire ou à un administrateur de le récupérer.",
   numberHoldSeeHow: "Voir comment le récupérer",
@@ -1138,7 +1124,7 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   saveFailedGeneric: "L'enregistrement a échoué.",
   changeFailedGeneric: "La modification a échoué.",
 
-  numberHoursTitle: "Quand cette ligne est ouverte",
+  numberHoursTitle: "Quand ce numéro est ouvert",
   numberHoursDescription:
     "La réponse en dehors des heures d'ouverture de ce numéro suit cet " +
     "horaire. Laissez-le tel quel et il suit votre espace de travail.",
@@ -1147,48 +1133,31 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   hoursNotSet:
     "Aucune heure n'est définie : vous êtes considéré comme ouvert en tout temps.",
   numberHoursSaved:
-    "Enregistré. Cette ligne conserve ces heures à partir de maintenant.",
+    "Enregistré. Ce numéro conserve ces heures à partir de maintenant.",
 
-  numberIdentityTitle: "Comment cette ligne répond",
-  numberIdentityDescription:
-    "Tout ce que vous laissez tel quel suit votre espace de travail. Un " +
-    "changement fait ici ne touche que ce numéro.",
+  numberIdentityTitle: "Comment ce numéro répond",
   numberIdentitySaved:
     "Enregistré. Les nouveaux appelants l'entendront immédiatement.",
-  numberIdentityMctbLabel: "Texter un appelant manqué",
-  numberIdentityMctbHint:
-    "Envoyé de cette ligne lorsqu'un appel reste sans réponse.",
-  numberIdentityVoiceLabel: "Voix de la boîte vocale",
+  numberIdentityMctbLabel: "Texto après un appel manqué",
   numberIdentityWrittenGreeting: "Le message écrit, lu à voix haute",
-  numberIdentityVoiceHint:
-    "Un enregistrement qui ne joue pas revient aux mots ci-dessous, pour " +
-    "qu'un appelant n'entende jamais le silence.",
+  numberIdentityOwnGreeting: "Les mots de ce numéro, lus à voix haute",
   numberIdentityAfterHoursLabel: "Appels en dehors des heures d'ouverture",
   numberIdentityRingEveryone: "Faire sonner tout le monde",
   numberIdentityOnCallOnly: "Faire sonner seulement la personne de garde",
   numberIdentityTakeMessage: "Envoyer à la messagerie vocale",
-  numberIdentityAfterHoursHint:
-    "En dehors des heures de cette ligne. Si personne n'est de garde, « Faire sonner " +
-    "seulement la personne de garde » fait sonner tout le monde.",
   numberIdentityRingLabel: "Comment les téléphones sonnent",
   numberIdentityRingAll: "Tous en même temps",
   numberIdentityRingInTurn: "Un à la fois",
   numberIdentityRingSecondsLabel: "Combien de temps ils sonnent",
-  numberRingLength: "{seconds} secondes (environ {rings} sonneries)",
-  numberIdentityNameLabel: "Nom de cette ligne",
+  ringSeconds: "{seconds} secondes",
+  numberRingLength: "{seconds} secondes, environ {rings} sonneries",
+  numberIdentityNameLabel: "Nom de ce numéro",
   numberIdentityNameHint:
     "Utilisé dans le message d'accueil, dans les textos d'appel manqué et " +
-    "partout où cette ligne se présente.",
-  numberIdentityVoicemailLabel: "Message d'accueil de la boîte vocale",
-  numberIdentityVoicemailHint:
-    "Ce qu'un appelant entend quand personne ne répond.",
+    "partout où ce numéro se présente.",
+  numberIdentityVoicemailLabel: "Accueil de la messagerie vocale",
   numberIdentityAwayLabel: "Réponse en dehors des heures d'ouverture",
-  numberIdentityAwayHint:
-    "Le texto envoyé quand quelqu'un écrit à cette ligne en dehors de vos " +
-    "heures d'ouverture.",
   numberIdentityMctbTextLabel: "Texto d'appel manqué",
-  numberIdentityMctbTextHint:
-    "Ce qu'un appelant reçoit quand personne ne répond et qu'il raccroche.",
 
   offRampTitle: "Dites à vos clients où vous êtes rendus",
   offRampLead:
@@ -1854,8 +1823,8 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   usageCapMostExtra: "Au plus {amount} de plus par mois.",
   usageCapSaved: "Votre plafond de dépenses est maintenant de {count} messages.",
   usagePausedTexts: "Les envois sont en pause jusqu'au {date}. Vous avez atteint votre plafond de dépenses. Les textos entrants arrivent toujours.",
-  usagePausedCalls: "Les appels sont en pause jusqu'au {date}. Vous avez atteint votre plafond de dépenses. Les appelants manqués reçoivent toujours votre texto de rappel.",
-  usagePausedBoth: "Les envois et les appels sont en pause jusqu'au {date}. Vous avez atteint votre plafond de dépenses. Les textos entrants arrivent toujours, et les appelants manqués reçoivent toujours votre texto de rappel.",
+  usagePausedCalls: "Les appels sont en pause jusqu'au {date}. Vous avez atteint votre plafond de dépenses. Les appels manqués reçoivent toujours votre texto de rappel.",
+  usagePausedBoth: "Les envois et les appels sont en pause jusqu'au {date}. Vous avez atteint votre plafond de dépenses. Les textos entrants arrivent toujours, et les appels manqués reçoivent toujours votre texto de rappel.",
   usageNearCapMessages: "Les envois s'arrêtent bientôt. Vous avez utilisé {used} des {cap} messages que permet votre plafond de dépenses.",
   usageNearCapMinutes: "Les appels s'arrêtent bientôt. Vous avez utilisé {used} des {cap} minutes que permet votre plafond de dépenses.",
   usageRaiseCap: "Relever le plafond",

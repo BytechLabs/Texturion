@@ -75,7 +75,8 @@ struct OtherTaskRow: View {
 private struct LinkPress<Label: View>: View {
     let link: TaskLink
     let spoken: String
-    let onRemove: @MainActor (TaskLink) -> Void
+    /// Nil for somebody who can only look.
+    let onRemove: (@MainActor (TaskLink) -> Void)?
     @ViewBuilder let label: () -> Label
 
     @Environment(\.appLocale) private var appLocale
@@ -88,14 +89,14 @@ private struct LinkPress<Label: View>: View {
         OpensTask(taskId: link.task_id, spoken: spoken, label: label)
             // The line through it can't be heard.
             .accessibilityValue(link.done ? AppStrings.translate(appLocale, "taskRefs.stateDone") : "")
-            .recordContextMenu(Self.remove) { _, _ in onRemove(link) }
+            .recordContextMenu(onRemove == nil ? [] : Self.remove) { _, _ in onRemove?(link) }
     }
 }
 
 /// What can't start until another task is done, said right under its name.
 struct TaskBlockers: View {
     let links: [TaskLink]
-    let onRemove: @MainActor (TaskLink) -> Void
+    let onRemove: (@MainActor (TaskLink) -> Void)?
 
     @Environment(\.appLocale) private var appLocale
 
@@ -114,7 +115,7 @@ struct TaskBlockers: View {
 /// What waits on this task, and the task it belongs to. Links are added from the task's menu.
 struct TaskLinksSection: View {
     let links: [TaskLink]
-    let onRemove: @MainActor (TaskLink) -> Void
+    let onRemove: (@MainActor (TaskLink) -> Void)?
 
     @Environment(\.appLocale) private var appLocale
 

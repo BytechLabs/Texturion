@@ -95,7 +95,9 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.Call
 import com.loonext.android.core.model.CallOutcome
 import com.loonext.android.core.model.CompanyView
+import com.loonext.android.core.model.Capability
 import com.loonext.android.core.model.Me
+import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.model.Member
 import com.loonext.android.core.model.NumberStatus
 import com.loonext.android.core.model.PhoneNumberSummary
@@ -373,8 +375,8 @@ fun CallsScreen(
     }.collectAsStateWithLifecycle()
     val company = settingsCompany ?: me.company
     // From the whole log, so the offer keeps its place while the filter changes.
-    val textBackOffered = remember(company, defaultLog, me.memberships) {
-        val role = me.memberships.firstOrNull { it.company_id == companyId }?.role
+    val role = me.memberships.firstOrNull { it.company_id == companyId }?.role
+    val textBackOffered = remember(company, defaultLog, role) {
         company?.id == companyId && offersTextBack(company, role, defaultLog?.calls.orEmpty())
     }
 
@@ -674,7 +676,7 @@ fun CallsScreen(
         }
 
         // #732: Dial is the tab's one main action, the shared button.
-        MainActionButton(
+        if (MemberRole.has(role, Capability.CONVERSATIONS_SEND)) MainActionButton(
             icon = Icons.Outlined.Dialpad,
             contentDescription = t("contactsTasks.dialANumber"),
             onClick = {

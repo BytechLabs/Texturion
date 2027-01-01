@@ -46,6 +46,7 @@ import type { ConversationStatus } from "@/lib/api/types";
 import { contactDisplayName, formatPhone } from "@/lib/format/phone";
 import { CopyablePhoneNumber } from "@/components/ui/copyable-phone-number";
 import { ContactSigns } from "@/components/blocked/contact-signs";
+import { useCanReachCustomers, useCanWrite } from "@/lib/hooks/use-may";
 import { threadHref } from "@/lib/inbox/thread-href";
 
 /** ts_headline snippets carry <b> markers; the palette renders plain text. */
@@ -283,6 +284,8 @@ export function CommandPalette() {
   const search = useSearch(open ? query : "");
   // #515: which Settings destinations this role may actually be offered.
   const canOpen = useCanOpenSettings();
+  const canReach = useCanReachCustomers();
+  const canWrite = useCanWrite();
   const searching = query.trim().length >= 2;
   // cmdk's <CommandEmpty> is driven by its own filtered count, which is
   // meaningless while `shouldFilter` is off (the API already ranked). So in
@@ -302,8 +305,8 @@ export function CommandPalette() {
   const settingHits = useSettingsHits(searching ? query : "", noHits);
   // The actions and pages are results like the others: only those that match.
   const offers = (words: string) => !searching || hasWords(words, query);
-  const newConversation = offers(t("shell.newConversation"));
-  const newTask = offers(t("tasks.newTask"));
+  const newConversation = canReach && offers(t("shell.newConversation"));
+  const newTask = canWrite && offers(t("tasks.newTask"));
   const pages = NAV_ACTIONS.filter((action) => offers(navWords(action, t)));
   // Settings wait for the search, so the first row stays the one Enter opens.
   const settled = !searching || results !== undefined || search.isError;
@@ -379,7 +382,7 @@ export function CommandPalette() {
         )}
 
         {/* Context actions on the open conversation lead the palette (§1.2). */}
-        {conversationId && !searching && (
+        {conversationId && canWrite && !searching && (
           <ConversationActions conversationId={conversationId} onDone={close} />
         )}
 

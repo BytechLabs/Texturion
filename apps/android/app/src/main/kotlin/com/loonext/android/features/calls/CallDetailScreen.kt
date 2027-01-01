@@ -37,7 +37,9 @@ import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.Call
+import com.loonext.android.core.model.Capability
 import com.loonext.android.core.model.Me
+import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.features.activity.ActivityRecordType
 import com.loonext.android.features.activity.ActivityTimeline
@@ -162,6 +164,7 @@ fun CallDetailScreen(
             repo = repo,
             companyId = companyId,
             actions = actions,
+            canWrite = MemberRole.has(me.memberships.firstOrNull { it.company_id == companyId }?.role, Capability.CONVERSATIONS_NOTE),
             modifier = modifier,
             onOpenConversation = onOpenConversation,
             onOpenContact = onOpenContact,
@@ -180,6 +183,7 @@ private fun CallDetailBody(
     repo: CallsRepository,
     companyId: String,
     actions: CallRecordActions,
+    canWrite: Boolean,
     modifier: Modifier,
     onOpenConversation: (String) -> Unit,
     onOpenContact: (String) -> Unit,
@@ -304,7 +308,7 @@ private fun CallDetailBody(
                             transcriptShown = true,
                         )
                     }
-                    if (call.voicemail_task != null && call.conversation_id != null) {
+                    if (call.voicemail_task != null && call.conversation_id != null && canWrite) {
                         CallTaskButton(
                             graph = graph,
                             companyId = companyId,

@@ -104,7 +104,7 @@ struct ContactDetailsSection: View {
     /// Nil for somebody who can only read.
     let onEdit: (@MainActor () -> Void)?
     let onText: (@MainActor (String) -> Void)?
-    let onCall: @MainActor (String) -> Void
+    let onCall: (@MainActor (String) -> Void)?
 
     @Environment(\.appLocale) private var appLocale
 
@@ -113,6 +113,10 @@ struct ContactDetailsSection: View {
     }
 
     var body: some View {
+        if onEdit != nil || !rows.isEmpty { section }
+    }
+
+    private var section: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
                 TaskSectionTitle(text: t("contactsTasks.tabDetails"))
@@ -181,7 +185,7 @@ struct ContactDetailsSection: View {
     private func numberActions(_ number: String, isOptedOut: Bool) -> some View {
         if !isOptedOut {
             if let onText { Button(t("contactsTasks.textAction")) { onText(number) } }
-            Button(t("contactsTasks.phoneCall")) { onCall(number) }
+            if let onCall { Button(t("contactsTasks.phoneCall")) { onCall(number) } }
         }
         Button(t("contactsTasks.copyNumber")) { copyPhoneNumber(number, locale: appLocale) }
     }

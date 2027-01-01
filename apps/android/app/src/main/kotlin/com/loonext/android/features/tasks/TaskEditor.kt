@@ -77,6 +77,9 @@ internal class TaskEditor(
     private var deleting = false
     private var checklistChanges = 0
 
+    /** Notes that did not save, and the saved ones each was written over. */
+    private val unsavedNotes = mutableMapOf<String, String>()
+
     /** What the customer's photos are waiting on. */
     var photosWait by mutableStateOf<PhotosWait?>(null)
         private set
@@ -96,7 +99,12 @@ internal class TaskEditor(
 
     fun rename(title: String) = save { mutations.rename(companyId, taskId, title, it) }
 
-    fun setNotes(notes: String) = save { mutations.describe(companyId, taskId, notes, it) }
+    /** [was] is the text the notes were written over, so the server keeps what a colleague added meanwhile. */
+    fun setNotes(notes: String, was: String) = save { scope ->
+        val base = unsavedNotes[was] ?: was
+        unsavedNotes[notes] = base
+        mutations.describe(companyId, taskId, notes, base, scope).also { unsavedNotes -= notes }
+    }
 
     fun setAddress(line: String) = save { mutations.setAddress(companyId, taskId, readAddress(line), it) }
 

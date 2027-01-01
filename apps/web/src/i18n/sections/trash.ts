@@ -209,7 +209,7 @@ export const trashFr: Translated<typeof trashEn> = {
   quoted: "« {text} »",
   callOutcomeAnswered: "Répondu",
   callOutcomeMissed: "Manqué",
-  callOutcomeVoicemail: "Allé à la boîte vocale",
+  callOutcomeVoicemail: "Allé à la messagerie vocale",
   callWithVoicemail: "Comprend un message vocal",
   voicemailLength: "Message vocal, {duration}",
   deletedByLine: "Supprimé {when} par {who}",

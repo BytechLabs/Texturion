@@ -48,16 +48,12 @@ final class DuplicateLabelTests: XCTestCase {
         XCTAssertEqual(choice("Dana Reyes", nil).detail, "(415) 555-0104\n\u{00A0}")
     }
 
-    func testNamesThePersonAndTheNumberTogether() {
-        XCTAssertEqual(
-            "Mike ((415) 555-0501)",
-            describeContact("Mike", "+14155550501")
-        )
+    func testACustomerGoesByTheName() {
+        XCTAssertEqual("Mike", describeContact(" Mike ", "+14155550501"))
     }
 
     func testFallsBackToTheNumberWhenARecordHasNoName() {
-        // A phantom contact from a typo usually has nothing else to show, and
-        // an empty parenthesis would read as a bug.
+        // A phantom contact from a typo usually has nothing else to show.
         XCTAssertEqual("(415) 555-0501", describeContact(nil, "+14155550501"))
         XCTAssertEqual("(415) 555-0501", describeContact("   ", "+14155550501"))
     }

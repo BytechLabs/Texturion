@@ -30,6 +30,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.requestFocus
 import androidx.core.content.IntentCompat
 import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.core.model.TextOffer
@@ -75,7 +76,7 @@ class TaskDetailTest {
 
     private val opened = mutableListOf<String>()
 
-    private fun show(vararg fields: String, waitFor: String = "Fix the sink", zone: ZoneId = ZoneId.systemDefault()) {
+    private fun show(vararg fields: String, waitFor: String = "Fix the sink", zone: ZoneId = ZoneId.systemDefault(), role: String = "owner") {
         server.task = TaskTestServer.task("Fix the sink", *fields)
         compose.setContent {
             LoonextTheme {
@@ -85,7 +86,7 @@ class TaskDetailTest {
                             graph = server.graph,
                             mutations = TaskMutations(server.graph.api),
                             companyId = "co_1",
-                            me = previewMe(),
+                            me = previewMe(role),
                             taskId = "t1",
                             onBack = { opened += "back" },
                             onOpenConversation = { id, message -> opened += "conversation $id $message" },
@@ -145,6 +146,29 @@ class TaskDetailTest {
         for (hidden in rest + listOf("Save", "Normal", "Directions")) assertTrue(hidden, !shows(hidden))
         press("More")
         for (offer in rest) compose.onAllNodes(hasText(offer) and hasClickAction()).assertCountEquals(1)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `someone who can only look reads all of it and is offered nothing`() {
+        show(
+            """"due_on":"${LocalDate.now().plusDays(1)}","priority":"high","assignee_ids":["usr_2"],"description":"Shut the water off first"""",
+            """"labels":[{"id":"g1","name":"Warranty"}],"addr_street":"14 Birch Lane","addr_city":"Napa"""",
+            """"repeat":{"kind":"schedule","unit":"month","every":1},"checklist":[{"id":"l1","text":"Buy the trap","done":true}]""",
+            role = "read_only",
+        )
+        for (said in listOf("High", "Shut the water off first", "14 Birch Lane, Napa", "Warranty", "Buy the trap")) waitForText(said)
+        for (offer in listOf("Book a time", "Assign someone", "Repeat", "More", "High", "Warranty")) {
+            compose.onAllNodes(hasText(offer) and hasClickAction()).assertCountEquals(0)
+        }
+        compose.onAllNodesWithContentDescription("Mark done").assertCountEquals(0)
+        compose.onAllNodes(hasSetTextAction()).assertCountEquals(0)
+        // It can still be followed, and the way there is for everybody.
+        compose.onAllNodes(hasText("Directions") and hasClickAction()).assertCountEquals(1)
+        compose.keepPicture("task-to-read")
+        compose.onNodeWithContentDescription("Task actions").performClick()
+        assertTrue(shows("Notify me of changes"))
+        for (change in listOf("Link a task", "Customer confirmed", "Remove customer")) assertTrue(change, !shows(change))
     }
 
     @Test
@@ -614,7 +638,24 @@ class TaskDetailTest {
         waitForText("Repeating task")
         press("This and future")
         waitForSent()
-        assertEquals("""PATCH /v1/tasks/t1 {"description":"Bring the ladder","scope":"future"}""", server.sent.single())
+        assertEquals("""PATCH /v1/tasks/t1 {"description":"Bring the ladder","description_was":"","scope":"future"}""", server.sent.single())
+    }
+
+    @Test
+    fun `details that did not save go again over what is really stored`() {
+        show(""""description":"Bring the ladder","addr_street":"14 Birch Lane"""")
+        refuseWrites()
+        field("Details").performTextReplacement("Bring the ladder and a torch")
+        field("Address").requestFocus()
+        waitForText("It could not be saved.")
+        server.refusal = null
+        field("Details").performTextReplacement("Bring the ladder, a torch and tape")
+        field("Address").requestFocus()
+        waitForSent(2)
+        assertEquals(
+            """PATCH /v1/tasks/t1 {"description":"Bring the ladder, a torch and tape","description_was":"Bring the ladder"}""",
+            server.sent.last(),
+        )
     }
 
     @Test

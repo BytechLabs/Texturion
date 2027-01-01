@@ -236,6 +236,8 @@ export interface ContactPatch {
   name?: string | null;
   address?: string | null;
   notes?: string | null;
+  /** What the notes were written over. What a colleague added since then stays. */
+  notes_was?: string | null;
   /**
    * #292/D49: correct the area-code inference, or null to go back to
    * inferring — which is what you want after fixing a wrong NUMBER rather than
@@ -249,9 +251,8 @@ export interface ContactPatch {
    */
   locale?: Locale | null;
   /**
-   * #291: the workspace's own fields, as a WHOLE object. A partial send would
-   * drop every value it left out — the API stores what it is given, because
-   * merging would leave no way to clear one.
+   * #291: answers to the workspace's own fields. Only the changed ones: the rest
+   * stay as they are, also when a colleague changed them. An empty text clears one.
    */
   custom_fields?: Record<string, string>;
   /** §5 consent attestation — only literal true has meaning. */
@@ -533,6 +534,13 @@ export function invalidateDuplicates(
   });
 }
 
+/** Merging and unmerging give conversations, calls, tasks and money another customer. */
+function refreshCustomers(queryClient: QueryClient, companyId: string) {
+  for (const about of ["contacts", "conversations", "calls", "tasks", "quotes", "payments", "for-you"]) {
+    void queryClient.invalidateQueries({ queryKey: [companyId, about] });
+  }
+}
+
 /**
  * #246 — POST /v1/contacts/:id/merge.
  *
@@ -555,14 +563,7 @@ export function useMergeContacts() {
         companyId,
         body: { into_contact_id: input.intoContactId },
       }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: [companyId, "contacts"],
-      });
-      void queryClient.invalidateQueries({
-        queryKey: keys.conversations.lists(companyId),
-      });
-    },
+    onSuccess: () => refreshCustomers(queryClient, companyId),
   });
 }
 
@@ -710,8 +711,8 @@ export function useRemoveContactAddress(contactId: string) {
  * #246 / #695 - POST /v1/contacts/:id/unmerge: put the folded-in record back.
  *
  * The id is the RECORD THAT WAS FOLDED IN (`merged_from.id` on the survivor's
- * detail), not the survivor's. Restores that contact and its number; the
- * conversations stay where they are, which the confirmation says out loud.
+ * detail), not the survivor's. Restores that contact with its number, and what
+ * was theirs goes back to them.
  */
 export function useUnmergeContact() {
   const companyId = useCompanyId();
@@ -722,12 +723,7 @@ export function useUnmergeContact() {
         method: "POST",
         companyId,
       }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: [companyId, "contacts"] });
-      void queryClient.invalidateQueries({
-        queryKey: keys.conversations.lists(companyId),
-      });
-    },
+    onSuccess: () => refreshCustomers(queryClient, companyId),
   });
 }
 

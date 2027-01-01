@@ -248,6 +248,53 @@ final class NumbersSectionTests: XCTestCase {
         )
     }
 
+    func testHowANumberAnswersInBothThemes() async throws {
+        try await answering("number answers")
+        try await answering("number answers ring open", opened: .ring_strategy)
+        try await answering("number answers greeting open", opened: .voicemail_greeting)
+    }
+
+    private func answering(_ name: String, opened: NumberSetting? = nil) async throws {
+        let company = try workspace()
+        let me = Me(user_id: "u1", display_name: "Jo Painter", memberships: [], email_state: nil, company: nil)
+        try await keepPictures(
+            name,
+            height: 1_100,
+            answers: [
+                "GET /v1/voicemail-greetings": """
+                {"data":[{"id":"g1","name":"Weekend greeting","created_at":"2026-09-14T15:00:00Z"}],"next_cursor":null}
+                """,
+                "GET /v1/numbers/n1/identity": """
+                {"label":{"value":"Main office","inherited":false},\
+                "voicemail_greeting":{"value":"You've reached the main office. Leave a message.","inherited":false},\
+                "away_message":{"value":null,"inherited":true},"mctb_enabled":{"value":true,"inherited":true},\
+                "mctb_message":{"value":null,"inherited":true},"timezone":{"value":null,"inherited":true},\
+                "business_hours":{"value":null,"inherited":true},"voicemail_greeting_id":{"value":null,"inherited":true},\
+                "after_hours_calls":{"value":"voicemail","inherited":false},\
+                "after_hours_greeting_id":{"value":null,"inherited":true},\
+                "ring_strategy":{"value":"in_turn","inherited":false},"ring_seconds":{"value":25,"inherited":true}}
+                """,
+            ],
+            until: "GET /v1/numbers/n1/identity"
+        ) { server in
+            let store = signedInStore()
+            let graph = AppGraph(sessionStore: store, transport: server)
+            NumberIdentitySheet(
+                scope: SettingsScope(
+                    graph: graph,
+                    repo: SettingsRepository(api: graph.api, sessionStore: store),
+                    companyId: "c1",
+                    me: me,
+                    role: "owner",
+                    showMessage: { _ in }
+                ),
+                company: company,
+                number: row(e164: "+14155550100"),
+                openRow: opened
+            )
+        }
+    }
+
     private func number(_ e164: String) -> String {
         """
         {"id":"n\(e164)","status":"active","country":"US","number_e164":"\(e164)","source":"provisioned",\
@@ -255,12 +302,8 @@ final class NumbersSectionTests: XCTestCase {
         """
     }
 
-    private func picture(
-        _ name: String, numbers: [String], ports: String = "", landlines: String = "",
-        registration: String? = nil, height: CGFloat
-    ) async throws {
-        func page(_ rows: String) -> String { "{\"data\":[\(rows)],\"next_cursor\":null}" }
-        let company: CompanyView = try decode(
+    private func workspace() throws -> CompanyView {
+        try decode(
             """
             {"id":"c1","name":"Brightside Plumbing","country":"US","us_texting_enabled":true,\
             "requested_area_code":"415","timezone":"America/Los_Angeles","subscription_status":"active",\
@@ -268,6 +311,14 @@ final class NumbersSectionTests: XCTestCase {
             "created_at":"2026-07-01T00:00:00Z","updated_at":"2026-07-01T00:00:00Z"}
             """
         )
+    }
+
+    private func picture(
+        _ name: String, numbers: [String], ports: String = "", landlines: String = "",
+        registration: String? = nil, height: CGFloat
+    ) async throws {
+        func page(_ rows: String) -> String { "{\"data\":[\(rows)],\"next_cursor\":null}" }
+        let company = try workspace()
         let me = Me(user_id: "u1", display_name: "Jo Painter", memberships: [], email_state: nil, company: nil)
         let approved = #""status":"approved","submission_count":1,"approved_at":"2026-09-14T15:00:00Z"}"#
         try await keepPictures(

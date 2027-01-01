@@ -248,4 +248,58 @@ begin
   raise notice 'SR-6 PASSED: api_spam_review is service-role only';
 end $$;
 
+-- ===========================================================================
+-- SR-7. Undo, and "Not spam", bring the conversation back into the inbox.
+-- ===========================================================================
+do $$
+declare
+  c42 constant uuid := 'd1000000-0000-4000-8000-000000000042';
+  c43 constant uuid := 'd1000000-0000-4000-8000-000000000043';
+  c44 constant uuid := 'd1000000-0000-4000-8000-000000000044';
+  before public.conversations;
+  after public.conversations;
+begin
+  update public.conversations set is_spam = false, spam_reviewed_at = null where id = c42 returning * into after;
+  if after.status is distinct from 'new' or after.closed_at is not null then
+    raise exception 'SR-7 FAILED: a customer who wrote as spam is still %', after.status;
+  end if;
+  if after.last_message_at < now() - interval '3 days' or after.awaiting_reply_since is null then
+    raise exception 'SR-7 FAILED: what they wrote meanwhile does not count';
+  end if;
+
+  -- A slip and its undo.
+  before := after;
+  update public.conversations set is_spam = true, status = 'closed', closed_at = now() where id = c42;
+  update public.conversations set is_spam = false where id = c42 returning * into after;
+  if (after.status, after.closed_at, after.last_message_at, after.awaiting_reply_since)
+     is distinct from (before.status, before.closed_at, before.last_message_at, before.awaiting_reply_since) then
+    raise exception 'SR-7 FAILED: undo gave % and % for % and %',
+      after.status, after.awaiting_reply_since, before.status, before.awaiting_reply_since;
+  end if;
+
+  -- Claimed or closed by mistake: the customer still waits for an answer.
+  update public.conversations set status = 'closed', closed_at = now() where id = c42;
+  update public.conversations set status = 'new', closed_at = null where id = c42 returning * into after;
+  if after.awaiting_reply_since is distinct from before.awaiting_reply_since then
+    raise exception 'SR-7 FAILED: undoing a close forgot that they wait';
+  end if;
+
+  -- Nobody wrote since: it was closed before the mark, so it stays closed.
+  update public.messages set deleted_at = now() where conversation_id = c44 and direction = 'inbound';
+  update public.conversations set is_spam = false where id = c44 returning * into after;
+  if after.status is distinct from 'closed' then
+    raise exception 'SR-7 FAILED: a closed conversation came back as %', after.status;
+  end if;
+
+  -- There can be one open conversation with a customer on a number.
+  insert into public.conversations (company_id, contact_id, phone_number_id, contact_phone_e164, status)
+  select company_id, contact_id, phone_number_id, contact_phone_e164, 'open' from public.conversations where id = c43;
+  update public.conversations set is_spam = false where id = c43 returning * into after;
+  if after.status is distinct from 'closed' then
+    raise exception 'SR-7 FAILED: a second open conversation with one customer';
+  end if;
+
+  raise notice 'SR-7 PASSED: not spam means back in the inbox';
+end $$;
+
 rollback;

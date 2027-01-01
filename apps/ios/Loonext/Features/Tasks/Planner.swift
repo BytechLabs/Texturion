@@ -75,8 +75,8 @@ struct Planner: View {
                     ZoneLine(zone: workspaceCalendar(timeZoneId: me.company?.timezone).timeZone)
                 }
                 VStack(spacing: 8) {
-                    if let shown {
-                        ToBookLine(week: shown, onBookAll: canBook ? bookAll : nil, onPick: pick)
+                    if let shown, canBook {
+                        ToBookLine(week: shown, onBookAll: bookAll, onPick: pick)
                     }
                     weekBar
                     dayStrip
@@ -322,7 +322,7 @@ struct Planner: View {
     }
 
     private func pick(_ task: PlannerTask) {
-        if canBook { form = BookingStart(taskId: task.id, from: max(date, today)) } else { openTask(task.id) }
+        form = BookingStart(taskId: task.id, from: max(date, today))
     }
 
     private func bookAll() { filling = true }

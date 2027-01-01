@@ -29,21 +29,25 @@ import { cn } from "@/lib/utils";
 import { AssigneeField } from "./assignee-field";
 import { dayInZone } from "./day-keys";
 import { DueField } from "./due-field";
-import { AddButton, FieldButton, FieldLink, FieldRow, FieldText, PromptButton } from "./field-row";
+import { AddButton, FieldButton, FieldLink, FieldRow, FieldText, FieldValue, PromptButton } from "./field-row";
+import { ReferenceText } from "./reference-text";
 import { useTaskClock } from "./task-clock";
 import { dueText, dueWhen } from "./task-due";
 import type { TaskDue } from "./task-due";
 import { AGAIN_AFTER, draftSummary, firstRepeatDay, isFlaggedPriority, PRIORITY_CHOICES, priorityLabelKey } from "./task-planning";
 import type { RepeatDraft } from "./task-planning";
-import { EditableLabelChips, LabelPicker, PRIORITY_SIGNS, RepeatField } from "./task-planning-ui";
+import { EditableLabelChips, LabelChips, LabelPicker, PRIORITY_SIGNS, RepeatField } from "./task-planning-ui";
 import { routeHref } from "./task-route";
 import { formatWhen } from "./task-when";
+import { useCrewNames } from "./use-crew-names";
 
 const CUSTOMER_CHOICES = 8;
 const ADDRESS_MAX_LENGTH = 200;
 const NOTES_MAX_LENGTH = 5000;
 
 export interface TaskFieldsProps {
+  /** Nothing to press but what opens something: what it says is text, and nothing is offered. */
+  readOnly?: boolean;
   due: TaskDue | null;
   onDue: (due: TaskDue | null) => void;
   /** Late, and still open. */
@@ -76,7 +80,8 @@ export interface TaskFieldsProps {
   /** Where an address that nobody typed came from. */
   addressSource?: string | null;
   notes: string;
-  onNotes: (notes: string) => void;
+  /** `was` is what it was written over, so a colleague's words stay. */
+  onNotes: (notes: string, was: string) => void;
   /** Left out once there is a checklist, and before the task exists. */
   onAddChecklist?: () => void;
   priority: TaskPriority | undefined;
@@ -114,6 +119,7 @@ type Detail = "checklist" | "due" | "customer" | "address" | "notes" | "priority
  * and after it exists.
  */
 export function TaskFields({
+  readOnly = false,
   due, onDue, overdue, dueMarks, blockers, booking, bookedDay, assigneeIds, peopleAreNamed = false, onAssignees, customer, onCustomer, onMyWay, told, threadLink, reminder, address,
   onAddress,  addressSource, notes, onNotes, onAddChecklist, priority, onPriority, labels, onAddLabel, onNewLabel, onRemoveLabel, repeat, onRepeat,
   repeatSaved = false, textingCustomer, onBook, finished, onAgain, nextOne, lastOne,
@@ -122,6 +128,7 @@ export function TaskFields({
   const t = useT();
   const hasTeammates = useHasTeammates();
   const clock = useTaskClock();
+  const crewNames = useCrewNames();
   const flagged = isFlaggedPriority(priority);
   /** The empty detail being filled in, which has its row until another one is. */
   const [adding, setAdding] = useState<Detail | null>(null);
@@ -143,6 +150,9 @@ export function TaskFields({
       onRepeat(next, day === null ? null : { day, time: null });
     },
   };
+  const dueWords = due
+    ? t(overdue ? "thread.leadWasDue" : "tasks.dueWhen", { when: formatWhen(dueWhen(due, clock), clock, t) })
+    : t("tasks.addDueDate");
   const labelPicker = { taken: labels.map((label) => label.name), onPick: onAddLabel, onCreate: onNewLabel };
 
   return (
@@ -150,27 +160,33 @@ export function TaskFields({
       {finished}
       {isShown("priority", flagged) && (
         <FieldRow icon={flagged ? PRIORITY_SIGNS[priority].icon : Flag} iconClass={flagged ? PRIORITY_SIGNS[priority].ink : undefined}>
-          <PriorityMenu priority={priority} onPriority={onPriority} defaultOpen={adding === "priority"}>
-            <FieldButton empty={!flagged} className={cn(flagged && PRIORITY_SIGNS[priority].ink, flagged && "font-semibold")}>
-              {t(flagged ? priorityLabelKey(priority) : "tasks.priority")}
-            </FieldButton>
-          </PriorityMenu>
+          {readOnly && flagged ? (
+            <FieldValue className={cn(PRIORITY_SIGNS[priority].ink, "font-semibold")}>{t(priorityLabelKey(priority))}</FieldValue>
+          ) : (
+            <PriorityMenu priority={priority} onPriority={onPriority} defaultOpen={adding === "priority"}>
+              <FieldButton empty={!flagged} className={cn(flagged && PRIORITY_SIGNS[priority].ink, flagged && "font-semibold")}>
+                {t(flagged ? priorityLabelKey(priority) : "tasks.priority")}
+              </FieldButton>
+            </PriorityMenu>
+          )}
         </FieldRow>
       )}
       {blockers}
       {booking}
       {isShown("due", due !== null && !done) && (
         <FieldRow icon={CalendarDays} action={dueMarks} late={overdue}>
-          <DueField value={due} onCommit={onDue} defaultOpen={adding === "due"}>
-            <FieldButton empty={!due}>
-              {due ? t(overdue ? "thread.leadWasDue" : "tasks.dueWhen", { when: formatWhen(dueWhen(due, clock), clock, t) }) : t("tasks.addDueDate")}
-            </FieldButton>
-          </DueField>
+          {readOnly ? <FieldValue>{dueWords}</FieldValue> : (
+            <DueField value={due} onCommit={onDue} defaultOpen={adding === "due"}>
+              <FieldButton empty={!due}>{dueWords}</FieldButton>
+            </DueField>
+          )}
         </FieldRow>
       )}
       {!peopleAreNamed && assigneeIds.length > (hasTeammates ? 0 : 1) && (
         <FieldRow icon={Users}>
-          <AssigneeField ariaLabel={t("tasks.assignee")} value={assigneeIds} onCommit={onAssignees} />
+          {readOnly
+            ? <FieldValue>{crewNames(assigneeIds).join(", ")}</FieldValue>
+            : <AssigneeField ariaLabel={t("tasks.assignee")} value={assigneeIds} onCommit={onAssignees} />}
         </FieldRow>
       )}
       {(customer ?? onCustomer) && isShown("customer", customer !== null) && (
@@ -211,45 +227,55 @@ export function TaskFields({
           </Button>
         )}
       >
-        <FieldText
-          value={address}
-          onCommit={onAddress}
-          maxLength={ADDRESS_MAX_LENGTH}
-          aria-label={t("tasks.address")}
-          placeholder={t("tasks.addAddress")}
-          autoComplete="off"
-          ref={adding === "address" ? focusField : undefined}
-        />
+        {readOnly ? <FieldValue>{address}</FieldValue> : (
+          <FieldText
+            value={address}
+            onCommit={onAddress}
+            maxLength={ADDRESS_MAX_LENGTH}
+            aria-label={t("tasks.address")}
+            placeholder={t("tasks.addAddress")}
+            autoComplete="off"
+            ref={adding === "address" ? focusField : undefined}
+          />
+        )}
         {addressSource && <p className="px-2 pb-1 text-xs text-app-muted">{addressSource}</p>}
       </FieldRow>}
       {isShown("notes", notes !== "") && <FieldRow icon={AlignLeft}>
-        <FieldText
-          multiline
-          references
-          value={notes}
-          onCommit={onNotes}
-          maxLength={NOTES_MAX_LENGTH}
-          aria-label={t("tasks.details")}
-          placeholder={t("tasks.addDetails")}
-          ref={adding === "notes" ? focusField : undefined}
-        />
+        {readOnly ? <FieldValue><ReferenceText text={notes} /></FieldValue> : (
+          <FieldText
+            multiline
+            references
+            value={notes}
+            onCommit={onNotes}
+            maxLength={NOTES_MAX_LENGTH}
+            aria-label={t("tasks.details")}
+            placeholder={t("tasks.addDetails")}
+            ref={adding === "notes" ? focusField : undefined}
+          />
+        )}
       </FieldRow>}
       {lastOne}
       {nextOne}
       {repeat && !nextOne && (
         <FieldRow icon={Repeat}>
-          <RepeatField {...repeatField}><FieldButton>{draftSummary(repeat, countsFrom, t)}</FieldButton></RepeatField>
+          {readOnly
+            ? <FieldValue>{draftSummary(repeat, countsFrom, t)}</FieldValue>
+            : <RepeatField {...repeatField}><FieldButton>{draftSummary(repeat, countsFrom, t)}</FieldButton></RepeatField>}
         </FieldRow>
       )}
       {(labels.length > 0 || adding === "label") && (
         <FieldRow icon={TagIcon}>
           <div className="flex min-h-9 flex-wrap items-center gap-1.5 px-2 py-1">
-            <EditableLabelChips labels={labels} onRemove={onRemoveLabel} />
-            <LabelPicker {...labelPicker} defaultOpen={adding === "label"}><AddButton icon={Plus}>{t("tasks.addLabel")}</AddButton></LabelPicker>
+            {readOnly ? <LabelChips labels={labels.map(({ key, name }) => ({ id: key, name }))} max={labels.length} /> : (
+              <>
+                <EditableLabelChips labels={labels} onRemove={onRemoveLabel} />
+                <LabelPicker {...labelPicker} defaultOpen={adding === "label"}><AddButton icon={Plus}>{t("tasks.addLabel")}</AddButton></LabelPicker>
+              </>
+            )}
           </div>
         </FieldRow>
       )}
-        <Offers
+        {!readOnly && <Offers
           details={[
             !done && onAddChecklist && "checklist",
             !done && due === null && !offersDue && "due",
@@ -275,7 +301,7 @@ export function TaskFields({
           )}
           {!repeat && !done && <RepeatField {...repeatField}><PromptButton icon={Repeat}>{t("tasks.repeat")}</PromptButton></RepeatField>}
           {!repeat && done && onAgain && <AgainMenu onAgain={onAgain} />}
-        </Offers>
+        </Offers>}
     </div>
   );
 }

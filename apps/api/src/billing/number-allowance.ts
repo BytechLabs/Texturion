@@ -248,8 +248,9 @@ export function heldNumbersCopy(args: {
     `and you have more than that, so ${args.held.length === 1 ? "this" : "these"} ` +
     `${plural} on hold: ${list}\n\n` +
     `A number on hold has NOT been given up. We are still holding it for you, ` +
-    `texts and calls still reach it, and nothing in its history has been ` +
-    `touched. You just can't send or answer from it while it's on hold.\n\n` +
+    `texts still arrive, and nothing in its history has been touched. While ` +
+    `it's on hold you can't send from it, and callers hear that it isn't ` +
+    `taking calls.\n\n` +
     `${routes}\n`;
 
   return { subject, text };

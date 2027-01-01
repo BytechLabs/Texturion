@@ -45,6 +45,7 @@ import com.loonext.android.core.model.ReferralMoment
 import com.loonext.android.core.model.ForYouFollowUp
 import com.loonext.android.core.model.ForYouTask
 import com.loonext.android.ui.common.AppSnackbarHost
+import com.loonext.android.ui.common.rememberSaves
 import com.loonext.android.ui.common.showUndo
 import com.loonext.android.features.calls.CallsRepository
 import com.loonext.android.features.settings.SettingsRepository
@@ -65,9 +66,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 
 /**
@@ -119,6 +118,7 @@ fun ForYouTab(
     // #342: the review strip's two answers are one-shot mutations; the strip
     // refetches itself afterwards rather than patching a cache by hand.
     val coroutines = rememberCoroutineScope()
+    val saves = rememberSaves(graph)
     val queueKey = CacheKeys.forYou(companyId, selectedLine?.id)
     val state = key(queueKey) {
         rememberCacheFirst(graph.storeCache, queueKey, refreshKey) {
@@ -196,6 +196,7 @@ fun ForYouTab(
     // so asking on a tech's phone would be a 403 on every trip through the home
     // screen for a card they were never going to be shown.
     val role = me.memberships.firstOrNull { it.company_id == companyId }?.role
+    val canWrite = MemberRole.has(role, Capability.CONVERSATIONS_NOTE)
     val canCollectReferral = MemberRole.has(role, Capability.BILLING_MANAGE)
     val referralMoment = rememberCacheFirst(
         cache = graph.storeCache,
@@ -224,12 +225,12 @@ fun ForYouTab(
 
     // #342: spam marks that do not look like spam. Empty on nearly every day,
     // and deliberately NOT a badge or a push — a signal you find, not one that
-    // finds you.
+    // finds you. Only for somebody who may unmark one.
     val spamReview = rememberCacheFirst(
         cache = graph.storeCache,
         key = CacheKeys.spamReview(companyId),
         refreshKey = refreshKey,
-    ) { graph.forYouRepo.spamReview(companyId).data }
+    ) { if (canWrite) graph.forYouRepo.spamReview(companyId).data else emptyList() }
 
     // Recent calls (#165): the newest few, refetched on the same
     // realtime ticks as the queue (call.updated is in the filter below).
@@ -268,13 +269,11 @@ fun ForYouTab(
     // Any conversation/task/call movement can change the queue — refetch quietly.
     LaunchedEffect(companyId, me.user_id) {
         graph.realtime.events.collect { event ->
-            val ownRead = event.event == "read.conversation" &&
-                (event.payload["user_id"] as? JsonPrimitive)?.contentOrNull == me.user_id
             if (event.event.startsWith("message.") ||
                 event.event.startsWith("conversation.") ||
                 event.event.startsWith("task.") ||
                 event.event == PAYMENT_UPDATED ||
-                event.event.startsWith("call.") || ownRead
+                event.event.startsWith("call.") || event.isReadBy(me.user_id)
             ) {
                 refreshKey++
             }
@@ -400,7 +399,7 @@ fun ForYouTab(
         if (canText) ({ messageId -> MessagingRepository(graph.api).retry(companyId, messageId) }) else null
     val payments = remember(graph, companyId, locale, canText) {
         PaymentChanger(
-            PaymentsRepository(graph.api), companyId, coroutines, locale, notice, undoable,
+            PaymentsRepository(graph.api), companyId, saves, locale, notice, undoable,
             onChanged = {
                 runCatching { PaymentsRepository(graph.api).owed(companyId) }
                     .onSuccess { graph.storeCache.put(CacheKeys.moneyOwed(companyId), it) }
@@ -411,7 +410,7 @@ fun ForYouTab(
     }
     val quotes = remember(graph, companyId, locale, canText) {
         QuoteChaser(
-            QuotesRepository(graph.api), companyId, coroutines, locale, notice, undoable,
+            QuotesRepository(graph.api), companyId, saves, locale, notice, undoable,
             onChanged = {
                 runCatching { QuotesRepository(graph.api).outstanding(companyId) }
                     .onSuccess { graph.storeCache.put(CacheKeys.outstandingQuotes(companyId), it) }
@@ -511,7 +510,7 @@ fun ForYouTab(
         openCalls = onOpenCalls,
         openUnanswered = onOpenUnanswered,
         openLeadSources = onOpenLeadSources,
-        completeTask = { setDone(it, true) },
+        completeTask = { it: ForYouTask -> setDone(it, true) }.takeIf { canWrite },
         finishReminder = { finishReminder(it, true) },
         answerSpamReview = { conversationId, notSpam ->
             coroutines.launch {

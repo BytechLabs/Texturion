@@ -27,7 +27,7 @@ const { BASE, fetchSpy } = vi.hoisted(() => ({
   fetchSpy: vi.fn(),
 }));
 
-vi.mock(import("@/lib/company/provider"), () => ({ useCompanyId: () => "co-1" }));
+vi.mock("@/lib/company/provider", () => ({ useCompanyId: () => "co-1", useActiveCompany: () => ({ role: "member" }) }));
 // The business's time zone, which the shell already has.
 vi.mock("@/lib/api/companies", () => ({ useCompany: () => ({ data: undefined }) }));
 vi.mock(import("@/lib/push/use-unread-count"), () => ({

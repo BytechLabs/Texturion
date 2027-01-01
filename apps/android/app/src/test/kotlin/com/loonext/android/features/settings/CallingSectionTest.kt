@@ -256,6 +256,7 @@ class CallingSectionTest {
         compose.onNodeWithText("Delete").performClick()
         // The list and the workspace are both read again before the question closes.
         compose.waitUntil(timeoutMillis = 30_000) {
+            compose.waitForIdle()
             sent("GET /v1/company").isNotEmpty() && !isShown(hasText("Delete \"Greeting 1\"?"))
         }
         assertEquals(1, sent("DELETE /v1/voicemail-greetings/g1").size)

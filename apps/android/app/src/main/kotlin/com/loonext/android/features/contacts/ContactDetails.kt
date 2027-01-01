@@ -133,8 +133,9 @@ internal fun ContactDetailsSection(
     /** Null for somebody who can only read. */
     onEdit: (() -> Unit)?,
     onText: ((String) -> Unit)?,
-    onCall: (String) -> Unit,
+    onCall: ((String) -> Unit)?,
 ) {
+    if (onEdit == null && details.isEmpty() && tags.isEmpty()) return
     val context = LocalContext.current
     Column(Modifier.fillMaxWidth()) {
         ContactHeading(t("contactsTasks.tabDetails")) {
@@ -203,7 +204,7 @@ private fun PressableDetail(
 }
 
 @Composable
-private fun NumberDetail(detail: ContactDetail, onText: ((String) -> Unit)?, onCall: (String) -> Unit) {
+private fun NumberDetail(detail: ContactDetail, onText: ((String) -> Unit)?, onCall: ((String) -> Unit)?) {
     var open by remember { mutableStateOf(false) }
     val copy = phoneNumberCopyAction(detail.target, t("contactsTasks.copyNumber"))
     Box {
@@ -217,7 +218,7 @@ private fun NumberDetail(detail: ContactDetail, onText: ((String) -> Unit)?, onC
             onDismiss = { open = false },
             listOfNotNull(
                 onText?.takeUnless { detail.optedOut }?.let { LineAction(t("contactsTasks.textAction")) { it(detail.target) } },
-                if (detail.optedOut) null else LineAction(t("contactsTasks.phoneCall")) { onCall(detail.target) },
+                onCall?.takeUnless { detail.optedOut }?.let { LineAction(t("contactsTasks.phoneCall")) { it(detail.target) } },
                 LineAction(t("contactsTasks.copyNumber"), onSelect = copy),
             ),
         )

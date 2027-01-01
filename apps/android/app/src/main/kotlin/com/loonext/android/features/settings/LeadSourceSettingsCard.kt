@@ -19,7 +19,6 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -35,10 +34,10 @@ import com.loonext.android.ui.common.ChoiceCards
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.ItemRow
 import com.loonext.android.ui.common.SecondaryButton
+import com.loonext.android.ui.common.Saves
+import com.loonext.android.ui.common.rememberSaves
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -63,7 +62,7 @@ internal fun List<LeadSource>.withNumberOn(numberId: String, sourceId: String?):
 @Stable
 class LeadSourceList(
     private val scope: SettingsScope,
-    private val coroutines: CoroutineScope,
+    private val saves: Saves,
     private val locale: String,
 ) {
     private val repo = MessagingRepository(scope.graph.api)
@@ -118,7 +117,7 @@ class LeadSourceList(
     /** Runs [change], and puts the list back and says why when it fails. */
     fun save(change: suspend () -> Unit) {
         val before = all
-        coroutines.launch {
+        saves.launch {
             say {
                 try {
                     change()
@@ -144,10 +143,10 @@ class LeadSourceList(
 /** The sources, or null for somebody who can't change them. */
 @Composable
 internal fun rememberLeadSources(scope: SettingsScope): LeadSourceList? {
-    val coroutines = rememberCoroutineScope()
+    val saves = rememberSaves(scope.graph)
     val locale = LocalAppLocale.current
     if (!MemberRole.has(scope.role, Capability.SETTINGS_MANAGE)) return null
-    val sources = remember(scope.companyId, locale) { LeadSourceList(scope, coroutines, locale) }
+    val sources = remember(scope.companyId, locale) { LeadSourceList(scope, saves, locale) }
     LaunchedEffect(sources) { sources.say { sources.load() } }
     return sources
 }

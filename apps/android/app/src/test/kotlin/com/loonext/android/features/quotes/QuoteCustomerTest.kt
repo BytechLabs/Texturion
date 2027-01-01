@@ -113,7 +113,10 @@ class QuoteCustomerTest {
         waitFor("1,250")
         compose.keepPicture("quote-customer-sheet")
         compose.onNodeWithText("Send for", substring = true).performClick()
-        compose.waitUntil(5_000) { opened == "c9" }
+        compose.waitUntil(5_000) {
+            compose.waitForIdle()
+            opened == "c9"
+        }
 
         val body = Json.parseToJsonElement(server.sent.first { it.startsWith("POST /v1/quotes {") }.substringAfter("quotes ")).jsonObject
         assertEquals("k1", body.getValue("contact_id").jsonPrimitive.content)
@@ -145,7 +148,10 @@ class QuoteCustomerTest {
         compose.keepPicture("quote-customer-sheet-two-prices")
         compose.onNodeWithContentDescription("Name of price 2").performTextReplacement(" Pine steps ")
         compose.onNodeWithText("Send for", substring = true).performClick()
-        compose.waitUntil(5_000) { opened == "c9" }
+        compose.waitUntil(5_000) {
+            compose.waitForIdle()
+            opened == "c9"
+        }
 
         val body = Json.parseToJsonElement(server.sent.first { it.startsWith("POST /v1/quotes {") }.substringAfter("quotes ")).jsonObject
         assertEquals("90000", body.getValue("amount_cents").jsonPrimitive.content)
@@ -166,7 +172,10 @@ class QuoteCustomerTest {
         compose.onNodeWithContentDescription("Remove price 2").performClick()
         compose.onNodeWithContentDescription("Name of price 1").assertDoesNotExist()
         compose.onNodeWithText("Send for", substring = true).performClick()
-        compose.waitUntil(5_000) { opened == "c9" }
+        compose.waitUntil(5_000) {
+            compose.waitForIdle()
+            opened == "c9"
+        }
         assertTrue(server.sent.toString(), server.sent.any { it.startsWith("POST /v1/quotes {") && "\"options\":null" in it })
     }
 
@@ -181,7 +190,10 @@ class QuoteCustomerTest {
         price()
         compose.keepPicture("quote-customer-sheet-dark-fr")
         compose.onNodeWithText("Envoyer pour", substring = true).performClick()
-        compose.waitUntil(5_000) { opened == "c9" }
+        compose.waitUntil(5_000) {
+            compose.waitForIdle()
+            opened == "c9"
+        }
     }
 
     @Test

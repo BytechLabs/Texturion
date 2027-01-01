@@ -119,6 +119,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.loonext.android.AppGraph
+import com.loonext.android.end
 import com.loonext.android.core.auth.Session
 import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.core.data.CacheKeys
@@ -179,8 +180,6 @@ import com.loonext.android.telephony.CallPhase
 import com.loonext.android.telephony.CallSnapshot
 import com.loonext.android.ui.theme.LoonextTheme
 import java.io.File
-import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
@@ -339,7 +338,10 @@ class IssueEvidenceScreenshotTest {
 
     @After
     fun tearDown() {
-        if (::graph.isInitialized) runBlocking { graph.outbox.store.clear(); graph.appScope.coroutineContext.job.cancelAndJoin() }
+        if (::graph.isInitialized) {
+            runBlocking { graph.outbox.store.clear() }
+            graph.end()
+        }
         if (::server.isInitialized) server.close()
     }
 
@@ -537,7 +539,7 @@ class IssueEvidenceScreenshotTest {
                 callerE164 = call.caller_e164,
                 hasVoicemail = false,
                 canDelete = true,
-                canBlock = true,
+                canWrite = true,
             ),
         ),
         onAction = {},
@@ -574,7 +576,7 @@ class IssueEvidenceScreenshotTest {
                                 callerE164 = call.caller_e164,
                                 hasVoicemail = false,
                                 canDelete = true,
-                                canBlock = true,
+                                canWrite = true,
                                 canMakeTask = true,
                                 canOpenDetails = true,
                             ),

@@ -100,11 +100,10 @@ begin
 end $$;
 
 -- ===========================================================================
--- CM-2: conversations move, and a collision on the open-thread index CLOSES
--- the arriving one rather than aborting the merge.
+-- CM-2: conversations move, and an open one stays open.
 --
--- Two open threads on one workspace number is exactly the state somebody is
--- merging to fix, so it must not be the state that makes the merge fail.
+-- Each is with a number of its own, so both can be open. Closing one would hide
+-- a question nobody has answered.
 -- ===========================================================================
 do $$
 declare
@@ -120,17 +119,8 @@ begin
   select count(*) into v_open from public.conversations
    where contact_id = '55000000-0000-4000-8000-0000000000d2'::uuid
      and closed_at is null;
-  if v_open is distinct from 1 then
-    raise exception 'CM-2: expected exactly one open thread, got %', v_open;
-  end if;
-
-  -- The arriving thread is the one closed; the survivor's own stays open.
-  if exists (
-    select 1 from public.conversations
-     where id = '55000000-0000-4000-8000-0000000000e2'::uuid
-       and closed_at is not null
-  ) then
-    raise exception 'CM-2: the survivor''s own open thread was closed';
+  if v_open is distinct from 2 then
+    raise exception 'CM-2: expected both threads to stay open, got %', v_open;
   end if;
 end $$;
 
@@ -822,6 +812,61 @@ begin
   end if;
   if (select count(*) from public.contact_tags where contact_id = from_id) is distinct from 2 then
     raise exception 'The record that came back lost its tags';
+  end if;
+end $$;
+
+-- Undoing a merge gives each customer their own back, with what came since.
+do $$
+declare
+  company constant uuid := '55000000-0000-4000-8000-0000000000c1';
+  actor constant uuid := '55000000-0000-4000-8000-00000000000a';
+  line constant uuid := '55000000-0000-4000-8000-0000000000f1';
+  ana constant uuid := '55000000-0000-4000-8000-0000000000b1';
+  ben constant uuid := '55000000-0000-4000-8000-0000000000b2';
+  ana_thread constant uuid := '55000000-0000-4000-8000-0000000000b3';
+  ben_thread constant uuid := '55000000-0000-4000-8000-0000000000b4';
+  ben_later uuid;
+  ana_task uuid;
+  ben_task uuid;
+  wrong text;
+begin
+  insert into public.contacts (id, company_id, phone_e164, name, consent_source, consent_at) values
+    (ana, company, '+14155550711', 'Ana', null, null), (ben, company, '+14155550712', 'Ben', 'inbound_sms', now());
+  insert into public.conversations (id, company_id, contact_id, phone_number_id) values
+    (ana_thread, company, ana, line), (ben_thread, company, ben, line);
+  insert into public.calls (company_id, phone_number_id, call_session_id, caller_e164, contact_id, conversation_id) values
+    (company, line, 'ana-1', '+14155550711', ana, ana_thread),
+    (company, line, 'ben-1', '+14155550712', ben, ben_thread),
+    (company, line, 'ben-2', '+14155550712', ben, null);
+  insert into public.quotes (company_id, conversation_id, contact_id, amount_cents, currency, description, created_by, expires_at)
+  values (company, ben_thread, ben, 45000, 'usd', 'Tank', actor, now() + interval '30 days');
+  insert into public.payment_requests (company_id, conversation_id, contact_id, amount_cents, currency, description, created_by, expires_at)
+  values (company, ben_thread, ben, 45000, 'usd', 'Tank', actor, now() + interval '30 days');
+  insert into public.tasks (company_id, contact_id, title, created_by_user_id) values (company, ana, 'For Ana', actor) returning id into ana_task;
+  insert into public.tasks (company_id, contact_id, title, created_by_user_id) values (company, ben, 'For Ben', actor) returning id into ben_task;
+
+  perform public.api_merge_contacts(company, ben, ana, actor);
+  if exists (select 1 from public.conversations where contact_id = ana and closed_at is not null) then
+    raise exception 'Merging closed a conversation';
+  end if;
+  update public.conversations set status = 'closed', closed_at = now() where id = ben_thread;
+  insert into public.conversations (company_id, contact_id, phone_number_id, contact_phone_e164)
+  values (company, ana, line, '+14155550712') returning id into ben_later;
+
+  perform public.api_unmerge_contact(company, ben);
+
+  select string_agg(what, ', ') into wrong from (
+    select 'conversation ' || id as what from public.conversations
+     where (id in (ben_thread, ben_later)) <> (contact_id = ben) and id in (ana_thread, ben_thread, ben_later)
+    union all select 'call ' || call_session_id from public.calls
+     where (call_session_id like 'ben-%') <> (contact_id = ben) and contact_id in (ana, ben)
+    union all select 'task ' || title from public.tasks where (id = ben_task) <> (contact_id = ben) and id in (ana_task, ben_task)
+    union all select 'quote' from public.quotes where conversation_id = ben_thread and contact_id <> ben
+    union all select 'payment' from public.payment_requests where conversation_id = ben_thread and contact_id <> ben
+    union all select 'a yes to texts' from public.contacts where id = ana and consent_source is not null
+  ) found;
+  if wrong is not null then
+    raise exception 'Undoing the merge left with the wrong customer: %', wrong;
   end if;
 end $$;
 

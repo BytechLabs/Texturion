@@ -107,7 +107,8 @@ export interface CallActionsInput {
   /** #722: the server's actions for this call; absent where the surface holds none. */
   allowedActions?: readonly string[];
   canDelete: boolean;
-  canBlock: boolean;
+  /** May change things: save the caller, make a task, block the number. */
+  canWrite: boolean;
   blocked: boolean;
   calling: boolean;
   unblocking: boolean;
@@ -135,13 +136,13 @@ export function buildCallActions(input: CallActionsInput): RecordAction[] {
       label: t(input.isOutbound ? "recordMenu.call" : "recordMenu.callBack"),
       icon: Phone,
       group: "primary",
-      allowed: input.canCallBack && (input.allowedActions?.includes("call_back") ?? true),
+      allowed: input.canWrite && input.canCallBack && (input.allowedActions?.includes("call_back") ?? true),
       disabled: input.calling,
       onSelect: run.callBack,
     },
     {
       id: "text",
-      label: t("recordMenu.text"),
+      label: t(input.canWrite ? "recordMenu.text" : "recordMenu.openConversation"),
       icon: MessageSquareText,
       group: "primary",
       allowed: (input.messageHref ?? null) !== null,
@@ -161,6 +162,7 @@ export function buildCallActions(input: CallActionsInput): RecordAction[] {
       icon: UserPlus,
       group: "primary",
       allowed:
+        input.canWrite &&
         input.contactId === null &&
         input.callerE164 !== null &&
         run.addContact !== undefined,
@@ -171,7 +173,7 @@ export function buildCallActions(input: CallActionsInput): RecordAction[] {
       label: t("shell.callActionTask"),
       icon: ListPlus,
       group: "primary",
-      allowed: input.canMakeTask === true && run.makeTask !== undefined,
+      allowed: input.canWrite && input.canMakeTask === true && run.makeTask !== undefined,
       onSelect: run.makeTask,
     },
     {
@@ -187,7 +189,7 @@ export function buildCallActions(input: CallActionsInput): RecordAction[] {
       label: t("blockedNumbers.unblockAction"),
       icon: Ban,
       group: "danger",
-      allowed: input.canBlock && input.callerE164 !== null,
+      allowed: input.canWrite && input.callerE164 !== null,
       disabled: input.unblocking,
       onSelect: run.unblock,
     } : {
@@ -195,7 +197,7 @@ export function buildCallActions(input: CallActionsInput): RecordAction[] {
       label: t("blockedNumbers.blockAction"),
       icon: Ban,
       group: "danger",
-      allowed: input.canBlock && input.callerE164 !== null,
+      allowed: input.canWrite && input.callerE164 !== null,
       onSelect: run.block,
     },
     {
@@ -244,7 +246,8 @@ export function useCallActions(call: Call, { isOwnPage = false, onDeleted }: {
 
   const name = callerName(call, t);
   const target = callBackTarget(call);
-  const messageHref = callMessageHref(call);
+  // Somebody who only reads can open the conversation, never start one.
+  const messageHref = call.conversation_id || blockedNumber.canManage ? callMessageHref(call) : null;
   const detailsHref = isOwnPage ? null : `/calls/${call.call_session_id}`;
   const contactHref = call.contact_id ? `/contacts/${call.contact_id}` : null;
   // Radix closes the menu and gives focus back first; opening in the same tick loses it.
@@ -264,7 +267,7 @@ export function useCallActions(call: Call, { isOwnPage = false, onDeleted }: {
     callerE164: call.caller_e164,
     allowedActions: call.allowed_actions,
     canDelete,
-    canBlock: blockedNumber.canManage,
+    canWrite: blockedNumber.canManage,
     blocked: blockedNumber.blocked !== undefined,
     calling: busy,
     unblocking: blockedNumber.unblocking,

@@ -5,16 +5,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.net.ApiDecodeException
+import com.loonext.android.ui.common.Saves
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 
 /** What For you does about a quote nobody has answered: texts the customer, or notes a yes heard on the phone (D223, D270). */
 class QuoteChaser(
     private val repo: QuotesRepository,
     private val companyId: String,
-    private val scope: CoroutineScope,
+    private val saves: Saves,
     private val locale: String,
     private val onNotice: (String) -> Unit,
     private val onUndoable: (String, () -> Unit) -> Unit,
@@ -48,7 +47,7 @@ class QuoteChaser(
     /** Asks nothing first, so a slip is only undone. [option] says which of several prices. */
     fun saidYes(quote: Quote, name: String?, option: Int? = null) = change(
         quote,
-        done = { onUndoable(saidYes(name)) { takeBack(quote) } },
+        done = { saves.sayUndoable(saidYes(name), { takeBack(quote) }, onUndoable) },
     ) { repo.decide(companyId, quote.id, "accept", option = option) }
 
     private fun saidYes(name: String?): String =
@@ -59,7 +58,7 @@ class QuoteChaser(
 
     private fun change(quote: Quote, done: () -> Unit = {}, send: suspend () -> Unit) {
         busyId = quote.id
-        scope.launch {
+        saves.launch {
             try {
                 try {
                     send()
@@ -70,7 +69,7 @@ class QuoteChaser(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (cause: Exception) {
-                onNotice(cause.userMessage(locale))
+                saves.say(cause.userMessage(locale), onNotice)
             }
             // The row waits for it, or it would say "Not delivered" once more and ask to be pressed twice.
             onChanged()

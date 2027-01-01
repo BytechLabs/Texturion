@@ -183,7 +183,7 @@ object TrashStrings : AppStrings.Section {
         "trash.callOutcomeMissed" to
             "Manqué",
         "trash.callOutcomeVoicemail" to
-            "Allé à la boîte vocale",
+            "Allé à la messagerie vocale",
         "trash.callWithVoicemail" to
             "Comprend un message vocal",
         "trash.voicemailLength" to

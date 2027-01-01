@@ -73,11 +73,7 @@ export function ContactCustomFields({ contact }: { contact: ContactDetail }) {
       return rest;
     });
     try {
-      // The WHOLE object each time: the API stores what it is sent, so a
-      // partial send would drop every other field's value.
-      await update.mutateAsync({
-        custom_fields: { ...stored, ...drafts, [def.key]: next },
-      });
+      await update.mutateAsync({ custom_fields: { [def.key]: next } });
       setDrafts((current) => {
         const { [def.key]: _saved, ...rest } = current;
         return rest;

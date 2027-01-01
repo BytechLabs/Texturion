@@ -164,10 +164,10 @@ internal fun blockersOf(links: List<TaskLink>): List<TaskLink> =
 
 /** What can't start until another task is done, said right under its name. */
 @Composable
-internal fun TaskBlockers(links: List<TaskLink>, onOpenTask: ((taskId: String) -> Unit)?, onRemove: (TaskLink) -> Unit) {
+internal fun TaskBlockers(links: List<TaskLink>, onOpenTask: ((taskId: String) -> Unit)?, onRemove: ((TaskLink) -> Unit)?) {
     val style = MaterialTheme.typography.bodyLarge
     blockersOf(links).forEach { link ->
-        LinkPress(onOpen = onOpenTask?.let { open -> { open(link.task_id) } }, onRemove = { onRemove(link) }) {
+        LinkPress(onOpen = onOpenTask?.let { open -> { open(link.task_id) } }, onRemove = onRemove?.let { remove -> { remove(link) } }) {
             FieldRow(
                 Icons.Outlined.PauseCircle,
                 iconInk = MaterialTheme.colorScheme.onSurface,
@@ -207,7 +207,7 @@ internal fun OtherTaskRow(icon: ImageVector, text: String, onOpen: (() -> Unit)?
 internal fun TaskLinksSection(
     links: List<TaskLink>,
     onOpenTask: ((taskId: String) -> Unit)?,
-    onRemove: (TaskLink) -> Unit,
+    onRemove: ((TaskLink) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val shown = links.filter { it.relation != TaskRelation.BLOCKED_BY }
@@ -221,7 +221,7 @@ internal fun TaskLinksSection(
                     label = link.title,
                     done = link.done,
                     onOpen = onOpenTask?.let { open -> { open(link.task_id) } },
-                    onRemove = { onRemove(link) },
+                    onRemove = onRemove?.let { remove -> { remove(link) } },
                 )
             }
         }
