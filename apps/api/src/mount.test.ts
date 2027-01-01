@@ -41,6 +41,7 @@ import { runOverageWarningJob } from "./billing/overage-warning";
 import { runUsageAlertsJob } from "./billing/usage-alerts";
 import { sweepDeletedAttachments } from "./attachments/sweep";
 import { sweepUncreditedConversions } from "./billing/prepay";
+import { sweepLouProposals } from "./ai/lou-sweep";
 import { pruneAuditLog } from "./audit/retention";
 import { pruneNotMeLinks, sweepStoppedWorkspaces } from "./auth/not-me";
 import { deleteDueAccounts } from "./routes/account";
@@ -443,6 +444,7 @@ describe("route inventory (SPEC §7: every built sub-app mounted under /v1)", ()
     // connected apps (D275): where an app gets its tokens, outside the /v1 chain
     ["GET", "/.well-known/oauth-authorization-server"],
     ["POST", "/oauth/token"],
+    ["GET", "/oauth/authorize"],
     // webhooks (unversioned, outside the /v1 chain)
     ["POST", "/webhooks/telnyx"],
     ["POST", "/webhooks/stripe"],
@@ -630,6 +632,8 @@ describe("scheduled jobs (SPEC §11: cron map ↔ wrangler.jsonc lockstep)", () 
       prunePublicLinkAccess,
       // D275: what connected apps counted. Its tokens go hourly, see below.
       sweepAppCounts,
+      // D267: what Lou proposed a month ago.
+      sweepLouProposals,
       // #691: the Trash's 30 days, with the storage objects.
       purgeTrash,
       purgeClosedWorkspaces,

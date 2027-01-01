@@ -2,6 +2,9 @@ import type { AuthError } from "@supabase/supabase-js";
 
 import { getSupabaseBrowser } from "@/lib/supabase/browser";
 
+/** Emailed codes have 8 digits. Ones sent before that change have 6. */
+export const MIN_EMAIL_CODE_LENGTH = 6;
+
 /** Emails a code to somebody confirming their email or resetting their password. */
 export function emailCode({
   email,

@@ -91,3 +91,20 @@ it("never changes the signed-in person's password with a link that was refused",
   expect(screen.getByRole("heading").textContent).toBe("This link has expired");
   expect(screen.queryByLabelText("New password")).toBeNull();
 });
+
+it("asks for the authenticator again when it was too long ago", async () => {
+  auth.updateUser.mockResolvedValueOnce({ error: { code: "mfa_reprove_required" } });
+  await open();
+  await savePassword();
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Authenticator" })); });
+  await savePassword();
+  expect(router.replace).toHaveBeenCalledWith("/for-you");
+});
+
+it("sends somebody who signed in too long ago for a new code", async () => {
+  auth.updateUser.mockResolvedValue({ error: { code: "reauthentication_needed" } });
+  await open();
+  await savePassword();
+  expect(screen.getByRole("link", { name: "Reset your password" }).getAttribute("href")).toBe("/reset-password");
+  expect(router.replace).not.toHaveBeenCalled();
+});

@@ -23,7 +23,9 @@ func saveNewPassword(
         switch (error as? ApiError)?.code {
         // They remembered it after all: what they typed is their password.
         case "same_password": return .saved
-        case "insufficient_aal": return .needsFactor
+        case "insufficient_aal", "mfa_reprove_required": return .needsFactor
+        case reauthenticationNeededCode:
+            return .refused(AppStrings.translate(locale, "shell.authNewPasswordTooLate"))
         default:
             let message = error.userMessage(locale)
             return .refused(

@@ -257,6 +257,7 @@
         "job:prune-not-me-links",
         "job:prune-public-link-access",
         "job:sweep-app-counts",
+        "job:sweep-lou-proposals",
         "job:purge-trash",
         "job:purge-closed-workspaces",
         "job:prune-expired-exports",

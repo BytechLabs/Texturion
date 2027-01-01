@@ -63,9 +63,9 @@ interface Questions {
   session: Outcome<"ok", Session & { has_second_factor: boolean }> | Outcome<"gone">;
   sign_out: unknown;
   own_password: string | null;
-  change_password: WithPerson | Outcome<"gone" | "needs_second_factor" | "needs_code" | "wrong_code">;
+  change_password: WithPerson | Outcome<"gone" | "needs_second_factor" | "needs_code" | "wrong_code"> | NeedsProof;
   change_details: WithPerson | Outcome<"gone" | "too_large">;
-  change_email: WithPerson | Outcome<"gone" | "needs_second_factor" | "exists" | "wait">;
+  change_email: WithPerson | Outcome<"gone" | "needs_second_factor" | "exists" | "wait"> | NeedsProof;
   add_factor: Outcome<"ok" | "gone" | "needs_second_factor" | "same_name" | "too_many"> | NeedsProof;
   factor:
     | Outcome<"ok", { type: string; secret: string | null; challenged: boolean; known_place: boolean }>

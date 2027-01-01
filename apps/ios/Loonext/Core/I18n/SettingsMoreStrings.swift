@@ -764,7 +764,6 @@ private let settingsMoreRegistrationFr: [String: String] = [
 // --------------------------------------------------------------------------
 
 private let settingsMoreProfileEn: [String: String] = [
-    "settingsMore.codeFromEmail": "Code from the email",
     "settingsMore.emailConfirmSent":
         "Check both inboxes. Confirmation links went to your old and new "
         + "address. Nothing changes until you confirm.",
@@ -777,7 +776,6 @@ private let settingsMoreProfileEn: [String: String] = [
 ]
 
 private let settingsMoreProfileFr: [String: String] = [
-    "settingsMore.codeFromEmail": "Code reçu par courriel",
     "settingsMore.emailConfirmSent":
         "Vérifiez les deux boîtes de réception. Des liens de confirmation ont "
         + "été envoyés à votre ancienne et à votre nouvelle adresse. Rien ne "
@@ -1407,8 +1405,8 @@ private let settingsMoreIosTwoFactorFr: [String: String] = [
         + "travail exige la double authentification, on vous demandera de la "
         + "configurer de nouveau à votre prochaine ouverture de "
         + "l'application.",
-    "settingsMore.turnOffTwoFactorTitle": "Désactiver l'authentification à deux facteurs ?",
-    "settingsMore.twoFactorOff": "L'authentification à deux facteurs est désactivée.",
+    "settingsMore.turnOffTwoFactorTitle": "Désactiver la double authentification ?",
+    "settingsMore.twoFactorOff": "La double authentification est désactivée.",
     "settingsMore.graceDays": "{count} jours",
     "settingsMore.graceLabel": "Délai pour la configurer",
     "settingsMore.graceNone": "Aucun, dès maintenant",
@@ -1426,8 +1424,8 @@ private let settingsMoreIosTwoFactorFr: [String: String] = [
     "settingsMore.twoFactorInForce": "Personne n'entre sans elle.",
     "settingsMore.twoFactorRequiredFrom": "Exigée à partir du {when}.",
     "settingsMore.twoFactorTeamReady": "{enrolled} personnes sur {total} l'ont configurée.",
-    "settingsMore.twoFactorOn": "L'authentification à deux facteurs est active.",
-    "settingsMore.twoFactorTitle": "Authentification à deux facteurs",
+    "settingsMore.twoFactorOn": "La double authentification est active.",
+    "settingsMore.twoFactorTitle": "Double authentification",
 ]
 
 private let settingsMoreIosTeamEn: [String: String] = [

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { LOU_CARD_WORDS, LOU_SENDS_THE_SERVERS_WORDS, LOU_SHOWN_WITH, louCard, louCardFields, louCardRefusal, louCardShape, louCardUnshown, louMarked, louProposable } from "./lou-card";
-import type { LouSeen } from "./lou-card";
+import { LOU_CARD_NOT_YET, LOU_CARD_WORDS, LOU_SENDS_THE_SERVERS_WORDS, LOU_SHOWN_WITH, louCard, louCardFields, louCardRefusal, louCardShape, louCardUnshown, louMarked, louProposable, louReadsAs } from "./lou-card";
+import type { LouNames, LouSeen } from "./lou-card";
 import type { LouShowing } from "./lou-facts";
 import { LOU_OPERATIONS, LOU_REACHES, louCheckRequest, louOperation, louRequestShape } from "./lou-operations";
 import type { LouOperation } from "./lou-operations";
@@ -22,6 +22,16 @@ const AN_ID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}/iu;
 const EN: LouShowing = { timezone: "America/Toronto", locale: "en", now: new Date("2026-03-10T15:00:00Z") };
 const FR: LouShowing = { ...EN, locale: "fr" };
 
+/** A value on a card that is no record, or a record that has nothing beside its name. */
+const t = (text: string, which: string | null = null, quoted = false) => ({ text, which, quoted });
+/** Names as they are read for a card, from a plain list: nothing says which, and none is a quotation. */
+const called = (names: ReadonlyMap<string, string>): LouNames => ({
+  get(id) {
+    const name = names.get(id);
+    return name === undefined ? undefined : { name, which: null, quoted: false };
+  },
+});
+
 const NAMES = new Map([
   [TASK_1, "Change the filters"],
   [USER_1, "Alex"],
@@ -32,7 +42,7 @@ const NAMES = new Map([
   [QUOTE_1, "Quote for Sam Example"],
   [SCHEDULED_1, "Text to Sam Example"],
 ]);
-const SEEN: LouSeen = { names: NAMES, before: null, currency: null };
+const SEEN: LouSeen = { names: called(NAMES), before: null, currency: null };
 
 function proposal(op: string, ids: Record<string, string>, body: unknown, more: Partial<LouProposal> = {}): LouProposal {
   return { op, ids, body, query: null, press: "crew_change", reaches: [], leftOut: [], more: false, ...more };
@@ -141,7 +151,11 @@ describe("what a card can show", () => {
       "POST /v1/scheduled-messages/send",
     ]);
     expect(servers.every((op) => louOperation(op) !== undefined)).toBe(true);
-    expect(louProposable("owner")).toHaveLength(LOU_OPERATIONS.length - 28);
+    // One more could be shown whole and is kept back until the server can read all its card needs.
+    expect(LOU_CARD_NOT_YET).toEqual(["PATCH /v1/scheduled-messages/:id"]);
+    expect(LOU_CARD_NOT_YET.every((op) => !left.includes(op))).toBe(true);
+    expect(louProposable("owner").map((one) => one.op)).not.toContain("PATCH /v1/scheduled-messages/:id");
+    expect(louProposable("owner")).toHaveLength(LOU_OPERATIONS.length - 29);
     expect(louProposable("bookkeeper")).toEqual([]);
   });
 
@@ -283,8 +297,8 @@ describe("what a card can show", () => {
     const written = "Loonext cannot show this change to the person as it is written, so it was not kept. Ask actions what the operation takes.";
     expect(louCardRefusal(proposal("PATCH /v1/tasks/:id", { id: TASK_1 }, { priority: "soonish" }))).toBe(written);
     expect(louCardRefusal(proposal("PATCH /v1/tasks/:id", { id: TASK_1 }, { title: 7 }))).toBe(written);
-    // Yes as a choice is a choice with a name: sending a waiting text now.
-    expect(louCardRefusal(proposal("PATCH /v1/scheduled-messages/:id", { id: SCHEDULED_1 }, { send_now: true }))).toBeNull();
+    // A change whose card cannot be read whole yet is refused when it is proposed, however it is written.
+    expect(louCardRefusal(proposal("PATCH /v1/scheduled-messages/:id", { id: SCHEDULED_1 }, { send_now: true }))).toMatch(/in full yet, so it is theirs to do in the app/u);
     // Two records of one request are tried under two names, so a merge is kept.
     expect(louCardRefusal(proposal("POST /v1/tags/:id/merge", { id: TAG_1 }, { into_tag_id: TAG_2 }))).toBeNull();
   });
@@ -297,14 +311,14 @@ describe("a card", () => {
     const card = louCard(made, { ...SEEN, before }, EN);
     expect(card).toEqual({
       title: "Change a task",
-      about: "Change the filters",
+      about: t("Change the filters"),
       lines: [
-        { label: "Title", now: ["Winter check"], was: ["Change the filters"], words: true, kept: false },
-        { label: "Assigned to", now: ["Alex"], was: ["Nobody"], words: false, kept: false },
-        { label: "Priority", now: ["High"], was: ["Normal"], words: false, kept: false },
-        { label: "Due", now: ["Thursday, March 12, 2026 at 10:00 a.m."], was: ["Wednesday, March 11, 2026 at 10:00 a.m."], words: false, kept: false },
-        { label: "Done", now: ["Yes"], was: null, words: false, kept: false },
-        { label: "Applies to", now: ["This and future"], was: null, words: false, kept: false },
+        { label: "Title", now: [t("Winter check")], was: [t("Change the filters")], words: true, kept: false },
+        { label: "Assigned to", now: [t("Alex")], was: [t("Nobody")], words: false, kept: false },
+        { label: "Priority", now: [t("High")], was: [t("Normal")], words: false, kept: false },
+        { label: "Due", now: [t("Thursday, March 12, 2026 at 10:00 a.m.")], was: [t("Wednesday, March 11, 2026 at 10:00 a.m.")], words: false, kept: false },
+        { label: "Done", now: [t("Yes")], was: null, words: false, kept: false },
+        { label: "Applies to", now: [t("This and future")], was: null, words: false, kept: false },
       ],
       hears: [],
       notes: [],
@@ -318,12 +332,12 @@ describe("a card", () => {
     const made = proposal("PATCH /v1/tasks/:id", { id: TASK_1 }, { title: "Winter check", assigned_user_id: null, due_on: "2026-03-14", done: false });
     expect(louCard(made, SEEN, FR)).toEqual({
       title: "Modifier une tâche",
-      about: "Change the filters",
+      about: t("Change the filters"),
       lines: [
-        { label: "Titre", now: ["Winter check"], was: null, words: true, kept: false },
-        { label: "Assigné à", now: ["Personne"], was: null, words: false, kept: false },
-        { label: "Échéance", now: ["samedi 14 mars 2026"], was: null, words: false, kept: false },
-        { label: "Terminé", now: ["Non"], was: null, words: false, kept: false },
+        { label: "Titre", now: [t("Winter check")], was: null, words: true, kept: false },
+        { label: "Assigné à", now: [t("Personne")], was: null, words: false, kept: false },
+        { label: "Échéance", now: [t("samedi 14 mars 2026")], was: null, words: false, kept: false },
+        { label: "Terminé", now: [t("Non")], was: null, words: false, kept: false },
       ],
       hears: [],
       notes: [],
@@ -340,32 +354,32 @@ describe("a card", () => {
       title: "Send a text",
       about: null,
       lines: [
-        { label: "Conversation", now: ["Sam Example"], words: false },
-        { label: "Text", now: [text], words: true },
+        { label: "Conversation", now: [t("Sam Example")], words: false },
+        { label: "Text", now: [t(text)], words: true },
       ],
       written: "Written by Lou",
       press: "customer_or_money",
     });
     // A card with no words of Lou's does not say so.
-    expect(louCard(proposal("DELETE /v1/tasks/:id", { id: TASK_1 }, null), SEEN, EN)).toMatchObject({ title: "Move a task to the Trash", about: "Change the filters", lines: [], written: null });
+    expect(louCard(proposal("DELETE /v1/tasks/:id", { id: TASK_1 }, null), SEEN, EN)).toMatchObject({ title: "Move a task to the Trash", about: t("Change the filters"), lines: [], written: null });
   });
 
   it("writes an amount in the workspace's currency, and is no card without one", () => {
     const made = proposal("PATCH /v1/quotes/:id", { id: QUOTE_1 }, { amount_cents: 18_000, description: "Filter change" }, { press: "customer_or_money" });
-    expect(louCard(made, { ...SEEN, currency: "cad" }, EN)?.lines[0]).toEqual({ label: "Amount", now: ["$180.00"], was: null, words: false, kept: false });
-    expect(louCard(made, { ...SEEN, currency: "cad" }, FR)?.lines[0]).toMatchObject({ label: "Montant", now: [expect.stringMatching(/^180,00\s\$$/u)] });
+    expect(louCard(made, { ...SEEN, currency: "cad" }, EN)?.lines[0]).toEqual({ label: "Amount", now: [t("$180.00")], was: null, words: false, kept: false });
+    expect(louCard(made, { ...SEEN, currency: "cad" }, FR)?.lines[0]).toMatchObject({ label: "Montant", now: [{ text: expect.stringMatching(/^180,00\s\$$/u), which: null, quoted: false }] });
     expect(louCard(made, SEEN, EN)).toBeNull();
     expect(louCard(made, { ...SEEN, currency: "dollars" }, EN)).toBeNull();
     // The record's own currency comes before the workspace's.
-    expect(louCard(made, { ...SEEN, before: { currency: "eur" }, currency: "cad" }, EN)?.lines[0]?.now).toEqual(["€180.00"]);
+    expect(louCard(made, { ...SEEN, before: { currency: "eur" }, currency: "cad" }, EN)?.lines[0]?.now).toEqual([t("€180.00")]);
     // The request's own currency comes first.
     const quote = proposal("PATCH /v1/quotes/:id", { id: QUOTE_1 }, { amount_cents: 18_000, currency: "usd" });
-    expect(louCard(quote, { ...SEEN, before: { currency: "eur" }, currency: "gbp" }, EN)?.lines[0]?.now).toEqual(["$180.00"]);
+    expect(louCard(quote, { ...SEEN, before: { currency: "eur" }, currency: "gbp" }, EN)?.lines[0]?.now).toEqual([t("$180.00")]);
   });
 
   it("says what an amount was in the currency it was in, and nothing where that is not known", () => {
     const quote = proposal("PATCH /v1/quotes/:id", { id: QUOTE_1 }, { amount_cents: 20_000, currency: "cad" });
-    const lines = (before: Record<string, unknown>) => louCard(quote, { ...SEEN, before, currency: "eur" }, EN)?.lines.map((line) => [line.now, line.was]);
+    const lines = (before: Record<string, unknown>) => louCard(quote, { ...SEEN, before, currency: "eur" }, EN)?.lines.map((line) => [line.now.map((one) => one.text), line.was?.map((one) => one.text) ?? null]);
     // It was US dollars and becomes Canadian ones: each amount in its own, and the line under it says which.
     expect(lines({ amount_cents: 15_000, currency: "usd" })).toEqual([
       [["$200.00"], ["$150.00"]],
@@ -384,7 +398,7 @@ describe("a card", () => {
   });
 
   it("says what a thing with two names was, whichever name held it", () => {
-    const task = (body: unknown, before: Record<string, unknown>) => louCard(proposal("PATCH /v1/tasks/:id", { id: TASK_1 }, body), { ...SEEN, before }, EN)?.lines.map((line) => line.was);
+    const task = (body: unknown, before: Record<string, unknown>) => louCard(proposal("PATCH /v1/tasks/:id", { id: TASK_1 }, body), { ...SEEN, before }, EN)?.lines.map((line) => line.was?.map((one) => one.text) ?? null);
     // Due on a day becomes due at a time, and the other way: what it was is what the app showed.
     expect(task({ due_at: "2026-03-12T14:00:00Z" }, { due_at: null, due_on: "2026-03-14" })).toEqual([["Saturday, March 14, 2026"]]);
     expect(task({ due_on: "2026-03-14" }, { due_at: "2026-03-11T14:00:00Z", due_on: null })).toEqual([["Wednesday, March 11, 2026 at 10:00 a.m."]]);
@@ -403,7 +417,7 @@ describe("a card", () => {
     // Sending now is something to do: the time the text waited for is not told as what "now" was.
     const text = proposal("PATCH /v1/scheduled-messages/:id", { id: SCHEDULED_1 }, { send_now: true }, { press: "customer_or_money" });
     const sent = louCard(text, { ...SEEN, before: { body: "See you at ten.", send_at: "2026-03-12T14:00:00Z" } }, EN);
-    expect(sent?.lines.map((line) => [line.label, line.now, line.was])).toEqual([
+    expect(sent?.lines.map((line) => [line.label, line.now.map((one) => one.text), line.was?.map((one) => one.text) ?? null])).toEqual([
       ["Send now", ["Yes"], null],
       ["Text", ["See you at ten."], null],
     ]);
@@ -415,8 +429,8 @@ describe("a card", () => {
     const before = { body: "See you at ten.", send_at: "2026-03-12T14:00:00Z" };
     const card = louCard(moved, { ...SEEN, before }, EN);
     expect(card?.lines).toEqual([
-      { label: "Send at", now: ["Friday, March 13, 2026 at 10:00 a.m."], was: ["Thursday, March 12, 2026 at 10:00 a.m."], words: false, kept: false },
-      { label: "Text", now: ["See you at ten."], was: null, words: true, kept: true },
+      { label: "Send at", now: [t("Friday, March 13, 2026 at 10:00 a.m.")], was: [t("Thursday, March 12, 2026 at 10:00 a.m.")], words: false, kept: false },
+      { label: "Text", now: [t("See you at ten.")], was: null, words: true, kept: true },
     ]);
     // The words are the record's, so nothing says Lou wrote them.
     expect(card?.written).toBeNull();
@@ -427,51 +441,108 @@ describe("a card", () => {
     expect(louCard(moved, { ...SEEN, before: { ...before, body: null } }, EN)).toBeNull();
     // A request that sets the words shows them once, as Lou's, with what they were.
     const reworded = louCard(proposal("PATCH /v1/scheduled-messages/:id", { id: SCHEDULED_1 }, { body: "See you at eleven." }), { ...SEEN, before }, EN);
-    expect(reworded?.lines).toEqual([{ label: "Text", now: ["See you at eleven."], was: ["See you at ten."], words: true, kept: false }]);
+    expect(reworded?.lines).toEqual([{ label: "Text", now: [t("See you at eleven.")], was: [t("See you at ten.")], words: true, kept: false }]);
     expect(reworded?.written).toBe("Written by Lou");
-    // Moving the time is proposed without the words: the card takes them from the record.
-    expect(louCardRefusal(moved)).toBeNull();
+    // For now Lou is not told of this change and a request for it is refused: a text that waits can carry files, which no card names yet.
+    expect(louCardRefusal(moved)).toMatch(/in full yet/u);
   });
 
   it("never lets two records read alike, and hands over names one by one", () => {
     const merge = proposal("POST /v1/tags/:id/merge", { id: TAG_1 }, { into_tag_id: TAG_2 }, { press: "careful" });
-    expect(louCard(merge, SEEN, EN)).toMatchObject({ about: "Spring", lines: [{ now: ["Summer"] }] });
+    expect(louCard(merge, SEEN, EN)).toMatchObject({ about: t("Spring"), lines: [{ now: [t("Summer")] }] });
     const alike = new Map([...NAMES, [TAG_2, "Spring"]]);
-    expect(louCard(merge, { ...SEEN, names: alike }, EN)).toBeNull();
+    expect(louCard(merge, { ...SEEN, names: called(alike) }, EN)).toBeNull();
     // In a list too, and against what it was.
     const crew = proposal("PATCH /v1/tasks/:id", { id: TASK_1 }, { assignee_ids: [USER_1, USER_2] });
-    expect(louCard(crew, { ...SEEN, names: new Map([...NAMES, [USER_2, "Alex"]]) }, EN)).toBeNull();
+    expect(louCard(crew, { ...SEEN, names: called(new Map([...NAMES, [USER_2, "Alex"]])) }, EN)).toBeNull();
+    // Alike is as a person reads it: a space more, a capital, a letter typed as two characters, something unseen.
+    expect(louReadsAs("  Zoe\u0308   Stone\u200B ")).toBe("zo\u00EB stone");
+    expect(louReadsAs("\uFF33pring\uFE0F")).toBe("spring");
+    expect(louReadsAs("\u200B \u3164")).toBe("");
+    // A character that only directs the ones beside it is read as nothing: the marks round a note over a word, a soft hyphen.
+    expect(louReadsAs("\uFFF9Spring\uFFFA\uFFFB")).toBe("spring");
+    expect(louReadsAs("Spr\u00ADing")).toBe("spring");
+    for (const twin of ["Spring ", "spring", "Spr\u200Bing", "Spring\uFE0F", "S\u0070ring  ", "\uFF33pring", "\uFFF9Spring", "Spring\uFFFB"]) {
+      expect(louCard(merge, { ...SEEN, names: called(new Map([...NAMES, [TAG_2, twin]])) }, EN), JSON.stringify(twin)).toBeNull();
+    }
+    expect(louCard(merge, { ...SEEN, names: called(new Map([...NAMES, [TAG_2, "Spring 2"]])) }, EN)).not.toBeNull();
+    // A name that reads as nothing is no name.
+    expect(louCard(merge, { ...SEEN, names: called(new Map([...NAMES, [TAG_2, "\u200B\u3164"]])) }, EN)).toBeNull();
+    // Across kinds the same name is the same person: a conversation is called by its customer.
+    const linked = proposal("PATCH /v1/tasks/:id", { id: TASK_1 }, { conversation_id: CONVERSATION_1, contact_id: QUOTE_1 });
+    const sam = new Map([...NAMES, [QUOTE_1, "Sam Example"]]);
+    expect(louCard(linked, { ...SEEN, names: called(sam) }, EN)?.lines.map((line) => line.now.map((one) => one.text))).toEqual([["Sam Example"], ["Sam Example"]]);
     // The same record twice is one name, and a name with a comma stays one entry.
     const comma = new Map([...NAMES, [USER_1, "Alex, Robin"]]);
-    expect(louCard(proposal("PATCH /v1/tasks/:id", { id: TASK_1 }, { assignee_ids: [USER_1] }), { ...SEEN, names: comma }, EN)?.lines[0]?.now).toEqual(["Alex, Robin"]);
+    expect(louCard(proposal("PATCH /v1/tasks/:id", { id: TASK_1 }, { assignee_ids: [USER_1] }), { ...SEEN, names: called(comma) }, EN)?.lines[0]?.now).toEqual([t("Alex, Robin")]);
     expect(louCard(proposal("POST /v1/tasks/:id/links", { id: TASK_1 }, { relation: "blocks", task_id: TASK_1 }), SEEN, EN)).not.toBeNull();
     // What it was reads like another record on the card: the change is shown, what it was is not said.
     const reassigned = proposal("PATCH /v1/tasks/:id", { id: TASK_1 }, { assignee_ids: [USER_1] });
-    const twins = louCard(reassigned, { ...SEEN, names: new Map([...NAMES, [USER_2, "Alex"]]), before: { assignee_ids: [USER_2] } }, EN);
-    expect(twins?.lines).toEqual([{ label: "Assigned to", now: ["Alex"], was: null, words: false, kept: false }]);
+    const twins = louCard(reassigned, { ...SEEN, names: called(new Map([...NAMES, [USER_2, "Alex"]])), before: { assignee_ids: [USER_2] } }, EN);
+    expect(twins?.lines).toEqual([{ label: "Assigned to", now: [t("Alex")], was: null, words: false, kept: false }]);
+  });
+
+  it("says which record beside its name and never in it, and tells two of one name apart by it", () => {
+    const names: LouNames = {
+      get: (id) =>
+        ({
+          [TAG_1]: { name: "Spring", which: "first", quoted: false },
+          [TAG_2]: { name: "spring ", which: "second", quoted: false },
+          [TASK_1]: { name: "Bring the\u200B ladder", which: "Alex\u202E, today", quoted: true },
+        })[id],
+    };
+    const merge = proposal("POST /v1/tags/:id/merge", { id: TAG_1 }, { into_tag_id: TAG_2 }, { press: "careful" });
+    const card = louCard(merge, { ...SEEN, names }, EN);
+    expect(card?.about).toStrictEqual({ text: "Spring", which: "first", quoted: false });
+    expect(card?.lines[0]?.now).toStrictEqual([{ text: "spring ", which: "second", quoted: false }]);
+    // The same two with nothing, or the same thing, to tell them apart are no card.
+    const same = (which: string | null): LouNames => ({ get: (id) => ({ name: id === TAG_1 ? "Spring" : "spring ", which: id === TAG_1 ? which : (which?.toUpperCase() ?? null), quoted: false }) });
+    expect(louCard(merge, { ...SEEN, names: same(null) }, EN)).toBeNull();
+    expect(louCard(merge, { ...SEEN, names: same("first") }, EN)).toBeNull();
+    // What says which is marked like any words, and a name that is somebody's words is said to be a quotation.
+    const quoted = louCard(proposal("DELETE /v1/tasks/:id", { id: TASK_1 }, null), { ...SEEN, names }, EN);
+    expect(quoted?.about).toStrictEqual({ text: "Bring the[U+200B] ladder", which: "Alex[U+202E], today", quoted: true });
+    expect(quoted?.notes).toHaveLength(1);
+    // A value that is no record has nothing beside it.
+    expect(louCard(proposal("PATCH /v1/tasks/:id", { id: TASK_1 }, { title: "One" }), SEEN, EN)?.lines[0]?.now).toStrictEqual([{ text: "One", which: null, quoted: false }]);
   });
 
   it("writes a character nobody can see as its code, and says so", () => {
     expect(louMarked("plain words\n  and a second line")).toBe("plain words\n  and a second line");
-    expect(louMarked("pay\u202Eyap\u200B now\u0007\t\u2028x\uFEFF")).toBe("pay[U+202E]yap[U+200B] now[U+0007][U+0009][U+2028]x[U+FEFF]");
+    expect(louMarked("pay\u202Eyap\u200B now\u0007\u2028x\uFEFF")).toBe("pay[U+202E]yap[U+200B] now[U+0007][U+2028]x[U+FEFF]");
     expect(louMarked("tag \u{E0041}")).toBe("tag [U+E0041]");
+    // The marks round a note over a word show as nothing on most screens.
+    expect(louMarked("\uFFF9Avery Stone\uFFFA\uFFFB")).toBe("[U+FFF9]Avery Stone[U+FFFA][U+FFFB]");
+    // Fillers that show as nothing: a Hangul filler, a blank braille cell, a joiner of marks, a soft hyphen.
+    expect(louMarked("a\u3164b\u2800c\u034Fd\u00ADe\u115Ff")).toBe("a[U+3164]b[U+2800]c[U+034F]d[U+00AD]e[U+115F]f");
+    // A line break of either kind and a tab stay. A return alone is no line break.
+    expect(louMarked("one\r\ntwo\tthree\nfour")).toBe("one\r\ntwo\tthree\nfour");
+    expect(louMarked("one\rtwo")).toBe("one[U+000D]two");
+    // One picture made of several stays whole: a plumber, a family, a flag in colour.
+    const plumber = "\u{1F9D1}\u200D\u{1F527}";
+    const family = "\u{1F468}\u200D\u{1F469}\u200D\u{1F467}";
+    const toned = "\u{1F469}\u{1F3FD}\u200D\u{1F527}";
+    const heart = "\u2764\uFE0F\u200D\u{1F525}";
+    for (const picture of [plumber, family, toned, heart, "\u2764\uFE0F"]) expect(louMarked(`See you ${picture} soon`)).toBe(`See you ${picture} soon`);
+    // A joiner that joins no two pictures is marked: between letters, at either end, after a picture alone.
+    expect(louMarked("pay\u200Dpal")).toBe("pay[U+200D]pal");
+    expect(louMarked(`\u200D${plumber}\u200D`)).toBe(`[U+200D]${plumber}[U+200D]`);
+    expect(louMarked("\u{1F527}\u200Dx")).toBe("\u{1F527}[U+200D]x");
+    expect(louMarked("x\u200D\u{1F527}")).toBe("x[U+200D]\u{1F527}");
     const text = "Pay at loonext.example\u202Emoc.elpmaxe";
     const card = louCard(proposal("POST /v1/messages/send", {}, { conversation_id: CONVERSATION_1, body: text }, { press: "customer_or_money" }), SEEN, EN);
-    expect(card?.lines[1]?.now).toEqual(["Pay at loonext.example[U+202E]moc.elpmaxe"]);
+    expect(card?.lines[1]?.now).toEqual([t("Pay at loonext.example[U+202E]moc.elpmaxe")]);
     expect(card?.notes).toEqual(["Some characters here cannot be seen. Each is written as its code in brackets."]);
     // In a record's name too, and in what it was.
-    const named = louCard(proposal("DELETE /v1/tasks/:id", { id: TASK_1 }, null), { ...SEEN, names: new Map([[TASK_1, "Filters\u200D"]]) }, FR);
-    expect(named).toMatchObject({ about: "Filters[U+200D]", notes: ["Certains caractères ne se voient pas. Chacun est écrit par son code entre crochets."] });
+    const named = louCard(proposal("DELETE /v1/tasks/:id", { id: TASK_1 }, null), { ...SEEN, names: called(new Map([[TASK_1, "Filters\u200D"]])) }, FR);
+    expect(named).toMatchObject({ about: t("Filters[U+200D]"), notes: ["Certains caractères ne se voient pas. Chacun est écrit par son code entre crochets."] });
     const was = louCard(proposal("PATCH /v1/tasks/:id", { id: TASK_1 }, { title: "One" }), { ...SEEN, before: { title: "Old\u2066" } }, EN);
-    expect(was?.lines[0]?.was).toEqual(["Old[U+2066]"]);
+    expect(was?.lines[0]?.was).toEqual([t("Old[U+2066]")]);
     expect(was?.notes).toHaveLength(1);
-    // Two names that differ only by such a character are told apart by it.
-    const merge = proposal("POST /v1/tags/:id/merge", { id: TAG_1 }, { into_tag_id: TAG_2 }, { press: "careful" });
-    expect(louCard(merge, { ...SEEN, names: new Map([...NAMES, [TAG_2, "Spring\u200B"]]) }, EN)?.lines[0]?.now).toEqual(["Spring[U+200B]"]);
     // In the saved words of a text that waits, which the request does not set.
     const moved = proposal("PATCH /v1/scheduled-messages/:id", { id: SCHEDULED_1 }, { send_at: "2026-03-13T14:00:00Z" });
     const saved = louCard(moved, { ...SEEN, before: { body: "See you\u200B at ten." } }, EN);
-    expect(saved?.lines[1]?.now).toEqual(["See you[U+200B] at ten."]);
+    expect(saved?.lines[1]?.now).toEqual([t("See you[U+200B] at ten.")]);
     expect(saved?.notes).toHaveLength(1);
     // Plain words carry no note.
     expect(louCard(proposal("PATCH /v1/tasks/:id", { id: TASK_1 }, { title: "One\nTwo" }), SEEN, EN)?.notes).toEqual([]);
@@ -479,16 +550,16 @@ describe("a card", () => {
 
   it("names the other records of a path, each person once, and says nobody for an empty list", () => {
     const untag = louCard(proposal("DELETE /v1/tasks/:id/tags/:tag_id", { id: TASK_1, tag_id: TAG_1 }, null), SEEN, EN);
-    expect(untag).toMatchObject({ title: "Take a tag off a task", about: "Change the filters", lines: [{ label: "Tag", now: ["Spring"], was: null, words: false, kept: false }] });
+    expect(untag).toMatchObject({ title: "Take a tag off a task", about: t("Change the filters"), lines: [{ label: "Tag", now: [t("Spring")], was: null, words: false, kept: false }] });
     const crew = louCard(proposal("POST /v1/tasks", {}, { title: "One", assignee_ids: [USER_1, USER_2, USER_1], label_ids: [TAG_1] }), SEEN, EN);
     expect(crew?.lines.slice(1)).toEqual([
-      { label: "Assigned to", now: ["Alex", "Robin"], was: null, words: false, kept: false },
-      { label: "Tags", now: ["Spring"], was: null, words: false, kept: false },
+      { label: "Assigned to", now: [t("Alex"), t("Robin")], was: null, words: false, kept: false },
+      { label: "Tags", now: [t("Spring")], was: null, words: false, kept: false },
     ]);
     const nobody = louCard(proposal("PATCH /v1/tasks/:id", { id: TASK_1 }, { assignee_ids: [], description: "" }), SEEN, EN);
     expect(nobody?.lines).toEqual([
-      { label: "Assigned to", now: ["Nobody"], was: null, words: false, kept: false },
-      { label: "Details", now: ["Nothing"], was: null, words: false, kept: false },
+      { label: "Assigned to", now: [t("Nobody")], was: null, words: false, kept: false },
+      { label: "Details", now: [t("Nothing")], was: null, words: false, kept: false },
     ]);
     // Empty words are no words of Lou's.
     expect(nobody?.written).toBeNull();
@@ -508,18 +579,18 @@ describe("a card", () => {
   it("names a choice by its own words, by operation where the same word means another thing", () => {
     const snooze = louCard(proposal("POST /v1/conversations/:id/snooze", { id: CONVERSATION_1 }, { until: "2026-03-12T14:00:00Z", kind: "follow_up" }), SEEN, EN);
     expect(snooze?.lines).toEqual([
-      { label: "Until", now: ["Thursday, March 12, 2026 at 10:00 a.m."], was: null, words: false, kept: false },
-      { label: "When it comes back", now: ["It returns as a follow-up to do"], was: null, words: false, kept: false },
+      { label: "Until", now: [t("Thursday, March 12, 2026 at 10:00 a.m.")], was: null, words: false, kept: false },
+      { label: "When it comes back", now: [t("It returns as a follow-up to do")], was: null, words: false, kept: false },
     ]);
   });
 
   it("is no card where the server cannot say all of it", () => {
     const task = (body: unknown) => proposal("PATCH /v1/tasks/:id", { id: TASK_1 }, body);
     // A record whose name was not read, in the path or in the body.
-    expect(louCard(task({ title: "One" }), { ...SEEN, names: new Map() }, EN)).toBeNull();
+    expect(louCard(task({ title: "One" }), { ...SEEN, names: called(new Map()) }, EN)).toBeNull();
     expect(louCard(task({ assigned_user_id: "dddddddd-0000-4000-8000-000000000009" }), SEEN, EN)).toBeNull();
     expect(louCard(task({ assignee_ids: [USER_1, "dddddddd-0000-4000-8000-000000000009"] }), SEEN, EN)).toBeNull();
-    expect(louCard(task({ title: "One" }), { ...SEEN, names: new Map([[TASK_1, "  "]]) }, EN)).toBeNull();
+    expect(louCard(task({ title: "One" }), { ...SEEN, names: called(new Map([[TASK_1, "  "]])) }, EN)).toBeNull();
     // A field or a choice with no words, a value of the wrong kind.
     expect(louCard(task({ title: "One", address: { street: "1 Sample Street" } }), SEEN, EN)).toBeNull();
     expect(louCard(task({ priority: "soonish" }), SEEN, EN)).toBeNull();
@@ -542,9 +613,9 @@ describe("a card", () => {
     expect(JSON.stringify(cards)).not.toMatch(AN_ID);
     // What it was is left unsaid where that record's name was not read. The change itself is still said.
     expect(cards[0]?.lines).toEqual([
-      { label: "Assigned to", now: ["Alex"], was: ["Robin"], words: false, kept: false },
-      { label: "Customer", now: ["Nothing"], was: null, words: false, kept: false },
-      { label: "Conversation", now: ["Sam Example"], was: null, words: false, kept: false },
+      { label: "Assigned to", now: [t("Alex")], was: [t("Robin")], words: false, kept: false },
+      { label: "Customer", now: [t("Nothing")], was: null, words: false, kept: false },
+      { label: "Conversation", now: [t("Sam Example")], was: null, words: false, kept: false },
     ]);
   });
 });

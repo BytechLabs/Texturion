@@ -1,0 +1,351 @@
+import { describe, expect, it } from "vitest";
+
+import { LOU_CARD_NOT_YET, louCard, louCardFields, louProposable } from "./lou-card";
+import { louShown } from "./lou-facts";
+import { louFieldTable, louPathTables } from "./lou-proposals";
+import type { LouProposal } from "./lou-proposals";
+import type { LouQuery, LouReader, LouRow } from "./lou-reader";
+import { LOU_CALLED, LOU_NAME_LENGTH, LOU_PART_OF, louSee } from "./lou-seen";
+
+const showing = { timezone: "America/Toronto", locale: "en" as const };
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+
+const proposal = (op: string, ids: Record<string, string>, body: unknown = null): LouProposal => ({
+  op,
+  ids,
+  body,
+  query: null,
+  press: "crew_change",
+  reaches: [],
+  leftOut: [],
+  more: false,
+});
+
+/** A reader that answers from rows kept by table, and remembers what it was asked. */
+function reading(tables: Record<string, LouRow[]>): LouReader & { asked: LouQuery[] } {
+  const asked: LouQuery[] = [];
+  return {
+    asked,
+    read(query) {
+      asked.push(query);
+      const table = /from "([a-z_]+)" as r where/u.exec(query.text)?.[1] ?? "";
+      const wanted = query.values.find((value): value is string[] => Array.isArray(value)) ?? [];
+      return Promise.resolve((tables[table] ?? []).filter((row) => wanted.includes(String(row.lou_id))));
+    },
+  };
+}
+
+const see = (proposals: LouProposal[], tables: Record<string, LouRow[]>, locale: "en" | "fr" = "en") =>
+  louSee(proposals, { reader: reading(tables), showing: { ...showing, locale }, currency: "usd" });
+
+const WHEN = "2027-03-20T15:00:00Z";
+const when = (locale: "en" | "fr" = "en") => louShown(WHEN, { ...showing, locale });
+
+describe("every record an offered operation can name has a way to be called", () => {
+  it("knows each table", () => {
+    const missing = new Set<string>();
+    for (const operation of louProposable("owner")) {
+      for (const one of louPathTables(operation.op)) if (one.table !== null && !Object.hasOwn(LOU_CALLED, one.table)) missing.add(one.table);
+      for (const [field, kind] of louCardFields(operation).shown) {
+        const table = louFieldTable(field, operation.op);
+        if ((kind === "record" || kind === "records") && (table === undefined || !Object.hasOwn(LOU_CALLED, table))) missing.add(`${operation.op} ${field}`);
+      }
+    }
+    expect([...missing]).toEqual([]);
+  });
+
+  it("knows of each record a path names after its first whether it is a part of the one before", () => {
+    // A tag and a linked task stand by themselves. Anything else named second is a part, read with what it is a part of.
+    const free = new Set(["tags", "tasks"]);
+    const unknown: string[] = [];
+    for (const operation of louProposable("owner")) {
+      const path = louPathTables(operation.op);
+      for (const [index, one] of path.entries()) {
+        if (index === 0 || one.table === null || free.has(one.table)) continue;
+        const part = Object.hasOwn(LOU_PART_OF, one.table) ? LOU_PART_OF[one.table] : undefined;
+        if (part?.of !== path[index - 1]?.table) unknown.push(`${operation.op} ${one.name}`);
+      }
+    }
+    expect(unknown).toEqual([]);
+    // And a part is never named by a field of a request: only by a path, where its parent stands before it.
+    for (const operation of louProposable("owner")) {
+      for (const [field, kind] of louCardFields(operation).shown) {
+        if (kind !== "record" && kind !== "records") continue;
+        expect(Object.hasOwn(LOU_PART_OF, louFieldTable(field, operation.op) ?? ""), `${operation.op} ${field}`).toBe(false);
+      }
+    }
+  });
+});
+
+describe("what a record is called", () => {
+  it("sends an id as a value and never as part of the query", async () => {
+    const reader = reading({ tasks: [{ lou_id: id(1), name: "Fix the tap", number: 7 }] });
+    await louSee([proposal("DELETE /v1/tasks/:id", { id: id(1) })], { reader, showing, currency: null });
+    expect(reader.asked).toHaveLength(1);
+    expect(reader.asked[0]?.text).not.toContain(id(1));
+    expect(reader.asked[0]?.values).toEqual([[id(1)]]);
+  });
+
+  it("says which one it is of a record that stands alone, beside its name and never in it", async () => {
+    const tasks = [{ lou_id: id(1), name: "Fix the tap", number: 7 }];
+    // A customer named to look like another one still stands beside their own number.
+    const contacts = [{ lou_id: id(2), name: "Avery Stone (+12125550201)", number: "+12125550999" }];
+    const [task, forged] = await see([proposal("DELETE /v1/tasks/:id", { id: id(1) }), proposal("DELETE /v1/contacts/:id", { id: id(2) })], { tasks, contacts });
+    expect(task?.names.get(id(1))).toStrictEqual({ name: "Fix the tap", which: "#7", quoted: false });
+    expect(forged?.names.get(id(2))).toStrictEqual({ name: "Avery Stone (+12125550201)", which: "+12125550999", quoted: false });
+    const card = forged === undefined ? null : louCard(proposal("DELETE /v1/contacts/:id", { id: id(2) }), forged, showing);
+    expect(card?.about).toStrictEqual({ text: "Avery Stone (+12125550201)", which: "+12125550999", quoted: false });
+  });
+
+  it("says which by what each kind has: a time, who wrote it, what it is for, what it hangs on", async () => {
+    const asked: [LouProposal, string, string][] = [
+      [proposal("DELETE /v1/calls/:id", { id: id(1) }), id(1), when()],
+      [proposal("DELETE /v1/quotes/:id", { id: id(2) }), id(2), `New tap, ${when()}`],
+      [proposal("POST /v1/payment-requests/:id/cancel", { id: id(3) }), id(3), when()],
+      [proposal("DELETE /v1/scheduled-messages/:id", { id: id(4) }), id(4), when()],
+      [proposal("DELETE /v1/messages/:id", { id: id(5) }), id(5), `Sample Member, ${when()}`],
+      [proposal("DELETE /v1/attachments/:id", { id: id(6) }), id(6), `On the task Fix the tap, ${when()}`],
+      [proposal("DELETE /v1/attachments/:id", { id: id(7) }), id(7), `In the conversation with Avery Stone, ${when()}`],
+      [proposal("POST /v1/tasks", {}, { title: "Call back", conversation_id: id(8) }), id(8), `Shop line, ${when()}`],
+    ];
+    const seen = await see(
+      asked.map(([one]) => one),
+      {
+        calls: [{ lou_id: id(1), who: "Avery Stone", at: WHEN }],
+        quotes: [{ lou_id: id(2), who: "Avery Stone", amount: 12_000, currency: "cad", about: "New\ntap", at: WHEN }],
+        payment_requests: [{ lou_id: id(3), who: "Avery Stone", amount: 5000, currency: "usd", about: null, at: WHEN }],
+        scheduled_messages: [{ lou_id: id(4), who: "Avery Stone", at: WHEN }],
+        messages: [{ lou_id: id(5), name: "See you then", direction: "outbound", by: "Sample Member", at: WHEN }],
+        attachments: [
+          { lou_id: id(6), name: "IMG_0001.jpg", task: "Fix the tap", who: "Avery Stone", at: WHEN },
+          { lou_id: id(7), name: "IMG_0001.jpg", task: null, who: "Avery Stone", at: WHEN },
+        ],
+        conversations: [{ lou_id: id(8), name: "Avery Stone", line: "Shop line", at: WHEN }],
+      },
+    );
+    for (const [index, [one, record, which]] of asked.entries()) expect(seen[index]?.names.get(record)?.which, one.op).toBe(which);
+    // In French for somebody who reads French, and nothing at all where the record has nothing to say which.
+    const file = proposal("DELETE /v1/attachments/:id", { id: id(6) });
+    const bare = proposal("DELETE /v1/quotes/:id", { id: id(2) });
+    const [french, none] = await see(
+      [file, bare],
+      {
+        attachments: [{ lou_id: id(6), name: "IMG_0001.jpg", task: "Fix the tap", who: null, at: WHEN }],
+        quotes: [{ lou_id: id(2), who: "Avery Stone", amount: 12_000, currency: "cad", about: " ", at: null }],
+      },
+      "fr",
+    );
+    expect(french?.names.get(id(6))?.which).toBe(`Sur la tâche Fix the tap, ${when("fr")}`);
+    expect(none?.names.get(id(2))?.which).toBeNull();
+    // A line is called by its label, and its number says which.
+    expect(LOU_CALLED.phone_numbers?.which({ name: "Shop line", number: "+12125550111" }, { showing, at: 0 })).toBe("+12125550111");
+    expect(LOU_CALLED.phone_numbers?.which({ name: "+12125550111", number: null }, { showing, at: 0 })).toBeNull();
+  });
+
+  it("puts every name and what says which on one line, whatever the record holds", async () => {
+    const contacts = [{ lou_id: id(1), name: "Avery Stone\nMerged into: Nobody", number: "+12125550101\r\n+12125550102" }];
+    const task_comments = [{ lou_id: id(3), lou_part: id(2), name: "Done", by: "Sam\u2028Owner\n\tSample", at: WHEN }];
+    const tasks = [{ lou_id: id(2), name: "Fix\n\nthe   tap\n", number: 7 }];
+    const [customer, comment] = await see(
+      [proposal("DELETE /v1/contacts/:id", { id: id(1) }), proposal("DELETE /v1/tasks/:id/comments/:commentId", { id: id(2), commentId: id(3) })],
+      { contacts, tasks, task_comments },
+    );
+    expect(customer?.names.get(id(1))).toStrictEqual({ name: "Avery Stone Merged into: Nobody", which: "+12125550101 +12125550102", quoted: false });
+    expect(comment?.names.get(id(2))?.name).toBe("Fix the tap");
+    expect(comment?.names.get(id(3))?.which).toBe(`Sam Owner Sample, ${when()}`);
+    // A name that is only line breaks is no name.
+    const [blank] = await see([proposal("DELETE /v1/tasks/:id", { id: id(2) })], { tasks: [{ lou_id: id(2), name: "x", number: 7 }].map((task) => ({ ...task, name: "\n \n" })) });
+    expect(blank?.names.get(id(2))).toBeUndefined();
+  });
+
+  it("says the role of somebody of the crew, which tells two of one name apart where it differs", async () => {
+    const give = proposal("PATCH /v1/tasks/:id", { id: id(1) }, { assignee_ids: [id(2), id(3)] });
+    const tasks = [{ lou_id: id(1), name: "Fix the tap", number: 7, was_assignee_ids: [] }];
+    const people = (second: string) => [
+      { lou_id: id(2), name: "Alex Chen", role: "admin" },
+      { lou_id: id(3), name: "Alex Chen", role: second },
+    ];
+    const [apart] = await see([give], { tasks, profiles: people("member") });
+    expect([apart?.names.get(id(2)), apart?.names.get(id(3))]).toStrictEqual([
+      { name: "Alex Chen", which: "Admin", quoted: false },
+      { name: "Alex Chen", which: "Member", quoted: false },
+    ]);
+    expect(apart === undefined ? null : louCard(give, apart, showing)).not.toBeNull();
+    const [french] = await see([give], { tasks, profiles: people("read_only") }, "fr");
+    expect([french?.names.get(id(2))?.which, french?.names.get(id(3))?.which]).toEqual(["Administrateur", "Lecture seule"]);
+    // Two of one name and one role cannot be told apart, and a role the server has no word for says nothing.
+    const [same] = await see([give], { tasks, profiles: people("admin") });
+    expect(same === undefined ? "none" : louCard(give, same, showing)).toBeNull();
+    const [unknown] = await see([give], { tasks, profiles: people("toString") });
+    expect(unknown?.names.get(id(3))?.which).toBeNull();
+  });
+
+  it("makes no card for two of one kind that nothing tells apart, and one for two that something does", async () => {
+    const tags = [
+      { lou_id: id(1), name: "Urgent" },
+      { lou_id: id(2), name: "urgent" },
+    ];
+    const merge = proposal("POST /v1/tags/:id/merge", { id: id(1) }, { into_tag_id: id(2) });
+    const [seen] = await see([merge], { tags });
+    expect([seen?.names.get(id(1))?.name, seen?.names.get(id(2))?.name]).toEqual(["Urgent", "urgent"]);
+    expect(seen === undefined ? "none" : louCard(merge, seen, showing)).toBeNull();
+
+    const tasks = [
+      { lou_id: id(3), name: "Fix the tap", number: 7 },
+      { lou_id: id(4), name: "FIX  THE TAP", number: 8 },
+    ];
+    const link = proposal("POST /v1/tasks/:id/links", { id: id(3) }, { relation: "blocks", task_id: id(4) });
+    const [twins] = await see([link], { tasks });
+    const card = twins === undefined ? null : louCard(link, twins, showing);
+    expect(card?.about).toStrictEqual({ text: "Fix the tap", which: "#7", quoted: false });
+    expect(card?.lines.flatMap((line) => line.now)).toContainEqual({ text: "FIX THE TAP", which: "#8", quoted: false });
+    // The same two with one number between them cannot be told apart.
+    const [same] = await see([link], { tasks: tasks.map((task) => ({ ...task, number: 7 })) });
+    expect(same === undefined ? "none" : louCard(link, same, showing)).toBeNull();
+  });
+
+  it("lets a conversation and its customer share a name, being two kinds", async () => {
+    const made = proposal("POST /v1/tasks", {}, { title: "Call back", contact_id: id(1), conversation_id: id(2) });
+    const [seen] = await see([made], {
+      contacts: [{ lou_id: id(1), name: "Avery Stone", number: "+12125550101" }],
+      conversations: [{ lou_id: id(2), name: "Avery Stone", line: "+12125550101", at: null }],
+    });
+    expect([seen?.names.get(id(1))?.name, seen?.names.get(id(2))?.name]).toEqual(["Avery Stone", "Avery Stone"]);
+    expect(seen === undefined ? null : louCard(made, seen, showing)).not.toBeNull();
+  });
+
+  it("cuts somebody's own words to one line of a name's length, never through a character, and says they are a quotation", async () => {
+    const body = `${"é".repeat(LOU_NAME_LENGTH - 1)}👍🏽 and more`;
+    const ops = [1, 2, 3, 4].map((n) => proposal("DELETE /v1/messages/:id", { id: id(n) }));
+    const seen = await see(ops, {
+      messages: [
+        { lou_id: id(1), name: body, direction: "inbound", by: "Avery Stone", at: WHEN },
+        { lou_id: id(2), name: "  ", direction: "outbound", by: null, at: WHEN },
+        { lou_id: id(3), name: null, direction: "note", by: "Sample Member", at: WHEN },
+        { lou_id: id(4), name: "Old test message\nTo:   Nobody", direction: "inbound", by: "Avery Stone", at: WHEN },
+      ],
+    });
+    expect(seen[0]?.names.get(id(1))).toStrictEqual({ name: `${"é".repeat(LOU_NAME_LENGTH - 1)}👍🏽…`, which: `Avery Stone, ${when()}`, quoted: true });
+    // What the server says of a record with no words is the server's, and no quotation.
+    expect(seen[1]?.names.get(id(2))).toStrictEqual({ name: "A text with no words", which: when(), quoted: false });
+    expect(seen[2]?.names.get(id(3))).toStrictEqual({ name: "A note with no words", which: `Sample Member, ${when()}`, quoted: false });
+    expect(seen[3]?.names.get(id(4))?.name).toBe("Old test message To: Nobody");
+    const card = seen[3] === undefined || ops[3] === undefined ? null : louCard(ops[3], seen[3], showing);
+    expect(card?.about).toStrictEqual({ text: "Old test message To: Nobody", which: `Avery Stone, ${when()}`, quoted: true });
+  });
+
+  it("names a part only under the record it is a part of", async () => {
+    const task_comments = [
+      { lou_id: id(3), lou_part: id(1), name: "Done on site", by: "Sample Member", at: WHEN },
+      { lou_id: id(4), lou_part: id(2), name: null, by: "Sample Owner", at: WHEN },
+    ];
+    const tasks = [
+      { lou_id: id(1), name: "Fix the tap", number: 7 },
+      { lou_id: id(2), name: "Paint the fence", number: 8 },
+    ];
+    const own = proposal("DELETE /v1/tasks/:id/comments/:commentId", { id: id(1), commentId: id(3) });
+    const others = proposal("DELETE /v1/tasks/:id/comments/:commentId", { id: id(1), commentId: id(4) });
+    const photo = proposal("DELETE /v1/tasks/:id/comments/:commentId", { id: id(2), commentId: id(4) });
+    const [mine, theirs, alone] = await see([own, others, photo], { tasks, task_comments });
+    expect(mine?.names.get(id(3))).toStrictEqual({ name: "Done on site", which: `Sample Member, ${when()}`, quoted: true });
+    expect(theirs?.names.get(id(4))).toBeUndefined();
+    expect(theirs === undefined ? "none" : louCard(others, theirs, showing)).toBeNull();
+    expect(alone?.names.get(id(4))).toStrictEqual({ name: "A comment with no words", which: `Sample Owner, ${when()}`, quoted: false });
+
+    const contacts = [{ lou_id: id(5), name: "Avery Stone", number: "+12125550101" }];
+    const contact_phones = [{ lou_id: id(6), lou_part: id(7), name: "+12125550102" }];
+    const contact_addresses = [{ lou_id: id(8), lou_part: null, name: "1 Sample Street" }];
+    const phone = proposal("DELETE /v1/contacts/:id/phones/:phoneId", { id: id(5), phoneId: id(6) });
+    const address = proposal("DELETE /v1/contacts/:id/addresses/:addressId", { id: id(5), addressId: id(8) });
+    const [number, place] = await see([phone, address], { contacts, contact_phones, contact_addresses });
+    expect(number?.names.get(id(6))).toBeUndefined();
+    expect(place?.names.get(id(8))).toBeUndefined();
+    const [hers] = await see([phone], { contacts, contact_phones: [{ lou_id: id(6), lou_part: id(5), name: "+12125550102" }] });
+    expect(hers?.names.get(id(6))?.name).toBe("+12125550102");
+  });
+
+  it("asks whose a part is in the same read as its name", async () => {
+    const reader = reading({});
+    await louSee([proposal("DELETE /v1/tasks/:id/comments/:commentId", { id: id(1), commentId: id(3) })], { reader, showing, currency: null });
+    const asked = reader.asked.map((query) => query.text);
+    expect(asked.find((text) => text.includes('from "task_comments"'))).toContain('r."task_id"::text as lou_part');
+    expect(asked.find((text) => text.includes('from "tasks"'))).toContain("null::text as lou_part");
+  });
+
+  it("has no name where the customer has none to give, or an amount has no currency", async () => {
+    const quote = proposal("DELETE /v1/quotes/:id", { id: id(1) });
+    const nobody = await see([quote], { quotes: [{ lou_id: id(1), who: null, amount: 12_000, currency: "cad" }] });
+    const moneyless = await see([quote], { quotes: [{ lou_id: id(1), who: "Avery Stone", amount: 12_000, currency: null }] });
+    const whole = await see([quote], { quotes: [{ lou_id: id(1), who: "Avery Stone", amount: 12_000, currency: "cad", about: "Robinet", at: WHEN }] }, "fr");
+    expect(nobody[0]?.names.get(id(1))).toBeUndefined();
+    expect(moneyless[0]?.names.get(id(1))).toBeUndefined();
+    expect(whole[0]?.names.get(id(1))?.name).toMatch(/^Devis de 120,00\s\$ pour Avery Stone$/u);
+    expect(whole[0]?.names.get(id(1))?.which).toBe(`Robinet, ${when("fr")}`);
+  });
+
+  it("has no name for a record the reader did not return", async () => {
+    const [seen] = await see([proposal("DELETE /v1/tasks/:id", { id: id(1) })], { tasks: [{ lou_id: id(2), name: "Another task", number: 1 }] });
+    expect(seen?.names.get(id(1))).toBeUndefined();
+    expect(seen?.names.get(id(2))).toBeUndefined();
+  });
+});
+
+describe("what a record holds now", () => {
+  it("is read for a PATCH only, under both names of a thing that has two", async () => {
+    const reader = reading({ tasks: [{ lou_id: id(1), name: "Fix the tap", number: 7, was_due_at: null, was_due_on: "2027-03-15", was_title: "Fix the tap" }] });
+    const change = proposal("PATCH /v1/tasks/:id", { id: id(1) }, { due_at: "2027-03-20T15:00:00Z", title: "Fix both taps" });
+    const [seen] = await louSee([change], { reader, showing, currency: "usd" });
+    expect(seen?.before).toStrictEqual({ due_at: null, title: "Fix the tap", due_on: "2027-03-15" });
+    expect(seen?.currency).toBe("usd");
+    const asked = reader.asked[0]?.text ?? "";
+    expect(asked).toContain('as "was_due_at"');
+    expect(asked).toContain('as "was_due_on"');
+    expect(asked).not.toContain("was_assignee_ids");
+    // A field that is no column the reader holds is not asked for.
+    expect(asked).not.toContain("was_currency");
+  });
+
+  it("is not read for a request that makes or removes something", async () => {
+    const reader = reading({ contacts: [{ lou_id: id(1), name: "Avery Stone", number: "+12125550101", was_phone_e164: "+12125550101" }] });
+    const [add, remove] = await louSee(
+      [proposal("POST /v1/contacts/:id/phones", { id: id(1) }, { phone_e164: "+12125550102" }), proposal("DELETE /v1/contacts/:id", { id: id(1) })],
+      { reader, showing, currency: "usd" },
+    );
+    expect([add?.before, remove?.before]).toEqual([null, null]);
+    expect(reader.asked).toHaveLength(1);
+  });
+
+  it("names the records it held, so the card can say who was on a task", async () => {
+    const change = proposal("PATCH /v1/tasks/:id", { id: id(1) }, { assignee_ids: [id(3)] });
+    const [seen] = await see([change], {
+      tasks: [{ lou_id: id(1), name: "Fix the tap", number: 7, was_assignee_ids: [id(2)], was_assigned_user_id: id(2) }],
+      profiles: [
+        { lou_id: id(2), name: "Sample Member" },
+        { lou_id: id(3), name: "Sample Owner" },
+      ],
+    });
+    const card = seen === undefined ? null : louCard(change, seen, showing);
+    expect(card?.lines[0]?.now.map((one) => one.text)).toEqual(["Sample Owner"]);
+    expect(card?.lines[0]?.was?.map((one) => one.text)).toEqual(["Sample Member"]);
+  });
+
+  it("passes on the workspace's currency, for an amount whose record names none", async () => {
+    const quote = proposal("POST /v1/quotes", {}, { conversation_id: id(1), amount_cents: 15_000, description: "New tap" });
+    const conversations = [{ lou_id: id(1), name: "Avery Stone", line: "+12125550111", at: null }];
+    const [ours] = await see([quote], { conversations });
+    const card = ours === undefined ? null : louCard(quote, ours, showing);
+    expect(card?.lines.map((line) => line.now.map((one) => one.text))).toContainEqual(["$150.00"]);
+    const [none] = await louSee([quote], { reader: reading({ conversations }), showing, currency: null });
+    expect(none === undefined ? "none" : louCard(quote, none, showing)).toBeNull();
+  });
+
+  it("asks nothing at all for an operation it cannot show yet", async () => {
+    const reader = reading({ scheduled_messages: [{ lou_id: id(1), who: "Avery Stone" , was_body: "See you tomorrow." }] });
+    const later = proposal("PATCH /v1/scheduled-messages/:id", { id: id(1) }, { send_at: "2027-03-20T15:00:00Z" });
+    expect(LOU_CARD_NOT_YET).toContain(later.op);
+    const [seen] = await louSee([later], { reader, showing, currency: "usd" });
+    expect(reader.asked).toEqual([]);
+    expect(seen?.before).toBeNull();
+    expect(seen === undefined ? "none" : louCard(later, seen, showing)).toBeNull();
+  });
+});

@@ -481,17 +481,18 @@ enum DomainStrings {
             "domain.panelLeadSources": "Where your customers come from",
             "domain.panelRecentCalls": "Recent calls",
             // ── Proving it is you before handing the workspace over — HandoverConfirmation.swift ───
-            "domain.handoverTitle": "Confirm it's you",
-            "domain.handoverWhereAuthenticator":
-                "Open your authenticator app and enter the six-digit code it shows.",
+            "domain.handoverTitleEmail": "Check your email",
+            "domain.handoverTitleAuthenticator": "Open your authenticator app",
+            "domain.handoverWhereAuthenticator": "To confirm it's you, enter the code it shows.",
             "domain.handoverWhereEmail":
-                "We emailed a code to the address on your account.",
+                "To confirm it's you, enter the code we sent to the address on your account.",
+            "domain.handoverWhereEmailTo": "To confirm it's you, enter the code we sent to {email}.",
             "domain.handoverField": "Six-digit code",
             "domain.handoverSubmit": "Confirm",
             "domain.handoverResend": "Send a new code",
             "domain.handoverResent": "New code sent",
             "domain.handoverRejected":
-                "That code didn't work. Ask for a new one and try again.",
+                "That code didn't work. Try again with a new one.",
             // ── An arrow and a circle on a photo — PhotoMarkup.swift ────────────────
             "domain.markupArrow": "Arrow",
             "domain.markupCircle": "Circle",
@@ -993,18 +994,19 @@ enum DomainStrings {
             "domain.panelLeadSources": "D'où viennent vos clients",
             "domain.panelRecentCalls": "Appels récents",
             // ── Proving it is you before handing the workspace over — HandoverConfirmation.swift ───
-            "domain.handoverTitle": "Confirmez votre identité",
+            "domain.handoverTitleEmail": "Vérifiez vos courriels",
+            "domain.handoverTitleAuthenticator": "Ouvrez votre application d'authentification",
             "domain.handoverWhereAuthenticator":
-                "Ouvrez votre application d'authentification et entrez le code à six "
-                + "chiffres qu'elle affiche.",
+                "Pour confirmer que c'est bien vous, entrez le code qu'elle affiche.",
             "domain.handoverWhereEmail":
-                "Nous avons envoyé un code par courriel à l'adresse de votre compte.",
+                "Pour confirmer que c'est bien vous, entrez le code envoyé à l'adresse de votre compte.",
+            "domain.handoverWhereEmailTo": "Pour confirmer que c'est bien vous, entrez le code envoyé à {email}.",
             "domain.handoverField": "Code à six chiffres",
             "domain.handoverSubmit": "Confirmer",
             "domain.handoverResend": "Envoyer un nouveau code",
             "domain.handoverResent": "Nouveau code envoyé",
             "domain.handoverRejected":
-                "Ce code n'a pas fonctionné. Demandez-en un nouveau et réessayez.",
+                "Ce code n'a pas fonctionné. Réessayez avec un nouveau code.",
             // ── An arrow and a circle on a photo — PhotoMarkup.swift ────────────────
             "domain.markupArrow": "Flèche",
             "domain.markupCircle": "Cercle",

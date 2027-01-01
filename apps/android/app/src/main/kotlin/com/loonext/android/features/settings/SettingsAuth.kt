@@ -25,16 +25,11 @@ private val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
 const val REAUTHENTICATION_NEEDED = "reauthentication_needed"
 
 /**
- * The two GoTrue account operations the settings surface needs beyond
- * core/auth/SupabaseAuth (which owns sign-in/up/out/refresh): PUT
- * /auth/v1/user for email + password changes, and GET /auth/v1/reauthenticate
- * for the stale-session nonce flow. Same direct-REST posture as SupabaseAuth —
- * defensive error parsing, structural codes only (never message sniffing).
+ * The account changes the settings need beyond core/auth/SupabaseAuth (which owns
+ * sign-in/up/out/refresh): PUT /auth/v1/user for the email address and the password. Same
+ * direct-REST posture as SupabaseAuth: defensive error parsing, structural codes only.
  *
- * Email change is Supabase's double-confirm flow: links go to both the old
- * and new address, nothing changes until confirmed. Password change on a
- * stale session returns [REAUTHENTICATION_NEEDED]; the caller then requests a
- * nonce (emailed to the user) and retries with it.
+ * Links go to both the old and the new address, and nothing changes until both are confirmed.
  */
 class SettingsAuthClient(
     private val client: OkHttpClient,
@@ -58,35 +53,12 @@ class SettingsAuthClient(
         )
     }
 
-    /**
-     * Change (or first-set, for OAuth-only accounts) the password. Throws
-     * [ApiException] with code [REAUTHENTICATION_NEEDED] when the session is
-     * too stale — request a nonce and retry with it.
-     */
-    suspend fun updatePassword(
-        accessToken: String,
-        password: String,
-        nonce: String? = null,
-        locale: String? = null,
-    ) {
+    /** Changes the password, or adds a first one for somebody who signs in with Google or Apple. */
+    suspend fun updatePassword(accessToken: String, password: String, locale: String? = null) {
         request(
             method = "PUT",
             path = "user",
-            body = buildJsonObject {
-                put("password", password)
-                if (nonce != null) put("nonce", nonce)
-            },
-            bearer = accessToken,
-            locale = locale,
-        )
-    }
-
-    /** Emails the signed-in user a one-time nonce for the retry above. */
-    suspend fun requestReauthenticationNonce(accessToken: String, locale: String? = null) {
-        request(
-            method = "GET",
-            path = "reauthenticate",
-            body = null,
+            body = buildJsonObject { put("password", password) },
             bearer = accessToken,
             locale = locale,
         )

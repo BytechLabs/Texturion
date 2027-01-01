@@ -98,8 +98,12 @@ export const HANDOVER_CODE_DESTINATION: Record<
   email: "api",
 };
 
-/** The dialog's heading. The same for both, because the ask is the same. */
-export const HANDOVER_CONFIRM_TITLE = "domain.handoverTitle";
+/** The dialog's heading: where to look, because the emailed code can follow the authenticator's. */
+export const HANDOVER_CONFIRM_TITLE: Record<HandoverConfirmationKind, string> = {
+  authenticator: "domain.handoverTitleAuthenticator",
+  reprove: "domain.handoverTitleAuthenticator",
+  email: "domain.handoverTitleEmail",
+};
 
 /**
  * Where to find the code.

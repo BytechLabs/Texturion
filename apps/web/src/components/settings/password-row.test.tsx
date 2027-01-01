@@ -8,21 +8,19 @@ import { PasswordRow } from "./password-row";
 import { keys } from "@/lib/api/keys";
 import type { LinkedAccount } from "@/lib/auth/identities";
 
-const { updateUser, reauthenticate } = vi.hoisted(() => ({
-  updateUser: vi.fn(),
-  reauthenticate: vi.fn(),
-}));
+const { updateUser, prove } = vi.hoisted(() => ({ updateUser: vi.fn(), prove: vi.fn() }));
 
 vi.mock("@/lib/supabase/browser", () => ({
-  getSupabaseBrowser: () => ({ auth: { updateUser, reauthenticate } }),
+  getSupabaseBrowser: () => ({ auth: { updateUser } }),
 }));
+vi.mock("@/lib/api/mfa", () => ({ useProveBeforeChange: () => prove }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn() } }));
 
 const NEW_PASSWORD = "ladder-paint-9";
 
 beforeEach(() => {
   updateUser.mockReset().mockResolvedValue({ error: null });
-  reauthenticate.mockReset().mockResolvedValue({ error: null });
+  prove.mockReset().mockResolvedValue(undefined);
 });
 afterEach(cleanup);
 
@@ -49,19 +47,6 @@ function submitNewPassword(buttonName: string) {
 }
 
 const refusal = (code: string) => ({ error: new AuthApiError("Refused", 422, code) });
-
-/** Sends a new password from an older session, which asks for an emailed code. */
-async function askForCode() {
-  updateUser.mockResolvedValueOnce(refusal("reauthentication_needed"));
-  show(true, []);
-  submitNewPassword("Change password");
-  await screen.findByLabelText("Confirmation code");
-}
-
-function sendCode(code: string) {
-  fireEvent.change(screen.getByLabelText("Confirmation code"), { target: { value: code } });
-  fireEvent.click(screen.getByRole("button", { name: "Change password" }));
-}
 
 describe("the password row", () => {
   it("offers a first password to somebody who only signs in with Google", () => {
@@ -97,36 +82,22 @@ describe("the password row", () => {
     expect(screen.queryByLabelText("New password")).toBeNull();
   });
 
-  it("emails a code when the sign-in is too old, and sends the password again with it", async () => {
-    updateUser.mockResolvedValueOnce({ error: { code: "reauthentication_needed" } });
+  it("proves who is asking when the server wants it, and saves the password they typed", async () => {
+    updateUser.mockResolvedValueOnce(refusal("reauthentication_needed"));
     show(true, []);
     submitNewPassword("Change password");
-    await waitFor(() => expect(screen.queryByLabelText("Confirmation code")).not.toBeNull());
-    expect(reauthenticate).toHaveBeenCalledOnce();
-
-    fireEvent.change(screen.getByLabelText("Confirmation code"), { target: { value: "12345678" } });
-    fireEvent.click(screen.getByRole("button", { name: "Change password" }));
-    await waitFor(() =>
-      expect(updateUser).toHaveBeenLastCalledWith({ password: NEW_PASSWORD, nonce: "12345678" }),
-    );
+    await waitFor(() => expect(screen.queryByLabelText("New password")).toBeNull());
+    expect(prove).toHaveBeenCalledOnce();
+    expect(updateUser.mock.calls).toEqual([[{ password: NEW_PASSWORD }], [{ password: NEW_PASSWORD }]]);
   });
 
-  it("can send another code after one expired", async () => {
-    await askForCode();
-    updateUser.mockResolvedValue(refusal("reauthentication_not_valid"));
-    sendCode("11111111");
-    await screen.findByText(/isn't right or has expired/);
-    fireEvent.click(screen.getByRole("button", { name: "Send a new code" }));
-    await waitFor(() => expect(reauthenticate).toHaveBeenCalledTimes(2));
-    expect(screen.getByLabelText<HTMLInputElement>("Confirmation code").value).toBe("");
-  });
-
-  it("asks for a new code after the current password was typed as the new one", async () => {
-    await askForCode();
-    updateUser.mockResolvedValue(refusal("same_password"));
-    sendCode("12345678");
-    await screen.findByText("That's already your password. Pick a new one.");
-    expect(screen.queryByLabelText("Confirmation code")).toBeNull();
+  it("keeps what they typed when they close the question", async () => {
+    updateUser.mockResolvedValueOnce(refusal("mfa_reprove_required"));
+    prove.mockRejectedValue(new Error("Nothing changed. The code wasn't entered."));
+    show(true, []);
+    submitNewPassword("Change password");
+    await screen.findByText("Nothing changed. The code wasn't entered.");
+    expect(screen.getByLabelText<HTMLInputElement>("New password").value).toBe(NEW_PASSWORD);
   });
 
   it("explains why a leaked password was refused", async () => {

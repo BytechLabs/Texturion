@@ -20,6 +20,8 @@ final class ProofDesk {
     static let shared = ProofDesk()
 
     private(set) var demand: ProofDemand?
+    /// Goes up when a recovery code turned two-factor off, so the account page reads it again.
+    var recoveries = 0
     /// Set while something on the screen can ask.
     var canAsk = false
 

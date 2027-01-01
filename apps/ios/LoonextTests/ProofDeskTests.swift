@@ -75,7 +75,7 @@ final class ProofDeskTests: XCTestCase {
             server.prove()
             return true
         }
-        try await repo.proveBeforeTwoFactorChange("co_1")
+        try await repo.proveBeforeChange("co_1")
         XCTAssertEqual(server.asked, ["POST /v1/mfa/proof", "POST /v1/mfa/proof"])
 
         let refusing = Server(wanted: ["mfa_reprove_required"])
@@ -83,10 +83,35 @@ final class ProofDeskTests: XCTestCase {
         await closed.setProofHandler { _ in false }
         do {
             try await SettingsRepository(api: closed, sessionStore: SessionStore(storage: InMemorySessionStorage()))
-                .proveBeforeTwoFactorChange("co_1")
+                .proveBeforeChange("co_1")
             XCTFail("nothing was proved")
         } catch {
             XCTAssertEqual((error as? ApiError)?.messageKey, "common.errCodeNotEntered")
+        }
+    }
+
+    func testANewPasswordGoesOutAgainOnceProved() async throws {
+        for code in ["reauthentication_needed", "mfa_reprove_required"] {
+            let server = Server(wanted: ["confirmation_code_required"])
+            let api = await client(server)
+            let sessions = SessionStore(storage: InMemorySessionStorage())
+            sessions.save(
+                Session(
+                    accessToken: "token-1", refreshToken: "refresh-1",
+                    expiresAt: Date().timeIntervalSince1970 + 3600, userId: "user-1", email: "jordan@example.com"
+                )
+            )
+            await api.setProofHandler { _ in
+                server.prove()
+                return true
+            }
+            var tries = 0
+            try await SettingsRepository(api: api, sessionStore: sessions).changeSignIn("co_1") { _ in
+                tries += 1
+                if tries == 1 { throw ApiError(code: code, message: "Refused", httpStatus: 403) }
+            }
+            XCTAssertEqual(tries, 2)
+            XCTAssertEqual(server.asked, ["POST /v1/mfa/proof", "POST /v1/mfa/proof"])
         }
     }
 
@@ -186,6 +211,27 @@ final class ProofDeskTests: XCTestCase {
                     enrolmentRequired: true,
                     onSatisfied: {},
                     onSignOut: {}
+                )
+            }
+        }
+    }
+
+    func testKeepsPicturesOfTheQuestions() async throws {
+        for locale in ["en", "fr-CA"] {
+            for kind in [HandoverConfirmation.Kind.email, .authenticator] {
+                try await keepPictures("confirm-its-you-\(kind)-\(locale)", height: 330, locale: locale) { _ in
+                    HandoverProofSheet(
+                        kind: kind, pending: false, rejected: false, email: "jordan@example.com",
+                        onNoAuthenticator: {}, onConfirm: { _ in }, onResend: {}, onDismiss: {}
+                    )
+                }
+            }
+            try await keepPictures("recovery-code-\(locale)", height: 420, locale: locale) { server in
+                RecoveryCodeSheet(
+                    repo: SettingsRepository(
+                        api: AppGraph(sessionStore: signedInStore(), transport: server).api, sessionStore: signedInStore()
+                    ),
+                    onRecovered: {}, onBack: {}, onDismiss: {}
                 )
             }
         }
