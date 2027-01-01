@@ -34,16 +34,18 @@ export const pricingEn = {
     "Every add-on is off by default and none is required to text. Turn them on here or later in settings, and off the same way.",
   builderChangePlans:
     "Month to month. Upgrades apply right away, downgrades at the end of your billing period.",
-  builderFlatMonthly: "/mo, flat",
-  builderEveryMonth: "Every month",
-  builderRegLine: "One-time US registration, first month only",
-  builderFirstMonth: "First month, US shops",
+  builderFlatMonthly: "/month",
+  crewSize: "People on your crew",
+  starterLimit: "Starter covers up to {limit} people.",
+  comparePro: "See Pro for {count} people",
+  person: "person",
+  people: "people",
+  builderEveryMonth: "{plan} monthly",
+  builderRegLine: "One-time US registration",
+  builderFirstMonth: "First month total",
   builderTax: "In US dollars, before sales tax.",
   builderCancel: "Cancel any time.",
-  builderCtaAria: "{cta}: start with {plan} at {price} a month",
-
-  toggleTitle: "Where are your customers?",
-  toggleAria: "Where you text: United States or Canada",
+  builderCtaAria: "{cta} with {plan} at {price} a month",
 
   addonPerMo: "/mo",
   addonRegionsCaLabel: "Canada numbers",
@@ -75,29 +77,27 @@ export const pricingEn = {
   breadcrumbHome: "Home",
   breadcrumbSelf: "Pricing",
 
-  h1: "One price for the whole crew. Nothing hidden.",
-  heroSub: "Two plans, and a buy button instead of a sales call.",
+  h1: "Pricing.",
+  heroSub: "One price for your whole team, including a shared inbox and Lou, your AI agent.",
 
-  buildTitle: "Build your plan. The total updates as you go.",
-  fairUseLink: "See our fair use policy.",
+  buildTitle: "Choose your plan",
+  fairUseLink: "Compare included minutes, texts and extra charges.",
 
   enterpriseTitle: "More than 15 on your crew?",
-  enterpriseBody:
-    "Enterprise has unlimited seats at a flat price sized to your team. Tell us who you are and we'll sort out the rest.",
+  enterpriseBody: "Get a flat monthly rate for a larger team with Enterprise.",
   enterpriseCta: "Talk to us",
 
-  sliderTitle: "Flat beats per-user. Slide to see by how much.",
   compareLink: "Compare Loonext with Heymarket and Quo",
 
-  ledgerTitle: "Every other cost.",
+  ledgerTitle: "What else do we pay?",
 
-  segmentTitle: 'What\'s a "text," exactly?',
+  segmentTitle: "How are texts counted?",
   segmentBody:
     "A plain text up to 160 characters counts as one. Longer texts, or texts with emoji, count as more than one. You see the count before you send.",
   segmentAria:
     "A message to Karen from Reyes Plumbing being counted: one text, 122 characters, plain",
 
-  leaveTitle: "Cancel any time",
+  leaveTitle: "What happens if I cancel?",
   leaveCancel:
     "Cancel in your billing settings. Nothing is charged after that.",
   leavePaid:
@@ -106,11 +106,11 @@ export const pricingEn = {
     "Your number is held for 30 days in case you come back. After that it goes back to the phone company and can be given to another business, so people who saved it will eventually reach someone else. Port it out first if you want to keep it.",
   leavePerson:
     "A real person is reachable from inside the app, including on the way out.",
-  termsLink: "The cancellation terms, in full.",
+  termsLink: "Read the cancellation terms",
 
-  faqTitle: "Pricing questions, straight answers.",
+  faqTitle: "Pricing questions",
 
-  ctaTitle: "Pick a plan and get your number.",
+  ctaTitle: "Ready to pick your number?",
   ledgerRegisterTerm: "Register with the phone companies",
   ledgerRegisterFigure: "{fee}, one time, ever",
   ledgerRegisterDetail:
@@ -123,6 +123,9 @@ export const pricingEn = {
   ledgerExtraFigure: "Capped by you",
   ledgerExtraDetail:
     "If you go past your included texting, each extra text is billed at the rate in our fair use policy. We email you at 80% and 100% first, and at the spending cap you control, sending pauses until you raise it.",
+  ledgerMinutesTerm: "Extra calling minutes",
+  ledgerMinutesDetail:
+    "Incoming and outgoing calls share one allowance. We bill extra minutes at the rate in our fair use policy. Calls pause at the spending cap you set.",
   ledgerStorageTerm: "Storage",
   ledgerStorageFigure: "$0",
   ledgerStorageDetail:
@@ -144,14 +147,13 @@ export const pricingEn = {
   planProBadge: "For bigger crews",
   planSeats: "{seats} teammates included",
   planOneNumber:
-    "{numbers} local business number (US or Canada, your area code)",
+    "{numbers} local business number",
   planTwoNumbers:
-    "{numbers} local business numbers (two locations, or office and field)",
+    "{numbers} local business numbers",
   planTexts: "Texts, pictures and calls*",
   planStarterCta: "Start with Starter",
   planProCta: "Start with Pro",
-  planFairUseNote:
-    "* Under fair use, not a hard wall: almost every crew stays well inside it.",
+  planFairUseNote: "* Calls, texts and photos are subject to fair use.",
 
   datelineUs: "{firstMonth} FIRST MONTH (US) · {starter} AFTER",
   datelineCa: "{starter}/MO · NO REGISTRATION FEE",
@@ -176,7 +178,7 @@ export const pricingEn = {
     "No. Receiving texts and photos is free and unlimited on every plan. Only what you send counts.",
   faqPortQ: "Can I keep my current business number?",
   faqPortA:
-    "Yes. Choose “Bring my number” at signup to start a free transfer of your US or Canadian number. Follow the transfer in Loonext as it progresses.",
+    "Yes. During setup, choose “Use the number I already have” to transfer your US or Canadian number for free. Follow the transfer in Loonext.",
   faqNotGettingQ: "What am I not getting at these prices?",
   faqNotGettingA:
     "A call center or a marketing platform: no mass text blasts, no review management, no phone menus, no queues, no desk phones. If you need those, a bigger platform might fit better, and our comparison pages say so honestly.",
@@ -190,17 +192,18 @@ export const pricingFr: Translated<typeof pricingEn> = {
     "Chaque supplément est désactivé par défaut et aucun n'est requis pour envoyer des textos. Activez-les ici ou plus tard dans les paramètres, et désactivez-les de la même façon.",
   builderChangePlans:
     "Au mois. Les mises à niveau s'appliquent tout de suite, les rétrogradations à la fin de votre période de facturation.",
-  builderFlatMonthly: "/mois, prix fixe",
-  builderEveryMonth: "Chaque mois",
-  builderRegLine:
-    "Enregistrement américain unique, premier mois seulement",
-  builderFirstMonth: "Premier mois, commerces américains",
+  builderFlatMonthly: "/mois",
+  crewSize: "Personnes dans votre équipe",
+  starterLimit: "Le forfait Starter couvre jusqu’à {limit} personnes.",
+  comparePro: "Voir Pro pour {count} personnes",
+  person: "personne",
+  people: "personnes",
+  builderEveryMonth: "Forfait {plan} par mois",
+  builderRegLine: "Inscription unique aux États-Unis",
+  builderFirstMonth: "Total du premier mois",
   builderTax: "En dollars américains, avant les taxes de vente.",
   builderCancel: "Annulez quand vous voulez.",
-  builderCtaAria: "{cta} : commencer avec {plan} à {price} par mois",
-
-  toggleTitle: "Où sont vos clients ?",
-  toggleAria: "Où vous écrivez : États-Unis ou Canada",
+  builderCtaAria: "{cta} avec le forfait {plan} à {price} par mois",
 
   addonPerMo: "/mois",
   addonRegionsCaLabel: "Numéros canadiens",
@@ -232,29 +235,27 @@ export const pricingFr: Translated<typeof pricingEn> = {
   breadcrumbHome: "Accueil",
   breadcrumbSelf: "Tarifs",
 
-  h1: "Un seul prix pour toute l'équipe. Rien de caché.",
-  heroSub: "Deux forfaits, et un bouton d'achat au lieu d'un appel de vente.",
+  h1: "Tarifs.",
+  heroSub: "Un prix pour toute l’équipe, y compris la boîte partagée et Lou, votre agent IA.",
 
-  buildTitle: "Bâtissez votre forfait. Le total se met à jour au fur et à mesure.",
-  fairUseLink: "Voyez notre politique d'utilisation équitable.",
+  buildTitle: "Choisissez votre forfait",
+  fairUseLink: "Comparez les minutes et les textos inclus et les frais supplémentaires.",
 
-  enterpriseTitle: "Plus de 15 personnes dans votre équipe ?",
-  enterpriseBody:
-    "Enterprise offre un nombre illimité de sièges à un prix fixe taillé pour votre équipe. Dites-nous qui vous êtes et on s'occupe du reste.",
+  enterpriseTitle: "Plus de 15 personnes dans votre équipe ?",
+  enterpriseBody: "Obtenez un tarif mensuel fixe pour une plus grande équipe avec Enterprise.",
   enterpriseCta: "Parlez-nous",
 
-  sliderTitle: "Le prix fixe bat le prix par personne. Glissez pour voir de combien.",
   compareLink: "Comparer Loonext à Heymarket et à Quo",
 
-  ledgerTitle: "Tous les autres coûts.",
+  ledgerTitle: "Quels sont les autres frais?",
 
-  segmentTitle: "C'est quoi un «\u00A0texto\u00A0», exactement ?",
+  segmentTitle: "Comment les textos sont-ils comptés?",
   segmentBody:
     "Un texto simple jusqu'à 160 caractères en vaut un. Les textos plus longs, ou avec des émojis, en valent plus d'un. Vous voyez le compte avant l'envoi.",
   segmentAria:
     "Un message à Karen de Reyes Plumbing en train d'être compté : un texto, 122 caractères, simple",
 
-  leaveTitle: "Annulez quand vous voulez",
+  leaveTitle: "Que se passe-t-il si j’annule?",
   leaveCancel:
     "Annulez dans vos paramètres de facturation. Rien n'est facturé après ça.",
   leavePaid:
@@ -263,11 +264,11 @@ export const pricingFr: Translated<typeof pricingEn> = {
     "Votre numéro est gardé 30 jours au cas où vous reviendriez. Après ça, il retourne à la compagnie de téléphone et peut être donné à une autre entreprise, alors les gens qui l'avaient enregistré finiront par joindre quelqu'un d'autre. Transférez-le d'abord si vous voulez le garder.",
   leavePerson:
     "Une vraie personne est joignable depuis l'intérieur de l'application, même quand vous partez.",
-  termsLink: "Les conditions d'annulation, au complet.",
+  termsLink: "Lire les conditions d’annulation",
 
-  faqTitle: "Questions sur les tarifs, réponses directes.",
+  faqTitle: "Questions sur les tarifs",
 
-  ctaTitle: "Choisissez un forfait et obtenez votre numéro.",
+  ctaTitle: "Prêt à choisir votre numéro?",
   ledgerRegisterTerm: "S'enregistrer auprès des compagnies de téléphone",
   ledgerRegisterFigure: "{fee}, une seule fois, à vie",
   ledgerRegisterDetail:
@@ -280,6 +281,9 @@ export const pricingFr: Translated<typeof pricingEn> = {
   ledgerExtraFigure: "Plafonnés par vous",
   ledgerExtraDetail:
     "Si vous dépassez vos textos inclus, chaque texto supplémentaire est facturé au tarif de notre politique d'utilisation équitable. On vous écrit d'abord à 80 % puis à 100 %, et au plafond de dépenses que vous contrôlez, l'envoi s'arrête jusqu'à ce que vous le releviez.",
+  ledgerMinutesTerm: "Minutes d’appel supplémentaires",
+  ledgerMinutesDetail:
+    "Les appels entrants et sortants comptent dans le même forfait. Nous facturons les minutes supplémentaires au tarif de notre politique d'utilisation équitable. Les appels s’interrompent au plafond de dépenses que vous fixez.",
   ledgerStorageTerm: "Stockage",
   ledgerStorageFigure: "0 $",
   ledgerStorageDetail:
@@ -302,14 +306,13 @@ export const pricingFr: Translated<typeof pricingEn> = {
   planProBadge: "Pour les plus grandes équipes",
   planSeats: "{seats} coéquipiers inclus",
   planOneNumber:
-    "{numbers} numéro d'entreprise local (É.-U. ou Canada, votre indicatif régional)",
+    "{numbers} numéro d’entreprise local",
   planTwoNumbers:
-    "{numbers} numéros d'entreprise locaux (deux emplacements, ou bureau et terrain)",
+    "{numbers} numéros d’entreprise locaux",
   planTexts: "Textos, photos et appels*",
   planStarterCta: "Commencer avec Starter",
   planProCta: "Commencer avec Pro",
-  planFairUseNote:
-    "* Selon l'utilisation équitable, pas un mur rigide : presque toutes les équipes restent bien à l'intérieur.",
+  planFairUseNote: "* Les appels, les textos et les photos sont soumis à une politique d’utilisation équitable.",
 
   datelineUs: "{firstMonth} PREMIER MOIS (É.-U.) · {starter} ENSUITE",
   datelineCa: "{starter}/MOIS · AUCUNS FRAIS D'ENREGISTREMENT",
@@ -326,17 +329,17 @@ export const pricingFr: Translated<typeof pricingEn> = {
   elsewhereFootnote:
     "Prix des concurrents tirés de leurs pages publiques en novembre 2026. Chaque chiffre est sourcé sur la page de comparaison correspondante. Tous les montants du tableau sont en dollars américains. Loonext facture en dollars américains aux États-Unis et au Canada. Le total de textos de Heymarket suppose 500 textos d'un seul segment à leur tarif publié de 3 ¢ US/segment plus leurs frais d'opérateur de 10 $ US/mois par campagne. Le total de Quo est de 57 $ US en sièges plus leur entretien d'opérateur publié de 1,50 à 3 $ US par mois. Quo inclut les textos aux États-Unis et au Canada sous sa politique d'utilisation équitable et ne facture à l'unité que les textos automatisés (1 ¢ US/segment). Les totaux excluent les frais d'enregistrement uniques. Les nôtres sont de {fee}, Quo déclare 19,50 $ US et les autres ne précisent pas de montant. Si un chiffre change, dites-le-nous et on le corrigera.",
 
-  faqTrialQ: "Y a-t-il un essai gratuit ?",
+  faqTrialQ: "Y a-t-il un essai gratuit ?",
   faqTrialA:
     "Non, et voici pourquoi. Un numéro pour texter ne peut pas vraiment être « gratuit » : dès qu'on vous en donne un, les compagnies de téléphone le facturent, et les numéros gratuits attirent les polluposteurs, ce qui ruine la livraison des messages pour tout le monde. Alors Loonext est payant dès le premier jour, un mois à la fois, et vous pouvez annuler quand vous voulez.",
   faqInboundQ:
-    "Est-ce que les textos que les clients m'envoient comptent dans mon forfait ?",
+    "Est-ce que les textos que les clients m'envoient comptent dans mon forfait ?",
   faqInboundA:
     "Non. La réception des textos et des photos est gratuite et illimitée sur tous les forfaits. Seul ce que vous envoyez compte.",
-  faqPortQ: "Puis-je garder mon numéro d'entreprise actuel ?",
+  faqPortQ: "Puis-je garder mon numéro d'entreprise actuel ?",
   faqPortA:
-    "Oui. À l'inscription, choisissez « Amener mon numéro » pour amorcer le transfert gratuit de votre numéro américain ou canadien. Vous pouvez suivre le transfert dans Loonext.",
-  faqNotGettingQ: "Qu'est-ce que je n'ai pas à ces prix ?",
+    "Oui. Pendant la configuration, choisissez « Utiliser le numéro que j'ai déjà » pour transférer gratuitement votre numéro américain ou canadien. Vous pouvez suivre le transfert dans Loonext.",
+  faqNotGettingQ: "Qu'est-ce que je n'ai pas à ces prix ?",
   faqNotGettingA:
     "Un centre d'appels ou une plateforme de marketing : aucun envoi de textos en masse, aucune gestion d'avis, aucun menu téléphonique, aucune file d'attente, aucun téléphone de bureau. Si vous en avez besoin, une plus grosse plateforme conviendra peut-être mieux, et nos pages de comparaison le disent honnêtement.",
 };

@@ -36,7 +36,7 @@ describe("the marketing footer, in English", () => {
     // without reading what changed.
     for (const label of [
       "Shared inbox",
-      "Lou, your assistant",
+      "Lou, your AI agent",
       "HVAC",
       "Loonext vs Heymarket",
       "Terms of service",
@@ -103,7 +103,7 @@ describe("the marketing footer, in French", () => {
     // Loonext, Lou, Heymarket, Quo and HVAC stay. A name that changes with the
     // reader's language is a name that cannot be quoted in a support email.
     render(<Footer locale="fr-CA" />);
-    expect(screen.getByText("Lou, votre adjoint")).toBeInstanceOf(Element);
+    expect(screen.getByText("Lou, votre agent IA")).toBeInstanceOf(Element);
     expect(screen.getByText("Loonext vs Heymarket")).toBeInstanceOf(Element);
     expect(screen.getByText("HVAC")).toBeInstanceOf(Element);
   });
@@ -123,7 +123,7 @@ describe("the two catalogues", () => {
     // The names above are the legitimate exceptions, and naming them here means
     // a NEW identical pair fails rather than joining a silent list.
     expect(identical.toSorted()).toEqual(
-      ["compareHeymarket", "compareQuo", "contacts", "hvac", "salons"].toSorted(),
+      ["compareHeymarket", "compareQuo", "hvac", "salons"].toSorted(),
     );
   });
 });

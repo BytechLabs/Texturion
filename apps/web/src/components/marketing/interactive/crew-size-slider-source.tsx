@@ -1,4 +1,4 @@
-import { formatMoney } from "@loonext/shared";
+import { formatMoney } from "@loonext/shared/public-site";
 import type { BillingCurrency } from "@loonext/shared";
 
 import { compareAsOf } from "@/app/(marketing)/compare/verification";

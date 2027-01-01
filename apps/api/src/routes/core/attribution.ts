@@ -1,5 +1,7 @@
 import type { getDb } from "../../db";
 
+import { appNamesOfConnections } from "../../connected-apps/names";
+
 import { unwrap } from "./http";
 
 type Db = ReturnType<typeof getDb>;
@@ -28,4 +30,41 @@ export async function resolveActorNames(
     if (p.display_name) names.set(p.user_id, p.display_name);
   }
   return names;
+}
+
+/**
+ * D275: the same, where a connected app may stand in a member's place. One
+ * map for both, by the member's user id or the app's connection id: the two
+ * are never the same id, and a record names one of them at most.
+ */
+export async function resolveWhoNames(
+  db: Db,
+  companyId: string,
+  userIds: (string | null | undefined)[],
+  appConnectionIds: (string | null | undefined)[],
+): Promise<Map<string, string>> {
+  const [members, apps] = await Promise.all([
+    resolveActorNames(db, userIds),
+    appNamesOfConnections(db, companyId, appConnectionIds),
+  ]);
+  return new Map([...apps, ...members]);
+}
+
+/** The name of whoever did it: the member's when there is one, else the app's. Null when neither has one. */
+export function nameOfWho(
+  names: ReadonlyMap<string, string>,
+  userId: string | null | undefined,
+  appConnectionId: string | null | undefined,
+): string | null {
+  const who = userId ?? appConnectionId;
+  return who ? (names.get(who) ?? null) : null;
+}
+
+/** What kind of someone did it, so a screen never shows an app's name as if it were a person's. */
+export function kindOfWho(
+  userId: string | null | undefined,
+  appConnectionId: string | null | undefined,
+): "member" | "app" | null {
+  if (userId) return "member";
+  return appConnectionId ? "app" : null;
 }

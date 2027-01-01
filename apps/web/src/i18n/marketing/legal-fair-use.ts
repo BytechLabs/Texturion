@@ -9,8 +9,13 @@ export const legalFairUseEn = {
   title: "Fair use policy",
   breadcrumbLabel: "Fair use",
   lastUpdated: "December 28, 2026",
+  perMonth: "Per month",
+  callMinutes: "Calling minutes",
+  sentTexts: "Texts sent",
+  extraMinute: "Per extra minute",
+  extraText: "Per extra text",
   summary:
-    "Loonext is a flat monthly price with texting included under an automated fair-use policy, and this page is the one place the concrete mechanics live. Starter includes 500 texts a month and Pro includes 2,500, and only the texts you send count because receiving is always free; extra texts are billed at 3¢ (Starter) or 2.5¢ (Pro) each up to a monthly spending cap you control, which pauses sending before a bill can surprise you. Calling is included on every plan and works the same way: 2,500 calling minutes on Starter and 6,000 on Pro, both directions, extra minutes at 1¢ each under the same cap. Storage is free, up to a ceiling no ordinary business reaches. We reserve a narrow right to step in only when usage stops looking like one business texting its own customers.",
+    "Calls count in both directions. Only outgoing texts count, and a long message can use several texts. Extra charges are in US dollars, up to a monthly spending cap you set. Storage is free within the limits below.",
 
   sectionWhy: "Why this exists",
   sectionIncluded: "What your plan includes",
@@ -64,8 +69,13 @@ export const legalFairUseFr: Translated<typeof legalFairUseEn> = {
   title: "Politique d'utilisation équitable",
   breadcrumbLabel: "Utilisation équitable",
   lastUpdated: "28 décembre 2026",
+  perMonth: "Par mois",
+  callMinutes: "Minutes d’appel",
+  sentTexts: "Textos envoyés",
+  extraMinute: "Par minute de plus",
+  extraText: "Par texto de plus",
   summary:
-    "Loonext offre un prix mensuel fixe qui comprend les textos selon une politique automatisée d'utilisation équitable, et cette page rassemble tous les mécanismes concrets. Le forfait Starter comprend 500 textos par mois et Pro en comprend 2 500; seuls les textos envoyés comptent, puisque la réception est toujours gratuite. Chaque texto supplémentaire coûte 3 ¢ avec Starter ou 2,5 ¢ avec Pro, jusqu'à un plafond mensuel que vous contrôlez et qui interrompt les envois avant qu'une facture vous surprenne. Les appels sont compris dans chaque forfait et fonctionnent de la même façon : 2 500 minutes avec Starter et 6 000 avec Pro, dans les deux directions, puis 1 ¢ la minute sous le même plafond. Le stockage est gratuit, jusqu'à un plafond qu'aucune entreprise ordinaire n'atteint. Nous nous réservons un droit d'intervention restreint uniquement lorsque l'utilisation ne ressemble plus à celle d'une entreprise qui écrit à ses propres clients.",
+    "Les appels entrants et sortants comptent. Seuls les textos envoyés comptent, et un long message peut compter pour plusieurs textos. Les frais supplémentaires sont en dollars américains, jusqu’au plafond mensuel que vous fixez. Le stockage est gratuit dans les limites indiquées ci-dessous.",
 
   sectionWhy: "Pourquoi cette politique existe",
   sectionIncluded: "Ce que votre forfait comprend",

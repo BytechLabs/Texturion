@@ -874,6 +874,7 @@ export {
   type SayReminder,
 } from "./appointment-reminders";
 export { trimTrailingCharacters } from "./trim-trailing-characters";
+export { firstOf, mendJson, parseWhole, wholeText } from "./whole-text";
 export {
   SCHEDULED_BODY_MAX,
   SCHEDULED_HOLD_REASONS,
@@ -1090,9 +1091,9 @@ export {
   type Resolved,
 } from "./number-identity";
 
+export { normalizeDeviceLocale } from "./device-locale";
 export {
   LOCALES,
-  normalizeDeviceLocale,
   resolveUiLocale,
   DEFAULT_LOCALE,
   LOCALE_LABELS,

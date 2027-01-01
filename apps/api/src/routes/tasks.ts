@@ -88,7 +88,7 @@ import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { getEnv } from "../env";
 import { hashToken } from "../public-links/tokens";
-import { companySettingDefault, resolveLocale, roleHasCapability } from "@loonext/shared";
+import { companySettingDefault, firstOf, resolveLocale, roleHasCapability } from "@loonext/shared";
 import { doneToggleAction, taskAllowedActions } from "./task-actions";
 import { ApiError, errorResponse, usedKeyResponse } from "../http/errors";
 import { reportHandledFailure, workerEnv } from "../observability/capture";
@@ -1370,7 +1370,7 @@ tasksRoutes.post("/tasks/enrich", requireCapability("conversations.note"), async
       messageId: body.message_id,
     };
   }
-  const text = source.text.slice(0, ENRICHMENT_MAX_INPUT_CHARS);
+  const text = firstOf(source.text, ENRICHMENT_MAX_INPUT_CHARS);
   const ctx = await loadEnrichmentContext(db, companyId, source);
   const contactAddress = ctx.contactAddress?.trim() || null;
 

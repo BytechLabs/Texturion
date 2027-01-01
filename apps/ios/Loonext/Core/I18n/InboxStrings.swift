@@ -415,6 +415,12 @@ enum InboxStrings {
             "inbox.whileWaitContacts": "Bring your customers in",
             "inbox.whileWaitInvite": "Invite your crew",
             "inbox.whileWaitHours": "Set your business hours",
+            // D316: the reply that went off, until an owner answers.
+            "inbox.emergencyReplyOffTitle": "Emergency texts no longer get a reply",
+            "inbox.emergencyReplyOffBody": "Your team is still alerted. Customers used to get this:",
+            "inbox.emergencyReplyLeaveOff": "Leave it off",
+            "inbox.emergencyReplyStaysOff": "The reply stays off. You can turn it on in Settings, under Automatic texts.",
+            "inbox.emergencyReplyIsOn": "Customers get the emergency reply again.",
 
             // --- The notifications feed (Features/Notifications) -----------------------------------------
             "inbox.notificationsHeading": "Notifications",
@@ -815,6 +821,12 @@ enum InboxStrings {
             "inbox.whileWaitContacts": "Importer vos clients",
             "inbox.whileWaitInvite": "Inviter votre équipe",
             "inbox.whileWaitHours": "Définir vos heures d'ouverture",
+            // D316: the reply that went off, until an owner answers.
+            "inbox.emergencyReplyOffTitle": "Les textos d’urgence ne reçoivent plus de réponse",
+            "inbox.emergencyReplyOffBody": "Votre équipe est toujours alertée. Les clients recevaient ceci :",
+            "inbox.emergencyReplyLeaveOff": "Laisser désactivée",
+            "inbox.emergencyReplyStaysOff": "La réponse reste désactivée. Vous pouvez l’activer dans les paramètres, sous Textos automatiques.",
+            "inbox.emergencyReplyIsOn": "Les clients reçoivent de nouveau la réponse d’urgence.",
 
             // --- The notifications feed (Features/Notifications) -----------------------------------------
             "inbox.notificationsHeading": "Notifications",

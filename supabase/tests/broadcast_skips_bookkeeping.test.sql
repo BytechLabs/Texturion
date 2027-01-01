@@ -338,15 +338,19 @@ do $$
 declare
   v_company constant uuid := '3b000000-0000-4000-8000-0000000000c1';
   v_conv constant uuid := '3b000000-0000-4000-8000-0000000000e1';
+  v_note uuid;
   v_file uuid;
   v_task_file uuid;
 begin
+  insert into public.messages (company_id, conversation_id, direction, body, sent_by_user_id)
+  values (v_company, v_conv, 'note', 'Photos of the roof', '3b000000-0000-4000-8000-00000000000a')
+  returning id into v_note;
   delete from realtime.messages;
   insert into public.attachments (company_id, owner_type, owner_id, conversation_id, storage_path)
-  values (v_company, 'note', gen_random_uuid(), v_conv, 'qb/note-file')
+  values (v_company, 'note', v_note, v_conv, 'qb/note-file')
   returning id into v_file;
   insert into public.attachments (company_id, owner_type, owner_id, conversation_id, storage_path)
-  values (v_company, 'task', gen_random_uuid(), v_conv, 'qb/task-file')
+  values (v_company, 'task', '3b000000-0000-4000-8000-0000000000b1', v_conv, 'qb/task-file')
   returning id into v_task_file;
   if pg_temp.sends('conversation.updated') is distinct from 0 then
     raise exception 'QB-10 FAILED: a file was announced before it was stored';

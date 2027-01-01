@@ -1,0 +1,25 @@
+.frame {
+  /* WebKit can skip lazy images with no area or at the clipped edge of
+     a tilted panel. Keep a pixel inside the frame until the photo loads. */
+  display: grid;
+  align-items: center;
+  overflow: hidden;
+  flex: none;
+  aspect-ratio: 1;
+}
+
+.frame img {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: 1px;
+  aspect-ratio: auto;
+}
+
+.thermostat {
+  background: #c9ae90 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'%3E%3Crect x='4' y='21' width='88' height='62' rx='7' fill='%238a7760'/%3E%3Crect x='4' y='17' width='88' height='62' rx='7' fill='%23ede4d2'/%3E%3Crect x='14' y='28' width='55' height='39' rx='4' fill='%238a9677' stroke='%23454337' stroke-width='2'/%3E%3Cpath d='M37 37H26V57H37M26 47H36M47 35V47H58M57 35V59' stroke='%23101a11' stroke-width='4' fill='none'/%3E%3Cpath d='m75 42 6-9 6 9m0 11-6 9-6-9' fill='%23433c32'/%3E%3C/svg%3E") center / cover;
+}
+
+.drain {
+  background: #968b7c url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'%3E%3Cpath d='M10 0V96M0 16H96M86 0V96M0 81H96' stroke='%2360594f'/%3E%3Ccircle cx='48' cy='48' r='29' fill='%23aca491' stroke='%23504c45' stroke-width='2'/%3E%3Cpath d='M36 31H60M30 42H66M29 53H67M36 64H60' stroke='%23373732' stroke-width='6' stroke-linecap='round'/%3E%3Cpath d='M6 46Q16 6 56 9M22 74Q48 97 79 71M85 57Q92 43 84 30M34 22Q52 13 68 26' fill='none' stroke='%23eff4ef' stroke-width='2'/%3E%3C/svg%3E") center / cover;
+}

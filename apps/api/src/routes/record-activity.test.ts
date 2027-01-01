@@ -118,6 +118,48 @@ describe("GET /v1/{contacts,conversations,calls}/:id/activity", () => {
     );
   });
 
+  it("names a connected app where a member would stand (D275)", async () => {
+    const OWN = "c0000000-0000-4000-8000-00000000000a";
+    const LISTED = "c0000000-0000-4000-8000-00000000000b";
+    const OWN_APP = "0a000000-0000-4000-8000-0000000000a0";
+    const sb = harness();
+    sb.on("POST", "/rest/v1/rpc/api_record_activity", () => ({
+      outcome: "ok",
+      items: [
+        row(3, { kind: "created", category: "change", actor_type: "app", actor_app_connection_id: OWN }),
+        row(2, { kind: "edited", category: "change", actor_type: "app", actor_app_connection_id: LISTED }),
+        row(1, { actor_id: auth.subject, actor_app_connection_id: null }),
+      ],
+    }));
+    sb.on("GET", "/rest/v1/app_connections", () => [
+      { id: OWN, registered_app: null, company_app_id: OWN_APP },
+      // An app of our list that the list no longer holds has no name to give.
+      { id: LISTED, registered_app: "gone-from-the-list", company_app_id: null },
+    ]);
+    sb.on("GET", "/rest/v1/company_apps", () => [{ id: OWN_APP, name: "Dispatch" }]);
+
+    const response = await get(sb, `/v1/contacts/${RECORD_ID}/activity`);
+    const json = await response.json<{ data: Record<string, unknown>[] }>();
+    expect(json.data[0]).toMatchObject({ actor: { type: "app", user_id: null, display_name: "Dispatch" } });
+    expect(json.data[1]).toMatchObject({ actor: { type: "app", user_id: null, display_name: null } });
+    expect(json.data[2]).toMatchObject({ actor: { type: "member", display_name: "Rehman" } });
+
+    // Both lookups are held to this workspace, so another's connection has no name here.
+    const [connections] = sb.find("GET", "/rest/v1/app_connections");
+    expect(connections.url.searchParams.get("company_id")).toBe(`eq.${COMPANY_ID}`);
+    expect(connections.url.searchParams.get("id")).toBe(`in.(${OWN},${LISTED})`);
+    const [apps] = sb.find("GET", "/rest/v1/company_apps");
+    expect(apps.url.searchParams.get("company_id")).toBe(`eq.${COMPANY_ID}`);
+    expect(apps.url.searchParams.get("id")).toBe(`in.(${OWN_APP})`);
+  });
+
+  it("asks for no app when no line names one", async () => {
+    const sb = harness();
+    sb.on("POST", "/rest/v1/rpc/api_record_activity", () => ({ outcome: "ok", items: [row(1)] }));
+    expect((await get(sb, `/v1/contacts/${RECORD_ID}/activity`)).status).toBe(200);
+    expect(sb.find("GET", "/rest/v1/app_connections")).toEqual([]);
+  });
+
   it("passes the category filter, and refuses an unknown one", async () => {
     const sb = harness();
     sb.on("POST", "/rest/v1/rpc/api_record_activity", () => ({ outcome: "ok", items: [] }));

@@ -1,0 +1,850 @@
+.reel {
+  container: opening / inline-size;
+  position: relative;
+  color: var(--fr-ink);
+  background: var(--fr-ground);
+  --frame: max(100svh, 34rem, 43vw);
+}
+.stage {
+  position: relative;
+}
+.opening,
+.calls {
+  position: relative;
+  min-height: var(--frame);
+  isolation: isolate;
+  overflow: clip;
+}
+/* The copy sets the space available for the drawing. Parse it first so
+   the receiver never jumps when a slow connection splits the HTML. */
+.opening {
+  display: flex;
+  flex-direction: column;
+}
+.bill:not(:has(+ .art)) {
+  /* While the controls are still arriving, their final row is unknown.
+     The next tag opens the artwork, even with JavaScript disabled. */
+  visibility: hidden;
+}
+.art {
+  order: -1;
+  position: relative;
+  flex: 1;
+}
+.title {
+  position: absolute;
+  inset: 44% var(--site-gutter) auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  transform: translateY(-50%);
+}
+.title span[aria-hidden] {
+  display: block;
+  width: 35.1vw;
+  flex: none;
+  transform: var(--first-word);
+}
+/* The second word can paint before the closing tag of .title arrives.
+   Its position must be known while the parent is still streaming. */
+.title span[aria-hidden]:nth-child(2) {
+  width: 32.55vw;
+  transform: var(--last-word);
+}
+.title svg {
+  width: 100%;
+  height: auto;
+}
+.title:lang(fr) span[aria-hidden] {
+  width: 28.25vw;
+}
+.title:lang(fr) span[aria-hidden]:nth-child(2) {
+  width: 37.1vw;
+}
+
+/* Frame in millimetres. The poster and canvas share a projection. */
+.mount {
+  position: absolute;
+  z-index: 1;
+  width: min(46.489vw, 73.846svh);
+  aspect-ratio: 192/360;
+  top: 44.7%;
+  left: 49.5%;
+  translate: -50% -66.6667%;
+  pointer-events: none;
+}
+.mount:lang(fr) {
+  left: 45.5%;
+}
+.mount picture,
+.mount img {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+}
+/* The mount reserves both dimensions. A failed image with a fixed box
+   would draw the browser's missing-file icon over the illustration. */
+.mount img {
+  height: auto;
+  aspect-ratio: auto;
+}
+/* The two ink drawings fit inside their rendered counterparts. A delayed
+   or missing poster still leaves the line connected. The narrow cord
+   follows the centreline of the 3D wire at each resting angle. */
+.mount picture:not([data-ready])::before {
+  position: absolute;
+  inset: 0;
+  content: "";
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 384 720'%3E%3Cstyle%3E@media(prefers-color-scheme:dark){.c{stroke:%23b4e519}}%3C/style%3E%3Cpattern id='d' width='6' height='6' patternUnits='userSpaceOnUse' patternTransform='rotate(22)'%3E%3Ccircle cx='3' cy='3' r='1.7' fill='%23171910'/%3E%3C/pattern%3E%3Cpath class='c' fill='none' stroke='%23171910' stroke-linejoin='round' stroke-width='6.5' d='m117 321-3-14 0-3-7-1-4-4-1-4 1-3 4-3 7-2 6 0 5 1-1 2-4 0-12-1-9-4-3-4 3-3 5-2 21-1-22-5-6-4 5-2 24-2-3-1-25-9 26-1 4-2-8-4-20-6 22 0 6-1 1-1-3-3-6-3-18-5 21 1 7-1 1-2-7-5-20-6 19 1 8 0 3-3-1-1-6-4-21-6 22 2 7-2 1-1-1-2-6-4-21-6 21 2 8-1 1-2 0-2-7-4-20-6 11 2 12 0 6-2 0-2-2-2-9-4-16-5 19 2 9-1 2-2-1-2-7-4-20-6 17 2 11-1 2-2-1-2-7-4-20-6 20 1 9-1 1-2-5-4-23-8 25 1 4-1 1-1-5-5-23-7 26 0 4-1 0-1-7-5-21-7 24 1 5-1 2-2-6-4-23-8 24 0 5 0 2-1-7-5-22-7 26-1 4-1 1-1-29-12 23 0 8-2-7-4-23-8 32-2-2-1-28-11 2-1 29-2-22-8-7-4 2-1 23 0 6-2-26-8-4-2 1-2 5-1 26-1-24-8-5-2-1-2'/%3E%3Cpath fill='%2391b80c' d='M120 311C159 315 186 323 195 365Q197 384 202 393L294 560C311 579 341 584 329 634C323 668 296 680 276 678L230 670C186 671 167 607 224 550Q192 478 163 432Q151 419 143 418C63 438 48 331 108 311Z'/%3E%3Cpath fill='%23c5f725' d='M125 309C156 311 182 342 169 381Q156 416 119 419C57 419 50 310 125 309M152 408Q172 385 179 364L285 554L230 561Q211 516 181 461Z'/%3E%3Cpath fill='%23d3ff34' d='M210 660C170 643 192 565 234 543C276 521 312 555 288 607C276 635 240 671 210 660'/%3E%3Cg fill='url(%23d)' stroke='%23699008' stroke-width='3'%3E%3Cellipse cx='115' cy='365' rx='32' ry='39'/%3E%3Cellipse cx='230' cy='601' rx='21' ry='41' transform='rotate(24 230 601)'/%3E%3C/g%3E%3C/svg%3E") center / 100% 100% no-repeat;
+}
+@media (max-aspect-ratio: 1/1) {
+  .mount picture:not([data-ready])::before {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 768'%3E%3Cstyle%3E@media(prefers-color-scheme:dark){.c{stroke:%23b4e519}}%3C/style%3E%3Cpattern id='d' width='6' height='6' patternUnits='userSpaceOnUse' patternTransform='rotate(22)'%3E%3Ccircle cx='3' cy='3' r='1.7' fill='%23171910'/%3E%3C/pattern%3E%3Cpath class='c' fill='none' stroke='%23171910' stroke-linejoin='round' stroke-width='6.5' d='m378 341 16-22 2-2-8-6-2-2 1-3 5-4 16-8-25 9-5 0 3-4 14-16 2-4-6 2-21 13 14-19 2-4 0-3-3 0-5 4-17 13 13-18 2-6 0-3-7 4-17 14 13-19 2-6-1-2-1 0-7 4-16 15 11-16 4-10-1-2-6 3-18 16 12-16 3-8 0-3-2 0-6 4-17 15 12-17 4-8-1-2-2-1-7 5-15 14 10-15 5-9 0-3-1-1-8 4-16 15 11-15 5-10 0-2-2 0-9 4-15 13 13-17 4-8-1-1-8 3-17 14 15-21 1-4 0-2-7 3-19 14 16-20 1-4 0-2-7 2-19 14 16-21 2-3-1-2-7 3-19 12 17-21 1-3 0-1-8 3-19 11 15-17 4-7-1 0-3 1-24 12 17-18 4-6-7 2-22 10 19-19 2-4-25 10-4 1 22-22 0-1-3 1-18 8-8 2 0-2 2-3 21-17-28 8-2 0 1-2 24-18-26 6-4 1-1-1 5-6 20-13-21 5-9 0-1-2 8-6 19-9-24 3-5 0-2-1 1-3 9-6 18-6-21 2-10-2-1-2 3-2 5-3 21-7-17 2-12-2-2-3 1-2 11-5 18-3-9 1-15-2-5-2-3-2 2-3 11-4 14-2 4 1-16-1-13-4-2-3 2-3 5-3 15-1 10 1-6 1-6-1-15-5-3-4-1-3 4-2 15-2 8 1 4 1 1 1-10-1-15-6'/%3E%3Cpath fill='%2391b80c' d='M381 325Q411 401 361 431L335 461L226 607Q220 619 212 642C202 681 135 690 115 652L95 603C92 530 147 529 201 548Q250 488 302 408C290 331 351 296 381 325'/%3E%3Cpath fill='%23c5f725' d='M195 552Q252 489 304 405L354 420L221 602Z'/%3E%3Cpath fill='%23d3ff34' d='M280 364C280 331 313 301 344 304C374 307 397 338 386 366Q355 451 288 392Q280 383 280 364M91 596C90 553 135 528 183 541C222 551 235 588 200 617C169 646 96 636 91 596'/%3E%3Cg fill='url(%23d)' stroke='%23699008' stroke-width='3'%3E%3Cellipse cx='331' cy='355' rx='34' ry='37' transform='rotate(38 331 355)'/%3E%3Cellipse cx='156' cy='579' rx='42' ry='26' transform='rotate(-7 156 579)'/%3E%3C/g%3E%3C/svg%3E");
+  }
+}
+.mount picture {
+  height: 100%;
+  transform: var(--swing, none);
+  transform-origin: 50% 66.6667%;
+}
+.canvas {
+  filter: drop-shadow(0.85vw 1.32vw 1.42vw rgb(31 27 10 /0.22));
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  display: none;
+  z-index: 1;
+}
+.reel[data-play] .stage:not([data-render]) .mount picture {
+  will-change: transform;
+}
+.stage[data-render] .mount picture {
+  visibility: hidden;
+}
+.stage[data-render] .canvas {
+  display: block;
+}
+.bill {
+  position: absolute;
+  left: var(--site-gutter);
+  right: var(--site-gutter);
+  bottom: clamp(1.5rem, 2.66vw, 4.5rem);
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  transform: var(--exit-bill);
+  opacity: var(--bill, 1);
+  z-index: 2;
+}
+.bill p,
+.story p {
+  overflow-wrap: anywhere;
+  min-width: 0;
+  font-size: clamp(1.375rem, 1.82vw, 3.25rem);
+  font-weight: 545;
+  max-width: 33.2vw;
+  line-height: 1.15;
+  letter-spacing: -0.036em;
+  text-wrap: balance;
+}
+.order {
+  display: grid;
+  gap: clamp(0.72rem, 0.95vw, 1.2rem);
+  justify-items: stretch;
+  text-align: center;
+}
+.start,
+.next,
+.learn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  letter-spacing: -0.022em;
+  font-size: clamp(1rem, 1.18vw, 1.875rem);
+  font-weight: 560;
+  line-height: 1.14;
+}
+.start {
+  font-size: clamp(1.125rem, 1.46vw, 2.25rem);
+  justify-content: space-between;
+  min-width: 18vw;
+  padding: 0.9em 1.31em;
+  border-radius: 6em;
+  background: var(--fr-olive);
+  color: var(--fr-on-olive);
+  gap: 2vw;
+  letter-spacing: -0.027em;
+  transition:
+    background-color 0.25s,
+    color 0.25s;
+}
+.start svg,
+.next svg,
+.learn svg {
+  flex-shrink: 0;
+  width: 1.26em;
+  height: 1.26em;
+  transition: transform 0.4s cubic-bezier(0.2, 0.78, 0.22, 1);
+}
+.start:hover {
+  background: var(--fr-brand);
+  color: var(--fr-on-brand);
+}
+.start:hover svg {
+  transform: translate(0.15em, -0.15em);
+}
+.price {
+  display: block;
+  font-size: clamp(0.875rem, 1.085vw, 1.6rem);
+  font-weight: 460;
+  letter-spacing: -0.017em;
+  line-height: 1.3;
+}
+.price span {
+  display: block;
+}
+.price:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.17em;
+}
+.next {
+  gap: 0.7em;
+  position: absolute;
+  bottom: -0.45em;
+  left: 50%;
+  translate: -50% 0;
+  white-space: nowrap;
+}
+.next:hover svg,
+.handoff:hover .learn svg {
+  transform: translateY(0.23em);
+}
+
+.calls {
+  --case: min(36.84svh, 23vw);
+  background: var(--fr-brand);
+  color: var(--fr-on-brand);
+  display: flex;
+  align-items: stretch;
+  padding: max(2rem, 9svh) var(--site-gutter);
+}
+.story {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.story h2,
+.story p,
+.learn {
+  transform: var(--read);
+  opacity: var(--story-opacity, 1);
+}
+.story h2 {
+  font-size: 11.45vw;
+  margin-left: -0.057em;
+  margin-bottom: max(2.3rem, 4vw);
+  line-height: 0.84;
+  letter-spacing: -0.063em;
+  font-weight: 580;
+}
+.story h2:lang(fr) {
+  font-size: 9.7vw;
+}
+.story p {
+  margin-top: auto;
+  margin-bottom: 2.2vw;
+  max-width: 30.5vw;
+  font-size: clamp(1.375rem, 1.9vw, 3.5rem);
+  text-wrap: pretty;
+}
+.learn {
+  gap: 1.6em;
+  border-bottom: 0.075em solid currentColor;
+  font-size: clamp(1.0625rem, 1.37vw, 2rem);
+  padding-bottom: 0.37em;
+}
+.handoff {
+  line-height: 0;
+}
+.handoff:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 5px;
+}
+.calls:focus {
+  outline: none;
+}
+.anchor {
+  height: 0;
+  scroll-margin-top: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .reel[data-play] .stage {
+    height: 100svh;
+    overflow: clip;
+    isolation: isolate;
+    position: sticky;
+    top: 0;
+  }
+  .reel[data-play] .calls {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    clip-path: var(--iris);
+  }
+  /* Once the iris covers the corners the phone scene is opaque. Drop
+     the mask and the enlarged first frame before the inbox scrolls in. */
+  .stage[data-inside] .calls {
+    clip-path: none;
+  }
+  .reel[data-play] .stage[data-inside] .mount picture,
+  .stage[data-inside] .canvas {
+    visibility: hidden;
+    will-change: auto;
+  }
+  .reel[data-play]::after {
+    display: block;
+    content: "";
+    height: 100svh;
+  }
+  .reel[data-play] .anchor {
+    position: absolute;
+    top: var(--step, 100%);
+    inset-inline: 0;
+  }
+  .reel[data-play] .stage[data-away] .bill {
+    pointer-events: none;
+  }
+  .title svg {
+    animation: settle 0.87s cubic-bezier(0.2, 0.76, 0.2, 1) both;
+  }
+  .title span:nth-child(2) svg {
+    animation-delay: 0.075s;
+  }
+}
+.reel[data-still] .title svg {
+  animation: none;
+}
+@keyframes settle {
+  from {
+    transform: translateY(0.18em) scale(0.91);
+    opacity: 0.4;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (max-aspect-ratio: 6/5) and (aspect-ratio > 1/1) {
+  .order {
+    max-width: 34vw;
+  }
+  .bill p {
+    max-width: 36vw;
+  }
+  .story p {
+    max-width: 35vw;
+  }
+  .next {
+    left: 51%;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  .reel {
+    --frame: max(100svh, 42rem);
+  }
+  .art {
+    flex: 1;
+    min-height: min(99vw, 31rem);
+  }
+  .mount,
+  .mount:lang(fr) {
+    top: 51.5%;
+    left: 50.4%;
+    width: auto;
+    height: min(145.5vw, 135%);
+    aspect-ratio: 256/384;
+    translate: -50% -62.5%;
+  }
+  .mount picture {
+    transform-origin: 50% 62.5%;
+  }
+  .canvas {
+    filter: drop-shadow(1.7vw 2.5vw 3.8vw rgb(31 27 10 /0.2));
+  }
+  .title {
+    inset: 0;
+    transform: none;
+    display: block;
+  }
+  .title span[aria-hidden] {
+    position: absolute;
+    width: 45vw;
+    left: var(--site-gutter);
+    top: 32.7%;
+    translate: 0 -50%;
+  }
+  .title span[aria-hidden]:nth-child(2) {
+    left: auto;
+    right: var(--site-gutter);
+    width: 40vw;
+    top: 78%;
+  }
+  .title:lang(fr) span[aria-hidden] {
+    width: 37.8vw;
+  }
+  .title:lang(fr) span[aria-hidden]:nth-child(2) {
+    width: 43vw;
+    top: 79%;
+  }
+  .bill {
+    position: relative;
+    bottom: auto;
+    left: auto;
+    right: auto;
+    margin-inline: var(--site-gutter);
+    padding-block: 2vw max(4.1svh, 1.375rem);
+    flex-wrap: wrap;
+    row-gap: 1.2rem;
+  }
+  .bill p {
+    font-size: clamp(1.375rem, 3.1vw, 2.375rem);
+    max-width: 49vw;
+    text-wrap: pretty;
+  }
+  .next {
+    left: 0;
+    bottom: calc(100% - min(0.75rem, 1.25vw));
+    translate: none;
+  }
+  .price {
+    font-size: clamp(0.875rem, 1.9vw, 1.125rem);
+  }
+  .start {
+    font-size: clamp(1.125rem, 2.7vw, 1.875rem);
+  }
+  .calls {
+    --case: min(22.6svh, 43.7vw);
+    padding-block: max(2.25rem, 6.2svh) max(2rem, 4.6svh);
+    justify-content: center;
+  }
+  .story {
+    align-items: center;
+    text-align: center;
+  }
+  .story h2,
+  .story h2:lang(fr) {
+    font-size: min(16.2vw, 9.36svh);
+    line-height: 0.94;
+    margin: 0;
+    white-space: nowrap;
+  }
+  .story h2:lang(fr) {
+    font-size: min(14.4vw, 9svh);
+  }
+  .story h2 br {
+    display: none;
+  }
+  .story p {
+    font-size: clamp(1.1875rem, 5.1vw, 2.03rem);
+    max-width: 24em;
+    margin-bottom: 1.4svh;
+    text-wrap: balance;
+  }
+  .learn {
+    font-size: clamp(1rem, 4vw, 1.4375rem);
+    padding-bottom: 0;
+  }
+}
+
+@media (max-width: 42rem) and (max-aspect-ratio: 1/1) {
+  .reel {
+    --frame: max(100svh, 35rem, 144vw);
+  }
+  .bill {
+    display: grid;
+    align-items: center;
+    grid-template-columns: auto 1fr;
+    column-gap: 3.2vw;
+    row-gap: 3.3vw;
+  }
+  .bill p {
+    font-size: clamp(1.2rem, 5.6vw, 2.25rem);
+    max-width: 100%;
+    grid-column: 1/-1;
+    margin-bottom: 1.5vw;
+  }
+  .order {
+    display: contents;
+  }
+  .start,
+  .start:lang(fr) {
+    grid-area: 2/1;
+    font-size: clamp(1rem, 4.58vw, 1.75rem);
+    gap: 1em;
+    min-width: 51vw;
+    padding: 0.91em 1.16em;
+  }
+  .price {
+    grid-column: 1/-1;
+    font-size: clamp(0.8125rem, 3.62vw, 1.18rem);
+    text-align: left;
+    justify-self: start;
+  }
+  .next {
+    position: static;
+    justify-self: end;
+    font-size: clamp(0.96rem, 4.4vw, 1.35rem);
+    margin-right: -0.25vw;
+    gap: 0.35em;
+    grid-area: 2/2;
+  }
+  .next svg {
+    width: 1.14em;
+    height: auto;
+  }
+  .start:lang(fr) {
+    gap: 0.68em;
+    font-size: clamp(0.96rem, 4.37vw, 1.5rem);
+  }
+  .mount,
+  .mount:lang(fr) {
+    top: 53%;
+  }
+  .title span[aria-hidden]:nth-child(2) {
+    width: 41.74vw;
+    top: 75.4%;
+  }
+}
+@media (max-width: 360px) and (max-aspect-ratio: 1/1) {
+  .start,
+  .start:lang(fr) {
+    gap: 0.6em;
+    min-width: auto;
+    padding-inline: 0.89em;
+  }
+  .next {
+    font-size: 0.92rem;
+    gap: 0.24em;
+  }
+}
+@media (max-width: 42rem) and (min-aspect-ratio: 2/3) and (max-aspect-ratio: 1/1) {
+  .art {
+    min-height: 107vw;
+  }
+}
+@media (max-width: 42rem) and (max-aspect-ratio: 1/1) {
+  .mount,
+  .mount:lang(fr) {
+    height: auto;
+    width: min(104.92vw, 50svh);
+  }
+}
+@media (max-width: 42rem) and (min-aspect-ratio: 1/2) and (max-aspect-ratio: 1/1) {
+  .calls {
+    --case: min(20.5svh, 42vw);
+  }
+  .mount,
+  .mount:lang(fr) {
+    top: 54.5%;
+  }
+  .story p {
+    font-size: clamp(1.12rem, 4.85vw, 1.34rem);
+  }
+  .story h2,
+  .story h2:lang(fr) {
+    font-size: min(15vw, 9.1svh);
+  }
+}
+@media (max-width: 360px) and (max-aspect-ratio: 1/1) {
+  .order .start {
+    gap: 0.45em;
+    min-width: auto;
+    padding-inline: 0.8em;
+    white-space: nowrap;
+    font-size: 0.97rem;
+  }
+  .order .start:lang(fr) {
+    font-size: 0.91rem;
+  }
+  .next {
+    gap: 0.13em;
+    font-size: 0.91rem;
+  }
+  .bill {
+    column-gap: 0.5rem;
+    padding-bottom: 1rem;
+  }
+  .bill p {
+    font-size: 1.11rem;
+  }
+  .calls {
+    padding-block: 1.64rem 1.1rem;
+  }
+  .price {
+    font-size: 0.83rem;
+  }
+  .story p {
+    font-size: 1.065rem;
+  }
+}
+@media (max-width: 26rem) and (max-aspect-ratio: 1/1) {
+  .start,
+  .order .start:lang(fr) {
+    white-space: nowrap;
+    gap: 0.51em;
+  }
+  .order .start:lang(fr) {
+    padding-inline: 0.9em;
+    font-size: clamp(0.885rem, 4.16vw, 1.125rem);
+  }
+  .title:lang(fr) span[aria-hidden]:nth-child(2) {
+    width: 44vw;
+    top: 78%;
+  }
+}
+/* A short phone held sideways still gets the full story and both actions. */
+@media (aspect-ratio > 1/1) and (max-width: 59.99rem), (aspect-ratio > 1/1) and (max-height: 33.99rem) {
+  .bill {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 1.8vw;
+    bottom: clamp(0.85rem, 3.8svh, 1.65rem);
+  }
+  .bill p,
+  .story p {
+    font-size: clamp(1rem, 2.21vw, 1.33rem);
+    max-width: 36vw;
+    text-wrap: pretty;
+  }
+  .next {
+    position: static;
+    translate: none;
+    grid-area: 1/2;
+    gap: 0.35em;
+    margin-bottom: -0.69rem;
+    font-size: clamp(0.9rem, 1.85vw, 1.05rem);
+  }
+  .order {
+    grid-area: 1/3;
+    gap: 0.44rem;
+    justify-self: end;
+    max-width: 100%;
+  }
+  .start {
+    font-size: clamp(0.92rem, 1.95vw, 1.15rem);
+    gap: 0.58em;
+    padding: 0.7em 1em;
+  }
+  .price {
+    font-size: clamp(0.78rem, 1.6vw, 0.94rem);
+  }
+}
+@media (aspect-ratio > 1/1) and (max-height: 33.99rem) {
+  .reel {
+    --frame: max(100svh, 20rem, 35vw);
+  }
+  .mount {
+    top: 41%;
+    width: min(43vw, 61.25svh);
+  }
+  .title {
+    top: 39%;
+  }
+  .calls {
+    padding-block: max(1rem, 6.6svh);
+  }
+  .story h2 {
+    margin-bottom: 1rem;
+    font-size: min(10.8vw, 18.3svh);
+  }
+  .story h2:lang(fr) {
+    font-size: min(9.35vw, 16.9svh);
+  }
+  .story p {
+    letter-spacing: -0.025em;
+    margin-bottom: 0.5rem;
+  }
+  .learn {
+    padding-bottom: 0;
+    font-size: clamp(0.97rem, 1.95vw, 1.21rem);
+    gap: 0.9em;
+  }
+}
+
+/* Large type can leave too little measure for the two links side by side. */
+@media (aspect-ratio <= 1/1) {
+  @container opening (width < 16rem) {
+    .story p {
+      font-size: 1rem;
+    }
+    .calls {
+      --case: min(19svh, 41vw);
+    }
+  }
+}
+@container opening (width < 20rem) {
+  .bill {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .order .start,
+  .order .start:lang(fr),
+  .next {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    justify-self: start;
+    text-align: left;
+    grid-column: 1;
+    max-width: 100%;
+  }
+  .next {
+    grid-row: 3;
+  }
+}
+@media (aspect-ratio <= 1/1) {
+  @container opening (20rem <= width < 31rem) {
+    .bill {
+      grid-template-columns: auto 1fr;
+      column-gap: 0.33rem;
+    }
+    .start,
+    .order .start:lang(fr) {
+      min-width: 0;
+    }
+  }
+}
+
+/* At larger text scales let the content set the height of each scene.
+   The normal document flow also keeps keyboard targets in reach. */
+@media (aspect-ratio > 1/1) {
+  @container opening (width < 45rem) {
+    .story p,
+    .learn {
+      max-width: 36vw;
+      overflow-wrap: anywhere;
+    }
+    .learn {
+      gap: 0.52em;
+    }
+  }
+  @container opening (width < 45rem) and (width >= 960px) {
+    .bill {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      column-gap: 1.5vw;
+    }
+    .order {
+      grid-area: 1/3;
+      max-width: 100%;
+      justify-self: end;
+    }
+    .start {
+      gap: 0.6em;
+      padding-inline: 0.85em;
+    }
+    .next {
+      left: auto;
+      position: static;
+      translate: none;
+      grid-area: 1/2;
+    }
+  }
+  @container opening (width < 34rem) {
+    .bill {
+      position: static;
+      margin: 0 var(--site-gutter) 1.6rem;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 0.9rem;
+      align-items: center;
+    }
+    .bill p {
+      max-width: 100%;
+      grid-column: 1/-1;
+    }
+    .order {
+      display: contents;
+    }
+    .price {
+      grid-column: 1/-1;
+      text-align: left;
+    }
+    .next {
+      grid-area: 2/2;
+      translate: none;
+      margin: 0;
+      position: static;
+    }
+    .start {
+      min-width: 0;
+      max-width: max-content;
+    }
+    .art {
+      min-height: min(58vw, 88svh);
+    }
+    .calls {
+      --case: min(22vw, 43svh);
+    }
+    .story h2 {
+      min-height: calc(var(--case) * 2.37);
+      display: flex;
+      align-items: center;
+    }
+    .story p,
+    .learn {
+      max-width: 100%;
+    }
+  }
+  @container opening (width < 23rem) {
+    .bill {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .next {
+      grid-area: 3/1;
+      justify-self: start;
+    }
+    .start,
+    .next {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+  }
+}
+
+/* Clear the optional cookie prompt only as far as needed. Large text or a
+   short screen can make the frame itself taller than the viewport. */
+.stage {
+  --lift-by: max(0px, 100svh + var(--consent-lift, 0px) - var(--frame));
+}
+@media (aspect-ratio <= 1/1) {
+  @container opening (width < 20rem) {
+    /* The two actions and cookie choices each have a second row. */
+    .stage {
+      --frame: max(100svh, 41rem);
+      --lift-by: max(0px, 100svh + var(--consent-lift, 0px) * 1.8 - var(--frame));
+    }
+  }
+}
+.bill {
+  translate: 0 calc(-1 * var(--lift-by));
+}
+.story p,
+.learn {
+  translate: 0 min(0px, 1.55svh - var(--lift-by));
+}
+@media (aspect-ratio <= 1/1) and (max-width: 360px) {
+  .story p,
+  .learn {
+    translate: 0 calc(-1 * var(--lift-by));
+  }
+}
+@media (aspect-ratio > 1/1) {
+  @container opening (width < 34rem) {
+    /* Stacked copy already scrolls clear of the controls. */
+    .bill,
+    .story p,
+    .learn {
+      translate: none;
+    }
+  }
+}

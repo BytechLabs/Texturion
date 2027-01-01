@@ -116,3 +116,21 @@ for (const job of JOBS) {
 
   console.log(`${job.out}: ${kib(input)} → ${kib(output)}`);
 }
+
+// A visitor who just sees the wordmark and the ringing phones should only
+// download those glyphs. Keep hero/handsets.tsx and the French copy in sync.
+const line = join(outDir, "GolosText-Line.woff2");
+execFileSync(
+  "python",
+  [
+    "-m",
+    "fontTools.subset",
+    join(outDir, "GolosText.woff2"),
+    "--text=Loonext Robin Hill 9:41 Answer Alex answered Loonext call Répondre Alex a répondu Appel Loonext",
+    "--layout-features=*",
+    "--flavor=woff2",
+    `--output-file=${line}`,
+  ],
+  { stdio: ["ignore", "inherit", "inherit"] },
+);
+console.log(`GolosText-Line.woff2: ${kib(line)}`);

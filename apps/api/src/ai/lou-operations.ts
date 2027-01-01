@@ -10,6 +10,12 @@
  *
  * A new route starts in `LOU_NEVER`. Moving one up is a decision about what a person
  * must see before it happens, so make it on purpose.
+ *
+ * The route alone does not say what a person must see. Moving a visit is a change to
+ * a task, and it can end in a text to the customer who was told the old time. So a
+ * row also says how its request can reach a customer, field by field, and
+ * `louPressFor` reads the press off the request. A field nobody has looked at counts
+ * as reaching one.
  */
 import { z } from "zod";
 
@@ -117,13 +123,62 @@ import {
  * What a person must see before the change happens.
  *
  * - `customer_or_money`: it reaches a customer or records money. One press for each,
- *   with the exact words or amount in view. Never done without the press.
+ *   with the exact words or amount in view, or how the customer hears of it where the
+ *   words are not the request's own. Never done without the press.
  * - `crew_change`: it stays inside the crew and the old values can be put back. A set
  *   of them takes one press, and Undo follows.
- * - `careful`: it stays inside the crew, and it is a setting, a deletion or a merge.
- *   One press for each, and no way to switch the press off.
+ * - `careful`: it stays inside the crew, and it is a setting, a deletion, a merge, or
+ *   a customer's number: which one their texts go to, and who is blocked. One press
+ *   for each, with the old and the new in view, and no way to switch the press off.
+ *
+ * A row asks for this at least. `louPressFor` says what one request takes.
  */
 export type LouPress = "customer_or_money" | "crew_change" | "careful";
+
+/**
+ * How a change that is not a text can still end in one to a customer. The press says
+ * it in the person's language, so these are names and not sentences.
+ *
+ * - `visit_time`: a customer who was told a time is told it moved or was cancelled,
+ *   and the reminders before a visit follow the new time.
+ * - `rating_ask`: the customer is asked how the work went.
+ * - `texts_return`: texts that were waiting to go are waiting again.
+ * - `reminder_words`: the reminders waiting to go before every visit are written again
+ *   with the words in the request.
+ */
+export const LOU_REACHES = ["visit_time", "rating_ask", "texts_return", "reminder_words"] as const;
+export type LouReach = (typeof LOU_REACHES)[number];
+
+/**
+ * How a request reaches a customer, told from its body.
+ *
+ * - `always`: whatever it carries.
+ * - `fields`: by the fields it carries. A field in neither list reaches every way.
+ *   `tied`, when given, names the fields that tie the request to a customer at all:
+ *   with none of them there is nobody to text.
+ * - `choice`: by the value of one field. A value that is not listed reaches every way.
+ */
+export type LouReachRule =
+  | { readonly by: "always"; readonly ways: readonly LouReach[] }
+  | {
+      readonly by: "fields";
+      readonly quiet: readonly string[];
+      readonly reach: Readonly<Record<string, readonly LouReach[]>>;
+      readonly tied?: readonly string[];
+    }
+  | {
+      readonly by: "choice";
+      readonly field: string;
+      readonly values: Readonly<Record<string, readonly LouReach[]>>;
+    };
+
+/**
+ * Fields that say a person promised something: that the customer agreed to be texted,
+ * that a text late at night is meant, that an address is the right one. Only the press
+ * can set them, so the model is never told of them and a request that carries one is
+ * refused.
+ */
+export const LOU_PERSON_ONLY: readonly string[] = ["consent_attested", "quiet_hours_confirmed", "confirm_address"];
 
 export interface LouOperation {
   /** `METHOD /v1/path`, as the server mounts it. */
@@ -137,6 +192,14 @@ export interface LouOperation {
   readonly body: z.ZodType | null;
   /** The schema the route parses its query string with, or `null` when it asks for none. */
   readonly query: z.ZodType | null;
+  /** How the request can reach a customer although it is no text, or `null` when it never does. */
+  readonly reaches: LouReachRule | null;
+  /**
+   * Body fields Lou is not told of and may not send, beside `LOU_PERSON_ONLY`: a phone
+   * number nobody has saved, "everything that matches" in place of named rows, and a
+   * customer's time zone, which decides when a text counts as late at night.
+   */
+  readonly withheld: readonly string[];
 }
 
 function row(
@@ -146,32 +209,41 @@ function row(
   says: string,
   body: z.ZodType | null,
   query: z.ZodType | null = null,
+  more: { reaches?: LouReachRule; withheld?: readonly string[] } = {},
 ): LouOperation {
-  return { op, press, capability, says, body, query };
+  return { op, press, capability, says, body, query, reaches: more.reaches ?? null, withheld: more.withheld ?? [] };
 }
 
+const always = (...ways: LouReach[]): { reaches: LouReachRule } => ({ reaches: { by: "always", ways } });
+
+/** A visit that moves or goes: the customer may be told, and reminders follow. */
+const VISIT = always("visit_time");
+
+/** Finishing asks for a rating and ends the reminders. Unfinishing starts them again. */
+const DONE: readonly LouReach[] = ["rating_ask", "visit_time"];
+
 export const LOU_OPERATIONS: readonly LouOperation[] = [
-  row("PUT /v1/appointment-reminders", "careful", "settings.manage", "Set the rules for the texts customers get before a visit.", appointmentRemindersPutSchema),
+  row("PUT /v1/appointment-reminders", "customer_or_money", "settings.manage", "Set the rules for the texts customers get before a visit.", appointmentRemindersPutSchema, null, always("reminder_words")),
   row("DELETE /v1/attachments/:id", "careful", "conversations.note", "Move a file on a note, comment or task to the Trash.", null),
-  row("POST /v1/blocked-senders", "crew_change", "conversations.note", "Block a phone number from texting or calling the business.", blockedSendersBlockSchema),
-  row("DELETE /v1/blocked-senders/:id", "crew_change", "conversations.note", "Unblock a phone number.", null),
-  row("POST /v1/conversations", "customer_or_money", "conversations.send", "Start a conversation with a customer by sending a first text.", composeComposeSchema),
-  row("POST /v1/contacts", "crew_change", "conversations.note", "Add a customer.", contactsCreateSchema),
-  row("PATCH /v1/contacts/:id", "crew_change", "conversations.note", "Change a customer: name, email, notes, lead source or custom fields.", contactsPatchSchema),
+  row("POST /v1/blocked-senders", "careful", "conversations.note", "Block a phone number from texting or calling the business.", blockedSendersBlockSchema),
+  row("DELETE /v1/blocked-senders/:id", "careful", "conversations.note", "Unblock a phone number.", null),
+  row("POST /v1/conversations", "customer_or_money", "conversations.send", "Start a conversation with a saved customer by sending a first text.", composeComposeSchema, null, { withheld: ["phone_e164"] }),
+  row("POST /v1/contacts", "careful", "conversations.note", "Add a customer, or change the saved one who has that number.", contactsCreateSchema),
+  row("PATCH /v1/contacts/:id", "crew_change", "conversations.note", "Change a customer: name, email, notes, lead source or custom fields.", contactsPatchSchema, null, { withheld: ["timezone"] }),
   row("DELETE /v1/contacts/:id", "careful", "records.delete", "Move a customer to the Trash.", null),
   row("POST /v1/contacts/:id/merge", "careful", "settings.manage", "Merge another customer into this one.", contactsMergeSchema),
   row("POST /v1/contacts/:id/unmerge", "careful", "settings.manage", "Take back the last merge on this customer.", null),
   row("POST /v1/contacts/:id/tags", "crew_change", "conversations.note", "Put a tag on a customer.", contactsAttachContactTagSchema),
   row("DELETE /v1/contacts/:id/tags/:tag_id", "crew_change", "conversations.note", "Take a tag off a customer.", null),
   row("POST /v1/contacts/bulk", "careful", "conversations.note", "Tag, untag or move to the Trash a set of customers, named by id.", contactsBulkContactsSchema),
-  row("POST /v1/contacts/:id/phones", "crew_change", "conversations.note", "Add another phone number to a customer.", contactsContactPhoneSchema),
-  row("POST /v1/contacts/:id/phones/:phoneId/make-primary", "crew_change", "conversations.note", "Make one of a customer's numbers the main one.", null),
-  row("DELETE /v1/contacts/:id/phones/:phoneId", "crew_change", "conversations.note", "Remove one of a customer's other phone numbers.", null),
+  row("POST /v1/contacts/:id/phones", "careful", "conversations.note", "Add another phone number to a customer.", contactsContactPhoneSchema),
+  row("POST /v1/contacts/:id/phones/:phoneId/make-primary", "careful", "conversations.note", "Make one of a customer's numbers the main one.", null),
+  row("DELETE /v1/contacts/:id/phones/:phoneId", "careful", "conversations.note", "Remove one of a customer's other phone numbers.", null),
   row("POST /v1/contacts/:id/addresses", "crew_change", "conversations.note", "Add an address to a customer.", contactsAddressSchema),
   row("PATCH /v1/contacts/:id/addresses/:addressId", "crew_change", "conversations.note", "Change one of a customer's addresses.", contactsAddressChangeSchema),
   row("DELETE /v1/contacts/:id/addresses/:addressId", "crew_change", "conversations.note", "Remove one of a customer's addresses.", null),
   row("PUT /v1/contact-fields", "careful", "settings.manage", "Set which custom fields a customer has.", contactsFieldDefsSchema),
-  row("POST /v1/conversations/bulk", "crew_change", "conversations.note", "Mark read, set the status, assign, mark as spam, tag or untag a set of conversations, named by id.", conversationsBulkSchema),
+  row("POST /v1/conversations/bulk", "crew_change", "conversations.note", "Mark read, set the status, assign, mark as spam, tag or untag a set of conversations, named by id.", conversationsBulkSchema, null, { withheld: ["filter"] }),
   row("PATCH /v1/conversations/:id", "crew_change", "conversations.note", "Change a conversation: its status or who it is assigned to.", conversationsPatchSchema),
   row("POST /v1/conversations/:id/notes", "crew_change", "conversations.note", "Write a note for the crew in a conversation. The customer never sees it.", conversationsNoteSchema),
   row("POST /v1/conversations/:id/snooze", "crew_change", "conversations.note", "Put a conversation aside until a time.", conversationsSnoozeSchema),
@@ -179,7 +251,7 @@ export const LOU_OPERATIONS: readonly LouOperation[] = [
   row("POST /v1/conversations/:id/tags", "crew_change", "conversations.note", "Put a tag on a conversation.", conversationsAttachTagSchema),
   row("DELETE /v1/conversations/:id/tags/:tag_id", "crew_change", "conversations.note", "Take a tag off a conversation.", null),
   row("PUT /v1/dispatch/shifts", "careful", "settings.manage", "Set a crew member's shift on a weekday.", dispatchShiftRequest),
-  row("POST /v1/dispatch/publish", "crew_change", "conversations.note", "Publish a plan for the days: who does which task and when. The crew is told.", dispatchRequest),
+  row("POST /v1/dispatch/publish", "customer_or_money", "conversations.note", "Publish a plan for the days: who does which task and when. The crew is told, and a customer whose visit moved.", dispatchRequest, null, VISIT),
   row("POST /v1/tasks/:id/photos/share", "customer_or_money", "conversations.send", "Make a link a customer can open to see a task's photos.", jobPhotosShareSchema),
   row("POST /v1/tasks/:id/photos/send", "customer_or_money", "conversations.send", "Text the customer the link to a task's photos.", null),
   row("PATCH /v1/tasks/:id/photos/:noteId", "crew_change", "conversations.note", "Mark a task photo as before or after.", jobPhotosPhaseSchema),
@@ -188,14 +260,16 @@ export const LOU_OPERATIONS: readonly LouOperation[] = [
   row("PATCH /v1/lead-sources/:id", "careful", "settings.manage", "Rename or retire a lead source.", leadSourcesPatchSchema),
   row("POST /v1/messages/send", "customer_or_money", "conversations.send", "Send a text to the customer in a conversation.", messagesSendSchema),
   row("POST /v1/messages/:id/retry", "customer_or_money", "conversations.send", "Send again a text that failed.", null),
-  row("PATCH /v1/messages/:id", "crew_change", "conversations.note", "Mark a text done, pin it, or change the words of your own note.", messagesMessagePatchSchema),
+  row("PATCH /v1/messages/:id", "crew_change", "conversations.note", "Mark a text done, pin it, or change the words of your own note.", messagesMessagePatchSchema, null, {
+    reaches: { by: "fields", quiet: ["pinned", "body"], reach: { done: DONE } },
+  }),
   row("POST /v1/conversations/:id/payments", "customer_or_money", "conversations.send", "Record money a customer paid.", moneyOwedRecordSchema),
   row("POST /v1/payment-requests/:id/paid", "customer_or_money", "conversations.send", "Mark a payment request as paid.", moneyOwedPaidSchema),
   row("POST /v1/payment-requests/:id/unpaid", "customer_or_money", "conversations.send", "Mark a payment request as not paid after all.", null),
   row("POST /v1/payment-requests/:id/remind", "customer_or_money", "conversations.send", "Text the customer a reminder to pay.", null),
   row("POST /v1/conversations/:id/payment-requests", "customer_or_money", "conversations.send", "Ask a customer for a payment by text.", paymentsCreateSchema),
   row("POST /v1/payment-requests/:id/cancel", "customer_or_money", "conversations.send", "Cancel a payment request.", null),
-  row("PUT /v1/planner/bookings", "crew_change", "conversations.note", "Book, move or remove visits on the planner, and say who does them.", plannerSaveRequest),
+  row("PUT /v1/planner/bookings", "customer_or_money", "conversations.note", "Book, move or remove visits on the planner, and say who does them.", plannerSaveRequest, null, VISIT),
   row("PUT /v1/planner/hours", "careful", "settings.manage", "Set the hours the business works.", plannerHoursRequest),
   row("POST /v1/planner/time-off", "crew_change", "conversations.read", "Add time off for a crew member.", plannerTimeOffRequest),
   row("DELETE /v1/planner/time-off/:id", "crew_change", "conversations.read", "Remove time off.", null, plannerTimeOffGone),
@@ -222,22 +296,48 @@ export const LOU_OPERATIONS: readonly LouOperation[] = [
   row("DELETE /v1/tasks/:id/checklist/:lineId", "crew_change", "conversations.note", "Remove a checklist line.", null),
   row("POST /v1/tasks/:id/links", "crew_change", "conversations.note", "Link a task to another task.", taskReferencesLinkSchema),
   row("DELETE /v1/tasks/:id/links/:otherId", "crew_change", "conversations.note", "Unlink two tasks.", null),
-  row("POST /v1/tasks", "crew_change", "conversations.note", "Make a task.", tasksCreateSchema),
-  row("POST /v1/tasks/bulk", "careful", "conversations.note", "Mark done, assign, set the priority, label or move to the Trash a set of tasks, named by id.", tasksTaskBulkSchema),
-  row("PATCH /v1/tasks/:id", "crew_change", "conversations.note", "Change a task: title, details, when it is due, who does it, priority, or done.", tasksPatchSchema),
+  row("POST /v1/tasks", "crew_change", "conversations.note", "Make a task.", tasksCreateSchema, null, {
+    reaches: {
+      by: "fields",
+      quiet: ["message_id", "source_call_id", "independent_source", "title", "contact_id", "conversation_id", "description", "assignee_ids", "assigned_user_id", "address", "priority", "label_ids"],
+      reach: { due_at: ["visit_time"], due_on: ["visit_time"], repeat: ["visit_time"] },
+      tied: ["message_id", "source_call_id", "conversation_id"],
+    },
+  }),
+  row("POST /v1/tasks/bulk", "careful", "conversations.note", "Mark done, assign, set the priority, label or move to the Trash a set of tasks, named by id.", tasksTaskBulkSchema, null, {
+    reaches: {
+      by: "choice",
+      field: "action",
+      values: { mark_done: DONE, mark_undone: DONE, delete: ["visit_time"], assign: [], set_priority: [], add_label: [], remove_label: [] },
+    },
+    withheld: ["filter"],
+  }),
+  row("PATCH /v1/tasks/:id", "crew_change", "conversations.note", "Change a task: title, details, when it is due, who does it, priority, or done.", tasksPatchSchema, null, {
+    reaches: {
+      by: "fields",
+      quiet: ["title", "description", "assignee_ids", "assigned_user_id", "address", "priority", "scope"],
+      reach: { done: DONE, due_at: ["visit_time"], due_on: ["visit_time"], repeat: ["visit_time"], contact_id: ["visit_time"], conversation_id: ["visit_time"] },
+    },
+  }),
   row("POST /v1/tasks/:id/tags", "crew_change", "conversations.note", "Put a label on a task.", tasksTaskTagBodySchema),
   row("DELETE /v1/tasks/:id/tags/:tag_id", "crew_change", "conversations.note", "Take a label off a task.", null),
   row("PUT /v1/tasks/:id/confirmation", "customer_or_money", "conversations.note", "Record whether the customer confirmed the visit.", tasksConfirmationSchema),
   row("PUT /v1/tasks/:id/reminders", "customer_or_money", "conversations.note", "Stop or restart the texts a customer gets about a task.", tasksRemindersSchema),
-  row("DELETE /v1/tasks/:id", "careful", "records.delete", "Move a task to the Trash.", null),
+  row("DELETE /v1/tasks/:id", "customer_or_money", "records.delete", "Move a task to the Trash.", null, null, VISIT),
   row("POST /v1/templates", "careful", "settings.manage", "Save a reply the crew can reuse.", templatesCreateSchema),
   row("PATCH /v1/templates/:id", "careful", "settings.manage", "Change a saved reply.", templatesPatchSchema),
   row("DELETE /v1/templates/:id", "careful", "settings.manage", "Delete a saved reply.", null),
-  row("DELETE /v1/messages/:id", "careful", "conversations.note", "Move a text or note to the Trash.", null),
-  row("DELETE /v1/conversations/:id", "careful", "records.delete", "Move a conversation to the Trash.", null),
-  row("POST /v1/conversations/delete", "careful", "records.delete", "Move a set of conversations to the Trash.", trashBulkDeleteSchema),
-  row("DELETE /v1/calls/:id", "careful", "records.delete", "Move a call to the Trash.", null),
-  row("POST /v1/trash/restore", "crew_change", "conversations.note", "Bring something back from the Trash.", trashRestoreSchema),
+  row("DELETE /v1/messages/:id", "customer_or_money", "conversations.note", "Move a text or note to the Trash.", null, null, VISIT),
+  row("DELETE /v1/conversations/:id", "customer_or_money", "records.delete", "Move a conversation to the Trash.", null, null, VISIT),
+  row("POST /v1/conversations/delete", "customer_or_money", "records.delete", "Move a set of conversations to the Trash.", trashBulkDeleteSchema, null, VISIT),
+  row("DELETE /v1/calls/:id", "customer_or_money", "records.delete", "Move a call to the Trash.", null, null, VISIT),
+  row("POST /v1/trash/restore", "crew_change", "conversations.note", "Bring something back from the Trash.", trashRestoreSchema, null, {
+    reaches: {
+      by: "choice",
+      field: "kind",
+      values: { message: ["visit_time"], call: ["visit_time"], conversation: ["visit_time", "texts_return"], voicemail: [], contact: [], file: [] },
+    },
+  }),
 ];
 
 /**
@@ -423,16 +523,171 @@ function withoutFormatPatterns(value: unknown): unknown {
   return kept;
 }
 
-function shapeOf(schema: z.ZodType | null): Record<string, unknown> | null {
-  if (schema === null) return null;
-  const { $schema: _, ...shape } = z.toJSONSchema(schema, { io: "input", unrepresentable: "any" });
-  return withoutFormatPatterns(shape) as Record<string, unknown>;
+/** The shape with these fields gone, wherever an object lists them. */
+function withoutFields(value: unknown, names: ReadonlySet<string>): unknown {
+  if (Array.isArray(value)) return value.map((inner) => withoutFields(inner, names));
+  if (typeof value !== "object" || value === null) return value;
+  const kept: Record<string, unknown> = {};
+  for (const [key, inner] of Object.entries(value)) {
+    if (key === "properties" && typeof inner === "object" && inner !== null && !Array.isArray(inner)) {
+      kept[key] = Object.fromEntries(
+        Object.entries(inner)
+          .filter(([name]) => !names.has(name))
+          .map(([name, shape]) => [name, withoutFields(shape, names)]),
+      );
+    } else if (key === "required" && Array.isArray(inner)) {
+      kept[key] = inner.filter((name) => typeof name !== "string" || !names.has(name));
+    } else {
+      kept[key] = withoutFields(inner, names);
+    }
+  }
+  return kept;
 }
 
-/** What an operation takes, as JSON Schema for the model. `null` where it takes nothing. */
+function shapeOf(schema: z.ZodType | null, left: ReadonlySet<string>): Record<string, unknown> | null {
+  if (schema === null) return null;
+  const { $schema: _, ...shape } = z.toJSONSchema(schema, { io: "input", unrepresentable: "any" });
+  return withoutFields(withoutFormatPatterns(shape), left) as Record<string, unknown>;
+}
+
+/**
+ * What an operation takes, as JSON Schema for the model. `null` where it takes nothing.
+ * The fields Lou may not send are not in it.
+ */
 export function louRequestShape(operation: LouOperation): {
   body: Record<string, unknown> | null;
   query: Record<string, unknown> | null;
 } {
-  return { body: shapeOf(operation.body), query: shapeOf(operation.query) };
+  const left = new Set([...LOU_PERSON_ONLY, ...operation.withheld]);
+  return { body: shapeOf(operation.body, left), query: shapeOf(operation.query, left) };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function carries(value: unknown, names: readonly string[], found: Set<string>, depth = 0): void {
+  if (depth > 12) return;
+  if (Array.isArray(value)) {
+    for (const inner of value) carries(inner, names, found, depth + 1);
+  } else if (isRecord(value)) {
+    for (const [key, inner] of Object.entries(value)) {
+      if (names.includes(key)) found.add(key);
+      carries(inner, names, found, depth + 1);
+    }
+  }
+}
+
+function withoutPersonsWord(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(withoutPersonsWord);
+  if (!isRecord(value)) return value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([key]) => !LOU_PERSON_ONLY.includes(key))
+      .map(([key, inner]) => [key, withoutPersonsWord(inner)]),
+  );
+}
+
+/**
+ * The fields in a request that Lou may not send. A proposal that names any is refused
+ * whole: dropping the field and carrying on would send something nobody wrote.
+ */
+export function louFieldsNotLous(operation: LouOperation, body: unknown, query: unknown = null): string[] {
+  const found = new Set<string>();
+  carries(body, LOU_PERSON_ONLY, found);
+  carries(query, LOU_PERSON_ONLY, found);
+  if (isRecord(body)) {
+    for (const name of operation.withheld) if (name in body) found.add(name);
+  }
+  return [...found].toSorted();
+}
+
+/** The ways this request can end in a text to a customer although it is not one. */
+export function louReaches(operation: LouOperation, body: unknown): LouReach[] {
+  const rule = operation.reaches;
+  if (rule === null) return [];
+  if (rule.by === "always") return [...rule.ways];
+  // A body that is no object cannot be read field by field.
+  if (!isRecord(body)) return [...LOU_REACHES];
+
+  const ways = new Set<LouReach>();
+  if (rule.by === "choice") {
+    const value = body[rule.field];
+    const listed = typeof value === "string" && Object.hasOwn(rule.values, value) ? rule.values[value] : undefined;
+    for (const way of listed ?? LOU_REACHES) ways.add(way);
+  } else {
+    const present = (name: string) => body[name] !== undefined && body[name] !== null;
+    for (const name of Object.keys(body)) {
+      if (rule.quiet.includes(name)) continue;
+      const listed = Object.hasOwn(rule.reach, name) ? rule.reach[name] : undefined;
+      for (const way of listed ?? LOU_REACHES) ways.add(way);
+    }
+    // With nothing that ties it to a customer there is nobody to text.
+    if (rule.tied !== undefined && !rule.tied.some(present)) ways.clear();
+  }
+  return LOU_REACHES.filter((way) => ways.has(way));
+}
+
+/**
+ * What a person must see before this request happens. A request that can reach a
+ * customer takes the press for one, whatever its row says.
+ */
+export function louPressFor(operation: LouOperation, body: unknown): LouPress {
+  return louReaches(operation, body).length > 0 ? "customer_or_money" : operation.press;
+}
+
+export type LouRequestCheck =
+  /** The request as the route's own schemas read it. This, and nothing else, is what may be sent. */
+  | { readonly ok: true; readonly body: unknown; readonly query: unknown; readonly press: LouPress; readonly reaches: readonly LouReach[] }
+  /** It carries fields Lou may not send. */
+  | { readonly ok: false; readonly why: "not_lous"; readonly fields: readonly string[] }
+  /**
+   * The route would not take it. `problems` are the schema's own words, with no value
+   * from the request. They can name a field the request made up, so they go back to the
+   * model and nowhere else: not into a log, and not in front of a person.
+   */
+  | { readonly ok: false; readonly why: "not_valid"; readonly problems: readonly string[] };
+
+const NOTHING = z.union([z.null(), z.undefined(), z.strictObject({})]);
+
+function problemsOf(part: string, error: z.ZodError): string[] {
+  return error.issues.slice(0, 5).map((issue) => `${[part, ...issue.path].join(".")}: ${issue.message}`.slice(0, 160));
+}
+
+/**
+ * Read a request Lou wrote, before it is shown to anybody. The route's own schemas read
+ * it first, so that what a person sees at the press is what the route will be sent: a
+ * body that is no object, or one the route would refuse, never gets as far as a press.
+ * The press and the ways it reaches a customer are told from what was written and from
+ * what was read, whichever asks for more.
+ */
+export function louCheckRequest(operation: LouOperation, body: unknown, query: unknown = null): LouRequestCheck {
+  const fields = louFieldsNotLous(operation, body, query);
+  if (fields.length > 0) return { ok: false, why: "not_lous", fields };
+
+  const readBody = (operation.body ?? NOTHING).safeParse(body);
+  const readQuery = (operation.query ?? NOTHING).safeParse(query);
+  if (!readBody.success || !readQuery.success) {
+    return {
+      ok: false,
+      why: "not_valid",
+      problems: [
+        ...(readBody.success ? [] : problemsOf("body", readBody.error)),
+        ...(readQuery.success ? [] : problemsOf("query", readQuery.error)),
+      ],
+    };
+  }
+  // A field the schema fills in or drops must not change what a person is asked to press.
+  const ways = new Set([...louReaches(operation, body ?? {}), ...louReaches(operation, readBody.data ?? {})]);
+  const reaches = LOU_REACHES.filter((way) => ways.has(way));
+  return {
+    ok: true,
+    // What was written carried no person's word, so one that is here now was filled in
+    // by the schema. It is taken out again: the press sets it, and what comes back from
+    // this check can be checked again and reads the same.
+    body: operation.body === null ? null : withoutPersonsWord(readBody.data),
+    query: operation.query === null ? null : readQuery.data,
+    press: reaches.length > 0 ? "customer_or_money" : operation.press,
+    reaches,
+  };
 }

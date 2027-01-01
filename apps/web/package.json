@@ -1,6 +1,6 @@
 {
   "name": "@loonext/web",
-  "version": "0.39.0",
+  "version": "0.40.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -33,7 +33,6 @@
     "lucide-react": "^1.94.0",
     "next": "^16.5.3",
     "next-themes": "^0.4.6",
-    "p5": "^2.4.0",
     "papaparse": "^5.7.2",
     "posthog-js": "^1.467.0",
     "posthog-node": "6.13.1",
@@ -53,7 +52,6 @@
     "@testing-library/react": "^16.3.3",
     "@types/mdx": "^2.0.14",
     "@types/node": "^22.20.8",
-    "@types/p5": "^1.7.7",
     "@types/papaparse": "^5.5.3",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

@@ -61,6 +61,24 @@ describe("asking what an operation takes", () => {
     expect(JSON.stringify(actions[0]?.body)).toContain("assignee_ids");
   });
 
+  it("says when the same operation takes a press for each one", async () => {
+    const { actions } = await ask(["PATCH /v1/tasks/:id", "POST /v1/trash/restore", "POST /v1/planner/time-off"]);
+    for (const varies of [actions[0], actions[1]]) {
+      expect(varies?.press).toMatch(/^stays inside the crew: one press covers a set, and it can be undone\. Where what it holds can end in a text to a customer.*the person presses for each one$/u);
+    }
+    expect(actions[2]?.press).toBe("stays inside the crew: one press covers a set, and it can be undone");
+    // One that always reaches a customer says so once.
+    const { actions: always } = await ask(["POST /v1/dispatch/publish"]);
+    expect(always[0]?.press).toBe("reaches a customer or records money: the person presses for each one");
+  });
+
+  it("tells of no field that is a person's own word or not Lou's to send", async () => {
+    const { actions } = await ask(["POST /v1/conversations", "PATCH /v1/contacts/:id", "POST /v1/dispatch/publish"]);
+    expect(actions).toHaveLength(3);
+    expect(JSON.stringify(actions)).not.toMatch(/consent_attested|quiet_hours_confirmed|confirm_address|"phone_e164"|"timezone"/u);
+    expect(JSON.stringify(actions)).toContain("contact_id");
+  });
+
   it("gives every id a path asks for, and the query where a route insists on one", async () => {
     const { actions } = await ask([
       "DELETE /v1/contacts/:id/addresses/:addressId",

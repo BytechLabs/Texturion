@@ -203,13 +203,26 @@ describe("what a bot is told about itself", () => {
   });
 });
 
-/** The four routes a bot is answered on, each with the one permission that opens it. */
+/** A customer as a bot sends one. */
+const NEW_CONTACT = { phone_e164: "+14165550100", name: "Maria Alvarez" };
+
+/** The routes a bot is answered on, each with the one permission that opens it and what it sends. */
 const OPEN_TO_A_BOT = [
-  ["GET", `${PUBLIC_API_BASE}/contacts`, "contacts:read"],
-  ["GET", `${PUBLIC_API_BASE}/conversations`, "conversations:read"],
-  ["GET", `${PUBLIC_API_BASE}/conversations/:id/messages`, "messages:read"],
-  ["GET", `${PUBLIC_API_BASE}/tasks`, "tasks:read"],
+  ["GET", `${PUBLIC_API_BASE}/contacts`, "contacts:read", undefined],
+  ["GET", `${PUBLIC_API_BASE}/conversations`, "conversations:read", undefined],
+  ["GET", `${PUBLIC_API_BASE}/conversations/:id/messages`, "messages:read", undefined],
+  ["GET", `${PUBLIC_API_BASE}/tasks`, "tasks:read", undefined],
+  ["POST", `${PUBLIC_API_BASE}/contacts`, "contacts:write", JSON.stringify(NEW_CONTACT)],
 ] as const;
+
+const TAKE = /\/rest\/v1\/rpc\/app_count_take/;
+const NUMBER_OWNERS = /\/rest\/v1\/rpc\/api_contact_number_owners/;
+const TOMORROW = "2099-01-02T05:00:00.000Z";
+/** Both counts taken, with room left. */
+const taken = () => [
+  { limit_id: "app_record_changes", allowed: 2000, used: 1, resets_at: TOMORROW, refused: false },
+  { limit_id: "company_record_changes", allowed: 5000, used: 7, resets_at: TOMORROW, refused: false },
+];
 
 const readsAnswered = [
   endpoint("GET", CONTACTS, () => []),
@@ -217,6 +230,9 @@ const readsAnswered = [
   endpoint("GET", MESSAGES, () => []),
   endpoint("GET", TASKS, () => []),
   ...taskExtras,
+  endpoint("POST", NUMBER_OWNERS, () => []),
+  endpoint("POST", TAKE, taken),
+  endpoint("POST", CONTACTS, () => [{ id: CONTACT, ...NEW_CONTACT }]),
 ];
 
 /** Every route the public API serves, read from the routes themselves. */
@@ -253,16 +269,18 @@ describe("every route of the public API, asked by a bot", () => {
     },
   );
 
-  it.each(OPEN_TO_A_BOT)("%s %s answers a bot that holds only %s", async (_method, path, scope) => {
-    const { response } = await asBot(filled(path), { ...ownRow, scopes: [scope] }, readsAnswered);
-    expect(response.status).toBe(200);
+  it.each(OPEN_TO_A_BOT)("%s %s answers a bot that holds only %s", async (method, path, scope, body) => {
+    const { response } = await asBot(filled(path), { ...ownRow, scopes: [scope] }, readsAnswered, { method, body });
+    expect(response.status).toBe(method === "GET" ? 200 : 201);
   });
 
-  it.each(OPEN_TO_A_BOT)("%s %s refuses a bot that holds every permission but %s", async (_method, path, scope) => {
-    const { response, harness } = await asBot(filled(path), {
-      ...ownRow,
-      scopes: EVERY_SCOPE.filter((held) => held !== scope),
-    });
+  it.each(OPEN_TO_A_BOT)("%s %s refuses a bot that holds every permission but %s", async (method, path, scope, body) => {
+    const { response, harness } = await asBot(
+      filled(path),
+      { ...ownRow, scopes: EVERY_SCOPE.filter((held) => held !== scope) },
+      [],
+      { method, body },
+    );
     expect(response.status).toBe(403);
     await expect(response.json()).resolves.toMatchObject({
       error: { message: `This connection does not have the \`${scope}\` permission.` },
@@ -499,5 +517,364 @@ describe("tasks, read by a bot", () => {
       "own_line.phone_number_id": `in.(${NUM_A})`,
       "conversations.contact_id": `eq.${CONTACT}`,
     });
+  });
+});
+
+describe("a customer, added or changed by a bot", () => {
+  const writer = { ...ownRow, scopes: ["contacts:write"] };
+  const reader = { ...ownRow, scopes: ["contacts:write", "contacts:read"] };
+  const send = (endpoints: StubEndpoint[], contact: object = NEW_CONTACT, row: object = writer) =>
+    asBot("/contacts", row, endpoints, { method: "POST", body: JSON.stringify(contact) });
+  const paths = (harness: { calls: { url: URL }[] }) => harness.calls.map((call) => call.url.pathname);
+  const DOOR_AND_COUNT = ["/rest/v1/rpc/app_token_holder", "/rest/v1/rpc/app_count_take"];
+  const LOOK = "/rest/v1/rpc/api_contact_number_owners";
+
+  const inTrash = { id: CONTACT, phone_e164: "+14165550100", deleted_at: "2026-12-01T00:00:00Z" };
+  const there = { id: CONTACT, phone_e164: "+14165550100", deleted_at: null };
+  /** The customer as the database holds them, with more than a bot sent. */
+  const whole = {
+    id: CONTACT,
+    phone_e164: "+14165550100",
+    name: "Maria A.",
+    email: "maria@example.com",
+    notes: "Gate code 4411",
+    address: "1 Main St",
+  };
+  const renamed = { ...whole, name: "Maria Alvarez" };
+  const LIVE_ROW = { company_id: `eq.${COMPANY}`, id: `eq.${CONTACT}`, deleted_at: "is.null", merged_into: "is.null" };
+
+  it("is added under the bot's own name and nobody's, after the day's counts were taken", async () => {
+    const { response, harness } = await send([
+      endpoint("POST", TAKE, taken),
+      endpoint("POST", NUMBER_OWNERS, () => []),
+      endpoint("POST", CONTACTS, () => [{ id: CONTACT, ...NEW_CONTACT }]),
+    ]);
+    expect(response.status).toBe(201);
+    // The count comes before the look: every answer says something about the number.
+    expect(paths(harness)).toEqual([...DOOR_AND_COUNT, LOOK, "/rest/v1/contacts"]);
+    expect(harness.callsTo("POST", TAKE)[0].json()).toEqual({
+      p_connection_id: CONNECTION,
+      p_limit_ids: ["app_record_changes", "company_record_changes"],
+      p_amount: 1,
+    });
+    const [write] = harness.callsTo("POST", CONTACTS);
+    expect(write.json()).toEqual({
+      company_id: COMPANY,
+      phone_e164: "+14165550100",
+      name: "Maria Alvarez",
+      created_by_app_connection_id: CONNECTION,
+      creation_origin: "api",
+    });
+    // Added, never written over what is there: a row that exists is left as it is.
+    expect(write.url.searchParams.get("on_conflict")).toBe("company_id,phone_e164");
+    expect(write.headers.get("prefer")).toContain("resolution=ignore-duplicates");
+    expect(write.headers.get("prefer")).not.toContain("merge-duplicates");
+  });
+
+  it("is told what is left of the day", async () => {
+    const { response } = await send([
+      endpoint("POST", TAKE, taken),
+      endpoint("POST", NUMBER_OWNERS, () => []),
+      endpoint("POST", CONTACTS, () => [{ id: CONTACT, ...NEW_CONTACT }]),
+    ]);
+    expect(response.headers.get("RateLimit-Policy")).toBe(
+      '"app_record_changes";q=2000;qu="records";w=86400, "company_record_changes";q=5000;qu="records";w=86400',
+    );
+    expect(response.headers.get("RateLimit")).toMatch(
+      /^"app_record_changes";a=1999;w=\d+, "company_record_changes";a=4993;w=\d+$/,
+    );
+  });
+
+  it("is told to send it again when somebody added the same customer in the same moment", async () => {
+    const { response } = await send([
+      endpoint("POST", TAKE, taken),
+      endpoint("POST", NUMBER_OWNERS, () => []),
+      // The row was there by the time of the write, so nothing was written and nothing comes back.
+      endpoint("POST", CONTACTS, () => []),
+    ]);
+    expect(response.status).toBe(409);
+    await expect(response.json()).resolves.toMatchObject({ error: { code: "conflict" } });
+  });
+
+  it("is told whose the number is when it became another customer's between the look and the add", async () => {
+    const OTHER = "ffffffff-1111-4222-8333-444444444444";
+    const { response } = await send([
+      endpoint("POST", TAKE, taken),
+      endpoint("POST", NUMBER_OWNERS, () => []),
+      endpoint("POST", CONTACTS, () =>
+        Response.json({ code: "23505", message: "Number is already assigned to a contact", details: OTHER }, { status: 409 })),
+    ]);
+    expect(response.status).toBe(422);
+    await expect(response.json()).resolves.toMatchObject({ error: { existing_contact_id: OTHER } });
+  });
+
+  it("is told whose the number is when it is another customer's second number", async () => {
+    const { response, harness } = await send([
+      endpoint("POST", TAKE, taken),
+      endpoint("POST", NUMBER_OWNERS, () => [{ id: CONTACT, phone_e164: "+14165550199", deleted_at: null }]),
+    ]);
+    expect(response.status).toBe(422);
+    await expect(response.json()).resolves.toMatchObject({ error: { existing_contact_id: CONTACT } });
+    expect(paths(harness)).toEqual([...DOOR_AND_COUNT, LOOK]);
+  });
+
+  it("is changed under the bot's own name when the customer is there already", async () => {
+    const { response, harness } = await send([
+      endpoint("POST", TAKE, taken),
+      endpoint("POST", NUMBER_OWNERS, () => [there]),
+      endpoint("GET", CONTACTS, () => [whole]),
+      endpoint("PATCH", CONTACTS, () => [renamed]),
+    ]);
+    // 200: nothing was added.
+    expect(response.status).toBe(200);
+    expect(paths(harness)).toEqual([...DOOR_AND_COUNT, LOOK, "/rest/v1/contacts", "/rest/v1/contacts"]);
+    expect(asked(harness.callsTo("GET", CONTACTS)[0])).toMatchObject(LIVE_ROW);
+    const [write] = harness.callsTo("PATCH", CONTACTS);
+    // The bot and nothing about a person: the database takes the member's name off by itself.
+    expect(write.json()).toEqual({ name: "Maria Alvarez", updated_by_app_connection_id: CONNECTION });
+    // Only the customer the look found, and only while still live and not merged away.
+    expect(asked(write)).toMatchObject(LIVE_ROW);
+  });
+
+  it.each([
+    ["sends only the number", { phone_e164: "+14165550100" }],
+    ["sends the customer as they already are", { phone_e164: "+14165550100", name: "Maria A.", notes: "Gate code 4411" }],
+  ])("is left as it is when the bot %s", async (_what, contact) => {
+    const { response, harness } = await send(
+      [
+        endpoint("POST", TAKE, taken),
+        endpoint("POST", NUMBER_OWNERS, () => [there]),
+        endpoint("GET", CONTACTS, () => [whole]),
+      ],
+      contact,
+    );
+    expect(response.status).toBe(200);
+    // Asked and counted, and nothing written: no word that the bot changed them.
+    expect(paths(harness)).toEqual([...DOOR_AND_COUNT, LOOK, "/rest/v1/contacts"]);
+    expect(harness.calls.at(-1)?.method).toBe("GET");
+  });
+
+  it("is changed when one of the fields sent differs, also to nothing", async () => {
+    const { response, harness } = await send(
+      [
+        endpoint("POST", TAKE, taken),
+        endpoint("POST", NUMBER_OWNERS, () => [there]),
+        endpoint("GET", CONTACTS, () => [whole]),
+        endpoint("PATCH", CONTACTS, () => [{ ...whole, notes: "" }]),
+      ],
+      { phone_e164: "+14165550100", name: "Maria A.", notes: "" },
+    );
+    expect(response.status).toBe(200);
+    expect(harness.callsTo("PATCH", CONTACTS)[0].json()).toEqual({
+      name: "Maria A.",
+      notes: "",
+      updated_by_app_connection_id: CONNECTION,
+    });
+  });
+
+  it.each([
+    ["the read", [endpoint("GET", CONTACTS, () => [])]],
+    ["the write", [endpoint("GET", CONTACTS, () => [whole]), endpoint("PATCH", CONTACTS, () => [])]],
+  ])("is told to send it again when the customer went away before %s", async (_when, answers) => {
+    const { response } = await send([
+      endpoint("POST", TAKE, taken),
+      endpoint("POST", NUMBER_OWNERS, () => [there]),
+      ...answers,
+    ]);
+    expect(response.status).toBe(409);
+    await expect(response.json()).resolves.toMatchObject({
+      error: { code: "conflict", message: expect.stringContaining("Send it again") },
+    });
+  });
+
+  const DELETED_ROW = { company_id: `eq.${COMPANY}`, id: `eq.${CONTACT}`, deleted_at: "not.is.null" };
+  const purged = { purged_at: "2026-12-20T00:00:00Z", erasure_started_at: null };
+
+  it.each([
+    ["in the Trash", { purged_at: null, erasure_started_at: null }],
+    ["being erased", { purged_at: null, erasure_started_at: "2026-12-21T00:00:00Z" }],
+    ["purged and being erased", { purged_at: "2026-12-20T00:00:00Z", erasure_started_at: "2026-12-21T00:00:00Z" }],
+    ["erased on request", { purged_at: "2026-12-22T00:00:00Z", erasure_started_at: "2026-12-21T00:00:00Z" }],
+  ])("is not brought back when the customer is %s, and nothing is written", async (_state, state) => {
+    const { response, harness } = await send([
+      endpoint("POST", TAKE, taken),
+      endpoint("POST", NUMBER_OWNERS, () => [inTrash]),
+      endpoint("GET", CONTACTS, () => [state]),
+    ]);
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toMatchObject({
+      error: { code: "forbidden", message: expect.stringContaining("was deleted") },
+    });
+    expect(paths(harness)).toEqual([...DOOR_AND_COUNT, LOOK, "/rest/v1/contacts"]);
+    const [read] = harness.callsTo("GET", CONTACTS);
+    expect(asked(read)).toMatchObject({ ...DELETED_ROW, select: "purged_at,erasure_started_at" });
+  });
+
+  it("is added again once the customer was purged from the Trash, as the bot's and only over such a row", async () => {
+    const { response, harness } = await send([
+      endpoint("POST", TAKE, taken),
+      endpoint("POST", NUMBER_OWNERS, () => [inTrash]),
+      endpoint("GET", CONTACTS, () => [purged]),
+      endpoint("PATCH", CONTACTS, () => [{ id: CONTACT, ...NEW_CONTACT }]),
+    ]);
+    expect(response.status).toBe(201);
+    // Not an upsert: that would write over whatever stands there by now.
+    expect(harness.callsTo("POST", CONTACTS)).toEqual([]);
+    const [write] = harness.callsTo("PATCH", CONTACTS);
+    expect(write.json()).toEqual({
+      name: "Maria Alvarez",
+      deleted_at: null,
+      creation_origin: "api",
+      created_by_app_connection_id: CONNECTION,
+      updated_by_app_connection_id: CONNECTION,
+    });
+    // Purged, never one erased on request, and not one merged away.
+    expect(asked(write)).toMatchObject({
+      company_id: `eq.${COMPANY}`,
+      id: `eq.${CONTACT}`,
+      purged_at: "not.is.null",
+      erasure_started_at: "is.null",
+      merged_into: "is.null",
+    });
+  });
+
+  it.each([
+    ["was restored before the bot looked closer", [endpoint("GET", CONTACTS, () => [])]],
+    ["changed before the write", [endpoint("GET", CONTACTS, () => [purged]), endpoint("PATCH", CONTACTS, () => [])]],
+  ])("is told to send it again when the deleted customer %s", async (_when, answers) => {
+    const { response } = await send([
+      endpoint("POST", TAKE, taken),
+      endpoint("POST", NUMBER_OWNERS, () => [inTrash]),
+      ...answers,
+    ]);
+    expect(response.status).toBe(409);
+  });
+
+  it("is answered with no more than it sent when the bot may not read customers", async () => {
+    const added = await send([
+      endpoint("POST", TAKE, taken),
+      endpoint("POST", NUMBER_OWNERS, () => []),
+      endpoint("POST", CONTACTS, () => [renamed]),
+    ]);
+    await expect(added.response.json()).resolves.toEqual({ id: CONTACT, ...NEW_CONTACT });
+    const changed = await send([
+      endpoint("POST", TAKE, taken),
+      endpoint("POST", NUMBER_OWNERS, () => [there]),
+      endpoint("GET", CONTACTS, () => [whole]),
+      endpoint("PATCH", CONTACTS, () => [renamed]),
+    ]);
+    await expect(changed.response.json()).resolves.toEqual({ id: CONTACT, ...NEW_CONTACT });
+    const same = await send(
+      [endpoint("POST", TAKE, taken), endpoint("POST", NUMBER_OWNERS, () => [there]), endpoint("GET", CONTACTS, () => [whole])],
+      { phone_e164: "+14165550100" },
+    );
+    // Not the customer's name, email or notes: it sent none and may read none.
+    await expect(same.response.json()).resolves.toEqual({ id: CONTACT, phone_e164: "+14165550100" });
+    const again = await send([
+      endpoint("POST", TAKE, taken),
+      endpoint("POST", NUMBER_OWNERS, () => [inTrash]),
+      endpoint("GET", CONTACTS, () => [purged]),
+      endpoint("PATCH", CONTACTS, () => [renamed]),
+    ]);
+    await expect(again.response.json()).resolves.toEqual({ id: CONTACT, ...NEW_CONTACT });
+  });
+
+  it("is answered whole when the bot may read customers too", async () => {
+    const added = await send(
+      [endpoint("POST", TAKE, taken), endpoint("POST", NUMBER_OWNERS, () => []), endpoint("POST", CONTACTS, () => [renamed])],
+      NEW_CONTACT,
+      reader,
+    );
+    await expect(added.response.json()).resolves.toEqual(renamed);
+    const same = await send(
+      [endpoint("POST", TAKE, taken), endpoint("POST", NUMBER_OWNERS, () => [there]), endpoint("GET", CONTACTS, () => [whole])],
+      { phone_e164: "+14165550100" },
+      reader,
+    );
+    await expect(same.response.json()).resolves.toEqual(whole);
+  });
+
+  it("is not counted when what was sent cannot be read", async () => {
+    const { response, harness } = await send([], { phone_e164: "+1000" });
+    expect(response.status).toBe(422);
+    expect(paths(harness)).toEqual(["/rest/v1/rpc/app_token_holder"]);
+  });
+
+  it("is told to wait for the later of two full counts", async () => {
+    const soon = new Date(Date.now() + 600_000).toISOString();
+    const later = new Date(Date.now() + 7_200_000).toISOString();
+    const { response } = await send([
+      endpoint("POST", TAKE, () => [
+        { limit_id: "app_record_changes", allowed: 5, used: 5, resets_at: later, refused: true },
+        { limit_id: "company_record_changes", allowed: 5, used: 5, resets_at: soon, refused: true },
+      ]),
+    ]);
+    expect(response.status).toBe(429);
+    const wait = Number(response.headers.get("Retry-After"));
+    expect(wait).toBeGreaterThan(7100);
+    expect(wait).toBeLessThanOrEqual(7200);
+    await expect(response.json()).resolves.toMatchObject({
+      error: { message: expect.stringContaining("app_record_changes, company_record_changes") },
+    });
+  });
+
+  it.each([
+    ["the app's", "app_record_changes", 0],
+    ["the workspace's", "company_record_changes", 1],
+  ])("is told nothing about the number when %s count for the day is full", async (_whose, limit, index) => {
+    const { response, harness } = await send([
+      endpoint("POST", TAKE, () =>
+        taken().map((row, at) => (at === index ? { ...row, used: row.allowed, refused: true } : row))),
+    ]);
+    expect(response.status).toBe(429);
+    expect(Number(response.headers.get("Retry-After"))).toBeGreaterThan(0);
+    expect(response.headers.get("RateLimit")).toContain(`"${limit}";a=0;`);
+    await expect(response.json()).resolves.toMatchObject({
+      error: { code: "rate_limited", message: expect.stringContaining(limit) },
+    });
+    // Not even looked up: a full count answers the same for every number.
+    expect(paths(harness)).toEqual(DOOR_AND_COUNT);
+  });
+
+  it.each(["55P03", "57014"])("is told nothing when the count could not be taken in time (%s)", async (code) => {
+    const { response, harness } = await send([
+      endpoint("POST", TAKE, () => Response.json({ code, message: "canceling statement" }, { status: 500 })),
+    ]);
+    expect(response.status).toBe(503);
+    expect(response.headers.get("Retry-After")).toBe("5");
+    expect(paths(harness)).toEqual(DOOR_AND_COUNT);
+  });
+
+  it.each([
+    ["answers nothing", () => []],
+    ["answers one count of the two", () => taken().slice(0, 1)],
+    ["answers one count twice", () => [taken()[0], taken()[0]]],
+    ["answers a count nobody asked for", () => [taken()[0], { ...taken()[1], limit_id: "app_texts" }]],
+    ["does not say whether it was let through", () => taken().map(({ refused: _refused, ...row }) => row)],
+    ["lets through more than is allowed", () => taken().map((row) => ({ ...row, used: row.allowed + 1 }))],
+    ["fails some other way", () => Response.json({ code: "42501", message: "permission denied" }, { status: 403 })],
+  ])("is neither looked up nor written when the count %s", async (_what, answer) => {
+    const harness = makeHarness([
+      endpoint("POST", HOLDER, () => [writer]),
+      endpoint("POST", TAKE, answer),
+      endpoint("POST", NUMBER_OWNERS, () => []),
+      endpoint("POST", CONTACTS, () => [{ id: CONTACT, ...NEW_CONTACT }]),
+    ]);
+    stubFetch(harness.route);
+    const { token } = await mintAppToken(keyring, "app");
+    await expect(
+      app.request(
+        `http://localhost${PUBLIC_API_BASE}/contacts`,
+        {
+          method: "POST",
+          body: JSON.stringify(NEW_CONTACT),
+          headers: { Authorization: `Bearer ${token}`, "content-type": "application/json" },
+        },
+        env,
+      ),
+    ).rejects.toThrow(/app_count_take/);
+    expect(harness.callsTo("POST", TAKE)).toHaveLength(1);
+    expect(harness.callsTo("POST", NUMBER_OWNERS)).toEqual([]);
+    expect(harness.callsTo("POST", CONTACTS)).toEqual([]);
   });
 });

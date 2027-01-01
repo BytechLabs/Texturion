@@ -65,6 +65,14 @@ for (const { body } of corpus) {
   for (const match of body.matchAll(/(--[a-zA-Z0-9-]+)["']?\s*:/g)) {
     declared.add(match[1]);
   }
+
+  // next/font emits the declaration in the built stylesheet. Count the
+  // exact variable names in its source options so a removed font fails here.
+  if (body.includes('from "next/font/local"')) {
+    for (const match of body.matchAll(/^\s*variable:\s*["'](--font-[a-zA-Z0-9-]+)["']/gm)) {
+      declared.add(match[1]);
+    }
+  }
 }
 
 /**
@@ -76,12 +84,6 @@ for (const { body } of corpus) {
  * image survived a guard that was meant to catch it (#362, phase 6).
  */
 const EXTERNAL = new Set([
-  // next/font injects these at build time.
-  "--font-golos",
-  // next/font again, for the marketing faces.
-  "--font-body",
-  "--font-mono",
-  "--font-display",
   // Radix/vaul set these on their own portals at runtime.
   "--radix-navigation-menu-viewport-height",
   "--radix-navigation-menu-viewport-width",
@@ -131,7 +133,7 @@ describe("#362 — every custom property that is read is also defined", () => {
     expect(files.length).toBeGreaterThan(100);
     expect(declared.size).toBeGreaterThan(50);
     // The tokens the whole product is painted with must be among them.
-    for (const anchor of ["--app-olive-accent", "--fr-ink", "--background"]) {
+    for (const anchor of ["--app-olive-accent", "--fr-ink", "--background", "--font-line"]) {
       expect(declared.has(anchor), `${anchor} should be declared`).toBe(true);
     }
   });

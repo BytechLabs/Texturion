@@ -46,12 +46,18 @@ export function louActionList(role: MemberRole): string {
   return groups.filter((group) => group.length > 0).join("\n\n");
 }
 
+/** What a press means for one operation. Some take the stricter press by what the request holds, and the server says which. */
+function pressWords(operation: LouOperation): string {
+  if (operation.reaches === null || operation.press === "customer_or_money") return PRESS_WORDS[operation.press];
+  return `${PRESS_WORDS[operation.press]}. Where what it holds can end in a text to a customer, such as a new time, done, or something brought back, the person presses for each one`;
+}
+
 function described(operation: LouOperation) {
   const shape = louRequestShape(operation);
   return {
     name: operation.op,
     does: operation.says,
-    press: PRESS_WORDS[operation.press],
+    press: pressWords(operation),
     path_ids: pathIds(operation.op),
     body: shape.body,
     query: shape.query,

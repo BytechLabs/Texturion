@@ -3,45 +3,48 @@ import type { Translated } from "../translated";
 import type { MarketingLocale } from "./footer";
 import type { PageWords } from "./public-page";
 
-/** What the picture on /features/calls says: a call ringing, a voicemail written out, and a call a teammate took. */
 export const callsEn = {
   metaTitle: "Calls and voicemail on your business number",
   metaDescription:
     "Incoming calls ring your whole crew in the app, so whoever is free answers. Missed callers leave a voicemail you can read, and get a text back if you turn it on. Included on every plan, at one flat price for the team.",
+  example: "Shared inbox",
+  answer: "Answer as {name}",
+  pickedUp: "{name} answered",
+  pickedUpStatus: "{name} answered. The other phones stopped ringing.",
+  phone: "{name}’s phone",
+  replay: "Try again",
+  justNow: "Now",
   visualIncoming: "Incoming call",
-  visualAnswer: "Answer",
-  visualDecline: "Decline",
-  visualVoicemailTime: "8:52 AM",
-  visualLeftVoicemail: "Left a voicemail",
-  visualPlay: "Play voicemail (31s)",
-  visualTranscript:
-    "Hi, it's Ray over on Bishop Street. My hot water's gone and I've got family in Friday. Could somebody come out Thursday? Same number back, thanks.",
-  visualAnsweredTime: "8:15 AM",
-  visualAnsweredBy: "Answered by Dale",
+  history: "A missed call from Maria and a call from Priya answered by Sam Rivera.",
 } as const;
 
 export const callsFr: Translated<typeof callsEn> = {
   metaTitle: "Appels et messagerie vocale sur votre numéro d'entreprise",
   metaDescription:
     "Les appels entrants sonnent chez toute votre équipe dans l'application, alors la personne libre répond. Si personne ne répond, le client laisse un message que vous pouvez lire et reçoit un texto, si vous l'activez. Inclus dans tous les forfaits, à un seul prix fixe pour l'équipe.",
+  example: "Boîte partagée",
+  answer: "{name} répond",
+  pickedUp: "{name} a répondu",
+  pickedUpStatus: "{name} a répondu. Les autres téléphones ne sonnent plus.",
+  phone: "Téléphone de {name}",
+  replay: "Réessayer",
+  justNow: "À l’instant",
   visualIncoming: "Appel entrant",
-  visualAnswer: "Répondre",
-  visualDecline: "Refuser",
-  visualVoicemailTime: "8 h 52",
-  visualLeftVoicemail: "A laissé un message vocal",
-  visualPlay: "Écouter le message vocal (31 s)",
-  visualTranscript:
-    "Bonjour, c'est Ray, sur la rue Bishop. Je n'ai plus d'eau chaude et j'ai de la visite vendredi. Est-ce que quelqu'un pourrait passer jeudi ? Rappelez à ce numéro, merci.",
-  visualAnsweredTime: "8 h 15",
-  visualAnsweredBy: "Répondu par Dale",
+  history: "La liste des appels reçus, passés et manqués, avec leur durée.",
 };
 
 export const CALLS_WORDS: Record<MarketingLocale, PageWords> = {
   en: {
-    title: "Your number rings the whole crew.",
-    line: "A customer calls the number on your van, and Loonext rings for everyone. Whoever answers first takes the call.",
-    shows: "A call ringing in Loonext, above a voicemail written out as text and a call a teammate answered",
-    parts: [],
+    title: "Team calling.",
+    line: "A customer calls the number on your van. Every phone rings until someone picks up. Try answering as a teammate.",
+    shows: "One example call from Ray Delgado on three teammates’ phones",
+    parts: [
+      {
+        title: "See who picked up.",
+        body: "The call shows up in everyone’s history with the name of the teammate who answered. You can check before calling back.",
+        shows: "The team’s call history in Loonext",
+      },
+    ],
     points: [
       {
         title: "Read the voicemail",
@@ -57,7 +60,7 @@ export const CALLS_WORDS: Record<MarketingLocale, PageWords> = {
       },
       {
         title: "Hand the call over",
-        body: "Pass a caller to a teammate without anybody dialing again.",
+        body: "Transfer the call to a teammate who has Loonext open. The customer stays on the line.",
       },
     ],
     questions: [
@@ -80,10 +83,16 @@ export const CALLS_WORDS: Record<MarketingLocale, PageWords> = {
     ],
   },
   "fr-CA": {
-    title: "Votre numéro sonne chez toute l'équipe.",
-    line: "Un client appelle le numéro sur votre camionnette, et Loonext sonne chez tout le monde. La première personne qui répond prend l'appel.",
-    shows: "Un appel qui sonne dans Loonext, au-dessus d'un message vocal mis par écrit et d'un appel pris par un collègue",
-    parts: [],
+    title: "Appels en équipe.",
+    line: "Un client compose le numéro sur votre camionnette. Tous les téléphones sonnent jusqu’à ce que quelqu’un réponde. Essayez avec un membre de l’équipe.",
+    shows: "Un exemple d’appel de Ray Delgado sur les téléphones de trois collègues",
+    parts: [
+      {
+        title: "Voyez qui a répondu.",
+        body: "Le nom du collègue qui a répondu apparaît dans l’historique des appels de toute l’équipe. Vous pouvez le vérifier avant de rappeler.",
+        shows: "L’historique des appels de l’équipe dans Loonext",
+      },
+    ],
     points: [
       {
         title: "Lisez le message vocal",
@@ -99,7 +108,7 @@ export const CALLS_WORDS: Record<MarketingLocale, PageWords> = {
       },
       {
         title: "Passez l'appel à un collègue",
-        body: "Le client n'a pas à recomposer.",
+        body: "Transférez l’appel à un collègue qui a Loonext ouvert. Le client reste en ligne.",
       },
     ],
     questions: [

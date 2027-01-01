@@ -277,7 +277,7 @@ describe("GET /v1/for-you", () => {
   it("puts each conversation's newest message on its row, in every section", async () => {
     const followUp = { ...UNREAD, conversation_id: WAITING.conversation_id, note: null };
     const sb = forYouStub("member", { ...MEMBER_PAYLOAD, follow_ups: [followUp] }, [], [
-      { id: WAITING.conversation_id, messages: [newestMessage({ body: "a".repeat(400) })] },
+      { id: WAITING.conversation_id, messages: [newestMessage({ body: `${"a".repeat(159)}😀 and more` })] },
       {
         id: UNREAD.conversation_id,
         messages: [
@@ -301,7 +301,8 @@ describe("GET /v1/for-you", () => {
     expect(body.waiting_on_you[0].last_message).toEqual({
       id: "b1000000-0000-4000-8000-0000000000aa",
       direction: "inbound",
-      body: "a".repeat(160),
+      // Half an emoji in one row and an iPhone can't read the whole answer.
+      body: "a".repeat(159),
       created_at: "2026-07-02T10:00:00+00:00",
       has_attachments: false,
       attachment_count: 0,

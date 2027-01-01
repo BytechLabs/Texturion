@@ -10,6 +10,7 @@ export function BusinessNumberPageBody({ locale = "en" }: { locale?: MarketingLo
   return (
     <PublicPage
       path={LIVE_ROUTES.featuresBusinessNumber}
+      art="numbers"
       words={BUSINESS_NUMBER_WORDS[locale]}
       pictures={[
         <BusinessNumberVisual key="picker" locale={locale} />,

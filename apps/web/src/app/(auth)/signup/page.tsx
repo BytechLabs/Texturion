@@ -37,7 +37,7 @@ import { invitePath, linkToken } from "@/lib/auth/invite-link";
 import { keptEmail } from "@/lib/auth/kept-email";
 import { authErrorMessage } from "@/lib/auth/messages";
 import { useLinkInvite } from "@/lib/auth/use-link-invite";
-import { localizedPath } from "@/lib/marketing/translated-pages";
+import { siteFromApp } from "@/lib/marketing/site";
 import { planIntentSearch, stashPlanIntentFromSearch } from "@/lib/marketing/plan-intent";
 import type { PlanIntent } from "@/lib/marketing/plan-intent";
 import { getSupabaseBrowser } from "@/lib/supabase/browser";
@@ -64,8 +64,8 @@ function LegalLine() {
   const terms = t("onboarding.legalTerms");
   const policy = t("onboarding.legalUsePolicy");
   const pages: Record<string, string> = {
-    [terms]: localizedPath("/legal/terms", t.locale),
-    [policy]: localizedPath("/legal/aup", t.locale),
+    [terms]: siteFromApp("/legal/terms", t.locale),
+    [policy]: siteFromApp("/legal/aup", t.locale),
   };
   // The marker is not in the text, so the sentence splits around the two names.
   const parts = t("onboarding.legal", { terms: `|${terms}|`, policy: `|${policy}|` }).split("|");
@@ -191,7 +191,7 @@ export default function SignupPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-signup="">
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight">
           {t("onboarding.createYourAccount")}
@@ -228,7 +228,7 @@ export default function SignupPage() {
             render={({ field }) => (
               <FormItem>
                 <FormLabel>{t("onboarding.yourNameLabel")}</FormLabel>
-                <FormControl>
+                <FormControl hasDescription={false}>
                   <Input autoComplete="name" {...field} />
                 </FormControl>
                 <FormMessage />
@@ -241,7 +241,7 @@ export default function SignupPage() {
             render={({ field }) => (
               <FormItem>
                 <FormLabel>{t("onboarding.emailLabel")}</FormLabel>
-                <FormControl>
+                <FormControl hasDescription={false}>
                   <EmailInput {...field} />
                 </FormControl>
                 <FormMessage />
@@ -254,7 +254,7 @@ export default function SignupPage() {
             render={({ field }) => (
               <FormItem>
                 <FormLabel>{t("onboarding.passwordLabel")}</FormLabel>
-                <FormControl>
+                <FormControl hasDescription={false}>
                   <PasswordInput
                     autoComplete="new-password"
                     {...field}

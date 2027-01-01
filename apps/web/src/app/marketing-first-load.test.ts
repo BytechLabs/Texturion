@@ -26,13 +26,13 @@ import { describe, expect, it } from "vitest";
  * 2. No module below a `"use client"` boundary imports the app catalogue or
  *    the home catalogue (the whole home page, both languages).
  * 3. No client module imports zod, or `@/env`, whose schema is zod (#640).
- *    Client code reads `@/public-env`.
+ *    Client code reads `@/public-env` and the small `@loonext/shared/public-site` entry point.
  * 4. Every import of this app's own files resolves, so none is skipped.
  *
  * `instrumentation-client.ts` runs in the browser on every page, so the walk
  * starts there too, as client code.
  *
- * And the hero's p5 is the lean build, with every method the sketch calls.
+ * The first frame uses a server-rendered poster. The receiver loads separately.
  *
  * Imports are read with the TypeScript parser: a pattern misses an import
  * list spread over lines with a comment inside the braces.
@@ -100,6 +100,7 @@ const CODE = /\.(?:tsx?|jsx?|mjs)$/;
 function resolveSpecifier(from: string, spec: string): string | null | undefined {
   let base: string;
   if (spec.startsWith("@/")) base = join(SRC, spec.slice(2));
+  else if (spec === "@loonext/shared/public-site") base = join(REPO, "packages/shared/src/public-site");
   else if (spec.startsWith("@root/")) base = join(REPO, spec.slice(6));
   else if (spec.startsWith(".")) base = resolve(dirname(from), spec);
   else return undefined;
@@ -174,6 +175,14 @@ function walk(entries: string[], clientEntries: string[] = []): {
     if (seen === true || (seen === false && !isClient)) continue;
     visited.set(file, isClient);
     for (const spec of imports.values) {
+      if (isClient && spec === "@loonext/shared") {
+        findings.push({
+          importer: file,
+          target: spec,
+          why: "the package root includes app settings and validation. Use @loonext/shared/public-site",
+        });
+        continue;
+      }
       if (isClient && isZod(spec)) {
         findings.push({ importer: file, target: spec, why: "client code imports zod" });
         continue;
@@ -280,7 +289,7 @@ describe("the marketing pages' first load", () => {
     expect(visited.size).toBeGreaterThan(100);
     for (const must of [
       "components/marketing/hero/hero.tsx",
-      "components/marketing/hero/hero-inbox.tsx",
+      "components/marketing/home/inbox-example.tsx",
       "components/marketing/nav.tsx",
       "components/marketing/thread-demo/thread-primitives.tsx",
       "components/marketing/trades/trade-thread.tsx",
@@ -289,7 +298,9 @@ describe("the marketing pages' first load", () => {
         must,
       );
     }
-    expect(clientModules).toContain("components/marketing/hero/hero-inbox.tsx");
+    expect(clientModules).toContain("components/marketing/home/inbox-example.tsx");
+    expect(clientModules).toContain("components/marketing/hero/exchange.tsx");
+    expect(clientModules).toContain(join(REPO, "packages/shared/src/public-site.ts"));
     for (const must of [
       "instrumentation-client.ts",
       "lib/observability/errors.ts",
@@ -300,6 +311,13 @@ describe("the marketing pages' first load", () => {
     ]) {
       expect(clientModules, `the walk never reached ${must} as client code`).toContain(must);
     }
+  });
+
+  it("detects shared app code if a server price helper crosses into the browser", () => {
+    const helper = join(SRC, "lib/marketing/headline-price.ts");
+    expect(walk([], [helper]).findings).toContainEqual(
+      expect.objectContaining({ importer: helper, target: "@loonext/shared" }),
+    );
   });
 
   it("would report a client import of zod or of the env schema", () => {
@@ -328,161 +346,17 @@ describe("the marketing pages' first load", () => {
         "DemoStatusPill), or pass the words down from a server component.",
     ).toEqual([]);
   });
-});
 
-describe("the hero loads the lean p5", () => {
-  const LEAN = join(SRC, "components", "marketing", "hero", "p5-lean.ts");
-  const P5_PKG = join(SRC, "..", "node_modules", "p5", "package.json");
-  const isP5 = (spec: string) => spec === "p5" || spec.startsWith("p5/");
-
-  /** Every source module that names p5 at all, with what it imports. */
-  const modules: { file: string; imports: ModuleImports }[] = [];
-  let scanned = 0;
-  const collect = (dir: string) => {
-    for (const entry of readdirSync(dir)) {
-      const full = join(dir, entry);
-      if (statSync(full).isDirectory()) {
-        collect(full);
-        continue;
-      }
-      if (!/\.tsx?$/.test(entry) || /\.d\.ts$|\.test\.tsx?$/.test(entry)) continue;
-      scanned += 1;
-      const source = readFileSync(full, "utf8");
-      if (!source.includes("p5")) continue;
-      modules.push({ file: full, imports: readImports(source, full) });
+  it("keeps the opening, headlines and two-language copy on the server and p5 out of the browser", () => {
+    expect(clientModules).not.toContain("components/marketing/hero/hero.tsx");
+    expect(clientModules).not.toContain("components/marketing/hero/handsets.tsx");
+    expect(clientModules).not.toContain("i18n/marketing/inbox-example.ts");
+    expect(clientModules).not.toContain("components/marketing/hero/receiver.ts");
+    expect(clientModules).toContain("components/marketing/hero/motion.ts");
+    for (const file of visited.keys()) {
+      if (!CODE.test(file)) continue;
+      const { values, dynamic } = readImports(readFileSync(file, "utf8"), file);
+      expect([...values, ...dynamic].filter((name) => /^p5(?:$|\/)/.test(name)), rel(file)).toEqual([]);
     }
-  };
-  collect(SRC);
-
-  /**
-   * The package's own entry points that are the whole browser build. p5 2.x
-   * exports it under more than one name (`p5`, `p5/global`, `p5/node`).
-   */
-  const exportsMap = JSON.parse(readFileSync(P5_PKG, "utf8")).exports as Record<
-    string,
-    string | { default?: string }
-  >;
-  const target = (sub: string) => {
-    const t = exportsMap[sub];
-    return typeof t === "string" ? t : t?.default;
-  };
-  const FULL_BUILDS = new Set(
-    Object.keys(exportsMap).filter((sub) => /^\.\/dist\/app[^/]*\.js$/.test(target(sub) ?? "")),
-  );
-  const subpath = (spec: string) => (spec === "p5" ? "." : `./${spec.slice(3)}`);
-
-  it("scanned the source and found the full build in p5's exports", () => {
-    console.info(
-      `marketing-first-load: scanned ${scanned} source modules for p5, ` +
-        `${modules.length} name it; p5 exports the full build as ${[...FULL_BUILDS].join(", ")}`,
-    );
-    expect(scanned).toBeGreaterThan(500);
-    expect(modules.map((m) => rel(m.file))).toContain("components/marketing/hero/arrival-field.tsx");
-    expect(FULL_BUILDS.has("."), "the guard no longer recognises p5's full build").toBe(true);
-  });
-
-  it("loads p5 only through the lean module", () => {
-    const offenders = modules.flatMap(({ file, imports }) =>
-      file === LEAN
-        ? []
-        : [...imports.values, ...imports.dynamic].filter(isP5).map((s) => `${rel(file)} -> ${s}`),
-    );
-    expect(
-      offenders,
-      'import("p5") (or p5/global, p5/node) is the whole browser build, about ' +
-        "1 MB of script. The sketch draws with components/marketing/hero/p5-lean.ts; " +
-        "register the addon you need there instead.",
-    ).toEqual([]);
-  });
-
-  it("composes the lean module from p5's core and addons, never a full build", () => {
-    const lean = modules.find((m) => m.file === LEAN);
-    expect(lean, "p5-lean.ts no longer imports p5").toBeDefined();
-    const specs = lean!.imports.values.filter(isP5);
-    expect(specs).toContain("p5/core");
-    expect(lean!.imports.dynamic.filter(isP5)).toEqual([]);
-    for (const spec of specs) {
-      expect(target(subpath(spec)), `${spec} is not an entry point p5 exports`).toBeDefined();
-      expect(FULL_BUILDS.has(subpath(spec)), `${spec} is the whole browser build`).toBe(false);
-    }
-  });
-
-  /**
-   * Calls on a value typed `p5` (the sketch's `p`, the `instance` it keeps),
-   * by method name.
-   */
-  function p5MethodCalls(source: string, fileName: string): string[] {
-    const sf = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, false, ts.ScriptKind.TSX);
-    const namesP5 = (type: TS.TypeNode | undefined): boolean => {
-      let hit = false;
-      const look = (n: TS.Node) => {
-        if (ts.isTypeReferenceNode(n) && ts.isIdentifier(n.typeName) && n.typeName.text === "p5") {
-          hit = true;
-        }
-        ts.forEachChild(n, look);
-      };
-      if (type) look(type);
-      return hit;
-    };
-    const bound = new Set<string>();
-    const findBound = (n: TS.Node) => {
-      if ((ts.isParameter(n) || ts.isVariableDeclaration(n)) && ts.isIdentifier(n.name) && namesP5(n.type)) {
-        bound.add(n.name.text);
-      }
-      ts.forEachChild(n, findBound);
-    };
-    findBound(sf);
-    const calls = new Set<string>();
-    const findCalls = (n: TS.Node) => {
-      if (
-        ts.isCallExpression(n) &&
-        ts.isPropertyAccessExpression(n.expression) &&
-        ts.isIdentifier(n.expression.expression) &&
-        bound.has(n.expression.expression.text)
-      ) {
-        calls.add(n.expression.name.text);
-      }
-      ts.forEachChild(n, findCalls);
-    };
-    findCalls(sf);
-    return [...calls].toSorted();
-  }
-
-  const sketches = modules.filter(({ file, imports }) =>
-    [...imports.values, ...imports.dynamic].some((s) => resolveSpecifier(file, s) === LEAN),
-  );
-
-  it("registers every p5 method the sketch calls", async () => {
-    // `p5-modules.d.ts` gives the lean core the full build's type, so tsc
-    // passes a call to an addon the lean module never registered. Only this
-    // catches it before the first frame throws.
-    const { p5: lean } = await import("@/components/marketing/hero/p5-lean");
-    const proto = lean.prototype as unknown as Record<string, unknown>;
-    const calls = sketches.flatMap(({ file }) =>
-      p5MethodCalls(readFileSync(file, "utf8"), file).map((name) => ({ file, name })),
-    );
-    console.info(
-      `marketing-first-load: ${calls.length} p5 method calls in ${ 
-        sketches.map((s) => rel(s.file)).join(", ")}`,
-    );
-    expect(sketches.map((s) => rel(s.file))).toContain("components/marketing/hero/arrival-field.tsx");
-    expect(calls.map((c) => c.name)).toEqual(expect.arrayContaining(["createCanvas", "noise", "remove"]));
-    expect(
-      calls.filter((c) => typeof proto[c.name] !== "function").map((c) => `${rel(c.file)}: p.${c.name}()`),
-      "The lean p5 does not define these. Register the addon that does in " +
-        "components/marketing/hero/p5-lean.ts.",
-    ).toEqual([]);
-  });
-
-  it("would report a call to an addon the lean module leaves out", async () => {
-    const { p5: lean } = await import("@/components/marketing/hero/p5-lean");
-    const proto = lean.prototype as unknown as Record<string, unknown>;
-    const calls = p5MethodCalls(
-      "const s = (p: p5) => { p.circle(1, 2, 3); p.text('9:04 PM', 0, 0); };\n" +
-        "let instance: p5 | null = null;\ninstance?.remove();\n",
-      "proof.tsx",
-    );
-    expect(calls).toEqual(["circle", "remove", "text"]);
-    expect(calls.filter((name) => typeof proto[name] !== "function")).toEqual(["text"]);
   });
 });

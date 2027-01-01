@@ -109,3 +109,13 @@ describe("#251 the database call cannot hang forever", () => {
     expect(seen?.signal?.aborted, "the caller's abort was discarded").toBe(true);
   });
 });
+
+it("writes text Postgres can keep: no zero character and no half emoji", async () => {
+  let written: unknown;
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (_input: unknown, init?: RequestInit) => {
+    written = JSON.parse(init?.body as string);
+    return new Response(null, { status: 201 });
+  });
+  await getDb({ ...env }).from("notes").insert({ body: `a\0b ${"😀".slice(0, 1)}`, at: 5 });
+  expect(written).toEqual({ body: "ab ", at: 5 });
+});

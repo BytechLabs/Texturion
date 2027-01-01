@@ -613,9 +613,14 @@ describe("writes", () => {
     const sb = stubWithKey(["contacts:write"]);
     // #581: a brand-new number takes the insert arm, so the lookup answers empty.
     sb.on("GET", "/rest/v1/contacts", () => []);
-    sb.on("POST", "/rest/v1/contacts", () => [
-      { id: "ct-1", phone_e164: "+14165550100" },
-    ]);
+    const saved = {
+      id: "ct-1",
+      phone_e164: "+14165550100",
+      name: "Maria Alvarez",
+      email: "maria@example.com",
+      notes: "Gate code 4411",
+    };
+    sb.on("POST", "/rest/v1/contacts", () => [saved]);
     stubFetch(jwksRoute(auth), sb.route);
 
     const res = await publicRequest("/public/v1/contacts", {
@@ -623,12 +628,16 @@ describe("writes", () => {
       body: JSON.stringify({ phone_e164: "(416) 555-0100", name: "Maria Alvarez" }),
     });
     expect(res.status).toBe(201);
+    // A key is answered with the whole contact, as it always was: only a
+    // connected app that may not read customers gets less (D325).
+    await expect(res.clone().json()).resolves.toEqual(saved);
 
     const [call] = sb.find("POST", "/rest/v1/contacts");
     // A replayed queue is the normal case for an integration, not the
     // exception, so the conflict target has to be the one the first-party
     // route uses.
     expect(call.url.searchParams.get("on_conflict")).toBe("company_id,phone_e164");
+    expect(call.headers.get("prefer")).toContain("resolution=merge-duplicates");
     expect(call.body).toMatchObject({
       company_id: COMPANY_ID,
       phone_e164: "+14165550100",
@@ -1385,6 +1394,24 @@ describe("#581 replaying a contact preserves its attribution", () => {
     );
   });
 
+  it("a key that sends only the number still goes through the same update, as before (D325)", async () => {
+    const sb = stubWithKey(["contacts:write"]);
+    sb.on("POST", "/rest/v1/rpc/api_contact_number_owners", () => [
+      { id: "ct-existing", phone_e164: "+14165550100", deleted_at: null },
+    ]);
+    sb.on("PATCH", "/rest/v1/contacts", () => [{ id: "ct-existing", phone_e164: "+14165550100" }]);
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const res = await publicRequest("/public/v1/contacts", {
+      method: "POST",
+      body: JSON.stringify({ phone_e164: "+14165550100" }),
+    });
+    // Only a connected app is answered without a write when it changes nothing.
+    expect(res.status).toBe(201);
+    expect(sb.find("PATCH", "/rest/v1/contacts")).toHaveLength(1);
+    expect(sb.find("GET", "/rest/v1/contacts")).toHaveLength(0);
+  });
+
   it("still stamps a fresh creator when resurrecting a deleted contact", async () => {
     // Bringing back somebody who was removed IS a new addition, so the upsert
     // arm — and a fresh created_by — is the right answer there.
@@ -1408,6 +1435,11 @@ describe("#581 replaying a contact preserves its attribution", () => {
       created_by_user_id: CREATOR,
       deleted_at: null,
     });
+    // A key still writes over the row in the Trash: only a connected app leaves one alone (D325).
+    expect(insert.headers.get("prefer")).toContain("resolution=merge-duplicates");
+    // And is told nothing of a day's count, which only an app has.
+    expect(res.headers.get("RateLimit")).toBeNull();
+    expect(sb.find("POST", "/rest/v1/rpc/app_count_take")).toHaveLength(0);
   });
 
   it("leaves a contact in the Trash when the key's maker may not restore it", async () => {

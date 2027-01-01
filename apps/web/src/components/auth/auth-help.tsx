@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { useT } from "@/i18n/provider";
+import { siteFromApp } from "@/lib/marketing/site";
 
 /**
  * The one way to ask a person for help from any signed-out screen (WCAG 2.2
@@ -23,7 +24,7 @@ export function AuthHelp({ newTab = false }: { newTab?: boolean }) {
   return (
     <p className="mt-6 text-center text-sm">
       <Link
-        href="/contact"
+        href={siteFromApp("/contact", t.locale)}
         target={newTab ? "_blank" : undefined}
         className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
       >

@@ -40,6 +40,9 @@ export const SETTING_DATES: ReadonlySet<string> = new Set([
   "offramp_opted_in_at",
 ]);
 
+/** Marks for a notice that a save answers. The log tells the setting itself, never these. */
+export const NOTICE_MARKS: ReadonlySet<string> = new Set(["emergency_reply_went_off"]);
+
 /** Settings that hold a business's own words. The log says they changed, never what they say. */
 export const WRITTEN_SETTINGS = [
   "away_message",

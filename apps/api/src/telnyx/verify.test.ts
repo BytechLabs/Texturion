@@ -115,6 +115,19 @@ describe(verifyTelnyxWebhook, () => {
     expect(result).toEqual(JSON.parse(PAYLOAD));
   });
 
+  it("keeps a text that arrives with a zero character or half an emoji in it", async () => {
+    const timestamp = nowSeconds();
+    const payload = String.raw`{"data":{"payload":{"text":"Leak at 5\u0000pm \ud83d"}}}`;
+    const result = await verifyTelnyxWebhook(
+      env,
+      webhookRequest(payload, {
+        "telnyx-signature-ed25519": await sign(keyPair, timestamp, payload),
+        "telnyx-timestamp": timestamp,
+      }),
+    );
+    expect(result).toEqual({ data: { payload: { text: "Leak at 5pm " } } });
+  });
+
   it("leaves the request body readable for the caller", async () => {
     const timestamp = nowSeconds();
     const signature = await sign(keyPair, timestamp, PAYLOAD);

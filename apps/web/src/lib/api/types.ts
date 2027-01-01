@@ -7,7 +7,7 @@ import {
   PLAN_PRICE_CENTS,
   PLAN_SEATS,
   US_REGISTRATION_FEE_CENTS,
-} from "@loonext/shared";
+} from "@loonext/shared/public-site";
 import type {
   BillingCurrency,
   CallEndReason,
@@ -50,7 +50,7 @@ export type SubscriptionStatus =
  * web app used to keep its own copy, which is how it came to disagree with the
  * server about which roles exist the moment a preset was added.
  */
-export { type MemberRole } from "@loonext/shared";
+export type { MemberRole } from "@loonext/shared";
 
 export type PlanId = "starter" | "pro";
 export type Country = "US" | "CA";
@@ -519,6 +519,9 @@ export interface CompanyView {
   emergency_keyword_enabled: boolean;
   /** #553: whether we TEXT BACK, separately from whether we notice at all. */
   emergency_reply_enabled: boolean;
+  /** D316: it was on without anybody choosing it, and nobody has answered whether
+   *  it comes back. Saving `emergency_reply_enabled` either way answers it. */
+  emergency_reply_went_off?: boolean;
   /** #460: the workspace's own emergency words, or null for the product list.
    *  Null means "use the default", never "watch for nothing" — a stored copy of
    *  the defaults would freeze whatever they were on signup day. */

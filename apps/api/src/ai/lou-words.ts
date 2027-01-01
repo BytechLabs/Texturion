@@ -34,6 +34,8 @@
  * records' own: see lou-facts.ts.
  */
 
+import { LOU_NAMES } from "./lou-names";
+
 /** What may be typed back without having been read. */
 export interface LouHeard {
   /** What the person themself typed in this conversation. */
@@ -1103,6 +1105,23 @@ function language(text: string, known: Support, tell: Told, whole: boolean): voi
 }
 
 /**
+ * The words Loonext itself calls a table, a link or a column by, in English and French. One
+ * that opens a sentence has its capital from standing there: "Rue" before a street is the
+ * column's name. Anywhere else a capital is still read as a name's.
+ */
+const NAMED = new Set(
+  [...Object.values(LOU_NAMES.tables), ...Object.values(LOU_NAMES.links), ...Object.values(LOU_NAMES.columns)]
+    .flat()
+    .flatMap((name) => name.toLowerCase().normalize("NFC").split(/[^\p{L}\p{M}]+/u))
+    .filter((word) => word !== ""),
+);
+
+/** A word Loonext calls a table, a link or a column by: with a capital it is still no one's name. */
+export function louNamesAColumn(word: string): boolean {
+  return NAMED.has(word.toLowerCase().normalize("NFC"));
+}
+
+/**
  * A draft is prose of its own, and any word may open one of its sentences. Lou's plain
  * words are few, so there a word that opens a sentence is read too.
  */
@@ -1111,7 +1130,7 @@ function names(text: string, known: Support, tell: Told, everyOpening: boolean):
     const opens = /(?:^|[.!?:\n]|^[-*•>]|\n[-*•>])\s*$/.test(text.slice(0, match.index));
     const run = match[0].split(/[ \t-]+/).map((word) => word.toLowerCase().normalize("NFC").replace(POSSESSIVE, ""));
     const [first = "", ...rest] = run;
-    const checked = opens && (!everyOpening || common(first)) ? rest : run;
+    const checked = opens && (!everyOpening || common(first) || NAMED.has(first)) ? rest : run;
     for (const word of checked) {
       if (NOT_A_NAME.has(word)) continue;
       // A word that stands alone and has a rule of its own is told about by that rule.

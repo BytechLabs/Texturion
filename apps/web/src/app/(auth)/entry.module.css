@@ -1,0 +1,80 @@
+/* Only the initial signup form carries the receiver from the public site.
+   Keep it outside the card and out of keyboard and pointer navigation. */
+.field:has([data-signup]) {
+  position: relative;
+  isolation: isolate;
+  container: signup / inline-size;
+  overflow: clip;
+}
+
+.field:has([data-signup]) .wordmark {
+  font-size: clamp(1.72rem, 2.4vw, 2rem);
+  line-height: 1;
+  letter-spacing: -0.06em;
+}
+
+.field:has([data-signup])::before {
+  --width: clamp(15rem, 24vw, 22rem);
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  top: -4rem;
+  left: calc(50% + 13.5rem - var(--width) * 0.23);
+  width: var(--width);
+  aspect-ratio: 2 / 3;
+  transform: rotate(-9deg);
+  background: center / contain no-repeat url("/site/line-portrait-medium.avif");
+}
+
+:global(.dark) .field:has([data-signup])::before {
+  background-image: url("/site/line-portrait-dark-medium.avif");
+}
+
+/* The shorter diagonal hangs in the existing space above the form. */
+@media (max-width: 58rem) {
+  .field:has([data-signup])::before {
+    --width: min(12rem, 32vw, 17svh);
+    top: min(-2px, 15vh + 3.65rem - var(--width) * 1.875);
+    left: calc(50% + 3.6rem);
+    aspect-ratio: 8 / 15;
+    transform: none;
+    background-image: url("/site/line-small.avif");
+  }
+
+  :global(.dark) .field:has([data-signup])::before {
+    background-image: url("/site/line-dark-small.avif");
+  }
+}
+
+/* At enlarged text sizes let the account actions grow for their labels
+   and the remembered sign-in method. Keep the password control compact. */
+.field [data-signup] [data-slot="button"] {
+  height: auto;
+  min-height: 2.25rem;
+  min-width: 0;
+  white-space: normal;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+
+@container signup (width < 18rem) {
+  .field:has([data-signup])::before {
+    content: none;
+  }
+
+  .card {
+    padding-inline: clamp(0.625rem, 6cqi, 1.5rem);
+    overflow-wrap: anywhere;
+  }
+
+  .field [data-signup] [data-slot="button"] {
+    padding-inline: 0.45rem;
+  }
+}
+
+@media (max-height: 27rem), (forced-colors: active) {
+  .field:has([data-signup])::before {
+    content: none;
+  }
+}

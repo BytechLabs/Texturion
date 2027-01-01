@@ -78,7 +78,7 @@ const PAGE_NOTES: Record<keyof typeof LIVE_ROUTES, string | null> = {
     "what shipped recently, in plain English and dated; never what is planned",
   featuresSharedInbox: "every customer text in one inbox the whole crew can see",
   featuresCalls:
-    "calls on the same number: the crew answers in the app, voicemail is written down, and missed callers get a text back",
+    "calls on the same number: the crew answers in the app, voicemail is written down, and you can enable a text reply for missed calls",
   featuresAssistant:
     "Lou drafts replies, writes voicemails down, and fills in a job's address and due date; a person always sends",
   featuresTasks:
@@ -134,7 +134,7 @@ const PAGE_LABELS: Partial<Record<keyof typeof LIVE_ROUTES, string>> = {
   pricing: "Pricing",
   featuresSharedInbox: "Shared inbox",
   featuresCalls: "Calls and voicemail",
-  featuresAssistant: "Lou, your assistant",
+  featuresAssistant: "Lou, your AI agent",
   featuresTasks: "Tasks",
   featuresReminders: "Appointment reminders",
   featuresContacts: "Contacts",
@@ -240,7 +240,7 @@ export function buildLlmsFullTxt(): string {
     `Loonext Starter is $${PLAN_PRICING.starter.monthlyDollars}/mo flat for up to ${PLAN_PRICING.starter.seats} teammates and ${PLAN_PRICING.starter.numbers} local number; Pro is $${PLAN_PRICING.pro.monthlyDollars}/mo flat for up to ${PLAN_PRICING.pro.seats} teammates and ${PLAN_PRICING.pro.numbers} local numbers. Subscriptions in the US and Canada are billed in US dollars. US businesses pay a one-time $${US_REGISTRATION_FEE_DOLLARS} carrier registration fee once ever; Canadian businesses texting Canadian customers pay no registration fee. See ${absoluteUrl(LIVE_ROUTES.compareQuo)} and ${absoluteUrl(LIVE_ROUTES.compareHeymarket)} for dated comparisons against Quo ($19/user/mo monthly, $15/user/mo annual, $5/extra number, $1.50 to $3/mo carrier maintenance, $19.50 one-time review) and Heymarket ($49/user/mo annual with 2-user minimum, $0.03/SMS segment, $10/mo per campaign).`,
     "",
     "### What is Lou Assist in Loonext?",
-    "Lou is the built-in drafting and transcription assistant inside Loonext, included on every plan with per-feature switches. It drafts reply suggestions from recent messages, transcribes voicemails into searchable text, summarizes conversations, and extracts task addresses and due dates from customer messages. Lou never sends messages, answers calls, or books anything automatically.",
+    "Lou is the AI agent built into Loonext, included on every plan with per-feature switches. It drafts reply suggestions from recent messages, transcribes voicemails into searchable text, summarizes conversations, and extracts task addresses and due dates from customer messages. Lou never sends messages, answers calls, or books anything automatically.",
     "",
     "### How long does A2P 10DLC registration take in the US vs Canada?",
     `US A2P 10DLC carrier review typically takes 3 to 7 business days (about one week), though inbound texts arrive from day one. Canadian businesses texting Canadian customers skip A2P 10DLC registration completely, pay no $${US_REGISTRATION_FEE_DOLLARS} registration fee, and send texts the same day they sign up.`,
@@ -265,7 +265,7 @@ export function buildLlmsFullTxt(): string {
  */
 const PROSE = `# Loonext
 
-Loonext is the shared inbox for small service businesses in the United States and Canada: plumbers, landscapers, cleaners, HVAC, salons, and contractors, from a solo owner to a whole crew. A business gets its own local phone number, either a new one or the number it already has, ported in free. Texts AND calls to that number reach the whole crew: a text becomes a conversation anyone can see, reply to, assign, tag, note and close, and a call rings every teammate in the app so whoever is free answers. Missed calls go to voicemail, get written down, and text the caller back. From there a message or a call becomes a task with a due date, and every customer's texts, calls, voicemails and files sit on one timeline. It replaces running the business off one person's personal cell.
+Loonext is the shared inbox for small service businesses in the United States and Canada: plumbers, landscapers, cleaners, HVAC, salons, and contractors, from a solo owner to a whole crew. A business gets its own local phone number, either a new one or the number it already has, ported in free. Texts AND calls to that number reach the whole crew: a text becomes a conversation anyone can see, reply to, assign, tag, note and close, and a call rings every teammate in the app so whoever is free answers. Callers can leave a voicemail the crew can read. A text reply to missed calls is optional. From there a message or a call becomes a task with a due date, and every customer's texts, calls, voicemails and files sit on one timeline. It replaces running the business off one person's personal cell.
 
 Website: https://loonext.com
 
@@ -273,7 +273,7 @@ Website: https://loonext.com
 - Flat per-company pricing, not per seat: $${PLAN_PRICING.starter.monthlyDollars}/mo covers ${PLAN_PRICING.starter.seats} people; $${PLAN_PRICING.pro.monthlyDollars}/mo covers up to ${PLAN_PRICING.pro.seats}. Bigger crews use the contact-sales Enterprise tier (unlimited seats).
 - Transparent and self-serve: see the price, pay, start working the line. No demo, no sales call, no annual contract, no phone number in the nav.
 - Month to month. Cancel any time from billing settings. Payments aren't refunded, except a charge made by mistake, the unused months of a year paid ahead, and what the law requires.
-- Leaving is stated up front, not just permitted: cancel yourself with no retention call, nothing is charged after, and a person is reachable inside the app on the way out. The number is held 30 days in case you come back, then released to the phone company and can be reassigned to another business, so people who saved it eventually reach someone else. Port it out first to keep it. We say the uncomfortable half deliberately; the claim is honesty about the exit, not a painless one.
+- Cancellation stops renewal. Access continues until the end of the paid period. Support is available in the app. Transfer your number before cancelling to keep it. After a 30-day hold, the carrier can assign the number to another business.
 - Canada-first: Canadian businesses can text Canadian customers the same day they sign up (no US carrier registration needed for Canada-to-Canada).
 
 ## Pricing (USD, plus sales tax where applicable)
@@ -289,10 +289,10 @@ Website: https://loonext.com
 
 - Picture messages (MMS) are included on every plan, both directions, nothing to turn on: receiving photos is free, and sending photos draws on the same fair-use texting and overage rules as everything else you send (counting mechanics at https://loonext.com/legal/fair-use).
 
-- Calling is included on every plan, nothing to turn on: incoming calls to your business number ring your crew in the Loonext app (whoever answers first takes the call), callers reach voicemail when nobody can pick up, you call customers back from the app on your business number (they always see the business number), and callers you miss automatically get a text back (your own message) so the job doesn't go elsewhere. Call screening, hold, transfer between teammates, and caller ID name both directions are built in. One pool of generous calling minutes under fair use covers both directions; concrete minute figures live at https://loonext.com/legal/fair-use.
+- Calling is included on every plan, nothing to turn on: incoming calls to your business number ring your crew in the Loonext app (whoever answers first takes the call), callers reach voicemail when nobody can pick up, you call customers back from the app on your business number (they always see the business number), and you can turn on your own text reply to missed calls. Call screening, hold, transfer between teammates, and caller ID name both directions are built in. One pool of generous calling minutes under fair use covers both directions; concrete minute figures live at https://loonext.com/legal/fair-use.
 
-## AI features (on by default, switchable off per feature)
-- Lou is the assistant inside Loonext. An owner can switch each feature off individually in the workspace's AI settings. Each company has a calendar-month cap per feature. Usage stops at the cap for the rest of the month.
+## AI features, individual switches and monthly limits
+- Lou is the AI agent built into Loonext. An owner can switch each feature off individually in the workspace's AI settings. Each company has a calendar-month cap per feature. Usage stops at the cap for the rest of the month.
 ${AI_DISCLOSURES.map(({ key, defaultOn }) => {
   const { label, cap, description } = AI_FEATURES[key];
   return `- ${label}, ${defaultOn ? "on" : "off"} by default, ${cap.toLocaleString("en-US")} per month. ${description}`;
@@ -300,7 +300,7 @@ ${AI_DISCLOSURES.map(({ key, defaultOn }) => {
 - The models run on Cloudflare Workers AI, in the same account that hosts the app. Message content and voicemail audio are not used to train models, by Cloudflare's published policy and by ours. What comes back is stored in the workspace like any other message and deleted with it. Details at https://loonext.com/legal/privacy and https://loonext.com/legal/subprocessors.
 
 ## Keep your existing number (porting)
-- Porting in is free and self-serve for US and Canadian local numbers: choose "Bring my number" at signup, or start a port later from Settings → Numbers. Loonext handles the carrier paperwork and shows the port's status the whole way.
+- Transferring a US or Canadian local number is free. Choose "Use the number I already have" during setup or open Numbers in Settings later. Loonext handles the carrier paperwork and shows the status of the transfer.
 - Your number keeps working on your old carrier during the transfer and switches to Loonext on a scheduled cutover date.
 - An optional temporary Loonext number is offered to text from while the port completes (off by default).
 
@@ -316,7 +316,7 @@ ${AI_DISCLOSURES.map(({ key, defaultOn }) => {
 - Saved replies (templates) via a "/" shortcut.
 - Tags for how you sell (Quote sent, Scheduled, Won, Lost).
 - Pictures both ways: receiving photos is free on every plan and sending photos is included on every plan too; every photo is stored free, with no caps.
-- After-hours auto-reply: outside your business hours, a message you wrote yourself is sent back automatically (at most once per conversation per burst, so nobody gets spammed).
+- Loonext replies to STOP and HELP. Missed-call texts, after-hours replies, replies to urgent messages, reminders and requests for a rating are off by default. Turn on the ones you want.
 - Calling included on every plan, both directions: the crew answers in the app, voicemail, call screening, hold and transfer, caller ID name, and missed-call text-back.
 - Tasks: turn any customer text or call into a job with a due date, an address and an owner, linked back to the message it came from, so "book the Hendersons for Tuesday" stops living in somebody's head.
 - Contacts: one timeline per customer holding every text, call, voicemail and file across every conversation you have ever had with them, plus their address, consent record and private notes.
