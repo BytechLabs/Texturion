@@ -6,6 +6,7 @@ import { z } from "zod";
 import { alarmOnBulkContactAccess } from "../audit/bulk-contact-alarm";
 import { recordAuditFromRequest } from "../audit/log";
 import { requireCapability } from "../auth/company";
+import { requireSignInProof } from "../auth/confirm-action";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { getEnv } from "../env";
@@ -37,6 +38,8 @@ export const customerDocumentRoutes = new Hono<AppEnv>();
 
 /** POST /v1/contacts/:id/document answers with a link to every text, photo and call with them. */
 customerDocumentRoutes.post("/contacts/:id/document", requireCapability("contacts.bulk"), async (c) => {
+  const unproved = await requireSignInProof(c, "export_data");
+  if (unproved) return unproved;
   const env = getEnv(c.env);
   const db = getDb(env);
   const companyId = c.get("companyId");

@@ -1071,6 +1071,10 @@ describe("POST /v1/billing/dismiss-winback (#277 follow-up)", () => {
 });
 
 describe("POST /v1/billing/portal", () => {
+  const proved = [
+    endpoint("POST", /\/rpc\/user_has_verified_mfa$/, () => false),
+    endpoint("POST", /\/rpc\/api_missing_proof$/, () => null),
+  ];
   const invoiceConfiguration = {
     id: "bpc_payments_invoices",
     active: true,
@@ -1113,6 +1117,7 @@ describe("POST /v1/billing/portal", () => {
 
   it("uses the explicit owner configuration even when the restricted portal is the default", async () => {
     const harness = makeHarness([
+      ...proved,
       companyEndpoint(companyRow({ stripe_customer_id: "cus_1" })),
       endpoint("GET", /\/billing_portal\/configurations\/bpc_owner$/, () => ownerConfiguration),
       session,
@@ -1133,6 +1138,7 @@ describe("POST /v1/billing/portal", () => {
 
   it("looks up the existing owner default and passes its ID explicitly", async () => {
     const harness = makeHarness([
+      ...proved,
       companyEndpoint(companyRow({ stripe_customer_id: "cus_1" })),
       endpoint("GET", configurationsPath, () => ({
         data: [{ ...ownerConfiguration, is_default: true }],
@@ -1160,6 +1166,7 @@ describe("POST /v1/billing/portal", () => {
     },
   ])("rejects an owner default without period-end cancellation", async (configuration) => {
     const harness = makeHarness([
+      ...proved,
       companyEndpoint(companyRow({ stripe_customer_id: "cus_1" })),
       endpoint("GET", configurationsPath, () => ({ data: [configuration] })),
     ]);
@@ -1172,6 +1179,7 @@ describe("POST /v1/billing/portal", () => {
 
   it("opens the explicitly configured invoice portal for a bookkeeper", async () => {
     const harness = makeHarness([
+      ...proved,
       companyEndpoint(companyRow({ stripe_customer_id: "cus_1" })),
       endpoint("GET", /\/billing_portal\/configurations\/bpc_payments_invoices$/, () => ({
         ...invoiceConfiguration,
@@ -1194,6 +1202,7 @@ describe("POST /v1/billing/portal", () => {
 
   it("does not open the default portal for a bookkeeper when their configuration is absent", async () => {
     const harness = makeHarness([
+      ...proved,
       companyEndpoint(companyRow({ stripe_customer_id: "cus_1" })),
     ]);
 
@@ -1207,6 +1216,7 @@ describe("POST /v1/billing/portal", () => {
     "rejects a bookkeeper portal that allows %s",
     async (feature) => {
       const harness = makeHarness([
+      ...proved,
         companyEndpoint(companyRow({ stripe_customer_id: "cus_1" })),
         endpoint("GET", /\/billing_portal\/configurations\//, () => ({
           ...invoiceConfiguration,
@@ -1231,6 +1241,7 @@ describe("POST /v1/billing/portal", () => {
       }, { status: 403 });
       const report = vi.spyOn(console, "error").mockImplementation(() => {});
       const harness = makeHarness([
+      ...proved,
         companyEndpoint(companyRow({ stripe_customer_id: "cus_1" })),
         endpoint("GET", /\/billing_portal\/configurations\/bpc_owner$/, () =>
           operation === "read_configuration" ? permissionError() : ownerConfiguration,

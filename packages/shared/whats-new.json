@@ -157,12 +157,12 @@
       "date": "2026-12-27",
       "href": "/trash",
       "en": {
-        "title": "A code before anything is gone for good",
-        "body": "Deleting forever, erasing a customer, deleting over 50 things in an hour, making somebody an admin and changing your password or two-factor now ask for a code from your email or authenticator app. It lasts ten minutes."
+        "title": "A code before what matters most",
+        "body": "Deleting for good, exporting, payment details, a new password, two-factor and making somebody an admin now ask for a code from your email or authenticator app. One code lasts ten minutes."
       },
       "fr": {
-        "title": "Un code avant de supprimer pour de bon",
-        "body": "Un code de votre courriel ou de votre application d’authentification est demandé pour supprimer pour de bon, nommer un administrateur ou changer votre mot de passe ou la double authentification."
+        "title": "Un code avant ce qui compte le plus",
+        "body": "Supprimer pour de bon, exporter, ouvrir les informations de paiement, changer le mot de passe ou la double authentification ou nommer un administrateur demande un code, valable dix minutes."
       }
     },
     {

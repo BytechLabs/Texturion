@@ -204,9 +204,41 @@ const PROOF_WORDS: Record<ProvedAction, Record<Locale, { subject: string; purpos
       not: "vous n’êtes pas en train de modifier votre mot de passe ou la double authentification",
     },
   },
+  name_backup: {
+    en: { subject: "to change the backup owner", purpose: "to change the backup owner of", not: "you are not changing the backup owner" },
+    "fr-CA": {
+      subject: "pour changer le propriétaire de relève",
+      purpose: "pour changer le propriétaire de relève de",
+      not: "vous n’êtes pas en train de changer le propriétaire de relève",
+    },
+  },
+  export_data: {
+    en: { subject: "to export data", purpose: "to export data from", not: "you are not exporting anything" },
+    "fr-CA": {
+      subject: "pour exporter des données",
+      purpose: "pour exporter des données de",
+      not: "vous n’êtes pas en train d’exporter quelque chose",
+    },
+  },
+  open_payments: {
+    en: { subject: "to open payment details", purpose: "to open the payment details of", not: "you are not opening payment details" },
+    "fr-CA": {
+      subject: "pour ouvrir les informations de paiement",
+      purpose: "pour ouvrir les informations de paiement de",
+      not: "vous n’êtes pas en train d’ouvrir les informations de paiement",
+    },
+  },
+  connect_app: {
+    en: { subject: "to connect an app", purpose: "to connect an app to", not: "you are not connecting an app" },
+    "fr-CA": {
+      subject: "pour connecter une application",
+      purpose: "pour connecter une application à",
+      not: "vous n’êtes pas en train de connecter une application",
+    },
+  },
 };
 
-/** The code asked for before deleting for good or making somebody an admin, to the person who asked. */
+/** The code asked for before a step that takes proof, to the person who asked. */
 export async function sendProofCode(
   env: Env,
   db: Db,

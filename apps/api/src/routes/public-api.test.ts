@@ -1419,6 +1419,7 @@ describe("#581 replaying a contact preserves its attribution", () => {
     sb.on("POST", "/rest/v1/rpc/api_contact_number_owners", () => [
       { id: "ct-gone", phone_e164: "+14165550100", deleted_at: "2026-01-01T00:00:00Z" },
     ]);
+    sb.on("GET", "/rest/v1/contacts", () => [{ id: "ct-gone" }]);
     sb.on("POST", "/rest/v1/contacts", () => [
       { id: "ct-gone", phone_e164: "+14165550100" },
     ]);
@@ -1433,6 +1434,7 @@ describe("#581 replaying a contact preserves its attribution", () => {
     const [insert] = sb.find("POST", "/rest/v1/contacts");
     expect(insert.body).toMatchObject({
       created_by_user_id: CREATOR,
+      updated_by_user_id: CREATOR,
       deleted_at: null,
     });
     // A key still writes over the row in the Trash: only a connected app leaves one alone (D325).

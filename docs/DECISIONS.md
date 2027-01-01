@@ -12332,6 +12332,16 @@ Most of what somebody deletes can be put back from the Trash for 30 days. What i
 - **A link is looked at only when it is written.** Marking a text as read or renaming a task asks nothing.
 - **A migration that adds a table with a `company_id`, or a column that points at a workspace's record, needs one more line**: `select public.keep_in_company('public.<table>');`. It also looks at the rows that are there. `supabase/tests/links_stay_in_their_workspace.test.sql` names the one that forgot.
 
+## D329 - a customer's history names whoever made each change, or nobody (adds to D325)
+
+- **A name counts only for the change that gives it.** Whoever stands on a customer's record as the last one to change them stands there until the next change. A change that names nobody is nobody's, on the record and in the history. D325 set this for apps, and it holds for the crew too.
+- **Whoever knows who is asking says so.** Taking a customer out of the Trash, texting one who is there, adding one again, importing a file, merging two customers and undoing that all name the person who did it. A customer who is added by being texted is added by whoever texted them.
+- **What changes nothing names nobody.** A file that says of a customer what is known already leaves the one who changed them last where they are.
+- **A customer who texts or calls comes back from the Trash by themselves.** The history names nobody of the crew for it.
+- **A call the crew makes leaves a customer in the Trash where they are**, on every number they have. Taking them out is for somebody who may restore records.
+- **What Loonext keeps for itself is not a change**, such as the time of the last text or the place on the map.
+- Two tests ask every place that writes customers, one in the server and one in the database. A new one says who did it, or stands on a short list with the reason why it can't.
+
 ## D326 - "Confirm it's you" before a second sign-in step changes (extends D308)
 
 - **It asks before a second step is added, before it is turned off, and before new recovery codes are made.** Whoever controls the second step controls the account, so changing it takes the same proof as deleting for good.
@@ -12341,6 +12351,24 @@ Most of what somebody deletes can be put back from the Trash for 30 days. What i
 - **Sign-in refuses the change on its own.** The apps ask our server first, because their request path knows how to ask for the code, and then talk to sign-in to add one. The rule itself is one function in the database that both use.
 - **In a workspace that requires two-factor, the phones say why and wait for a press** before the email goes out. The website already did.
 - An app from before this shows the server's sentence, which says to update.
+
+## D321 - the same code before data leaves or money moves
+
+The proof of D308 now also guards what would do the most harm in somebody else's hands. It is the same proof, the same prompt and the same ten minutes, on all three clients.
+
+- **Data leaving:** making a copy of the workspace and downloading it, the spreadsheets of customers and tasks, and one customer's history. The list of copies shows what there is. Its links work only once somebody downloads one, for an hour.
+- **Money:** Stripe's pages for the payment method, invoices and cancelling, setting up where payouts go, and the payouts dashboard. **Somebody whose payment failed goes straight through**, because a question there could cost them their numbers.
+- **Other programs:** making an API key, adding a webhook, changing its address and replacing its secret. Its name, its events and its switch ask nothing, because they send nothing anywhere new. A connected app will ask the same way when it is allowed in.
+- **The backup owner:** naming or changing one, because that person can take the workspace over.
+- **What still asks nothing:** changing the plan, calendars, removing somebody from the team and the usage summary.
+- **Closing, handing over, giving up a number and relaxing two-factor sign-in keep a code of their own for each time.** That is stronger than ten minutes, so they don't move.
+- **Somebody who can't reach their email writes to support**, who make sure it is them first.
+
+## D322 - a released number isn't held
+
+- **A number its owner releases goes back to the phone company at once.** Holding it for somebody who may never want it back costs rent every month, and the owner of Loonext decided against that.
+- **What protects it is the question before it goes:** the number typed out, a warning that the same one can't be had again, and a code of its own.
+- The 30 days after a canceled subscription stay as they are.
 
 ## D328 - "Confirm it's you" before a new password or email address (extends D326)
 

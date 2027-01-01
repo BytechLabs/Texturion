@@ -320,6 +320,9 @@ describe("the app probe and the seed's tenants", () => {
     const { probe, requests } = probeWith(
       {
         "GET http://127.0.0.1:8787/v1/webhooks": () => json({ endpoints, cap: 10 }),
+        "POST http://127.0.0.1:54321/rest/v1/rpc/api_issue_proof_code": () => json("123456"),
+        "POST http://127.0.0.1:54321/rest/v1/rpc/api_prove_sign_in": (request) =>
+          json((JSON.parse(request.body!) as { p_code: string }).p_code === "123456"),
         "POST http://127.0.0.1:8787/v1/webhooks": (request) => {
           const body = JSON.parse(request.body!) as { url: string; events: string[] };
           endpoints = [{ id: "wh-1", url: body.url, events: body.events, active: true }];
@@ -339,7 +342,13 @@ describe("the app probe and the seed's tenants", () => {
     expect(endpoints).toEqual([
       { id: "wh-1", url: "https://rig-edge.example.workers.dev/w/sink-secret-for-tests/qa-w", events: ["message.sent", "voicemail.received"], active: true },
     ]);
-    expect(requests.filter((r) => r.method !== "GET").map((r) => r.method)).toEqual(["POST", "POST", "PATCH"]);
+    expect(requests.filter((r) => r.method !== "GET").map((r) => `${r.method} ${new URL(r.url).pathname}`)).toEqual([
+      "POST /auth/v1/token",
+      "POST /rest/v1/rpc/api_issue_proof_code",
+      "POST /rest/v1/rpc/api_prove_sign_in",
+      "POST /v1/webhooks",
+      "PATCH /v1/webhooks/wh-1",
+    ]);
     expect(requests.find((r) => r.method === "POST" && r.url.endsWith("/v1/webhooks"))!.headers["x-company-id"]).toBe("00000000-0000-4000-8000-000000000001");
 
     const blind = probeWith({});

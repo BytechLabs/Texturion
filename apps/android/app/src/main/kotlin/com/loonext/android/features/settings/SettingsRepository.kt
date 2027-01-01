@@ -316,11 +316,16 @@ class SettingsRepository(
         api.post("/v1/exports", companyId = companyId)
 
     /**
-     * The recent exports of one [kind], newest first, each with a download link made for this
-     * read. The server leaves out a kind this person may not have, so there is no role check here.
+     * The recent exports of one [kind], newest first. The server leaves out a kind this person
+     * may not have, so there is no role check here. The links of a workspace's copy work only
+     * from [exportWithLinks].
      */
     suspend fun dataExports(companyId: String, kind: String): Page<DataExport> =
         api.get("/v1/exports", query = mapOf("kind" to kind), companyId = companyId)
+
+    /** One export, with links that download it. */
+    suspend fun exportWithLinks(companyId: String, id: String): DataExport =
+        api.get("/v1/exports/${pathSegment(id)}", companyId = companyId)
 
     // -- audit log ----------------------------------------------------------
 
