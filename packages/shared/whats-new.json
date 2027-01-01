@@ -158,11 +158,11 @@
       "href": "/trash",
       "en": {
         "title": "A code before anything is gone for good",
-        "body": "Deleting forever, erasing a customer, deleting more than 50 things in an hour, making somebody an admin and changing two-factor now ask for a code from your email or authenticator app. One code lasts ten minutes."
+        "body": "Deleting forever, erasing a customer, deleting over 50 things in an hour, making somebody an admin and changing your password or two-factor now ask for a code from your email or authenticator app. It lasts ten minutes."
       },
       "fr": {
         "title": "Un code avant de supprimer pour de bon",
-        "body": "Un code de votre courriel ou de votre application d’authentification est demandé pour supprimer pour de bon, supprimer plus de 50 choses en une heure, nommer un administrateur ou modifier la double authentification."
+        "body": "Un code de votre courriel ou de votre application d’authentification est demandé pour supprimer pour de bon, nommer un administrateur ou changer votre mot de passe ou la double authentification."
       }
     },
     {

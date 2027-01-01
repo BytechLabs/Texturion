@@ -547,13 +547,14 @@ object DomainStrings : AppStrings.Section {
         "domain.panelLeadSources" to "Where your customers come from",
         "domain.panelRecentCalls" to "Recent calls",
         // ── Confirming a handover of the business (#537) ─────────────────────
-        "domain.handoverTitle" to "Confirm it's you",
+        "domain.handoverTitleEmail" to "Check your email",
+        "domain.handoverTitleAuthenticator" to "Open your authenticator app",
         // Two sentences rather than one that covers both: "enter your code" is
         // useless to somebody who does not know which code.
-        "domain.handoverWhereAuthenticator" to
-            "Open your authenticator app and enter the six-digit code it shows.",
+        "domain.handoverWhereAuthenticator" to "To confirm it's you, enter the code it shows.",
         "domain.handoverWhereEmail" to
-            "We emailed a code to the address on your account.",
+            "To confirm it's you, enter the code we sent to the address on your account.",
+        "domain.handoverWhereEmailTo" to "To confirm it's you, enter the code we sent to {email}.",
         "domain.handoverField" to "Six-digit code",
         "domain.handoverSubmit" to "Confirm",
         "domain.handoverResend" to "Send a new code",
@@ -562,7 +563,7 @@ object DomainStrings : AppStrings.Section {
         // the server refuses to distinguish them, so the client must not invent
         // a distinction it declined to make.
         "domain.handoverRejected" to
-            "That code didn't work. Ask for a new one and try again.",
+            "That code didn't work. Try again with a new one.",
 
         // ── An arrow and a circle on a photo (#294) ──────────────────────────
         "domain.markupArrow" to "Arrow",
@@ -1146,18 +1147,19 @@ object DomainStrings : AppStrings.Section {
         "domain.panelLeadSources" to "D'où viennent vos clients",
         "domain.panelRecentCalls" to "Appels récents",
         // ── Confirming a handover of the business (#537) ─────────────────────
-        "domain.handoverTitle" to "Confirmez votre identité",
+        "domain.handoverTitleEmail" to "Vérifiez vos courriels",
+        "domain.handoverTitleAuthenticator" to "Ouvrez votre application d'authentification",
         "domain.handoverWhereAuthenticator" to
-            "Ouvrez votre application d'authentification et entrez le code à six " +
-            "chiffres qu'elle affiche.",
+            "Pour confirmer que c'est bien vous, entrez le code qu'elle affiche.",
         "domain.handoverWhereEmail" to
-            "Nous avons envoyé un code par courriel à l'adresse de votre compte.",
+            "Pour confirmer que c'est bien vous, entrez le code envoyé à l'adresse de votre compte.",
+        "domain.handoverWhereEmailTo" to "Pour confirmer que c'est bien vous, entrez le code envoyé à {email}.",
         "domain.handoverField" to "Code à six chiffres",
         "domain.handoverSubmit" to "Confirmer",
         "domain.handoverResend" to "Envoyer un nouveau code",
         "domain.handoverResent" to "Nouveau code envoyé",
         "domain.handoverRejected" to
-            "Ce code n'a pas fonctionné. Demandez-en un nouveau et réessayez.",
+            "Ce code n'a pas fonctionné. Réessayez avec un nouveau code.",
 
         // ── An arrow and a circle on a photo (#294) ──────────────────────────
         "domain.markupArrow" to "Flèche",

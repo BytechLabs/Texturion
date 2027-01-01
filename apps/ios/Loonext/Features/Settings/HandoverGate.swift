@@ -244,6 +244,10 @@ struct HandoverProofSheet: View {
     var resent = false
     /// What the right code does is delete, so the button says that.
     var deletes = false
+    /// Where the code was emailed, when that is known here.
+    var email: String?
+    /// The way on for somebody without their authenticator.
+    var onNoAuthenticator: (@MainActor () -> Void)?
     let onConfirm: @MainActor (String) -> Void
     let onResend: @MainActor () -> Void
     let onDismiss: @MainActor () -> Void
@@ -266,8 +270,8 @@ struct HandoverProofSheet: View {
 
     var body: some View {
         ConfirmSheet(
-            title: t(HandoverConfirmation.titleKey),
-            message: HandoverConfirmation.whereToLook(kind, locale: appLocale),
+            title: t(HandoverConfirmation.titleKey(kind)),
+            message: HandoverConfirmation.whereToLook(kind, locale: appLocale, email: email),
             confirmLabel: t(deletes ? "common.delete" : HandoverConfirmation.submitKey),
             destructive: deletes,
             pending: pending,
@@ -293,10 +297,11 @@ struct HandoverProofSheet: View {
                 // whose app is generating the codes, and the button would imply
                 // otherwise.
                 if kind == .email {
-                    Button(t(resent ? HandoverConfirmation.resentKey : HandoverConfirmation.resendKey)) { onResend() }
-                        .buttonStyle(.secondary)
-                        .controlSize(.small)
+                    LinkButton(t(resent ? HandoverConfirmation.resentKey : HandoverConfirmation.resendKey)) { onResend() }
                         .disabled(pending || resent)
+                } else if let onNoAuthenticator {
+                    LinkButton(t("shell.mfaNoAuthenticator"), action: onNoAuthenticator)
+                        .disabled(pending)
                 }
             }
             .padding(.top, 10)

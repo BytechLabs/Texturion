@@ -25,3 +25,9 @@ export function isApplePrivateRelay(email: string | null | undefined): boolean {
   if (at === -1) return false;
   return email.slice(at + 1).toLowerCase() === APPLE_RELAY_DOMAIN;
 }
+
+/** An unchanged address would send two emails for nothing. */
+export function isEmailChanged(current: string | null | undefined, next: string): boolean {
+  const address = next.trim().toLowerCase();
+  return address.length > 0 && (current ?? "").trim().toLowerCase() !== address;
+}

@@ -150,14 +150,16 @@ export const domainEn = {
    * #537 — confirming a handover of the business. Both phones have said these since #228 reached them; the web imported the shared constants and rendered whatever English came back.
    */
   handoverField: "Six-digit code",
-  handoverRejected: "That code didn't work. Ask for a new one and try again.",
+  handoverRejected: "That code didn't work. Try again with a new one.",
   handoverResend: "Send a new code",
   handoverResent: "New code sent",
   handoverSubmit: "Confirm",
   handoverSubmitting: "Confirming…",
-  handoverTitle: "Confirm it's you",
-  handoverWhereAuthenticator: "Open your authenticator app and enter the six-digit code it shows.",
-  handoverWhereEmail: "We emailed a code to the address on your account.",
+  handoverTitleEmail: "Check your email",
+  handoverTitleAuthenticator: "Open your authenticator app",
+  handoverWhereAuthenticator: "To confirm it's you, enter the code it shows.",
+  handoverWhereEmail: "To confirm it's you, enter the code we sent to the address on your account.",
+  handoverWhereEmailTo: "To confirm it's you, enter the code we sent to {email}.",
 
 
   /*
@@ -489,14 +491,16 @@ export const domainFr: Translated<typeof domainEn> = {
 
 
   handoverField: "Code à six chiffres",
-  handoverRejected: "Ce code n'a pas fonctionné. Demandez-en un nouveau et réessayez.",
+  handoverRejected: "Ce code n'a pas fonctionné. Réessayez avec un nouveau code.",
   handoverResend: "Envoyer un nouveau code",
   handoverResent: "Nouveau code envoyé",
   handoverSubmit: "Confirmer",
   handoverSubmitting: "Confirmation…",
-  handoverTitle: "Confirmez votre identité",
-  handoverWhereAuthenticator: "Ouvrez votre application d'authentification et entrez le code à six chiffres qu'elle affiche.",
-  handoverWhereEmail: "Nous avons envoyé un code par courriel à l'adresse de votre compte.",
+  handoverTitleEmail: "Vérifiez vos courriels",
+  handoverTitleAuthenticator: "Ouvrez votre application d'authentification",
+  handoverWhereAuthenticator: "Pour confirmer que c'est bien vous, entrez le code qu'elle affiche.",
+  handoverWhereEmail: "Pour confirmer que c'est bien vous, entrez le code envoyé à l'adresse de votre compte.",
+  handoverWhereEmailTo: "Pour confirmer que c'est bien vous, entrez le code envoyé à {email}.",
 
 
   categoryAssignments: "Conversations et tâches qui me sont assignées",

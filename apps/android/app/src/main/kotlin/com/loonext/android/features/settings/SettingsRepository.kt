@@ -430,7 +430,7 @@ class SettingsRepository(
      * Before a second step is added: returns once this sign-in proved who is asking.
      * The answer is a refusal until then, and the app asks for what it names (`ProofDesk`).
      */
-    suspend fun proveBeforeTwoFactorChange(companyId: String?) {
+    suspend fun proveBeforeChange(companyId: String?) {
         api.raw("POST", "/v1/mfa/proof", body = "{}", companyId = companyId)
     }
 

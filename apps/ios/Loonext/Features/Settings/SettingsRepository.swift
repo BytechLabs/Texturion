@@ -443,8 +443,26 @@ struct SettingsRepository: Sendable {
 
     /// Before a second step is added: returns once this sign-in proved who is asking.
     /// The answer is a refusal until then, and the app asks for what it names (`ProofDesk`).
-    func proveBeforeTwoFactorChange(_ companyId: String?) async throws {
+    func proveBeforeChange(_ companyId: String?) async throws {
         _ = try await api.raw("POST", "/v1/mfa/proof", body: Data("{}".utf8), companyId: companyId)
+    }
+
+    /// Changes the password or the address. When the server wants proof first, the app asks for
+    /// it (`ProofDesk`) and the same change goes out once more.
+    @MainActor
+    func changeSignIn(
+        _ companyId: String,
+        _ change: @MainActor (_ accessToken: String) async throws -> Void
+    ) async throws {
+        do {
+            return try await change(try await freshAccessToken())
+        } catch let refusal as ApiError {
+            let wantsProof = refusal.code == reauthenticationNeededCode
+                || HandoverConfirmation.kind(of: refusal.code) != nil
+            guard wantsProof else { throw refusal }
+        }
+        try await proveBeforeChange(companyId)
+        try await change(try await freshAccessToken())
     }
 
     /// Turns two-factor off, however many ways of doing it there are. Takes the same proof.

@@ -78,12 +78,32 @@ class NewPasswordScreenTest {
     }
 
     @Test
+    fun `asks for the authenticator again when it was too long ago`() {
+        refuse(403, "mfa_reprove_required")
+        show()
+        type("a-long-password")
+        compose.onNodeWithText("Save password").performClick()
+        waitFor("Enter your code")
+        assertFalse(done)
+    }
+
+    @Test
     fun `asks for the authenticator when the change needs it`() {
         refuse(401, "insufficient_aal")
         show()
         type("a-long-password")
         compose.onNodeWithText("Save password").performClick()
         waitFor("Enter your code")
+        assertFalse(done)
+    }
+
+    @Test
+    fun `says where the password can still be changed when it took too long`() {
+        refuse(400, "reauthentication_needed")
+        show()
+        type("a-long-password")
+        compose.onNodeWithText("Save password").performClick()
+        waitFor("That took over an hour. You can still change your password in Settings.")
         assertFalse(done)
     }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { KeyRound, ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { CodeInput } from "@/components/auth/code-input";
@@ -175,14 +175,13 @@ export function MfaChallenge({
       <div className="flex flex-col items-center gap-3 text-sm">
         <button
           type="button"
-          className="inline-flex items-center gap-1.5 text-muted-foreground underline-offset-4 hover:underline"
+          className="text-muted-foreground underline-offset-4 hover:underline"
           onClick={() => {
             setMode(mode === "code" ? "recovery" : "code");
             setValue("");
             setError(null);
           }}
         >
-          <KeyRound className="size-3.5" aria-hidden />
           {mode === "code"
             ? t("onboarding.mfaNoAuthenticator")
             : t("onboarding.mfaHaveAuthenticator")}

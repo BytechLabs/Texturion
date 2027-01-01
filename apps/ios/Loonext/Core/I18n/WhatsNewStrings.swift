@@ -26,7 +26,7 @@ enum WhatsNewStrings {
             "whatsNew.automaticTextsStartOffTitle": "Automatic texts are off until you turn them on",
             "whatsNew.automaticTextsStartOffBody": "“Text the customer back” in an emergency and “Ask how it went after a task” are now off, unless you had set them yourself. Your team still gets the emergency alert. Turn on what you want in Settings.",
             "whatsNew.codeBeforeDeletingTitle": "A code before anything is gone for good",
-            "whatsNew.codeBeforeDeletingBody": "Deleting forever, erasing a customer, deleting more than 50 things in an hour, making somebody an admin and changing two-factor now ask for a code from your email or authenticator app. One code lasts ten minutes.",
+            "whatsNew.codeBeforeDeletingBody": "Deleting forever, erasing a customer, deleting over 50 things in an hour, making somebody an admin and changing your password or two-factor now ask for a code from your email or authenticator app. It lasts ten minutes.",
         ],
         frCA: [
             "whatsNew.doneSaysWhenTitle": "Voyez quand le travail a été terminé",
@@ -52,7 +52,7 @@ enum WhatsNewStrings {
             "whatsNew.automaticTextsStartOffTitle": "Les textos automatiques sont désactivés au départ",
             "whatsNew.automaticTextsStartOffBody": "La réponse au client en cas d’urgence et « Demander comment ça s’est passé » sont désactivées, sauf si vous les aviez réglées. Votre équipe reçoit toujours l’alerte. Activez ce que vous voulez dans les paramètres.",
             "whatsNew.codeBeforeDeletingTitle": "Un code avant de supprimer pour de bon",
-            "whatsNew.codeBeforeDeletingBody": "Un code de votre courriel ou de votre application d’authentification est demandé pour supprimer pour de bon, supprimer plus de 50 choses en une heure, nommer un administrateur ou modifier la double authentification.",
+            "whatsNew.codeBeforeDeletingBody": "Un code de votre courriel ou de votre application d’authentification est demandé pour supprimer pour de bon, nommer un administrateur ou changer votre mot de passe ou la double authentification.",
         ]
     )
 }

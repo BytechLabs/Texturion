@@ -66,12 +66,12 @@ async function sendWorkspaceMfaNotice(env: Env, notice: WorkspaceMfaNotice) {
       }).format(graceUntil)
     : null;
   const subject = notice.kind === "enabled"
-    ? (french ? `L’authentification à deux facteurs est requise pour ${workspace}`
+    ? (french ? `La double authentification est requise pour ${workspace}`
       : `Two-factor authentication is required for ${workspace}`)
     : (french ? `Rappel de sécurité pour ${workspace}` : `Security reminder for ${workspace}`);
   const instructions = french
-    ? (deadline ? `Configurez l’authentification à deux facteurs avant le ${deadline} pour garder accès à cet espace.`
-      : "Configurez l’authentification à deux facteurs pour accéder à cet espace.")
+    ? (deadline ? `Configurez la double authentification avant le ${deadline} pour garder accès à cet espace.`
+      : "Configurez la double authentification pour accéder à cet espace.")
     : (deadline ? `Set up two-factor authentication by ${deadline} to keep access to this workspace.`
       : "Set up two-factor authentication to access this workspace.");
   const alreadySetUp = french

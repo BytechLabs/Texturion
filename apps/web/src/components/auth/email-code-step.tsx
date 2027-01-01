@@ -10,9 +10,8 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { publicEnv } from "@/env";
 import { useT } from "@/i18n/provider";
-import { emailCode } from "@/lib/auth/email-code";
+import { emailCode, MIN_EMAIL_CODE_LENGTH } from "@/lib/auth/email-code";
 import { authErrorMessage } from "@/lib/auth/messages";
-import { MIN_EMAIL_CODE_LENGTH } from "@/lib/auth/reauth";
 import { getSupabaseBrowser } from "@/lib/supabase/browser";
 
 const EMAIL_CODE_LENGTH = 8;

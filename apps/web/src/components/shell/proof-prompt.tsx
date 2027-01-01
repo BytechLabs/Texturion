@@ -8,7 +8,10 @@ import { useT } from "@/i18n/provider";
 import { apiFetch } from "@/lib/api/client";
 import { answerProof, currentProofDemand, mountProofPrompt, watchProofDemand } from "@/lib/api/proof";
 import type { ProofDemand } from "@/lib/api/proof";
+import { getSupabaseBrowser } from "@/lib/supabase/browser";
 import { proveFactor } from "@/lib/supabase/prove-factor";
+
+import { RecoveryCodeDialog } from "./recovery-code-dialog";
 
 /** Asks for the code the server wants before something that matters. One for the whole app. */
 export function ProofPrompt() {
@@ -22,6 +25,8 @@ function Prompt({ demand }: { demand: ProofDemand }) {
   const [isBusy, setIsBusy] = useState(false);
   const [isRejected, setIsRejected] = useState(false);
   const [isResent, setIsResent] = useState(false);
+  const [isRecovering, setIsRecovering] = useState(false);
+  const [email, setEmail] = useState<string>();
   const { kind, action, companyId } = demand;
 
   const sendCode = useCallback(async () => {
@@ -37,7 +42,9 @@ function Prompt({ demand }: { demand: ProofDemand }) {
   }, [action, companyId]);
 
   useEffect(() => {
-    if (kind === "email") void sendCode();
+    if (kind !== "email") return;
+    void sendCode();
+    void getSupabaseBrowser().auth.getSession().then(({ data }) => setEmail(data.session?.user.email));
   }, [kind, sendCode]);
 
   useEffect(() => {
@@ -72,6 +79,19 @@ function Prompt({ demand }: { demand: ProofDemand }) {
     setIsBusy(false);
   }
 
+  const cancel = () => answerProof(t("misc.codeNotEntered"));
+
+  if (isRecovering) {
+    return (
+      <RecoveryCodeDialog
+        // Two-factor is off now, so the request that goes out again asks for the emailed code.
+        onRecovered={() => answerProof(true)}
+        onBack={() => setIsRecovering(false)}
+        onCancel={cancel}
+      />
+    );
+  }
+
   return (
     <HandoverConfirmDialog
       kind={kind}
@@ -79,9 +99,11 @@ function Prompt({ demand }: { demand: ProofDemand }) {
       rejected={isRejected}
       resent={isResent}
       deletes={action === "delete_records"}
+      email={email}
+      onNoAuthenticator={() => setIsRecovering(true)}
       onConfirm={(code) => void confirm(code)}
       onResend={() => void resend()}
-      onCancel={() => answerProof(t("misc.codeNotEntered"))}
+      onCancel={cancel}
     />
   );
 }

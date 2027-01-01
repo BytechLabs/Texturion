@@ -27,9 +27,8 @@ import { ItemRow } from "@/components/ui/item-row";
 import { useT } from "@/i18n/provider";
 import type { Translate } from "@/i18n/provider";
 import { authErrorMessage } from "@/lib/auth/messages";
-import { isApplePrivateRelay } from "@/lib/auth/identities";
-import { isEmailChanged } from "@/lib/auth/reauth";
-import { getSupabaseBrowser } from "@/lib/supabase/browser";
+import { useChangeSignIn } from "@/lib/auth/change-sign-in";
+import { isApplePrivateRelay, isEmailChanged } from "@/lib/auth/identities";
 
 function makeSchema(t: Translate) {
   return z.object({
@@ -93,6 +92,7 @@ function EmailForm({
   onSent: () => void;
 }) {
   const t = useT();
+  const changeSignIn = useChangeSignIn();
   const schema = useMemo(() => makeSchema(t), [t]);
   const form = useForm<Values>({
     resolver: zodResolver(schema),
@@ -104,12 +104,12 @@ function EmailForm({
       form.setError("email", { message: t("settings.emailAlreadyYours") });
       return;
     }
-    const { error } = await getSupabaseBrowser().auth.updateUser({
+    const error = await changeSignIn({
       email: values.email.trim(),
       data: { locale: t.locale },
     });
     if (error) {
-      form.setError("email", { message: authErrorMessage(error) });
+      form.setError("email", { message: authErrorMessage(error, t) });
       return;
     }
     onSent();

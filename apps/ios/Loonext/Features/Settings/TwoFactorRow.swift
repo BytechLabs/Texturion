@@ -78,7 +78,7 @@ struct TwoFactorRow: View {
             // A sheet that is open says what went wrong itself.
             if step == nil { ErrorLine(error: actionError) }
         }
-        .task(id: "\(scope.me.user_id)|\(refreshKey)") {
+        .task(id: "\(scope.me.user_id)|\(refreshKey)|\(ProofDesk.shared.recoveries)") {
             if case .ready = state {} else { state = .loading }
             do {
                 state = .ready(try await scope.repo.mfa())
@@ -276,7 +276,7 @@ struct TwoFactorRow: View {
         let reader = appLocale
         Task {
             do {
-                try await scope.repo.proveBeforeTwoFactorChange(scope.companyId)
+                try await scope.repo.proveBeforeChange(scope.companyId)
                 let token = try await scope.repo.freshAccessToken()
                 let enrolment = try await authClient.enrollTotp(
                     accessToken: token,
@@ -306,7 +306,7 @@ struct TwoFactorRow: View {
         Task {
             var enrolledFactorId: String?
             do {
-                try await scope.repo.proveBeforeTwoFactorChange(scope.companyId)
+                try await scope.repo.proveBeforeChange(scope.companyId)
                 let token = try await scope.repo.freshAccessToken()
                 let factorId = try await authClient.enrollWebauthn(
                     accessToken: token,

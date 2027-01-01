@@ -22,7 +22,7 @@ import { PasswordInput } from "@/components/ui/password-input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useT } from "@/i18n/provider";
 import type { Translate } from "@/i18n/provider";
-import { authErrorMessage } from "@/lib/auth/messages";
+import { authErrorMessage, wantsProof } from "@/lib/auth/messages";
 import { needsStepUp } from "@/lib/auth/mfa-step-up";
 import { safeNextPath } from "@/lib/auth/redirects";
 import { useSessionState } from "@/lib/auth/use-session-ready";
@@ -71,6 +71,8 @@ export default function UpdatePasswordPage() {
   const [serverError, setServerError] = useState<string | null>(null);
   /** Null until it is known whether their authenticator has to be asked first. */
   const [needsFactor, setNeedsFactor] = useState<boolean | null>(null);
+  /** They signed in too long ago for a new password. */
+  const [isTooLate, setIsTooLate] = useState(false);
 
   const isSignedIn = link === "none" && session === "ready";
   useEffect(() => {
@@ -91,6 +93,14 @@ export default function UpdatePasswordPage() {
     const { error } = await getSupabaseBrowser().auth.updateUser({
       password: values.password,
     });
+    if (error?.code === "mfa_reprove_required") {
+      setNeedsFactor(true);
+      return;
+    }
+    if (wantsProof(error)) {
+      setIsTooLate(true);
+      return;
+    }
     // They remembered it after all: what they typed is their password.
     if (error && error.code !== "same_password") {
       setServerError(authErrorMessage(error, t));
@@ -101,7 +111,7 @@ export default function UpdatePasswordPage() {
     router.refresh();
   }
 
-  if (link === "refused" || (link === "none" && session === "signed-out")) {
+  if (isTooLate || link === "refused" || (link === "none" && session === "signed-out")) {
     return (
       <div className="space-y-4">
         <h1 className="text-2xl font-semibold tracking-tight">
