@@ -1,10 +1,10 @@
 import type { Locale } from "@loonext/shared";
 
+import { tryWords } from "@/i18n/sample-business";
 import type { CompanyView } from "@/lib/api/types";
 
 import { minutesAgo, zone } from "./clock";
 import { COMPANY, NUMBER } from "./ids";
-import { tryWords } from "./words";
 
 export const DAY = 24 * 60;
 

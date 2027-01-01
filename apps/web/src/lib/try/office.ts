@@ -1,5 +1,6 @@
 import type { DashboardLayout, Locale } from "@loonext/shared";
 
+import { tryWords } from "@/i18n/sample-business";
 import { dayFromKey, mondayOf, shiftDay } from "@/components/tasks/day-keys";
 import type { DayMove, FilledWeek, PlannerBooking, PlannerWeek } from "@/components/tasks/planner-data";
 import type {
@@ -12,7 +13,6 @@ import { isWeekend, minutesAgo, momentOf, nextThursday, today, workDay, zone } f
 import { DAY, tryCompany } from "./company";
 import { leadSources, payoutAccount, pipeline, responseTime, satisfaction, usage } from "./figures";
 import { COMPANY, FIRST, NUMBER, YOU } from "./ids";
-import { tryWords } from "./words";
 
 const SAM = "30000000-0000-4000-8000-000000000002";
 const JO = "30000000-0000-4000-8000-000000000003";

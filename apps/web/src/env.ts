@@ -7,8 +7,7 @@ import { SITE_URL } from "@/lib/marketing/site";
 // module before its first check.
 z.config({ jitless: true });
 
-const publicEnvSchema = z
-  .object({
+const publicEnvSchema = z.object({
   NEXT_PUBLIC_SUPABASE_URL: z.url(),
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z.string().min(1),
   NEXT_PUBLIC_API_URL: z.url(),
@@ -48,13 +47,14 @@ const publicEnvSchema = z
   // workflow. Every exception carries it, and PostHog's alerts read
   // `production` only. Unset is a laptop or CI.
   NEXT_PUBLIC_DEPLOY_ENV: z.enum(["local", "rig", "production"]).optional(),
-})
-  // Where the sample shows, no crew reaches its workspace.
-  .refine(
-    ({ NEXT_PUBLIC_TRY_ORIGIN: sample, NEXT_PUBLIC_APP_ORIGIN: app, NEXT_PUBLIC_BLOG_ORIGIN: blog }) =>
-      !sample || hasItsOwnHost(sample, app, blog),
-    { path: ["NEXT_PUBLIC_TRY_ORIGIN"] },
-  );
+});
+
+// Where the sample shows, no crew reaches its workspace.
+const checkedEnvSchema = publicEnvSchema.refine(
+  ({ NEXT_PUBLIC_TRY_ORIGIN: sample, NEXT_PUBLIC_APP_ORIGIN: app, NEXT_PUBLIC_BLOG_ORIGIN: blog }) =>
+    !sample || hasItsOwnHost(sample, app, blog),
+  { path: ["NEXT_PUBLIC_TRY_ORIGIN"] },
+);
 
 /**
  * The browser compares this value with its own origin and the middleware with the host, so it has to
@@ -75,7 +75,7 @@ function hasItsOwnHost(sample: string, app: string | undefined, blog: string | u
 // NEXT_PUBLIC_* variables are inlined at build time, so each one must be
 // referenced explicitly — iterating over process.env would read nothing in
 // the browser bundle.
-const parsed = publicEnvSchema.safeParse({
+const parsed = checkedEnvSchema.safeParse({
   NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
