@@ -4,6 +4,9 @@
 -- (scripts/plain-postgres/migrations.mjs). Written by pg_dump, so it isn't edited: what
 -- changes comes in a migration of its own.
 
+-- Supabase's own image brings it, and nothing in the database sends web requests.
+drop extension if exists pg_net;
+
 create extension if not exists citext with schema extensions;
 create extension if not exists moddatetime with schema extensions;
 create extension if not exists pg_trgm with schema extensions;
