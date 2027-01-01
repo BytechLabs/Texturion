@@ -9,8 +9,12 @@ extension View {
 
     /// The line around a text field or a button. It lets every touch through: on iOS 17 a line drawn
     /// over a field takes the tap, and the keyboard never opens.
-    func edge(_ shape: some InsettableShape, _ color: Color, lineWidth: CGFloat = 1) -> some View {
-        overlay { shape.strokeBorder(color, lineWidth: lineWidth).allowsHitTesting(false) }
+    func edge(
+        _ shape: some InsettableShape, _ color: Color, lineWidth: CGFloat = 1, dash: [CGFloat] = []
+    ) -> some View {
+        overlay {
+            shape.strokeBorder(color, style: StrokeStyle(lineWidth: lineWidth, dash: dash)).allowsHitTesting(false)
+        }
     }
 }
 

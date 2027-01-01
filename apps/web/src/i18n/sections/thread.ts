@@ -307,6 +307,7 @@ export const threadEn = {
   scheduledGoingOut: "Going out now",
   sendNow: "Send now",
   scheduledDontSend: "Don't send",
+  scheduledMarkTold: "Mark as told",
   scheduledEditText: "Edit text",
   scheduledChangeTime: "Change time",
   scheduledUpdateFailed: "That scheduled text could not be updated. Try again.",
@@ -816,7 +817,7 @@ export const threadEn = {
      ceiling lives beside the API's copy of it, and a translated sentence
      carrying its own "25" would drift the day that changes. */
   retrySendFailed: "Couldn't retry that message. Try again.",
-  scheduledCancelled: "Cancelled. That text will not go out.",
+  scheduledCancelled: "That text won’t go out.",
   scheduledFallback: "Scheduled",
   stagedFileFallbackName: "File",
   stagedFileMarkUpAria: "Draw on {name}",
@@ -1112,6 +1113,7 @@ export const threadFr: Translated<typeof threadEn> = {
   scheduledGoingOut: "Part maintenant",
   sendNow: "Envoyer maintenant",
   scheduledDontSend: "Ne pas envoyer",
+  scheduledMarkTold: "Marquer comme prévenu",
   scheduledEditText: "Modifier le texte",
   scheduledChangeTime: "Changer l’heure",
   scheduledUpdateFailed: "Impossible de modifier ce texto programmé. Réessayez.",
@@ -1579,7 +1581,7 @@ export const threadFr: Translated<typeof threadEn> = {
 
   // --- Sending, and what a file is allowed to be ----------------------------
   retrySendFailed: "Impossible de renvoyer ce message. Réessayez.",
-  scheduledCancelled: "Annulé. Ce texto ne partira pas.",
+  scheduledCancelled: "Ce texto ne partira pas.",
   scheduledFallback: "Programmé",
   stagedFileFallbackName: "Fichier",
   stagedFileMarkUpAria: "Annoter {name}",

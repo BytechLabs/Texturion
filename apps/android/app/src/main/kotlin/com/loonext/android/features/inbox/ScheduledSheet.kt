@@ -1,5 +1,7 @@
 package com.loonext.android.features.inbox
 
+import androidx.compose.material.icons.outlined.SpeakerNotesOff
+import com.loonext.android.features.thread.isOptedOut
 import com.loonext.android.ui.common.CopyablePhoneNumber
 import com.loonext.android.ui.common.IconSize
 import androidx.compose.foundation.clickable
@@ -12,6 +14,7 @@ import androidx.compose.runtime.setValue
 import com.loonext.android.ui.common.RecordMenu
 import com.loonext.android.ui.common.ScheduledActionId
 import com.loonext.android.ui.common.SecondaryButton
+import com.loonext.android.ui.common.UnsentTextIcon
 import com.loonext.android.ui.common.rememberExactTime
 import com.loonext.android.ui.common.scheduledActions
 import androidx.compose.foundation.layout.Arrangement
@@ -164,6 +167,9 @@ private fun ScheduledSheetRow(
     val haptics = rememberHaptics()
     val locale = LocalAppLocale.current
     val held = row.status == "held"
+    // D317: it only waits for somebody to send it, which is done in the conversation where all of it can be read.
+    val unasked = held && row.needs_yes
+    val ink = if (held && !unasked) NoteAmber.ink() else MaterialTheme.colorScheme.onSurfaceVariant
     // #712: the scheduled text's one action list. The Cancel button on the row and
     // its long-press menu both run it.
     var menuOpen by remember { mutableStateOf(false) }
@@ -187,9 +193,14 @@ private fun ScheduledSheetRow(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Icon(
-            if (held) Icons.Outlined.WarningAmber else Icons.Outlined.Schedule,
+            when {
+                row.isOptedOut() -> Icons.Outlined.SpeakerNotesOff
+                unasked -> UnsentTextIcon
+                held -> Icons.Outlined.WarningAmber
+                else -> Icons.Outlined.Schedule
+            },
             contentDescription = null,
-            tint = if (held) NoteAmber.ink() else MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = ink,
             modifier = Modifier
                 .padding(top = 2.dp)
                 .size(IconSize.Default),
@@ -214,11 +225,7 @@ private fun ScheduledSheetRow(
                 Text(
                     if (held) t("inbox.scheduledWaiting") else sendAtOf(row, locale),
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp),
-                    color = if (held) {
-                        NoteAmber.ink()
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
+                    color = ink,
                 )
             }
             Text(
@@ -240,7 +247,7 @@ private fun ScheduledSheetRow(
                 Text(
                     reason,
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                    color = NoteAmber.ink(),
+                    color = ink,
                     modifier = Modifier.padding(top = 2.dp),
                 )
             } else if (!held) {

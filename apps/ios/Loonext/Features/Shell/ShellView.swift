@@ -227,23 +227,9 @@ struct ShellView: View {
             }
         }
         .tint(BrandColor.olive)
-        .overlay(alignment: .bottom) {
-            if let notice = router.notice {
-                ToastView(notice: notice) { router.notice = nil }
-                    // Clear of the tab bar and its main button, or of a composer.
-                    .padding(.bottom, path.isEmpty ? 74 + MainAction.size + MainAction.bottom * 2 : 90)
-                    .task(id: notice.id) {
-                        do {
-                            try await Task.sleep(for: .seconds(notice.seconds))
-                        } catch {
-                            return
-                        }
-                        if router.notice?.id == notice.id {
-                            router.notice = nil
-                        }
-                    }
-            }
-        }
+        // Clear of the tab bar and its main button, or of a composer.
+        .appNotices(bottom: path.isEmpty ? 74 + MainAction.size + MainAction.bottom * 2 : 90)
+        .onChange(of: AskToText.shared.answers) { countsKey &+= 1 }
         .sheet(item: $activeSheet, onDismiss: refreshTwoFactorDeadline) { sheet in
             sheetContent(sheet)
         }
@@ -404,6 +390,9 @@ struct ShellView: View {
             }
         }
         .resyncOnForeground { countsKey &+= 1 }
+        .task(id: companyId) {
+            if AskToText.shared.question?.companyId != companyId { AskToText.shared.close() }
+        }
         .task(id: companyId) { await wireSessionDevice() }
         .task(id: companyId) { await warmDefaultReads() }
         // #289: one process-wide path observation, started once. NWPathMonitor

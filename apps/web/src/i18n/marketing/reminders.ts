@@ -42,7 +42,7 @@ export const REMINDERS_WORDS: Record<MarketingLocale, PageWords> = {
       },
       {
         title: "Customers hear about changes",
-        body: "Move a visit, and a customer who knew the old time gets a text with the new one.",
+        body: "Move a visit, and the text with the new time is written for you. It goes out when you press Send.",
       },
       {
         title: "Never at night",
@@ -79,7 +79,7 @@ export const REMINDERS_WORDS: Record<MarketingLocale, PageWords> = {
       },
       {
         title: "Les clients savent quand ça change",
-        body: "Déplacez une visite, et le client qui connaissait l'ancienne heure reçoit la nouvelle par texto.",
+        body: "Déplacez une visite, et le texto avec la nouvelle heure est déjà écrit. Il part quand vous touchez Envoyer.",
       },
       {
         title: "Jamais la nuit",

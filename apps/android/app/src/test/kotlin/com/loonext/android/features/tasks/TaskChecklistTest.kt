@@ -70,7 +70,7 @@ class TaskChecklistTest {
                         onOpenConversation = null,
                         modifier = Modifier.weight(1f),
                     )
-                    TaskNoticeHost(server.graph, onOpenTask = {})
+                    TaskNoticeHost(server.graph, "co_1", onOpenTask = {})
                 }
             }
         }

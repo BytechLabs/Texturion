@@ -85,8 +85,10 @@ import {
   remindersSchema as quotesRemindersSchema,
 } from "../routes/quotes";
 import {
+  dropOffersSchema as scheduledMessagesDropSchema,
   restoreSchema as scheduledMessagesRestoreSchema,
   scheduleSchema as scheduledMessagesScheduleSchema,
+  sendOffersSchema as scheduledMessagesSendSchema,
   updateSchema as scheduledMessagesUpdateSchema,
 } from "../routes/scheduled-messages";
 import {
@@ -140,8 +142,8 @@ export type LouPress = "customer_or_money" | "crew_change" | "careful";
  * How a change that is not a text can still end in one to a customer. The press says
  * it in the person's language, so these are names and not sentences.
  *
- * - `visit_time`: a customer who was told a time is told it moved or was cancelled,
- *   and the reminders before a visit follow the new time.
+ * - `visit_time`: the text that says a time moved or was cancelled is written and held
+ *   until somebody sends it, and the reminders before a visit follow the new time.
  * - `rating_ask`: the customer is asked how the work went.
  * - `texts_return`: texts that were waiting to go are waiting again.
  * - `reminder_words`: the reminders waiting to go before every visit are written again
@@ -217,7 +219,7 @@ function row(
 
 const always = (...ways: LouReach[]): { reaches: LouReachRule } => ({ reaches: { by: "always", ways } });
 
-/** A visit that moves or goes: the customer may be told, and reminders follow. */
+/** A visit that moves or goes: a text to the customer is offered, and reminders follow. */
 const VISIT = always("visit_time");
 
 /** Finishing asks for a rating and ends the reminders. Unfinishing starts them again. */
@@ -252,7 +254,7 @@ export const LOU_OPERATIONS: readonly LouOperation[] = [
   row("POST /v1/conversations/:id/tags", "crew_change", "conversations.note", "Put a tag on a conversation.", conversationsAttachTagSchema),
   row("DELETE /v1/conversations/:id/tags/:tag_id", "crew_change", "conversations.note", "Take a tag off a conversation.", null),
   row("PUT /v1/dispatch/shifts", "careful", "settings.manage", "Set a crew member's shift on a weekday.", dispatchShiftRequest),
-  row("POST /v1/dispatch/publish", "customer_or_money", "conversations.note", "Publish a plan for the days: who does which task and when. The crew is told, and a customer whose visit moved.", dispatchRequest, null, VISIT),
+  row("POST /v1/dispatch/publish", "customer_or_money", "conversations.note", "Publish a plan for the days: who does which task and when. The crew is told. Texts to customers are only offered.", dispatchRequest, null, VISIT),
   row("POST /v1/tasks/:id/photos/share", "customer_or_money", "conversations.send", "Make a link a customer can open to see a task's photos.", jobPhotosShareSchema),
   row("POST /v1/tasks/:id/photos/send", "customer_or_money", "conversations.send", "Text the customer the link to a task's photos.", null),
   row("PATCH /v1/tasks/:id/photos/:noteId", "crew_change", "conversations.note", "Mark a task photo as before or after.", jobPhotosPhaseSchema),
@@ -284,6 +286,8 @@ export const LOU_OPERATIONS: readonly LouOperation[] = [
   row("POST /v1/quotes/:id/remind", "customer_or_money", "conversations.send", "Text the customer a reminder about a quote.", null),
   row("POST /v1/quotes/:id/reminders", "customer_or_money", "conversations.send", "Start or stop the reminders a quote sends by itself.", quotesRemindersSchema),
   row("POST /v1/scheduled-messages", "customer_or_money", "conversations.send", "Schedule a text to a customer for later.", scheduledMessagesScheduleSchema),
+  row("POST /v1/scheduled-messages/send", "customer_or_money", "conversations.send", "Send the texts a change to a task offered.", scheduledMessagesSendSchema),
+  row("POST /v1/scheduled-messages/drop", "customer_or_money", "conversations.send", "Don't send the texts a change to a task offered.", scheduledMessagesDropSchema),
   row("PATCH /v1/scheduled-messages/:id", "customer_or_money", "conversations.send", "Change a scheduled text: its words or its time.", scheduledMessagesUpdateSchema),
   row("DELETE /v1/scheduled-messages/:id", "customer_or_money", "conversations.send", "Cancel a scheduled text.", null),
   row("POST /v1/scheduled-messages/:id/restore", "customer_or_money", "conversations.send", "Put a cancelled scheduled text back.", scheduledMessagesRestoreSchema),

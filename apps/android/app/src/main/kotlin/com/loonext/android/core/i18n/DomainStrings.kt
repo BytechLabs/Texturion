@@ -493,6 +493,8 @@ object DomainStrings : AppStrings.Section {
             "late message is usually worse than none.",
         "domain.scheduledHoldWorkspaceClosed" to
             "The workspace was closed before this was due to send.",
+        "domain.scheduledHoldNeedsYes" to "Nobody has sent this yet.",
+        "domain.scheduledHoldNeedsYesOptedOut" to "They opted out, so this can't be sent.",
         "domain.scheduledHoldJobUnscheduled" to
             "That task is no longer booked, so this reminder was not sent.",
         "domain.scheduledHoldAuthorLostAccess" to
@@ -503,7 +505,7 @@ object DomainStrings : AppStrings.Section {
             "You can send it anyway, or pick a time in their morning.",
         "domain.scheduledQuietHoursUnknown" to
             "That time is inside this customer's quiet hours.",
-        "domain.scheduledCancelled" to "Cancelled. That text will not go out.",
+        "domain.scheduledCancelled" to "That text won’t go out.",
         "domain.scheduledNothingWaiting" to
             "Nothing is waiting to send. Anything you schedule shows up here.",
         "domain.clockTheirTimeContact" to "their time, set on their contact",
@@ -1094,6 +1096,8 @@ object DomainStrings : AppStrings.Section {
             "pas de message du tout.",
         "domain.scheduledHoldWorkspaceClosed" to
             "L'espace de travail a été fermé avant l'heure d'envoi prévue.",
+        "domain.scheduledHoldNeedsYes" to "Personne n'a encore envoyé ce texto.",
+        "domain.scheduledHoldNeedsYesOptedOut" to "Désabonné, ce texto ne peut pas partir.",
         "domain.scheduledHoldJobUnscheduled" to
             "Cette tâche n'est plus prévue, alors ce rappel n'a pas été envoyé.",
         "domain.scheduledHoldAuthorLostAccess" to
@@ -1104,7 +1108,7 @@ object DomainStrings : AppStrings.Section {
             "Vous pouvez l'envoyer quand même, ou choisir une heure le matin chez eux.",
         "domain.scheduledQuietHoursUnknown" to
             "Cette heure tombe dans les heures de silence de ce client.",
-        "domain.scheduledCancelled" to "Annulé. Ce texto ne partira pas.",
+        "domain.scheduledCancelled" to "Ce texto ne partira pas.",
         "domain.scheduledNothingWaiting" to
             "Rien n'est en attente d'envoi. Tout ce que vous programmez apparaît ici.",
         "domain.clockTheirTimeContact" to "son heure locale, définie sur sa fiche",

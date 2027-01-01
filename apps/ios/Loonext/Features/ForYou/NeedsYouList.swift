@@ -57,14 +57,18 @@ struct NeedsYouList: View {
     }
 
     private func textAlertRow(_ alert: ForYouTextAlert) -> some View {
-        let isOptOut = alert.kind == "opt_out_hint"
-        let color = isOptOut ? BrandColor.overdueAmber : BrandColor.destructive
+        let (symbol, words, color) = switch alert.kind {
+        case "opt_out_hint": ("text.bubble", "inbox.forYouOptOutHint", BrandColor.overdueAmber)
+        case "not_told": ("ellipsis.bubble", "inbox.forYouNotTold", BrandColor.overdueAmber)
+        case "not_told_opted_out": ("bubble.left.and.exclamationmark.bubble.right", "inbox.forYouNotToldOptedOut", BrandColor.overdueAmber)
+        default: ("exclamationmark.bubble", "inbox.forYouTextFailed", BrandColor.destructive)
+        }
         return PersonRow(
             name: alert.contact.name,
-            phone: alert.contact.phone_e164,
-            detail: plainText(text(isOptOut ? "inbox.forYouOptOutHint" : "inbox.forYouTextFailed")),
+            phone: alert.contact.phone_e164.isBlank ? nil : alert.contact.phone_e164,
+            detail: plainText(text(words)),
             detailColor: color,
-            sign: RowSign(symbol: isOptOut ? "text.bubble" : "exclamationmark.bubble", color: color),
+            sign: RowSign(symbol: symbol, color: color),
             onOpen: { actions.openConversation(alert.conversation_id) }
         )
     }

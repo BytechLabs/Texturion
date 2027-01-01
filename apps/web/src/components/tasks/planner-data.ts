@@ -1,19 +1,18 @@
 import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
-import { undoableToast } from "@/components/ui/optimistic-undo";
 import type { Translate } from "@/i18n/translate";
 import { useT } from "@/i18n/provider";
 import { apiFetch } from "@/lib/api/client";
 import { keys } from "@/lib/api/keys";
 import { sendEach } from "@/lib/api/send-each";
-import type { BookingCorrection, BusinessHours, TaskRepeat } from "@/lib/api/types";
+import type { BusinessHours, TaskRepeat, TextOffer } from "@/lib/api/types";
 import { useActiveCompany } from "@/lib/company/provider";
-import { browserTimezone, formatScheduleDay, formatTimestamp, formatWallTimes } from "@/lib/format/time";
+import { formatScheduleDay, formatWallTimes } from "@/lib/format/time";
 
-import { dayKey, mondayOf, shiftDay, todayInZone } from "./day-keys";
-import { showBookingCorrection } from "./task-correction-toast";
+import { askToText } from "./ask-to-text";
+import { mondayOf, shiftDay } from "./day-keys";
 import type { RepeatUnit } from "./task-planning";
 
 /** Two weeks are loaded, so a booking can run into the next one. */
@@ -76,8 +75,6 @@ export interface PlannerTask {
   repeat: TaskRepeat | null;
   minutes: number | null;
   assignee_ids: string[];
-  /** Null when there is no customer to text. A visit has to start after `from` for them to hear about it in time. */
-  customer_text: { customer: string | null; on: boolean; from: string; next?: string | null } | null;
 }
 
 export interface PlannerWeek {
@@ -99,7 +96,7 @@ export interface BookingChange {
   /** Only in what the server returns for Undo: who was on each task before. */
   assignees?: { task_id: string; assignee_ids: string[] }[];
   reminders?: { task_id: string; on: boolean }[];
-  /** Tasks whose customer is told about the visit. */
+  /** Tasks whose customer can be texted about the visit. The answer has the texts, for somebody to send. */
   texts?: string[];
   /** Do the same to the visits after this one, for a task that repeats. */
   later?: boolean;
@@ -114,9 +111,7 @@ interface SavedBookings {
   week: PlannerWeek;
   /** The first problem with what was saved, on whichever day it is. */
   warning: PlannerWarning | null;
-  correction: BookingCorrection | null;
-  /** Who will be told they are booked, and when. */
-  text: { recipient: string | null; send_at: string } | null;
+  offers: TextOffer[];
   /** Every time the task repeats is now booked like this. */
   repeated: boolean;
   undo: BookingChange;
@@ -173,8 +168,6 @@ export interface BookingChoice {
   dates: string[];
   start: string;
   end: string;
-  /** Whether the customer is told about the visit and reminded of it. Left out when that wasn't offered. */
-  text?: boolean;
   /** Whether the visits after this one change too. */
   later?: boolean;
   /** How often the task happens again, when that was chosen here. */
@@ -299,12 +292,11 @@ export function changeFor(week: PlannerWeek, choice: BookingChoice, editing: Pla
       return { id: id ?? crypto.randomUUID(), task_id: choice.taskId, assignee_id, date, start: choice.start, end: choice.end };
     });
   });
-  const { text, later, repeat } = choice;
+  const { later, repeat } = choice;
   return {
     save, remove: spare.map((booking) => booking.id),
     ...(later && { later }),
     ...(repeat && { repeat: { task_id: choice.taskId, unit: repeat.unit, every: repeat.every } }),
-    ...(text !== undefined && { reminders: [{ task_id: choice.taskId, on: text }], texts: text ? [choice.taskId] : [] }),
   };
 }
 
@@ -394,26 +386,6 @@ export function visitRuns(visits: readonly FilledVisit[]): { visit: FilledVisit;
     alike.set(key, { visit, runs });
   }
   return [...alike.values()];
-}
-
-/**
- * The customer the form can offer to text: only for a visit that is new or moves, with time left to tell them.
- * A day after the visit they already expect is more of the same one, which they aren't told about.
- */
-export function customerToText(task: PlannerTask | undefined, dates: string[], start: string, editing?: PlannerBooking) {
-  const [first] = dates.toSorted();
-  if (!task?.customer_text || !first) return null;
-  const { from, next } = task.customer_text;
-  const [at, was] = [`${first}T${start}`, editing && `${editing.date}T${editing.start}`];
-  const isExpected = Boolean(next) && next !== was && at >= String(next);
-  return at !== was && at > from && !isExpected ? task.customer_text : null;
-}
-
-export function textNews(text: NonNullable<SavedBookings["text"]>, t: Translate): string {
-  const name = text.recipient ?? t("tasks.planTheCustomer");
-  const time = formatTimestamp(text.send_at, { style: "timeOnly", t });
-  const dayOf = (at: Date) => dayKey(todayInZone(at, browserTimezone() ?? "UTC"));
-  return t(dayOf(new Date(text.send_at)) === dayOf(new Date()) ? "tasks.planTextToday" : "tasks.planTextTomorrow", { name, time });
 }
 
 function applied(week: PlannerWeek, change: BookingChange): PlannerWeek {
@@ -540,14 +512,11 @@ export function useSaveBookings(monday: string, task?: string) {
   const { companyId } = useActiveCompany();
   const client = useQueryClient();
   const queryKey = keys.tasks.plannerWeek(companyId, monday, task);
-  const lastCorrection = useRef<string>(undefined);
   const mutation = useMutation({
     mutationFn: (change: BookingChange) => apiFetch<SavedBookings>("/v1/planner/bookings", {
       companyId, method: "PUT", body: { day: monday, days: LOADED_DAYS, task, ...change },
     }),
     onMutate: async (change) => {
-      // Another change replaces the text this offers to edit.
-      if (lastCorrection.current) toast.dismiss(lastCorrection.current);
       await client.cancelQueries({ queryKey });
       const before = client.getQueryData<PlannerWeek>(queryKey);
       if (before) client.setQueryData(queryKey, applied(before, change));
@@ -557,10 +526,8 @@ export function useSaveBookings(monday: string, task?: string) {
       if (context?.before) client.setQueryData(queryKey, context.before);
       toast.error(error instanceof Error ? error.message : t("tasks.updateFailed"));
     },
-    onSuccess: ({ week, correction }) => {
+    onSuccess: ({ week }) => {
       client.setQueryData(queryKey, week);
-      lastCorrection.current = correction?.id;
-      if (correction) showBookingCorrection(correction);
       // The page goes to the day that was booked, which may be in another week.
       void client.invalidateQueries({ queryKey: keys.tasks.plannerWeeks(companyId) });
       void client.invalidateQueries({ queryKey: keys.tasks.lists(companyId) });
@@ -573,14 +540,16 @@ export function useSaveBookings(monday: string, task?: string) {
 
   function save(change: BookingChange, message: string, onSaved?: () => void) {
     sendEach(mutation, change, {
-      onSuccess: ({ text, repeated, undo }) => {
+      onSuccess: ({ offers, repeated, undo }) => {
         onSaved?.();
-        undoableToast({
+        // What was taken off is only in what puts it back.
+        const tasks = [...change.save, ...undo.save].map(({ task_id }) => task_id);
+        askToText({ tasks, offers, t, done: {
           // A problem with it is said on the visit itself, which is now in view.
-          message: [message, repeated && t("tasks.planEveryTime"), text && textNews(text, t)].filter(Boolean).join(" "),
+          message: [message, repeated && t("tasks.planEveryTime")].filter(Boolean).join(" "),
           undoLabel: t("thread.undo"),
-          onUndo: () => mutation.mutate(undo),
-        });
+          onUndo: () => sendEach(mutation, undo, { onSuccess: ({ offers: again }) => askToText({ tasks, offers: again, t }) }),
+        } });
       },
     });
   }

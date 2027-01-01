@@ -88,6 +88,10 @@ struct ToastView: View {
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .padding(.horizontal, 24)
         .onTapGesture { onDismiss() }
+        // A question about a customer's text has no time limit, so this stands above it.
+        .visualEffect { [top = AskToText.shared.top] toast, place in
+            toast.offset(y: top.map { min(0, $0 - 8 - place.frame(in: .global).maxY) } ?? 0)
+        }
     }
 
     /// Beside "View Trash" the Undo is the main one. Alone it needs no rank.

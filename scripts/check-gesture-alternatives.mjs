@@ -83,6 +83,9 @@ const SURFACES = {
     why:
       "The iOS twin: `DragGesture(minimumDistance: 0)` treats a press that did " +
       "not move as a tap, and two taps anchor and finish the mark.",
+  },  "apps/ios/Loonext/Features/Tasks/AskToText.swift": {
+    alternative: 'thread.scheduledDontSend',
+    why: "Press Don't send: the question goes and the customer gets nothing. VoiceOver's escape closes it too.",
   },
 };
 

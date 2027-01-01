@@ -61,7 +61,6 @@ internal fun FillWeekSheet(
     var filled by remember { mutableStateOf<FilledWeek?>(null) }
     var answered by remember { mutableStateOf<List<String>?>(null) }
     var skipped by remember { mutableStateOf(emptySet<String>()) }
-    var textCustomers by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
     LaunchedEffect(people, attempt) {
@@ -90,9 +89,6 @@ internal fun FillWeekSheet(
         t("contactsTasks.planBookAllTitle"),
         onDismiss,
         footer = {
-            if (!booked?.texts.isNullOrEmpty()) {
-                SwitchRow(t("contactsTasks.planTextBooked"), textCustomers) { textCustomers = it }
-            }
             Button(
                 onClick = {
                     booked?.let {
@@ -104,7 +100,7 @@ internal fun FillWeekSheet(
                                 locale, "contactsTasks.planBookedSomeLater", mapOf("count" to "$count", "later" to "$later"),
                             )
                         }
-                        onBook(it.change(textCustomers), saved)
+                        onBook(it.change(), saved)
                     }
                 },
                 enabled = count > 0 && error == null && answered == people && !busy,

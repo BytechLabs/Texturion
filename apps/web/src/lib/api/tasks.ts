@@ -21,7 +21,6 @@ import { refreshAfterRecordChange } from "./trash";
 import type { RepeatRequest, TaskScope } from "@/components/tasks/task-planning";
 import type {
   AddressProvenance,
-  BookingCorrection,
   ChecklistLine,
   ChecklistTask,
   ConversationDetail,
@@ -33,6 +32,7 @@ import type {
   TaskDetail,
   TaskLabel,
   TaskPriority,
+  TextOffer,
 } from "./types";
 
 /** #214 a task address in a create/update body — the fields + their provenance. */
@@ -149,8 +149,8 @@ export interface BulkTasksResult {
   applied: { id: string; previous: Record<string, unknown> }[];
   failed: { id: string; reason: string }[];
   capped: boolean;
-  /** How many customers get a text because their visit was deleted. */
-  customers_told?: number;
+  /** Texts for the customers whose visit was deleted. */
+  offers?: TextOffer[];
 }
 
 /**
@@ -818,7 +818,7 @@ export function useDeleteTask(conversationId: string) {
     mutationFn: (input: string | { taskId: string; scope?: TaskScope }) => {
       const { taskId, scope } =
         typeof input === "string" ? { taskId: input, scope: undefined } : input;
-      return apiFetch<{ correction: BookingCorrection } | undefined>(`/v1/tasks/${taskId}`, {
+      return apiFetch<{ offers?: TextOffer[] } | undefined>(`/v1/tasks/${taskId}`, {
         method: "DELETE",
         companyId,
         searchParams: { scope },

@@ -149,6 +149,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.sending" to "Sending…",
         "thread.sent" to "Sent",
         "thread.delivered" to "Delivered",
+        "thread.send" to "Send",
         "thread.sendNow" to "Send now",
         "thread.retry" to "Retry",
         "thread.sendAgain" to "Send again",
@@ -331,6 +332,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.scheduledWaiting" to "Waiting",
         "thread.scheduledGoesOut" to "Goes out {when}",
         "thread.scheduledGoingOut" to "Going out now",
+        "thread.scheduledMarkTold" to "Mark as told",
         "thread.scheduledDontSend" to "Don't send",
 
         // --- Asking for payment (#224), the parts payments.* does not carry --------
@@ -978,6 +980,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.sending" to "Envoi…",
         "thread.sent" to "Envoyé",
         "thread.delivered" to "Livré",
+        "thread.send" to "Envoyer",
         "thread.sendNow" to "Envoyer maintenant",
         "thread.retry" to "Réessayer",
         "thread.sendAgain" to "Renvoyer",
@@ -1160,6 +1163,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.scheduledWaiting" to "En attente",
         "thread.scheduledGoesOut" to "Part {when}",
         "thread.scheduledGoingOut" to "Part maintenant",
+        "thread.scheduledMarkTold" to "Marquer comme prévenu",
         "thread.scheduledDontSend" to "Ne pas envoyer",
 
         // --- Asking for payment (#224), the parts payments.* does not carry --------

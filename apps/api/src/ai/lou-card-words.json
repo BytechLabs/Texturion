@@ -58,6 +58,8 @@
     "POST /v1/quotes/:id/remind": ["Send a reminder about a quote", "Envoyer un rappel de devis"],
     "POST /v1/quotes/:id/reminders": ["Start or stop a quote's reminders", "Démarrer ou arrêter les rappels d'un devis"],
     "POST /v1/scheduled-messages": ["Schedule a text", "Programmer un texto"],
+    "POST /v1/scheduled-messages/send": ["Send the texts a change offered", "Envoyer les textos proposés par un changement"],
+    "POST /v1/scheduled-messages/drop": ["Don't send the texts a change offered", "Ne pas envoyer les textos proposés par un changement"],
     "PATCH /v1/scheduled-messages/:id": ["Change a scheduled text", "Modifier un texto programmé"],
     "DELETE /v1/scheduled-messages/:id": ["Cancel a scheduled text", "Annuler un texto programmé"],
     "POST /v1/scheduled-messages/:id/restore": ["Put a scheduled text back", "Rétablir un texto programmé"],

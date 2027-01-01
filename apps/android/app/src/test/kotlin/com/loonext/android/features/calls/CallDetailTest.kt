@@ -99,7 +99,7 @@ class CallDetailTest {
                                 onOpenContact = { opened += "contact $it" },
                                 onDeleted = { opened += "closed" },
                             )
-                            TaskNoticeHost(server.graph, onOpenTask = {})
+                            TaskNoticeHost(server.graph, "co_1", onOpenTask = {})
                         }
                     }
                 }

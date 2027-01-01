@@ -43,6 +43,7 @@ import com.loonext.android.core.net.ApiErrorCode
 import com.loonext.android.core.net.ApiDecodeException
 import com.loonext.android.core.net.ApiException
 import com.loonext.android.core.realtime.RealtimeEvent
+import com.loonext.android.features.tasks.TextQuestion
 import com.loonext.android.features.compose.StagedFile
 import com.loonext.android.features.compose.StagedPhoto
 import com.loonext.android.features.compose.forOutbox
@@ -114,6 +115,8 @@ class ThreadController(
     private val meUserId: String,
     private val scope: CoroutineScope,
     private val outboxCoordinator: OutboxCoordinator,
+    /** What is dealt with here is no longer asked about at the foot of the app. */
+    private val textQuestion: TextQuestion = TextQuestion(),
 ) {
     /**
      * #228 — the reader's language, for the sentences this controller writes
@@ -306,23 +309,15 @@ class ThreadController(
     /** Says what happened, with the way back beside it. */
     fun offerUndo(text: String, undo: () -> Unit) = notify(text, say("thread.undo"), action = undo)
 
-    /** Work they said yes to now has a day. */
-    fun booked(news: String, undo: suspend () -> Unit) {
+    /** The question at the foot of the app was answered, and the text may be one of these. */
+    suspend fun refreshAnswered() {
+        runCatching { refreshScheduled() }
+    }
+
+    /** Work they said yes to now has a day, or has none again. */
+    fun booked() {
         taskChangedTick++
         scope.launch { refreshTasks() }
-        offerUndo(news) {
-            scope.launch {
-                try {
-                    undo()
-                    taskChangedTick++
-                    refreshTasks()
-                } catch (cause: CancellationException) {
-                    throw cause
-                } catch (cause: Exception) {
-                    notify(cause.userMessageForReader())
-                }
-            }
-        }
     }
 
     /** One of our own sentences, in the reader's language. See [locale]. */
@@ -562,8 +557,22 @@ class ThreadController(
         return ScheduleOutcome.Scheduled
     }
 
+    /** D317: sends one nobody had sent yet. It waits for the morning by itself, so there is no late hour to confirm. */
+    suspend fun sendOffered(id: String) {
+        try {
+            repo.sendOffers(companyId, mapOf(id to null))
+            textQuestion.settle(listOf(id))
+        } catch (cause: CancellationException) {
+            throw cause
+        } catch (_: Exception) {
+            notify(say("contactsTasks.askTextFailed"))
+        }
+        runCatching { refreshScheduled() }
+    }
+
     suspend fun updateScheduled(id: String, change: ScheduledTextChange): ScheduleOutcome = try {
         repo.changeScheduledMessage(companyId, id, change)
+        textQuestion.settle(listOf(id))
         runCatching { refreshScheduled() }
         ScheduleOutcome.Scheduled
     } catch (cause: ApiDecodeException) {
@@ -590,6 +599,7 @@ class ThreadController(
         scope.launch {
             try {
                 val receipt = repo.cancelScheduledWithReceipt(companyId, id)
+                textQuestion.settle(listOf(id))
                 notify(ScheduledSend.copy("canceled_confirmation", locale), actionLabel = say("thread.undo")) {
                     restoreScheduled(id, receipt.canceled_at)
                 }

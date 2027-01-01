@@ -21,6 +21,7 @@ import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.model.MessageLocale
 import com.loonext.android.core.model.ScheduledMessage
 import com.loonext.android.features.compose.ScheduleOutcome
+import com.loonext.android.ui.common.keepPicture
 import com.loonext.android.ui.common.pictureOfAllWindows
 import com.loonext.android.ui.theme.LoonextTheme
 import java.io.File
@@ -41,6 +42,7 @@ class ScheduledStripTest {
 
     private val changes = mutableListOf<ScheduledTextChange>()
     private val canceled = mutableListOf<String>()
+    private val sentNow = mutableListOf<String>()
     private var outcome: (ScheduledTextChange) -> ScheduleOutcome = { ScheduleOutcome.Scheduled }
 
     private fun waiting(id: String, status: String = "pending", actions: List<String> = listOf("edit", "cancel")) =
@@ -62,6 +64,7 @@ class ScheduledStripTest {
                     ScheduledStrip(
                         rows = rows.toList(),
                         clock = null,
+                        onSend = { sentNow += it },
                         onUpdate = { _, change ->
                             changes += change
                             outcome(change)
@@ -100,6 +103,50 @@ class ScheduledStripTest {
             listOf(ScheduledTextChange(sendNow = true), ScheduledTextChange(sendNow = true, quietHoursConfirmed = true)),
             changes,
         )
+    }
+
+    /** D317. */
+    private fun unsent(id: String) = waiting(id, status = "held").copy(held_reason_key = "domain.scheduledHoldNeedsYes", needs_yes = true)
+
+    @Test
+    fun `one that nobody has sent goes with Send, whatever the hour`() {
+        show(unsent("a"))
+        compose.onNodeWithText("Nobody has sent this yet.").assertExists()
+        compose.onNodeWithText("Send").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("a"), sentNow)
+        assertEquals(emptyList<ScheduledTextChange>(), changes)
+
+        compose.onNode(hasText("Text a") and hasClickAction()).performClick()
+        listOf("Edit text", "Change time").forEach { compose.onNodeWithText(it).assertExists() }
+        compose.onNodeWithText("Send now").assertDoesNotExist()
+        // Beside Send, and not in here as well.
+        compose.onNodeWithText("Don't send").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("a"), canceled)
+    }
+
+    private fun optedOut(id: String) =
+        unsent(id).copy(held_reason_key = "domain.scheduledHoldNeedsYesOptedOut", allowed_actions = listOf("cancel"))
+
+    @Test
+    fun `one to somebody who opted out can only be marked as told`() {
+        show(optedOut("a"))
+        compose.onNodeWithText("Not sent").assertExists()
+        for (gone in listOf("Send", "Don't send")) compose.onNodeWithText(gone).assertDoesNotExist()
+        compose.onNodeWithText("Mark as told").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("a"), canceled)
+    }
+
+    @Test
+    fun `picture of one nobody has sent, beside one that is held`() {
+        show(
+            unsent("a").copy(body = "Hi Maria, your appointment is now Thu 9 AM to 11 AM."),
+            optedOut("c").copy(body = "Your appointment is now Fri 1 PM."),
+            waiting("b", status = "held").copy(body = "Still thinking about that quote?"),
+        )
+        compose.keepPicture("unsent-text")
     }
 
     @Test

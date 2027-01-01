@@ -27,12 +27,10 @@ export function FillWeekForm({ week, from, saving, onBook }: {
   const t = useT();
   const [people, setPeople] = useState<string[]>();
   const [skipped, setSkipped] = useState<string[]>([]);
-  const [text, setText] = useState(true);
   const { data: filled, isError, isPlaceholderData, refetch } = useFilledWeek(from, people);
 
   const isBooked = (taskId: string) => !skipped.includes(taskId);
   const visits = filled?.visits.filter((visit) => isBooked(visit.task_id)) ?? [];
-  const texts = filled?.texts.filter(isBooked) ?? [];
   /** What doesn't fit in the week on screen goes to the one after. */
   const isLater = ({ date }: FilledVisit) => date > (week.days[WEEK_DAYS - 1] ?? date);
   const once = filled?.visits.filter((visit) => !visit.carried) ?? [];
@@ -79,7 +77,7 @@ export function FillWeekForm({ week, from, saving, onBook }: {
     if (!filled || visits.length === 0) return;
     onBook({
       save: filled.save.filter((booking) => isBooked(booking.task_id)), remove: [],
-      ...(text ? { texts } : { reminders: texts.map((task_id) => ({ task_id, on: false })) }),
+      texts: filled.texts.filter(isBooked),
     }, saved());
   }
 
@@ -150,12 +148,6 @@ export function FillWeekForm({ week, from, saving, onBook }: {
           </div>
         )}
         <DialogFooter isPinned className="flex-col">
-          {texts.length > 0 && (
-            <label className="mr-auto flex min-h-9 items-center gap-2 text-sm">
-              <Checkbox checked={text} onCheckedChange={(checked) => setText(checked === true)} />
-              {t("tasks.planTextBooked")}
-            </label>
-          )}
           <Button type="submit" size="sm" disabled={isError || isPlaceholderData || visits.length === 0 || saving}>
             {visits.length === 1 ? t("tasks.planBookAllOne") : t("tasks.planBookAllMany", { count: visits.length })}
           </Button>

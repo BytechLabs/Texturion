@@ -40,7 +40,7 @@ vi.mock("@/lib/api/companies", () => ({ useCompany: () => ({ data: { timezone: "
 vi.mock("@/lib/company/provider", () => ({
   useActiveCompany: () => ({ companyId: "co-1", userId: "u-1", role: "owner" }),
 }));
-vi.mock("@/components/tasks/task-correction-toast", () => ({ showBookingCorrection: tellCustomer }));
+vi.mock("@/components/tasks/ask-to-text", () => ({ askToText: tellCustomer }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
 
@@ -127,7 +127,7 @@ describe(TrashList, () => {
   });
 
   it("restores the row's kind and id, then closes", () => {
-    restoreMutate.mockImplementation((_targets, options) => options.onSuccess({ scheduledMissed: 0, corrections: [] }));
+    restoreMutate.mockImplementation((_targets, options) => options.onSuccess({ scheduledMissed: 0, offers: [] }));
     render(<TrashList />);
     fireEvent.click(openRow(/Dana Rivera/).getByRole("button", { name: "Restore" }));
     expect(restoreMutate.mock.calls[0][0]).toEqual([
@@ -137,7 +137,7 @@ describe(TrashList, () => {
   });
 
   it("tells the crew how many scheduled texts missed their send time", () => {
-    restoreMutate.mockImplementation((_targets, options) => options.onSuccess({ scheduledMissed: 2, corrections: [] }));
+    restoreMutate.mockImplementation((_targets, options) => options.onSuccess({ scheduledMissed: 2, offers: [] }));
     render(<TrashList />);
     fireEvent.click(openRow(/Dana Rivera/).getByRole("button", { name: "Restore" }));
     expect(toast.success).toHaveBeenCalledWith("Restored. 2 scheduled texts missed their send times.");
@@ -267,15 +267,15 @@ describe(TrashList, () => {
       expect(openRow(/Fix upstairs tap/).getByText(words)).toBeInstanceOf(Element);
     });
 
-    it("says what the customer is told once it is back", () => {
-      const correction = { id: "s-1", contact_name: "Kevin Tran" };
+    it("asks about the text to its customer once it is back", () => {
+      const offers = [{ id: "s-1" }];
       restoreMutate.mockImplementation((_targets, options) =>
-        options.onSuccess({ scheduledMissed: 0, corrections: [correction] }));
+        options.onSuccess({ scheduledMissed: 0, offers }));
       state.rows = [task(0)];
       render(<TrashList />);
       fireEvent.click(openRow(/Fix upstairs tap/).getByRole("button", { name: "Restore" }));
       expect(restoreMutate.mock.calls[0][0]).toEqual([{ kind: "task", id: "t-1" }]);
-      expect(tellCustomer).toHaveBeenCalledWith(correction);
+      expect(tellCustomer).toHaveBeenCalledWith({ tasks: ["t-1"], offers, t: expect.any(Function) });
     });
   });
 

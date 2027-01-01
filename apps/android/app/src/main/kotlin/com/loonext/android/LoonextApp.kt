@@ -38,6 +38,7 @@ import com.loonext.android.core.update.UpdateRepository
 import com.loonext.android.features.compose.ComposerDrafts
 import com.loonext.android.features.contacts.MultipartClient
 import com.loonext.android.features.tasks.TaskNotice
+import com.loonext.android.features.tasks.TextQuestion
 import com.loonext.android.features.tasks.TaskMutations
 import com.loonext.android.features.settings.SettingsRepository
 import com.loonext.android.features.thread.MessagingRepository
@@ -110,6 +111,9 @@ class AppGraph(
 
     /** #724: what just happened to a task, shown by one host at the app root. */
     val taskNotices = MutableSharedFlow<TaskNotice>(extraBufferCapacity = 4)
+
+    /** D317: whether to text the customers a change concerns. The same host asks it. */
+    val textQuestion = TextQuestion()
 
     val http: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
@@ -259,6 +263,7 @@ class AppGraph(
         // back — which is the case that matters once somebody has actually left.
         SessionEnded.onEnded {
             storeCache.clear()
+            textQuestion.close()
             notificationsReadState.clear()
             realtime.disconnect()
             SoftphoneManager.peek()?.stop()

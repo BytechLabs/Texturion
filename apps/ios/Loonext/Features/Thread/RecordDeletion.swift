@@ -30,13 +30,13 @@ private struct DeletedConversations: Decodable, Sendable {
 
 struct RestoredRecord: Decodable, Sendable {
     var scheduled_missed: Int?
-    /// The text telling a customer that their visit is back on.
-    var correction: BookingCorrectionNotice?
+    /// The texts telling customers that their visit is back on.
+    var offers: [TextOffer]?
 
     func notice(locale: String?, fallback: String) -> String {
         let count = scheduled_missed ?? 0
         switch count {
-        case 0: return withCorrection(AppStrings.translate(locale, fallback), correction, locale: locale)
+        case 0: return AppStrings.translate(locale, fallback)
         case 1: return AppStrings.translate(locale, "trash.restoredOneMissed")
         default: return AppStrings.translate(locale, "trash.restoredManyMissed", ["count": String(count)])
         }
@@ -121,7 +121,10 @@ struct RecordDeletionRepository: Sendable {
                 for id in chunk {
                     group.addTask { try await restore(companyId: companyId, kind: .task, id: id) }
                 }
-                for try await restored in group where restored.correction != nil { answer = restored }
+                for try await restored in group {
+                    answer.scheduled_missed = (answer.scheduled_missed ?? 0) + (restored.scheduled_missed ?? 0)
+                    answer.offers = (answer.offers ?? []) + (restored.offers ?? [])
+                }
             }
         }
         return answer

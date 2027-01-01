@@ -83,8 +83,13 @@ export const LOU_FIELD_TABLES: Readonly<Record<string, string>> = {
   worker_id: PERSON,
 };
 
-/** `ids` names rows of the table the route is about: a set of tasks, of customers, of conversations. */
-const SET_OF: Readonly<Record<string, string>> = { tasks: "tasks", contacts: "contacts", conversations: "conversations" };
+/** `ids` names rows of the table the route is about: a set of tasks, of customers, of conversations, of texts. */
+const SET_OF: Readonly<Record<string, string>> = {
+  tasks: "tasks",
+  contacts: "contacts",
+  conversations: "conversations",
+  "scheduled-messages": "scheduled_messages",
+};
 
 /**
  * Fields that take an id and that Lou cannot fill yet: a block on the planner, a checklist

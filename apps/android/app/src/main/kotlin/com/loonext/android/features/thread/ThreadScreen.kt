@@ -240,6 +240,7 @@ fun ThreadScreen(
             meUserId = me.user_id,
             scope = graph.appScope,
             outboxCoordinator = graph.outbox,
+            textQuestion = graph.textQuestion,
         )
     }
     // Kept current rather than passed once: the controller outlives a language
@@ -255,6 +256,9 @@ fun ThreadScreen(
     }
     LaunchedEffect(controller) {
         graph.realtime.reconnected.collect { controller.refreshAfterReconnect() }
+    }
+    LaunchedEffect(controller) {
+        graph.textQuestion.answered.collect { controller.refreshAnswered() }
     }
     LaunchedEffect(controller) {
         graph.outbox.rows.collect { controller.updateQueuedRows(it) }
@@ -785,7 +789,7 @@ private fun ThreadLoaded(
             timezone = controller.company?.timezone,
             onClose = { bookingTask = null },
             onOpenTask = { onOpenTask?.invoke(it) },
-            onSaved = controller::booked,
+            onChanged = controller::booked,
         )
     }
 
@@ -1004,6 +1008,7 @@ private fun ThreadLoaded(
                                     ScheduledStrip(
                                         rows = waiting,
                                         clock = detail.destination_clock,
+                                        onSend = controller::sendOffered,
                                         onUpdate = controller::updateScheduled,
                                         onCancel = { controller.cancelScheduled(it) },
                                     )

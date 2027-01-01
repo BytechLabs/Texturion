@@ -40,7 +40,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,7 +63,6 @@ import com.loonext.android.AppGraph
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
-import com.loonext.android.core.model.BookingCorrection
 import com.loonext.android.core.model.Capability
 import com.loonext.android.core.model.DayHours
 import com.loonext.android.core.model.MemberRole
@@ -96,7 +94,6 @@ import com.loonext.android.ui.theme.isDarkTheme
 import java.time.LocalDate
 import java.time.LocalTime
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
@@ -139,7 +136,6 @@ internal fun Planner(
     var hoursFor by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var sheetError by remember { mutableStateOf<String?>(null) }
-    var correction by remember { mutableStateOf<BookingCorrection?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val week = loaded?.takeIf { it.first == monday }?.second
 
@@ -185,8 +181,6 @@ internal fun Planner(
             return
         }
         scope.launch {
-            // The sheet about the customer's text would cover Undo until its time ran out.
-            snapshotFlow { correction }.first { it == null }
             snackbar.currentSnackbarData?.dismiss()
             snackbar.showUndo(message, AppStrings.translate(locale, "thread.undo")) { graph.finish(undo) }
         }
@@ -198,10 +192,7 @@ internal fun Planner(
         if (before != null) show(at, before.applying(change))
         busy = true
         return try {
-            planner.save(at, change).also {
-                show(at, it.week)
-                correction = it.correction
-            }
+            planner.save(at, change).also { show(at, it.week) }
         } catch (cause: CancellationException) {
             throw cause
         } catch (_: ApiDecodeException) {
@@ -220,9 +211,13 @@ internal fun Planner(
     suspend fun save(change: BookingChange, message: String) {
         val at = monday
         val saved = send(at, change) ?: return
+        val tasks = saved.tasksOf(change)
+        val undo = suspend {
+            send(at, saved.undo)?.let { graph.askToText(companyId, locale, tasks, it.offers) }
+            Unit
+        }
         val news = saved.news(message, locale)
-        val text = saved.correction?.takeUnless { scope.isActive }?.let { correctionLine(it, locale) }
-        offerUndo(listOfNotNull(news, text).joinToString(" ")) { send(at, saved.undo) }
+        graph.askToText(companyId, locale, tasks, saved.offers, TaskNotice(news, undo = undo)) { offerUndo(news, undo) }
     }
 
     fun failed(cause: Exception) {
@@ -249,7 +244,8 @@ internal fun Planner(
             }
             booking = null
             choice.dates.minOrNull()?.let { picked = LocalDate.parse(it) }
-            save(current.changeFor(choice.copy(taskId = taskId), editing?.let(current::visitOf).orEmpty()), bookedMessage(choice, current, locale, editing))
+            val change = current.changeFor(choice.copy(taskId = taskId), editing?.let(current::visitOf).orEmpty())
+            save(change.copy(texts = listOf(taskId)), bookedMessage(choice, current, locale, editing))
         }
     }
 
@@ -462,7 +458,6 @@ internal fun Planner(
             },
         )
     }
-    correction?.let { BookingCorrectionSheet(it, graph, companyId, onClose = { correction = null }) }
     val off = offFor
     if (off != null && week != null) {
         TimeOffSheet(

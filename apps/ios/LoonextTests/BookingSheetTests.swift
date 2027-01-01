@@ -5,7 +5,7 @@ import XCTest
 
 @MainActor
 final class BookingSheetTests: XCTestCase {
-    func testTextingTheCustomerIsInTheBookingSheet() async throws {
+    func testTheSheetsThatBookAndMoveVisits() async throws {
         let days = (0 ..< 14).map { PlannerClock.shift("2026-12-21", by: $0) }
         let workingDays = Dictionary(uniqueKeysWithValues: days.map {
             ($0, PlannerDay(off: false, start: "08:00", end: "17:00", free: "08:00"))
@@ -20,7 +20,6 @@ final class BookingSheetTests: XCTestCase {
                 PlannerTask(
                     id: "t1", title: "Swap the water heater", due: nil, done: false, booked: false, minutes: nil,
                     assignee_ids: ["Sam"],
-                    customer_text: CustomerText(customer: "Maria Alvarez", on: true, from: "2026-12-24T12:00"),
                     repeats: true,
                     repeat: TaskRepeatRule(kind: TaskRepeatKind.schedule, unit: TaskRepeatUnit.week, every: 1)
                 ),
@@ -164,7 +163,7 @@ final class BookingSheetTests: XCTestCase {
         func task(_ id: String, _ title: String, due: String? = nil, booked: Bool, repeats: Bool = false) -> PlannerTask {
             PlannerTask(
                 id: id, title: title, due: due, done: false, booked: booked, minutes: nil, assignee_ids: [],
-                customer_text: nil, repeats: repeats
+                repeats: repeats
             )
         }
         let week = PlannerWeek(
@@ -330,23 +329,6 @@ final class BookingSheetTests: XCTestCase {
         texts: ["t1"],
         left: 1
     )
-
-    func testTheTextAboutAMovedVisitCanBeEditedStraightAway() async throws {
-        try await keepPictures("the customer's text", height: 460) { server in
-            BookingCorrectionSheet(
-                repository: MessagingRepository(
-                    api: AppGraph(sessionStore: signedInStore(), transport: server).api
-                ),
-                companyId: "c1",
-                notice: BookingCorrectionNotice(
-                    id: "m1",
-                    body: "Harbour Painting: your visit has moved to Tuesday, December 29 at 9 AM. "
-                        + "Reply here if that doesn't work.",
-                    recipient: "Maria Alvarez"
-                )
-            )
-        }
-    }
 
     /// The rows of a task that both go to tomorrow, one the day after, and nobody the day after that.
     func testFinishedWorkCanBeDoneAgain() async throws {

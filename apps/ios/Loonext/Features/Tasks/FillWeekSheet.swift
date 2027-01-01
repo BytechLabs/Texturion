@@ -12,7 +12,6 @@ struct FillWeekSheet: View {
     @State private var answered: FillAsk?
     @State private var filled: FilledWeek?
     @State private var skipped: Set<String> = []
-    @State private var textsCustomers = true
     @State private var failure: String?
 
     @Environment(\.appLocale) private var appLocale
@@ -28,12 +27,6 @@ struct FillWeekSheet: View {
                 VStack(alignment: .leading, spacing: 22) {
                     if failure == nil { sameAgain(filled?.visits.filter { $0.carried == true } ?? []) }
                     peopleSection
-                    if let booked, !booked.texts.isEmpty {
-                        Toggle(text("contactsTasks.planTextBooked"), isOn: $textsCustomers)
-                            .font(.golos(15))
-                            .foregroundStyle(BrandColor.ink)
-                            .frame(minHeight: 44)
-                    }
                     visits
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -258,7 +251,7 @@ struct FillWeekSheet: View {
 
     private func save() {
         guard let booked, isReady else { return }
-        onBook(booked.change(textsCustomers: textsCustomers), saved(booked.later(than: week)))
+        onBook(booked.change, saved(booked.later(than: week)))
     }
 
     /// What to say once it is booked, with how many visits are past the week on screen.

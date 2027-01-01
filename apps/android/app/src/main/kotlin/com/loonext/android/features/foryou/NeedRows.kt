@@ -66,6 +66,10 @@ private fun ForYouTask.isVisitToday(now: ZonedDateTime): Boolean {
 internal fun ForYou.needsYou(now: ZonedDateTime): List<NeedRow> = NeedsYou.inOrder(
     buildList {
         text_alerts.mapTo(this) { NeedRow.TextAlert(it) }
+        not_told.mapTo(this) {
+            val contact = ContactSummary(id = "", name = it.recipient, phone_e164 = it.phone_e164.orEmpty())
+            NeedRow.TextAlert(ForYouTextAlert(it.conversation_id, if (it.opted_out) "not_told_opted_out" else "not_told", contact))
+        }
         my_tasks.filter { it.isForToday(now) }.mapTo(this) { NeedRow.Work(it, it.isVisitToday(now)) }
         follow_ups.mapTo(this) { NeedRow.Reminder(it) }
         waiting_on_you.mapTo(this) {

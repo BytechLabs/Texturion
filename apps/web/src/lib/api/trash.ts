@@ -16,7 +16,7 @@ import { useCompanyId } from "@/lib/company/provider";
 import { apiFetch } from "./client";
 import { keys } from "./keys";
 import { nextCursorParam } from "./pagination";
-import type { BookingCorrection, Page } from "./types";
+import type { Page, TextOffer } from "./types";
 
 export type TrashKind = "conversation" | "message" | "call" | "voicemail" | "contact" | "file" | "task";
 export type TrashSourceKind = "message" | "call";
@@ -230,20 +230,20 @@ const RESTORES_AT_ONCE = 5;
 export function useRestoreFromTrash() {
   return useDeletion(async (targets: readonly TrashTarget[], companyId) => {
     let scheduledMissed = 0;
-    const corrections: BookingCorrection[] = [];
+    const offers: TextOffer[] = [];
     for (let at = 0; at < targets.length; at += RESTORES_AT_ONCE) {
       const results = await Promise.all(targets.slice(at, at + RESTORES_AT_ONCE).map((target) =>
-        apiFetch<{ scheduled_missed?: number; correction?: BookingCorrection }>("/v1/trash/restore", {
+        apiFetch<{ scheduled_missed?: number; offers?: TextOffer[] }>("/v1/trash/restore", {
           method: "POST",
           companyId,
           body: target,
         })));
-      for (const { scheduled_missed: missed, correction } of results) {
+      for (const { scheduled_missed: missed, offers: texts } of results) {
         scheduledMissed += missed ?? 0;
-        if (correction) corrections.push(correction);
+        offers.push(...texts ?? []);
       }
     }
-    return { scheduledMissed, corrections };
+    return { scheduledMissed, offers };
   });
 }
 

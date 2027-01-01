@@ -548,6 +548,21 @@ struct MessagingRepository: Sendable {
         return envelope.scheduled_message
     }
 
+    /// Send: lets offered texts go. The answer misses what a teammate settled first.
+    func sendOffered(companyId: String, _ texts: [OfferedText]) async throws -> [SentText] {
+        let answer: SentTexts = try await api.post(
+            "/v1/scheduled-messages/send", body: ["texts": texts], companyId: companyId
+        )
+        return answer.sent
+    }
+
+    /// Don't send.
+    func dropOffered(companyId: String, _ ids: [String]) async throws {
+        _ = try await api.raw(
+            "POST", "/v1/scheduled-messages/drop", body: JSONEncoder().encode(["ids": ids]), companyId: companyId
+        )
+    }
+
     /// Cancel it. A message that has already gone is a 404, not a success.
     func cancelScheduledMessage(companyId: String, id: String) async throws {
         try await api.delete("/v1/scheduled-messages/\(id)", companyId: companyId)

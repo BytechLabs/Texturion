@@ -13,17 +13,14 @@ struct BookTaskSheet: View {
     var after: VisitAhead?
     /// Nil on the task's own page, which is right behind this.
     var onOpenTask: (@MainActor (String) -> Void)?
-    /// What was booked, in words, and how to take it back.
-    let onSaved: @MainActor (_ news: String, _ undo: @escaping @MainActor () async throws -> Void) -> Void
+    /// It was booked, changed, or put back.
+    let onSaved: @MainActor () -> Void
 
     @State private var week: PlannerWeek?
     /// What this opened on, as it was then. The page behind can learn of another visit meanwhile.
     @State private var start: BookingStart?
     @State private var failure: String?
     @State private var attempt = 0
-    /// Saved, with a text on its way that says so. It is shown first, since it would cover Undo.
-    @State private var correction: BookingCorrectionNotice?
-    @State private var tellWhenClosed: (@MainActor () -> Void)?
     @Environment(\.appLocale) private var appLocale
     @Environment(\.dismiss) private var dismiss
 
@@ -32,11 +29,7 @@ struct BookTaskSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if let correction {
-                BookingCorrectionSheet(
-                    repository: MessagingRepository(api: graph.api), companyId: companyId, notice: correction
-                )
-            } else if let week {
+            if let week {
                 sheet(week)
             } else if let failure {
                 LoadError(message: failure, variant: .card) { attempt += 1 }
@@ -48,7 +41,6 @@ struct BookTaskSheet: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(BrandColor.canvas.ignoresSafeArea())
         .task(id: attempt) { await load() }
-        .onDisappear { tellWhenClosed?() }
     }
 
     private func sheet(_ week: PlannerWeek) -> some View {
@@ -106,14 +98,29 @@ struct BookTaskSheet: View {
     private func finish(_ change: BookingChange, message: String) async -> String? {
         do {
             let saved = try await save(change)
-            tellWhenClosed = {
-                onSaved(saved.news(message, locale: appLocale)) { _ = try await save(saved.undo) }
-            }
-            if let text = saved.correction { correction = text } else { dismiss() }
+            tell(saved, tasks: saved.tasks(of: change), done: Toast.undoable(
+                id: AppRouter.newNoticeId(), text: saved.news(message, locale: appLocale), locale: appLocale
+            ) {
+                Task {
+                    do {
+                        tell(try await save(saved.undo), tasks: saved.tasks(of: change))
+                    } catch {
+                        AppRouter.shared.say(error.userMessage)
+                    }
+                }
+            })
+            dismiss()
             return nil
         } catch {
             return error.userMessage
         }
+    }
+
+    private func tell(_ saved: SavedBookings, tasks: [String], done: ThreadNotice? = nil) {
+        AskToText.shared.changed(
+            tasks: tasks, offers: saved.offers, done: done, api: graph.api, companyId: companyId
+        )
+        onSaved()
     }
 
     private func save(_ change: BookingChange) async throws -> SavedBookings {
