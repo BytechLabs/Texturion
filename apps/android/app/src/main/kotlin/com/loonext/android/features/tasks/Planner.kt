@@ -159,7 +159,7 @@ internal fun Planner(
     }
     LaunchedEffect(companyId) {
         graph.realtime.events.collect { event ->
-            if (event.event == "task.changed" || event.event == "message.status") refresh++
+            if (event.event in TASK_LIST_EVENTS) refresh++
         }
     }
     LaunchedEffect(companyId) {

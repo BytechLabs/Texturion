@@ -1,5 +1,8 @@
 import SwiftUI
 
+/// What changes a list of tasks. A row names its customer too.
+let taskListEvents: Set<String> = ["task.changed", "message.status", "contact.changed"]
+
 /// The open tasks in one list, soonest first, and the finished ones when asked for.
 struct TasksTab: View {
     let graph: AppGraph
@@ -156,7 +159,7 @@ struct TasksTab: View {
         .task(id: companyId) { await loadPeopleAndTags() }
         .task(id: companyId) {
             for await event in await graph.realtime.events()
-                where event.event == "task.changed" || event.event == "message.status" {
+                where taskListEvents.contains(event.event) {
                 refreshKey += 1
             }
         }

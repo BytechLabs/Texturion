@@ -15,6 +15,8 @@
 --   QB-12 a note and a tag on a task each send one task.changed
 --   QB-13 a reminder names nobody, and a conversation back from Spam says so
 --   QB-14 a new and a changed quote are each told once
+--   QB-16 a tag on a conversation says so, and a deleted one is told once however many had it
+--   QB-17 an opt-out and its end each tell that customer's pages
 --   QB-15 a workspace deleted together with its customers is told to nobody, and goes
 --
 -- One transaction, rolled back. Fixtures use a '3b' id prefix.
@@ -493,6 +495,61 @@ begin
     raise exception 'QB-14 FAILED: a new and a changed quote sent % quote.updated (want 2)', pg_temp.sends('quote.updated');
   end if;
   raise notice 'QB-14 PASSED: a colleague hears of a price somebody is preparing';
+end $$;
+
+do $$
+declare
+  v_co constant uuid := '3b000000-0000-4000-8000-0000000000c1';
+  v_conv constant uuid := '3b000000-0000-4000-8000-0000000000e1';
+  v_tag uuid;
+  v_sent jsonb;
+begin
+  set constraints all deferred;
+  insert into public.tags (company_id, name) values (v_co, 'Won back') returning id into v_tag;
+  set constraints all immediate;
+  delete from realtime.messages;
+  insert into public.conversation_tags (conversation_id, tag_id) values (v_conv, v_tag);
+  delete from public.conversation_tags where tag_id = v_tag;
+  select jsonb_agg(payload - 'seq' - 'id') into v_sent from realtime.messages
+   where event = 'conversation.updated';
+  if v_sent is distinct from jsonb_build_array(
+       jsonb_build_object('conversation_id', v_conv, 'relist', true),
+       jsonb_build_object('conversation_id', v_conv, 'relist', true)) then
+    raise exception 'QB-16 FAILED: a tag put on and taken off sent %', v_sent;
+  end if;
+
+  insert into public.conversation_tags (conversation_id, tag_id)
+  select id, v_tag from public.conversations where company_id = v_co;
+  delete from realtime.messages;
+  perform set_config('loonext.contact_told', '', true);
+  delete from public.tags where id = v_tag;
+  select jsonb_agg(jsonb_build_object(event, payload - 'seq' - 'id')) into v_sent from realtime.messages;
+  if v_sent is distinct from '[{"contact.changed": {"contact_id": null}}]'::jsonb then
+    raise exception 'QB-16 FAILED: a deleted tag sent %', v_sent;
+  end if;
+  raise notice 'QB-16 PASSED: a tag shows at once, and a deleted one is told once';
+end $$;
+
+do $$
+declare
+  v_co constant uuid := '3b000000-0000-4000-8000-0000000000c1';
+  v_contact uuid;
+  v_sent jsonb;
+begin
+  set constraints all immediate;
+  insert into public.contacts (company_id, phone_e164) values (v_co, '+14155557100') returning id into v_contact;
+  delete from realtime.messages;
+  perform set_config('loonext.contact_told', '', true);
+  insert into public.opt_outs (company_id, phone_e164, source) values (v_co, '+14155557100', 'manual');
+  perform set_config('loonext.contact_told', '', true);
+  update public.opt_outs set updated_at = now() where phone_e164 = '+14155557100';
+  update public.opt_outs set revoked_at = now() where phone_e164 = '+14155557100';
+  select jsonb_agg(payload - 'seq' - 'id') into v_sent from realtime.messages where event = 'contact.changed';
+  if v_sent is distinct from jsonb_build_array(
+       jsonb_build_object('contact_id', v_contact), jsonb_build_object('contact_id', v_contact)) then
+    raise exception 'QB-17 FAILED: an opt-out and its end sent %', v_sent;
+  end if;
+  raise notice 'QB-17 PASSED: an opt-out tells the pages of a customer without a conversation';
 end $$;
 
 do $$
