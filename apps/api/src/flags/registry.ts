@@ -125,6 +125,16 @@ export const FEATURE_FLAGS = {
     owner: "founder",
     removeBy: "2027-06-30",
   },
+  "rollout:lou-acts": {
+    what:
+      "Lets Lou propose changes in a workspace where Lou is on, and lets its people press " +
+      "Confirm and Undo for them (D267, D324). Off, Lou only answers: it is not handed the " +
+      "tool that proposes, and no press runs anything.",
+    default: false,
+    kind: "rollout",
+    owner: "founder",
+    removeBy: "2027-06-30",
+  },
 } as const satisfies Record<string, FlagSpec>;
 
 export type FlagKey = keyof typeof FEATURE_FLAGS;

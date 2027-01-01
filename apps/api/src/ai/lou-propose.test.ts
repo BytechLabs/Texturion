@@ -34,20 +34,34 @@ function ledgerOf(tasks: number, more = false): LouLedger {
   return made;
 }
 
-/** A reader that says who the one crew member is, and notes every select. */
-function reader(selects: LouQuery[] = []): LouReader {
+/** The crew as a card's read finds it: each by their name, their role and whether they have left. */
+interface Crew {
+  lou_id: string;
+  name: string | null;
+  role: string;
+  gone: boolean;
+}
+
+const CREW: readonly Crew[] = [
+  { lou_id: USER_1, name: "Jo Sample", role: "member", gone: false },
+  { lou_id: USER_ME, name: "Avery Sample", role: "owner", gone: false },
+];
+
+/** A reader that says who the one crew member is and who the crew are, and notes every select. */
+function reader(selects: LouQuery[] = [], crew: readonly Crew[] = CREW): LouReader {
   return {
     read(query) {
       selects.push(query);
+      if (query.text.includes('from "profiles" as r')) return Promise.resolve(crew.map((one) => ({ ...one })));
       return Promise.resolve(query.values.includes(MEMBER_1) ? [{ found: USER_1 }] : []);
     },
   };
 }
 
-function setUp(tasks = 2, selects: LouQuery[] = [], more = false) {
+function setUp(tasks = 2, selects: LouQuery[] = [], more = false, crew: readonly Crew[] = CREW) {
   const proposing = new LouProposing();
   const tool = louProposeTool(ledgerOf(tasks, more), proposing);
-  const context = { role: "owner", userId: USER_ME, reader: reader(selects) } as const;
+  const context = { role: "owner", userId: USER_ME, reader: reader(selects, crew) } as const;
   return { proposing, run: (input: Record<string, unknown>) => tool.run(input, context), tool };
 }
 
@@ -149,9 +163,13 @@ describe("the propose tool", () => {
     const selects: LouQuery[] = [];
     const { run } = setUp(2, selects);
     await run({ changes: [ASSIGN] });
-    expect(selects.map((one) => [one.text, one.values])).toEqual([
+    expect(selects.map((one) => [one.text, one.values]).slice(0, 1)).toEqual([
       ['select "company_members"."user_id" as found from "company_members" where "company_members"."id" = $1 limit 1', [MEMBER_1]],
     ]);
+    // And the crew, once, to see that nobody else reads like them.
+    expect(selects).toHaveLength(2);
+    expect(selects[1]?.text).toContain('from "profiles" as r');
+    expect(selects[1]?.values).toEqual([]);
   });
 
   it("reads a link once in an answer, however many calls name it", async () => {
@@ -159,7 +177,16 @@ describe("the propose tool", () => {
     const { run } = setUp(2, selects);
     await run({ changes: [ASSIGN] });
     await run({ changes: [{ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { assignee_ids: ["L2.1"] } }] });
-    expect(selects).toHaveLength(1);
+    expect(selects.filter((one) => one.text.includes('"company_members"."user_id"'))).toHaveLength(1);
+    // The crew is read once in an answer too.
+    expect(selects.filter((one) => one.text.includes('from "profiles" as r'))).toHaveLength(1);
+  });
+
+  it("reads nothing of the crew for a change that names nobody", async () => {
+    const selects: LouQuery[] = [];
+    const { run } = setUp(2, selects);
+    await run({ changes: [{ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { title: "Check the pump" } }] });
+    expect(selects).toEqual([]);
   });
 
   it("checks the most an answer may hold before it reads anything", async () => {
@@ -172,6 +199,49 @@ describe("the propose tool", () => {
     // A change that names no row there is refused as early, before the ones in front of it are read for.
     await expect(run({ changes: [ASSIGN, { op: "PATCH /v1/tasks/:id", ids: { id: "L9.*" }, body: { assigned_user_id: "L2.1" } }] })).rejects.toThrow(/^Change 2: A record is named by a row/u);
     expect(selects).toEqual([]);
+  });
+});
+
+describe("two of the crew who read alike", () => {
+  const twin = (more: Partial<Crew> = {}): Crew => ({ lou_id: "dddddddd-0000-4000-8000-000000000002", name: "Jo Sample", role: "member", gone: false, ...more });
+  const asked = (crew: readonly Crew[]) => {
+    const { proposing, run } = setUp(2, [], false, crew);
+    return { proposing, told: run({ changes: [{ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { title: "Check the pump" } }, ASSIGN] }) };
+  };
+
+  it("are not proposed, and Lou is told so in fixed words with nobody's name", async () => {
+    const { proposing, told } = asked([...CREW, twin()]);
+    await expect(told).rejects.toThrow(
+      /^Change 2: Two people of the crew have the same name and role, so Loonext cannot show the person which of them this means\. Say that in your answer, and that this change is theirs to make in the app\. None of these changes was kept\.$/u,
+    );
+    await expect(told).rejects.not.toThrow(/Jo|Sample/u);
+    expect(proposing.proposals).toEqual([]);
+  });
+
+  it("are alike however the name was typed", async () => {
+    for (const name of ["jo  sample", " JO SAMPLE ", "Jo\u00A0Sample", "Ｊｏ Sample", "Jo\u200B Sample"]) {
+      const { told } = asked([...CREW, twin({ name })]);
+      await expect(told, name).rejects.toThrow(/Two people of the crew/u);
+    }
+  });
+
+  it("are told apart by their role, and by one of them having left", async () => {
+    for (const other of [twin({ role: "admin" }), twin({ gone: true }), twin({ name: "Jo Sampler" }), twin({ name: null })]) {
+      const { proposing, told } = asked([...CREW, other]);
+      await expect(told).resolves.toBeDefined();
+      expect(proposing.proposals).toHaveLength(2);
+    }
+  });
+
+  it("stop only a change that names one of them", async () => {
+    const twins = [...CREW, { lou_id: "dddddddd-0000-4000-8000-000000000003", name: "Avery Sample", role: "owner", gone: false }];
+    // The two who read alike are not the one this change names.
+    const { proposing, told } = asked(twins);
+    await expect(told).resolves.toBeDefined();
+    expect(proposing.proposals).toHaveLength(2);
+    // Named as `me`, one of them is.
+    const { run } = setUp(2, [], false, twins);
+    await expect(run({ changes: [{ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { assigned_user_id: "me" } }] })).rejects.toThrow(/Two people of the crew/u);
   });
 });
 

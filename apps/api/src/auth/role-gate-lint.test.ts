@@ -64,6 +64,13 @@ const SELF_SCOPED_WRITES = new Set([
   // D267: asking Lou changes no record. It reads what the asker may already
   // read, and counts what the question cost.
   "POST /lou/answers",
+  // D267: a press, Dismiss and Undo are for the person's own proposal. The
+  // change itself goes through the route it names, with that person's sign-in,
+  // and that route's own gate decides. Lou proposes nothing for an observer.
+  "POST /lou/proposals/:id/press",
+  "POST /lou/sets/:id/press",
+  "POST /lou/proposals/:id/dismiss",
+  "POST /lou/proposals/:id/undo",
   // Your own notification settings and delivery targets.
   "PUT /notification-prefs",
   "POST /push-subscriptions",

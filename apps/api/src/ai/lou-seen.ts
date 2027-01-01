@@ -16,7 +16,7 @@
  * A record that is part of another, a comment on a task or a customer's number, is named
  * only as a part of the one its route names it under.
  */
-import { LOU_CARD_NOT_YET, LOU_CARD_WORDS, LOU_SHOWN_WITH, louCardFields } from "./lou-card";
+import { LOU_CARD_NOT_YET, LOU_CARD_WORDS, LOU_SHOWN_WITH, louCardFields, louReadsAs } from "./lou-card";
 import type { LouCalled, LouNames, LouSeen } from "./lou-card";
 import { louShown } from "./lou-facts";
 import type { LouShowing } from "./lou-facts";
@@ -142,6 +142,47 @@ function hangsOn(row: LouRow, said: Said): string | null {
   return listed(on, at(row, said));
 }
 
+/** What is read of somebody of the crew, for their name and for what says which of two of one name. */
+const LOU_CREW_READ = louSql`r.display_name as name, (select m.role::text from company_members as m where m.user_id = r.user_id limit 1) as role, (select m.deactivated_at is not null from company_members as m where m.user_id = r.user_id limit 1) as gone`;
+
+/** Their role, and that they are no longer on the crew where that is so. */
+function crewWhich(row: LouRow, said: Said): string | null {
+  return listed(own(ROLES, String(row.role))?.[said.at] ?? null, row.gone === true ? LOU_CARD_WORDS.names.leftCrew[said.at] : null);
+}
+
+/** Somebody of the crew as a card would say them: their name and what says which, the way a person reads both. */
+function crewReadsAs(row: LouRow, said: Said): string | null {
+  const name = louReadsAs(oneLine(plain(row) ?? ""));
+  return name === "" ? null : `${name}\n${louReadsAs(oneLine(crewWhich(row, said) ?? ""))}`;
+}
+
+/**
+ * The people of the crew that a card cannot tell from somebody else: another of the crew
+ * reads the same, in their name and in what says which. Read as the person, in one read.
+ */
+export async function louUnclearCrew(reader: LouReader, showing: LouShowing): Promise<Set<string>> {
+  const said: Said = { showing, at: AT[showing.locale] };
+  const rows = await reader.read(louSql`select r.user_id::text as lou_id, ${LOU_CREW_READ} from ${louName("profiles")} as r`);
+  const reads = new Map<string, Set<string>>();
+  for (const row of rows) {
+    const as = crewReadsAs(row, said);
+    if (typeof row.lou_id !== "string" || as === null) continue;
+    reads.set(as, (reads.get(as) ?? new Set<string>()).add(row.lou_id));
+  }
+  const unclear = new Set<string>();
+  for (const alike of reads.values()) {
+    if (alike.size > 1) for (const id of alike) unclear.add(id);
+  }
+  return unclear;
+}
+
+/** The people of the crew these requests name themselves, in their path, body and query. */
+export function louCrewNamed(proposals: readonly LouProposal[]): Set<string> {
+  const people = new Set<string>();
+  for (const proposal of proposals) for (const id of namedBy(proposal, null).get("profiles") ?? []) people.add(id);
+  return people;
+}
+
 /**
  * Every table a proposal can name a record of. The test beside this file fails when an
  * operation that is offered names a table that is not here.
@@ -195,12 +236,12 @@ export const LOU_CALLED: Readonly<Record<string, Calling>> = {
     name: plain,
     which: (row) => words(row.number),
   },
-  // Somebody of the crew is called by their name, and their role says which of two of one name.
+  // Somebody of the crew is called by their name. Their role, and that they have left, say which of two of one name.
   profiles: {
     key: "user_id",
-    read: louSql`r.display_name as name, (select m.role::text from company_members as m where m.user_id = r.user_id limit 1) as role`,
+    read: LOU_CREW_READ,
     name: plain,
-    which: (row, said) => own(ROLES, String(row.role))?.[said.at] ?? null,
+    which: crewWhich,
   },
   quotes: {
     key: "id",
@@ -354,19 +395,19 @@ export interface LouSaw extends LouSeen {
  * as an object for one, has no text of its own that tells two of them apart, so no mark is
  * made of it and nothing is written down.
  */
-function stable(value: unknown): string {
+export function louStable(value: unknown): string {
   if (value === null || value === undefined) return "null";
   if (typeof value === "string" || typeof value === "boolean" || (typeof value === "number" && Number.isFinite(value))) return JSON.stringify(value);
-  if (Array.isArray(value)) return `[${value.map((one) => stable(one)).join(",")}]`;
+  if (Array.isArray(value)) return `[${value.map((one) => louStable(one)).join(",")}]`;
   const made: unknown = typeof value === "object" ? Object.getPrototypeOf(value) : undefined;
   if (made !== Object.prototype && made !== null) throw new TypeError("lou: no mark can be made of this");
   const record = value as Record<string, unknown>;
   const fields = Object.keys(record).toSorted();
-  return `{${fields.map((field) => `${JSON.stringify(field)}:${stable(record[field])}`).join(",")}}`;
+  return `{${fields.map((field) => `${JSON.stringify(field)}:${louStable(record[field])}`).join(",")}}`;
 }
 
 async function markOf(read: unknown): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(stable(read)));
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(louStable(read)));
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
@@ -436,6 +477,11 @@ export async function louSee(proposals: readonly LouProposal[], seeing: LouSeein
         part: typeof row.lou_part === "string" ? row.lou_part : null,
       });
     }
+  }
+
+  // Somebody of the crew that reads like another has no name here: the card could not say which of them is meant.
+  if ((gathered(named).get("profiles")?.size ?? 0) > 0) {
+    for (const id of await louUnclearCrew(reader, showing)) called.delete(`profiles ${id}`);
   }
 
   const seen = proposals.map(async (proposal, index): Promise<LouSaw> => {

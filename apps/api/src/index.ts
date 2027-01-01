@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import type { Context, ErrorHandler } from 'hono';
 import { cors } from "hono/cors";
 
+import { setOwnApp } from "./http/own-app";
 import { securityHeaders } from "./http/security-headers";
 import { sweepDeletedAttachments } from "./attachments/sweep";
 import { companyContext } from "./auth/company";
@@ -399,6 +400,8 @@ app.route("/v1", companiesRoutes);
 app.route("/v1/billing", billingRoutes);
 app.route("/v1", usageRoutes);
 app.route("/v1", louRoutes);
+// A press for what Lou proposed goes through these same routes, as the person who pressed.
+setOwnApp((request, env, ctx) => app.fetch(request, env, ctx));
 // #245: a member manages their OWN schedule feed. The feed itself is public
 // and mounted below — these are the session-bound half.
 app.route("/v1", calendarRoutes);
