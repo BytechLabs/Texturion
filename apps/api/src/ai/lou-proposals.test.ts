@@ -411,6 +411,7 @@ describe("every id a request can hold is one the server fills in", () => {
       "POST /v1/payment-requests/:id/unpaid": "id=payment_requests",
       "POST /v1/quotes/:id/decline": "id=quotes",
       "POST /v1/quotes/:id/remind": "id=quotes",
+      "POST /v1/quotes/:id/reminders": "id=quotes",
       "POST /v1/quotes/:id/send": "id=quotes",
       "POST /v1/quotes/:id/undo-acceptance": "id=quotes",
       "POST /v1/quotes/:id/withdraw": "id=quotes",
