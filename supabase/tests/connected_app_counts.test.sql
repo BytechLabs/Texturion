@@ -172,7 +172,8 @@ declare
 begin
   perform public.app_allow(
     public.app_allow_open(p_app, 'https://' || p_app || '.example/client.json', 'https://' || p_app || '.example/callback',
-      array['contacts:read'], repeat('a', 43), 'mcp', null, true, p_person),
+      array['contacts:read'], repeat('a', 43), 'mcp', 'sample-state', true, p_person, p_company,
+      pg_temp.hash_of('ticket ' || gen_random_uuid()::text), clock_timestamp()),
     p_person, p_company, true, null, pg_temp.hash_of('counts code ' || p_app || p_person::text || p_word));
   select c.id into v_connection from public.app_connections c
    where c.company_id = p_company and c.person_id = p_person and c.registered_app = p_app and c.disconnected_at is null;
@@ -187,7 +188,8 @@ declare
 begin
   perform public.app_allow(
     public.app_allow_open(p_app, 'https://' || p_app || '.example/client.json', 'https://' || p_app || '.example/callback',
-      array['contacts:read'], repeat('a', 43), 'public_api', null, false, p_person),
+      array['contacts:read'], repeat('a', 43), 'public_api', 'sample-state', false, p_person, p_company,
+      pg_temp.hash_of('ticket ' || gen_random_uuid()::text), clock_timestamp()),
     p_person, p_company, true, null, pg_temp.hash_of('counts code ' || p_app || p_word));
   select c.id into v_connection from public.app_connections c
    where c.company_id = p_company and c.person_id is null and c.registered_app = p_app and c.disconnected_at is null;

@@ -1,3 +1,4 @@
+import { highestQuotePrice } from "@loonext/shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ApiError } from "../http/errors";
@@ -80,7 +81,7 @@ export async function recordRetriedQuoteSend(db: SupabaseClient, message: Messag
     .eq("company_id", message.company_id)
     .eq("message_id", message.id)
     .eq("status", "draft")
-    .select("id,amount_cents,currency,description")
+    .select("id,amount_cents,currency,description,options")
     .maybeSingle();
   if (error) throw new Error(`quote retry status update failed: ${error.message}`);
   if (!data) return;
@@ -95,6 +96,7 @@ export async function recordRetriedQuoteSend(db: SupabaseClient, message: Messag
     payload: {
       quote_id: data.id, amount_cents: data.amount_cents,
       currency: data.currency, description: data.description,
+      ...(data.options ? { highest_cents: highestQuotePrice(data.options) } : {}),
     },
   }]);
 }

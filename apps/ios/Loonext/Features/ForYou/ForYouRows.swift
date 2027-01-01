@@ -9,7 +9,11 @@ struct PersonRow: View {
     let detail: TimedText?
     var detailColor = BrandColor.muted600
     var at: String?
+    /// The dot of something nobody has opened yet, by the time.
+    var isNew = false
     var chip: DsChip?
+    var isBlocked = false
+    var isOptedOut = false
     /// Stands where the face would, for a row that is about something else.
     var sign: RowSign?
     let onOpen: @MainActor () -> Void
@@ -36,7 +40,8 @@ struct PersonRow: View {
                     if let detail {
                         Text(detail.visible)
                             .spokenAs(detail)
-                            .font(.golos(12))
+                            // What stands out doesn't rest on its colour alone.
+                            .font(.golos(12, weight: detailColor == BrandColor.muted600 ? .regular : .semibold))
                             .foregroundStyle(detailColor)
                             .lineLimit(textSize.isAccessibilitySize ? 2 : 1)
                             .multilineTextAlignment(.leading)
@@ -64,15 +69,23 @@ struct PersonRow: View {
                 .foregroundStyle(BrandColor.ink)
                 .lineLimit(isLarge ? 2 : 1)
             if let chip { chip }
+            if isBlocked {
+                BlockedBadge()
+            } else if isOptedOut {
+                OptedOutBadge()
+            }
             if !isLarge { Spacer(minLength: 0) }
             if let at {
-                Text(relativeTime(at))
-                    .exactTime(at)
-                    .font(.golos(11))
-                    .monospacedDigit()
-                    .foregroundStyle(BrandColor.muted500)
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
+                HStack(spacing: 6) {
+                    if isNew { AttentionDot() }
+                    Text(relativeTime(at))
+                        .exactTime(at)
+                        .font(.golos(11))
+                        .monospacedDigit()
+                        .foregroundStyle(BrandColor.muted500)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                }
             }
         }
     }
@@ -84,7 +97,7 @@ struct RowSign: View {
 
     var body: some View {
         Image(systemName: symbol)
-            .font(.scaled(IconSize.standard))
+            .font(.scaled(IconSize.standard, inside: leadSize))
             .foregroundStyle(color)
             .frame(width: leadSize, height: leadSize)
             .background(BrandColor.avatarTint, in: Circle())

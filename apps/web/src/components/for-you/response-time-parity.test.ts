@@ -73,7 +73,7 @@ const IOS_CATALOGUE = join(
  * The Kotlin catalogue's VALUES.
  *
  * The keys are stripped, and that is the same lesson recorded above for web:
- * `inbox.responseDetails` contains the fragment "Details", so a catalogue read
+ * `inbox.leadDetails` would contain the fragment "Details", so a catalogue read
  * whole would let an IDENTIFIER satisfy a copy check while the sentence beside
  * it had been reworded. Comment lines go for the same reason — a fragment
  * quoted in a note about the code is not the code.
@@ -94,7 +94,7 @@ function kotlinCatalogueValues(text: string): string {
  *
  * For web that is the catalogue's values and NOTHING ELSE — deliberately not
  * the card as well. Found by breaking it: the card calls
- * `t("inbox.responseDetails")`, and the key contains the fragment "Details", so
+ * `t("inbox.…")`, and a key can contain the fragment, so
  * appending the source made two fragments match an identifier rather than a
  * sentence. Android now reads the same way, off its own catalogue. iOS still
  * gets its whole file, because that is where its strings actually are.
@@ -123,19 +123,8 @@ const FRAGMENTS: readonly string[] = [
   "when you started",
   "Down from ",
   "Up from ",
-  "Your starting point lands once you have been here a fortnight",
-  "No answered leads in your first two weeks, so there is nothing to compare",
   "About the same as when you started",
   "to answer a new customer",
-  "Slowest 10% of answers",
-  "Details",
-  "Hide details",
-  // #482: the per-number breakdown. The suffix rather than the whole label,
-  // because the number itself is interpolated and the arithmetic in front of it
-  // is written in three languages — what has to match is the WORD a reader sees
-  // next to it, which is the part that could drift into "missed" on one client
-  // and "unanswered" on another.
-  " unanswered",
 ];
 
 describe("#239 response-time copy is the same on every client", () => {
@@ -172,12 +161,12 @@ describe("#239 response-time copy is the same on every client", () => {
   });
 
   it("names the unanswered leak in the singular on every platform", () => {
-    // "1 leads nobody answered" is the kind of thing that makes a careful reader
+    // "1 new customers nobody answered" is the kind of thing that makes a careful reader
     // stop trusting the rest of the panel.
     for (const platform of Object.keys(SOURCES)) {
       const text = copyOf(platform);
-      expect(text, platform).toContain("lead nobody answered");
-      expect(text, platform).toContain("leads nobody answered");
+      expect(text, platform).toContain("customer nobody answered");
+      expect(text, platform).toContain("customers nobody answered");
     }
   });
 
@@ -194,7 +183,7 @@ describe("#239 response-time copy is the same on every client", () => {
     // behind and the guard green.
     const DESTINATION: Record<string, RegExp> = {
       web: /href="\/inbox\?awaiting=true"/,
-      android: /InboxRow\(buildUnansweredLine\([^)]+\), onOpenUnanswered\)/,
+      android: /OpenRow\(buildUnansweredLine\([^)]+\), onOpen = onOpenUnanswered\)/,
       ios: /Button\(action: onOpenUnanswered\)/,
     };
     for (const [platform, path] of Object.entries(SOURCES)) {

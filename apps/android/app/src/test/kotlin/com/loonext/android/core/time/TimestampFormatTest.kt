@@ -81,6 +81,12 @@ class TimestampFormatTest {
     }
 
     @Test
+    fun `minutes are short the way French writes them`() {
+        val now = Instant.parse("2026-11-10T20:00:00Z")
+        assertEquals("12\u00a0min", TimestampFormat.label("2026-11-10T19:48:00Z", locale = "fr-CA", now = now, zone = ZoneId.of("UTC")))
+    }
+
+    @Test
     fun `long labels add the time`() {
         assertEquals("Yesterday 3:42 PM", long("2026-11-09T20:42:00Z"))
         assertEquals("Tomorrow 3:42 PM", long("2026-11-11T20:42:00Z"))

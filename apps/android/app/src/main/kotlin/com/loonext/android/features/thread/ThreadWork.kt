@@ -24,6 +24,7 @@ import com.loonext.android.features.payments.PaymentState
 import com.loonext.android.features.payments.PayoutAccount
 import com.loonext.android.features.payments.moneyCurrency
 import com.loonext.android.features.quotes.Quote
+import com.loonext.android.features.quotes.price
 import com.loonext.android.features.settings.BillingCurrency
 import com.loonext.android.features.settings.formatMoney
 import com.loonext.android.features.tasks.TaskGroup
@@ -90,6 +91,8 @@ internal class ThreadMoney(
     val askForPayment: (() -> Unit)? = null,
     val failed: Boolean = false,
     val retry: () -> Unit = {},
+    /** Leaves the form that is open. Null while none is. */
+    val onClose: (() -> Unit)? = null,
     /** The form that is open, and the questions a line asks. */
     val panel: @Composable () -> Unit = {},
 ) {
@@ -167,7 +170,8 @@ internal fun rememberThreadMoney(
         onSent = controller::refreshAfterReconnect,
         onSendAgain = controller::sendAgain,
     )
-    val formOpen = payments.formOpen || quotes.formOpen
+    val onClose = quotes.onClose ?: payments.onClose
+    val formOpen = onClose != null
     val openForm by rememberUpdatedState(onOpenForm)
     LaunchedEffect(formOpen) { if (formOpen) openForm() }
     return ThreadMoney(
@@ -187,6 +191,7 @@ internal fun rememberThreadMoney(
             if (payments.failed) payments.retry()
             if (quotes.failed) quotes.retry()
         },
+        onClose = onClose,
         panel = {
             payments.panel()
             quotes.panel()
@@ -379,7 +384,7 @@ private class LeadWords(
 
     @Composable
     private fun quote(kind: LeadKind, row: Quote): LeadLine {
-        val said = "amount" to amount(row.amount_cents, row.money)
+        val said = "amount" to row.price(LocalAppLocale.current)
         if (kind == LeadKind.UNDELIVERED) row.failed_text?.let { return undelivered(row.id, t(it.quoteTitle, said), row.description, it) }
         if (kind.quiet) {
             // Where it stands says whether to chase them. The work is one press away.

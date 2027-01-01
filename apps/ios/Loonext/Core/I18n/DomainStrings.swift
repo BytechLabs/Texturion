@@ -409,16 +409,14 @@ enum DomainStrings {
             "domain.scheduledHoldRegistrationPending":
                 "This is waiting on carrier approval for US texting. It will send "
                 + "once that clears.",
-            "domain.scheduledHoldServiceUnavailable":
-                "Texting is paused while we deal with an issue. This is still queued "
-                + "and nothing was lost.",
+            "domain.scheduledHoldServiceUnavailable": "Texting is paused while we fix a problem. This text waits, nothing is lost.",
             "domain.scheduledHoldUsageCap": "The workspace spending cap has been reached.",
             "domain.scheduledHoldRateLimit": "The workspace has reached its hourly texting limit.",
             "domain.scheduledHoldQuietHours": "This text is waiting until the customer's quiet hours end.",
             "domain.scheduledHoldOptOutUnresolved": "Review the customer's opt-out request before this text can send.",
             "domain.scheduledHoldCalendarUnverified":
-                "Calendar sync is disconnected or has not checked in recently, so this "
-                + "reminder is waiting. It will send after sync is verified again.",
+                "Your calendar is disconnected or hasn't answered for a while, so this "
+                + "reminder is waiting. It goes out once the calendar is back.",
             "domain.scheduledHoldCustomerReplied":
                 "They wrote back first, so this text hasn't gone out.",
             "domain.scheduledHoldOptedOut":
@@ -915,16 +913,15 @@ enum DomainStrings {
                 "Ceci attend l'approbation des fournisseurs pour les textos "
                 + "américains. Le message partira dès que ce sera approuvé.",
             "domain.scheduledHoldServiceUnavailable":
-                "Les textos sont en pause pendant que nous réglons un problème. Ceci "
-                + "est toujours en file et rien n'a été perdu.",
+                "Les textos sont en pause pendant que nous réglons un problème. Ce texto attend, "
+                + "rien n'est perdu.",
             "domain.scheduledHoldUsageCap": "Le plafond de dépenses de l’espace a été atteint.",
             "domain.scheduledHoldRateLimit": "L’espace a atteint sa limite horaire de textos.",
             "domain.scheduledHoldQuietHours": "Ce texto attend la fin des heures de tranquillité du client.",
             "domain.scheduledHoldOptOutUnresolved": "Examinez la demande de désabonnement du client avant l’envoi de ce texto.",
             "domain.scheduledHoldCalendarUnverified":
-                "La synchronisation du calendrier est déconnectée ou n'a pas été "
-                + "vérifiée récemment, alors ce rappel est en attente. Il partira après "
-                + "une nouvelle vérification.",
+                "Votre calendrier est déconnecté ou ne répond plus depuis un moment, "
+                + "alors ce rappel attend. Il partira dès que le calendrier sera de retour.",
             "domain.scheduledHoldCustomerReplied":
                 "Le client a écrit entre-temps, alors ce texto n'est pas parti.",
             "domain.scheduledHoldOptedOut":
@@ -989,7 +986,7 @@ enum DomainStrings {
             "domain.referralAskHeadlineMany": "Vous avez répondu à {count} clients ce mois-ci.",
             // ── The measures on the For You tab (#268) — DashboardPanels.swift ──────
             "domain.panelResponseTime": "Temps de réponse",
-            "domain.panelPipeline": "Devis acceptés",
+            "domain.panelPipeline": "Soumissions acceptées",
             "domain.panelSatisfaction": "Satisfaction",
             "domain.panelLeadSources": "D'où viennent vos clients",
             "domain.panelRecentCalls": "Appels récents",

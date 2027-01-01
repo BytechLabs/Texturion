@@ -32,7 +32,7 @@ struct InviteRow: View {
             onOpen: { isOpen = true },
             leading: {
                 Image(systemName: invite.isLink ? "link" : "envelope")
-                    .font(.scaled(IconSize.standard))
+                    .font(.scaled(IconSize.standard, inside: 36))
                     .foregroundStyle(BrandColor.muted600)
                     .frame(width: 36, height: 36)
                     .background(BrandColor.avatarTint, in: Circle())

@@ -97,7 +97,7 @@ private struct SoftphoneNotice: View {
             Spacer(minLength: 4)
             Button(action: onDismiss) {
                 Image(systemName: "xmark")
-                    .font(.scaled(IconSize.small, weight: .semibold))
+                    .font(.scaled(IconSize.small, weight: .semibold, inside: 28))
                     .foregroundStyle(BrandColor.muted500)
                     .frame(width: 28, height: 28)
             }
@@ -119,12 +119,14 @@ private struct SoftphoneNotice: View {
 @MainActor
 struct CallChip: View {
     let manager: CallsManager
+    /// A call to draw without one going on, for pictures.
+    var pictured: SoftphoneSnapshot?
     let onExpand: @MainActor () -> Void
 
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
-        let snapshot = manager.state
+        let snapshot = pictured ?? manager.state
         let ended = snapshot.calls.filter { $0.phase == .ended }
         let featured = snapshot.activeCall
             ?? snapshot.liveCalls.first { $0.phase != .ringing }
@@ -172,7 +174,11 @@ struct CallChip: View {
                     .foregroundStyle(BrandColor.ink)
                     .lineLimit(1)
                 HStack(spacing: 6) {
-                    CallPhaseBadge(phase: call.phase)
+                    if call.muted, call.phase == .active {
+                        mutedBadge
+                    } else {
+                        CallPhaseBadge(phase: call.phase)
+                    }
                     if call.phase == .active, let anchor = call.activeSince {
                         TimelineView(.periodic(from: .now, by: 1)) { context in
                             let timer = formatTimer(
@@ -199,6 +205,21 @@ struct CallChip: View {
         .contentShape(Rectangle())
     }
 
+    /// Looks like the lit Mute button behind it.
+    private var mutedBadge: some View {
+        HStack(spacing: 4) {
+            Image(systemName: "mic.slash")
+                .font(.scaled(IconSize.small, weight: .semibold))
+                .accessibilityHidden(true)
+            Text(AppStrings.translate(appLocale, "contactsTasks.muted"))
+                .font(.golos(11, weight: .semibold))
+        }
+        .foregroundStyle(BrandColor.paper)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 3)
+        .background(BrandColor.ink, in: Capsule())
+    }
+
     @ViewBuilder
     private func chipAction(_ call: CallSnapshot) -> some View {
         if call.phase == .ended {
@@ -206,7 +227,7 @@ struct CallChip: View {
                 manager.dismiss(call.id)
             } label: {
                 Image(systemName: "xmark")
-                    .font(.scaled(IconSize.small, weight: .semibold))
+                    .font(.scaled(IconSize.small, weight: .semibold, inside: 44))
                     .foregroundStyle(BrandColor.muted600)
                     .frame(width: 44, height: 44)
                     .background(BrandColor.inset, in: Circle())
@@ -218,7 +239,7 @@ struct CallChip: View {
                 manager.hangup(call.id)
             } label: {
                 Image(systemName: "phone.down")
-                    .font(.scaled(IconSize.standard, weight: .semibold))
+                    .font(.scaled(IconSize.standard, weight: .semibold, inside: 44))
                     .foregroundStyle(BrandColor.destructive)
                     .frame(width: 44, height: 44)
                     .background(BrandColor.destructiveContainer, in: Circle())

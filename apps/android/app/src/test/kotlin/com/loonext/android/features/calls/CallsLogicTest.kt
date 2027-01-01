@@ -226,6 +226,7 @@ class CallsLogicTest {
         assertFalse(isActionableMiss(call(outcome = "answered")))
         assertFalse(isActionableMiss(call(outcome = "missed").copy(returned = true)))
         assertFalse(isActionableMiss(call(outcome = "missed").copy(opted_out = true)))
+        assertFalse(isActionableMiss(call(outcome = "missed").copy(routing = "blocked")))
     }
 
     @Test
@@ -621,12 +622,12 @@ class CallsLogicTest {
 
     @Test
     fun `note control says Linking while the thread link resolves`() {
-        assertEquals("Linking…", noteControlLabel(linked = false, resolving = true))
-        assertEquals("Note", noteControlLabel(linked = true, resolving = false))
+        assertEquals("contactsTasks.linking", noteControlKey(linked = false, resolving = true))
+        assertEquals("contactsTasks.note", noteControlKey(linked = true, resolving = false))
         // Resolution genuinely gave up: honest plain label, no endless pending.
-        assertEquals("Note", noteControlLabel(linked = false, resolving = false))
+        assertEquals("contactsTasks.note", noteControlKey(linked = false, resolving = false))
         // A linked note is never pending, whatever the resolver flag says.
-        assertEquals("Note", noteControlLabel(linked = true, resolving = true))
+        assertEquals("contactsTasks.note", noteControlKey(linked = true, resolving = true))
     }
 
     // -------------------------------------------- #210 ongoing call card

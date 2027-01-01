@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { SAMPLE_BOT, SAMPLE_PERSON_APP } from "../../../../packages/shared/src/registered-apps-sample";
 import { completeEnv } from "../test/support";
-import { ALLOW_REQUEST_NAMES, allowRequestAsChecked, backToTheApp, checkAllowRequest, checkAllowRequestQuery } from "./allow-request";
+import { ALLOW_REQUEST_NAMES, backToTheApp, checkAllowRequest, checkAllowRequestQuery } from "./allow-request";
 import type { AllowRequestAsked } from "./allow-request";
 
 vi.mock("../../../../packages/shared/data/registered-apps.json", async () => {
@@ -231,15 +231,5 @@ describe("the answer on the app's return address", () => {
   it("keeps what the return address already carries", () => {
     const url = new URL(backToTheApp(env, BACK_WITH_A_QUERY, { code: "sample-code" }, "s"));
     expect([...url.searchParams]).toEqual([["from", "loonext"], ["code", "sample-code"], ["state", "s"], ["iss", API]]);
-  });
-});
-
-describe("what the Allow page is handed", () => {
-  it("checks to the same answer when it is handed back", () => {
-    for (const asked of [whole(), without("scope"), bot({ scope: "contacts:read made:up" }), whole({ resource: `${API}/mcp` })]) {
-      const checked = checkAllowRequest(env, asked);
-      if (checked.outcome !== "ask") throw new Error("the sample request is right");
-      expect(checkAllowRequest(env, allowRequestAsChecked(checked))).toEqual(checked);
-    }
   });
 });

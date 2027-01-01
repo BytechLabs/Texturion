@@ -24,6 +24,9 @@
 --         the Trash, and leaves what was proposed since
 --   LQ-15 every table whose records are deleted for good is covered
 --   LQ-16 a workspace under a legal hold keeps its proposals
+--   LQ-17 a set is answered in the order it was given, a proposal keeps what
+--         its card says beside the request, and none is written without the
+--         mark of what its person was shown
 
 \set ON_ERROR_STOP on
 
@@ -51,13 +54,17 @@ values ('22000000-0000-4000-8000-0000000000a1', '22000000-0000-4000-8000-0000000
        ('22000000-0000-4000-8000-0000000000a1', '22000000-0000-4000-8000-000000000002', 'member', null),
        ('22000000-0000-4000-8000-0000000000a1', '22000000-0000-4000-8000-000000000003', 'member', now());
 
+-- One request, each time another: the same request asked for again takes the place of the one that waited (LQ-17).
+create temporary sequence lou_asked;
 create function pg_temp.one(p_why text default 'because') returns jsonb language sql as $$
   select jsonb_build_array(jsonb_build_object(
     'op', 'PATCH /v1/tasks/:id',
     'ids', jsonb_build_object('id', '22000000-0000-4000-8000-0000000000f1'),
     'body', jsonb_build_object('title', 'Fix the tap'),
+    'query', jsonb_build_object('asked', nextval('pg_temp.lou_asked')),
     'press', 'crew_change',
     'reaches', jsonb_build_array(),
+    'saw', repeat('0', 64),
     'why', p_why));
 $$;
 
@@ -589,6 +596,183 @@ begin
   end if;
 end $$;
 
+-- LQ-17
+do $$
+declare
+  a1 constant uuid := '22000000-0000-4000-8000-0000000000a1';
+  one constant uuid := '22000000-0000-4000-8000-000000000001';
+  two constant uuid := '22000000-0000-4000-8000-000000000002';
+  v_rows jsonb;
+  v_ids uuid[];
+  v_id uuid;
+  v_theirs uuid;
+  v_same jsonb;
+  v_done uuid;
+  v_elsewhere uuid;
+  v_set uuid;
+  v_count integer;
+  t record;
+  n integer;
+begin
+  -- Five, each with a mark of its own, come back in the order they were given.
+  select jsonb_agg((pg_temp.one('number ' || g) -> 0) || jsonb_build_object('saw', repeat(g::text, 64)) order by g)
+    into v_rows from generate_series(1, 5) g;
+  select array_agg(r.id order by r.at) into v_ids
+    from public.api_lou_propose(a1, two, v_rows, 30) with ordinality as r(id, set_id, at);
+  if cardinality(v_ids) is distinct from 5 then
+    raise exception 'LQ-17: five proposals were not answered as five';
+  end if;
+  for n in 1..5 loop
+    if (select p.saw from lou_private.proposals p where p.id = v_ids[n]) is distinct from repeat(n::text, 64) then
+      raise exception 'LQ-17: the answer does not say which proposal got which id (number %)', n;
+    end if;
+  end loop;
+
+  -- Each keeps where it stood, and what waits comes back in that order.
+  if (select array_agg(p.place order by array_position(v_ids, p.id)) from lou_private.proposals p where p.id = any(v_ids))
+     is distinct from array[1, 2, 3, 4, 5]::smallint[] then
+    raise exception 'LQ-17: a proposal does not keep where it stood in its answer';
+  end if;
+  if (select array_agg(w.id order by w.at) from public.api_lou_proposals_waiting(a1, two) with ordinality
+        as w(id, set_id, op, ids, body, query, press, reaches, before, why, created_at, expires_at, left_out, more, saw, place, at)
+       where w.id = any(v_ids)) is distinct from v_ids then
+    raise exception 'LQ-17: what waits does not come back in the order it was given';
+  end if;
+  if (select array_agg(w.place order by w.place) from public.api_lou_proposals_waiting(a1, two) w where w.id = any(v_ids))
+     is distinct from array[1, 2, 3, 4, 5]::smallint[] then
+    raise exception 'LQ-17: what waits does not say where each stood';
+  end if;
+  -- One press for the set hands all five over, each saying where it stood. Pressed alone, the third says third.
+  select r.id, r.set_id into v_id, v_set from public.api_lou_propose(a1, two, v_rows, 30) with ordinality as r(id, set_id, at)
+   where r.at = 3;
+  if (select r.place from public.api_lou_press(v_id, a1, two) r) is distinct from 3 then
+    raise exception 'LQ-17: the press does not say where the proposal stood';
+  end if;
+  if (select array_agg(r.place order by r.place) from public.api_lou_press_set(v_set, a1, two) r)
+     is distinct from array[1, 2, 4, 5]::smallint[] then
+    raise exception 'LQ-17: one press for a set does not say where each stood';
+  end if;
+
+  -- What the card says beside the request is kept, and comes back where a proposal is handed over.
+  select r.id, r.set_id into v_id, v_set from public.api_lou_propose(a1, two, jsonb_build_array(
+    (pg_temp.one('says more') -> 0)
+      || jsonb_build_object('left_out', jsonb_build_array('due_at', 'notes'), 'more', true, 'saw', repeat('ab', 32))), 30) r;
+  select w.* into t from public.api_lou_proposals_waiting(a1, two) w where w.id = v_id;
+  if t.left_out is distinct from array['due_at', 'notes'] or t.more is distinct from true or t.saw is distinct from repeat('ab', 32) then
+    raise exception 'LQ-17: what is waiting does not say what its card says beside';
+  end if;
+  select r.* into t from public.api_lou_press_set(v_set, a1, two) r;
+  if t.left_out is distinct from array['due_at', 'notes'] or t.more is distinct from true or t.saw is distinct from repeat('ab', 32) then
+    raise exception 'LQ-17: one press for a set did not bring what its card says beside';
+  end if;
+  select r.id into v_id from public.api_lou_propose(a1, two, jsonb_build_array(
+    (pg_temp.one('says more, alone') -> 0) || jsonb_build_object('left_out', jsonb_build_array('notes'), 'more', true, 'saw', repeat('cd', 32))), 30) r;
+  select r.* into t from public.api_lou_press(v_id, a1, two) r;
+  if t.left_out is distinct from array['notes'] or t.more is distinct from true or t.saw is distinct from repeat('cd', 32) then
+    raise exception 'LQ-17: the press did not bring what its card says beside';
+  end if;
+  -- Said of nothing, nothing was left out and nothing more is uncovered.
+  select r.id into v_id from public.api_lou_propose(a1, two, pg_temp.one('says nothing more'), 30) r;
+  select w.* into t from public.api_lou_proposals_waiting(a1, two) w where w.id = v_id;
+  if t.left_out is distinct from '{}'::text[] or t.more is distinct from false then
+    raise exception 'LQ-17: a proposal that says nothing more is kept as saying something';
+  end if;
+
+  -- Without the mark of what was shown, or with something that is no mark, the whole set is refused.
+  select count(*) into v_count from lou_private.proposals;
+  foreach v_rows in array array[
+    pg_temp.one('first') || jsonb_build_array((pg_temp.one('no mark') -> 0) - 'saw'),
+    pg_temp.one('first') || jsonb_build_array((pg_temp.one('null mark') -> 0) || '{"saw":null}'::jsonb),
+    pg_temp.one('first') || jsonb_build_array((pg_temp.one('a name') -> 0) || '{"saw":"Avery Stone"}'::jsonb),
+    pg_temp.one('first') || jsonb_build_array((pg_temp.one('capitals') -> 0) || jsonb_build_object('saw', repeat('AB', 32))),
+    pg_temp.one('first') || jsonb_build_array((pg_temp.one('too long') -> 0) || jsonb_build_object('saw', repeat('ab', 33))),
+    pg_temp.one('first') || jsonb_build_array((pg_temp.one('too much left out') -> 0)
+      || jsonb_build_object('left_out', (select jsonb_agg('field' || g) from generate_series(1, 51) g)))
+  ] loop
+    begin
+      perform public.api_lou_propose(a1, two, v_rows, 30);
+      raise exception 'LQ-17: written down although it should not be: %', v_rows -> 1 ->> 'why';
+    exception
+      when check_violation or not_null_violation then null;
+    end;
+  end loop;
+  if (select count(*) from lou_private.proposals) is distinct from v_count then
+    raise exception 'LQ-17: part of a refused set was written down';
+  end if;
+
+  -- Two of one set never stand in one place.
+  select r.id, r.set_id into v_id, v_set from public.api_lou_propose(a1, two, pg_temp.one('stands first'), 30) r;
+  begin
+    insert into lou_private.proposals (company_id, user_id, set_id, op, press, saw, place, expires_at)
+    values (a1, two, v_set, 'PATCH /v1/tasks/:id', 'crew_change', repeat('0', 64), 1, now() + interval '30 minutes');
+    raise exception 'LQ-17: two proposals of one set stand in one place';
+  exception
+    when unique_violation then null;
+  end;
+
+  -- The same request asked for again takes the place of the one that waited. Another request, and a colleague's, stay.
+  v_same := jsonb_build_array((pg_temp.one('asked once') -> 0) || '{"query":{"view":"week"}}'::jsonb);
+  -- One that was pressed and went through is over, and stays as it ended.
+  select r.id into v_done from public.api_lou_propose(a1, two, v_same, 30) r;
+  perform public.api_lou_press(v_done, a1, two);
+  perform public.api_lou_pressed(v_done, a1, 200, null);
+  select r.id into v_id from public.api_lou_propose(a1, two, v_same, 30) r;
+  -- The owner is in both workspaces, and asked the same in each.
+  select r.id into v_theirs from public.api_lou_propose(a1, one, v_same, 30) r;
+  select r.id into v_elsewhere from public.api_lou_propose('22000000-0000-4000-8000-0000000000b1', one, v_same, 30) r;
+  v_ids := '{}';
+  foreach v_rows in array array[
+    (v_same -> 0) || '{"body":{"title":"Fix both taps"}}'::jsonb,
+    (v_same -> 0) || '{"ids":{"id":"22000000-0000-4000-8000-0000000000f2"}}'::jsonb,
+    (v_same -> 0) || '{"query":{"view":"day"}}'::jsonb,
+    (v_same -> 0) - 'query',
+    (v_same -> 0) || '{"op":"DELETE /v1/tasks/:id"}'::jsonb
+  ] loop
+    select v_ids || r.id into v_ids from public.api_lou_propose(a1, two, jsonb_build_array(v_rows), 30) r;
+  end loop;
+  if (select count(*) from lou_private.proposals p where p.id = any(v_ids || v_id || v_theirs || v_elsewhere) and p.status = 'waiting')
+     is distinct from 8 then
+    raise exception 'LQ-17: a request that is another one ended the one that waited';
+  end if;
+  -- Given with its fields in another order and a new reason, it is still the same request.
+  perform public.api_lou_propose(a1, two, jsonb_build_array(jsonb_build_object(
+    'why', 'asked again', 'saw', repeat('1', 64), 'reaches', jsonb_build_array(), 'press', 'crew_change',
+    'query', v_same -> 0 -> 'query', 'body', v_same -> 0 -> 'body', 'ids', v_same -> 0 -> 'ids', 'op', v_same -> 0 ->> 'op')), 30);
+  if (select p.status || ' ' || (p.finished_at is not null)::text from lou_private.proposals p where p.id = v_id)
+     is distinct from 'dismissed true' then
+    raise exception 'LQ-17: a request asked for again waits twice';
+  end if;
+  if (select count(*) from lou_private.proposals p where p.id = any(v_ids) and p.status = 'waiting') is distinct from 5 then
+    raise exception 'LQ-17: asking again ended another request';
+  end if;
+  if (select p.status from lou_private.proposals p where p.id = v_theirs) is distinct from 'waiting' then
+    raise exception 'LQ-17: asking again ended a colleague''s same request';
+  end if;
+  if (select p.status from lou_private.proposals p where p.id = v_done) is distinct from 'done' then
+    raise exception 'LQ-17: asking again said of a finished proposal that it was dismissed';
+  end if;
+  -- The owner asks again in one workspace: what waits for them in the other stays.
+  perform public.api_lou_propose(a1, one, v_same, 30);
+  if (select p.status from lou_private.proposals p where p.id = v_theirs) is distinct from 'dismissed'
+     or (select p.status from lou_private.proposals p where p.id = v_elsewhere) is distinct from 'waiting' then
+    raise exception 'LQ-17: asking again in one workspace ended what waits in another, or did not end its own';
+  end if;
+
+  -- What ran out is said to have stopped once its person is proposed to again. A colleague's is not theirs to end.
+  select r.id into v_id from public.api_lou_propose(a1, two, pg_temp.one('runs out'), 30) r;
+  select r.id into v_theirs from public.api_lou_propose(a1, one, pg_temp.one('a colleague''s, run out'), 30) r;
+  update lou_private.proposals set expires_at = now() - interval '1 second' where id in (v_id, v_theirs);
+  perform public.api_lou_propose(a1, two, pg_temp.one('asked again'), 30);
+  if (select p.status || ' ' || (p.finished_at is not null)::text from lou_private.proposals p where p.id = v_id)
+     is distinct from 'dismissed true' then
+    raise exception 'LQ-17: what ran out is not said to have stopped when its person is proposed to again';
+  end if;
+  if (select p.status || ' ' || (p.finished_at is not null)::text from lou_private.proposals p where p.id = v_theirs)
+     is distinct from 'waiting false' then
+    raise exception 'LQ-17: one person''s new answer ended a colleague''s proposal';
+  end if;
+end $$;
+
 -- LQ-11
 do $$
 declare
@@ -1092,9 +1276,9 @@ begin
     raise exception 'LQ-13: closing one workspace removed another''s proposal';
   end if;
   -- Erased at the end, with whatever was written in between.
-  insert into lou_private.proposals (company_id, user_id, set_id, op, press, expires_at)
+  insert into lou_private.proposals (company_id, user_id, set_id, op, press, saw, expires_at)
   values ('22000000-0000-4000-8000-0000000000a1', '22000000-0000-4000-8000-000000000002', gen_random_uuid(),
-          'PATCH /v1/tasks/:id', 'crew_change', now() + interval '30 minutes');
+          'PATCH /v1/tasks/:id', 'crew_change', repeat('0', 64), now() + interval '30 minutes');
   update public.companies set purged_at = now() where id = '22000000-0000-4000-8000-0000000000a1';
   if exists (select 1 from lou_private.proposals where company_id = '22000000-0000-4000-8000-0000000000a1') then
     raise exception 'LQ-13: a proposal outlived its workspace''s erasure';

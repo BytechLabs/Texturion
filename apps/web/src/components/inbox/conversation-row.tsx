@@ -28,7 +28,7 @@ import { useSendingKeys } from "@/lib/api/messages";
 import { useCachedQuery } from "@/lib/api/use-cached-query";
 import { useCompanyId } from "@/lib/company/provider";
 import { contactDisplayName, formatPhone } from "@/lib/format/phone";
-import { formatAbsoluteDateTime, formatTimestamp } from "@/lib/format/time";
+import { formatAbsoluteDateTime } from "@/lib/format/time";
 import { previewFromSnippet, previewLine } from "@/lib/inbox/message-preview";
 import type { MessagePreview } from "@/lib/inbox/message-preview";
 import { inboxHref } from "@/lib/inbox/thread-href";
@@ -38,6 +38,8 @@ import { BlockedBadge, OptedOutBadge } from "@/components/blocked/blocked-badge"
 import { useBlockedNumber } from "@/components/blocked/block-number";
 import { RecordContextMenu } from "@/components/ui/record-menu";
 import { PICKED_ROW_CLASS } from "@/components/ui/selection-bar";
+import { dayInZone } from "@/components/tasks/day-keys";
+import { formatWhen } from "@/components/tasks/task-when";
 import { CopyablePhoneNumber } from "@/components/ui/copyable-phone-number";
 import { Timestamp } from "@/components/ui/timestamp";
 import { cn } from "@/lib/utils";
@@ -87,11 +89,12 @@ function useSnippet(conversation: ConversationListItem): MessagePreview | null {
   return row ? previewFromSnippet(row) : null;
 }
 
-/** "Scheduled for Mon 8:00 AM" on a conversation whose first text is still waiting. */
-function firstTextLabel(conversation: ConversationListItem, t: Translate): string | null {
-  return conversation.first_text_at
-    ? t("inbox.rowScheduledFor", { when: formatTimestamp(conversation.first_text_at, { style: "long", t }) })
-    : null;
+/** "Scheduled: tomorrow 8 AM" on a conversation whose first text is still waiting. */
+function firstTextLabel({ first_text_at }: ConversationListItem, t: Translate): string | null {
+  const at = new Date(first_text_at ?? "");
+  if (!first_text_at || Number.isNaN(at.getTime())) return null;
+  const when = formatWhen({ day: dayInZone(at), at: first_text_at, booked: false }, { now: new Date() }, t, { signed: false });
+  return t("inbox.rowScheduledFor", { when });
 }
 
 export function TagChip({ tag }: { tag: Tag }) {

@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,18 +30,17 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.core.dashboard.DashboardLayout
 import com.loonext.android.core.dashboard.DashboardLayouts
 import com.loonext.android.core.dashboard.LayoutEntry
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.model.ContactSummary
 import com.loonext.android.core.model.FailedText
-import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.core.model.ForYou
 import com.loonext.android.core.model.ForYouMissedCall
 import com.loonext.android.core.model.ForYouTotals
@@ -113,6 +113,7 @@ class ForYouPageTest {
         withLines: Boolean = true,
         zone: ZoneId = ZoneId.systemDefault(),
         canText: Boolean = true,
+        scheduleDecisions: (@Composable () -> Unit)? = null,
     ) {
         shown = content
         val scope = CoroutineScope(Dispatchers.Unconfined)
@@ -156,6 +157,7 @@ class ForYouPageTest {
                             actions = actions,
                             arrangement = arrangement,
                             oneLine = line != null,
+                            scheduleDecisions = scheduleDecisions,
                             header = {
                                 ForYouHeader(
                                     unread = true,
@@ -210,6 +212,41 @@ class ForYouPageTest {
         val visit = "9:00 AM ${TimestampFormat.zoneSign(nine, "en")}"
         compose.onNode(hasScrollAction()).performScrollToNode(hasContentDescription(visit, substring = true))
         compose.keepPicture("for-you-elsewhere")
+    }
+
+    @Test
+    fun `jobs changed in a calendar say so on their line, and open there`() {
+        val rows = listOf(
+            changed("1", "Furnace tune-up", "conflict"),
+            changed("2", "Fit the new pump", "event_removed"),
+            changed("3", "Paint the hallway", "refused", refusal = "all_day"),
+        )
+        open(scheduleDecisions = { ScheduleDecisionsCard(rows, onResolve = { _, _ -> }, onOpenTask = {}) })
+        scrollTo("Reminders stopped")
+        compose.keepPicture("for-you-calendar-changes")
+        press("Changed in your calendar")
+        assertGone("Reminders stopped")
+        scrollTo("Fit the new pump")
+        press("Fit the new pump")
+        scrollTo("It moved")
+        compose.keepPicture("for-you-calendar-changes-open")
+    }
+
+    @Test
+    fun `the two reports open once, and show all they have`() {
+        open()
+        scrollTo("Response time")
+        press("Response time")
+        scrollTo("Truck line")
+        assertShown("Down from 3 hr when you started")
+        compose.keepPicture("for-you-response-time")
+        press("2 new customers nobody answered")
+        assertEquals(listOf("unanswered"), pressed)
+        scrollTo("Satisfaction")
+        press("Satisfaction")
+        scrollTo("2 stars")
+        assertGone("3 stars")
+        compose.keepPicture("for-you-satisfaction")
     }
 
     @Test
@@ -269,11 +306,25 @@ class ForYouPageTest {
 
     @Test
     fun `a missed call in the list is left out of the recent calls`() {
-        val shown = { day: ForYouContent -> day.callsToShow().map { it.id } }
+        val shown = { day: ForYouContent -> day.callsToShow().map { it.call.id } }
         assertEquals(listOf("k1", "k2", "k3", "k4"), shown(fullDay()))
         assertEquals(listOf("k1", "k3", "k4"), shown(dayWithMissedCall()))
         val many = List(9) { fullDay().recentCalls.first().copy(id = "n$it") }
         assertEquals(5, shown(fullDay().copy(recentCalls = many)).size)
+    }
+
+    @Test
+    fun `the recent calls read like Calls, one row for a caller who kept ringing`() {
+        val day = fullDay()
+        val optedOut = day.recentCalls.first().copy(id = "k5", contact_name = "Ana Reyes", opted_out = true)
+        val blocked = day.recentCalls[1].copy(id = "k6", caller_e164 = "+14155560188", contact_name = null, conversation_id = null)
+        open(day.copy(recentCalls = listOf(blocked, optedOut) + day.recentCalls.filter { it.id != "k1" && it.id != "k3" }, blockedPhones = setOf("+14155560188")))
+        press("Recent calls")
+        assertShown("Missed 2 times")
+        assertShown("New voicemail")
+        assertShown("Opted out")
+        assertShown("Blocked")
+        shoot("for-you-recent-calls")
     }
 
     @Test
@@ -378,6 +429,25 @@ class ForYouPageTest {
         assertEquals(listOf("Ada Bell said yes"), pressed)
         undo()
         waitForSent("POST /v1/quotes/q2/undo-acceptance")
+    }
+
+    @Test
+    fun `a yes to one of several prices asks which one first`() {
+        open()
+        press("Quotes to follow up")
+        scrollTo("New deck boards")
+        press("New deck boards")
+        press("They said yes")
+        assertShown("Which price did they say yes to?")
+        assertShown("Priya Natarajan, New deck boards")
+        compose.keepPicture("for you, which price")
+        press("Cedar")
+        press("They said yes")
+        waitForSent("POST /v1/quotes/q1/accept")
+        assertTrue(server.sent.single { "q1/accept" in it }.endsWith("""{"option":1}"""))
+        assertGone("Which price did they say yes to?")
+        compose.waitUntil(10_000) { pressed.isNotEmpty() }
+        assertEquals(listOf("Priya Natarajan said yes"), pressed)
     }
 
     @Test
@@ -574,6 +644,16 @@ class ForYouPageTest {
     fun `picture of large text on a small phone`() {
         open(fontScale = 2f)
         shoot("for-you-large-text")
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h1500dp-xhdpi")
+    fun `at large text the rating's words go under the figure`() {
+        open(fontScale = 2f)
+        scrollTo("Satisfaction")
+        press("Satisfaction")
+        scrollTo("out of 5, from 12 answers")
+        shoot("for-you-large-text-rating")
     }
 
     @Test

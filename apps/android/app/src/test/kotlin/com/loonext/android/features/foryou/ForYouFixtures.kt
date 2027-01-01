@@ -18,15 +18,29 @@ import com.loonext.android.core.model.LeadSourceCount
 import com.loonext.android.core.model.LeadSourceReport
 import com.loonext.android.core.model.PipelineReport
 import com.loonext.android.core.model.PipelineReportResponse
+import com.loonext.android.core.model.PoorRatedJob
+import com.loonext.android.core.model.ResponseTimeBaseline
+import com.loonext.android.core.model.ResponseTimeNumber
 import com.loonext.android.core.model.ResponseTimeReport
+import com.loonext.android.core.model.ResponseTimeSide
+import com.loonext.android.core.model.SatisfactionBaseline
 import com.loonext.android.core.model.SatisfactionReport
+import com.loonext.android.core.model.ScheduleDecision
+import com.loonext.android.core.model.ScheduleDecisionConnection
+import com.loonext.android.core.model.ScheduleDecisionDifferences
+import com.loonext.android.core.model.ScheduleDecisionRefusal
+import com.loonext.android.core.model.ScheduleDecisionSnapshot
+import com.loonext.android.core.model.ScheduleDecisionTask
 import com.loonext.android.features.payments.MoneyOwed
 import com.loonext.android.features.payments.MoneyTotal
 import com.loonext.android.features.payments.PaymentContact
 import com.loonext.android.features.payments.PaymentRequest
 import com.loonext.android.features.quotes.Quote
 import com.loonext.android.features.quotes.QuoteContact
+import com.loonext.android.features.quotes.QuoteOption
 import com.loonext.android.features.quotes.QuoteStatus
+import java.time.LocalDate
+import java.time.ZoneId
 import java.time.ZonedDateTime
 
 /** A full working day, the same one the website's pictures show. */
@@ -92,7 +106,8 @@ internal fun fullDay(now: ZonedDateTime = ZonedDateTime.now()): ForYouContent {
             totals = listOf(MoneyTotal("usd", 183_500)),
         ),
         quotes = listOf(
-            quote("q1", "Priya Natarajan", "New deck boards", 280_000, QuoteStatus.VIEWED, 5),
+            quote("q1", "Priya Natarajan", "New deck boards", 280_000, QuoteStatus.VIEWED, 5)
+                .copy(options = listOf(QuoteOption("Pine", 280_000), QuoteOption("Cedar", 415_000))),
             quote("q2", "Ada Bell", "Paint the hallway", 64_000, QuoteStatus.SENT, 2),
             quote("q3", "Tom Reyes", "Fix the gate", 32_000, QuoteStatus.VIEWED, 6).copy(reminded_at = ago(60), allowed_actions = listOf("accept")),
             quote("q4", "Nina Cole", "Stain the fence", 41_000, QuoteStatus.SENT, 1).copy(failed_text = FailedText("m4", send_again = true)),
@@ -100,11 +115,15 @@ internal fun fullDay(now: ZonedDateTime = ZonedDateTime.now()): ForYouContent {
         recentCalls = listOf(
             Call(
                 id = "k1", call_session_id = "s1", caller_e164 = "+14155560134", contact_name = "Dana Whitcomb", conversation_id = "c1",
-                outcome = CallOutcome.ANSWERED, direction = "inbound", forward_seconds = 184, started_at = ago(90),
+                outcome = CallOutcome.ANSWERED, direction = "inbound", forward_seconds = 184, started_at = ago(30),
             ),
             Call(
                 id = "k2", call_session_id = "s2", caller_e164 = "+14155560155", contact_name = "Leo Martin", conversation_id = "c9",
                 outcome = CallOutcome.MISSED, direction = "inbound", started_at = ago(40),
+            ),
+            Call(
+                id = "k2b", call_session_id = "s2b", caller_e164 = "+14155560155", contact_name = "Leo Martin", conversation_id = "c9",
+                outcome = CallOutcome.MISSED, direction = "inbound", started_at = ago(41),
             ),
             Call(
                 id = "k3", call_session_id = "s3", caller_e164 = "+14155560145", contact_name = "Sam Ortiz", conversation_id = "c3",
@@ -112,12 +131,24 @@ internal fun fullDay(now: ZonedDateTime = ZonedDateTime.now()): ForYouContent {
             ),
             Call(
                 id = "k4", call_session_id = "s4", caller_e164 = "+14155560122", contact_name = "Priya Natarajan", conversation_id = "c2",
-                outcome = CallOutcome.VOICEMAIL, direction = "inbound", started_at = ago(1500),
+                outcome = CallOutcome.VOICEMAIL, direction = "inbound", started_at = ago(1500), voicemail_heard = false,
             ),
         ),
-        responseTime = ResponseTimeReport(leads = 4, answered = 3, unanswered = 1, median_seconds = 372.0, p90_seconds = 1840.0),
+        responseTime = ResponseTimeReport(
+            leads = 14, answered = 12, unanswered = 2, median_seconds = 372.0,
+            business_hours = ResponseTimeSide(leads = 10, answered = 10, median_seconds = 240.0),
+            after_hours = ResponseTimeSide(leads = 4, answered = 2, median_seconds = 5_400.0),
+            by_number = listOf(
+                ResponseTimeNumber("n2", "+14155560177", label = "Truck line", leads = 5, answered = 4, median_seconds = 660.0),
+                ResponseTimeNumber("n1", "+14155560100", leads = 9, answered = 8, median_seconds = 300.0),
+            ),
+            baseline = ResponseTimeBaseline(leads = 5, answered = 5, median_seconds = 10_800.0),
+            improved_by_seconds = 10_428.0,
+        ),
         satisfaction = SatisfactionReport(
-            asked = 8, answered = 5, average = 4.6, distribution = mapOf("5" to 3, "4" to 2), minimum_sample = 3,
+            asked = 20, answered = 12, average = 4.6, distribution = mapOf("5" to 9, "4" to 2, "2" to 1), minimum_sample = 5,
+            poor = 1, poor_jobs = listOf(PoorRatedJob("t9", 2, "Fix the kitchen tap")),
+            baseline = SatisfactionBaseline(answered = 9, average = 4.1), improved_by = 0.5,
         ),
         pipeline = PipelineReportResponse(days = 30, current = PipelineReport(quoted = 5, won = 1, lost = 0, open = 4)),
         leadSources = LeadSourceReport(
@@ -126,3 +157,35 @@ internal fun fullDay(now: ZonedDateTime = ZonedDateTime.now()): ForYouContent {
         ),
     )
 }
+
+private fun version(title: String, daysAhead: Long, from: Int, to: Int): ScheduleDecisionSnapshot {
+    val zone = ZoneId.systemDefault()
+    val at = { hour: Int -> LocalDate.now(zone).plusDays(daysAhead).atTime(hour, 0).atZone(zone).toInstant().toString() }
+    return ScheduleDecisionSnapshot(start = at(from), end = at(to), time_zone = zone.id, title = title)
+}
+
+/** A task whose calendar event somebody changed. */
+internal fun changed(
+    id: String,
+    title: String,
+    state: String,
+    condition: String = state,
+    refusal: String? = null,
+    theirTitle: String = title,
+    notes: Boolean = false,
+) = ScheduleDecision(
+    id = id,
+    state = state,
+    provider_condition = condition,
+    allowed_actions = when (state) {
+        "conflict" -> listOf("resolve_conflict")
+        "event_removed" -> listOf("resolve_event_removed")
+        else -> emptyList()
+    },
+    task = ScheduleDecisionTask("task $id", title),
+    connection = ScheduleDecisionConnection(ZoneId.systemDefault().id, "google"),
+    ours = version(title, 0, 9, 11),
+    theirs = version(theirTitle, 1, 13, 15),
+    differences = ScheduleDecisionDifferences(notes),
+    refusal = refusal?.let(::ScheduleDecisionRefusal),
+)

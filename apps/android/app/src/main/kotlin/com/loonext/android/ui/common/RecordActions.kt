@@ -650,7 +650,7 @@ fun scheduledActions(
 ): List<RecordAction> = listOf(
     RecordAction(ScheduledActionId.OPEN, "recordMenu.openConversation", ActionGroup.PRIMARY),
     RecordAction(
-        ScheduledActionId.CANCEL, "recordMenu.cancelScheduled", ActionGroup.DANGER,
+        ScheduledActionId.CANCEL, "thread.scheduledDontSend", ActionGroup.DANGER,
         allowed = allowedActions.allows("cancel"),
         destructive = true, enabled = !cancelling,
     ),

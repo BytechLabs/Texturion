@@ -226,6 +226,9 @@ const UNGATED_WRITES: Record<string, string> = {
   "POST /mfa/recovery-codes": "your own second factor",
   "POST /mfa/recover": "your own second factor, when it is the way back in",
   "POST /sessions/revoke": "your own sessions",
+  "POST /app-requests/look":
+    "reads the ticket the Allow page was handed and stores nothing. Checked inside " +
+    "against settings.manage, with an answer the Allow page can say",
   "POST /app-requests":
     "what an app asked of the person signed in, stored for that person alone. " +
     "Checked inside against settings.manage, with an answer the Allow page can say",

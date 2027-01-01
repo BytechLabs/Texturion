@@ -272,10 +272,10 @@ private fun isSpamWithoutWords(call: Call): Boolean =
     call.outcome == CallOutcome.MISSED && call.contact_name.isNullOrBlank() &&
         callLooksSpam(call.screening_result, call.caller_name)
 
-/** D262: they rang, nobody picked up, and nobody has talked to them since. The row's one red thing. Not somebody we may not contact. */
+/** D262: they rang, nobody picked up, and nobody has talked to them since. The row's one red thing. Not somebody we blocked or may not contact. */
 fun isActionableMiss(call: Call): Boolean =
     call.outcome == CallOutcome.MISSED && call.direction != "outbound" && !call.returned &&
-        !call.opted_out && !isSpamWithoutWords(call)
+        !call.opted_out && call.routing != "blocked" && !isSpamWithoutWords(call)
 
 /**
  * The calls in a list, newest first, that somebody still has to return: one for each caller, their
@@ -434,8 +434,8 @@ fun routeTapTarget(toggle: AudioRoute, lit: Boolean): AudioRoute =
  * link is still resolving after answer (a plain greyed Note read as broken),
  * "Note" once linked or once resolution has genuinely given up.
  */
-fun noteControlLabel(linked: Boolean, resolving: Boolean): String =
-    if (!linked && resolving) "Linking…" else "Note"
+fun noteControlKey(linked: Boolean, resolving: Boolean): String =
+    if (!linked && resolving) "contactsTasks.linking" else "contactsTasks.note"
 
 // ------------------------------------------------------ #204 living backdrop
 

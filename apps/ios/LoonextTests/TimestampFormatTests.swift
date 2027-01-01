@@ -82,6 +82,14 @@ final class TimestampFormatTests: XCTestCase {
         XCTAssertEqual(short("2025-09-09T19:42:00Z"), "Sep 9, 2025")
     }
 
+    func testMinutesAreShortTheWayFrenchWritesThem() {
+        let at = Date(timeIntervalSince1970: 1_700_000_000)
+        XCTAssertEqual(
+            TimestampFormat.label(at, locale: "fr-CA", now: at.addingTimeInterval(12 * 60), timeZone: .gmt),
+            "12\u{00a0}min"
+        )
+    }
+
     func testLongLabelsAddTheTime() {
         XCTAssertEqual(long("2026-11-09T20:42:00Z"), "Yesterday 3:42 PM")
         XCTAssertEqual(long("2026-11-11T20:42:00Z"), "Tomorrow 3:42 PM")

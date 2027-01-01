@@ -337,6 +337,39 @@ function gathered(all: readonly Map<string, Set<string>>[]): Map<string, Set<str
   return whole;
 }
 
+/** What was read for one card, with a mark of all of it. */
+export interface LouSaw extends LouSeen {
+  /**
+   * A mark of everything the card was made from: what was read of each record it names, and
+   * what the record it changes held. Read again later, the mark is the same exactly when all
+   * of that is. It is made of what the database holds, so it is the same in either language,
+   * and it says nothing of what it was made from.
+   */
+  readonly mark: string;
+}
+
+/**
+ * A value as one text, whatever order its fields were read in. Only what the database hands
+ * over as text, a number, yes or no, nothing, a list or a plain record. Anything else, a time
+ * as an object for one, has no text of its own that tells two of them apart, so no mark is
+ * made of it and nothing is written down.
+ */
+function stable(value: unknown): string {
+  if (value === null || value === undefined) return "null";
+  if (typeof value === "string" || typeof value === "boolean" || (typeof value === "number" && Number.isFinite(value))) return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${value.map((one) => stable(one)).join(",")}]`;
+  const made: unknown = typeof value === "object" ? Object.getPrototypeOf(value) : undefined;
+  if (made !== Object.prototype && made !== null) throw new TypeError("lou: no mark can be made of this");
+  const record = value as Record<string, unknown>;
+  const fields = Object.keys(record).toSorted();
+  return `{${fields.map((field) => `${JSON.stringify(field)}:${stable(record[field])}`).join(",")}}`;
+}
+
+async function markOf(read: unknown): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(stable(read)));
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 export interface LouSeeing {
   readonly reader: LouReader;
   readonly showing: LouShowing;
@@ -348,7 +381,7 @@ export interface LouSeeing {
  * What the server read for each proposal's card, in the order given. Every read is the
  * person's own, so whatever they may not open is missing here and the card is not made.
  */
-export async function louSee(proposals: readonly LouProposal[], seeing: LouSeeing): Promise<LouSeen[]> {
+export async function louSee(proposals: readonly LouProposal[], seeing: LouSeeing): Promise<LouSaw[]> {
   const { reader, showing } = seeing;
   const said: Said = { showing, at: AT[showing.locale] };
 
@@ -384,6 +417,7 @@ export async function louSee(proposals: readonly LouProposal[], seeing: LouSeein
   // What every record named is called, one read a table.
   const named = proposals.map((proposal, index) => (LOU_CARD_NOT_YET.includes(proposal.op) ? new Map<string, Set<string>>() : namedBy(proposal, befores[index] ?? null)));
   const called = new Map<string, { called: LouCalled; part: string | null }>();
+  const read = new Map<string, LouRow>();
   for (const [table, ids] of gathered(named)) {
     const calling = own(LOU_CALLED, table);
     if (calling === undefined) continue;
@@ -393,6 +427,7 @@ export async function louSee(proposals: readonly LouProposal[], seeing: LouSeein
       louSql`select r.${louName(calling.key)}::text as lou_id, ${whose} as lou_part, ${calling.read} from ${louName(table)} as r where r.${louName(calling.key)} = any(${[...ids]}::uuid[])`,
     );
     for (const row of rows) {
+      if (typeof row.lou_id === "string") read.set(`${table} ${row.lou_id}`, row);
       const name = oneLine(calling.name(row, said) ?? "");
       if (typeof row.lou_id !== "string" || name === "") continue;
       const which = oneLine(calling.which(row, said) ?? "");
@@ -403,11 +438,14 @@ export async function louSee(proposals: readonly LouProposal[], seeing: LouSeein
     }
   }
 
-  return proposals.map((proposal, index): LouSeen => {
+  const seen = proposals.map(async (proposal, index): Promise<LouSaw> => {
     const names = new Map<string, LouCalled>();
     const whose = partsOf(proposal);
+    // Each record named and what was read of it, in one order whatever order they were named in.
+    const rows: [string, LouRow | null][] = [];
     for (const [table, ids] of named[index] ?? []) {
       for (const id of ids) {
+        rows.push([`${table} ${id}`, read.get(`${table} ${id}`) ?? null]);
         const one = called.get(`${table} ${id}`);
         if (one === undefined) continue;
         // A part is named only as a part of the record its route names it under: a comment of another task has no name here.
@@ -416,6 +454,9 @@ export async function louSee(proposals: readonly LouProposal[], seeing: LouSeein
       }
     }
     const lookup: LouNames = { get: (id) => names.get(id) };
-    return { names: lookup, before: befores[index] ?? null, currency: seeing.currency };
+    const before = befores[index] ?? null;
+    rows.sort(([one], [other]) => (one < other ? -1 : 1));
+    return { names: lookup, before, currency: seeing.currency, mark: await markOf({ op: proposal.op, ids: proposal.ids, rows, before, currency: seeing.currency }) };
   });
+  return Promise.all(seen);
 }

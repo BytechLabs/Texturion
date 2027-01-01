@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { EN as WEB_EN, FR_CA as WEB_FR } from "../../../apps/web/src/i18n/catalog";
 
-import { canTransitionQuote,effectiveQuoteStatus,isQuoteDecided,isQuoteDecidedForWinRate,isQuoteOutstanding,isQuoteStatus,nextQuoteReminderAt,QUOTE_STATUS_KEYS,QUOTE_STATUSES,quoteSms } from "./quotes";
+import { canTransitionQuote,effectiveQuoteStatus,isQuoteDecided,isQuoteDecidedForWinRate,isQuoteOutstanding,isQuoteStatus,nextQuoteReminderAt,QUOTE_STATUS_KEYS,QUOTE_STATUSES,quoteReminderSms,quoteSms } from "./quotes";
 
 import type { QuoteState, QuoteStatus } from './quotes';
 
@@ -217,7 +217,7 @@ describe("#228 the quote text speaks the customer's language", () => {
 
   it("writes the sentence in French for a French customer", () => {
     const text = quoteSms({ ...args, locale: "fr-CA" });
-    expect(text).toContain("Consultez le devis");
+    expect(text).toContain("Consultez la soumission");
     expect(text).not.toContain("See the quote");
   });
 
@@ -237,6 +237,18 @@ describe("#228 the quote text speaks the customer's language", () => {
     for (const locale of ["en", "fr-CA"] as const) {
       expect(quoteSms({ ...args, locale })).toContain(args.url);
     }
+  });
+});
+
+describe("D282 a text with several prices", () => {
+  it.each([
+    ["en", "Apex: 3 prices for Water heater, from $450.\nSee them and pick one here:\nhttps://x.test/q/1"],
+    ["fr-CA", "Apex : 3 prix pour Water heater, à partir de 450 $.\nConsultez-les et choisissez ici :\nhttps://x.test/q/1"],
+  ] as const)("says how many, and the lowest: %s", (locale, text) => {
+    const several = { businessName: "Apex", amountCents: 45_000, currency: "cad", description: "Water heater", url: "https://x.test/q/1", prices: 3, locale } as const;
+    expect(quoteSms(several).replaceAll(/[\u00A0\u202F]/gu, " ")).toBe(text);
+    expect(quoteReminderSms(several)).toContain("3");
+    expect(quoteSms({ ...several, prices: 1 })).toContain(locale === "en" ? "See the quote" : "Consultez la soumission");
   });
 });
 

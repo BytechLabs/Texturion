@@ -6,14 +6,14 @@ import Foundation
 /// imports so they unit-test without a device.
 
 /// #516 — the Note control's title while its conversation link is still being
-/// found, mirroring Android's `noteControlLabel`.
+/// found, mirroring Android's `noteControlKey`.
 ///
 /// A plain greyed "Note" read as broken to the founder (#202), and an absent
 /// one read as a missing feature (#516). Saying "Linking…" says which of the
 /// two this is, and stops saying it the moment the lookup gives up so the
 /// control never promises a wait that is already over.
-func noteControlLabel(linked: Bool, resolving: Bool) -> String {
-    !linked && resolving ? "Linking…" : "Note"
+func noteControlKey(linked: Bool, resolving: Bool) -> String {
+    !linked && resolving ? "contactsTasks.linking" : "contactsTasks.note"
 }
 
 /// Who called: contact > CNAM dip > formatted number, else nil.
@@ -254,10 +254,11 @@ private func isSpamWithoutWords(_ call: Call) -> Bool {
         && callLooksSpam(call.screening_result, callerName: call.caller_name)
 }
 
-/// D262: they rang, nobody picked up, and nobody has talked to them since. The row's one red thing.
+/// D262: they rang, nobody picked up, and nobody has talked to them since. The row's one red thing. Not
+/// somebody we blocked or may not contact.
 func isActionableMiss(_ call: Call) -> Bool {
     call.outcome == CallOutcome.missed && call.direction != "outbound" && call.returned != true
-        && call.opted_out != true && !isSpamWithoutWords(call)
+        && call.opted_out != true && call.routing != "blocked" && !isSpamWithoutWords(call)
 }
 
 /// The calls in a list, newest first, that somebody still has to return: one for each caller, their

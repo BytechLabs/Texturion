@@ -34,6 +34,8 @@ import { louSearchTool } from "./lou-search";
 import type { LouSearchContext } from "./lou-search";
 import { louSettle, louTake } from "./lou-spend";
 import type { LouHolding } from "./lou-spend";
+import { louWriteDown } from "./lou-waiting";
+import type { LouWrittenDown } from "./lou-waiting";
 
 type Db = ReturnType<typeof getDb>;
 
@@ -118,6 +120,12 @@ export interface LouAnswer {
    * client or a model as they are.
    */
   readonly proposals: readonly LouProposal[];
+  /**
+   * The same proposals as they wait for the person: each one's card, and the id a press
+   * names. This is what a screen is given. `lost` says that Lou proposed something and
+   * none of it waits.
+   */
+  readonly waiting: LouWrittenDown;
 }
 
 const NOT_IN_A_NAME = "\u007F<>[]{}`";
@@ -342,6 +350,8 @@ export interface LouAnswerDeps {
    * so only where a person can see what is proposed and press for it.
    */
   readonly proposes?: boolean;
+  /** The workspace's currency, for a card that shows an amount whose record names none. Asked for only when something is proposed. */
+  readonly currency?: () => Promise<string | null>;
 }
 
 function louProblem(where: string, kind: string): void {
@@ -357,6 +367,7 @@ const none = (outcome: LouAnswerOutcome): LouAnswer => ({
   calls: [],
   lookedAt: [],
   proposals: [],
+  waiting: { cards: [], lost: false },
 });
 
 /** What Lou's tools are handed for one request. */
@@ -457,12 +468,23 @@ export async function louAnswer(
     spent = result.costCents + embedder.spentCents();
     // A proposal counts only when Lou came to the end of its answer: half a set says less than it seems to.
     const ended = result.outcome === "answered" || result.outcome === "not_shown";
+    const proposals = ended ? [...proposing.proposals] : [];
     const told = {
       costCents: spent,
       steps: result.steps,
       calls: result.calls,
       lookedAt: ledger.lookedAt(),
-      proposals: ended ? [...proposing.proposals] : [],
+      proposals,
+      // Written down with the card its person reads, through that person's own reader.
+      waiting: await louWriteDown(proposals, {
+        db,
+        companyId: who.companyId,
+        userId: who.userId,
+        reader,
+        showing: { timezone, locale: who.locale === "fr" ? "fr" : "en", now },
+        currency: deps.currency ?? (() => Promise.resolve(null)),
+        onProblem: deps.onProblem ?? louProblem,
+      }),
     };
     if (result.outcome !== "not_shown") {
       return { outcome: result.outcome, answer: result.answer, parts: result.outcome === "answered" ? shown : [], ...told };

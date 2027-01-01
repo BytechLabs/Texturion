@@ -2,7 +2,7 @@
  * POST /v1/lou/answers: one question for Lou, and its answer (D267).
  *
  *   { said: [{ role: "user" | "assistant", content }] }
- *   200 { outcome, answer, parts, looked_at }
+ *   200 { outcome, answer, parts, looked_at, words, waiting, lost }
  *
  * `said` is the conversation so far with the question last. Nothing else is
  * taken from the request: who is asking, their role, the workspace, its plan,
@@ -16,6 +16,12 @@
  * A screen shows `parts`, each as what it is, as text only: a record's words
  * are never a link, a picture or markup. `outcome` says when there is nothing
  * to show and why, and the screen has its own words for each.
+ *
+ * `waiting` is what Lou proposed, one card each, in the server's words for the
+ * person's language, beside the proposal's own id, which a press names. No
+ * request and no record's id is in it. `lost` says that Lou proposed something
+ * and none of it waits. Lou proposes nothing here yet: this route does not
+ * hand it the tool.
  */
 import { resolveLocale } from "@loonext/shared";
 import { Hono } from "hono";
@@ -26,6 +32,7 @@ import { LOU_SAID_CHARS, LOU_SAID_TURNS, louAnswer } from "../ai/lou-answer";
 import type { LouAnswer, LouAnswerOutcome, LouAsker } from "../ai/lou-answer";
 import { louScreenWords } from "../ai/lou-facts";
 import { requireCapability } from "../auth/company";
+import { loadConnectAccount } from "../billing/connect";
 import { hasLiveSubscription, PLAN_IDS, SUBSCRIPTION_STATUSES } from "../billing/plans";
 import type { LocalSubscriptionStatus, PlanId } from "../billing/plans";
 import type { AppEnv } from "../context";
@@ -34,6 +41,7 @@ import { getEnv } from "../env";
 import { isFlagOn, isKilled } from "../flags/evaluate";
 import { afterResponse } from "../http/after-response";
 import { parseJsonBody, unwrap } from "./core/http";
+import { workspaceCurrency } from "./payments";
 
 /** The most turns a request may send. Lou reads the last {@link LOU_SAID_TURNS} of them. */
 export const LOU_SAID_SENT = LOU_SAID_TURNS * 2;
@@ -54,7 +62,7 @@ export type LouShownOutcome = LouAnswerOutcome | "busy";
  * neither the line over a draft nor the mark beside Lou's own working itself.
  */
 function shownTo(
-  answer: Pick<LouAnswer, "answer" | "parts" | "lookedAt"> & { readonly outcome: LouShownOutcome },
+  answer: Pick<LouAnswer, "answer" | "parts" | "lookedAt" | "waiting"> & { readonly outcome: LouShownOutcome },
   locale: LouAsker["locale"] = "en",
 ) {
   return {
@@ -63,10 +71,12 @@ function shownTo(
     parts: answer.parts,
     looked_at: answer.lookedAt,
     words: answer.parts.length > 0 ? louScreenWords(locale) : null,
+    waiting: answer.waiting.cards.map((one) => ({ id: one.id, set: one.set, card: one.card })),
+    lost: answer.waiting.lost,
   };
 }
 
-const nothing = (outcome: LouShownOutcome) => shownTo({ outcome, answer: null, parts: [], lookedAt: [] });
+const nothing = (outcome: LouShownOutcome) => shownTo({ outcome, answer: null, parts: [], lookedAt: [], waiting: { cards: [], lost: false } });
 
 const NOT_SET_UP = nothing("not_set_up");
 /** Lou is still answering this person's, or this workspace's, earlier questions. */
@@ -131,7 +141,9 @@ louRoutes.post("/lou/answers", requireCapability("conversations.read"), async (c
   // it took from the workspace's purse never put back and its place still counted.
   const work = (async () => {
     try {
-      return shownTo(await louAnswer(env, db, who, said, { holding }), who.locale);
+      // The currency an amount on a card is said in, asked for only where Lou proposed something.
+      const currency = async () => workspaceCurrency(db, companyId, await loadConnectAccount(db, companyId));
+      return shownTo(await louAnswer(env, db, who, said, { holding, currency }), who.locale);
     } finally {
       await holding.close();
     }

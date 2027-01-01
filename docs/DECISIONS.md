@@ -12055,6 +12055,20 @@ One vendor held the database, sign-in, files and live updates, with one ceiling 
 - **One setting switches everybody at once.** While `SUPABASE_URL` is Supabase's address, the server works as before and passes the new addresses on. When it is our own, everything is answered here. Nothing is written in two places, so no two copies can disagree.
 - Supabase's copy is deleted once the new places have proved themselves. Until then the vendor list says that it exists.
 
+## D282 - a quote can offer up to three prices (amends D223, D290)
+
+A painter asked for "a price" often has two or three: a repair or a new one, one coat or two. Sending three quotes left three links open at once, and nobody could tell which one stood.
+
+- **"Add another price" under the amount** turns it into named prices, three at the most. With one price there is no name to give, so the usual quote is as short to write as before. The form asks for the work first, as the customer reads it.
+- **The way out of a form about money is on its heading**, where the plus was, so it never sits among the buttons that remove a price.
+- **The customer picks.** Their page lists the prices with none chosen for them. The button says the price it accepts. A yes without a price is refused, from the page and from the crew.
+- **From then on the quote is the price they picked.** Its amount and its words are that one's ("Paint the hall: Two coats"), so the task to book, the payment and the history need to know nothing about the others. Taking the yes back puts every price on offer again.
+- **While they can still pick, the crew sees how far it goes**, "Quote for $1,800 to $2,400", and totals count the lowest. The menu behind that line starts with each price, to read out when the customer rings. A no is to all of them: "Said no to every price".
+- The text says how many there are and the lowest, so nobody is surprised by the page.
+- When the customer says yes on the phone, "They said yes" asks which price, in the conversation and on For you.
+- An app that knows only one price can still change such a quote. It then has that one price.
+- These are whole prices to pick between, not lines that add up.
+
 ## D295 - finished work is done again months later (amends D231, D242)
 
 A furnace is serviced once a year and gutters are cleaned twice, and for a small business that is the easiest work there is to sell. It has to happen at the moment the work is finished, since nobody goes back to a finished task to fill in "Repeat". That form had 21 choices, and a finished task offered it beside "Add due date" and "Assign someone".
@@ -12262,6 +12276,27 @@ The Planner runs from Monday to Sunday, and the month somebody picks a day in st
 - **Both phones start every month on Monday**, whatever the phone's region is. Dates are still written the phone's way. The website's date fields are the browser's own and follow the computer.
 - On Android the month is also in the app's language when that differs from the phone's.
 
+## D283 - a job changed in somebody's calendar asks one question (amends D168)
+
+When a connected calendar and Loonext disagreed, For you listed every field of both versions, what differed, when each was seen, and up to four buttons.
+
+- **Each task is a row that says what happened in one sentence, and they are answered one at a time.** Pressed, a row opens its answers. Changed in both places: the two times are the two buttons. Removed from the calendar: "It moved" or "It's cancelled". An event we can't follow says what to change in the calendar, and its row opens the task.
+- One that stands alone is already open. After an answer the next one stays shut, so a second press can't answer that too.
+- "It's cancelled" marks the task done, and says so with Undo, the way a task ticked off there does.
+- "Not sure yet" is gone: leaving it does the same, and the task stays on the list.
+- Different names or notes are mentioned only when they differ. Times read as they do on tasks.
+- It is on For you alone. Settings keeps the connection itself.
+
+## D284 - Response time and Satisfaction show figures, not explanations
+
+Both panels on For you had a second fold called "Details" inside the first, and sentences about why something was missing: a baseline being gathered, a fortnight not yet over, scores per person being off and why.
+
+- **Opened, a panel shows everything it has: the figure, how it changed, and plain rows.** No fold inside a fold.
+- **What isn't known isn't mentioned.** With nothing to compare to, the figure stands alone. Without scores per person there are no rows for people. The old sentence sent owners to a switch in Settings that no app has.
+- Rows that say what the figure above already does are left out: half of the split by opening hours, one star score alone, the count of unanswered customers again beside each number. The slowest tenth and the number of people asked are gone.
+- Missed callers are in the list at the top of the page, so the panel no longer counts them. The owner's monthly email still does.
+- No arrow beside the change. A falling arrow reads as bad news, and here falling is good. The words say which way it went.
+
 ## D285 - A call's length is one figure in words
 
 A finished call read "4m 32s" beside "12m", which means twelve minutes ago.
@@ -12269,6 +12304,13 @@ A finished call read "4m 32s" beside "12m", which means twelve minutes ago.
 - "58 sec", "4 min", "1 hr 20 min": seconds only under a minute, minutes from then on, always rounded down so it agrees with the clock the call showed. This replaces the seconds D38 and #570 kept under an hour.
 - The same words as the response time on For you, on every list, in the conversation, on tasks and in the Trash.
 - A call that is still going shows a clock, "4:32", on the website as on the phones.
+
+## D286 - A scheduled text's row says who, when and what
+
+- On the Scheduled list a row opens its conversation, where the text waits with everything that can be done to it: send now, change the text or the time, don't send it. The row has no Cancel of its own any more on the website and Android, as on the iPhone. Holding it, or the right mouse button, still offers it.
+- Whose clock the time was picked on ("their time, from their area code") is said where the time is picked, not again on every row.
+- A text that was stopped keeps the time it was meant for, and says what stopped it in amber under it. It no longer says "Waiting" beside "it was not sent".
+- The phones write the time as the website does: "Tomorrow 8 AM", in the reader's language.
 
 ## D287 - A settings card shows what it is set to, and opens when pressed (amends D212, D252)
 
@@ -12415,3 +12457,33 @@ The proof of D308 now also guards what would do the most harm in somebody else's
 - **The prompt has a way on for somebody without their authenticator**, on all three apps: a recovery code, which turns two-factor off and says so first. The code from the email follows.
 - **It names the address the code went to.** "The address on your account" sent people to the wrong inbox.
 - An app from before this can still ask for the code its own form wants.
+
+## D334 - one company can be brought back from a copy of the database
+
+Somebody whose account was taken over, or closed by mistake, gets their workspace back as it was. This is everything but the support portal, so nobody can start a restore yet.
+
+- **Only that company's rows are read, compared and written.** A copy from before is opened beside the live database, its rows go into the closed schema `restore`, and they are written back in one transaction. Everything comes back, or nothing changes.
+- **A record is matched by its id.** What is gone comes back. What was changed gets its old value, column by column, only where the history or the activity log names the sign-in that was taken over, between the break-in and the lock. What somebody else changed or deleted stays. Where nobody can tell, or both changed the same thing, nothing changes, and the preview counts it with a choice to use the old value. Who owns the workspace, whether it asks for a second step, and where payments go are the exception: without a log that says somebody else changed them, the value from before comes back.
+- **Whoever joined after the break-in counts as the one who broke in.** What they did is undone too, and they are switched off until the owner lets them in.
+- **What was prepared is stopped**: texts waiting to go out, reminders, blocked customers and who may use a number, when they were made or changed since the break-in. Only a text that somebody else wrote, and nobody touched since, still goes. New API keys, webhooks, connected apps, calendars, invites and links to customers end, as with D331.
+- **Four rules, each with a test**: a STOP is never undone, nothing is sent by itself, nothing is billed twice, and somebody erased at their own request stays erased, also when that happened after the preview.
+- **Somebody who wrote START since the copy is on the do-not-text list again.** The preview counts them, so the owner can ask them to write START once more.
+- **What was in the Trash at that time goes back there**, with as many days left as it had.
+- **Ways in don't come back**: invites, API keys, connected apps and calendars, webhooks and customers' links. A number that was given up comes back as a given-up one, with its conversations.
+- **When the same thing exists twice**, what is here wins. A customer who was added again keeps the new record, and the old conversations and notes move to it. A task number that was used again becomes the next free one. A saved reply with a name that is taken gets a number behind it.
+- **The owner says whom they erased themselves.** Somebody erased with the sign-in that was taken over comes back only after the owner was asked. A restore can't be approved before that.
+- **It can be undone for seven days**, also after a release. What somebody changed or built on since then stays, what was switched off stays off, and nobody who was erased comes back. After that, what was read from the copy is deleted.
+- **The preview holds counts and who would be on the team, never what a record says.** Somebody approves those numbers. The restore counts once more before it writes, and when the numbers are others by then, it writes nothing and asks again.
+- **Texts and calls keep coming in while it writes.**
+- **The job signs in as `restore_job`**, which reads and writes no table. It can only run the steps of a restore that somebody started, and it can't start or approve one, or decide to undo it.
+- **Amazon does the waiting.** A state machine opens the copy, calls a function for each step and deletes the copy, also when something goes wrong. It costs one or two cents for each restore and nothing in between. A minute of the last 35 days can be opened, and before that the weekly copy from before it.
+- **The copy gets the migrations it lacks before it is read**, from their text in the live database, so a restore doesn't stop because of a release since then.
+- **Nothing of the copy is kept.** No last snapshot is made of it. Who needs another look opens another copy. What was read of the one company goes after seven days, or after 30 when the restore was never written, and always once it shows a day more than 90 days ago. So a backup never lives longer than the legal pages say.
+- **The function has no way to the internet and no password.** It signs in with tokens that last fifteen minutes, as the owner only on a copy. The portal's key can start the state machine and nothing else, and it is switched off by itself after more than ten starts in an hour.
+- **A migration that adds a table needs a line in `restore.tables`** that says whether its rows come back, and a new rule for unique values needs one in `restore.uniques`. `supabase/tests/one_company_restore.test.sql` names what was forgotten.
+
+## D288 - In French a quote is a soumission
+
+Crews in Quebec say "soumission", and our website already did. The apps, the texts to customers,
+the notifications and the activity log say it too, never "devis", and agree with it
+("envoyée", "retirée").

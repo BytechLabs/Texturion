@@ -19,6 +19,10 @@ struct ScheduleDecision: Decodable, Sendable, Identifiable {
         let time_zone: String
     }
 
+    struct Differences: Decodable, Sendable {
+        let description: Bool
+    }
+
     struct Refusal: Decodable, Sendable {
         let code: String
     }
@@ -31,6 +35,7 @@ struct ScheduleDecision: Decodable, Sendable, Identifiable {
     let connection: Connection
     let ours: Snapshot?
     let theirs: Snapshot?
+    let differences: Differences?
     let refusal: Refusal?
 
     var timeZone: TimeZone? {

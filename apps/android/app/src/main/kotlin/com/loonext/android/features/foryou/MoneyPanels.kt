@@ -8,6 +8,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.loonext.android.core.i18n.LocalAppLocale
@@ -21,6 +22,8 @@ import com.loonext.android.features.payments.paidWays
 import com.loonext.android.features.quotes.Quote
 import com.loonext.android.features.quotes.QuoteChaser
 import com.loonext.android.features.quotes.QuoteStatus
+import com.loonext.android.features.quotes.WhichPriceDialog
+import com.loonext.android.features.quotes.price
 import com.loonext.android.features.settings.BillingCurrency
 import com.loonext.android.features.settings.billingCurrencyOrNull
 import com.loonext.android.features.settings.formatMoney
@@ -75,7 +78,7 @@ private fun MoneyOwedRow(row: PaymentRequest, changer: PaymentChanger?, onOpen: 
         note = when {
             sending -> t("quotes.sending")
             failed != null -> t(failed.note)
-            reminded -> t("quotes.reminded")
+            reminded -> t(if (overdue) "payments.lateReminded" else "quotes.reminded")
             overdue -> t(if (since == 1L) "payments.forDay" else "payments.forDays", "days" to since.toString())
             else -> null
         },
@@ -134,10 +137,21 @@ private fun OutstandingQuoteRow(quote: Quote, chaser: QuoteChaser?, onOpen: () -
     val reminded = quote.reminded_at != null && !canRemind
     val opened = quote.shownStatus(System.currentTimeMillis()) == QuoteStatus.VIEWED
     val name = quote.contact?.let { it.name?.ifBlank { null } ?: formatPhone(it.phone_e164) }
+    var isChoosing by remember { mutableStateOf(false) }
+    if (isChoosing && chaser != null) {
+        WhichPriceDialog(
+            quote,
+            onPick = { option ->
+                isChoosing = false
+                chaser.saidYes(quote, name, option)
+            },
+            onDismiss = { isChoosing = false },
+        )
+    }
     MenuRow(
         title = name ?: quote.description,
         detail = quote.description.takeIf { name != null },
-        amount = formatMoney(quote.amount_cents, quote.money, locale = LocalAppLocale.current),
+        amount = quote.price(LocalAppLocale.current),
         // What decides whether to chase, never the deadline.
         note = t(
             when {
@@ -162,7 +176,9 @@ private fun OutstandingQuoteRow(quote: Quote, chaser: QuoteChaser?, onOpen: () -
             if (chaser == null) return@buildList
             if (chaser.canSendAgain(quote)) add(LineAction(t("thread.sendAgain")) { chaser.sendAgain(quote) })
             if (canRemind) add(LineAction(t("quotes.remind")) { chaser.remind(quote) })
-            if (quote.allowed_actions?.contains("accept") == true) add(LineAction(t("quotes.markAccepted")) { chaser.saidYes(quote, name) })
+            if (quote.allowed_actions?.contains("accept") == true) {
+                add(LineAction(t("quotes.markAccepted")) { if (quote.options == null) chaser.saidYes(quote, name) else isChoosing = true })
+            }
         },
     )
 }

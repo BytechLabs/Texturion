@@ -706,11 +706,14 @@ enum ContactsTasksStrings {
             "contactsTasks.openContact": "Open contact",
 
             // The live call
-            "contactsTasks.hide": "Hide",
             "contactsTasks.hideCallScreen": "Hide call screen",
             "contactsTasks.mute": "Mute",
             "contactsTasks.unmute": "Unmute",
             "contactsTasks.keypad": "Keypad",
+            "contactsTasks.speaker": "Speaker",
+            "contactsTasks.note": "Note",
+            "contactsTasks.linking": "Linking…",
+            "contactsTasks.muted": "Muted",
             "contactsTasks.hold": "Hold",
             "contactsTasks.resume": "Resume",
             "contactsTasks.transfer": "Transfer",
@@ -1157,7 +1160,7 @@ enum ContactsTasksStrings {
             "contactsTasks.addAName": "Ajouter un nom",
             "contactsTasks.addAnAddress": "Ajouter une adresse",
             "contactsTasks.businessPlaceholder": "Pour qui il travaille, le cas échéant",
-            "contactsTasks.emailPlaceholder": "Pour les devis et les reçus",
+            "contactsTasks.emailPlaceholder": "Pour les soumissions et les reçus",
             "contactsTasks.notesPlaceholder":
                 "Code de portail, nom du chien, plage d'arrivée préférée…",
             "contactsTasks.searchNameOrNumber": "Nom, numéro ou adresse",
@@ -1514,11 +1517,14 @@ enum ContactsTasksStrings {
             "contactsTasks.openContact": "Ouvrir la fiche",
 
             // L'appel en cours
-            "contactsTasks.hide": "Masquer",
             "contactsTasks.hideCallScreen": "Masquer l'écran d'appel",
             "contactsTasks.mute": "Couper le micro",
             "contactsTasks.unmute": "Réactiver le micro",
             "contactsTasks.keypad": "Clavier",
+            "contactsTasks.speaker": "Haut-parleur",
+            "contactsTasks.note": "Note",
+            "contactsTasks.linking": "Association…",
+            "contactsTasks.muted": "Micro coupé",
             "contactsTasks.hold": "Mettre en attente",
             "contactsTasks.resume": "Reprendre",
             "contactsTasks.transfer": "Transférer",

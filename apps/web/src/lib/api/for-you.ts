@@ -153,7 +153,7 @@ export function useCompleteForYouTask() {
   return useMutation({
     // `done` is a param so the same hook drives complete (true) and the undo
     // (false) — both are message-done writes on the task's source message.
-    mutationFn: (input: { task: ForYouTask; done: boolean }) =>
+    mutationFn: (input: { task: Pick<ForYouTask, "task_id" | "message_id">; done: boolean }) =>
       apiFetch<Message | Task>(
         input.task.message_id === null
           ? `/v1/tasks/${input.task.task_id}`

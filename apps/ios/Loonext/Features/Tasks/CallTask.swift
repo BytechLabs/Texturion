@@ -31,7 +31,7 @@ func answeredCallSessionId(of event: ConversationEvent) -> String? {
     return session
 }
 
-/// "3h, Talked for 4m 32s": when it was, and how long they spoke.
+/// "3:42 PM, Talked for 4 min": when it was, and how long they spoke.
 func taskCallMeta(_ call: TaskSourceCall, locale: String?) -> TimedText {
     timedText(locale: locale) { time in
         let when = time(call.started_at)
@@ -89,7 +89,7 @@ struct CallTaskButton: View {
     private var iconButton: some View {
         Button(action: open) {
             Image(systemName: "text.badge.plus")
-                .font(.scaled(IconSize.standard, weight: .medium))
+                .font(.scaled(IconSize.standard, weight: .medium, inside: 44))
                 .foregroundStyle(BrandColor.muted500)
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())

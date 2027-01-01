@@ -12,6 +12,7 @@ data class ScheduleDecision(
     val connection: ScheduleDecisionConnection,
     val ours: ScheduleDecisionSnapshot? = null,
     val theirs: ScheduleDecisionSnapshot? = null,
+    val differences: ScheduleDecisionDifferences = ScheduleDecisionDifferences(),
     val refusal: ScheduleDecisionRefusal? = null,
 )
 
@@ -23,6 +24,9 @@ data class ScheduleDecisionConnection(val time_zone: String, val provider: Strin
 
 @Serializable
 data class ScheduleDecisionSnapshot(val start: String, val end: String, val time_zone: String, val title: String)
+
+@Serializable
+data class ScheduleDecisionDifferences(val description: Boolean = false)
 
 @Serializable
 data class ScheduleDecisionRefusal(val code: String)

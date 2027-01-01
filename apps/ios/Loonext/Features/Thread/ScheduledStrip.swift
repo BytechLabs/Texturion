@@ -94,11 +94,6 @@ private struct ScheduledText: View {
     private var canCancel: Bool { row.allowed_actions.allows("cancel") }
     private var ink: Color { row.isHeld && !row.isUnasked ? BrandColor.overdueAmber : BrandColor.muted500 }
     private var sendLabel: String { t(row.isUnasked ? "thread.send" : "thread.sendNow") }
-    private var sign: String {
-        if row.isOptedOut { return "bubble.left.and.exclamationmark.bubble.right" }
-        if row.isUnasked { return "ellipsis.bubble" }
-        return row.isHeld ? "exclamationmark.triangle" : "clock"
-    }
 
     private func t(_ key: String) -> String { AppStrings.translate(appLocale, key) }
 
@@ -180,7 +175,7 @@ private struct ScheduledText: View {
     /// When it goes, or why it hasn't, with the arrow of something that opens.
     private func line(opens: Bool) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Image(systemName: sign)
+            Image(systemName: row.sign)
                 .font(.scaled(IconSize.small))
                 .accessibilityHidden(true)
             Text(scheduledWords(row, locale: appLocale))
@@ -273,6 +268,15 @@ private struct ScheduledText: View {
     }
 }
 
+extension ScheduledMessage {
+    /// The same sign in the conversation and on the scheduled list.
+    var sign: String {
+        if isOptedOut { return "bubble.left.and.exclamationmark.bubble.right" }
+        if isUnasked { return "ellipsis.bubble" }
+        return isHeld ? "exclamationmark.triangle" : "clock"
+    }
+}
+
 /// When it goes out, or why it hasn't.
 func scheduledWords(_ row: ScheduledMessage, locale: String, now: Date = Date()) -> String {
     // The header and the foot of the conversation say why.
@@ -289,7 +293,7 @@ func scheduledWords(_ row: ScheduledMessage, locale: String, now: Date = Date())
     }
     if at <= now { return AppStrings.translate(locale, "thread.scheduledGoingOut") }
     // "8 AM" stays on one line.
-    return AppStrings.translate(locale, "thread.scheduledGoesOut", ["when": sendAtOf(row, locale: locale, inSentence: true)])
+    return AppStrings.translate(locale, "thread.scheduledGoesOut", ["when": sendAtOf(row, locale: locale)])
         .replacingOccurrences(of: #"(?<=\d) (?=(AM|PM|h)\b)"#, with: "\u{00A0}", options: .regularExpression)
 }
 
@@ -300,7 +304,14 @@ func scheduledMediaLabel(_ row: ScheduledMessage, locale: String?) -> String? {
     return attachmentLabel(kind: kind, count: media.count, locale: locale)
 }
 
-/// "Tue, 8:00 AM" in the DESTINATION's zone, and this device's when they differ (#539).
+/// "tomorrow 8 AM", on one clock.
+func sendAtLabel(_ at: Date, in timeZone: TimeZone = .current, locale: String?) -> String {
+    let clock = TaskClock(in: timeZone)
+    let when = TaskWhen(day: clock.day(of: at), at: at, booked: false)
+    return formatWhen(when, clock: clock, underHeading: false, locale: locale, phone: timeZone)
+}
+
+/// "Tue 8 AM" in the DESTINATION's zone, and this device's when they differ (#539).
 ///
 /// The zone stored on the row, not this device's: a dispatcher in Toronto
 /// looking at a send scheduled for a customer in Vancouver has to see the time
@@ -308,20 +319,15 @@ func scheduledMediaLabel(_ row: ScheduledMessage, locale: String?) -> String? {
 /// #228: `locale` is LAST and DEFAULTED, so `SendLaterTests` keeps calling this
 /// with one argument and keeps reading the English, while the row that knows its
 /// reader passes `appLocale`.
-func sendAtOf(_ row: ScheduledMessage, locale: String? = nil, inSentence: Bool = false) -> String {
+func sendAtOf(_ row: ScheduledMessage, locale: String? = nil) -> String {
     // A single ISO8601DateFormatter reads only one of the two shapes PostgREST sends.
     guard let at = parseSnoozeInstant(row.send_at) else { return "Scheduled" }
     let zone = TimeZone(identifier: row.clock_timezone) ?? .current
-    func said(_ timeZone: TimeZone) -> String {
-        guard inSentence else { return sendAtLabel(at, in: timeZone) }
-        let clock = TaskClock(in: timeZone)
-        let when = TaskWhen(day: clock.day(of: at), at: at, booked: false)
-        return formatWhen(when, clock: clock, underHeading: false, locale: locale, phone: timeZone)
-    }
+    func said(_ timeZone: TimeZone) -> String { sendAtLabel(at, in: timeZone, locale: locale) }
     let there = said(zone)
     if TwoClocks.sameClock(there, said(.current)) { return there }
     // The day is said once when it is the same day for both.
     let sameDay = TaskClock(in: zone).day(of: at) == TaskClock(in: .current).day(of: at)
-    let clock = inSentence ? TimestampFormat.briefClock(at, locale: locale) : clockOf(at, in: .current)
-    return TwoClocks.bothClocks(there, sameDay ? clock : said(.current), locale: locale)
+    let mine = sameDay ? TimestampFormat.briefClock(at, locale: locale) : said(.current)
+    return TwoClocks.bothClocks(there, mine, locale: locale)
 }

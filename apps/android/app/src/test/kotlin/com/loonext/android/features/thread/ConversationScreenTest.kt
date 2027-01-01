@@ -13,6 +13,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -24,7 +26,10 @@ import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
@@ -347,6 +352,122 @@ class ConversationScreenTest {
         press("Undo")
         waitFor("Quote for $1,850")
         assertTrue(server.sent.toString(), server.sent.any { it.startsWith("POST /v1/quotes/q1/undo-acceptance") })
+    }
+
+    private val heaters = listOf("Repair the one you have" to 48_000, "New 50 gallon tank" to 185_000, "Tankless heater" to 395_000)
+
+    private fun severalPrices(status: String = "viewed", task: String = "null", cents: Int = 48_000, chosen: Int? = null) =
+        quote(status, task, cents).replaceFirst(
+            "{",
+            """{"options":[${heaters.joinToString(",") { (name, price) -> """{"name":"$name","amount_cents":$price}""" }}],"chosen_option":$chosen,""",
+        )
+
+    @Test fun `a yes on the phone to one of several prices says which`() {
+        server.answer("POST /v1/quotes/q1/accept", """{"accepted":true}""")
+        val given = full()
+        show(Given(given.texts, given.events, given.payments, listOf(severalPrices()), given.tasks))
+        press("owed for")
+        waitFor("Quote for $480 to $3,950")
+        shoot("thread-work-several-prices")
+        press("Quote for $480 to $3,950")
+        waitFor("Tankless heater")
+        shoot("thread-several-prices-menu")
+        press("They said yes")
+        waitFor("Which price did they say yes to?")
+        val yes = compose.onNode(hasText("They said yes") and hasClickAction())
+        yes.assertIsNotEnabled()
+        shoot("thread-which-price")
+        press("New 50 gallon tank")
+        shoot("thread-which-price-chosen")
+        server.answer("GET /v1/quotes", """{"data":[${severalPrices("accepted", """{"id":"t1","booked":false}""", 185_000, chosen = 1).replace("Replace the water heater", "Replace the water heater: New 50 gallon tank")}],"next_cursor":null}""")
+        yes.performClick()
+        waitFor("Said yes to $1,850")
+        waitFor("Undo")
+        shoot("thread-several-prices-yes")
+        assertTrue(server.sent.toString(), "POST /v1/quotes/q1/accept {\"option\":1}" in server.sent)
+    }
+
+    @Test fun `several prices are said once, on the line`() {
+        show(Given(firstTexts, happened, quotes = listOf(severalPrices("draft"))))
+        waitFor("Quote for $480 to $3,950, not")
+        waitFor("Send quote")
+        shoot("thread-several-prices")
+    }
+
+    @Test fun `several prices are changed together, and back to one`() {
+        server.answer("PATCH /v1/quotes/q1", severalPrices("draft"))
+        val given = full()
+        show(Given(given.texts, given.events, given.payments, listOf(severalPrices("draft")), given.tasks))
+        press("owed for")
+        press("Quote for $480 to $3,950")
+        press("Change")
+        waitFor("Send for $480 to $3,950")
+        compose.onNode(hasText("The work") and hasSetTextAction()).assertIsFocused()
+        assertEquals("the way out stands where the plus was", 0, compose.onAllNodes(hasContentDescription("Send a quote or ask for a payment")).fetchSemanticsNodes().size)
+        shoot("thread-three-prices")
+        press("Remove price 3")
+        press("Remove price 2")
+        waitFor("Send for $480")
+        shoot("thread-back-to-one-price")
+        press("Save draft")
+        waitUntil { server.sent.any { it.startsWith("PATCH /v1/quotes/q1 {") && "\"amount_cents\":48000,\"options\":null" in it } }
+    }
+
+    @Test @Config(qualifiers = "w320dp-h700dp-xhdpi", fontScale = 1.6f)
+    fun `picture of three prices in French, small and large`() {
+        val given = full()
+        show(Given(given.texts, given.events, given.payments, listOf(severalPrices("draft")), given.tasks), locale = "fr-CA", fontScale = 1.6f)
+        press("depuis")
+        press("Soumission de")
+        waitFor("Tankless heater")
+        shoot("thread-several-prices-menu-fr")
+        compose.onNodeWithText("Supprimer la soumission").performScrollTo().assertIsDisplayed()
+        press("Modifier")
+        waitFor("Envoyer pour")
+        shoot("thread-three-prices-fr")
+        compose.onNodeWithContentDescription("Annuler").assertIsDisplayed()
+        compose.onNodeWithText("Enregistrer le brouillon").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Annuler").performScrollTo().performClick()
+        waitUntil { !shows("Envoyer pour") }
+        waitFor("Soumission de")
+    }
+
+    @Test @Config(qualifiers = "w320dp-h700dp-xhdpi")
+    fun `the way out of a form is in sight when it opens from the foot of a long list`() {
+        val given = full()
+        val paid = (1..3).map { owed("p$it", days = 9L - it, about = "Visit $it") }
+        show(Given(given.texts, given.events, paid, listOf(severalPrices("draft")), given.tasks), fontScale = 1.4f)
+        press("owed")
+        press("1 more")
+        compose.onNodeWithText("Quote for $480", substring = true).performScrollTo()
+        press("Quote for $480")
+        press("Change")
+        waitFor("Send for")
+        compose.onNodeWithContentDescription("Cancel").assertIsDisplayed()
+        compose.onNode(hasText("The work") and hasSetTextAction()).assertIsFocused().assertIsDisplayed()
+        shoot("thread-three-prices-from-the-foot")
+    }
+
+    @Test fun `picture of three prices in the dark`() {
+        val given = full()
+        show(Given(given.texts, given.events, given.payments, listOf(severalPrices("draft")), given.tasks), dark = true)
+        press("owed for")
+        press("Quote for $480 to $3,950")
+        press("Change")
+        waitFor("Send for $480 to $3,950")
+        shoot("thread-three-prices-dark")
+    }
+
+    @Test fun `picture of a no to every price`() {
+        val no = severalPrices("declined").dropLast(1) + ""","decided_at":"${at(1, "09:00")}"}"""
+        val given = full()
+        show(Given(given.texts, given.events, given.payments, listOf(no), given.tasks))
+        press("owed for")
+        waitFor("Said no to every price")
+        shoot("thread-several-prices-no")
+        press("Said no to every price")
+        waitFor("Quote again")
+        shoot("thread-several-prices-no-menu")
     }
 
     @Test fun `a quote that reminds them by itself waits quietly, says when, and is stopped from its menu`() {

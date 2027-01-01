@@ -904,7 +904,12 @@ export type {
   SchedulePreset,
 } from "./scheduled-send";
 export {
+  QUOTE_OPTIONS_MAX,
+  QUOTE_OPTION_NAME_MAX,
   QUOTE_STATUSES,
+  chosenQuoteWork,
+  highestQuotePrice,
+  lowestQuotePrice,
   canRemindAboutQuote,
   QUOTE_EXPIRY_DAYS,
   QUOTE_REMINDER_DAYS,
@@ -919,6 +924,7 @@ export {
   isQuoteDecidedForWinRate,
   isQuoteOutstanding,
   isQuoteStatus,
+  type QuoteOption,
   type QuoteState,
   type QuoteStatus,
   type QuoteStatusKey,
