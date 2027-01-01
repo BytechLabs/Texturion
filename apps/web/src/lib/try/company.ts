@@ -1,0 +1,110 @@
+import type { Locale } from "@loonext/shared";
+
+import { tryWords } from "@/i18n/sample-business";
+import type { CompanyView } from "@/lib/api/types";
+
+import { minutesAgo, zone } from "./clock";
+import { COMPANY, NUMBER } from "./ids";
+
+export const DAY = 24 * 60;
+
+/** The sample workspace, set up the way a new one is once its number works. */
+export function tryCompany(locale: Locale): CompanyView {
+  const words = tryWords(locale);
+  const fr = locale === "fr-CA";
+  const approved = {
+    status: "approved" as const, sole_proprietor: false, rejection_reason: null, submission_count: 1,
+    submitted_at: minutesAgo(190 * DAY), approved_at: minutesAgo(185 * DAY), rejected_at: null, deactivated_at: null,
+  };
+  return {
+    id: COMPANY,
+    name: words.business,
+    country: fr ? "CA" : "US",
+    us_texting_enabled: true,
+    requested_area_code: fr ? "514" : "415",
+    timezone: zone(),
+    plan: "pro",
+    signup_source: null,
+    billing_currency: fr ? "cad" : "usd",
+    subscription_status: "active",
+    current_period_start: minutesAgo(12 * DAY),
+    current_period_end: minutesAgo(-18 * DAY),
+    overage_cap_multiplier: 3,
+    registration_fee_paid_at: null,
+    canceled_at: null,
+    cancel_at_period_end: false,
+    winback_dismissed_at: null,
+    offramp_message: null,
+    offramp_opted_in_at: null,
+    business_hours: {},
+    business_hours_exceptions: [],
+    away_enabled: false,
+    away_message: null,
+    widget_number_id: null,
+    emergency_keyword_enabled: true,
+    emergency_keywords: null,
+    emergency_message: null,
+    emergency_reply_enabled: false,
+    emergency_reply_went_off: false,
+    after_hours_calls: "ring_everyone",
+    after_hours_greeting_id: null,
+    ring_strategy: "all",
+    ring_seconds: 45,
+    voicemail_greeting_id: null,
+    locale,
+    lead_chase_enabled: true,
+    lead_chase_crew_enabled: false,
+    hold_scheduled_on_reply: true,
+    hold_reminders_on_reply: true,
+    hold_rating_ask_on_reply: true,
+    hold_reminders_unverified_calendar: true,
+    rating_ask_enabled: false,
+    rating_ask_delay_hours: 4,
+    rating_ask_expiry_hours: 24,
+    rating_ask_cooldown_days: 30,
+    scheduled_text_expiry_hours: 24,
+    reminder_expiry_hours: 2,
+    auto_reply_cooldown_minutes: 180,
+    push_include_content: true,
+    mctb_enabled: false,
+    mctb_message: null,
+    first_message_identification: false,
+    quiet_hours_confirm_enabled: true,
+    tags_locked: false,
+    voicemail_greeting: null,
+    call_screening: "flag",
+    cnam_display_name: null,
+    caller_id_lookup: true,
+    cnam_submitted_at: null,
+    chosen_number_e164: null,
+    mfa_required_at: null,
+    mfa_grace_until: null,
+    pending_plan: null,
+    pending_plan_effective_at: null,
+    created_at: minutesAgo(200 * DAY),
+    updated_at: minutesAgo(DAY),
+    allowed_actions: [],
+    first_message_identification_suffix: null,
+    away_effective_message: "",
+    away_message_is_custom: false,
+    mctb_effective_message: "",
+    mctb_message_is_custom: false,
+    emergency_effective_message: "",
+    emergency_effective_keywords: [],
+    emergency_message_is_custom: false,
+    emergency_keywords_are_custom: false,
+    caller_id_effective: words.business,
+    caller_id_source: "company_name",
+    seat_limit: 15,
+    enabled_modules: [],
+    needs_you: null,
+    numbers: [{
+      id: NUMBER, status: "active", source: "provisioned", voice_enabled: true, country: fr ? "CA" : "US",
+      number_e164: fr ? "+15145550100" : "+14155550100", label: null, requested_area_code: fr ? "514" : "415",
+      created_at: minutesAgo(200 * DAY), failure_reason: null, provision_attempts: 0,
+    }],
+    registration: {
+      brand: { kind: "brand", ...approved }, campaign: { kind: "campaign", ...approved }, completion_step: null,
+    },
+  };
+}

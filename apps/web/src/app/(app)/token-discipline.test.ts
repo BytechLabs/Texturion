@@ -107,6 +107,11 @@ const ALLOWED = new Map<string, string>([
       "their site does not have",
   ],
   [
+    "lib/try/office.ts",
+    "D340: the colours of the sample business's tags. The server keeps a tag's colour as " +
+      "data, whatever a crew picked, and this file answers in its place",
+  ],
+  [
     "app/manifest.ts",
     "the PWA theme colour IS a literal by specification — the operating system " +
       "reads the value, and it has no concept of our tokens",

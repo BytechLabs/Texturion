@@ -149,7 +149,7 @@ export interface FilledVisit {
   carried?: boolean;
 }
 
-interface FilledWeek {
+export interface FilledWeek {
   /** Who the tasks nobody is on went to. Null when every task already has somebody. */
   people: string[] | null;
   visits: FilledVisit[];
