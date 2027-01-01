@@ -1438,6 +1438,7 @@ describe("PATCH /v1/messages/:id — done state (D14)", () => {
         due_at: null,
         conversation_id: CONVERSATION_ID,
         reminders_off: true,
+        companies: { locale: null, name: "Ace Plumbing", timezone: "America/Toronto" },
       },
     ]);
     const endpoints = stubRoute(restMatch(env, "GET", "webhook_endpoints"), () => [

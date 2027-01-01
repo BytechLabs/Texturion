@@ -1,24 +1,22 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { resolveDestinationClock } from "../messaging/destination-clock";
+import { visitClock } from "../messaging/destination-clock";
 import { unwrapOptional } from "../routes/core/http";
 import type { DispatchTask } from "./dispatch";
 
-/** On whose clock the customer of each task reads when their visit is. */
+/** On whose clock the text to the customer of each task says when their visit is. */
 export async function visitTexts(
   db: SupabaseClient, companyId: string, tasks: Pick<DispatchTask, "id" | "conversation_id">[],
 ) {
   const texts = await Promise.all(tasks.map(async (task) => {
     if (!task.conversation_id) return null;
-    const conversation = unwrapOptional<{ contact_phone_e164: string | null; contacts: { timezone: string | null } | null }>(
-      await db.from("conversations").select("contact_phone_e164,contacts(timezone)")
+    const conversation = unwrapOptional<{ contact_phone_e164: string | null; contacts: { timezone: string | null } | null; companies: { timezone: string } }>(
+      await db.from("conversations").select("contact_phone_e164,contacts(timezone),companies(timezone)")
         .eq("company_id", companyId).eq("id", task.conversation_id).maybeSingle(),
       "customer to tell",
     );
     if (!conversation?.contact_phone_e164) return null;
-    const { timezone, source } = await resolveDestinationClock(db, {
-      companyId, phoneE164: conversation.contact_phone_e164, contactTimezone: conversation.contacts?.timezone ?? null,
-    });
+    const { timezone, source } = visitClock(conversation.contacts?.timezone, conversation.companies.timezone);
     return { task_id: task.id, clock_timezone: timezone, clock_source: source };
   }));
   return texts.filter((text) => text !== null);

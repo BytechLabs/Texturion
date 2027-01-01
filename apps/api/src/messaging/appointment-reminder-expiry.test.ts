@@ -29,6 +29,7 @@ async function expiryHoursAfterDue(settings: Record<string, unknown>) {
       contact_phone_e164: "+16135550142",
       contacts: { timezone: "America/Toronto" },
     },
+    companies: { name: "Acme", locale: "en", timezone: "America/Toronto" },
   }));
   sb.on("GET", "/rest/v1/companies", () => [{ id: COMPANY, ...settings }]);
   sb.on("POST", "/rest/v1/rpc/api_sync_task_reminders", () => ({ outcome: "synced" }));

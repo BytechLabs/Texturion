@@ -87,8 +87,6 @@ describe("every setting's default is written once (#749)", () => {
 
   /** Lines that match by name but deliberately do not mean the setting's default. */
   const NOT_THE_SETTING: Record<string, string> = {
-    "messaging/appointment-reminders.ts: p_clock_timezone: clock?.timezone ?? \"UTC\",":
-      "the reminder clock's zone, on a call that only clears reminders; not the workspace's time zone",
     "calls/runtime.ts: timezone: company.timezone ?? \"\",":
       "a zone the router cannot place rings the whole crew (AH-R5); a guessed default could send the call to voicemail",
   };
