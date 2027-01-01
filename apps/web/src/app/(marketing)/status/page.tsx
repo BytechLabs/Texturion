@@ -53,13 +53,14 @@ export const metadata: Metadata = buildMetadata({
  */
 
 /**
- * #242: a KV read per request would be a cost center on a page that gets linked
- * during an incident, so the edge caches it for a minute. That is the whole
- * trade: an incident line can be up to 60s stale, and in exchange a link storm
- * cannot turn our status page into a bill. Sixty seconds is far inside the
- * fifteen-minute first-message window `docs/INCIDENT-COMMS.md` §3 commits to.
+ * #242: rendered on every visit, so an incident line written in KV shows at once.
+ *
+ * Not `revalidate`: finished pages are served from the files the build made
+ * (open-next.config.ts), which a running Worker cannot rewrite, so a timed page
+ * would show the line it was built with until the next release. KV keeps what it
+ * read for a minute in each place, so a link storm reads the same copy.
  */
-export const revalidate = 60;
+export const dynamic = "force-dynamic";
 
 /**
  * The page: read the live feed, then render.
