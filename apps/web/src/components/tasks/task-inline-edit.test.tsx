@@ -56,6 +56,13 @@ it("says when a task is due, and lets that be pressed to change it", () => {
   expect(screen.getByRole("button", { name: "Due Nov 27, 2099" })).toBeInstanceOf(Element);
 });
 
+it("keeps the words on the button together, and says the heading's day after them", () => {
+  const now = new Date("2026-12-28T20:00:00Z");
+  render(<InlineWhen underHeading clock={{ now, timeZone: "America/Toronto" }} task={{ ...task, due_at: "2026-12-29T15:30:00Z" }} />);
+  const due = screen.getByRole("button", { name: /^Due 10:30.+, tomorrow$/ });
+  expect(due.getAttribute("aria-label")).toContain(due.textContent);
+});
+
 it("opens the visit a task is booked for, to change it where it is", () => {
   render(<InlineWhen clock={{ ...clock, timeZone: "America/Toronto" }} task={{ ...task, scheduled_at: "2099-11-27T18:00:00Z" }} />);
   const visit = screen.getByRole("button", { name: /^Booked Nov 27, 2099/ });

@@ -186,6 +186,19 @@ describe("POST /v1/webrtc/token (D43)", () => {
     expect(w.token.calls[0].url.pathname).toContain("cred_existing");
   });
 
+  it("signs a phone in while a payment is late, so it can ring (D97)", async () => {
+    const w = world({ subscriptionStatus: "past_due" });
+    stubFetch(jwksRoute(auth), w.sb.route, w.create.route, w.token.route);
+
+    const res = await apiRequest(app, env, await auth.token(), "/v1/webrtc/token", {
+      companyId: COMPANY_ID,
+      method: "POST",
+      body: {},
+    });
+    expect(res.status).toBe(200);
+    expect(w.token.calls).toHaveLength(1);
+  });
+
   it("a non-active subscription is an honest 402 — no credential, no token", async () => {
     const w = world({ subscriptionStatus: "canceled" });
     stubFetch(jwksRoute(auth), w.sb.route, w.create.route, w.token.route);

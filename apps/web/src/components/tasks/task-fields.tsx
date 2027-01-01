@@ -1,6 +1,6 @@
 "use client";
 
-import { AlignLeft, CalendarClock, CalendarDays, Flag, ListChecks, MapPin, MessageSquare, Navigation, Plus, Repeat, Tag as TagIcon, User, Users, X } from "lucide-react";
+import { AlignLeft, CalendarClock, CalendarDays, Flag, ListChecks, MapPin, MessageSquare, Navigation, Plus, Repeat, Tag as TagIcon, TriangleAlert, User, Users, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState } from "react";
@@ -24,6 +24,7 @@ import { flattenPages } from "@/lib/api/pagination";
 import { useHasTeammates } from "@/lib/api/team";
 import type { Contact, Tag, TaskPriority } from "@/lib/api/types";
 import { formatPhone } from "@/lib/format/phone";
+import { formatScheduleDay } from "@/lib/format/time";
 import { cn } from "@/lib/utils";
 
 import { AssigneeField } from "./assignee-field";
@@ -52,6 +53,8 @@ export interface TaskFieldsProps {
   onDue: (due: TaskDue | null) => void;
   /** Late, and still open. */
   overdue?: boolean;
+  /** Somebody goes after the day it is due, and that day can still be met. */
+  missesDue?: boolean;
   /** What else is known about the date: that the customer confirmed, say. */
   dueMarks?: ReactNode;
   /** The tasks that have to be done first. */
@@ -120,7 +123,7 @@ type Detail = "checklist" | "due" | "customer" | "address" | "notes" | "priority
  */
 export function TaskFields({
   readOnly = false,
-  due, onDue, overdue, dueMarks, blockers, booking, bookedDay, assigneeIds, peopleAreNamed = false, onAssignees, customer, onCustomer, onMyWay, told, threadLink, reminder, address,
+  due, onDue, overdue, missesDue = false, dueMarks, blockers, booking, bookedDay, assigneeIds, peopleAreNamed = false, onAssignees, customer, onCustomer, onMyWay, told, threadLink, reminder, address,
   onAddress,  addressSource, notes, onNotes, onAddChecklist, priority, onPriority, labels, onAddLabel, onNewLabel, onRemoveLabel, repeat, onRepeat,
   repeatSaved = false, textingCustomer, onBook, finished, onAgain, nextOne, lastOne,
 }: TaskFieldsProps) {
@@ -174,10 +177,16 @@ export function TaskFields({
       {blockers}
       {booking}
       {isShown("due", due !== null && !done) && (
-        <FieldRow icon={CalendarDays} action={dueMarks} late={overdue}>
+        // Once somebody is going, its visit is the date to go by, as in the list.
+        <FieldRow
+          icon={missesDue ? TriangleAlert : CalendarDays}
+          iconClass={missesDue ? "text-warning" : undefined}
+          action={dueMarks}
+          late={overdue && !(bookedDay && bookedDay >= today)}
+        >
           {readOnly ? <FieldValue>{dueWords}</FieldValue> : (
             <DueField value={due} onCommit={onDue} defaultOpen={adding === "due"}>
-              <FieldButton empty={!due}>{dueWords}</FieldButton>
+              <FieldButton empty={!due} title={missesDue ? t("tasks.planWarnDue", { day: formatScheduleDay(due?.day ?? "", t.locale) }) : undefined}>{dueWords}</FieldButton>
             </DueField>
           )}
         </FieldRow>
@@ -218,7 +227,7 @@ export function TaskFields({
       {reminder}
       {isShown("address", address !== "") && <FieldRow
         icon={MapPin}
-        action={address && (
+        action={repeatSaved && address && (
           <Button asChild variant="ghost" size="sm" className="px-2 text-app-muted">
             <a href={routeHref([address])} target="_blank" rel="noopener noreferrer">
               <Navigation strokeWidth={1.75} aria-hidden />

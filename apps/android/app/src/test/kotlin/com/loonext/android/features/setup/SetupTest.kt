@@ -278,7 +278,7 @@ class SetupTest {
         waitForText("Pick your business number")
         compose.onNodeWithContentDescription("Back").performClick()
         compose.onNode(hasText("Business name") and hasSetTextAction()).assertTextContains("Harbour Painting")
-        assertFalse("They have a workspace", shows("Joining a team? Open the invite they sent you."))
+        assertFalse("They have a workspace", shows("Joining a team? Open the link in your invite."))
     }
 
     @Test

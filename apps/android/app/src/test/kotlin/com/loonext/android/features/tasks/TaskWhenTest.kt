@@ -45,6 +45,20 @@ class TaskWhenTest {
         assertEquals("Was due today 8 AM", words(task("a", dueAt = at(23, 8))))
         assertEquals("Today 8 AM", words(task("a", dueAt = at(23, 8)), underHeading = true))
         assertEquals("tomorrow 9 AM", words(task("a", scheduledAt = at(24, 9))))
+        assertEquals("Due", words(task("a", dueOn = "2026-12-24"), underHeading = true))
+        assertEquals("Due 9 AM", words(task("a", dueAt = at(24, 9)), underHeading = true))
+        assertEquals("9 AM", words(task("a", scheduledAt = at(24, 9)), underHeading = true))
+    }
+
+    @Test
+    fun `a visit after the day a task is due names that day, while it can still be met`() {
+        fun missed(due: Int, on: Int = 28) = dueBeforeVisit(task("a", dueOn = "2026-12-$due", scheduledAt = at(on, 9)), now)
+        assertEquals(LocalDate.of(2026, 12, 24), missed(24))
+        assertEquals(LocalDate.of(2026, 12, 23), dueBeforeVisit(task("a", dueAt = at(23, 18), scheduledAt = at(28, 9)), now))
+        assertNull(missed(28))
+        assertNull(missed(22))
+        assertNull(dueBeforeVisit(task("a", dueOn = "2026-12-24", scheduledAt = at(28, 9)).copy(done = true), now))
+        assertNull(dueBeforeVisit(task("a", dueOn = "2026-12-24"), now))
     }
 
     @Test
@@ -109,14 +123,14 @@ class TaskWhenTest {
         val visit = taskWhen(task("a", scheduledAt = at(24, 9)), now)!!
         val vancouver = ZoneId.of("America/Vancouver")
         assertEquals("tomorrow 9 AM EST", formatWhen(visit, now, MessageLocale.EN, phone = vancouver))
-        assertEquals("demain 9 h HNE", formatWhen(visit, now, MessageLocale.FR_CA, phone = vancouver))
+        assertEquals("demain 9\u00A0h HNE", formatWhen(visit, now, MessageLocale.FR_CA, phone = vancouver))
         assertEquals("tomorrow 9 AM", formatWhen(visit, now, MessageLocale.EN, phone = ZoneId.of("America/New_York")))
     }
 
     @Test
     fun `the words read as French`() {
-        assertEquals("demain 9 h", said(task("a", scheduledAt = at(24, 9)), locale = MessageLocale.FR_CA))
-        assertEquals("aujourd'hui 17 h 30", said(task("a", dueAt = at(23, 17, 30)), locale = MessageLocale.FR_CA))
+        assertEquals("demain 9\u00A0h", said(task("a", scheduledAt = at(24, 9)), locale = MessageLocale.FR_CA))
+        assertEquals("aujourd'hui 17\u00A0h\u00A030", said(task("a", dueAt = at(23, 17, 30)), locale = MessageLocale.FR_CA))
         assertEquals("20 janv.", said(task("a", dueOn = "2027-01-20"), locale = MessageLocale.FR_CA))
         assertEquals("1 sept. 2027", said(task("a", dueOn = "2027-09-01"), locale = MessageLocale.FR_CA))
     }

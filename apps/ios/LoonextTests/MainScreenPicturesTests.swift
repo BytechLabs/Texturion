@@ -93,6 +93,97 @@ final class MainScreenPicturesTests: XCTestCase {
         }
     }
 
+    /// A customer's words, and the address Lou found in them.
+    private struct TextToUse {
+        let name: String
+        let words: String
+        var address = "null"
+        var width = CGFloat(390)
+        var locale = MessageLocale.en
+    }
+
+    private let long = TextToUse(
+        name: "text",
+        words: """
+        Hi, our furnace stopped blowing warm air. Can you come look this week? We're at 22 Elm St. \
+        The side door is open after four, and please mind the dog, she is friendly but jumps up at \
+        everybody who comes in. Thank you, Rita Moreau
+        """,
+        address: #"{"street":"22 Elm St","city":"Kingston"}"#
+    )
+    private let short = TextToUse(name: "short", words: "No hot water")
+    private let french = TextToUse(
+        name: "french",
+        words: "Bonjour, notre fournaise ne chauffe plus. Pouvez-vous passer cette semaine? On est au 22 rue Elm.",
+        address: #"{"street":"22 rue Elm","city":"Gatineau"}"#,
+        width: 360, locale: MessageLocale.frCA
+    )
+
+    private func message(_ text: TextToUse) -> String {
+        """
+        {"id":"\(text.name)","conversation_id":"c1","direction":"inbound","body":"\(text.words)","created_at":"\(ago(1))"}
+        """
+    }
+
+    private let nobodyElse = """
+    {"data":[{"id":"mem1","user_id":"u1","role":"owner","deactivated_at":null,"created_at":"2026-01-01T00:00:00Z",
+    "display_name":"Sam Rivera"}],"next_cursor":null}
+    """
+
+    func testATaskFromAText() async throws {
+        for text in [long, short, french] {
+            let source = NewTaskContext.text(
+                try JSONDecoder().decode(Message.self, from: Data(message(text).utf8)),
+                from: "(613) 555-0177", locale: text.locale
+            )
+            try await keepPictures(
+                "task from \(text.name)", width: text.width, height: 700, locale: text.locale,
+                answers: [
+                    "GET /v1/members": nobodyElse,
+                    "GET /v1/company/ai-settings": "{}",
+                    "POST /v1/tasks/enrich": #"{"address":\#(text.address),"address_provenance":"message"}"#,
+                ],
+                // What Lou read is kept for the next time, so the dark one doesn't ask again.
+                until: "GET /v1/company/ai-settings", settle: .seconds(1)
+            ) { server in
+                NewTaskSheet(
+                    graph: AppGraph(sessionStore: signedInStore(), transport: server), companyId: "c1",
+                    source: source, onCreated: { _ in }
+                )
+            }
+        }
+    }
+
+    /// Its page afterwards. A short text is the whole name, so it isn't there a second time.
+    func testThePageOfATaskFromAText() async throws {
+        for text in [long, short, french] {
+            let route = "GET /v1/tasks/t1"
+            let nothing = #"{"data":[],"next_cursor":null}"#
+            let task = """
+            {"id":"t1","company_id":"co-1","number":12,"title":"\(TaskName.fromText(text.words))","description":"",
+            "created_by_user_id":"u1","created_at":"\(ago(1))","updated_at":"\(ago(1))","done":false,"status":"open",
+            "allowed_actions":["complete","trash"],"assignee_ids":["u1"],"conversation_id":"c1","message_id":"\(text.name)",
+            "contact":{"id":"k1","name":"Rita Moreau"},"source":{"kind":"message","id":"\(text.name)"},
+            "source_message":\(message(text))}
+            """
+            try await keepPictures(
+                "page of task from \(text.name)", width: text.width, height: 700, locale: text.locale,
+                answers: [
+                    route: task, "\(route)/links": nothing, "\(route)/activity": nothing,
+                    "\(route)/record-activity": nothing, "GET /v1/members": nobodyElse, "GET /v1/tags": nothing,
+                ],
+                until: route, settle: .seconds(1)
+            ) { server in
+                NavigationStack {
+                    TaskDetailView(
+                        graph: AppGraph(sessionStore: signedInStore(), transport: server), companyId: "co-1",
+                        me: A11yFixtureData.me(), taskId: "t1", onOpenConversation: { _, _ in }
+                    )
+                }
+            }
+        }
+    }
+
     func testTheCalls() async throws {
         for phone in phones {
             try await keepPictures(

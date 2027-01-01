@@ -219,8 +219,9 @@ private struct LeadWords {
         userId.flatMap { viewer.memberNames[$0] } ?? t("thread.teammate")
     }
 
-    /// "Sam", "Sam and you", "Sam, Alex, and Dana".
+    /// "Sam", "Sam and you", "Sam, Alex, and Dana". Somebody who works alone knows that it's theirs.
     private func crew(_ task: TaskItem) -> String? {
+        if viewer.memberNames.count <= 1, task.assigneeIds.allSatisfy({ $0 == viewer.userId }) { return nil }
         let names = task.assigneeIds.map { $0 == viewer.userId ? t("thread.you") : name($0) }
         return names.isEmpty ? nil : listed(names, locale: locale)
     }

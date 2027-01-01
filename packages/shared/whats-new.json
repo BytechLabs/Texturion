@@ -10,6 +10,58 @@
   ],
   "entries": [
     {
+      "id": "runningLate",
+      "date": "2027-01-01",
+      "href": "/tasks/planner",
+      "en": {
+        "title": "Running late? Move the rest of your day",
+        "body": "Press Running late under On my way, or on a name in the Planner. Pick 30 minutes, 1 hour or 2 hours, see the new times, and the rest of the day moves. Press Send, and each customer gets their new time by text."
+      },
+      "fr": {
+        "title": "En retard ? Repoussez le reste de la journée",
+        "body": "Touchez Signaler un retard sous En route, ou un nom dans le Planificateur. Choisissez 30 minutes, 1 heure ou 2 heures, et le reste de la journée suit. Touchez Envoyer, et chaque client reçoit sa nouvelle heure par texto."
+      }
+    },
+    {
+      "id": "worksAlone",
+      "date": "2027-01-01",
+      "href": "/tasks",
+      "en": {
+        "title": "Simpler when you work alone",
+        "body": "If you are the only one in your workspace, every task is yours, a note is a note to yourself, and nothing asks you to assign or share. It all comes back when you add somebody to your team."
+      },
+      "fr": {
+        "title": "Plus simple quand il n’y a que vous",
+        "body": "S’il n’y a que vous dans l’espace, chaque tâche est à vous, une note est pour vous, et rien ne vous demande d’assigner ou de partager. Tout revient dès que vous ajoutez quelqu’un à l’équipe."
+      }
+    },
+    {
+      "id": "shortTaskNames",
+      "date": "2027-01-01",
+      "href": "/tasks",
+      "en": {
+        "title": "Tasks made from a text get a short name",
+        "body": "Make a task from \"Hi, our furnace stopped blowing warm air. Can you come look?\" and it is called \"Furnace stopped blowing warm air\". The whole text stays on the task, and you can change the name."
+      },
+      "fr": {
+        "title": "Un nom court pour une tâche tirée d’un texto",
+        "body": "Le texto « Bonjour, notre fournaise ne chauffe plus. Pouvez-vous passer? » donne la tâche « Fournaise ne chauffe plus ». Le texto entier reste sur la tâche, et vous pouvez changer le nom."
+      }
+    },
+    {
+      "id": "dueBeforeVisit",
+      "date": "2027-01-01",
+      "href": "/tasks",
+      "en": {
+        "title": "See when a visit comes too late",
+        "body": "Book or move a visit past the day its task is due, and you see a warning before you save. It stays in your task list until the date fits. A task you booked again no longer counts as overdue."
+      },
+      "fr": {
+        "title": "Voyez quand une visite arrive trop tard",
+        "body": "Planifiez une visite après l’échéance de sa tâche, et un avertissement s’affiche avant d’enregistrer. Il reste dans vos tâches. Une tâche planifiée de nouveau n’est plus en retard."
+      }
+    },
+    {
       "id": "changesShowRightAway",
       "date": "2027-01-01",
       "href": "/contacts",

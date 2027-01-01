@@ -21,7 +21,7 @@ object SetupStrings : AppStrings.Section {
         "setup.newNumberInstead" to "Get a new number instead",
         "setup.emergencyCalls" to
             "Loonext can't place emergency calls. Use your phone to dial 911.",
-        "setup.joiningTeam" to "Joining a team? Open the invite they sent you.",
+        "setup.joiningTeam" to "Joining a team? Open the link in your invite.",
 
         // -- Moving a number from another carrier ------------------------------
         "setup.moveCarrierTitle" to "Your current carrier account",
@@ -84,7 +84,7 @@ object SetupStrings : AppStrings.Section {
         "setup.emergencyCalls" to
             "Loonext ne peut pas passer d’appels d’urgence. Composez le 911 sur votre téléphone.",
         "setup.joiningTeam" to
-            "Vous rejoignez une équipe ? Ouvrez l'invitation reçue.",
+            "Vous rejoignez une équipe ? Ouvrez le lien de votre invitation.",
 
         "setup.moveCarrierTitle" to "Votre compte chez l'opérateur actuel",
         "setup.moveBillingPhone" to "Numéro de téléphone de facturation (s'il est différent)",

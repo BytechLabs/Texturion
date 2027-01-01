@@ -10,7 +10,7 @@
  */
 import { INTERNAL_ERROR_CODE } from "@loonext/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "@/lib/api/error";
@@ -323,6 +323,42 @@ describe("CompanyProvider failure states", () => {
     expect(sentence.parentElement?.className).toContain("app-scope");
     expect(sentence.parentElement?.className).toContain("font-golos");
     expect(screen.getByRole("button", { name: "Sign out" })).toBeInstanceOf(Element);
+  });
+
+  it("says that it can't load while it goes on trying, and opens once it can", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let hasSignal = false;
+    api.mockImplementation(async (_path, options) => {
+      if (!hasSignal) throw new TypeError("Failed to fetch");
+      return options?.companyId ? { ...me, company } : me;
+    });
+    mount();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(screen.getByText("Loading your workspace…")).toBeInstanceOf(Element);
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(screen.getByText(/couldn't load your workspace/i)).toBeInstanceOf(Element);
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInstanceOf(Element);
+
+    hasSignal = true;
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(screen.getByText(`shell for ${COMPANY}`)).toBeInstanceOf(Element);
+    vi.useRealTimers();
+  });
+
+  it("tries again at once when asked, not when the next try was due", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let hasSignal = false;
+    api.mockImplementation(async (_path, options) => {
+      if (!hasSignal) throw new TypeError("Failed to fetch");
+      return options?.companyId ? { ...me, company } : me;
+    });
+    mount();
+    await vi.advanceTimersByTimeAsync(8000);
+    hasSignal = true;
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await vi.advanceTimersByTimeAsync(500);
+    expect(screen.getByText(`shell for ${COMPANY}`)).toBeInstanceOf(Element);
+    vi.useRealTimers();
   });
 
   it("draws the loading card in the app's face", () => {

@@ -1,7 +1,7 @@
 "use client";
 
 import { roleHasCapability } from "@loonext/shared";
-import { Check, ChevronDown, X } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -199,12 +199,13 @@ function OwnerChecklist({
   const t = useT();
   const company = useCompany();
   const conversations = useConversations({});
+  // The count starts again each month, and their own first reply stays sent.
   const usage = useUsage({ enabled: !replied });
+  const firsts = useMemberFirsts(!replied && usage.data?.used_segments === 0);
   const members = useMembers();
 
   const listed = conversations.data?.pages.flatMap((page) => page.data) ?? [];
-  const replyDone = replied || (usage.data?.used_segments ?? 0) > 0 ||
-    listed.some(({ last_message: last }) => last?.direction === "outbound");
+  const replyDone = replied || (usage.data?.used_segments ?? 0) > 0 || firsts.data?.replied === true;
   useEffect(() => {
     if (replyDone && !replied) onReplied();
   }, [replyDone, replied, onReplied]);
@@ -222,10 +223,10 @@ function OwnerChecklist({
   if (
     !company.data ||
     !conversations.data ||
-    (!replied && !usage.data) ||
+    (!replyDone && (!usage.data || !firsts.data)) ||
     !members.data
   ) {
-    const isLoading = [company, conversations, usage, members].some((query) => query.isLoading);
+    const isLoading = [company, conversations, usage, firsts, members].some((query) => query.isLoading);
     return isLoading ? <ChecklistSkeleton /> : null;
   }
 
@@ -303,9 +304,30 @@ function ChecklistSkeleton() {
   );
 }
 
+/** Puts the list away for good. */
+function DismissButton({ title, onDismiss }: { title: string; onDismiss: () => void }) {
+  const t = useT();
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon-sm"
+      className="mr-1.5"
+      aria-label={t("inbox.startedDismissAria", { title: title.toLowerCase() })}
+      onClick={onDismiss}
+    >
+      <X className="size-4" strokeWidth={1.75} aria-hidden />
+    </Button>
+  );
+}
+
+const CARD_CLASS = "rounded-lg border border-border bg-card";
+
 /**
  * One line with the next step, which opens the whole list. It sits above the
- * inbox, so it takes one row and no more until somebody asks.
+ * inbox, so it takes one row and no more until somebody asks. Once only inviting
+ * somebody is left, the line leads there and can be put away at once: whoever
+ * works alone has nobody to invite.
  */
 function ChecklistCard({
   title,
@@ -318,12 +340,24 @@ function ChecklistCard({
 }) {
   const t = useT();
   const [isOpen, setIsOpen] = useState(false);
-  const next = items.find((item) => !item.done);
+  const left = items.filter((item) => !item.done);
+  const next = left.at(0);
+  if (left.length === 1 && next?.href && !next.hint) {
+    return (
+      <section aria-label={title} className={cn(CARD_CLASS, "flex items-center")}>
+        <Link
+          href={next.href}
+          className="flex min-h-11 min-w-0 flex-1 items-center gap-0.5 rounded-lg px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+        >
+          {next.label}
+          <ChevronRight className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden />
+        </Link>
+        <DismissButton title={title} onDismiss={onDismiss} />
+      </section>
+    );
+  }
   return (
-    <section
-      aria-label={title}
-      className="rounded-lg border border-border bg-card"
-    >
+    <section aria-label={title} className={CARD_CLASS}>
       <div className="flex items-center">
         <button
           type="button"
@@ -340,19 +374,7 @@ function ChecklistCard({
             aria-hidden
           />
         </button>
-        {isOpen && (
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            className="mr-1.5"
-            aria-label={t("inbox.startedDismissAria", {
-              title: title.toLowerCase(),
-            })}
-            onClick={onDismiss}
-          >
-            <X className="size-4" strokeWidth={1.75} aria-hidden />
-          </Button>
-        )}
+        {isOpen && <DismissButton title={title} onDismiss={onDismiss} />}
       </div>
       {isOpen && (
         <ul className="space-y-2.5 px-3 pb-3">

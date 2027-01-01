@@ -59,6 +59,20 @@ describe(tasksNeedingToday, () => {
     ).toBe(1);
   });
 
+  it("does not count one that was due earlier and is booked again for later", () => {
+    expect(
+      tasksNeedingToday(
+        [
+          { overdue: false, due_on: "2026-08-03", scheduled_at: "2026-08-07T13:00:00Z" },
+          { overdue: false, due_at: "2026-08-04T15:00:00Z", scheduled_at: "2026-08-07T13:00:00Z" },
+          { overdue: false, due_on: "2026-08-05", scheduled_at: "2026-08-07T13:00:00Z" },
+        ],
+        TORONTO,
+        "2026-08-05",
+      ),
+    ).toBe(1);
+  });
+
   it("counts a task they are booked on today, once, whatever its due date", () => {
     expect(
       tasksNeedingToday(

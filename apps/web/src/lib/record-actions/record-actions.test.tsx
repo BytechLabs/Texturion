@@ -96,7 +96,7 @@ describe("#712 conversation", () => {
       urgent: false,
       assignedUserId: null,
     },
-    members: [{ id: "u-1", name: "Sam", isYou: true }],
+    members: [{ id: "u-1", name: "Sam", isYou: true }, { id: "u-2", name: "Dana", isYou: false }],
     blocked: false,
     unblocking: false,
     surface: { openHref: "/inbox/c-1", hasCatchUp: false },
@@ -104,6 +104,11 @@ describe("#712 conversation", () => {
   };
   const build = (canWrite: boolean, canDelete: boolean) =>
     buildConversationActions({ ...base, viewer: { canWrite, canDelete } });
+
+  it("assigns nothing where there is only one person", () => {
+    const alone = buildConversationActions({ ...base, members: base.members.slice(0, 1), viewer: { canWrite: true, canDelete: true } });
+    expect(alone.find(({ id }) => id === "assign")?.allowed).toBe(false);
+  });
 
   expectOneList("owner on an inbox row", build(true, true), [
     "open", "open-new-tab", "mark-unread", "assign", "close", "pin", "later", "mute", "stop-block-delete",

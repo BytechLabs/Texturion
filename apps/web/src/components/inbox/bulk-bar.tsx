@@ -8,6 +8,7 @@ import { TagChecklist } from "@/components/ui/tag-checklist";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { useT } from "@/i18n/provider";
 import { useTags } from "@/lib/api/tags";
+import { useHasTeammates } from "@/lib/api/team";
 import { canEscalate, isEmpty, selectionCount } from '@/lib/inbox/bulk-selection';
 import type { BulkSelection } from '@/lib/inbox/bulk-selection';
 import type { RecordAction } from "@/lib/record-actions/types";
@@ -66,6 +67,7 @@ export function BulkBar({
 }) {
   const t = useT();
   const memberNames = useMemberNames();
+  const hasTeammates = useHasTeammates();
   const tags = useTags();
   const hasPicked = !isEmpty(selection);
   const showEscalate = canEscalate(selection, loadedIds, hasMore);
@@ -107,7 +109,7 @@ export function BulkBar({
       label: t("inbox.bulkAssignTo"),
       icon: UserPlus,
       group: "state",
-      allowed: hasPicked,
+      allowed: hasPicked && hasTeammates,
       panel: (
         <>
           {[...memberNames.entries()].map(([userId, name]) => (

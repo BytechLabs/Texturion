@@ -19,7 +19,7 @@ enum SetupStrings {
             "setup.ownNumberTollFree": "Only US and Canadian local numbers can move here, not toll-free ones.",
             "setup.newNumberInstead": "Get a new number instead",
             "setup.emergencyCalls": "Loonext can't place emergency calls. Use your phone to dial 911.",
-            "setup.joiningTeam": "Joining a team? Open the invite they sent you.",
+            "setup.joiningTeam": "Joining a team? Open the link in your invite.",
             "setup.moveCarrierTitle": "Your current carrier account",
             "setup.moveBillingPhone": "Billing phone number (if different)",
             "setup.moveCarrierMissing": "Fill in the account holder, authorized person, and account number.",
@@ -73,7 +73,7 @@ enum SetupStrings {
             "setup.emergencyCalls":
                 "Loonext ne peut pas passer d’appels d’urgence. Composez le 911 sur votre téléphone.",
             "setup.joiningTeam":
-                "Vous rejoignez une équipe ? Ouvrez l'invitation reçue.",
+                "Vous rejoignez une équipe ? Ouvrez le lien de votre invitation.",
             "setup.moveCarrierTitle": "Votre compte chez l'opérateur actuel",
             "setup.moveBillingPhone": "Numéro de téléphone de facturation (s'il est différent)",
             "setup.moveCarrierMissing":

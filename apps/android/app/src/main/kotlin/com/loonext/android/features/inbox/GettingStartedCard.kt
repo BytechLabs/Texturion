@@ -2,13 +2,16 @@ package com.loonext.android.features.inbox
 
 import android.content.Context
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Icon
@@ -25,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -123,7 +127,8 @@ suspend fun loadStartedSteps(
                 ownerSteps(
                     numbers = company.numbers,
                     hasConversation = hasConversation,
-                    usedSegments = repo.usage(companyId).used_segments,
+                    // The count starts again each month, and their own first reply stays sent.
+                    hasReplied = repo.usage(companyId).used_segments > 0 || meRepo.firsts(companyId).replied,
                     activeMemberCount = countActiveMembers(repo.members(companyId).data),
                     locale = locale,
                 )
@@ -169,6 +174,38 @@ fun GettingStartedCard(
     val stepDone = t("inbox.startedStepDone")
     val stepNotDone = t("inbox.startedStepNotDone")
 
+    val putAway = {
+        haptics.tap()
+        markDismissed(context, companyId, kind)
+        dismissed = true
+    }
+    // Only inviting somebody is left. Whoever works alone has nobody to invite, so it can be put away at once.
+    val last = next.takeIf { step -> step.hint == null && steps.count { !it.done } == 1 }?.let(actionFor)
+    if (last != null) {
+        PaperCard(modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier
+                        .weight(1f)
+                        .clickable(role = Role.Button, onClick = last)
+                        .heightIn(min = 48.dp)
+                        .padding(start = 14.dp, top = 8.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(next.label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f, fill = false))
+                    Icon(
+                        Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(IconSize.Default),
+                    )
+                }
+                PutAway(title, putAway)
+            }
+        }
+        return
+    }
+
     PaperCard(modifier.fillMaxWidth()) {
         Row(Modifier.padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             ItemRow(
@@ -179,23 +216,7 @@ fun GettingStartedCard(
                 haptics.tap()
                 isOpen = !isOpen
             }
-            if (isOpen) {
-                IconButton(
-                    onClick = {
-                        haptics.tap()
-                        markDismissed(context, companyId, kind)
-                        dismissed = true
-                    },
-                    modifier = Modifier.asButton(),
-                ) {
-                    Icon(
-                        Icons.Outlined.Close,
-                        contentDescription = t("inbox.startedDismissAria", "title" to title.lowercase()),
-                        modifier = Modifier.size(IconSize.Default),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
+            if (isOpen) PutAway(title, putAway)
         }
         if (isOpen) {
             Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 6.dp)) {
@@ -214,6 +235,19 @@ fun GettingStartedCard(
                 }
             }
         }
+    }
+}
+
+/** Puts the list away for good. */
+@Composable
+private fun PutAway(title: String, onPress: () -> Unit) {
+    IconButton(onClick = onPress, modifier = Modifier.asButton()) {
+        Icon(
+            Icons.Outlined.Close,
+            contentDescription = t("inbox.startedDismissAria", "title" to title.lowercase()),
+            modifier = Modifier.size(IconSize.Default),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

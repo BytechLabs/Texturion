@@ -45,6 +45,7 @@ import java.io.File
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
 import kotlinx.serialization.encodeToString
@@ -241,6 +242,18 @@ class TaskDetailTest {
 
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(sdk = [34], qualifiers = "w390dp-h844dp-xhdpi")
+    fun `a customer without a name is their number`() {
+        show(
+            """"contact":{"id":"c1","name":null,"phone_e164":"+16135550177"},"conversation_id":"th1","message_id":"m1"""",
+            """"source":{"kind":"message","id":"m1"},"source_message":{"id":"m1","body":"Hi, our sink leaks. Rita","created_at":"2026-01-01T00:00:00Z","direction":"inbound"}""",
+        )
+        waitForText("(613) 555-0177")
+        compose.keepPicture("task-for-a-number")
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `a task is booked on its own page, which is still there afterwards`() {
         plan()
         show(""""assignee_ids":["usr_2"]""")
@@ -282,6 +295,15 @@ class TaskDetailTest {
             """{"id":"b$at","starts_at":"$start","assignee_ids":${Json.encodeToString(crew)}}"""
         }
         return """"scheduled_at":"$nine","visits":[${all.joinToString()}]"""
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `a task whose visit comes after its due date says both`() {
+        show(""""assignee_ids":["usr_1"],"scheduled_at":"$nine","due_on":"${LocalDate.now()}"""")
+        compose.onNodeWithText("Booked tomorrow 9 AM", substring = true).assertExists()
+        compose.onNodeWithText("Due today").assertExists()
+        compose.keepPicture("visit-after-due")
     }
 
     @Test
@@ -334,6 +356,43 @@ class TaskDetailTest {
             listOf("""POST /v1/messages/send {"conversation_id":"th1","body":"En route - environ 20 minutes."}"""),
             server.sent.toList(),
         )
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `somebody late pushes their day back from the task they were going to`() {
+        val day = LocalDate.now(ZoneOffset.UTC)
+        server.answer(
+            "GET /v1/planner/late",
+            """{"to":"$day","visits":[
+                {"task_id":"t1","title":"Fix the sink","date":"$day","start":"10:30","end":"11:30","was":{"start":"10:00","end":"11:00"},"assignee_ids":["usr_1"]},
+                {"task_id":"t2","title":"Paint the hallway","date":"$day","start":"12:00","end":"14:00","was":{"start":"11:30","end":"13:30"},"assignee_ids":["usr_1","usr_2"]}
+            ],"save":[{"id":"b1","task_id":"t1","assignee_id":"usr_1","date":"$day","start":"10:30","end":"11:30"}],"texts":["t1"]}""",
+        )
+        server.answer(
+            "PUT /v1/planner/bookings",
+            """{"week":{"today":"$day","days":[],"people":[],"tasks":[],"bookings":[]},"undo":{"remove":["b1"]},"offers":[
+                {"id":"s1","task_id":"t1","conversation_id":"th1","recipient":"Maria Alvarez","visit":{"at":"${day}T10:30:00Z","on":null,"timezone":"UTC"},
+                 "body":"Brightside Plumbing is running late, sorry. Your appointment is now at about 10:30 AM. Reply here if you need a different time."},
+                {"id":"s2","task_id":"t2","conversation_id":"th2","recipient":"Ana Whitfield","visit":{"at":"${day}T12:00:00Z","on":null,"timezone":"UTC"},
+                 "body":"Brightside Plumbing is running late, sorry. Your appointment is now at about 12:00 PM. Reply here if you need a different time."}
+            ]}""",
+        )
+        show(today("$onMyWayWords,\"late\":true"))
+        press("On my way")
+        waitForText("Running late")
+        compose.keepPicture("on-my-way-or-late")
+        press("Running late")
+        waitForText("Was 11:30")
+        compose.keepPicture("running-late-from-task")
+        press("Push back visits")
+        waitForSent(1)
+        waitForText("2 visits pushed back.")
+        waitForText("Text 2 customers about it?")
+        compose.keepPicture("pushed-back")
+        val change = server.sent.single()
+        assertTrue(change, change.startsWith("PUT /v1/planner/bookings"))
+        assertTrue(change, "\"late\":true" in change && "\"texts\":[\"t1\"]" in change)
     }
 
     @Test

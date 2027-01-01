@@ -44,6 +44,17 @@ export function hasVisitAhead(task: Pick<DatedTask, "scheduled_at">, { now, time
   return dayInZone(new Date(task.scheduled_at), timeZone) >= dayInZone(now, timeZone);
 }
 
+/**
+ * The day a task is due, when its visit comes later and that day can still be met. A task that
+ * repeats breaks no promise: the repeat made its due date.
+ */
+export function dueBeforeVisit(task: DatedTask & Pick<Task, "done" | "repeat">, clock: TaskClock): string | null {
+  if (!task.scheduled_at || task.done || task.repeat) return null;
+  const due = taskWhen({ ...task, scheduled_at: null }, clock)?.day;
+  if (!due || due < dayInZone(clock.now, clock.timeZone)) return null;
+  return visitWhen(task.scheduled_at, clock).day > due ? due : null;
+}
+
 export function visitWhen(at: string, { timeZone }: Pick<TaskClock, "timeZone">): TaskWhen {
   return { day: dayInZone(new Date(at), timeZone), at, booked: true };
 }

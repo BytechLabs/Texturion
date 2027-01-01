@@ -97,7 +97,7 @@ class GettingStartedLogicTest {
 
     @Test
     fun `credits the setup already done, so the bar never starts at zero`() {
-        val steps = ownerSteps(emptyList(), false, 0, 1, locale)
+        val steps = ownerSteps(emptyList(), false, false, 1, locale)
         assertEquals("signup", steps.first().key)
         assertTrue(steps.first().done)
         assertNull(steps.first().hint)
@@ -105,19 +105,19 @@ class GettingStartedLogicTest {
 
     @Test
     fun `marks the number done only when one is actually active`() {
-        val provisioning = ownerSteps(listOf(number("provisioning")), false, 0, 1, locale)
+        val provisioning = ownerSteps(listOf(number("provisioning")), false, false, 1, locale)
         val numberStep = provisioning.first { it.key == "number" }
         assertFalse(numberStep.done)
         assertEquals("It's on its way, usually under a minute.", numberStep.hint)
 
-        val live = ownerSteps(listOf(number("active")), false, 0, 1, locale)
+        val live = ownerSteps(listOf(number("active")), false, false, 1, locale)
         assertTrue(live.first { it.key == "number" }.done)
         assertNull(live.first { it.key == "number" }.hint)
     }
 
     @Test
     fun `stops promising a minute once the purchase has actually stalled`() {
-        val stalled = ownerSteps(listOf(number("provision_failed")), false, 0, 1, locale)
+        val stalled = ownerSteps(listOf(number("provision_failed")), false, false, 1, locale)
         assertEquals(
             "Taking a little longer than usual. You don't need to do anything.",
             stalled.first { it.key == "number" }.hint,
@@ -126,12 +126,12 @@ class GettingStartedLogicTest {
 
     @Test
     fun `derives inbound, reply and teammate from real counts`() {
-        val nothing = ownerSteps(emptyList(), false, 0, 1, locale)
+        val nothing = ownerSteps(emptyList(), false, false, 1, locale)
         assertFalse(nothing.first { it.key == "inbound" }.done)
         assertFalse(nothing.first { it.key == "reply" }.done)
         assertFalse(nothing.first { it.key == "teammate" }.done)
 
-        val everything = ownerSteps(listOf(number("active")), true, 3, 2, locale)
+        val everything = ownerSteps(listOf(number("active")), true, true, 2, locale)
         assertTrue(everything.first { it.key == "inbound" }.done)
         assertTrue(everything.first { it.key == "reply" }.done)
         assertTrue(everything.first { it.key == "teammate" }.done)
@@ -144,8 +144,8 @@ class GettingStartedLogicTest {
         assertEquals(1, countActiveMembers(listOf(member(null))))
         assertEquals(1, countActiveMembers(listOf(member(null), member("2026-01-01T00:00:00Z"))))
         assertEquals(2, countActiveMembers(listOf(member(null), member(null))))
-        assertFalse(ownerSteps(emptyList(), true, 1, 1, locale).first { it.key == "teammate" }.done)
-        assertTrue(ownerSteps(emptyList(), true, 1, 2, locale).first { it.key == "teammate" }.done)
+        assertFalse(ownerSteps(emptyList(), true, true, 1, locale).first { it.key == "teammate" }.done)
+        assertTrue(ownerSteps(emptyList(), true, true, 2, locale).first { it.key == "teammate" }.done)
     }
 
     // --- the member list --------------------------------------------------

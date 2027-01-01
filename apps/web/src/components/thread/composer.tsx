@@ -95,7 +95,7 @@ import { useMessages, useSendMessage } from '@/lib/api/messages';
 import type { OutboundMedia } from '@/lib/api/messages';
 import { sendEach } from "@/lib/api/send-each";
 import { useMe } from "@/lib/api/me";
-import { useMembers } from "@/lib/api/team";
+import { useHasTeammates, useMembers } from "@/lib/api/team";
 import { isFilePaste } from "@/lib/attachments/clipboard";
 import { MMS_ACCEPT, MMS_MAX_MEDIA_ITEMS, partitionMmsFiles } from '@/lib/attachments/mms';
 import { needsMmsImageResize, prepareMmsImage } from "@/lib/attachments/preview";
@@ -454,9 +454,10 @@ export function MergeFieldPreview({
 
 /**
  * Auto-grow: 1 → 6 rows (§3.1), then internal scroll. Words that need more than one
- * line mark their row as tall: on a phone they then take its whole width.
+ * line mark their row as tall: on a phone they then take its whole width. The words of an
+ * empty field count too, and change with what is being written.
  */
-export function useAutoGrow(value: string) {
+export function useAutoGrow(value: string, mode?: string) {
   const ref = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => {
     const el = ref.current;
@@ -469,7 +470,7 @@ export function useAutoGrow(value: string) {
     const max = lineHeight * 6 + 16; // and its padding
     el.style.height = `${Math.min(el.scrollHeight, max)}px`;
   // oxlint-disable-next-line react/exhaustive-effect-dependencies -- measure after React updates the textarea value.
-  }, [value]);
+  }, [value, mode]);
   return ref;
 }
 
@@ -582,6 +583,7 @@ export function Composer({
   // sent it.
   const messages = useMessages(conversationId);
   const members = useMembers();
+  const hasTeammates = useHasTeammates();
   const me = useMe();
   const [draftStartedAt, setDraftStartedAt] = useState(() => loadDraftStartedAt(conversationId));
   useEffect(() => {
@@ -597,7 +599,7 @@ export function Composer({
     setWrapUpError(null);
   // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the draft belongs to its original conversation.
   }, [conversationId]);
-  const textareaRef = useAutoGrow(text);
+  const textareaRef = useAutoGrow(text, mode);
   // #694: the r shortcut on the inbox list asks for the reply box. It may fire
   // before this thread has mounted (consumed on mount) or while it is open
   // already (consumed on the event).
@@ -1347,7 +1349,7 @@ export function Composer({
       )}
       {isNote && (
         <div className="mx-auto flex min-h-8 max-w-[42rem] items-center justify-between gap-2 pb-1 pl-1">
-          <p className="text-[13px] font-semibold">{t("thread.noteHeading")}</p>
+          <p className="text-[13px] font-semibold">{t(hasTeammates ? "thread.noteHeading" : "thread.noteHeadingAlone")}</p>
           {!noteOnly && (
             <Button
               type="button"
@@ -1417,7 +1419,7 @@ export function Composer({
               >
                 <DropdownMenuItem onSelect={() => selectMode("note")}>
                   <StickyNote className="size-4" strokeWidth={1.75} aria-hidden />
-                  {t("thread.noteForTheCrew")}
+                  {t(hasTeammates ? "thread.noteForTheCrew" : "thread.noteToYourself")}
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={openFilePicker} disabled={attachDisabled}>
                   <Paperclip className="size-4" strokeWidth={1.75} aria-hidden />

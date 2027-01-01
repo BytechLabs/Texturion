@@ -140,7 +140,8 @@ internal fun ContactTasksSection(
 @Composable
 private fun TaskLine(task: Task, time: TaskWhen?, now: ZonedDateTime, onOpen: (String) -> Unit) {
     val locale = LocalAppLocale.current
-    val timing = if (task.done) doneTiming(task.done_at, now, locale) else time?.let { namedTaskTiming(it, now, locale, isOverdue(task, now)) }
+    val isLate = isOverdue(task, now) && time?.booked != true
+    val timing = if (task.done) doneTiming(task.done_at, now, locale) else time?.let { namedTaskTiming(it, now, locale, isLate) }
     PressableLine(onClick = { onOpen(task.id) }) {
         Text(
             task.title,
@@ -154,7 +155,7 @@ private fun TaskLine(task: Task, time: TaskWhen?, now: ZonedDateTime, onOpen: (S
             Text(
                 timing.visible,
                 style = MaterialTheme.typography.bodySmall,
-                color = if (isOverdue(task, now)) warningInk() else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (isLate) warningInk() else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.spokenAs(timing),
             )
         }

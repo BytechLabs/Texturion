@@ -80,7 +80,7 @@ func countActiveStartedMembers(_ members: [Member]) -> Int {
 func ownerSteps(
     numbers: [PhoneNumberSummary],
     hasConversation: Bool,
-    usedSegments: Int,
+    hasReplied: Bool,
     activeMemberCount: Int,
     locale: String? = nil
 ) -> [StartedStep] {
@@ -121,9 +121,9 @@ func ownerSteps(
         ),
         StartedStep(
             key: "reply",
-            done: usedSegments > 0,
+            done: hasReplied,
             label: AppStrings.translate(locale, "inbox.startedOwnerReplyLabel"),
-            hint: usedSegments > 0
+            hint: hasReplied
                 ? nil
                 : AppStrings.translate(locale, "inbox.startedOwnerReplyHint")
         ),
@@ -248,7 +248,7 @@ struct GettingStartedCard: View {
             if !dismissed, let next = steps.first(where: { !$0.done }) {
                 PaperCard {
                     VStack(alignment: .leading, spacing: 0) {
-                        header(next)
+                        if let last = lastStep(next) { invitation(next, open: last) } else { header(next) }
                         if isOpen {
                             ForEach(steps) { step in
                                 row(step, hint: step == next ? step.hint : nil)
@@ -278,23 +278,52 @@ struct GettingStartedCard: View {
                     : AppStrings.translate(appLocale, "inbox.startedNext", ["step": next.label]),
                 isExpanded: isOpen
             ) { isOpen.toggle() }
-            if isOpen {
-                Button {
-                    StartedDismissals().dismiss(companyId, audience)
-                    dismissed = true
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.scaled(IconSize.small, weight: .medium, inside: 44))
-                        .foregroundStyle(BrandColor.muted600)
-                        .frame(width: 44, height: 44)
-                }
-                .buttonStyle(.plain)
-                .padding(.trailing, -12)
-                .accessibilityLabel(
-                    AppStrings.translate(appLocale, "inbox.startedDismissAria", ["title": title.lowercased()])
-                )
-            }
+            if isOpen { putAway }
         }
+    }
+
+    /// Only inviting somebody is left. Whoever works alone has nobody to invite, so the line
+    /// leads there and can be put away at once.
+    private func lastStep(_ next: StartedStep) -> (@MainActor () -> Void)? {
+        next.hint == nil && steps.filter { !$0.done }.count == 1 ? action(next) : nil
+    }
+
+    private func invitation(_ step: StartedStep, open: @escaping @MainActor () -> Void) -> some View {
+        HStack(spacing: 4) {
+            Button(action: open) {
+                HStack(spacing: 4) {
+                    Text(step.label)
+                        .font(.golos(15, weight: .medium))
+                        .foregroundStyle(BrandColor.ink)
+                        .multilineTextAlignment(.leading)
+                    Image(systemName: "chevron.right")
+                        .font(.scaled(IconSize.small, weight: .medium))
+                        .foregroundStyle(BrandColor.muted600)
+                        .accessibilityHidden(true)
+                }
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            putAway
+        }
+    }
+
+    private var putAway: some View {
+        Button {
+            StartedDismissals().dismiss(companyId, audience)
+            dismissed = true
+        } label: {
+            Image(systemName: "xmark")
+                .font(.scaled(IconSize.small, weight: .medium, inside: 44))
+                .foregroundStyle(BrandColor.muted600)
+                .frame(width: 44, height: 44)
+        }
+        .buttonStyle(.plain)
+        .padding(.trailing, -12)
+        .accessibilityLabel(
+            AppStrings.translate(appLocale, "inbox.startedDismissAria", ["title": title.lowercased()])
+        )
     }
 
     private func row(_ step: StartedStep, hint: String?) -> some View {
@@ -361,10 +390,13 @@ struct GettingStartedCard: View {
                 )
                 async let usage = repo.usage(companyId: companyId)
                 async let members = repo.members(companyId: companyId)
+                // The count starts again each month, and their own first reply stays sent.
+                var hasReplied = try await usage.used_segments > 0
+                if !hasReplied { hasReplied = try await graph.meApi.firsts(companyId: companyId).replied }
                 return ownerSteps(
                     numbers: company.numbers,
                     hasConversation: !(try await conversations.data.isEmpty),
-                    usedSegments: try await usage.used_segments,
+                    hasReplied: hasReplied,
                     activeMemberCount: countActiveStartedMembers(try await members.data),
                     locale: appLocale
                 )

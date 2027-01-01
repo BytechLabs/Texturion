@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { dayFromKey } from "@/components/tasks/day-keys";
-import type { PlannerWeek } from "@/components/tasks/planner-data";
+import type { DayMove, PlannerWeek } from "@/components/tasks/planner-data";
 import type { ScheduledMessage } from "@/lib/api/scheduled-messages";
 import type { ConversationDetail, ConversationListItem, ForYou, Page, Task, TaskDetail } from "@/lib/api/types";
 
@@ -64,6 +64,17 @@ describe(Office, () => {
     const { to, save } = (ask("GET /v1/planner/move?from=2027-01-06") as { to: string; save: PlannerWeek["bookings"] });
     expect(to).toBe("2027-01-07");
     expect(save).toHaveLength(1);
+  });
+
+  it("names a visit's old time only when it has to change", () => {
+    const ask = visit();
+    const move = () => (ask("GET /v1/planner/move?from=2027-01-06&to=2027-01-07") as DayMove);
+    const [moved] = move().save;
+    expect(move().visits.map(({ was }) => was)).toStrictEqual([null]);
+
+    const taken = { ...moved, id: "taken", date: "2027-01-07" };
+    ask("PUT /v1/planner/bookings", { day: "2027-01-04", days: 14, save: [taken], remove: [] });
+    expect(move().visits.map(({ was }) => was)).toStrictEqual([{ start: moved.start, end: moved.end }]);
   });
 
   // A visitor can come on any day, at any hour.

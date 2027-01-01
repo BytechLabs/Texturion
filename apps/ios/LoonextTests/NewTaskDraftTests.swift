@@ -209,17 +209,18 @@ final class NewTaskDraftTests: XCTestCase {
         XCTAssertEqual(sent(draft), [
             "message_id": "m1",
             "independent_source": true,
-            "title": "Can you come tomorrow at 9? @Ben",
+            "title": "Come tomorrow at 9",
             "assignee_ids": ["me"],
         ])
-        XCTAssertNil(draft.quote)
     }
 
-    func testATextLongerThanATitleIsQuotedInFull() throws {
-        let words = String(repeating: "word ", count: 40).trimmingCharacters(in: .whitespaces)
+    func testATextWithAShorterNameIsQuotedInFull() throws {
+        let words = "Hi, our furnace stopped blowing warm air. Can you come look this week?"
         let draft = NewTaskDraft(NewTaskContext.text(try text(words), from: "Pat", locale: MessageLocale.en))
-        XCTAssertEqual(draft.title.count, 119)
+        XCTAssertEqual(draft.title, "Furnace stopped blowing warm air")
         XCTAssertEqual(draft.quote, words)
+        let short = NewTaskDraft(NewTaskContext.text(try text("Sink is leaking"), from: "Pat", locale: MessageLocale.en))
+        XCTAssertNil(short.quote)
     }
 
     func testAPictureWithNoWordsStillHasATitle() throws {

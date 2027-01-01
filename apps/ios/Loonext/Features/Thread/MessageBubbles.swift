@@ -59,6 +59,8 @@ struct MessageBubble: View {
     let authorName: String
     /// The first of somebody else's in a row says whose they are.
     var namesSender = false
+    /// Written by the only person here, so it needs no name.
+    var ownNote = false
     /// The newest one says whether it arrived.
     var showsArrival = false
     /// The task it became, once the tasks are read.
@@ -167,7 +169,8 @@ struct MessageBubble: View {
 
     /// Whose words they are, for a reader who can't see the colour or the side.
     private var from: String {
-        AppStrings.translate(
+        if note && ownNote { return AppStrings.translate(appLocale, "thread.noteOwn") }
+        return AppStrings.translate(
             appLocale, note ? "thread.noteFrom" : "thread.messageAuthorPrefix", ["name": authorName]
         )
     }

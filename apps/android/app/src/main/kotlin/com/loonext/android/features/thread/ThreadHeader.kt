@@ -59,6 +59,7 @@ import com.loonext.android.core.model.ConversationStatus
 import com.loonext.android.core.model.Member
 import com.loonext.android.core.model.URGENT_BADGE_LABEL
 import com.loonext.android.core.model.isConversationFlaggedUrgent
+import com.loonext.android.core.model.hasTeammates
 import com.loonext.android.core.snooze.isSnoozed
 import com.loonext.android.core.snooze.snoozeReturnLabel
 import com.loonext.android.core.time.TimestampFormat
@@ -328,7 +329,7 @@ private fun UnderTheName(
             add(HeaderSign(Icons.Outlined.Alarm, snoozeReturnLabel(until, locale = locale)))
         }
     }
-    val whose = detail.assigned_user_id?.let { owner ->
+    val whose = detail.assigned_user_id?.takeIf { members.hasTeammates }?.let { owner ->
         if (owner == meUserId) {
             t("thread.assignedToYou")
         } else {
