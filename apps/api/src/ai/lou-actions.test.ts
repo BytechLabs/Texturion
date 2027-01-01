@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { MEMBER_ROLES, roleHasCapability } from "@loonext/shared";
 
-import { LOU_ACTIONS_AT_ONCE, louActionList, louActionsTool } from "./lou-actions";
+import { LOU_ACTIONS_AT_ONCE, louActionAreas, louActionList, louActionsTool } from "./lou-actions";
 import { LOU_TOOL_RESULT_CHARS, LouToolRefusalError } from "./lou-loop";
 import { LOU_NEVER, LOU_OPERATIONS, louOperationsFor } from "./lou-operations";
 
 interface Told {
-  actions: { name: string; does: string; press: string; path_ids: string[]; body: unknown; query: unknown }[];
+  actions: { name: string; does: string; press: string; path_ids: Record<string, unknown>; body: unknown; query: unknown }[];
   refused: { name: string; why: string }[];
 }
 
@@ -46,6 +46,28 @@ describe("the list in Lou's instructions", () => {
   });
 });
 
+describe("asking what there is in one area", () => {
+  it("lists that area's operations and no other's", async () => {
+    const told = (await louActionsTool.run({ about: "tags" }, { role: "owner" })) as { about: string; operations: string };
+    expect(told.about).toBe("tags");
+    expect(told.operations).toContain("PATCH /v1/tags/:id: ");
+    expect(told.operations).not.toContain("/v1/tasks");
+    expect(told.operations.length).toBeLessThan(louActionList("owner").length / 4);
+  });
+
+  it("says which areas there are when the area is not one, and only those of the role", async () => {
+    await expect(louActionsTool.run({ about: "billing" }, { role: "member" })).rejects.toThrow(/^Give about, one of: .*tasks.*\. Or give one to three operation names\.$/u);
+    await expect(louActionsTool.run({}, { role: "member" })).rejects.toThrow(LouToolRefusalError);
+    expect(louActionAreas("owner")).toContain("templates");
+    expect(louActionAreas("member")).not.toContain("templates");
+    expect(louActionAreas("bookkeeper")).toEqual([]);
+    // Every operation is in exactly one area, so nothing can be proposed that no list shows.
+    expect(louActionAreas("owner").map((area) => louActionList("owner", area).split("\n").filter((line) => /^[A-Z]+ \/v1\//u.test(line)).length).reduce((sum, count) => sum + count, 0)).toBe(
+      louOperationsFor("owner").length,
+    );
+  });
+});
+
 describe("asking what an operation takes", () => {
   it("gives the path ids, the body and what a press means", async () => {
     const { actions, refused } = await ask(["PATCH /v1/tasks/:id"]);
@@ -53,10 +75,16 @@ describe("asking what an operation takes", () => {
     expect(actions).toHaveLength(1);
     expect(actions[0]).toMatchObject({
       name: "PATCH /v1/tasks/:id",
-      path_ids: ["id"],
+      path_ids: { id: { row_of: "tasks" } },
       query: null,
       body: { type: "object" },
     });
+    // Nothing Lou is told calls for an id: a record is a row it looked up.
+    const told = JSON.stringify(actions[0]);
+    expect(told).not.toContain("uuid");
+    expect(told).toContain('"assigned_user_id":{"row_of":"person"}');
+    expect(told).toContain('"assignee_ids":{"rows_of":"person"}');
+    expect(told).toContain('"contact_id":{"row_of":"contacts"}');
     expect(actions[0]?.press).toContain("can be undone");
     expect(JSON.stringify(actions[0]?.body)).toContain("assignee_ids");
   });
@@ -84,8 +112,8 @@ describe("asking what an operation takes", () => {
       "DELETE /v1/contacts/:id/addresses/:addressId",
       "DELETE /v1/planner/time-off/:id",
     ]);
-    expect(actions[0]).toMatchObject({ path_ids: ["id", "addressId"], body: null, query: null });
-    expect(actions[1]).toMatchObject({ path_ids: ["id"], body: null, query: { type: "object" } });
+    expect(actions[0]).toMatchObject({ path_ids: { id: { row_of: "contacts" }, addressId: { row_of: "contact_addresses" } }, body: null, query: null });
+    expect(actions[1]).toMatchObject({ path_ids: { id: { row_of: "member_time_off" } }, body: null, query: { type: "object" } });
   });
 
   it("says a text to a customer needs a press for each one", async () => {

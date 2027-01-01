@@ -286,6 +286,7 @@ const SUITES = [
   "lou_search",
   "lou_spend",
   "lou_asking",
+  "lou_proposals",
   "email_sends",
   "alert_email_days",
   "waiting_emails",
