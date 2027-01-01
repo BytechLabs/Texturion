@@ -1083,6 +1083,7 @@
     "qualify_referral": [[{"name":"p_referee_company","hasDefault":false}]],
     "queue_visit_text": [[{"name":"t","hasDefault":false},{"name":"p_actor_id","hasDefault":false},{"name":"p_send_at","hasDefault":false},{"name":"p_clock_timezone","hasDefault":false},{"name":"p_clock_source","hasDefault":false}]],
     "quote_options_are_whole": [[{"name":"p_options","hasDefault":false}]],
+    "real_time_zone": [[{"name":"p_zone","hasDefault":false}]],
     "realtime_send_sequenced": [[{"name":"p_payload","hasDefault":false},{"name":"p_event","hasDefault":false},{"name":"p_topic","hasDefault":false},{"name":"p_company","hasDefault":false}]],
     "record_activity_add": [[{"name":"p_company_id","hasDefault":false},{"name":"p_record_type","hasDefault":false},{"name":"p_record_id","hasDefault":false},{"name":"p_kind","hasDefault":false},{"name":"p_actor_user_id","hasDefault":false},{"name":"p_actor_type","hasDefault":false},{"name":"p_payload","hasDefault":false},{"name":"p_source_type","hasDefault":false},{"name":"p_source_id","hasDefault":false},{"name":"p_conversation_id","hasDefault":false},{"name":"p_phone_number_id","hasDefault":false},{"name":"p_at","hasDefault":false},{"name":"p_dedupe","hasDefault":false},{"name":"p_refresh","hasDefault":true},{"name":"p_actor_app_connection_id","hasDefault":true}]],
     "record_activity_call": [[{"name":"k","hasDefault":false}]],

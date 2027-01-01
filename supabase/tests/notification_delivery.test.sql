@@ -410,4 +410,17 @@ begin
   end if;
 end $$;
 
+do $$
+begin
+  if public.real_time_zone('America/Toronto') is distinct from 'America/Toronto' then
+    raise exception 'A real time zone was refused';
+  end if;
+  if coalesce(public.real_time_zone('Mars/Base'), public.real_time_zone(''), public.real_time_zone(null)) is not null then
+    raise exception 'A time zone that does not exist was taken for a real one';
+  end if;
+  if exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and prosrc ~ 'pg_timezone_names') then
+    raise exception 'A function reads every time zone file: use real_time_zone';
+  end if;
+end $$;
+
 rollback;
