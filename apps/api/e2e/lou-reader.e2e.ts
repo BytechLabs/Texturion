@@ -1506,15 +1506,14 @@ describe("one question to Lou, on the real database", () => {
       insert into lou_private.spend (company_id, day, cents, requests)
       values ('${OURS}', date_trunc('month', (now() at time zone 'utc')::date)::date, ${LOU_CEILINGS.starter.monthCents - 1}, 0);
     `);
-    const firstOfMonth = h.sql("copy (select extract(day from (now() at time zone 'utc'))::int) to stdout;").trim() === "1";
     const answer = await louAnswer(env, getDb(env), who("owner"), said, {
       ask: async () => {
         throw new Error("the model must not be asked");
       },
       embedder,
     });
-    // On the first of a month that row is today's, and it is the day that is used up.
-    expect(answer.outcome).toBe(firstOfMonth ? "over_day" : "over_month");
+    // On the first of a month that row is today's too. The month is still named, because it lasts longer.
+    expect(answer.outcome).toBe("over_month");
   });
 
   it("keeps counted all that was taken for a request whose model never answers", async () => {
