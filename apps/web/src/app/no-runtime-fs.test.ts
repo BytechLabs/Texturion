@@ -35,11 +35,21 @@ import { describe, expect, it } from "vitest";
  *
  * ## Scope
  *
- * `src/app/**` only — the request path. Tests, scripts and build tooling read
- * files legitimately and are excluded by extension and by directory.
+ * All of `src`, because a page is also what it imports: the homepage's share
+ * card read its picture from `src/lib` and answered 500 while `src/app` was
+ * clean. Tests read files legitimately and are excluded by extension, and the
+ * helpers only tests use are named below.
  */
 
 const APP = join(import.meta.dirname);
+const SRC = join(APP, "..");
+
+/** Read source files for tests. No page imports them. */
+const TEST_HELPERS = [
+  "components/contacts/parity-source.ts",
+  "lib/parity/client-catalogue.ts",
+  "test/source-tree.ts",
+];
 
 /** `node:fs`, bare `fs`, and the promises flavours of each. */
 const FS_IMPORT =
@@ -61,9 +71,11 @@ function walk(dir: string, out: string[] = []): string[] {
 }
 
 describe("no page reads the filesystem while rendering", () => {
-  const files = walk(APP);
+  const files = walk(SRC).filter(
+    (f) => !TEST_HELPERS.some((helper) => f.replaceAll("\\", "/").endsWith(helper)),
+  );
 
-  it("walked the app tree, so a passing run means something", () => {
+  it("walked the source tree, so a passing run means something", () => {
     // The failure mode of every tree-derived check: a path that resolves to
     // nothing makes each assertion below vacuously true. This repo has shipped
     // one of those.
@@ -74,7 +86,7 @@ describe("no page reads the filesystem while rendering", () => {
     ).toBe(true);
   });
 
-  it("imports no fs module anywhere under src/app", () => {
+  it("imports no fs module anywhere under src", () => {
     const offenders = files.filter((f) => FS_IMPORT.test(readFileSync(f, "utf8")));
     expect(
       offenders.map((f) => f.slice(f.indexOf("src"))),
@@ -82,7 +94,7 @@ describe("no page reads the filesystem while rendering", () => {
         "Reading a file here is a 500 that every local gate reports as green — " +
         "it is how the accessibility statement, the DPA and the vulnerability " +
         "policy were all 500 in production from the day they shipped. Import " +
-        "the document instead; .md imports are inlined at build time.",
+        "the document instead; .md and .bin imports are inlined at build time.",
     ).toEqual([]);
   });
 
@@ -108,7 +120,7 @@ describe("no page reads the filesystem while rendering", () => {
 /**
  * The escape route out of `fs` has to exist in BOTH bundlers.
  *
- * The guard above bans `fs` under `src/app`, and the alternative it points at —
+ * The guard above bans `fs` under `src`, and the alternative it points at —
  * `import statement from "@root/docs/ACCESSIBILITY.md"` — is not a language
  * feature. It works because `next.config.ts` teaches the bundler what a `.md`
  * module is. Take that rule away and the import does not fall back to anything;
@@ -150,6 +162,11 @@ describe("both bundlers know what a .md module is", () => {
         "the production build returns /legal/accessibility, /legal/dpa and " +
         "/legal/vulnerability-disclosure to the 500s they used to serve.",
     ).toBe(true);
+  });
+
+  it("both know what a .bin picture or font is", () => {
+    expect(config, "the webpack .bin rule is gone").toContain(String.raw`test: /\.bin$/`);
+    expect(config, "the turbopack .bin rule is gone").toContain('"*.bin"');
   });
 
   it("every loader those rules name actually resolves", () => {

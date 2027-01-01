@@ -3,13 +3,22 @@
  * sign-in and the database and never from the request, a workspace that is not
  * switched on is answered with nothing read, a person has a few questions
  * running at most, and a screen is told nothing of what an answer cost.
+ *
+ * The press, the set's press, Dismiss and Undo (D324). What these hold: each is
+ * off until the workspace is switched on for it, a press names a proposal and
+ * brings nothing else, and what it runs goes through the app's own routes with
+ * the person's own sign-in, in the workspace they pressed in.
  */
 import { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { LouAnswer, LouAsker } from "../ai/lou-answer";
 import type { AppEnv, MemberRole } from "../context";
+import type { LouPressing, LouSent } from "../ai/lou-press";
+import { LouUnavailableError } from "../ai/lou-reader";
+import type * as LouReaderModule from "../ai/lou-reader";
 import { ApiError, errorResponse } from "../http/errors";
+import { setOwnApp } from "../http/own-app";
 import { FakeRest } from "../telnyx/test-support";
 import { completeEnv, stubFetch } from "../test/support";
 import { LOU_SAID_SENT, louRoutes } from "./lou";
@@ -24,7 +33,19 @@ const SET = "eeeeeeee-0000-4000-8000-00000000000e";
 
 const lou = vi.hoisted(() => ({
   on: true,
+  /** Whether the workspace is switched on for Lou to propose and for a press to run. */
+  acts: false,
   killed: false,
+  /** Every switch that was asked about, in order. */
+  flags: [] as string[],
+  /** What the press functions were handed, and what each answers. */
+  pressed: [] as { what: string; id: string; shown?: readonly string[]; pressing: unknown }[],
+  pressAnswer: null as unknown,
+  /** When set, a press sends this through the app's own routes before it answers. */
+  sends: null as unknown,
+  took: [] as unknown[],
+  /** Why no reader can be had, when set. */
+  noReader: null as "broken" | "not_allowed" | "database_busy" | "not_configured" | null,
   room: { allowed: true, id: "aaaaaaaa-0000-4000-8000-00000000000a" } as { allowed: true; id: string } | { allowed: false; why: "busy" | "unknown" },
   asked: [] as { who: unknown; said: unknown }[],
   begun: [] as string[][],
@@ -40,7 +61,11 @@ const lou = vi.hoisted(() => ({
 }));
 
 vi.mock("../flags/evaluate", () => ({
-  isFlagOn: async (_env: unknown, key: string) => (key === "rollout:lou" ? lou.on : true),
+  isFlagOn: async (_env: unknown, key: string) => {
+    lou.flags.push(key);
+    if (key === "rollout:lou") return lou.on;
+    return key === "rollout:lou-acts" ? lou.acts : true;
+  },
   isKilled: async (_env: unknown, key: string) => key === "kill:ai" && lou.killed,
 }));
 vi.mock("../ai/lou-asking", () => ({
@@ -68,6 +93,39 @@ vi.mock("../ai/lou-answer", async (original) => ({
   },
 }));
 
+vi.mock("../ai/lou-reader", async (original) => {
+  const real = await original<typeof LouReaderModule>();
+  return {
+    ...real,
+    louReaderFor: async () => {
+      if (lou.noReader === "broken") throw new TypeError("Avery Stone");
+      if (lou.noReader !== null) throw new real.LouUnavailableError(lou.noReader);
+      return { read: async () => [] };
+    },
+  };
+});
+vi.mock("../ai/lou-press", async (original) => {
+  const real = await original<Record<string, unknown>>();
+  const run = async (what: string, id: string, pressing: { send?: (request: unknown) => Promise<unknown> }, shown?: readonly string[]) => {
+    lou.pressed.push({ what, id, pressing, ...(shown === undefined ? {} : { shown }) });
+    if (lou.sends !== null && pressing.send !== undefined) {
+      try {
+        lou.took.push(await pressing.send(lou.sends));
+      } catch (error) {
+        lou.took.push(error);
+      }
+    }
+    return lou.pressAnswer;
+  };
+  return {
+    ...real,
+    louPressOne: (id: string, pressing: never) => run("one", id, pressing),
+    louPressSet: (id: string, shown: readonly string[], pressing: never) => run("set", id, pressing, shown),
+    louDismiss: (id: string, pressing: never) => run("dismiss", id, pressing),
+    louUndo: (id: string, pressing: never) => run("undo", id, pressing),
+  };
+});
+
 const ANSWER: LouAnswer = {
   outcome: "answered",
   answer: "2 (tasks where done at is empty)",
@@ -81,12 +139,17 @@ const ANSWER: LouAnswer = {
 };
 
 beforeEach(() => {
+  Object.assign(lou, { acts: false, flags: [], pressed: [], pressAnswer: null, sends: null, took: [], noReader: null });
+  setOwnApp(null);
   Object.assign(lou, { on: true, killed: false, room: { allowed: true, id: ASKING }, asked: [], begun: [], ended: [], answer: ANSWER, fails: false, slow: null, holding: [], deps: [] });
 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
+
+/** What a signed-in app sends to say who it is. A sample, plainly made up. */
+const SIGNED_IN: Record<string, string> = { Authorization: "Bearer shown-once-sample" };
 
 function harness(role: MemberRole = "member", company: Record<string, unknown> = {}, profile: Record<string, unknown> = {}) {
   const env = completeEnv();
@@ -123,7 +186,10 @@ function harness(role: MemberRole = "member", company: Record<string, unknown> =
   const platform = { waitUntil: (work: Promise<unknown>) => void kept.push(work), passThroughOnException: () => {}, props: {} };
   const ask = (body: unknown) =>
     app.request("/v1/lou/answers", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, env, platform);
-  return { ask, kept, rest, read };
+  /** A press, as a signed-in app sends it. */
+  const post = (path: string, body?: unknown, headers: Record<string, string> = SIGNED_IN) =>
+    app.request(`https://api.example.test/v1/lou/${path}`, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }, env, platform);
+  return { ask, post, env, kept, rest, read };
 }
 
 const QUESTION = { said: [{ role: "user", content: "How many tasks are open?" }] };
@@ -221,10 +287,19 @@ describe("POST /v1/lou/answers", () => {
     expect(Object.keys(body).toSorted()).toEqual(["answer", "looked_at", "lost", "outcome", "parts", "waiting", "words"]);
   });
 
-  it("does not hand Lou the tool that proposes: nothing can be written down through this route yet", async () => {
+  it("hands Lou the tool that proposes only where the workspace is switched on for that too", async () => {
     await harness().ask(QUESTION);
     expect(lou.deps).toHaveLength(1);
-    expect(Object.keys(lou.deps[0] ?? {}).toSorted()).toEqual(["currency", "holding"]);
+    expect(Object.keys(lou.deps[0] ?? {}).toSorted()).toEqual(["currency", "holding", "proposes"]);
+    expect((lou.deps[0] as { proposes: unknown }).proposes).toBe(false);
+    expect(lou.flags).toEqual(["rollout:lou", "rollout:lou-acts"]);
+    lou.acts = true;
+    await harness().ask(QUESTION);
+    expect((lou.deps[1] as { proposes: unknown }).proposes).toBe(true);
+    // Switched on for that alone, Lou is still off.
+    lou.on = false;
+    await harness().ask(QUESTION);
+    expect(lou.deps).toHaveLength(2);
   });
 
   it("gives a screen each card beside its proposal's own id, and no request", async () => {
@@ -321,5 +396,271 @@ describe("POST /v1/lou/answers", () => {
     expect((await harness("bookkeeper").ask(QUESTION)).status).toBe(403);
     expect(lou.begun).toEqual([]);
     expect((await harness("read_only").ask(QUESTION)).status).toBe(200);
+  });
+});
+
+const OTHER_PROPOSAL = "bbbbbbbb-0000-4000-8000-0000000000b2";
+
+describe("the press, the set's press, Dismiss and Undo", () => {
+  const routes: [string, string, unknown, unknown, Record<string, unknown>][] = [
+    ["one", `proposals/${PROPOSAL}/press`, undefined, { id: PROPOSAL, outcome: "done", code: null, undo: true }, { outcome: "done", code: null, undo: true }],
+    [
+      "set",
+      `sets/${SET}/press`,
+      { proposals: [PROPOSAL, OTHER_PROPOSAL] },
+      { outcome: "stopped", results: [{ id: PROPOSAL, outcome: "done", code: null, undo: true, more: "x" }, { id: OTHER_PROPOSAL, outcome: "refused", code: "conflict", undo: false }], waiting: [] },
+      { outcome: "stopped", results: [{ id: PROPOSAL, outcome: "done", code: null, undo: true }, { id: OTHER_PROPOSAL, outcome: "refused", code: "conflict", undo: false }], waiting: [] },
+    ],
+    ["dismiss", `proposals/${PROPOSAL}/dismiss`, undefined, true, { outcome: "dismissed", dismissed: true }],
+    ["undo", `proposals/${PROPOSAL}/undo`, undefined, { outcome: "undone", code: null }, { outcome: "undone", code: null }],
+  ];
+  const off: Record<string, Record<string, unknown>> = {
+    one: { code: null, undo: false },
+    set: { results: [], waiting: [] },
+    dismiss: { dismissed: false },
+    undo: { code: null },
+  };
+
+  it("is off until the workspace is switched on for Lou, for Lou's changes, and the AI switch allows it: nothing is read and nothing runs", async () => {
+    const switches: Partial<typeof lou>[] = [{ acts: false }, { acts: true, on: false }, { acts: true, killed: true }];
+    for (const state of switches) {
+      for (const [what, path, body] of routes) {
+        Object.assign(lou, { on: true, killed: false, acts: false, pressed: [] }, state);
+        const h = harness();
+        const response = await h.post(path, body);
+        expect(response.status).toBe(200);
+        await expect(response.json()).resolves.toEqual({ outcome: "not_set_up", ...off[what] });
+        expect(lou.pressed).toEqual([]);
+        expect(h.read).toEqual([]);
+      }
+    }
+  });
+
+  it("hands over the proposal named in the path and who pressed, from the sign-in", async () => {
+    lou.acts = true;
+    for (const [what, path, body, answer, told] of routes) {
+      lou.pressed = [];
+      lou.pressAnswer = answer;
+      const response = await harness().post(path, body);
+      expect(response.status, what).toBe(200);
+      await expect(response.json(), what).resolves.toEqual(told);
+      expect(lou.pressed).toHaveLength(1);
+      const [press] = lou.pressed;
+      expect([press?.what, press?.id]).toEqual([what, what === "set" ? SET : PROPOSAL]);
+      expect(press?.shown).toEqual(what === "set" ? [PROPOSAL, OTHER_PROPOSAL] : undefined);
+      const pressing = press?.pressing as LouPressing;
+      expect([pressing.companyId, pressing.userId, pressing.role]).toEqual([COMPANY_ID, SAM, "member"]);
+      expect(pressing.showing).toMatchObject({ timezone: "America/Toronto", locale: "en" });
+    }
+  });
+
+  it("says when a set's press named proposals that are not the ones that wait, and which do", async () => {
+    lou.acts = true;
+    lou.pressAnswer = { outcome: "not_as_shown", results: [], waiting: [PROPOSAL] };
+    const response = await harness().post(`sets/${SET}/press`, { proposals: [PROPOSAL, OTHER_PROPOSAL] });
+    await expect(response.json()).resolves.toEqual({ outcome: "not_as_shown", results: [], waiting: [PROPOSAL] });
+  });
+
+  it("says gone for a dismissal of what does not wait", async () => {
+    lou.acts = true;
+    lou.pressAnswer = false;
+    await expect((await harness().post(`proposals/${PROPOSAL}/dismiss`)).json()).resolves.toEqual({ outcome: "gone", dismissed: false });
+  });
+
+  it("takes a proposal's id and nothing else: what is no id is no route, and a set's press names one to fifty", async () => {
+    lou.acts = true;
+    const h = harness();
+    for (const path of ["proposals/all/press", "proposals/1/undo", "proposals/%2E%2E/dismiss", "sets/every/press"]) {
+      const response = await h.post(path, path.startsWith("sets") ? { proposals: [PROPOSAL] } : undefined);
+      expect(response.status, path).toBe(404);
+    }
+    const many = Array.from({ length: 51 }, (_none, at) => `bbbbbbbb-0000-4000-8000-${String(at).padStart(12, "0")}`);
+    for (const body of [{}, { proposals: [] }, { proposals: ["all"] }, { proposals: many }, { proposals: [PROPOSAL], company_id: OTHER_COMPANY }, { proposals: [PROPOSAL], user_id: SAM }, { proposals: PROPOSAL }, null]) {
+      const response = await h.post(`sets/${SET}/press`, body);
+      expect(response.status, JSON.stringify(body)).toBeGreaterThanOrEqual(400);
+      expect(response.status, JSON.stringify(body)).toBeLessThan(500);
+    }
+    expect(lou.pressed).toEqual([]);
+  });
+
+  it("steps back, with nothing run, where what the person may see cannot be told", async () => {
+    lou.acts = true;
+    const reasons: [NonNullable<typeof lou.noReader>, string][] = [
+      ["not_allowed", "not_allowed"],
+      ["database_busy", "stepped_back"],
+      ["not_configured", "not_set_up"],
+      ["broken", "stepped_back"],
+    ];
+    for (const [reason, outcome] of reasons) {
+      lou.noReader = reason;
+      const response = await harness().post(`proposals/${PROPOSAL}/press`);
+      await expect(response.json()).resolves.toEqual({ outcome, code: null, undo: false });
+    }
+    expect(lou.pressed).toEqual([]);
+    expect(new LouUnavailableError("not_allowed").reason).toBe("not_allowed");
+  });
+
+  it("is for the roles that may open the inbox", async () => {
+    lou.acts = true;
+    lou.pressAnswer = { id: PROPOSAL, outcome: "done", code: null, undo: false };
+    expect((await harness("bookkeeper").post(`proposals/${PROPOSAL}/press`)).status).toBe(403);
+    expect((await harness("read_only").post(`proposals/${PROPOSAL}/press`)).status).toBe(200);
+    expect(lou.pressed).toHaveLength(1);
+  });
+
+  it("hands the press over to be finished, so a caller who hangs up leaves no proposal half pressed", async () => {
+    lou.acts = true;
+    lou.pressAnswer = { id: PROPOSAL, outcome: "done", code: null, undo: false };
+    const h = harness();
+    await h.post(`proposals/${PROPOSAL}/press`);
+    expect(h.kept).toHaveLength(1);
+    await expect(h.kept[0]).resolves.toEqual(lou.pressAnswer);
+  });
+});
+
+describe("what a press sends through the app's own routes", () => {
+  const REQUEST: LouSent = { method: "PATCH", path: `/v1/tasks/${RECORD}?scope=this`, body: { title: "Fix the sink" }, key: PROPOSAL, went: null };
+
+  /** The app's own routes, standing in: it keeps what it was sent and answers as told. */
+  function ownRoutes(answer: () => Response = () => Response.json({ ok: true })) {
+    const got: { url: string; method: string; headers: Record<string, string>; body: string; env: unknown; ctx: unknown }[] = [];
+    setOwnApp(async (request, env, ctx) => {
+      got.push({ url: request.url, method: request.method, headers: Object.fromEntries(request.headers), body: await request.text(), env, ctx });
+      return answer();
+    });
+    return got;
+  }
+
+  const press = async (headers?: Record<string, string>, sends: unknown = REQUEST) => {
+    lou.acts = true;
+    lou.sends = sends;
+    lou.took = [];
+    lou.pressAnswer = { id: PROPOSAL, outcome: "done", code: null, undo: false };
+    const h = harness();
+    await h.post(`proposals/${PROPOSAL}/press`, undefined, headers);
+    return h;
+  };
+
+  it("goes as the person who pressed, in the workspace they pressed in, with the proposal's id as what names the request", async () => {
+    const got = ownRoutes();
+    const h = await press({ Authorization: "Bearer shown-once-sample", "X-Company-Id": OTHER_COMPANY, "X-Client": "web", "X-App-Version": "0.42.0", "Accept-Language": "fr-CA", "User-Agent": "Loonext/0.42.0 (sample phone)", "CF-Connecting-IP": "203.0.113.7", "CF-IPCountry": "CA", Cookie: "session=shown-once", "X-Forwarded-For": "203.0.113.9", "X-Real-IP": "203.0.113.9", "Idempotency-Key": "the-presss-own" });
+    expect(got).toHaveLength(1);
+    expect(got[0]?.url).toBe(`https://api.example.test/v1/tasks/${RECORD}?scope=this`);
+    expect(got[0]?.method).toBe("PATCH");
+    expect(got[0]?.body).toBe('{"title":"Fix the sink"}');
+    // The sign-in, which app it is and where the person is are passed on, so the change is recorded as theirs in full.
+    // The workspace is the one the press was checked in. Nothing else of the press is.
+    expect(got[0]?.headers).toEqual({
+      accept: "application/json",
+      "accept-language": "fr-CA",
+      authorization: "Bearer shown-once-sample",
+      "cf-connecting-ip": "203.0.113.7",
+      "cf-ipcountry": "CA",
+      "content-type": "application/json",
+      "idempotency-key": PROPOSAL,
+      "user-agent": "Loonext/0.42.0 (sample phone)",
+      "x-app-version": "0.42.0",
+      "x-client": "web",
+      "x-company-id": COMPANY_ID,
+    });
+    expect(got[0]?.env).toBe(h.env);
+    expect(lou.took).toEqual([{ status: 200, code: null, became: null, why: false }]);
+  });
+
+  it("sends a way back with no key, and a deletion with no body", async () => {
+    const got = ownRoutes();
+    await press(undefined, { method: "PATCH", path: `/v1/tasks/${RECORD}`, body: { title: "Fix the tap" }, key: null, went: null });
+    expect(Object.keys(got[0]?.headers ?? {})).not.toContain("idempotency-key");
+    await press(undefined, { method: "DELETE", path: `/v1/tasks/${RECORD}/tags/${RECORD}`, body: null, key: PROPOSAL, went: null });
+    expect([got[1]?.method, got[1]?.body, got[1]?.headers["content-type"]]).toEqual(["DELETE", "", undefined]);
+  });
+
+  it("reads the status and the kind of a refusal, and nothing else a route answered", async () => {
+    const answers: [() => Response, unknown][] = [
+      [() => Response.json({ error: { code: "validation_failed", message: "title: Avery Stone is too long" } }, { status: 422 }), { status: 422, code: "validation_failed", became: null, why: false }],
+      [() => Response.json({ error: { code: 7 } }, { status: 409 }), { status: 409, code: null, became: null, why: false }],
+      [() => Response.json({ code: "conflict" }, { status: 409 }), { status: 409, code: null, became: null, why: false }],
+      [() => new Response("<html>Avery Stone</html>", { status: 502 }), { status: 502, code: null, became: null, why: false }],
+      [() => new Response(null, { status: 204 }), { status: 204, code: null, became: null, why: false }],
+      [() => Response.json({ id: RECORD, title: "Fix the sink", status: "failed", contact: { name: "Avery Stone" } }, { status: 200 }), { status: 200, code: null, became: null, why: false }],
+      [() => Response.json({ error: { code: "never_read" } }, { status: 200 }), { status: 200, code: null, became: null, why: false }],
+    ];
+    for (const [answer, took] of answers) {
+      ownRoutes(answer);
+      await press();
+      expect(lou.took).toEqual([took]);
+      expect(JSON.stringify(lou.took)).not.toContain("Avery");
+    }
+  });
+
+  it("reads the one word that says what became of the thing, only where the request asks for it", async () => {
+    const text: LouSent = { method: "POST", path: "/v1/messages/send", body: { body: "On our way." }, key: PROPOSAL, went: [["status"]] };
+    const first: LouSent = {
+      ...text,
+      path: "/v1/conversations",
+      went: [
+        ["message", "status"],
+        ["scheduled_message", "status"],
+      ],
+    };
+    const answers: [LouSent, () => Response, string | null, boolean?][] = [
+      [text, () => Response.json({ id: RECORD, body: "On our way, Avery Stone.", status: "failed", error_code: "40300", error_detail: "Avery Stone" }, { status: 201 }), "failed", true],
+      [text, () => Response.json({ id: RECORD, body: "On our way, Avery Stone.", status: "queued" }, { status: 201 }), "queued"],
+      [first, () => Response.json({ conversation: { status: "open" }, message: { status: "failed", error_code: "send_interrupted", body: "Avery Stone" } }, { status: 201 }), "failed", true],
+      // Kept as not gone with no reason: the line to the carrier broke, and nothing says the text did not leave.
+      [text, () => Response.json({ id: RECORD, status: "failed", error_code: null, error_detail: "network error: Avery Stone" }, { status: 201 }), "failed"],
+      [text, () => Response.json({ id: RECORD, status: "failed" }, { status: 201 }), "failed"],
+      [text, () => Response.json({ id: RECORD, status: "failed", error_code: "" }, { status: 201 }), "failed"],
+      [text, () => Response.json({ id: RECORD, status: "failed", error_code: 40_300 }, { status: 201 }), "failed"],
+      [first, () => Response.json({ message: { status: "failed", error_code: null } }, { status: 201 }), "failed"],
+      // The reason is read beside the word, and nowhere else.
+      [first, () => Response.json({ error_code: "40300", message: { status: "failed" } }, { status: 201 }), "failed"],
+      [text, () => Response.json({ status: "failed", message: { error_code: "40300" } }, { status: 201 }), "failed"],
+      [first, () => Response.json({ message: { status: "failed" }, scheduled_message: { status: "pending", error_code: "40300" } }, { status: 201 }), "failed"],
+      // A first text that is to go later: the text that waits stands in its place.
+      [first, () => Response.json({ conversation: { status: "open" }, scheduled_message: { status: "pending" } }, { status: 201 }), "pending"],
+      [first, () => Response.json({ message: null, scheduled_message: { status: "pending" } }, { status: 201 }), "pending"],
+      // The first place that holds anything is the one read, whatever a later one says.
+      [first, () => Response.json({ message: { status: "failed", error_code: "40300" }, scheduled_message: { status: "pending" } }, { status: 201 }), "failed", true],
+      [first, () => Response.json({ message: { status: 7, error_code: "40300" }, scheduled_message: { status: "pending" } }, { status: 201 }), null],
+      // No word stands there, or the answer cannot be read: nothing is made up.
+      [first, () => Response.json({ status: "failed", error_code: "40300", message: null }, { status: 201 }), null],
+      [first, () => Response.json({ message: ["failed"] }, { status: 201 }), null],
+      [text, () => Response.json({ id: RECORD, error_code: "40300" }, { status: 201 }), null],
+      [text, () => Response.json({ status: 7 }, { status: 201 }), null],
+      [text, () => Response.json({ status: "Avery Stone ".repeat(10), error_code: "40300" }, { status: 201 }), null],
+      [text, () => Response.json(["failed"], { status: 201 }), null],
+      [text, () => new Response("<html>Avery Stone</html>", { status: 201 }), null],
+      [text, () => new Response(null, { status: 204 }), null],
+      [text, () => Response.json({ status: "failed", error_code: "40300", pad: "x".repeat(200_001) }, { status: 201 }), null],
+    ];
+    for (const [request, answer, became, why = false] of answers) {
+      ownRoutes(answer);
+      await press(undefined, request);
+      expect(lou.took).toHaveLength(1);
+      expect(lou.took[0]).toMatchObject({ became, why });
+      expect(JSON.stringify(lou.took)).not.toContain("Avery");
+    }
+    // A refusal is read as a refusal, whatever the request asks of a yes.
+    ownRoutes(() => Response.json({ status: "failed", error: { code: "opted_out" } }, { status: 409 }));
+    await press(undefined, text);
+    expect(lou.took).toEqual([{ status: 409, code: "opted_out", became: null, why: false }]);
+  });
+
+  it("sends nothing where there is no way through the app's own routes, or the press brought no sign-in", async () => {
+    // Nothing was set: a press is not a yes.
+    await press();
+    expect(lou.took).toHaveLength(1);
+    expect(lou.took[0]).toBeInstanceOf(Error);
+    const got = ownRoutes();
+    await press({});
+    expect(got).toEqual([]);
+    expect(lou.took[0]).toBeInstanceOf(Error);
+  });
+
+  it("stays on this server whatever the path says", async () => {
+    const got = ownRoutes();
+    await press(undefined, { ...REQUEST, path: "/v1/tasks" });
+    expect(new URL(got[0]?.url ?? "").origin).toBe("https://api.example.test");
   });
 });

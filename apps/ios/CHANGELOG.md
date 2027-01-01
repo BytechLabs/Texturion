@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.38.0](https://github.com/BytechLabs/Texturion/compare/ios-v0.37.0...ios-v0.38.0) (2027-01-01)
+
+
+### Features
+
+* **clients:** calls on For you look as they do in Calls ([68be4e7](https://github.com/BytechLabs/Texturion/commit/68be4e71eb30f264714dacd5f080eb09ff3e00e1))
+* **clients:** confirm it's you before a new password ([#1631](https://github.com/BytechLabs/Texturion/issues/1631)) ([3130ea2](https://github.com/BytechLabs/Texturion/commit/3130ea23186798b73454d867107c623c5807b657))
+* **clients:** jobs changed in a calendar, answered one at a time ([b96df3c](https://github.com/BytechLabs/Texturion/commit/b96df3c99665a62b918bab6f2d08da2b8d981469))
+* **clients:** offer three prices on a quote, the customer picks ([b882455](https://github.com/BytechLabs/Texturion/commit/b882455b06fa295a66656e63c64a751bf967d3eb))
+* **clients:** plain figures for response time and ratings ([3c6cf8b](https://github.com/BytechLabs/Texturion/commit/3c6cf8bdd5fe8139a7eb6e3a6f0ab8f699185909))
+* **clients:** stop changes from the email about them ([#1641](https://github.com/BytechLabs/Texturion/issues/1641)) ([4bb3001](https://github.com/BytechLabs/Texturion/commit/4bb30019cae9b583d318ac7f6b9e862441e141f4))
+
+
+### Bug Fixes
+
+* **clients:** a failed text says send again, and help answers in brief ([6d74f92](https://github.com/BytechLabs/Texturion/commit/6d74f92509f78f5a2c2ecf9a2d0bbb32ccf2b3d2))
+* **clients:** a late reminder says overdue, a price says whose it is ([95a809a](https://github.com/BytechLabs/Texturion/commit/95a809adccf86e5996db0eef2ca7ca8a71933a44))
+* **clients:** a quote is a soumission everywhere in French ([87a6da1](https://github.com/BytechLabs/Texturion/commit/87a6da1c421778e17146db08df85487743473d14))
+* **clients:** minutes in French lists read "min" instead of "m" ([0771076](https://github.com/BytechLabs/Texturion/commit/077107620074d40f526974b2e170c8e25997610f))
+* **clients:** plain rows on the scheduled list ([1a8c5a4](https://github.com/BytechLabs/Texturion/commit/1a8c5a4370483a02609bebb3f455804d228e0176))
+* **ios:** symbols stay inside their buttons at large text ([b7a1ba4](https://github.com/BytechLabs/Texturion/commit/b7a1ba44dc8c4f81fa9c7ada10547e5e705fe595))
+* **ios:** with large text, the question comes before Send ([#1640](https://github.com/BytechLabs/Texturion/issues/1640)) ([9b4a52b](https://github.com/BytechLabs/Texturion/commit/9b4a52b574b0d34669731f4f0d2e6677a003d4d3))
+* **mobile:** an old error doesn't follow to the passkey ([#1652](https://github.com/BytechLabs/Texturion/issues/1652)) ([4942a7d](https://github.com/BytechLabs/Texturion/commit/4942a7d45533cdadbcd611692b7642e43eadde3c))
+* **mobile:** every call button in view, and a sign when muted ([#1608](https://github.com/BytechLabs/Texturion/issues/1608)) ([3d9fc32](https://github.com/BytechLabs/Texturion/commit/3d9fc325647fdd7a4a25da913dd792ea315e1389))
+* **mobile:** large text keeps its words whole on For you ([2842beb](https://github.com/BytechLabs/Texturion/commit/2842beba1879afaa7af34769365221c83e199ab6))
+
 ## [0.37.0](https://github.com/BytechLabs/Texturion/compare/ios-v0.36.0...ios-v0.37.0) (2027-01-01)
 
 

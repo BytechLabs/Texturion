@@ -287,6 +287,10 @@ internal fun HandoverConfirmDialog(
     var wantsCode by remember(kind) { mutableStateOf(false) }
     var isAsking by remember { mutableStateOf(false) }
     var passkeyFailed by remember(kind) { mutableStateOf(false) }
+    // What was refused before they went to the other way isn't about this one.
+    var isFresh by remember(kind) { mutableStateOf(false) }
+    LaunchedEffect(pending) { if (pending) isFresh = false }
+    val wasRefused = rejected && !isFresh
     var loads by remember(kind) { mutableIntStateOf(1) }
     var didLoadFail by remember(kind) { mutableStateOf(false) }
     LaunchedEffect(kind, loads) {
@@ -343,12 +347,18 @@ internal fun HandoverConfirmDialog(
             },
             extraContent = {
                 InlineError(
-                    if (passkeyFailed || (rejected && !pending)) t("auth.mfaPasskeyFailed") else null,
+                    if (passkeyFailed || (wasRefused && !pending)) t("auth.mfaPasskeyFailed") else null,
                     Modifier.announcesChanges(),
                 )
                 val isFree = !pending && !isAsking
                 if (factors?.code != null) {
-                    LinkButton(onClick = { wantsCode = true }, enabled = isFree) { Text(t("auth.mfaUseCode")) }
+                    LinkButton(
+                        onClick = {
+                            isFresh = true
+                            wantsCode = true
+                        },
+                        enabled = isFree,
+                    ) { Text(t("auth.mfaUseCode")) }
                 } else if (onNoFactor != null) {
                     LinkButton(onClick = { onNoFactor("auth.mfaUsePasskey") }, enabled = isFree) {
                         Text(t("auth.mfaRecoveryTitle"))
@@ -386,7 +396,7 @@ internal fun HandoverConfirmDialog(
         onConfirm = { onConfirm(code) },
         extraContent = {
             // The box empties after a wrong code. What is typed then is another one.
-            val wasWrong = rejected && code.isEmpty()
+            val wasWrong = wasRefused && code.isEmpty()
             OutlinedTextField(
                 value = code,
                 onValueChange = { code = it },
@@ -415,6 +425,7 @@ internal fun HandoverConfirmDialog(
                     LinkButton(
                         onClick = {
                             passkeyFailed = false
+                            isFresh = true
                             wantsCode = false
                         },
                         enabled = !pending,

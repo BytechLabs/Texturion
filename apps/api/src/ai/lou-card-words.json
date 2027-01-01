@@ -263,7 +263,8 @@
     "roleAdmin": ["Admin", "Administrateur"],
     "roleMember": ["Member", "Membre"],
     "roleReadOnly": ["View only", "Lecture seule"],
-    "roleBookkeeper": ["Bookkeeper", "Comptable"]
+    "roleBookkeeper": ["Bookkeeper", "Comptable"],
+    "leftCrew": ["no longer on the crew", "ne fait plus partie de l’équipe"]
   },
   "says": {
     "hidden": ["Some characters here cannot be seen. Each is written as its code in brackets.", "Certains caractères ne se voient pas. Chacun est écrit par son code entre crochets."],

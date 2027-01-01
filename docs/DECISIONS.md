@@ -12519,3 +12519,10 @@ They can press around in the real app first, in a sample business that answers t
 - **One line at the top says that it is a sample and that nothing is sent**, with the way to a number of one's own. What the sample doesn't have says so.
 - **It speaks English as a business in the United States and French as one in Quebec.**
 - **It is off** until `NEXT_PUBLIC_TRY_ORIGIN` is set, and nothing on the website names it before that.
+
+## D342 - nobody outside signs in to the database, PostHog included
+
+PostHog read a few views in the database as `posthog_reader` (D146, D147). That works only when
+the database takes connections from PostHog's computers. The server now sends the numbers itself,
+once an hour, as the event `ops_snapshot`: files, their bytes, open calls and stuck calls. Totals
+only, with no id, name or number. The login and its views are gone.

@@ -124,7 +124,7 @@ try {
   await sharp(await page.screenshot())
     .resize(1200)
     .jpeg({ quality: 94, mozjpeg: true })
-    .toFile(join(out, "line-share.jpg"));
+    .toFile(join(out, "line-share.jpg.bin"));
 } finally {
   await browser.close();
 }
