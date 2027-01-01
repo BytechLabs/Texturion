@@ -38,6 +38,13 @@ export function taskCallerName(
   return t("shell.unknownCaller");
 }
 
+/** Who a task is for: their name, else their number. Null when it is for nobody. */
+export function taskCustomerName({ contact, call }: Pick<Task, "call" | "contact">, t: Translate): string | null {
+  const name = contact?.name?.trim() || call?.caller_name;
+  if (name) return name;
+  return contact?.phone_e164 ? formatPhone(contact.phone_e164) : taskCallerName({ call }, t);
+}
+
 /**
  * The conversation id the caches and mutations key a task on. A task with no
  * conversation (#689) has no thread caches, so it gets a key nothing else uses.

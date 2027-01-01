@@ -80,21 +80,12 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.roleLabel" to "Role",
         "settingsMore.openHours" to "Open hours",
         "settingsMore.numberIdentityTitle" to "How this number answers",
-        "settingsMore.numberIdentityIntro" to
-            "Anything you leave alone follows your workspace. Change one " +
-            "here and it only affects this number.",
-        "settingsMore.voicemailVoice" to "Voicemail voice",
         "settingsMore.writtenGreeting" to "The written greeting, read aloud",
-        "settingsMore.recordingFallbackHint" to
-            "A recording that will not play falls back to the " +
-            "words below, so a caller never hears silence.",
+        "settingsMore.ownGreeting" to "This number's own words, read aloud",
         "settingsMore.afterHoursCalls" to "After-hours calls",
         "settingsMore.afterHoursRingEveryone" to "Ring everyone",
         "settingsMore.afterHoursOnCallOnly" to "Ring only whoever's on call",
         "settingsMore.afterHoursVoicemail" to "Send to voicemail",
-        "settingsMore.afterHoursHint" to
-            "Outside this number's hours. If nobody is on call, “Ring only " +
-            "whoever's on call” rings everyone.",
         "settingsMore.ringHow" to "How the phones ring",
         "settingsMore.ringAll" to "All at once",
         "settingsMore.ringInTurn" to "One at a time",
@@ -105,17 +96,9 @@ object SettingsMoreStrings : AppStrings.Section {
             "Used in the greeting, on missed-call texts, and " +
             "wherever this number introduces itself.",
         "settingsMore.voicemailGreetingTitle" to "Voicemail greeting",
-        "settingsMore.voicemailGreetingHint" to
-            "What a caller hears when nobody picks up.",
         "settingsMore.afterHoursReplyTitle" to "After-hours reply",
-        "settingsMore.afterHoursReplyHint" to
-            "The text sent when somebody messages this number outside your hours.",
         "settingsMore.missedCallBackTitle" to "Text back a missed caller",
-        "settingsMore.missedCallBackHint" to
-            "Sent from this number when a call goes unanswered.",
         "settingsMore.missedCallTextTitle" to "Missed-call text",
-        "settingsMore.missedCallTextHint" to
-            "What a caller gets when nobody picks up and they hang up.",
 
         // -- Picking a number ------------------------------------------------
         "numberPicker.areaCode" to "City or area code",
@@ -158,7 +141,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.numberHoldPastDue" to "The last payment didn't go through.",
         "settingsMore.numberHoldCanceled" to "The subscription is canceled.",
         "settingsMore.numberHoldStillGets" to
-            "This number still gets texts and calls, but you can't send or answer from it.",
+            "This number still gets texts, but you can't send from it, and callers hear that it isn't taking calls.",
         "settingsMore.numberHoldAskOwner" to "Ask an owner or admin to bring it back.",
         "settingsMore.numberHoldSeeHow" to "See how to bring it back",
         "settingsMore.statusActionNeeded" to "Action needed",
@@ -741,8 +724,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.templateCreated" to "Reply saved.",
         "settingsMore.templateSaved" to "Reply saved.",
         "settingsMore.deleteTemplateTitle" to "Delete \"{name}\"?",
-        "settingsMore.deleteTemplateBody" to
-            "It disappears for the whole team. This can't be undone.",
+        "settingsMore.deleteTemplateBody" to "This can't be undone.",
         "settingsMore.keepIt" to "Keep it",
         "settingsMore.templateDeleted" to "Saved reply deleted.",
 
@@ -1176,7 +1158,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.inheritSame" to "Comme votre espace de travail",
         "settingsMore.inheritSameNamed" to "Comme votre espace de travail ({value})",
         "settingsMore.inheritUse" to "Utiliser celui de l'espace de travail",
-        "settingsMore.numberHoursTitle" to "Heures d'ouverture de cette ligne",
+        "settingsMore.numberHoursTitle" to "Heures d'ouverture de ce numéro",
         "settingsMore.numberHoursIntro" to
             "La réponse hors des heures sur ce numéro suit cet horaire. " +
             "Laissez-le tel quel et il suit votre espace de travail.",
@@ -1184,43 +1166,26 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.chooseTimezone" to "Choisir un fuseau horaire",
         "settingsMore.roleLabel" to "Rôle",
         "settingsMore.openHours" to "Heures d'ouverture",
-        "settingsMore.numberIdentityTitle" to "Comment cette ligne répond",
-        "settingsMore.numberIdentityIntro" to
-            "Tout ce que vous ne touchez pas suit votre espace de travail. " +
-            "Un changement ici ne vise que ce numéro.",
-        "settingsMore.voicemailVoice" to "Voix de la boîte vocale",
+        "settingsMore.numberIdentityTitle" to "Comment ce numéro répond",
         "settingsMore.writtenGreeting" to "Le message écrit, lu à voix haute",
-        "settingsMore.recordingFallbackHint" to
-            "Un enregistrement qui ne joue pas est remplacé par les mots " +
-            "ci-dessous : un appelant n'entend jamais le silence.",
+        "settingsMore.ownGreeting" to "Les mots de ce numéro, lus à voix haute",
         "settingsMore.afterHoursCalls" to "Appels hors des heures",
         "settingsMore.afterHoursRingEveryone" to "Faire sonner tout le monde",
         "settingsMore.afterHoursOnCallOnly" to "Faire sonner seulement la personne de garde",
         "settingsMore.afterHoursVoicemail" to "Envoyer à la messagerie vocale",
-        "settingsMore.afterHoursHint" to
-            "En dehors des heures de cette ligne. Si personne n'est de garde, « Faire " +
-            "sonner seulement la personne de garde » fait sonner tout le monde.",
         "settingsMore.ringHow" to "Comment les téléphones sonnent",
         "settingsMore.ringAll" to "Tous en même temps",
         "settingsMore.ringInTurn" to "Un à la fois",
         "settingsMore.ringHowLong" to "Combien de temps ils sonnent",
         "settingsMore.ringSeconds" to "{seconds} secondes",
-        "settingsMore.lineNameTitle" to "Nom de cette ligne",
+        "settingsMore.lineNameTitle" to "Nom de ce numéro",
         "settingsMore.lineNameHint" to
             "Utilisé dans le message d'accueil, dans les textos d'appel manqué " +
-            "et partout où cette ligne se présente.",
-        "settingsMore.voicemailGreetingTitle" to "Message de la boîte vocale",
-        "settingsMore.voicemailGreetingHint" to
-            "Ce qu'un appelant entend quand personne ne répond.",
+            "et partout où ce numéro se présente.",
+        "settingsMore.voicemailGreetingTitle" to "Accueil de la messagerie vocale",
         "settingsMore.afterHoursReplyTitle" to "Réponse hors des heures",
-        "settingsMore.afterHoursReplyHint" to
-            "Le texto envoyé quand quelqu'un écrit à cette ligne en dehors de vos heures.",
-        "settingsMore.missedCallBackTitle" to "Renvoyer un texto à un appelant manqué",
-        "settingsMore.missedCallBackHint" to
-            "Envoyé depuis cette ligne quand un appel reste sans réponse.",
+        "settingsMore.missedCallBackTitle" to "Texto après un appel manqué",
         "settingsMore.missedCallTextTitle" to "Texto d'appel manqué",
-        "settingsMore.missedCallTextHint" to
-            "Ce qu'un appelant reçoit quand personne ne répond et qu'il raccroche.",
 
         // -- Picking a number ------------------------------------------------
         "numberPicker.areaCode" to "Ville ou indicatif régional",
@@ -1266,8 +1231,8 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.numberHoldPastDue" to "Le dernier paiement n'a pas été accepté.",
         "settingsMore.numberHoldCanceled" to "L'abonnement est annulé.",
         "settingsMore.numberHoldStillGets" to
-            "Ce numéro reçoit encore les textos et les appels, mais vous ne pouvez " +
-            "pas envoyer ni répondre.",
+            "Ce numéro reçoit encore les textos, mais vous ne pouvez pas envoyer, et les " +
+            "appelants entendent qu'il ne prend pas d'appels.",
         "settingsMore.numberHoldAskOwner" to
             "Demandez à un propriétaire ou à un administrateur de le récupérer.",
         "settingsMore.numberHoldSeeHow" to "Voir comment le récupérer",
@@ -1870,9 +1835,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.templateCreated" to "Réponse enregistrée.",
         "settingsMore.templateSaved" to "Réponse enregistrée.",
         "settingsMore.deleteTemplateTitle" to "Supprimer « {name} » ?",
-        "settingsMore.deleteTemplateBody" to
-            "Elle disparaît pour toute l'équipe. " +
-            "Cette action est irréversible.",
+        "settingsMore.deleteTemplateBody" to "Cette action est irréversible.",
         "settingsMore.keepIt" to "Le garder",
         "settingsMore.templateDeleted" to "Réponse enregistrée supprimée.",
 
@@ -2067,10 +2030,10 @@ object SettingsMoreStrings : AppStrings.Section {
             "dépenses. Les textos entrants arrivent toujours.",
         "settingsMore.usagePausedCalls" to
             "Les appels sont en pause jusqu'au {date}. Vous avez atteint votre plafond de " +
-            "dépenses. Les appelants manqués reçoivent toujours votre texto de rappel.",
+            "dépenses. Les appels manqués reçoivent toujours votre texto de rappel.",
         "settingsMore.usagePausedBoth" to
             "Les envois et les appels sont en pause jusqu'au {date}. Vous avez atteint votre " +
-            "plafond de dépenses. Les textos entrants arrivent toujours, et les appelants manqués " +
+            "plafond de dépenses. Les textos entrants arrivent toujours, et les appels manqués " +
             "reçoivent toujours votre texto de rappel.",
         "settingsMore.usageNearCapMessages" to
             "Les envois s'arrêtent bientôt. Vous avez utilisé {used} des {cap} messages que permet " +

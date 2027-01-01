@@ -6,7 +6,7 @@ import type { DispatchTask } from "./dispatch";
 
 /** On whose clock the text to the customer of each task says when their visit is. */
 export async function visitTexts(
-  db: SupabaseClient, companyId: string, tasks: Pick<DispatchTask, "id" | "conversation_id">[],
+  db: SupabaseClient, companyId: string, tasks: Pick<DispatchTask, "id" | "conversation_id">[], isLate = false,
 ) {
   const texts = await Promise.all(tasks.map(async (task) => {
     if (!task.conversation_id) return null;
@@ -17,7 +17,7 @@ export async function visitTexts(
     );
     if (!conversation?.contact_phone_e164) return null;
     const { timezone, source } = visitClock(conversation.contacts?.timezone, conversation.companies.timezone);
-    return { task_id: task.id, clock_timezone: timezone, clock_source: source };
+    return { task_id: task.id, clock_timezone: timezone, clock_source: source, ...(isLate && { late: true }) };
   }));
   return texts.filter((text) => text !== null);
 }

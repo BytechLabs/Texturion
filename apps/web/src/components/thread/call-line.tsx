@@ -9,6 +9,7 @@ import { VoicemailPlayer } from "@/components/calls/voicemail-player";
 import { RecordContextMenu } from "@/components/ui/record-menu";
 import { useLocale } from "@/i18n/provider";
 import type { ConversationEvent } from "@/lib/api/types";
+import { useCanWrite } from "@/lib/hooks/use-may";
 import { cn } from "@/lib/utils";
 
 import { ON_POINTER_CLASS } from "./message-actions";
@@ -35,6 +36,7 @@ export function CallLine({
   customerName: string;
 }) {
   const { t, locale } = useLocale();
+  const canWrite = useCanWrite();
   const { payload } = event;
   const sentence = eventSentence(event, memberName, undefined, t, locale);
   if (!sentence) return null;
@@ -51,7 +53,7 @@ export function CallLine({
     : null;
   const makeTask = call && <MakeCallTask {...call} className={cn("shrink-0", ON_POINTER_CLASS)} />;
   const actions = call
-    ? [{ id: "make-task", label: t("thread.makeATask"), icon: ListPlus, group: "primary" as const, allowed: true, onSelect: () => openCallTask(call, t) }]
+    ? [{ id: "make-task", label: t("thread.makeATask"), icon: ListPlus, group: "primary" as const, allowed: canWrite, onSelect: () => openCallTask(call, t) }]
     : [];
 
   if (voicemail) {

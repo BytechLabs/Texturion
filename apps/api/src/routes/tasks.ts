@@ -133,6 +133,7 @@ import {
   unwrapOptional,
   withoutAccents,
 } from "./core/http";
+import { writtenTogether } from "./core/written-together";
 
 type Db = ReturnType<typeof getDb>;
 
@@ -314,8 +315,9 @@ function applyTaskFilters<T>(query: T, filters: TaskFilters): T {
       : q.gte("due_at", filters.dueAfter);
   }
   if (filters.overdue) {
-    // Overdue = past due AND not yet done (a done task is never "overdue").
-    q = q.lt("due_at", new Date().toISOString()).is(doneAtCol, null);
+    // Overdue = past due, not yet done and not booked again for later (D327).
+    const now = new Date().toISOString();
+    q = q.lt("due_at", now).is(doneAtCol, null).or(`task_scheduled_start.is.null,task_scheduled_start.lt.${now}`);
   }
   if (filters.confirmed === true) q = q.not("confirmed_at", "is", null);
   if (filters.confirmed === false) q = q.is("confirmed_at", null);
@@ -540,27 +542,26 @@ const SOURCE_CALL_EMBED = `source_call:calls!source_call_id(${SOURCE_CALL_COLUMN
  * one foreign key so the embed can never become ambiguous.
  */
 const LINKED_CONTACT_EMBED =
-  "linked_contact:contacts!contact_id(id,name,deleted_at)";
+  "linked_contact:contacts!contact_id(id,name,phone_e164,deleted_at)";
 
 /**
  * #690: the contact of the task's conversation, so a task promoted from a text
  * shows who it is for. A standalone task's own contact link wins over it.
  */
 const THREAD_CONTACT_EMBED =
-  "thread:conversations!conversation_id(contact:contacts!contact_id(id,name,deleted_at))";
+  "thread:conversations!conversation_id(contact:contacts!contact_id(id,name,phone_e164,deleted_at))";
 
 /**
  * The linked-contact embed in the `contact` shape the map rows already use. A
  * contact that was deleted is no contact: its page is gone.
  */
+interface LinkedContact { id: string; name: string | null; phone_e164: string; deleted_at?: string | null }
+
 function linkedContact(
-  contact:
-    | { id: string; name: string | null; deleted_at?: string | null }
-    | null
-    | undefined,
-): { id: string; name: string | null; lat: null; lng: null } | null {
+  contact: LinkedContact | null | undefined,
+): { id: string; name: string | null; phone_e164: string; lat: null; lng: null } | null {
   if (!contact || (contact.deleted_at ?? null) !== null) return null;
-  return { id: contact.id, name: contact.name, lat: null, lng: null };
+  return { id: contact.id, name: contact.name, phone_e164: contact.phone_e164, lat: null, lng: null };
 }
 
 interface SourceCallRow {
@@ -641,6 +642,7 @@ export function withSource<T extends Record<string, unknown>>(
  * title and never computes the snippet itself.
  */
 const TITLE_MAX = 500;
+const DESCRIPTION_MAX = 5000;
 
 /**
  * #214: a structured task address in a create/update body. Every field
@@ -732,7 +734,9 @@ export const patchSchema = z
     // no-ops (completion is the message route, T4).
     done: z.boolean().optional(),
     title: z.string().trim().min(1).max(TITLE_MAX).optional(),
-    description: z.string().max(5000).optional(),
+    description: z.string().max(DESCRIPTION_MAX).optional(),
+    /** The notes this change started from, so what a colleague wrote since then stays. */
+    description_was: z.string().max(DESCRIPTION_MAX).nullable().optional(),
     // #689 C: the crew, replaced as a whole. `assigned_user_id` is the
     // one-person shorthand: exactly that person, or nobody for null.
     assignee_ids: assigneeIdsSchema.optional(),
@@ -1706,8 +1710,8 @@ tasksRoutes.get("/tasks", requireCapability("conversations.read"), async (c) => 
     done_state?: string | null;
     done_by?: string | null;
     source_call?: SourceCallRow | null;
-    linked_contact?: { id: string; name: string | null } | null;
-    thread?: { contact: { id: string; name: string | null; deleted_at?: string | null } | null } | null;
+    linked_contact?: LinkedContact | null;
+    thread?: { contact: LinkedContact | null } | null;
     // has_location (task_map_rows view) path: flat columns, and the source
     // contact's geocode rides on contact_* .
     done_at?: string | null;
@@ -2555,8 +2559,8 @@ tasksRoutes.get("/tasks/:id", requireCapability("conversations.read"), async (c)
     done_by: string | null;
     reminders?: { state: string; next_send_at?: string };
     source_call: SourceCallRow | null;
-    linked_contact: { id: string; name: string | null } | null;
-    thread?: { contact: { id: string; name: string | null; deleted_at?: string | null } | null } | null;
+    linked_contact: LinkedContact | null;
+    thread?: { contact: LinkedContact | null } | null;
     calendar_hold?: { link_state: string }[];
     booked?: TaskBooking[];
     series_id: string | null;
@@ -3020,6 +3024,16 @@ tasksRoutes.patch("/tasks/:id", requireCapability("conversations.note"), async (
   // reflects every applied change) is returned. Each RPC returns `unchanged`
   // for a no-op field (no write, no event, no `task.changed` churn) — the
   // combined no-op still yields the current row via the 404/`unchanged` reads.
+  if (body.description !== undefined && body.description_was !== undefined) {
+    const saved = await findTask(db, companyId, id);
+    if (!saved) return errorResponse(c, "not_found", "No such task.");
+    body.description = writtenTogether({
+      was: body.description_was,
+      mine: body.description,
+      saved: saved.description as string | null,
+      max: DESCRIPTION_MAX,
+    });
+  }
   const touchesMeta =
     body.title !== undefined ||
     body.description !== undefined ||

@@ -7,6 +7,7 @@ import { openNewTask } from "@/components/tasks/new-task";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n/provider";
 import type { Translate } from "@/i18n/provider";
+import { useCanWrite } from "@/lib/hooks/use-may";
 import { cn } from "@/lib/utils";
 
 interface CallToMakeTaskOf {
@@ -29,6 +30,8 @@ export function openCallTask({ sessionId, voicemailDraft, conversationId, caller
 /** With words where it stands on its own, and only its icon at the end of a line. */
 export function MakeCallTask({ className, withWords = false, ...call }: CallToMakeTaskOf & { className?: string; withWords?: boolean }) {
   const t = useT();
+  const canWrite = useCanWrite();
+  if (!canWrite) return null;
   if (withWords) {
     return (
       <Button type="button" variant="outline" size="sm" className={className} onClick={() => openCallTask(call, t)}>

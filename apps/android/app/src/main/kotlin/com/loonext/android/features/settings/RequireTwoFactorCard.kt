@@ -23,6 +23,7 @@ import com.loonext.android.ui.common.InlineError
 import com.loonext.android.ui.common.SelectField
 import com.loonext.android.ui.common.SelectOption
 import com.loonext.android.ui.common.rememberHaptics
+import com.loonext.android.ui.common.rememberSaves
 import com.loonext.android.ui.common.userMessage
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
@@ -49,6 +50,7 @@ internal fun RequireTwoFactorCard(scope: SettingsScope, company: CompanyView, on
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val coroutines = rememberCoroutineScope()
+    val saves = rememberSaves(scope.graph)
     val haptics = rememberHaptics()
     val locale = LocalAppLocale.current
 
@@ -63,13 +65,13 @@ internal fun RequireTwoFactorCard(scope: SettingsScope, company: CompanyView, on
     fun require() {
         busy = true
         error = null
-        coroutines.launch {
+        saves.launch {
             try {
                 changed(scope.repo.setWorkspaceMfa(scope.companyId, required = true, graceDays = graceDays.toInt()))
             } catch (cause: CancellationException) {
                 throw cause
             } catch (cause: Exception) {
-                error = cause.userMessage(locale)
+                saves.say(cause.userMessage(locale)) { error = it }
             } finally {
                 busy = false
             }

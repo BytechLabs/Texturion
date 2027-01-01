@@ -21,7 +21,8 @@ struct NotificationsSectionView: View {
 }
 
 /// The two notification settings that apply to the whole crew. They sit in a card of
-/// their own, away from the personal ones.
+/// their own, away from the personal ones. For somebody who works alone it is only the
+/// lock screen.
 @MainActor
 private struct TeamNotificationsCard: View {
     let scope: SettingsScope
@@ -30,26 +31,29 @@ private struct TeamNotificationsCard: View {
 
     @State private var saving = false
     @State private var error: String?
+    @State private var members: [Member] = []
 
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
         SettingsCard(
-            title: AppStrings.translate(appLocale, "settingsMore.notifTeamTitle"),
+            title: members.hasTeammates ? AppStrings.translate(appLocale, "settingsMore.notifTeamTitle") : nil,
             anchor: "team-notifications"
         ) {
             VStack(alignment: .leading, spacing: 8) {
-                LabeledToggleRow(
-                    label: AppStrings.translate(
-                        appLocale,
-                        "settingsMore.leadChaseLabel",
-                        ["minutes": String(widenMinutes)]
-                    ),
-                    supporting: AppStrings.translate(appLocale, "settingsMore.leadChaseSupporting"),
-                    isOn: company.lead_chase_crew_enabled,
-                    enabled: !saving
-                ) { save("lead_chase_crew_enabled", $0) }
-                Divider()
+                if members.hasTeammates {
+                    LabeledToggleRow(
+                        label: AppStrings.translate(
+                            appLocale,
+                            "settingsMore.leadChaseLabel",
+                            ["minutes": String(widenMinutes)]
+                        ),
+                        supporting: AppStrings.translate(appLocale, "settingsMore.leadChaseSupporting"),
+                        isOn: company.lead_chase_crew_enabled,
+                        enabled: !saving
+                    ) { save("lead_chase_crew_enabled", $0) }
+                    Divider()
+                }
                 LabeledToggleRow(
                     label: AppStrings.translate(appLocale, "settingsMore.pushContentLabel"),
                     supporting: AppStrings.translate(appLocale, "settingsMore.pushContentSupporting"),
@@ -58,6 +62,13 @@ private struct TeamNotificationsCard: View {
                 ) { save("push_include_content", $0) }
                 InlineError(error)
             }
+        }
+        .task(id: scope.companyId) {
+            let api = scope.graph.tasksApi
+            if let kept: Page<Member> = await api.api.cachedGet("/v1/members", companyId: scope.companyId) {
+                members = kept.data
+            }
+            if let page = try? await api.members(companyId: scope.companyId) { members = page.data }
         }
     }
 

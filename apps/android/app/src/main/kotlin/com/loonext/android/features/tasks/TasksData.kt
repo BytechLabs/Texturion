@@ -153,8 +153,15 @@ class TaskMutations(private val api: ApiClient) {
         companyId: String,
         taskId: String,
         description: String,
+        was: String,
         scope: TaskScope? = null,
-    ): Task = patch(companyId, taskId, buildJsonObject { put("description", description) }, scope)
+    ): Task {
+        val body = buildJsonObject {
+            put("description", description)
+            put("description_was", was)
+        }
+        return patch(companyId, taskId, body, scope)
+    }
 
     /**
      * #689 C: replace the whole crew. An empty list unassigns everyone; the

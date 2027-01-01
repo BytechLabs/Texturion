@@ -176,6 +176,8 @@ data class ConversationActionsInput(
     val viewer: RecordViewer,
     val surface: ConversationSurface,
     val assignChoices: List<RecordSubAction> = emptyList(),
+    /** False for somebody who works alone: there is nobody to give the conversation to. */
+    val hasTeammates: Boolean = true,
     val laterChoices: List<RecordSubAction> = emptyList(),
     /** #722: the server's status, spam and trash actions for this member; null keeps the viewer checks alone. */
     val allowedActions: List<String>? = null,
@@ -224,7 +226,7 @@ fun conversationActions(input: ConversationActionsInput): List<RecordAction> {
         ),
         RecordAction(
             ConversationActionId.ASSIGN, "recordMenu.assign", ActionGroup.STATE,
-            allowed = viewer.canWrite,
+            allowed = viewer.canWrite && input.hasTeammates,
             submenu = input.assignChoices,
         ),
         if (input.closed) {
@@ -286,7 +288,8 @@ fun conversationActions(input: ConversationActionsInput): List<RecordAction> {
         ),
         RecordAction(
             ConversationActionId.OPT_IN, "recordMenu.optIn", ActionGroup.DANGER,
-            allowed = input.optOut?.let { it.optedOut && !it.carrierEnforced && it.canOptIn } == true,
+            allowed = viewer.canWrite &&
+                input.optOut?.let { it.optedOut && !it.carrierEnforced && it.canOptIn } == true,
         ),
         RecordAction(
             ConversationActionId.CARRIER_STOP, "recordMenu.carrierStop", ActionGroup.DANGER,
@@ -306,7 +309,7 @@ fun conversationActions(input: ConversationActionsInput): List<RecordAction> {
                 ),
                 RecordAction(
                     ConversationActionId.OPT_OUT, "recordMenu.optOut", ActionGroup.DANGER,
-                    allowed = input.optOut?.optedOut == false,
+                    allowed = viewer.canWrite && input.optOut?.optedOut == false,
                 ),
                 RecordAction(
                     ConversationActionId.DELETE, "recordMenu.deleteConversation", ActionGroup.DANGER,
@@ -349,17 +352,17 @@ fun messageActions(message: Message, viewer: RecordViewer, meUserId: String): Li
     return listOf(
         RecordAction(
             MessageActionId.RETRY, "recordMenu.retry", ActionGroup.PRIMARY,
-            allowed = message.retryable,
+            allowed = message.retryable && viewer.canWrite,
         ),
         RecordAction(MessageActionId.OPEN_TASK, "thread.openTask", ActionGroup.PRIMARY, allowed = sent && hasTask),
         RecordAction(
             // One text can ask for two things, and each is a task of its own (D173).
             MessageActionId.MAKE_TASK, if (hasTask) "thread.makeAnotherTask" else "recordMenu.makeTask", ActionGroup.PRIMARY,
-            allowed = sent,
+            allowed = sent && viewer.canWrite,
         ),
         RecordAction(
             MessageActionId.DONE, if (done) "thread.markNotDone" else "thread.markDone", ActionGroup.PRIMARY,
-            allowed = sent,
+            allowed = sent && viewer.canWrite,
         ),
         RecordAction(
             MessageActionId.COPY_TEXT, "recordMenu.copyText", ActionGroup.PRIMARY,
@@ -367,7 +370,7 @@ fun messageActions(message: Message, viewer: RecordViewer, meUserId: String): Li
         ),
         RecordAction(
             MessageActionId.PIN, "thread.pinnedOnTop", ActionGroup.STATE,
-            checked = message.pinned_at != null,
+            allowed = viewer.canWrite, checked = message.pinned_at != null,
         ),
         RecordAction(MessageActionId.EDIT, "recordMenu.editNote", ActionGroup.ATTACHMENTS, allowed = ownNote),
         RecordAction(
@@ -410,7 +413,8 @@ data class CallActionsInput(
     val canMakeTask: Boolean = false,
     /** The call's own page; false where that page is already open. */
     val canOpenDetails: Boolean = false,
-    val canBlock: Boolean = false,
+    /** May change things: save the caller, make a task, block the number. */
+    val canWrite: Boolean = false,
     val blocked: Boolean = false,
     /** #722: the server's call_back for this member; null keeps the checks above alone. */
     val allowedActions: List<String>? = null,
@@ -421,12 +425,13 @@ data class CallActionsInput(
 fun callActions(input: CallActionsInput): List<RecordAction> = listOf(
     RecordAction(
         CallActionId.CALL_BACK, if (input.isOutbound) "recordMenu.call" else "recordMenu.callBack", ActionGroup.PRIMARY,
-        allowed = (input.hasConversation || input.hasContact || !input.callerE164.isNullOrBlank()) &&
+        allowed = input.canWrite &&
+            (input.hasConversation || input.hasContact || !input.callerE164.isNullOrBlank()) &&
             input.allowedActions.allows("call_back"),
     ),
     RecordAction(
-        CallActionId.TEXT, "recordMenu.text", ActionGroup.PRIMARY,
-        allowed = input.hasConversation || !input.callerE164.isNullOrBlank(),
+        CallActionId.TEXT, if (input.canWrite) "recordMenu.text" else "recordMenu.openConversation", ActionGroup.PRIMARY,
+        allowed = input.hasConversation || (input.canWrite && !input.callerE164.isNullOrBlank()),
     ),
     RecordAction(
         CallActionId.CONTACT, "shell.callActionContact", ActionGroup.PRIMARY,
@@ -434,11 +439,11 @@ fun callActions(input: CallActionsInput): List<RecordAction> = listOf(
     ),
     RecordAction(
         CallActionId.ADD_CONTACT, "shell.callActionAddContact", ActionGroup.PRIMARY,
-        allowed = !input.hasContact && !input.callerE164.isNullOrBlank(),
+        allowed = input.canWrite && !input.hasContact && !input.callerE164.isNullOrBlank(),
     ),
     RecordAction(
         CallActionId.TASK, "shell.callActionTask", ActionGroup.PRIMARY,
-        allowed = input.canMakeTask,
+        allowed = input.canWrite && input.canMakeTask,
     ),
     RecordAction(
         CallActionId.DETAILS, "shell.callActionDetails", ActionGroup.PRIMARY,
@@ -448,7 +453,7 @@ fun callActions(input: CallActionsInput): List<RecordAction> = listOf(
         if (input.blocked) CallActionId.UNBLOCK else CallActionId.BLOCK,
         if (input.blocked) "recordMenu.unblock" else "recordMenu.block",
         ActionGroup.DANGER,
-        allowed = input.canBlock && !input.callerE164.isNullOrBlank(),
+        allowed = input.canWrite && !input.callerE164.isNullOrBlank(),
     ),
     RecordAction(
         CallActionId.DELETE_VOICEMAIL, "recordMenu.deleteVoicemail", ActionGroup.DANGER,
@@ -588,7 +593,8 @@ data class ContactActionsInput(
     val carrierEnforced: Boolean,
     /** Null where the surface does not know: neither block nor unblock is offered. */
     val blocked: Boolean?,
-    val canBlock: Boolean,
+    /** May change things. Somebody who only reads can neither text, call nor block. */
+    val canWrite: Boolean,
     val canDelete: Boolean,
     /** Take a copy of the texts and calls. Only on the contact's own screen. */
     val canExport: Boolean,
@@ -598,23 +604,23 @@ data class ContactActionsInput(
 
 fun contactActions(input: ContactActionsInput): List<RecordAction> = listOf(
     RecordAction(ContactActionId.OPEN, "recordMenu.open", ActionGroup.PRIMARY, allowed = input.canOpen),
-    RecordAction(ContactActionId.TEXT, "recordMenu.text", ActionGroup.PRIMARY, allowed = input.canOpen),
-    RecordAction(ContactActionId.CALL, "recordMenu.call", ActionGroup.PRIMARY, allowed = input.canOpen),
+    RecordAction(ContactActionId.TEXT, "recordMenu.text", ActionGroup.PRIMARY, allowed = input.canOpen && input.canWrite && !input.optedOut),
+    RecordAction(ContactActionId.CALL, "recordMenu.call", ActionGroup.PRIMARY, allowed = input.canOpen && input.canWrite && !input.optedOut),
     RecordAction(
         ContactActionId.EXPORT, "recordMenu.exportHistory", ActionGroup.PRIMARY,
         allowed = input.canExport && !input.canOpen,
     ),
     if (input.blocked == true) {
-        RecordAction(ContactActionId.UNBLOCK, "recordMenu.unblock", ActionGroup.DANGER, allowed = input.canBlock)
+        RecordAction(ContactActionId.UNBLOCK, "recordMenu.unblock", ActionGroup.DANGER, allowed = input.canWrite)
     } else {
         RecordAction(
             ContactActionId.BLOCK, "recordMenu.block", ActionGroup.DANGER,
-            allowed = input.canBlock && input.blocked != null,
+            allowed = input.canWrite && input.blocked != null,
         )
     },
     RecordAction(
         ContactActionId.OPT_IN, "recordMenu.optIn", ActionGroup.DANGER,
-        allowed = input.optedOut && !input.carrierEnforced && input.canOptIn,
+        allowed = input.canWrite && input.optedOut && !input.carrierEnforced && input.canOptIn,
     ),
     RecordAction(
         ContactActionId.CARRIER_STOP, "recordMenu.carrierStop", ActionGroup.DANGER,
@@ -622,7 +628,7 @@ fun contactActions(input: ContactActionsInput): List<RecordAction> = listOf(
     ),
     RecordAction(
         ContactActionId.OPT_OUT, "recordMenu.optOut", ActionGroup.DANGER,
-        allowed = !input.optedOut,
+        allowed = input.canWrite && !input.optedOut,
     ),
     RecordAction(
         ContactActionId.DELETE, "recordMenu.deleteContact", ActionGroup.DANGER,

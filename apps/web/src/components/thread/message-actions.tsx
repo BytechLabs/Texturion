@@ -23,12 +23,11 @@ import {
 import type { HTMLAttributes, ReactElement } from "react";
 import { toast } from "sonner";
 
-import { failureReasonOf, isRetryableFailure, roleHasCapability } from "@loonext/shared";
+import { failureReasonOf, isRetryableFailure, roleHasCapability, taskNameFromText } from "@loonext/shared";
 
 import { NoteFilesDialog } from "@/components/attachments/note-files-dialog";
 import { TrashSourceDialog } from "@/components/settings/trash-source-dialog";
 import { RecordHoverMenu, RecordPressMenu } from "@/components/ui/record-menu";
-import { messageTaskTitle } from "./make-task-title";
 import { openNewTask } from "@/components/tasks/new-task";
 import { useTaskDrawer } from "@/components/tasks/use-task-drawer";
 import { useT } from '@/i18n/provider';
@@ -48,6 +47,7 @@ import {
   useCanDeleteRecords,
   useDeletedToast,
 } from "@/lib/hooks/use-records-delete";
+import { useCanWrite } from "@/lib/hooks/use-may";
 import { prefersReducedMotion } from "@/lib/motion";
 import type { RecordAction } from "@/lib/record-actions/types";
 import { cn } from "@/lib/utils";
@@ -105,6 +105,7 @@ function DoneToggle({
 }) {
   const t = useT();
   const setDone = useSetMessageDone(conversationId);
+  const canWrite = useCanWrite();
   const done = isDone(message);
   const iconRef = useRef<SVGSVGElement>(null);
   const wasDone = useRef(done);
@@ -133,6 +134,9 @@ function DoneToggle({
   }, [done]);
 
   const Icon = done ? CircleCheck : Circle;
+  if (!canWrite) {
+    return done ? <CircleCheck className="mx-1 size-4 text-app-muted" strokeWidth={1.75} role="img" aria-label={t("tasks.statusDone")} /> : null;
+  }
 
   return (
     <button
@@ -164,7 +168,7 @@ export interface MessageActionsInput {
   canDelete: boolean;
   /** A note is changed only by whoever wrote it. */
   canEdit: boolean;
-  canWriteNotes: boolean;
+  canWrite: boolean;
   /** The task it already is, or belongs to. A second one is never offered (server 409). */
   hasTask: boolean;
   retryable: boolean;
@@ -193,7 +197,7 @@ export function buildMessageActions(input: MessageActionsInput): RecordAction[] 
       label: t("thread.sendAgain"),
       icon: RotateCw,
       group: "primary",
-      allowed: input.retryable,
+      allowed: input.retryable && input.canWrite,
       disabled: input.retrying,
       onSelect: run.retry,
     },
@@ -212,7 +216,7 @@ export function buildMessageActions(input: MessageActionsInput): RecordAction[] 
       icon: ListPlus,
       group: "primary",
       // Nothing was delivered, so there is nothing to track either.
-      allowed: input.completable,
+      allowed: input.completable && input.canWrite,
       onSelect: run.makeTask,
     },
     {
@@ -220,7 +224,7 @@ export function buildMessageActions(input: MessageActionsInput): RecordAction[] 
       label: doneToggleLabel(message.done, t),
       icon: message.done ? Undo2 : CircleCheck,
       group: "primary",
-      allowed: input.completable,
+      allowed: input.completable && input.canWrite,
       onSelect: () => run.toggleDone(!message.done),
     },
     {
@@ -237,7 +241,7 @@ export function buildMessageActions(input: MessageActionsInput): RecordAction[] 
       label: t("thread.pinnedOnTop"),
       icon: Pin,
       group: "state",
-      allowed: true,
+      allowed: input.canWrite,
       checked: message.pinned,
       onSelect: () => run.togglePin(!message.pinned),
     },
@@ -254,7 +258,7 @@ export function buildMessageActions(input: MessageActionsInput): RecordAction[] 
       label: t("thread.changeNoteFiles"),
       icon: Paperclip,
       group: "attachments",
-      allowed: message.direction === "note" && input.canWriteNotes,
+      allowed: message.direction === "note" && input.canWrite,
       onSelect: run.changeFiles,
     },
     {
@@ -307,8 +311,8 @@ export function MessageMenuScope({
   const setPinned = useSetMessagePinned(conversationId);
   const me = useMe();
   const canDeleteRecords = useCanDeleteRecords();
-  const canWriteNotes = roleHasCapability(useActiveCompany().role, "conversations.note");
-  const ownNote = canWriteNotes && message.direction === "note" && message.sent_by_user_id === me.data?.user_id;
+  const canWrite = roleHasCapability(useActiveCompany().role, "conversations.note");
+  const ownNote = canWrite && message.direction === "note" && message.sent_by_user_id === me.data?.user_id;
   const deleteMessage = useDeleteMessage();
   const announceDeleted = useDeletedToast();
   const [editOpen, setEditOpen] = useState(false);
@@ -336,7 +340,7 @@ export function MessageMenuScope({
     completable: !isUnsentOutbound(message),
     canDelete: canDeleteRecords || ownNote,
     canEdit: ownNote,
-    canWriteNotes,
+    canWrite,
     hasTask: task !== null,
     retryable: isRetryable(message),
     retrying: retry.isPending,
@@ -355,7 +359,8 @@ export function MessageMenuScope({
       retry: () => retry.mutate({ conversationId, messageId: message.id }),
       // Let the menu finish restoring focus before opening the dialog.
       makeTask: () => {
-        setTimeout(() => openNewTask({ message, conversationId, title: messageTaskTitle(message.body) }), 0);
+        const title = taskNameFromText(message.body) || t("thread.taskTitleFallback");
+        setTimeout(() => openNewTask({ message, conversationId, title }), 0);
       },
       openTask: () => { if (task) openTask(task.id); },
       toggleDone: (next) => setDone.mutate({ messageId: message.id, done: next }),

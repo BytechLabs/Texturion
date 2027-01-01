@@ -10,7 +10,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -24,10 +23,10 @@ import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.SelectField
 import com.loonext.android.ui.common.SelectOption
 import com.loonext.android.ui.common.rememberHaptics
+import com.loonext.android.ui.common.rememberSaves
 import com.loonext.android.ui.common.userMessage
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 
 /** Removes somebody, and asks who takes over when they have open work. */
 @Composable
@@ -41,7 +40,7 @@ internal fun RemoveMemberDialog(
     onRemoved: () -> Unit,
 ) {
     val locale = LocalAppLocale.current
-    val coroutines = rememberCoroutineScope()
+    val saves = rememberSaves(scope.graph)
     val haptics = rememberHaptics()
     var holdings by remember { mutableStateOf<MemberHoldings?>(null) }
     var loading by remember { mutableStateOf(true) }
@@ -76,12 +75,12 @@ internal fun RemoveMemberDialog(
             haptics.reject()
             removing = true
             error = null
-            coroutines.launch {
+            saves.launch {
                 try {
                     scope.repo.removeMember(scope.companyId, member.id, takesOver)
                     onRemoved()
                 } catch (cause: Exception) {
-                    error = cause.userMessage(locale)
+                    saves.say(cause.userMessage(locale)) { error = it }
                 } finally {
                     removing = false
                 }

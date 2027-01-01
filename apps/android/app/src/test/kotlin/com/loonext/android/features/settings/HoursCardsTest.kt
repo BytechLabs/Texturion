@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -22,6 +23,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
@@ -215,7 +217,10 @@ class HoursCardsTest {
         throw AssertionError("timed out waiting for $what")
     }
 
-    private fun press(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
+    /** Not by its place: a card above it that loads late moves it between finding and touching. */
+    private fun press(text: String) {
+        compose.onNodeWithText(text).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+    }
 
     private fun awaitPatch(expected: String) {
         awaitUntil("a save") { patches.isNotEmpty() }
@@ -386,7 +391,7 @@ class HoursCardsTest {
         render { EmergencyCard(it, company) { next -> company = next } }
         compose.openCard()
         compose.onNodeWithText(en("settings.emergencyAddWordLabel")).performTextInput("flood")
-        press(en("settings.emergencyAlertLabel"))
+        compose.onNodeWithText(en("settings.emergencyAlertLabel")).performClick()
         assertEquals(1, count("SOS"))
     }
 

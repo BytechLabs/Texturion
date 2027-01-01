@@ -164,6 +164,11 @@ describe(syncTaskReminders, () => {
   it("sends the day before on the day before when a visit has no time", async () => {
     const [[sent]] = await queued({ on: "2026-12-01" }, [dayBefore]);
     expect(sent).toBe("2026-11-30T13:00:00.000Z");
+    // Midnight in Toronto is still Sunday evening for a number from Vancouver.
+    const [[west, body]] = await queued({ on: "2026-12-01" }, [{ offset_minutes: 1440, body: "See you tomorrow." }], {
+      phone: "+16045550100", timezone: null,
+    });
+    expect([west, body]).toEqual(["2026-11-30T15:00:00.000Z", "See you tomorrow."]);
   });
 
   it.each([

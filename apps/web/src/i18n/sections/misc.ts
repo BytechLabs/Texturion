@@ -98,9 +98,9 @@ export const miscEn = {
   fileDeleteFailed: "Couldn't delete that file. Try again.",
   deleteFileTitle: "Delete this file?",
   deleteFileNamedBody:
-    "\"{name}\" is removed for everyone on the crew. An owner or admin can restore it from the Trash for 30 days.",
+    "\"{name}\" goes to the Trash. An owner or admin can restore it for 30 days.",
   deleteFileBody:
-    "This file is removed for everyone on the crew. An owner or admin can restore it from the Trash for 30 days.",
+    "It goes to the Trash. An owner or admin can restore it for 30 days.",
   deleteFileAction: "Delete file",
 
   /* Attachments — drawing on a photo (photo-markup-dialog.tsx). The tool
@@ -192,8 +192,7 @@ export const miscEn = {
   /* The workspace gate (lib/company/provider.tsx). Same note as the error
      boundaries: these three render ABOVE the LocaleProvider this file's own
      component mounts, so they read English until one sits higher. */
-  workspaceLoadFailed:
-    "We couldn't load your workspace. Check your connection and try again.",
+  workspaceLoadFailed: "We couldn't load your workspace. Check your connection.",
   workspaceTakingYouToSetup: "Taking you to setup…",
   workspaceLoading: "Loading your workspace…",
 
@@ -377,9 +376,9 @@ export const miscFr: Translated<typeof miscEn> = {
   fileDeleteFailed: "Impossible de supprimer ce fichier. Réessayez.",
   deleteFileTitle: "Supprimer ce fichier ?",
   deleteFileNamedBody:
-    "« {name} » est retiré pour toute l'équipe. Un propriétaire ou un administrateur peut le restaurer depuis la corbeille pendant 30 jours.",
+    "« {name} » va à la corbeille. Un propriétaire ou un administrateur peut le restaurer pendant 30 jours.",
   deleteFileBody:
-    "Ce fichier est retiré pour toute l'équipe. Un propriétaire ou un administrateur peut le restaurer depuis la corbeille pendant 30 jours.",
+    "Il va à la corbeille. Un propriétaire ou un administrateur peut le restaurer pendant 30 jours.",
   deleteFileAction: "Supprimer le fichier",
 
   markupTitle: "Pointez quelque chose",
@@ -464,9 +463,7 @@ export const miscFr: Translated<typeof miscEn> = {
   showPassword: "Afficher le mot de passe",
   hidePassword: "Masquer le mot de passe",
 
-  workspaceLoadFailed:
-    "Impossible de charger votre espace de travail. Vérifiez votre connexion " +
-    "et réessayez.",
+  workspaceLoadFailed: "Impossible de charger votre espace de travail. Vérifiez votre connexion.",
   workspaceTakingYouToSetup: "Ouverture de la configuration…",
   workspaceLoading: "Chargement de votre espace de travail…",
 
@@ -528,10 +525,10 @@ export const miscFr: Translated<typeof miscEn> = {
   callDurationMinutes: "{count} min",
   callDurationSeconds: "{count} s",
   callRoutingBlocked: "Numéro bloqué",
-  callRoutingLineBusy: "Ligne occupée",
+  callRoutingLineBusy: "Numéro occupé",
   callRoutingScreened: "Filtré comme pourriel",
   callRoutingAfterHours: "Hors des heures, personne de garde",
-  callRoutingPaused: "Ligne en pause",
+  callRoutingPaused: "Numéro en pause",
   callRoutingOverCap: "Limite d'appels atteinte",
   callRoutingNobodyReachable: "Aucun téléphone n'a pu sonner",
   callEndedCallerHungUp: "L'appelant a raccroché",
@@ -540,7 +537,7 @@ export const miscFr: Translated<typeof miscEn> = {
   callEndedNobodyReachable: "Aucun téléphone n'a pu sonner",
   callEndedRejectedBlocked: "Numéro bloqué",
   callEndedRejectedOverLimit: "Limite d'appels atteinte",
-  callEndedLinePaused: "Ligne en pause",
+  callEndedLinePaused: "Numéro en pause",
   callEndedStuckCallCleanedUp: "L'appel ne répondait plus et a été terminé",
   callEndedIntentExpired: "Le transfert a pris trop de temps",
   callEndedVoicemailFailed: "Le message vocal n'a pas pu être enregistré",

@@ -1,7 +1,6 @@
 "use client";
 
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { Merge } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -12,20 +11,15 @@ import { ApiError } from "@/lib/api/error";
 import type { ContactDetail } from "@/lib/api/types";
 import { contactDisplayName } from "@/lib/format/phone";
 import { useActiveCompany } from "@/lib/company/provider";
-import { formatTimestamp } from "@/lib/format/time";
 import { roleHasCapability } from "@loonext/shared";
 
 /**
- * #695 - "Merged from Jane Smith (Nov 2)", and the way back.
+ * #695 - "Merged with Jane Smith", and the way back.
  *
  * Shown on the SURVIVING contact for the most recent record folded into it.
  * Unmerge is gated like merge (`settings.manage`): the line is information for
  * everybody, the action only for those who could have done the merge.
- *
- * *Applying: Ethical Friction - a confirmation that says what does NOT come
- * back (the threads stay put, an opt-out stays) before the button does
- * anything. Zen of Clarity - one quiet line, and the action is a ghost button
- * rather than a banner.*
+ * The confirmation says that an opt-out stays before the button does anything.
  */
 export function MergedFrom({ contact }: { contact: ContactDetail }) {
   const t = useT();
@@ -41,14 +35,12 @@ export function MergedFrom({ contact }: { contact: ContactDetail }) {
     { name: merged.name, phone_e164: merged.phone_e164 },
     t,
   );
-  const date = formatTimestamp(merged.merged_at, { style: "long", t });
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card px-4 py-3">
-        <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Merge className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
-          {t("contacts.mergedFromLine", { name, date })}
+      <div className="flex items-center justify-between gap-3">
+        <p className="min-w-0 text-sm break-words text-muted-foreground">
+          {t("contacts.mergedFromLine", { name })}
         </p>
         {canUnmerge && (
           <Button variant="outline" size="sm" onClick={() => setConfirming(true)}>

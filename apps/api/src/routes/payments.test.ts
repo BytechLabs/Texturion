@@ -425,6 +425,18 @@ describe("#224 who may ask whether payments are on", () => {
     expect(body.action).toBeNull();
   });
 
+  it("names an admin no step that only the owner can take", async () => {
+    const harness = buildHarness({
+      role: "admin",
+      account: { charges_enabled: false, details_submitted: false },
+      accountOverrides: { charges_enabled: false, details_submitted: false },
+    });
+    const body = await (await harness.request("/v1/payments/account")).json<Record<string, unknown>>();
+    expect(body.readiness).toBe("onboarding_incomplete");
+    expect(body.action).toBeNull();
+    expect(body.action_key).toBeNull();
+  });
+
   it("gives the bookkeeper the whole object", async () => {
     const harness = buildHarness({ role: "bookkeeper" });
     const body = await (await harness.request("/v1/payments/account")).json<Record<string, unknown>>();

@@ -30,6 +30,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.requestFocus
 import androidx.core.content.IntentCompat
 import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.core.model.TextOffer
@@ -44,6 +45,7 @@ import java.io.File
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
 import kotlinx.serialization.encodeToString
@@ -75,7 +77,7 @@ class TaskDetailTest {
 
     private val opened = mutableListOf<String>()
 
-    private fun show(vararg fields: String, waitFor: String = "Fix the sink", zone: ZoneId = ZoneId.systemDefault()) {
+    private fun show(vararg fields: String, waitFor: String = "Fix the sink", zone: ZoneId = ZoneId.systemDefault(), role: String = "owner") {
         server.task = TaskTestServer.task("Fix the sink", *fields)
         compose.setContent {
             LoonextTheme {
@@ -85,7 +87,7 @@ class TaskDetailTest {
                             graph = server.graph,
                             mutations = TaskMutations(server.graph.api),
                             companyId = "co_1",
-                            me = previewMe(),
+                            me = previewMe(role),
                             taskId = "t1",
                             onBack = { opened += "back" },
                             onOpenConversation = { id, message -> opened += "conversation $id $message" },
@@ -145,6 +147,29 @@ class TaskDetailTest {
         for (hidden in rest + listOf("Save", "Normal", "Directions")) assertTrue(hidden, !shows(hidden))
         press("More")
         for (offer in rest) compose.onAllNodes(hasText(offer) and hasClickAction()).assertCountEquals(1)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `someone who can only look reads all of it and is offered nothing`() {
+        show(
+            """"due_on":"${LocalDate.now().plusDays(1)}","priority":"high","assignee_ids":["usr_2"],"description":"Shut the water off first"""",
+            """"labels":[{"id":"g1","name":"Warranty"}],"addr_street":"14 Birch Lane","addr_city":"Napa"""",
+            """"repeat":{"kind":"schedule","unit":"month","every":1},"checklist":[{"id":"l1","text":"Buy the trap","done":true}]""",
+            role = "read_only",
+        )
+        for (said in listOf("High", "Shut the water off first", "14 Birch Lane, Napa", "Warranty", "Buy the trap")) waitForText(said)
+        for (offer in listOf("Book a time", "Assign someone", "Repeat", "More", "High", "Warranty")) {
+            compose.onAllNodes(hasText(offer) and hasClickAction()).assertCountEquals(0)
+        }
+        compose.onAllNodesWithContentDescription("Mark done").assertCountEquals(0)
+        compose.onAllNodes(hasSetTextAction()).assertCountEquals(0)
+        // It can still be followed, and the way there is for everybody.
+        compose.onAllNodes(hasText("Directions") and hasClickAction()).assertCountEquals(1)
+        compose.keepPicture("task-to-read")
+        compose.onNodeWithContentDescription("Task actions").performClick()
+        assertTrue(shows("Notify me of changes"))
+        for (change in listOf("Link a task", "Customer confirmed", "Remove customer")) assertTrue(change, !shows(change))
     }
 
     @Test
@@ -217,6 +242,18 @@ class TaskDetailTest {
 
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(sdk = [34], qualifiers = "w390dp-h844dp-xhdpi")
+    fun `a customer without a name is their number`() {
+        show(
+            """"contact":{"id":"c1","name":null,"phone_e164":"+16135550177"},"conversation_id":"th1","message_id":"m1"""",
+            """"source":{"kind":"message","id":"m1"},"source_message":{"id":"m1","body":"Hi, our sink leaks. Rita","created_at":"2026-01-01T00:00:00Z","direction":"inbound"}""",
+        )
+        waitForText("(613) 555-0177")
+        compose.keepPicture("task-for-a-number")
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `a task is booked on its own page, which is still there afterwards`() {
         plan()
         show(""""assignee_ids":["usr_2"]""")
@@ -258,6 +295,15 @@ class TaskDetailTest {
             """{"id":"b$at","starts_at":"$start","assignee_ids":${Json.encodeToString(crew)}}"""
         }
         return """"scheduled_at":"$nine","visits":[${all.joinToString()}]"""
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `a task whose visit comes after its due date says both`() {
+        show(""""assignee_ids":["usr_1"],"scheduled_at":"$nine","due_on":"${LocalDate.now()}"""")
+        compose.onNodeWithText("Booked tomorrow 9 AM", substring = true).assertExists()
+        compose.onNodeWithText("Due today").assertExists()
+        compose.keepPicture("visit-after-due")
     }
 
     @Test
@@ -310,6 +356,43 @@ class TaskDetailTest {
             listOf("""POST /v1/messages/send {"conversation_id":"th1","body":"En route - environ 20 minutes."}"""),
             server.sent.toList(),
         )
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `somebody late pushes their day back from the task they were going to`() {
+        val day = LocalDate.now(ZoneOffset.UTC)
+        server.answer(
+            "GET /v1/planner/late",
+            """{"to":"$day","visits":[
+                {"task_id":"t1","title":"Fix the sink","date":"$day","start":"10:30","end":"11:30","was":{"start":"10:00","end":"11:00"},"assignee_ids":["usr_1"]},
+                {"task_id":"t2","title":"Paint the hallway","date":"$day","start":"12:00","end":"14:00","was":{"start":"11:30","end":"13:30"},"assignee_ids":["usr_1","usr_2"]}
+            ],"save":[{"id":"b1","task_id":"t1","assignee_id":"usr_1","date":"$day","start":"10:30","end":"11:30"}],"texts":["t1"]}""",
+        )
+        server.answer(
+            "PUT /v1/planner/bookings",
+            """{"week":{"today":"$day","days":[],"people":[],"tasks":[],"bookings":[]},"undo":{"remove":["b1"]},"offers":[
+                {"id":"s1","task_id":"t1","conversation_id":"th1","recipient":"Maria Alvarez","visit":{"at":"${day}T10:30:00Z","on":null,"timezone":"UTC"},
+                 "body":"Brightside Plumbing is running late, sorry. Your appointment is now at about 10:30 AM. Reply here if you need a different time."},
+                {"id":"s2","task_id":"t2","conversation_id":"th2","recipient":"Ana Whitfield","visit":{"at":"${day}T12:00:00Z","on":null,"timezone":"UTC"},
+                 "body":"Brightside Plumbing is running late, sorry. Your appointment is now at about 12:00 PM. Reply here if you need a different time."}
+            ]}""",
+        )
+        show(today("$onMyWayWords,\"late\":true"))
+        press("On my way")
+        waitForText("Running late")
+        compose.keepPicture("on-my-way-or-late")
+        press("Running late")
+        waitForText("Was 11:30")
+        compose.keepPicture("running-late-from-task")
+        press("Push back visits")
+        waitForSent(1)
+        waitForText("2 visits pushed back.")
+        waitForText("Text 2 customers about it?")
+        compose.keepPicture("pushed-back")
+        val change = server.sent.single()
+        assertTrue(change, change.startsWith("PUT /v1/planner/bookings"))
+        assertTrue(change, "\"late\":true" in change && "\"texts\":[\"t1\"]" in change)
     }
 
     @Test
@@ -614,7 +697,24 @@ class TaskDetailTest {
         waitForText("Repeating task")
         press("This and future")
         waitForSent()
-        assertEquals("""PATCH /v1/tasks/t1 {"description":"Bring the ladder","scope":"future"}""", server.sent.single())
+        assertEquals("""PATCH /v1/tasks/t1 {"description":"Bring the ladder","description_was":"","scope":"future"}""", server.sent.single())
+    }
+
+    @Test
+    fun `details that did not save go again over what is really stored`() {
+        show(""""description":"Bring the ladder","addr_street":"14 Birch Lane"""")
+        refuseWrites()
+        field("Details").performTextReplacement("Bring the ladder and a torch")
+        field("Address").requestFocus()
+        waitForText("It could not be saved.")
+        server.refusal = null
+        field("Details").performTextReplacement("Bring the ladder, a torch and tape")
+        field("Address").requestFocus()
+        waitForSent(2)
+        assertEquals(
+            """PATCH /v1/tasks/t1 {"description":"Bring the ladder, a torch and tape","description_was":"Bring the ladder"}""",
+            server.sent.last(),
+        )
     }
 
     @Test

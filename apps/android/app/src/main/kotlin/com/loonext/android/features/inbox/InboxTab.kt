@@ -81,8 +81,6 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -198,8 +196,10 @@ import kotlinx.coroutines.launch
 import com.loonext.android.features.compose.MergeFields
 import androidx.compose.material3.IconButton
 import com.loonext.android.core.model.PhoneNumberSummary
+import com.loonext.android.core.model.hasTeammates
 import com.loonext.android.features.shell.onlyLine
 import com.loonext.android.features.shell.phoneLineName
+import com.loonext.android.features.settings.LabeledSwitchRow
 import com.loonext.android.ui.common.ListPicker
 import com.loonext.android.ui.common.SelectAction
 import com.loonext.android.ui.common.asToggleButton
@@ -364,6 +364,9 @@ internal data class InboxNotice(
 
 /** The assign choice that clears the assignee; no member id can collide with it. */
 private const val UNASSIGNED_CHOICE = "unassigned"
+
+/** What moves a row or changes what it says. */
+private val SHOWN_EVENTS = setOf("message.created", "conversation.updated", "contact.changed")
 
 /** The selection menu's Tags row; the conversation's own actions have no such id. */
 private object BulkMenu {
@@ -1455,6 +1458,7 @@ internal class InboxController(
                     hasCatchUp = false,
                 ),
                 assignChoices = assignChoices(),
+                hasTeammates = members.hasTeammates,
                 laterChoices = laterChoices(laterKind(row.last_message?.direction), zone, locale),
             ),
         )
@@ -1631,7 +1635,7 @@ private fun InboxList(
     }
     LaunchedEffect(controller) {
         graph.realtime.events.collect { event ->
-            if (event.event == "message.created" || event.event == "conversation.updated") {
+            if (event.event in SHOWN_EVENTS || event.isReadBy(controller.meUserId)) {
                 controller.scheduleRealtimeRefresh()
             }
         }
@@ -1876,6 +1880,7 @@ private fun InboxHeader(
             activeId = shown?.id,
             canSaveCurrent = shown == null && controller.activeFilterCount > 0,
             canShare = canShare,
+            hasTeammates = controller.members.hasTeammates,
             onApply = { id -> controller.savedViews.firstOrNull { it.id == id }?.let(controller::applyView) },
             onSaveCurrent = { saveOpen = true },
             onDefault = controller::setDefaultView,
@@ -1895,7 +1900,7 @@ private fun InboxHeader(
         SaveViewSheet(
             controller = controller,
             lineLabel = lineLabel,
-            canShare = canShare,
+            canShare = canShare && controller.members.hasTeammates,
             onDismiss = { saveOpen = false },
         )
     }
@@ -2131,8 +2136,9 @@ private fun ConversationListPane(
     // inside item lambdas, which are not composition.
     val youLabel = t("inbox.assigneeYou")
     val teammateLabel = t("inbox.teammateFallback")
+    val hasTeammates = controller.members.hasTeammates
     fun assigneeName(row: ConversationListItem): String? =
-        row.assigned_user_id?.let { userId ->
+        row.assigned_user_id?.takeIf { hasTeammates }?.let { userId ->
             membersById[userId]?.display_name?.ifBlank { null }
                 ?: if (userId == meUserId) youLabel else teammateLabel
         }
@@ -2654,42 +2660,44 @@ private fun FiltersSheet(
                 )
             }
 
-            Column {
-                SectionHeader(t("inbox.filterGroupAssignee"))
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
-                    verticalArrangement = Arrangement.spacedBy(7.dp),
-                ) {
-                    FilterPill(
-                        text = t("inbox.filterAnyone"),
-                        selected = !controller.assignedToMe && controller.assigneeUserId == null && !controller.unassignedOnly,
-                        onClick = { controller.setAssigneeFilter(null) },
-                    )
-                    FilterPill(
-                        text = t("inbox.forYouSectionUnassigned"),
-                        selected = controller.unassignedOnly,
-                        onClick = { controller.setUnassignedFilter() },
-                    )
-                    controller.members.filter { it.deactivated_at == null }.forEach { member ->
-                        val label = if (member.user_id == meUserId) {
-                            t("inbox.filterMe")
-                        } else {
-                            member.display_name.ifBlank { t("inbox.teammateFallback") }
-                        }
+            if (controller.members.hasTeammates) {
+                Column {
+                    SectionHeader(t("inbox.filterGroupAssignee"))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        verticalArrangement = Arrangement.spacedBy(7.dp),
+                    ) {
                         FilterPill(
-                            text = label,
-                            selected = controller.assigneeUserId == member.user_id ||
-                                (controller.assignedToMe && member.user_id == meUserId),
-                            onClick = { controller.setAssigneeFilter(member) },
-                            leading = {
-                                InitialsAvatar(
-                                    member.display_name.ifBlank { null },
-                                    24.dp,
-                                    glyph = 9.sp,
-                                    memberId = member.user_id,
-                                )
-                            },
+                            text = t("inbox.filterAnyone"),
+                            selected = !controller.assignedToMe && controller.assigneeUserId == null && !controller.unassignedOnly,
+                            onClick = { controller.setAssigneeFilter(null) },
                         )
+                        FilterPill(
+                            text = t("inbox.forYouSectionUnassigned"),
+                            selected = controller.unassignedOnly,
+                            onClick = { controller.setUnassignedFilter() },
+                        )
+                        controller.members.filter { it.deactivated_at == null }.forEach { member ->
+                            val label = if (member.user_id == meUserId) {
+                                t("inbox.filterMe")
+                            } else {
+                                member.display_name.ifBlank { t("inbox.teammateFallback") }
+                            }
+                            FilterPill(
+                                text = label,
+                                selected = controller.assigneeUserId == member.user_id ||
+                                    (controller.assignedToMe && member.user_id == meUserId),
+                                onClick = { controller.setAssigneeFilter(member) },
+                                leading = {
+                                    InitialsAvatar(
+                                        member.display_name.ifBlank { null },
+                                        24.dp,
+                                        glyph = 9.sp,
+                                        memberId = member.user_id,
+                                    )
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -2717,16 +2725,9 @@ private fun FiltersSheet(
                 }
             }
 
-            Column {
-                SectionHeader(t("inbox.filterGroupTags"))
-                if (controller.allTags.isEmpty()) {
-                    Text(
-                        t("inbox.filterNoTags"),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 4.dp),
-                    )
-                } else {
+            if (controller.allTags.isNotEmpty()) {
+                Column {
+                    SectionHeader(t("inbox.filterGroupTags"))
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(7.dp),
                         verticalArrangement = Arrangement.spacedBy(7.dp),
@@ -2762,26 +2763,25 @@ private fun FiltersSheet(
                 }
             }
 
-            ToggleCard(
-                label = t("inbox.filterUnansweredOnly"),
-                checked = controller.awaitingOnly,
-                onToggle = { controller.toggleAwaiting() },
-            )
-            ToggleCard(
-                label = t("inbox.filterUnreadOnly"),
-                checked = controller.unreadOnly,
-                onToggle = { controller.toggleUnread() },
-            )
-            ToggleCard(
-                label = t("inbox.filterSpamOnly"),
-                checked = controller.spamOnly,
-                onToggle = { controller.toggleSpam() },
-            )
-            ToggleCard(
-                label = t("inbox.filterSnoozedOnly"),
-                checked = controller.snoozedOnly,
-                onToggle = { controller.toggleSnoozed() },
-            )
+            PaperCard {
+                listOf(
+                    Triple("inbox.filterUnansweredOnly", controller.awaitingOnly, controller::toggleAwaiting),
+                    Triple("inbox.filterUnreadOnly", controller.unreadOnly, controller::toggleUnread),
+                    Triple("inbox.filterSpamOnly", controller.spamOnly, controller::toggleSpam),
+                    Triple("inbox.filterSnoozedOnly", controller.snoozedOnly, controller::toggleSnoozed),
+                ).forEachIndexed { index, (label, isOn, toggle) ->
+                    if (index > 0) RowDivider(Modifier.padding(horizontal = 16.dp))
+                    LabeledSwitchRow(
+                        label = t(label),
+                        checked = isOn,
+                        onCheckedChange = {
+                            haptics.tap()
+                            toggle()
+                        },
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                }
+            }
 
             // Filters apply live; this just closes the sheet (ink pill + lime
             // arrow, spec 01).
@@ -2820,45 +2820,6 @@ private fun FiltersSheet(
                     }
                 }
             }
-        }
-    }
-}
-
-/** Paper toggle row (radius 18) with a lime-tracked switch (spec 01). */
-@Composable
-private fun ToggleCard(label: String, checked: Boolean, onToggle: () -> Unit) {
-    val haptics = rememberHaptics()
-    // One shared path so the row tap and the switch never double-fire.
-    val toggle = {
-        haptics.tap()
-        onToggle()
-    }
-    Surface(
-        onClick = toggle,
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surface,
-    ) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                label,
-                style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.5.sp),
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f),
-            )
-            Switch(
-                checked = checked,
-                onCheckedChange = { toggle() },
-                colors = SwitchDefaults.colors(
-                    checkedTrackColor = MaterialTheme.colorScheme.tertiary,
-                    checkedThumbColor = MaterialTheme.colorScheme.surface,
-                    checkedBorderColor = Color.Transparent,
-                ),
-            )
         }
     }
 }
@@ -3402,7 +3363,7 @@ private fun BoxScope.BulkSelectionBar(
             RecordAction(ConversationActionId.MARK_READ, "inbox.bulkMarkRead", ActionGroup.STATE),
             RecordAction(
                 ConversationActionId.ASSIGN, "recordMenu.assign", ActionGroup.STATE,
-                allowed = viewer.canWrite,
+                allowed = viewer.canWrite && controller.members.hasTeammates,
                 submenu = controller.assignChoices(),
             ),
             tagsAction,

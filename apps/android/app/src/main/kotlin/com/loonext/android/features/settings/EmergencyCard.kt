@@ -20,7 +20,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,10 +30,10 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.CompanyView
 import com.loonext.android.ui.common.InlineError
 import com.loonext.android.ui.common.SecondaryButton
+import com.loonext.android.ui.common.rememberSaves
 import com.loonext.android.ui.common.userMessage
 import com.loonext.android.ui.common.IconSize
 import kotlin.coroutines.cancellation.CancellationException
-import kotlinx.coroutines.launch
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -124,7 +123,7 @@ private fun EmergencyWords(
     onCompanyUpdated: (CompanyView) -> Unit,
 ) {
     val canEdit = SettingsRoleGate.canEditWorkspace(scope.role)
-    val coroutines = rememberCoroutineScope()
+    val saves = rememberSaves(scope.graph)
     // The buttons below run outside composition, so their words are read here.
     val locale = LocalAppLocale.current
     val saved = company.effectiveEmergencyWords
@@ -138,7 +137,7 @@ private fun EmergencyWords(
         error = null
         words = next
         saving = true
-        coroutines.launch {
+        saves.launch {
             try {
                 val patch = buildJsonObject {
                     put("emergency_keywords", buildJsonArray { next.forEach { add(it) } })
@@ -148,7 +147,7 @@ private fun EmergencyWords(
                 throw cause
             } catch (cause: Exception) {
                 words = saved
-                error = cause.userMessage(locale)
+                saves.say(cause.userMessage(locale)) { error = it }
             } finally {
                 saving = false
             }

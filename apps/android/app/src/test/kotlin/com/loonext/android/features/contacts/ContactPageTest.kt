@@ -23,6 +23,7 @@ import com.loonext.android.core.model.ContactAddress
 import com.loonext.android.core.model.ContactFieldDef
 import com.loonext.android.core.model.ContactPhone
 import com.loonext.android.features.tasks.TaskTestServer
+import com.loonext.android.ui.common.keepPicture
 import com.loonext.android.ui.theme.LoonextTheme
 import java.time.Instant
 import java.time.ZoneId
@@ -35,6 +36,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** One customer on one page: read it, press what can be pressed, and change it all behind Edit. */
 @RunWith(RobolectricTestRunner::class)
@@ -84,7 +86,7 @@ class ContactPageTest {
                             mutations = ContactMutations(server.graph.api, server.url),
                             companyId = "co_1",
                             contactId = "k1",
-                            role = "owner",
+                            role = if (canWrite) "owner" else "read_only",
                             canWrite = canWrite,
                             onBack = {},
                             onOpenConversation = { opened = it },
@@ -97,7 +99,7 @@ class ContactPageTest {
                 }
             }
         }
-        waitFor(if (locale == "en") "Details" else "Détails")
+        waitFor(if (!canWrite) "Dana Whitcomb" else if (locale == "en") "Details" else "Détails")
     }
 
     private fun waitFor(text: String) = compose.waitUntil(30_000) {
@@ -166,19 +168,20 @@ class ContactPageTest {
     fun `their time shows only when their clock reads differently`() {
         fun clock(zone: String, locale: String = "en") = theirClock(known { copy(timezone_resolved = zone) }, locale, noon, toronto)
         assertEquals("9:00 AM there", clock("America/Los_Angeles")?.replace('\u202f', ' '))
-        assertEquals("09 h 00 là-bas", clock("America/Los_Angeles", "fr-CA")?.replace('\u00a0', ' ')?.replace('\u202f', ' '))
+        assertEquals("9 h 00 là-bas", clock("America/Los_Angeles", "fr-CA")?.replace('\u00a0', ' ')?.replace('\u202f', ' '))
         assertEquals(null, clock("America/New_York"))
     }
 
     private val sinceStop = """"opted_out":true,"opt_out_source":"""
 
     @Test
-    fun `being stopped by somebody here can be undone, and is said once`() {
+    fun `being stopped by somebody here is taken back in the menu`() {
         show(contact().replace(""""opted_out":false""", sinceStop + """"manual""""))
         compose.onAllNodesWithText("Opted out", substring = true).assertCountEquals(1)
-        compose.onNodeWithText("Someone here recorded this, so you can undo it.").assertExists()
-        compose.onNodeWithText("Mark opted in again").assertExists()
+        compose.onNodeWithText("opt back in", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Call").assertDoesNotExist()
+        compose.onNodeWithContentDescription("More", substring = true).performClick()
+        compose.onNodeWithText("Mark opted in again").assertExists()
     }
 
     @Test
@@ -330,9 +333,16 @@ class ContactPageTest {
     }
 
     @Test
-    fun `somebody who can only read has no Edit`() {
-        show(canWrite = false)
-        compose.onNodeWithText("Edit").assertDoesNotExist()
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `somebody who can only read is offered nothing to change, and no text or call`() {
+        server.answer("GET /v1/conversations", page(conversation(1, "Thursday works")))
+        show(contact(extra = """"address":"14 Birch Lane, Napa","notes":"Dog in the yard.","""), canWrite = false)
+        // What was said to them stays one press away.
+        waitFor("Open conversation")
+        waitFor("Dog in the yard.")
+        for (offer in listOf("Edit", "Text", "Call", "New", "New task")) compose.onNodeWithText(offer).assertDoesNotExist()
+        compose.onNodeWithContentDescription("More actions", substring = true).assertDoesNotExist()
+        compose.keepPicture("contact-to-read")
     }
 
     @Test

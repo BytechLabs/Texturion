@@ -112,19 +112,20 @@ const REMINDER_LEAD_MS = 3_600_000;
  * This half has to be settled here, because nobody is there to answer it when
  * an offset lands wherever the arithmetic puts it.
  *
- * Later the same morning when that still leaves the customer an hour, so "the
- * day before" stays the day before. Otherwise back to the evening before: two
+ * Later the same morning, by the visit's clock, when that still leaves the customer
+ * an hour, so "the day before" stays the day before. Otherwise back to the evening before: two
  * hours ahead of a 7am job is 5am, and 8am is after the van.
  */
 function sendableReminderInstant(
   clock: { timezone: string; region: string | null },
+  said: { timezone: string },
   at: Date,
   visitAt: Date,
 ): Date | null {
   const opens = nextSendableInstant(clock.timezone, clock.region, at);
   if (opens === null) return at;
   if (
-    companyLocalDate(clock.timezone, opens) === companyLocalDate(clock.timezone, at) &&
+    companyLocalDate(said.timezone, opens) === companyLocalDate(said.timezone, at) &&
     visitAt.getTime() - opens.getTime() >= REMINDER_LEAD_MS
   ) {
     return opens;
@@ -250,7 +251,7 @@ export async function syncTaskReminders(
     // depends on when the text can go.
     const moved = planReminders({ dueAt, rules: localizedRules, now, render: (body) => body }).flatMap((reminder) => {
       const at = new Date(reminder.send_at);
-      const legal = sendableReminderInstant(clock, at, dueAt);
+      const legal = sendableReminderInstant(clock, said, at, dueAt);
       if (legal === null) return [];
       const visitDay = day ?? companyLocalDate(said.timezone, dueAt);
       return [{

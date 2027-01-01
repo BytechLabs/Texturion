@@ -23,6 +23,8 @@ struct ListViewsModel {
     /// Sharing a view is workspace configuration, so it rides the capability the server
     /// gates it on.
     let canShare: Bool
+    /// False for somebody who works alone: there is nobody to share a view with.
+    var hasTeammates = true
     let onApply: @MainActor (String) -> Void
     let onSaveCurrent: @MainActor () -> Void
     let onDefault: @MainActor (String?) -> Void
@@ -266,7 +268,7 @@ private struct ManageViewsSheet: View {
             }
             if canManage {
                 HStack(spacing: 14) {
-                    if model.canShare {
+                    if model.canShare, model.hasTeammates {
                         Button(
                             entry.shared
                                 ? AppStrings.translate(appLocale, "inbox.viewMakeMine")

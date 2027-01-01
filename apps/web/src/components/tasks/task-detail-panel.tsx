@@ -60,7 +60,7 @@ import { TaskCommentComposer, TaskNoteComposer } from "./task-composer";
 import { askToText } from "./ask-to-text";
 import { dueRequest, dueText, taskDue } from "./task-due";
 import { TaskFields } from "./task-fields";
-import { isOverdue, taskCallerName, taskThreadId } from "./task-format";
+import { isOverdue, taskCustomerName, taskThreadId } from "./task-format";
 import { TaskBlockers, TaskLinkPicker, TaskLinksSection } from "./task-links-section";
 import { TaskLog } from "./task-log";
 import { TaskNotes } from "./task-notes";
@@ -70,7 +70,7 @@ import type { TaskScope } from "./task-planning";
 import { ScopeDialog } from "./task-planning-ui";
 import { TaskSource } from "./task-source";
 import { TaskVisits } from "./task-visits";
-import { doneWhen, formatWhen, taskGroup, taskWhen } from "./task-when";
+import { doneWhen, dueBeforeVisit, formatWhen, taskGroup, taskWhen } from "./task-when";
 import { useRemoveTask } from "./use-remove-task";
 import { useSetTaskReminders, useTaskFollow } from "./use-task-mutations";
 import { useVisitCrews } from "./use-visit-crews";
@@ -185,6 +185,9 @@ function TaskDetailLoaded({
   // #107: the task came from a number this viewer can't see. The server leaves
   // out the message, files and discussion, and refuses a note.
   const noAccess = task.viewer_level === "none";
+  const canWrite = roleHasCapability(role, "conversations.note");
+  /** They may change it, and it isn't from a number they can't see. */
+  const canChange = !noAccess && canWrite;
   const theirTexts = task.conversation_id ?? task.customer_conversation_id;
   const fromSource = task.message_id !== null || Boolean(task.source_call_id) || Boolean(task.source);
 
@@ -223,7 +226,7 @@ function TaskDetailLoaded({
       toast.error(t("tasks.updateFailed"));
     }
   };
-  const canRemoveCustomer = !noAccess && !fromSource && task.contact !== null;
+  const canRemoveCustomer = canChange && !fromSource && task.contact !== null;
   const removeCustomer = () => {
     const was = { contact_id: task.contact?.id, conversation_id: task.conversation_id };
     const onError = failed("tasks.updateFailed");
@@ -279,7 +282,6 @@ function TaskDetailLoaded({
   const clock = useTaskClock();
   const due = taskDue(task, clock);
   const booked = task.scheduled_at ? taskWhen({ ...task, due_at: null, due_on: null }, clock) : null;
-  const canBook = !noAccess && roleHasCapability(role, "conversations.note");
   const next = task.done && task.next_task ? taskWhen(task.next_task, clock) : null;
   const last = !task.done && task.last_task ? taskWhen({ due_on: dayInZone(new Date(task.last_task.done_at), clock.timeZone) }, clock) : null;
   const visits = visitsAhead(task, clock);
@@ -290,10 +292,10 @@ function TaskDetailLoaded({
   const marks = (
     <span className="flex items-center gap-1.5">
       <TaskCalendarHold task={task} />
-      <TaskConfirmation task={task} inWords />
+      <TaskConfirmation task={task} />
     </span>
   );
-  const canConfirm = !noAccess && (task.confirmed_at !== null || (!task.done && (due !== null || booked !== null)));
+  const canConfirm = canChange && (task.confirmed_at !== null || (!task.done && (due !== null || booked !== null)));
 
   const actions = buildTaskActions({
     t,
@@ -320,11 +322,11 @@ function TaskDetailLoaded({
       ? undefined
       : { on: task.subscribed, disabled: follow.isPending, toggle: () => follow.mutate(!task.subscribed) },
     onRemoveCustomer: canRemoveCustomer ? removeCustomer : undefined,
-    onLink: noAccess
-      ? undefined
-      : (relation) => {
+    onLink: canChange
+      ? (relation) => {
           nextLink.current = relation;
-        },
+        }
+      : undefined,
   });
 
   return (
@@ -339,14 +341,14 @@ function TaskDetailLoaded({
               className="mt-1.5 size-5 shrink-0 rounded-full border border-dashed border-app-line"
               title={t("tasks.doneNeedsAccessTitle")}
             />
-          ) : (
+          ) : (canWrite || task.done) && (
             <TaskDoneCheckbox task={task} className="mt-1.5" />
           )
         }
         title={
           <>
             {standalone && <h1 className="sr-only">{task.title}</h1>}
-            <FieldText
+            {canWrite ? <FieldText
               key={undone}
               value={task.title}
               onCommit={(text) => {
@@ -357,7 +359,7 @@ function TaskDetailLoaded({
               maxLength={TITLE_MAX_LENGTH}
               aria-label={t("tasks.titleAria")}
               className="min-h-8 py-0.5 text-lg font-semibold leading-snug md:text-lg"
-            />
+            /> : <p className="min-h-8 break-words py-0.5 text-lg font-semibold leading-snug text-app-ink">{task.title}</p>}
             {alerts !== null && (
               <p className="ml-2">
                 <TaskSign icon={alerts === "following" ? BellPlus : BellOff}>
@@ -398,28 +400,30 @@ function TaskDetailLoaded({
         <div className="space-y-2">
           {noAccess && <p className="text-sm text-app-muted">{t("tasks.noAccessNotice")}</p>}
           <TaskFields
+            readOnly={!canWrite}
             key={undone}
             finished={task.done && <DoneLine task={task} by={finisher} clock={clock} />}
             blockers={!noAccess && <TaskBlockers taskId={task.id} />}
-            onBook={canBook && !task.done && (!booked || lastVisit) ? () => setBooking({ after: lastVisit && visitStart(lastVisit, clock) }) : undefined}
+            onBook={canChange && !task.done && (!booked || lastVisit) ? () => setBooking({ after: lastVisit && visitStart(lastVisit, clock) }) : undefined}
             booking={!noAccess && booked && (
-              <TaskVisits task={task} visits={visits} crewText={crews.text} clock={clock} marks={marks} onBook={canBook ? (visit) => setBooking({ visit }) : undefined} />
+              <TaskVisits task={task} visits={visits} crewText={crews.text} clock={clock} marks={marks} onBook={canChange ? (visit) => setBooking({ visit }) : undefined} />
             )}
             bookedDay={booked?.day}
             dueMarks={!booked && marks}
             due={due}
             overdue={isOverdue(task, clock)}
+            missesDue={dueBeforeVisit(task, clock) !== null}
             onDue={(day) => save(dueRequest(day, clock), "tasks.dueChangeFailed")}
             assigneeIds={taskAssigneeIds(task)}
             peopleAreNamed={crews.coverAll || Boolean(finisher && doneBy && sameCrew(taskAssigneeIds(task), [doneBy]))}
             onAssignees={(ids) => save({ assignee_ids: ids }, "tasks.reassignFailed")}
             customer={taskCustomer(task, t)}
-            onCustomer={noAccess || fromSource || task.contact ? undefined : (contact) => { if (contact) void saveCustomer(contact); }}
-            onMyWay={task.on_my_way && <OnMyWayButton taskId={task.id} offer={task.on_my_way} />}
+            onCustomer={!canChange || fromSource || task.contact ? undefined : (contact) => { if (contact) void saveCustomer(contact); }}
+            onMyWay={canChange && task.on_my_way && <OnMyWayButton taskId={task.id} offer={task.on_my_way} />}
             told={task.on_my_way && <OnMyWayLine said={task.on_my_way} clock={clock} />}
             threadLink={theirTexts && !noAccess ? threadHref(theirTexts, { taskId: task.id }) : undefined}
             // They have just heard that somebody is coming.
-            reminder={!whoIsComing(task.on_my_way, clock) && <CustomerReminder task={task} conversationId={conversationId} />}
+            reminder={canWrite && !whoIsComing(task.on_my_way, clock) && <CustomerReminder task={task} conversationId={conversationId} />}
             address={taskAddressLine(task)}
             onAddress={(line) => {
               const address = readAddress(line);
@@ -427,7 +431,7 @@ function TaskDetailLoaded({
             }}
             addressSource={sourceOfAddress(task, t)}
             notes={task.description}
-            onNotes={(description) => save({ description }, "tasks.descriptionSaveFailed")}
+            onNotes={(description, was) => save({ description, description_was: was }, "tasks.descriptionSaveFailed")}
             onAddChecklist={noAccess || hasChecklist ? undefined : () => setStartsChecklist(true)}
             priority={task.priority}
             onPriority={(priority) => save({ priority })}
@@ -451,22 +455,22 @@ function TaskDetailLoaded({
               );
             }}
             textingCustomer={task.conversation_id ? { name: task.contact?.name } : undefined}
-            onAgain={canBook ? doAgain : undefined}
+            onAgain={canChange ? doAgain : undefined}
             nextOne={next && <OtherOne icon={Repeat} task={task.next_task}>{t("tasks.nextOne", { when: formatWhen(next, clock, t) })}</OtherOne>}
             lastOne={last && <OtherOne icon={History} task={task.last_task}>{t("tasks.lastDone", { when: formatWhen(last, clock, t) })}</OtherOne>}
           />
-          {!noAccess && <ReferenceChips text={task.description} className="pl-10" />}
+          {canChange && <ReferenceChips text={task.description} className="pl-10" />}
         </div>
 
         {!noAccess && <TaskLinksSection taskId={task.id} />}
 
-        {hasChecklist && <TaskChecklist task={task} readOnly={noAccess} />}
+        {hasChecklist && <TaskChecklist task={task} readOnly={!canChange} />}
 
         {!noAccess && (
           <>
             <TaskNotes
               taskId={task.id}
-              userId={me.data?.user_id}
+              userId={canWrite ? me.data?.user_id : undefined}
               canModerate={role === "owner" || role === "admin"}
               postedId={postedId}
               taskFileIds={taskFileIds}
@@ -478,7 +482,7 @@ function TaskDetailLoaded({
                 <TaskAttachments
                   items={task.attachments}
                   names={names}
-                  onLabel={roleHasCapability(role, "conversations.note")
+                  onLabel={canWrite
                     ? (noteId, phase, was) => sendEach(labelPhotos, { noteId, phase, was }, { onError: failed("tasks.photosLabelFailed") })
                     : undefined}
                 />
@@ -492,7 +496,7 @@ function TaskDetailLoaded({
         )}
       </div>
 
-      {!noAccess && (task.message_id !== null && task.conversation_id !== null
+      {canChange && (task.message_id !== null && task.conversation_id !== null
         ? <TaskNoteComposer taskId={task.id} conversationId={conversationId} onPosted={setPostedId} />
         : <TaskCommentComposer taskId={task.id} onPosted={setPostedId} />)}
 
@@ -540,11 +544,9 @@ function OtherOne({ icon, task, children }: { icon: LucideIcon; task: { id: stri
 }
 
 function taskCustomer(task: TaskDetail, t: Translate): { name: string; href?: string } | null {
-  if (task.contact) {
-    return { name: task.contact.name?.trim() || t("shell.unknownCaller"), href: `/contacts/${task.contact.id}` };
-  }
-  const caller = taskCallerName({ call: task.source_call ?? task.call }, t);
-  return caller === null ? null : { name: caller };
+  const name = taskCustomerName({ contact: task.contact, call: task.source_call ?? task.call }, t);
+  if (name === null) return null;
+  return task.contact ? { name, href: `/contacts/${task.contact.id}` } : { name };
 }
 
 function sourceOfAddress(task: TaskDetail, t: Translate): string | null {

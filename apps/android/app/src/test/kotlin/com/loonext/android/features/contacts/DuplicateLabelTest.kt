@@ -14,17 +14,13 @@ import org.junit.Test
  */
 class DuplicateLabelTest {
     @Test
-    fun `names the person and the number together`() {
-        assertEquals(
-            "Mike ((415) 555-0501)",
-            describeContact("Mike", "+14155550501"),
-        )
+    fun `a customer goes by the name`() {
+        assertEquals("Mike", describeContact(" Mike ", "+14155550501"))
     }
 
     @Test
     fun `falls back to the number when a record has no name`() {
-        // A phantom contact from a typo usually has nothing else to show, and
-        // an empty parenthesis would read as a bug.
+        // A phantom contact from a typo usually has nothing else to show.
         assertEquals("(415) 555-0501", describeContact(null, "+14155550501"))
         assertEquals("(415) 555-0501", describeContact("   ", "+14155550501"))
     }

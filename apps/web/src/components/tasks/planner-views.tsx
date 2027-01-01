@@ -14,7 +14,7 @@ import type { RecordAction, RecordSubAction } from "@/lib/record-actions/types";
 import { cn } from "@/lib/utils";
 
 import { mondayOf, shiftDay, WEEK_DAYS } from "./day-keys";
-import { areAllOff, awayOn, bookedOn, namesOf, needsLook, rowsOf, tasksToBook, visitOf, warningText } from "./planner-data";
+import { areAllOff, awayOn, bookedOn, namesOf, needsLook, pastDue, rowsOf, tasksToBook, visitOf, warningText } from "./planner-data";
 import type { PlannerBooking, PlannerPerson, PlannerTask, PlannerWarning, PlannerWeek, TimeOff } from "./planner-data";
 
 const TASK_MIME = "application/x-loonext-task";
@@ -28,6 +28,8 @@ export interface PlannerActions {
   onOpen: (booking: PlannerBooking) => void;
   /** Moves everything on one of these days, or only what these people have. */
   onMoveDay: (dates: string[], people?: string[]) => void;
+  /** Pushes what these people still have today back. */
+  onLate: (people: string[]) => void;
   /** Whether this person's days off are theirs to change. */
   canSetOff: (person: PlannerPerson) => boolean;
   onTimeOff: (person: PlannerPerson) => void;
@@ -105,7 +107,7 @@ function RowNames({ people, note, actions, menuSide, className }: {
 }
 
 /** What can be done for the people in a row. */
-function useRowActions({ canBook, onBook, onMoveDay, canSetOff, onTimeOff }: PlannerActions) {
+function useRowActions(week: PlannerWeek, { canBook, onBook, onMoveDay, onLate, canSetOff, onTimeOff }: PlannerActions) {
   const t = useT();
   /** `date` is the only day on screen. `booked` are the days with a visit that can still move. */
   return (people: PlannerPerson[], booked: string[], date?: string): RecordAction[] => {
@@ -116,6 +118,10 @@ function useRowActions({ canBook, onBook, onMoveDay, canSetOff, onTimeOff }: Pla
       {
         id: "planBookTask", label: t("tasks.planBookTask"), group: "primary",
         allowed: canBook && !(date && people.some((person) => awayOn(person, date))), onSelect: () => onBook(ids, date),
+      },
+      {
+        id: "planLate", label: t("tasks.planLate"), group: "primary",
+        allowed: canBook && (date ?? week.today) === week.today && (week.can_run_late?.includes(ids[0]) ?? false), onSelect: () => onLate(ids),
       },
       {
         id: "planMoveVisits", label: t("tasks.planMoveVisits"), group: "primary",
@@ -180,8 +186,10 @@ export function WarningLine({ warning, className }: { warning: PlannerWarning; c
   );
 }
 
-function BookingCard({ booking, moves, task, isUnderOff, draggable, roomy, onOpen }: {
+function BookingCard({ booking, late, moves, task, isUnderOff, draggable, roomy, onOpen }: {
   booking: PlannerBooking;
+  /** It comes after the task is due. */
+  late: PlannerWarning | null;
   /** Who else in the row has the same visit. Dragging it takes them all along. */
   moves?: PlannerBooking[];
   task: PlannerTask;
@@ -192,12 +200,12 @@ function BookingCard({ booking, moves, task, isUnderOff, draggable, roomy, onOpe
   onOpen: (booking: PlannerBooking) => void;
 }) {
   const t = useT();
-  const warning = booking.warning && warningText(booking.warning, t);
-  const isSaidAbove = isUnderOff && booking.warning?.reason === "off";
+  const warning = booking.warning ?? late;
+  const isSaidAbove = isUnderOff && warning?.reason === "off";
   const time = formatWallTimes(booking.start, booking.end, t.locale);
   const place = task.place?.join(", ");
   return (
-    <button type="button" draggable={draggable} title={roomy ? undefined : [task.title, place, time, warning].filter(Boolean).join("\n")}
+    <button type="button" draggable={draggable} title={roomy ? undefined : [task.title, place, time, warning && warningText(warning, t)].filter(Boolean).join("\n")}
       onDragStart={(event) => {
         event.dataTransfer.effectAllowed = "move";
         event.dataTransfer.setData(BOOKING_MIME, (moves ?? [booking]).map(({ id }) => id).join(","));
@@ -215,7 +223,7 @@ function BookingCard({ booking, moves, task, isUnderOff, draggable, roomy, onOpe
       <span className={cn("block break-words font-medium", roomy ? "text-sm" : "line-clamp-3 text-xs", task.done && "line-through")}>{task.title}</span>
       {/* A day of the week on a computer has room for one of the two. */}
       {place && <span className={cn("block text-app-muted", roomy ? "mt-0.5 text-[13px] break-words" : "truncate text-[11px] leading-4")}>{roomy ? place : task.place?.[0]}</span>}
-      {booking.warning && !isSaidAbove && <WarningLine warning={booking.warning} className={roomy ? undefined : "text-[11px] leading-4"} />}
+      {warning && !isSaidAbove && <WarningLine warning={warning} className={roomy ? undefined : "text-[11px] leading-4"} />}
     </button>
   );
 }
@@ -257,7 +265,7 @@ export function WeekGrid({ week, onDropTask, onMove, ...actions }: PlannerAction
 }) {
   const { canBook, onBook, onOpen, canSetOff, onTimeOff, onMoveDay } = actions;
   const t = useT();
-  const actionsFor = useRowActions(actions);
+  const actionsFor = useRowActions(week, actions);
   const [over, setOver] = useState<string | null>(null);
   const days = week.days.slice(0, WEEK_DAYS);
   const tasks = new Map(week.tasks.map((task) => [task.id, task]));
@@ -329,7 +337,7 @@ export function WeekGrid({ week, onDropTask, onMove, ...actions }: PlannerAction
                         className="text-xs" />}
                       {bookingsOn(week, personId, date).map((booking) => {
                         const task = tasks.get(booking.task_id);
-                        return task && <BookingCard key={booking.id} booking={booking} task={task} isUnderOff={isOffStart ?? false} draggable={canBook} onOpen={onOpen}
+                        return task && <BookingCard key={booking.id} booking={booking} late={pastDue(week, booking)} task={task} isUnderOff={isOffStart ?? false} draggable={canBook} onOpen={onOpen}
                           moves={visitOf(week, booking).filter(({ assignee_id }) => assignee_id === personId || ids.includes(assignee_id ?? ""))} />;
                       })}
                     </div>
@@ -376,7 +384,7 @@ export function DayList({ week, date, onDate, ...actions }: PlannerActions & {
 }) {
   const { canBook, onOpen, canSetOff, onTimeOff, onMoveDay } = actions;
   const t = useT();
-  const actionsFor = useRowActions(actions);
+  const actionsFor = useRowActions(week, actions);
   const tasks = new Map(week.tasks.map((task) => [task.id, task]));
   const nobodyYet = bookingsOn(week, null, date);
   const isAlone = week.people.length === 1;
@@ -387,7 +395,7 @@ export function DayList({ week, date, onDate, ...actions }: PlannerActions & {
   const canPlan = canBook || idle.some(canSetOff);
   const cards = (bookings: PlannerBooking[], isUnderOff = false) => bookings.map((booking) => {
     const task = tasks.get(booking.task_id);
-    return task && <BookingCard key={booking.id} booking={booking} task={task} isUnderOff={isUnderOff} draggable={false} roomy onOpen={onOpen} />;
+    return task && <BookingCard key={booking.id} booking={booking} late={pastDue(week, booking)} task={task} isUnderOff={isUnderOff} draggable={false} roomy onOpen={onOpen} />;
   });
   return (
     <div className="space-y-3">
@@ -516,9 +524,8 @@ export function DueLine({ task, today }: { task: PlannerTask; today: string }) {
 }
 
 /** What is waiting for a day, one line until it is pressed. Absent when nothing waits. */
-export function ToBookLine({ week, canBook, onBookAll, onPick }: {
+export function ToBookLine({ week, onBookAll, onPick }: {
   week: PlannerWeek;
-  canBook: boolean;
   onBookAll: () => void;
   onPick: (task: PlannerTask) => void;
 }) {
@@ -539,13 +546,13 @@ export function ToBookLine({ week, canBook, onBookAll, onPick }: {
           <span className="min-w-0">{t(isOne ? "tasks.planWaitingOne" : "tasks.planWaitingMany", { count: waiting.length })}</span>
           <ChevronDown className={cn("size-4 shrink-0 text-app-muted transition-transform", isOpen && "rotate-180")} strokeWidth={1.75} aria-hidden />
         </button>
-        {canBook && <Button variant="outline" size="sm" onClick={() => (isOne && !waiting[0].goes_on ? onPick(waiting[0]) : onBookAll())}>
+        <Button variant="outline" size="sm" onClick={() => (isOne && !waiting[0].goes_on ? onPick(waiting[0]) : onBookAll())}>
           {t(isOne ? "tasks.planBook" : "tasks.planBookAll")}
-        </Button>}
+        </Button>
       </div>
       {isOpen && (
         <ul className="divide-y divide-app-line-soft border-t border-app-line-soft lg:grid lg:grid-cols-3 lg:divide-y-0">
-          {waiting.map((task) => <WaitingTask key={task.id} task={task} today={week.today} canBook={canBook} onPick={onPick} />)}
+          {waiting.map((task) => <WaitingTask key={task.id} task={task} today={week.today} onPick={onPick} />)}
           {week.more_tasks && <li className="px-4 py-2.5 text-[13px] text-app-muted">{t("tasks.planMoreTasks")}</li>}
         </ul>
       )}
@@ -553,20 +560,19 @@ export function ToBookLine({ week, canBook, onBookAll, onPick }: {
   );
 }
 
-function WaitingTask({ task, today, canBook, onPick }: {
+function WaitingTask({ task, today, onPick }: {
   task: PlannerTask;
   today: string;
-  canBook: boolean;
   onPick: (task: PlannerTask) => void;
 }) {
   return (
     <li>
-      <button type="button" draggable={canBook} onClick={() => onPick(task)}
+      <button type="button" draggable onClick={() => onPick(task)}
         onDragStart={(event) => {
           event.dataTransfer.effectAllowed = "move";
           event.dataTransfer.setData(TASK_MIME, task.id);
         }}
-        className={cn("flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-app-hover", RING, canBook && "lg:cursor-grab")}>
+        className={cn("flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-app-hover lg:cursor-grab", RING)}>
         <span className="min-w-0 flex-1 lg:flex-none">
           <span className="block break-words text-sm font-medium">{task.title}</span>
           <DueLine task={task} today={today} />

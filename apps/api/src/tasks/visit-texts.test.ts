@@ -36,6 +36,11 @@ describe("telling a customer they're booked", () => {
     }]);
   });
 
+  it("marks the text of somebody who runs late", async () => {
+    customer({ contact_phone_e164: "+14165550182", contacts: null, companies: { timezone: "America/Toronto" } });
+    await expect(visitTexts(getDb(env), "company", [HALL], true)).resolves.toMatchObject([{ task_id: HALL.id, late: true }]);
+  });
+
   it("skips a task with no customer", async () => {
     await expect(visitTexts(getDb(env), "company", [{ id: "order", conversation_id: null }])).resolves.toEqual([]);
   });

@@ -72,6 +72,13 @@ final class CallTaskTests: XCTestCase {
         XCTAssertEqual(taskCallerName(call, locale: "en"), "Ana")
     }
 
+    func testACustomerWithoutANameIsTheirNumber() {
+        func name(_ contact: TaskContact?) -> String? { taskCustomerName(contact, call: nil, locale: "en") }
+        XCTAssertEqual(name(TaskContact(id: "c1", name: "Rita", phone_e164: "+14165550133")), "Rita")
+        XCTAssertEqual(name(TaskContact(id: "c1", name: nil, phone_e164: "+14165550133")), "(416) 555-0133")
+        XCTAssertNil(name(nil))
+    }
+
     func testDoneRouteBranchesOnTheSource() {
         XCTAssertEqual(taskDoneRoute(messageId: "m1", taskId: "t1"), "/v1/messages/m1")
         XCTAssertEqual(taskDoneRoute(messageId: nil, taskId: "t2"), "/v1/tasks/t2")

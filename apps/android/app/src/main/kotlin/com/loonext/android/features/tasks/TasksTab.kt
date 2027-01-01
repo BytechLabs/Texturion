@@ -96,6 +96,7 @@ fun TasksTab(
     val snackbar = remember { SnackbarHostState() }
     val role = me.memberships.firstOrNull { it.company_id == companyId }?.role
     val canDelete = canDeleteRecords(role)
+    val canWrite = MemberRole.has(role, Capability.CONVERSATIONS_NOTE)
 
     var filters by rememberSaveable(companyId, stateSaver = TaskListFiltersSaver) { mutableStateOf(TaskListFilters()) }
     var search by rememberSaveable(companyId) { mutableStateOf("") }
@@ -311,8 +312,9 @@ fun TasksTab(
                 }
                 TasksHeader(
                     isPicking = selection != null,
+                    canWrite = canWrite,
                     onPlanner = { plannerOpen = true },
-                    onSelect = { selection = emptySet() }.takeIf { selection == null && !openTasks.isNullOrEmpty() },
+                    onSelect = { selection = emptySet() }.takeIf { canWrite && selection == null && !openTasks.isNullOrEmpty() },
                     onExport = { csv.start("tasks.csv") }.takeIf { MemberRole.has(role, Capability.CONTACTS_BULK) },
                     isExporting = csv.isSaving,
                     // With nobody to pick, there is no second row for these to end.
@@ -360,6 +362,7 @@ fun TasksTab(
                         onRetry = { refreshKey++ },
                         actions = TaskRowActions(
                             showPeople = showPeople,
+                            canWrite = canWrite,
                             memberName = ::memberName,
                             onOpen = { onOpenTask(it.id) },
                             onToggleDone = ::toggleDone,
@@ -375,7 +378,8 @@ fun TasksTab(
                                     graph = graph,
                                     companyId = companyId,
                                     onToggleDone = ::toggleDone,
-                                    onAssign = { it: Task -> assigning = it }.takeIf { showPeople },
+                                    canWrite = canWrite,
+                                    onAssign = { it: Task -> assigning = it }.takeIf { showPeople && canWrite },
                                     onOpen = onOpenTask,
                                     onDelete = { if (needsScopeChoice(it.repeat)) asksWhichToDelete = it else delete(it, null) },
                                     onChanged = { refreshKey++ },
@@ -391,7 +395,7 @@ fun TasksTab(
         }
         val chosen = selection
         if (chosen == null) {
-            MainActionButton(
+            if (canWrite) MainActionButton(
                 icon = Icons.Outlined.AddTask,
                 contentDescription = t("thread.newTask"),
                 onClick = { newTaskOpen = true },
@@ -467,6 +471,7 @@ fun TasksTab(
 @Composable
 private fun TasksHeader(
     isPicking: Boolean,
+    canWrite: Boolean,
     onPlanner: () -> Unit,
     onSelect: (() -> Unit)?,
     onExport: (() -> Unit)?,
@@ -482,10 +487,10 @@ private fun TasksHeader(
         ScreenTitle(t("contactsTasks.tasksTitle"), Modifier.weight(1f))
         leading?.invoke()
         PaperIconButton(Icons.Outlined.EditCalendar, t("contactsTasks.planner"), onClick = onPlanner, Modifier.stepsAside(isPicking))
-        Box(Modifier.stepsAside(isPicking)) {
+        if (canWrite || onExport != null) Box(Modifier.stepsAside(isPicking)) {
             PaperIconButton(Icons.Outlined.MoreVert, t("thread.more"), onClick = { menuOpen = true })
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                DropdownMenuItem(
+                if (canWrite) DropdownMenuItem(
                     text = { Text(t("contactsTasks.selectTasks")) },
                     enabled = onSelect != null,
                     onClick = {

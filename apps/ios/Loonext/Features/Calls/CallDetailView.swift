@@ -363,7 +363,7 @@ struct CallDetailView: View {
                         transcriptShown: true
                     )
                 }
-                if let draft = call.voicemail_task, let conversationId = call.conversation_id {
+                if RecordViewer(role: role).canWrite, let draft = call.voicemail_task, let conversationId = call.conversation_id {
                     CallTaskButton(
                         graph: graph,
                         companyId: companyId,

@@ -18,6 +18,7 @@ import { useT } from "@/i18n/provider";
 import type { Translate } from "@/i18n/provider";
 import type { ThreadData } from "@/lib/api/cache";
 import { keys } from "@/lib/api/keys";
+import { useHasTeammates } from "@/lib/api/team";
 import type {
   ConversationDetail,
   ConversationListItem,
@@ -163,7 +164,8 @@ function ConversationRowView({
   // became the sixth place asking it.
   const emergency = isFlaggedUrgent(conversation);
   const blocked = useBlockedNumber(conversation.contact.phone_e164).blocked !== undefined;
-  const assigneeName = conversation.assigned_user_id
+  const hasTeammates = useHasTeammates();
+  const assigneeName = hasTeammates && conversation.assigned_user_id
     ? memberNames.get(conversation.assigned_user_id)
     : undefined;
 

@@ -71,7 +71,6 @@ export const appShellEn = {
   contactOpenConversation: "Open conversation",
   contactMessage: "Text",
   contactCarrierOptOut: "Only they can opt back in, by texting START.",
-  contactManualOptOutNote: "Someone here recorded this, so you can undo it.",
   contactMarkOptedIn: "Mark opted in again",
   contactOptedBackIn: "Marked opted in again.",
   contactOptInFailed: "Couldn't opt them back in. Try again.",
@@ -406,8 +405,7 @@ export const appShellEn = {
   templatesEmpty: "No saved replies yet. Save one you type all the time.",
   templateNew: "New saved reply",
   templateDeleteTitle: "Delete \"{name}\"?",
-  templateDeleteBody:
-    "It disappears for the whole team. This can't be undone.",
+  templateDeleteBody: "This can't be undone.",
   templateKeepIt: "Keep it",
   templateDeleting: "Deleting…",
   templateDeleted: "Saved reply deleted.",
@@ -537,8 +535,7 @@ export const appShellFr: Translated<typeof appShellEn> = {
   contactOpenConversation: "Ouvrir la conversation",
   contactMessage: "Écrire",
   contactCarrierOptOut: "Seule la personne peut se réabonner, en textant START.",
-  contactManualOptOutNote: "Quelqu'un d'ici l'a noté, donc vous pouvez l'annuler.",
-  contactMarkOptedIn: "Réinscrire ce client",
+  contactMarkOptedIn: "Marquer comme réabonné",
   contactOptedBackIn: "Client réinscrit.",
   contactOptInFailed: "Impossible de le réinscrire. Réessayez.",
   contactWorking: "En cours…",
@@ -879,9 +876,7 @@ export const appShellFr: Translated<typeof appShellEn> = {
     "tout le temps.",
   templateNew: "Nouvelle réponse enregistrée",
   templateDeleteTitle: "Supprimer « {name} » ?",
-  templateDeleteBody:
-    "Elle disparaît pour toute l'équipe. " +
-    "Cette action est irréversible.",
+  templateDeleteBody: "Cette action est irréversible.",
   templateKeepIt: "La garder",
   templateDeleting: "Suppression…",
   templateDeleted: "Réponse enregistrée supprimée.",

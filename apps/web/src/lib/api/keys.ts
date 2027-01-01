@@ -124,6 +124,8 @@ export const keys = {
     /** #13 pinned-only supplement — surfaces pins past the loaded pages. */
     pinned: (companyId: string, filters: ConversationFilters) =>
       [companyId, "conversations", "pinned", filters] as const,
+    /** Root for every open conversation. */
+    details: (companyId: string) => [companyId, "conversations", "detail"] as const,
     detail: (companyId: string, conversationId: string) =>
       [companyId, "conversations", "detail", conversationId] as const,
     /** #13 part 2: the conversation's full pinned-message set for the banner. */

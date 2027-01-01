@@ -303,9 +303,10 @@ export function useWork({
   };
 }
 
-/** Who has it, by name: "Sam and you". */
+/** Who has it, by name: "Sam and you". Somebody who works alone knows that it's theirs. */
 export function crewLine(task: ChecklistTask, names: ReadonlyMap<string, string>, userId: string, t: Translate): string {
   const ids = taskAssigneeIds(task);
+  if (names.size <= 1 && ids.every((id) => id === userId)) return "";
   const crew = assigneeNames(task, names, t("tasks.aTeammate")).map((name, at) => (ids[at] === userId ? t("thread.you") : name));
   return new Intl.ListFormat(t.locale, { style: "long", type: "conjunction" }).format(crew);
 }

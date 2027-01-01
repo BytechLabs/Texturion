@@ -22,7 +22,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -44,9 +43,9 @@ import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SectionLabel
 import com.loonext.android.ui.common.assertAboveIme
 import com.loonext.android.ui.common.rememberHaptics
+import com.loonext.android.ui.common.rememberSaves
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 
 /**
  * Templates (parity with apps/web settings/templates): saved replies the crew
@@ -239,7 +238,7 @@ private fun TemplateEditorDialog(
     var category by remember(template) { mutableStateOf(template?.category.orEmpty()) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    val coroutines = rememberCoroutineScope()
+    val saves = rememberSaves(scope.graph)
     val haptics = rememberHaptics()
     val locale = LocalAppLocale.current
 
@@ -351,7 +350,7 @@ private fun TemplateEditorDialog(
                 onClick = {
                     error = null
                     saving = true
-                    coroutines.launch {
+                    saves.launch {
                         try {
                             val trimmedCategory = category.trim()
                             if (template == null) {
@@ -383,7 +382,7 @@ private fun TemplateEditorDialog(
                             )
                             onSaved()
                         } catch (cause: Exception) {
-                            error = cause.userMessage(locale)
+                            saves.say(cause.userMessage(locale)) { error = it }
                         } finally {
                             saving = false
                         }
@@ -421,7 +420,7 @@ private fun DeleteTemplateDialog(
 ) {
     var deleting by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    val coroutines = rememberCoroutineScope()
+    val saves = rememberSaves(scope.graph)
     val haptics = rememberHaptics()
     val locale = LocalAppLocale.current
 
@@ -438,7 +437,7 @@ private fun DeleteTemplateDialog(
             haptics.reject()
             error = null
             deleting = true
-            coroutines.launch {
+            saves.launch {
                 try {
                     repo.deleteTemplate(scope.companyId, template.id)
                     scope.showMessage(
@@ -446,7 +445,7 @@ private fun DeleteTemplateDialog(
                     )
                     onDeleted()
                 } catch (cause: Exception) {
-                    error = cause.userMessage(locale)
+                    saves.say(cause.userMessage(locale)) { error = it }
                 } finally {
                     deleting = false
                 }

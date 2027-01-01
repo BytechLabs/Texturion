@@ -224,7 +224,10 @@ internal fun rememberThreadWork(
     var seenNote by remember(controller) { mutableStateOf<String?>(null) }
     val teammate = t("thread.teammate")
     val you = t("thread.you")
-    fun crewOf(task: Task) = task.assigneeIdList.map { id -> if (id == meUserId) you else names[id] ?: teammate }
+    // Somebody who works alone knows that it's theirs.
+    fun crewOf(task: Task) = task.assigneeIdList
+        .takeUnless { ids -> names.size <= 1 && ids.all { it == meUserId } }.orEmpty()
+        .map { id -> if (id == meUserId) you else names[id] ?: teammate }
 
     val all = (controller.conversationTasks as? LoadState.Ready)?.value.orEmpty()
     @Composable

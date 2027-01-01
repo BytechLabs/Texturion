@@ -14,6 +14,7 @@ import { useContactFields } from "@/lib/api/contact-fields";
 import type { ContactFieldDef } from "@/lib/api/contact-fields";
 import type { ContactDetail } from "@/lib/api/types";
 import { formatPhone } from "@/lib/format/phone";
+import { useCanReachCustomers, useCanWrite } from "@/lib/hooks/use-may";
 import { cn } from "@/lib/utils";
 import { formatScheduledTime, formatWallPeriod } from "@/lib/format/time";
 
@@ -56,14 +57,17 @@ export function ContactDetails({
   const fields = useContactFields().data?.data ?? [];
   const answers = contact.custom_fields ?? {};
   const tags = contact.tags ?? [];
+  const canWrite = useCanWrite();
 
   return (
-    <section className="space-y-1">
+    <section className={cn("space-y-1", !canWrite && "has-[dl:empty]:hidden")}>
       <div className="flex min-h-9 items-center justify-between gap-3">
         <h2 className="text-sm font-semibold">{t("appShell.contactDetailsCard")}</h2>
-        <Button variant="outline" size="sm" onClick={() => onEditingChange(true)}>
-          {t("appShell.contactEditAction")}
-        </Button>
+        {canWrite && (
+          <Button variant="outline" size="sm" onClick={() => onEditingChange(true)}>
+            {t("appShell.contactEditAction")}
+          </Button>
+        )}
       </div>
       <dl>
         <Detail label={t("appShell.contactBusiness")} value={contact.business_name} />
@@ -99,12 +103,14 @@ export function ContactDetails({
           </Row>
         )}
       </dl>
-      <EditContactDialog
-        contact={contact}
-        open={editing !== null}
-        atTimezone={editing === "timezone"}
-        onOpenChange={onEditingChange}
-      />
+      {canWrite && (
+        <EditContactDialog
+          contact={contact}
+          open={editing !== null}
+          atTimezone={editing === "timezone"}
+          onOpenChange={onEditingChange}
+        />
+      )}
     </section>
   );
 }
@@ -181,7 +187,8 @@ function OtherNumber({
   const { place, busy } = usePlaceCall();
   const copy = useCopyPhoneNumber();
   const number = formatPhone(entry.phone_e164);
-  const reachable = !entry.opted_out;
+  const canReach = useCanReachCustomers();
+  const reachable = canReach && !entry.opted_out;
   return (
     <Row
       label={entry.label?.trim() || t("contacts.fieldPhone")}

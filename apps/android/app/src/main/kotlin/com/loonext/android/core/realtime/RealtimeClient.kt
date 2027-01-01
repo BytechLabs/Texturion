@@ -26,12 +26,24 @@ import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.min
+import kotlinx.serialization.json.contentOrNull
 
 /**
  * One realtime event off this company's broadcast topics (SPEC §8). Payloads
  * are ID-only by design — consumers refetch the referenced resource via the API.
  */
-data class RealtimeEvent(val event: String, val payload: JsonObject)
+data class RealtimeEvent(val event: String, val payload: JsonObject) {
+    /** Whether this customer changed, or several did at once (D333). */
+    fun changesContact(contactId: String?): Boolean {
+        if (event != "contact.changed" || contactId == null) return false
+        val changed = (payload["contact_id"] as? JsonPrimitive)?.contentOrNull
+        return changed == null || changed == contactId
+    }
+
+    /** This person read a conversation, on any of their devices. */
+    fun isReadBy(userId: String): Boolean =
+        event == "read.conversation" && (payload["user_id"] as? JsonPrimitive)?.contentOrNull == userId
+}
 
 sealed interface RealtimeState {
     data object Disconnected : RealtimeState

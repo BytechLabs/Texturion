@@ -19,6 +19,10 @@ import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.EventAvailable
+import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -45,6 +49,7 @@ import com.loonext.android.core.model.Page
 import com.loonext.android.core.model.Task
 import com.loonext.android.core.model.doneToggleAllowed
 import com.loonext.android.ui.common.EmptyState
+import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.PickedMark
@@ -70,6 +75,8 @@ private val BUTTON_INSET = 6.dp
 internal class TaskRowActions(
     /** Off in a one-person workspace, where every task is theirs. */
     val showPeople: Boolean,
+    /** Off for somebody who can only look. They see what is done, and nothing to tick. */
+    val canWrite: Boolean,
     val memberName: (String?) -> String?,
     val onOpen: (Task) -> Unit,
     val onToggleDone: (Task, Boolean) -> Unit,
@@ -242,6 +249,7 @@ internal fun TaskListRow(
     }
     // Beside the day it was finished stands who did, and no longer who it was given to.
     val people = if (task.done) listOfNotNull(task.done_by_user_id) else task.assigneeIdList
+    val showsCircle = selected != null || actions.canWrite || task.done
     val names = if (actions.showPeople) taskAssigneeNames(people, task.assignees, actions.memberName) else emptyList()
     Box(modifier) {
         Row(
@@ -249,13 +257,15 @@ internal fun TaskListRow(
                 .fillMaxWidth()
                 .background(pickedRowColor(selected == true || menuOpen, otherwise = Color.Transparent))
                 .then(press)
-                .padding(start = TASK_ROW_START),
+                .padding(start = if (showsCircle) TASK_ROW_START else TASK_SIDE),
         ) {
-            if (selected == null) {
+            if (!showsCircle) {
+                Unit
+            } else if (selected == null) {
                 DoneCircle(
                     done = task.done,
                     onToggle = { actions.onToggleDone(task, it) },
-                    enabled = task.doneToggleAllowed(),
+                    enabled = actions.canWrite && task.doneToggleAllowed(),
                 )
             } else {
                 PickedMark(selected, TASK_TOUCH)
@@ -301,15 +311,31 @@ internal fun TaskListRow(
     }
 }
 
+/** What is out of the ordinary about a visit: it comes after the due date, or the customer confirmed it. */
+@Composable
+private fun VisitSign(task: Task, now: ZonedDateTime) {
+    val missed = dueBeforeVisit(task, now)
+    if (missed == null && task.confirmed_at == null) return
+    Icon(
+        if (missed != null) Icons.Outlined.WarningAmber else Icons.Outlined.EventAvailable,
+        contentDescription = missed?.let { warningText(PlannerWarning("due", due = it.toString()), LocalAppLocale.current) }
+            ?: t("contactsTasks.confirmed"),
+        tint = if (missed != null) warningInk() else MaterialTheme.colorScheme.primary,
+        modifier = Modifier.size(IconSize.Small),
+    )
+}
+
 @Composable
 private fun RowDetails(task: Task, time: TaskWhen?, now: ZonedDateTime, underHeading: Boolean) {
     val locale = LocalAppLocale.current
+    // While a visit is still to come, an old due date makes nothing late.
+    val isLate = isOverdue(task, now) && time?.booked != true
     val timing = if (task.done) {
         doneTiming(task.done_at, now, locale, underHeading = true)
     } else {
-        time?.let { taskTiming(it, now, locale, isOverdue(task, now), underHeading) }
+        time?.let { taskTiming(it, now, locale, isLate, underHeading) }
     }
-    val customer = task.contact?.name?.ifBlank { null } ?: task.call?.let { taskCallerName(it, locale) }
+    val customer = taskCustomerName(task.contact, task.call, locale)
     val place = listOfNotNull(customer, task.addr_street?.ifBlank { null }).joinToString(", ")
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -317,12 +343,15 @@ private fun RowDetails(task: Task, time: TaskWhen?, now: ZonedDateTime, underHea
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         if (timing != null) {
-            Text(
-                timing.visible,
-                style = MaterialTheme.typography.bodySmall,
-                color = if (isOverdue(task, now)) warningInk() else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.spokenAs(timing),
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (time?.booked == true && !task.done) VisitSign(task, now)
+                Text(
+                    timing.visible,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (isLate) warningInk() else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.spokenAs(timing),
+                )
+            }
         }
         if (place.isNotEmpty()) {
             Text(
@@ -339,8 +368,8 @@ private fun RowDetails(task: Task, time: TaskWhen?, now: ZonedDateTime, underHea
 }
 
 /**
- * "9 AM", "Due Fri 3 PM" or "Was due Dec 24", read aloud with its full date. Null when the heading
- * already said it. Under "Overdue" the date is enough.
+ * "9 AM", "Due Fri 3 PM" or "Was due Dec 24", read aloud with its full date. Under its own day "Due"
+ * is enough: a bare time there is a visit, with somebody going. Under "Overdue" the date is.
  */
 internal fun taskTiming(
     time: TaskWhen,
@@ -349,17 +378,21 @@ internal fun taskTiming(
     isLate: Boolean,
     underHeading: Boolean = false,
     phone: ZoneId = ZoneId.systemDefault(),
-): TimedText? {
+): TimedText {
     val key = if (isLate) "thread.leadWasDue" else "contactsTasks.dueWhen"
     fun due(text: String) = if (time.booked) text else AppStrings.translate(locale, key, mapOf("when" to text))
 
-    val shown = formatWhen(time, now, locale, underHeading && !isLate, phone).ifEmpty { return null }
-    val visible = if (isLate && underHeading) shown.replaceFirstChar { it.uppercase() } else due(shown)
+    val shown = formatWhen(time, now, locale, underHeading && !isLate, phone)
+    val visible = when {
+        shown.isEmpty() -> AppStrings.translate(locale, "contactsTasks.dueOnly")
+        isLate && underHeading -> shown.replaceFirstChar { it.uppercase() }
+        else -> due(shown)
+    }
     return TimedText(visible, due(exactWhen(time, locale)))
 }
 
 /** The same where visits stand among other work, so they say what they are: "Booked Fri 9 AM", "Was booked Dec 22". */
-internal fun namedTaskTiming(time: TaskWhen, now: ZonedDateTime, locale: String, isLate: Boolean): TimedText? {
+internal fun namedTaskTiming(time: TaskWhen, now: ZonedDateTime, locale: String, isLate: Boolean): TimedText {
     if (!time.booked) return taskTiming(time, now, locale, isLate)
     val key = if (time.day < now.toLocalDate()) "thread.leadWasBooked" else "contactsTasks.bookedWhen"
     fun booked(text: String) = AppStrings.translate(locale, key, mapOf("when" to text))

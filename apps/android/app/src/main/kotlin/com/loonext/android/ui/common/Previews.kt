@@ -83,14 +83,14 @@ fun previewCompany(): CompanyView = CompanyView(
     numbers = previewNumbers(),
 )
 
-fun previewMe(): Me = Me(
+fun previewMe(role: String = "owner"): Me = Me(
     user_id = "usr_1",
     display_name = "Jordan Lee",
     memberships = listOf(
         Membership(
             company_id = "co_1",
             name = "Northside Plumbing",
-            role = "owner",
+            role = role,
             subscription_status = SubscriptionStatus.ACTIVE,
         ),
     ),

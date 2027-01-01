@@ -15,7 +15,9 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -43,6 +45,7 @@ import org.robolectric.annotation.GraphicsMode
 
 internal val noTaskRowActions = TaskRowActions(
     showPeople = true,
+    canWrite = true,
     memberName = { null },
     onOpen = {},
     onToggleDone = { _, _ -> },
@@ -79,6 +82,7 @@ class TaskListTest {
         selection: Set<String>? = null,
         directions: Boolean = false,
         showPeople: Boolean = true,
+        canWrite: Boolean = true,
         onShowAll: (() -> Unit)? = null,
         done: List<Task> = emptyList(),
     ) {
@@ -104,6 +108,7 @@ class TaskListTest {
                         onRetry = {},
                         actions = TaskRowActions(
                             showPeople = showPeople,
+                            canWrite = canWrite,
                             memberName = { id -> "Dana Brightside".takeIf { id == "u7" } },
                             onOpen = { happened += "open ${it.id}" },
                             onToggleDone = { task, isDone -> happened += "done ${task.id} $isDone" },
@@ -144,6 +149,27 @@ class TaskListTest {
     }
 
     @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `only a visit that comes too late or that the customer confirmed has a sign`() {
+        now = ZonedDateTime.now(ZoneId.of("America/Toronto"))
+        val nine = now.plusDays(1).withHour(9).withMinute(0)
+        val visit = task("a").copy(title = "Pick up breakers", scheduled_at = nine.toInstant().toString())
+        val confirmed = task("b").copy(
+            title = "Seal the driveway", scheduled_at = nine.plusHours(2).toInstant().toString(), confirmed_at = now.toInstant().toString(),
+        )
+        val late = task("c").copy(
+            title = "Replace the panel", scheduled_at = nine.plusHours(4).toInstant().toString(), due_on = now.toLocalDate().toString(),
+        )
+        val due = task("d").copy(title = "Furnace inspection", due_on = nine.toLocalDate().toString())
+        show(visit, confirmed, late, due)
+        assertEquals(listOf("Tomorrow"), headings())
+        compose.onAllNodesWithContentDescription("Confirmed").assertCountEquals(1)
+        compose.onAllNodesWithContentDescription("After its due date", substring = true).assertCountEquals(1)
+        compose.onAllNodesWithContentDescription("Due ", substring = true).assertCountEquals(1)
+        compose.keepPicture("tasks-signs")
+    }
+
+    @Test
     fun `a long group shows 20 and offers the rest`() {
         show(*Array(130) { task("$it") })
         val list = compose.onNode(hasScrollToNodeAction())
@@ -164,6 +190,20 @@ class TaskListTest {
     fun `everyone's day has none`() {
         show(*route)
         compose.onAllNodesWithText("Directions").assertCountEquals(0)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `someone who can only look has no circle to press`() {
+        showDone = true
+        show(
+            task("a", daysAway = 0, street = "9 Mill Rd", customer = "Maria Alvarez", people = listOf("u7")), task("b"),
+            canWrite = false, done = listOf(task("c", done = true)),
+        )
+        compose.onAllNodesWithContentDescription("Mark done").assertCountEquals(0)
+        compose.onNode(hasText("Task a")).performClick()
+        assertEquals(listOf("open a"), happened)
+        compose.keepPicture("tasks-to-read")
     }
 
     @Test

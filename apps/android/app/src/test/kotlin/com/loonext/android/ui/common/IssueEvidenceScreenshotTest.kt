@@ -119,6 +119,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.loonext.android.AppGraph
+import com.loonext.android.end
 import com.loonext.android.core.auth.Session
 import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.core.data.CacheKeys
@@ -179,8 +180,6 @@ import com.loonext.android.telephony.CallPhase
 import com.loonext.android.telephony.CallSnapshot
 import com.loonext.android.ui.theme.LoonextTheme
 import java.io.File
-import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
@@ -339,7 +338,10 @@ class IssueEvidenceScreenshotTest {
 
     @After
     fun tearDown() {
-        if (::graph.isInitialized) runBlocking { graph.outbox.store.clear(); graph.appScope.coroutineContext.job.cancelAndJoin() }
+        if (::graph.isInitialized) {
+            runBlocking { graph.outbox.store.clear() }
+            graph.end()
+        }
         if (::server.isInitialized) server.close()
     }
 
@@ -481,18 +483,21 @@ class IssueEvidenceScreenshotTest {
         gettingStarted()
     }
 
+    @Test fun `getting-started-invite light`() = shoot("getting-started-invite", dark = false) { gettingStarted(hasReplied = true) }
+    @Test fun `getting-started-invite dark`() = shoot("getting-started-invite", dark = true) { gettingStarted(hasReplied = true) }
+
     private fun openGettingStarted() {
         compose.onNodeWithText("Next: Send your first reply").performClick()
     }
 
     @Composable
-    private fun gettingStarted() = Column {
+    private fun gettingStarted(hasReplied: Boolean = false) = Column {
         GettingStartedCard(
             title = "Getting started",
             steps = ownerSteps(
                 numbers = previewCompany().numbers,
                 hasConversation = true,
-                usedSegments = 0,
+                hasReplied = hasReplied,
                 activeMemberCount = 1,
                 locale = "en",
             ),
@@ -537,7 +542,7 @@ class IssueEvidenceScreenshotTest {
                 callerE164 = call.caller_e164,
                 hasVoicemail = false,
                 canDelete = true,
-                canBlock = true,
+                canWrite = true,
             ),
         ),
         onAction = {},
@@ -574,7 +579,7 @@ class IssueEvidenceScreenshotTest {
                                 callerE164 = call.caller_e164,
                                 hasVoicemail = false,
                                 canDelete = true,
-                                canBlock = true,
+                                canWrite = true,
                                 canMakeTask = true,
                                 canOpenDetails = true,
                             ),
@@ -1647,7 +1652,7 @@ class IssueEvidenceScreenshotTest {
         val visits = listOf(
             "" to """{"task_id":"t6","title":"Hang the gutters at Cypress Ave","date":"$to","start":"08:00","end":"12:00","assignee_ids":[]}""",
             "usr_1" to """{"task_id":"t2","title":"Inspect sink leak","date":"$to","start":"09:00","end":"11:00","assignee_ids":["usr_1"]}""",
-            "usr_1" to """{"task_id":"t3","title":"Call back about the permit","date":"$to","start":"11:00","end":"11:30","assignee_ids":["usr_1"]}""",
+            "usr_1" to """{"task_id":"t3","title":"Call back about the permit","date":"$to","start":"11:00","end":"11:30","was":{"start":"10:30","end":"11:00"},"assignee_ids":["usr_1"]}""",
             "usr_2" to """{"task_id":"t5","title":"Clean the café kitchen","date":"$to","start":"13:00","end":"16:00","assignee_ids":["usr_2"]}""",
             "usr_4" to """{"task_id":"t8","title":"Fix the laundry drain","date":"$to","start":"13:00","end":"15:00","assignee_ids":["usr_4"],"warning":{"reason":"off"}}""",
         ).filter { (whose, _) -> person == null || whose == person }.joinToString(",") { it.second }
@@ -2365,7 +2370,7 @@ class IssueEvidenceScreenshotTest {
                         onCheckedChange = {},
                     )
                 }
-                if (ownsTeam) TeamNotificationsCard(previewCompany(), enabled = true, onSave = { _, _ -> })
+                if (ownsTeam) TeamNotificationsCard(previewCompany(), hasTeammates = true, enabled = true, onSave = { _, _ -> })
             }
         }
 

@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => ({
   anchorId: { current: null as string | null },
 }));
 
+vi.mock("@/lib/api/team", () => ({ useHasTeammates: () => true }));
 vi.mock("@/lib/api/messages", () => ({
   useMessages: mocks.useMessages,
   useThreadAnchor: () => mocks.anchorId.current,

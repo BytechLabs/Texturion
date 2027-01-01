@@ -61,6 +61,8 @@ import com.loonext.android.ui.common.SelectOption
 import com.loonext.android.ui.common.asHeading
 import kotlin.math.abs
 
+private const val UNASSIGNED_PANEL = "unassigned"
+
 /** #736: the panels this member has on the page, and every way to change that. Each change saves at once. */
 internal class PageArrangement(
     /** Null for the default. */
@@ -71,12 +73,16 @@ internal class PageArrangement(
     /** The string is what a screen reader hears. */
     private val saveLayout: (DashboardLayout?, String) -> Unit,
     private val saveHidden: (List<String>) -> Unit,
+    /** False for somebody who works alone: every task is theirs, so there is no list of tasks nobody has. */
+    hasTeammates: Boolean = true,
 ) {
     private val layout = stored ?: DashboardLayouts.DEFAULT
 
-    val shown: List<LayoutEntry> = layout.panels.filterNot { DashboardLayouts.isHidden(hidden, it.id) }
+    val shown: List<LayoutEntry> =
+        layout.panels.filterNot { DashboardLayouts.isHidden(hidden, it.id) || (!hasTeammates && it.id == UNASSIGNED_PANEL) }
 
-    val notShown: List<String> = DashboardLayouts.PANEL_IDS.filter { id -> shown.none { it.id == id } }
+    val notShown: List<String> =
+        DashboardLayouts.PANEL_IDS.filter { id -> shown.none { it.id == id } && (hasTeammates || id != UNASSIGNED_PANEL) }
 
     /** Puts one where another stands. */
     fun moveTo(id: String, target: String) {

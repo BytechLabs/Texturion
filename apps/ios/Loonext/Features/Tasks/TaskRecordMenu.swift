@@ -67,6 +67,7 @@ final class TaskMenuController {
     let api: TaskMutations
     let companyId: String
     @ObservationIgnored private var deleting: TaskItem?
+    private let canWrite: Bool
     private let canDelete: Bool
     private let onOpen: @MainActor (String) -> Void
     private let onToggleDone: @MainActor (TaskItem, Bool) -> Void
@@ -76,6 +77,7 @@ final class TaskMenuController {
     init(
         api: TaskMutations,
         companyId: String,
+        canWrite: Bool,
         canDelete: Bool,
         onOpen: @escaping @MainActor (String) -> Void,
         onToggleDone: @escaping @MainActor (TaskItem, Bool) -> Void,
@@ -84,6 +86,7 @@ final class TaskMenuController {
     ) {
         self.api = api
         self.companyId = companyId
+        self.canWrite = canWrite
         self.canDelete = canDelete
         self.onOpen = onOpen
         self.onToggleDone = onToggleDone
@@ -92,12 +95,12 @@ final class TaskMenuController {
     }
 
     /// The task's action list. A list row does not carry the viewer's level, so access to
-    /// the source conversation is assumed; the server refuses what is not theirs.
+    /// the source conversation is assumed for everybody who may write; the server refuses what is not theirs.
     func actions(for task: TaskItem, clock: TaskClock) -> [RecordAction] {
         taskActions(
             TaskActionsInput(
                 done: task.done,
-                hasAccess: true,
+                hasAccess: canWrite,
                 canDelete: canDelete,
                 canOpen: true,
                 canCopyLink: true,

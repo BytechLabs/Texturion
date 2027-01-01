@@ -36,7 +36,7 @@ struct OtherTasksPanel: View {
     let tasks: [ForYouTask]
     let total: Int
     let onOpenTask: @MainActor (String) -> Void
-    let onDone: @MainActor (ForYouTask) -> Void
+    let onDone: (@MainActor (ForYouTask) -> Void)?
     let onSeeAll: @MainActor () -> Void
 
     @Environment(\.appLocale) private var appLocale
@@ -45,7 +45,7 @@ struct OtherTasksPanel: View {
         PanelSection(AppStrings.translate(appLocale, "inbox.forYouSectionTasks"), figure: String(total)) {
             ForEach(Array(tasks.enumerated()), id: \.element.task_id) { index, task in
                 if index > 0 { RowDivider() }
-                TaskQueueRow(task: task, onDone: { onDone(task) }, onOpen: { onOpenTask(task.task_id) })
+                TaskQueueRow(task: task, onDone: finishing(task, onDone), onOpen: { onOpenTask(task.task_id) })
             }
             if total > tasks.count {
                 SeeAllRow(label: AppStrings.translate(appLocale, "quotes.showAll", ["count": String(total)]), onPress: onSeeAll)

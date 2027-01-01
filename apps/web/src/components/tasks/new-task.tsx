@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
-import { parseQuickAdd } from "@loonext/shared";
+import { parseQuickAdd, textSaysMore } from "@loonext/shared";
 
 import { Button } from "@/components/ui/button";
 import { createdToast } from "@/components/ui/created-toast";
@@ -24,6 +24,7 @@ import type { Contact, Message, TaskPriority } from "@/lib/api/types";
 import { browserTimezone } from "@/lib/format/time";
 import { useCompanyId } from "@/lib/company/provider";
 import { formatPhone } from "@/lib/format/phone";
+import { useCanWrite } from "@/lib/hooks/use-may";
 import { cn } from "@/lib/utils";
 
 import { findConversation } from "./find-conversation";
@@ -73,6 +74,8 @@ export function NewTaskButton({
   isPlusOnPhone?: boolean;
 }) {
   const t = useT();
+  const canWrite = useCanWrite();
+  if (!canWrite) return null;
   return (
     <Button
       type="button"
@@ -291,9 +294,6 @@ function NewTaskForm({ context, onDone }: { context: NewTaskContext; onDone: () 
           </ul>
         </div>
       )}
-      {quote && quote !== context.title?.trim() && (
-        <blockquote className="line-clamp-4 rounded-app-ctrl bg-app-inset p-3 text-sm text-app-muted">{quote}</blockquote>
-      )}
       <Textarea
         value={title}
         onChange={(event) => setTitle(event.target.value.replaceAll(/\s*\n\s*/g, " "))}
@@ -310,6 +310,9 @@ function NewTaskForm({ context, onDone }: { context: NewTaskContext; onDone: () 
         aria-label={t("tasks.newTaskTitleLabel")}
         placeholder={t("tasks.newTaskTitlePlaceholder")}
       />
+      {quote && textSaysMore(quote, context.title ?? "") && (
+        <blockquote className="line-clamp-4 px-3 text-sm text-app-muted">{quote}</blockquote>
+      )}
       <TaskFields
         due={due}
         onDue={(next) => {

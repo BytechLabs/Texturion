@@ -36,6 +36,7 @@ import com.loonext.android.ui.common.RowDivider
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SelectField
 import com.loonext.android.ui.common.SelectOption
+import com.loonext.android.ui.common.rememberSaves
 import com.loonext.android.ui.common.userMessage
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -61,6 +62,7 @@ fun OnCallCard(scope: SettingsScope, company: CompanyView) {
     // Read here because the failures below are written from a coroutine.
     val locale = LocalAppLocale.current
     val coroutines = rememberCoroutineScope()
+    val saves = rememberSaves(scope.graph)
 
     var loaded by remember { mutableStateOf(false) }
     var loadError by remember { mutableStateOf<String?>(null) }
@@ -111,7 +113,7 @@ fun OnCallCard(scope: SettingsScope, company: CompanyView) {
     fun end(shift: OnCallShift) {
         busy = true
         endError = null
-        coroutines.launch {
+        saves.launch {
             try {
                 scope.repo.endOnCallShift(scope.companyId, shift.id)
                 ending = null
@@ -119,7 +121,7 @@ fun OnCallCard(scope: SettingsScope, company: CompanyView) {
             } catch (cause: CancellationException) {
                 throw cause
             } catch (cause: Exception) {
-                endError = cause.userMessage(locale)
+                saves.say(cause.userMessage(locale)) { endError = it }
             } finally {
                 busy = false
             }
@@ -220,7 +222,7 @@ private fun PutOnCallSheet(
     onDismiss: () -> Unit,
 ) {
     val locale = LocalAppLocale.current
-    val coroutines = rememberCoroutineScope()
+    val saves = rememberSaves(scope.graph)
     val presets = OnCall.presets(locale)
     var person by remember { mutableStateOf(roster.first()) }
     var preset by remember { mutableStateOf(presets.first().key) }
@@ -230,7 +232,7 @@ private fun PutOnCallSheet(
     fun put() {
         busy = true
         error = null
-        coroutines.launch {
+        saves.launch {
             try {
                 // getOffset(instant), NOT rawOffset. `rawOffset` is the
                 // zone's standard offset and ignores daylight saving, so all
@@ -260,7 +262,7 @@ private fun PutOnCallSheet(
             } catch (cause: CancellationException) {
                 throw cause
             } catch (cause: Exception) {
-                error = cause.userMessage(locale)
+                saves.say(cause.userMessage(locale)) { error = it }
             } finally {
                 busy = false
             }

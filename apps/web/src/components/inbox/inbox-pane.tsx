@@ -19,6 +19,7 @@ import { usePhoneLine } from "@/components/shell/phone-line";
 import { useT } from "@/i18n/provider";
 import { useSavedViews } from "@/lib/api/saved-views";
 import { useActiveCompany } from "@/lib/company/provider";
+import { useCanReachCustomers, useCanWrite } from "@/lib/hooks/use-may";
 import { EMPTY_SELECTION } from "@/lib/inbox/bulk-selection";
 import type { BulkSelection } from "@/lib/inbox/bulk-selection";
 import { onInboxSearchFocusRequest } from "@/lib/inbox/shortcuts";
@@ -102,6 +103,8 @@ export function InboxPane({
   const [selection, setSelection] = useState<BulkSelection | null>(null);
   const [picking, setPicking] = useState(false);
   const [canPick, setCanPick] = useState(false);
+  const canWrite = useCanWrite();
+  const canReach = useCanReachCustomers();
   const [searchFocusNonce, setSearchFocusNonce] = useState(0);
   const searchVisible = searchOpen || (filters.q ?? "") !== "";
 
@@ -172,19 +175,23 @@ export function InboxPane({
         }
         menu={
           <HeaderMoreMenu name={t("inbox.title")} onCloseAutoFocus={focusSelectionBar}>
-            <DropdownMenuItem
-              className="min-h-11 md:min-h-8"
-              disabled={!canPick}
-              onSelect={() => setSelection(EMPTY_SELECTION)}
-            >
-              <ListChecks strokeWidth={1.75} aria-hidden />
-              {t("inbox.selectConversations")}
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
+            {canWrite && (
+              <>
+                <DropdownMenuItem
+                  className="min-h-11 md:min-h-8"
+                  disabled={!canPick}
+                  onSelect={() => setSelection(EMPTY_SELECTION)}
+                >
+                  <ListChecks strokeWidth={1.75} aria-hidden />
+                  {t("inbox.selectConversations")}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+              </>
+            )}
             {displayItems}
           </HeaderMoreMenu>
         }
-        primary={
+        primary={canReach && (
           <Button asChild size="icon-sm">
             <Link
               href={inboxHref({ conversationId: "new", listQuery: currentQuery })}
@@ -194,7 +201,7 @@ export function InboxPane({
               <SquarePen className="size-4" strokeWidth={1.75} aria-hidden />
             </Link>
           </Button>
-        }
+        )}
       />
       {searching ? (
         <SearchResults q={q} listQuery={currentQuery} activeConversationId={activeConversationId} />

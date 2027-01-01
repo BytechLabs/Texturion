@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { ContactPanel } from "@/components/contact-panel/contact-panel";
@@ -328,6 +328,8 @@ function ThreadLoaded({
     commit: setAndPersistPanelWidth,
   } = usePanelWidth();
   const [galleryOpen, setGalleryOpen] = useState(false);
+  const [nameAsked, setNameAsked] = useState(false);
+  const nameIsReady = useCallback(() => setNameAsked(false), []);
 
   // G4: opening a thread, and each newer message while viewing, marks it read unless the server already counts it read.
   const newest = messages.data?.pages[0]?.data[0]; // newest-first (SPEC §7)
@@ -485,6 +487,8 @@ function ThreadLoaded({
       conversation={conversation}
       contact={contact.data}
       contactPending={contact.isPending}
+      nameAsked={nameAsked}
+      onNameAsked={nameIsReady}
     />
   );
 
@@ -502,7 +506,10 @@ function ThreadLoaded({
           } : undefined}
           nameOpened={view === nameOpens}
           onOpenPanel={() => showPanel(view === nameOpens ? null : nameOpens, wide || covers ? "replace" : "push")}
-          onAddName={() => showPanel("details")}
+          onAddName={view === "details" ? undefined : () => {
+            setNameAsked(true);
+            showPanel("details");
+          }}
           onCatchUp={catchUp.offered ? catchUp.ask : undefined}
           onFind={() => setFindOpen(true)}
         />
@@ -604,13 +611,15 @@ function ThreadLoaded({
                 because the composer and the message list are siblings: React
                 requires keys to be unique among siblings, and matching two
                 different components on one key is undefined behaviour. */}
-            <Composer
-              key={`composer-${conversationId}`}
-              threadActions={threadActions}
-              conversationId={conversationId}
-              onSent={showWhatWasSent}
-              noteOnly
-            />
+            {canWrite ? (
+              <Composer
+                key={`composer-${conversationId}`}
+                threadActions={threadActions}
+                conversationId={conversationId}
+                onSent={showWhatWasSent}
+                noteOnly
+              />
+            ) : threadActions}
           </>
         ) : (
           // #106: a notes-only member (viewer_level 'note') gets the note

@@ -166,12 +166,17 @@ enum TimestampFormat {
         parseWireTimestamp(iso).map { longDate($0, locale: locale, timeZone: timeZone) }
     }
 
+    /// "9 h 30" is one time, so it never breaks over two lines.
+    private static func unbroken(_ time: String) -> String {
+        time.replacingOccurrences(of: " h", with: "\u{A0}h").replacingOccurrences(of: "h ", with: "h\u{A0}")
+    }
+
     /// A time of day alone ("3:42 PM", "15 h 42"), for a clock that sits under a heading
     /// that names the day.
     static func clock(
         _ date: Date, locale: String? = nil, timeZone: TimeZone = .current
     ) -> String {
-        draw(date, locale, timeZone, english: "h:mm a", french: "H 'h' mm")
+        unbroken(draw(date, locale, timeZone, english: "h:mm a", french: "H 'h' mm"))
     }
 
     /// "9 AM" or "5:30 PM", "9 h" or "17 h 30": the minutes show only when there are any.
@@ -179,7 +184,7 @@ enum TimestampFormat {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         if calendar.component(.minute, from: date) == 0 {
-            return draw(date, locale, timeZone, english: "h a", french: "H 'h'")
+            return unbroken(draw(date, locale, timeZone, english: "h a", french: "H 'h'"))
         }
         return clock(date, locale: locale, timeZone: timeZone)
     }
@@ -197,7 +202,7 @@ enum TimestampFormat {
         let french = onTheHour ? "H 'h'" : "H 'h' mm"
         let first = draw(start, locale, timeZone, english: sameHalf ? hour : "\(hour) a", french: french)
         let last = draw(end, locale, timeZone, english: "\(hour) a", french: french)
-        return "\(first) – \(last)"
+        return "\(unbroken(first)) – \(unbroken(last))"
     }
 
     /// Two days in one line: "Dec 21 – 27", "Dec 28 – Jan 3", "21 – 27 déc.".

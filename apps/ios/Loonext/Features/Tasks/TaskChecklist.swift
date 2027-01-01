@@ -119,7 +119,7 @@ private struct ChecklistRow: View {
         } else {
             TaskTextField(
                 value: line.text, name: line.text, offer: line.text, limit: checklistLineMax, isWriting: $isWriting,
-                onSave: { next in
+                onSave: { next, _ in
                     if next.isEmpty { onRemove(line) } else { onChange(ChecklistChange(id: line.id, text: next)) }
                 }
             )

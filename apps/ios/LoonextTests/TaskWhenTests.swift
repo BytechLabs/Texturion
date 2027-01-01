@@ -160,8 +160,20 @@ final class TaskWhenTests: XCTestCase {
         XCTAssertEqual(words(task("a", booked: at(24, 9))), "tomorrow 9 AM")
         XCTAssertEqual(words(task("a", due: at(23, 8))), "Was due today 8 AM")
         XCTAssertEqual(words(task("a", due: at(23, 8)), underHeading: true), "Today 8 AM")
+        XCTAssertEqual(words(task("a", on: "2026-12-24"), underHeading: true), "Due")
+        XCTAssertEqual(words(task("a", due: at(24, 9)), underHeading: true), "Due 9 AM")
+        XCTAssertEqual(words(task("a", booked: at(24, 9)), underHeading: true), "9 AM")
         XCTAssertNil(words(task("a")))
-        XCTAssertEqual(words(task("a", booked: at(24, 9)), locale: MessageLocale.frCA), "demain 9 h")
+        XCTAssertEqual(words(task("a", booked: at(24, 9)), locale: MessageLocale.frCA), "demain 9\u{A0}h")
+    }
+
+    func testAVisitAfterTheDayATaskIsDueNamesThatDayWhileItCanStillBeMet() {
+        func missed(_ task: TaskItem) -> String? { DatedTask(task, clock: clock).dueBeforeVisit }
+        XCTAssertEqual(missed(task("a", on: "2026-12-24", booked: at(28, 9))), "2026-12-24")
+        XCTAssertEqual(missed(task("a", due: at(23, 18), booked: at(28, 9))), "2026-12-23")
+        XCTAssertNil(missed(task("a", on: "2026-12-28", booked: at(28, 9))))
+        XCTAssertNil(missed(task("a", on: "2026-12-22", booked: at(28, 9))))
+        XCTAssertNil(missed(task("a", on: "2026-12-24")))
     }
 
     func testAtACustomerAVisitSaysThatItIsBooked() {
@@ -193,13 +205,13 @@ final class TaskWhenTests: XCTestCase {
             formatWhen(visit, clock: clock, underHeading: false, locale: locale, phone: TimeZone(identifier: zone)!)
         }
         XCTAssertEqual(said("en", "America/Vancouver"), "tomorrow 9 PM EST")
-        XCTAssertEqual(said("fr-CA", "America/Vancouver"), "demain 21 h HNE")
+        XCTAssertEqual(said("fr-CA", "America/Vancouver"), "demain 21\u{A0}h HNE")
         XCTAssertEqual(said("en", "America/New_York"), "tomorrow 9 PM")
     }
 
     func testFrenchTimesDropTheMinutesOnTheHour() {
-        XCTAssertEqual(said(task("a", booked: at(24, 9)), underHeading: true, locale: MessageLocale.frCA), "9 h")
-        XCTAssertEqual(said(task("a", due: at(23, 17, 30)), underHeading: true, locale: MessageLocale.frCA), "17 h 30")
+        XCTAssertEqual(said(task("a", booked: at(24, 9)), underHeading: true, locale: MessageLocale.frCA), "9\u{A0}h")
+        XCTAssertEqual(said(task("a", due: at(23, 17, 30)), underHeading: true, locale: MessageLocale.frCA), "17\u{A0}h\u{A0}30")
     }
 
     // MARK: days on a clock

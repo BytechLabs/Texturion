@@ -16,6 +16,7 @@ import type {
   ContactDetail,
   ContactListItem,
   ContactTag,
+  ConversationDetail,
   ImportResult,
   OptOut,
   Page,
@@ -200,6 +201,30 @@ export function mergeContactDetail(
   };
 }
 
+/** Puts what was saved on the customer's open conversation, so its header says it at once. */
+function saveInConversations(queryClient: QueryClient, companyId: string, saved: Contact) {
+  queryClient.setQueriesData<ConversationDetail>(
+    { queryKey: keys.conversations.details(companyId) },
+    (detail) => {
+      if (detail?.contact.id !== saved.id) return detail;
+      const { name, address, email, business_name, notes } = { ...detail.contact, ...saved };
+      return { ...detail, contact: { ...detail.contact, name, address, email, business_name, notes } };
+    },
+  );
+}
+
+/** Lists that show a customer's name beside something else. */
+function refreshNames(queryClient: QueryClient, companyId: string) {
+  for (const queryKey of [
+    keys.conversations.lists(companyId),
+    keys.conversations.pinnedRoot(companyId),
+    keys.tasks.lists(companyId),
+    keys.tasks.details(companyId),
+    keys.tasks.plannerWeeks(companyId),
+    keys.forYou(companyId),
+  ]) void queryClient.invalidateQueries({ queryKey });
+}
+
 export interface ContactCreateInput {
   phone_e164: string;
   name?: string;
@@ -236,6 +261,8 @@ export interface ContactPatch {
   name?: string | null;
   address?: string | null;
   notes?: string | null;
+  /** What the notes were written over. What a colleague added since then stays. */
+  notes_was?: string | null;
   /**
    * #292/D49: correct the area-code inference, or null to go back to
    * inferring — which is what you want after fixing a wrong NUMBER rather than
@@ -249,9 +276,8 @@ export interface ContactPatch {
    */
   locale?: Locale | null;
   /**
-   * #291: the workspace's own fields, as a WHOLE object. A partial send would
-   * drop every value it left out — the API stores what it is given, because
-   * merging would leave no way to clear one.
+   * #291: answers to the workspace's own fields. Only the changed ones: the rest
+   * stay as they are, also when a colleague changed them. An empty text clears one.
    */
   custom_fields?: Record<string, string>;
   /** §5 consent attestation — only literal true has meaning. */
@@ -278,8 +304,12 @@ export function useUpdateContact(contactId: string) {
         queryKey: keys.contacts.lists(companyId),
         refetchType: "active",
       });
-      // A rename can make a same-name pair or resolve one.
-      if ("name" in patch) invalidateDuplicates(queryClient, companyId);
+      saveInConversations(queryClient, companyId, contact);
+      if ("name" in patch) {
+        // A rename can make a same-name pair or resolve one.
+        invalidateDuplicates(queryClient, companyId);
+        refreshNames(queryClient, companyId);
+      }
       // #292: only the timezone changes what the server RESOLVES, and only it
       // is worth a round trip — an autosaved name would refetch the detail on
       // every keystroke pause for no change anyone can see.
@@ -533,6 +563,13 @@ export function invalidateDuplicates(
   });
 }
 
+/** Merging and unmerging give conversations, calls, tasks and money another customer. */
+function refreshCustomers(queryClient: QueryClient, companyId: string) {
+  for (const about of ["contacts", "conversations", "calls", "tasks", "quotes", "payments", "for-you"]) {
+    void queryClient.invalidateQueries({ queryKey: [companyId, about] });
+  }
+}
+
 /**
  * #246 — POST /v1/contacts/:id/merge.
  *
@@ -555,14 +592,7 @@ export function useMergeContacts() {
         companyId,
         body: { into_contact_id: input.intoContactId },
       }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: [companyId, "contacts"],
-      });
-      void queryClient.invalidateQueries({
-        queryKey: keys.conversations.lists(companyId),
-      });
-    },
+    onSuccess: () => refreshCustomers(queryClient, companyId),
   });
 }
 
@@ -710,8 +740,8 @@ export function useRemoveContactAddress(contactId: string) {
  * #246 / #695 - POST /v1/contacts/:id/unmerge: put the folded-in record back.
  *
  * The id is the RECORD THAT WAS FOLDED IN (`merged_from.id` on the survivor's
- * detail), not the survivor's. Restores that contact and its number; the
- * conversations stay where they are, which the confirmation says out loud.
+ * detail), not the survivor's. Restores that contact with its number, and what
+ * was theirs goes back to them.
  */
 export function useUnmergeContact() {
   const companyId = useCompanyId();
@@ -722,12 +752,7 @@ export function useUnmergeContact() {
         method: "POST",
         companyId,
       }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: [companyId, "contacts"] });
-      void queryClient.invalidateQueries({
-        queryKey: keys.conversations.lists(companyId),
-      });
-    },
+    onSuccess: () => refreshCustomers(queryClient, companyId),
   });
 }
 

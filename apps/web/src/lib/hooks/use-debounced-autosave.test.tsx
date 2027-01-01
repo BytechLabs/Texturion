@@ -169,3 +169,21 @@ describe(useDebouncedAutosave, () => {
     expect(result.current.state).toBe("saved");
   });
 });
+
+it("says what a save was written over, except while an earlier one is under way", async () => {
+  let answer = () => {};
+  const save = vi.fn<(value: string, was?: string) => Promise<void>>(() => new Promise((resolve) => { answer = resolve; }));
+  const { result } = renderHook(() => useDebouncedAutosave({ value: "Dog in the yard", save }));
+  act(() => result.current.setDraft("Dog in the yard, bites"));
+  await wait(800);
+  act(() => result.current.setDraft("Dog in the yard, bites hard"));
+  await wait(800);
+  await act(async () => answer());
+  act(() => result.current.setDraft("Two dogs"));
+  await wait(800);
+  expect(save.mock.calls).toEqual([
+    ["Dog in the yard, bites", "Dog in the yard"],
+    ["Dog in the yard, bites hard", undefined],
+    ["Two dogs", "Dog in the yard, bites hard"],
+  ]);
+});

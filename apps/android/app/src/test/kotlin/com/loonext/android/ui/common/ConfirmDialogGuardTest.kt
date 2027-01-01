@@ -22,7 +22,6 @@ class ConfirmDialogGuardTest {
             GuardException("features/onboarding/MemberOrientation.kt", rule, 1, "The welcome for a new teammate, which asks for nothing back."),
             GuardException("features/onboarding/NotificationPrimer.kt", rule, 1, "The notification permission primer: carries an icon and asks for a permission, not a yes/no."),
             GuardException("features/settings/NumberHoursDialog.kt", rule, 1, "A number's hours: a form."),
-            GuardException("features/settings/NumberIdentityDialog.kt", rule, 1, "A number's identity: a form with ten controls."),
             GuardException("features/settings/NumberPicker.kt", rule, 1, "Choosing a number: search and a result list."),
             GuardException("features/settings/NumbersSection.kt", rule, 1, "Who may use a number: a checkbox and radio picker."),
             GuardException("features/settings/PortCards.kt", rule, 1, "Start a transfer: a form."),

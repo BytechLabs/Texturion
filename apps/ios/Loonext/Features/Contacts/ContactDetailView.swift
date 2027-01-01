@@ -119,7 +119,9 @@ struct ContactDetailView: View {
         .toolbar(.visible, for: .navigationBar)
         .toolbar {
             if let contact, !contactMenuActions(contact).visible.isEmpty {
-                ToolbarItem(placement: .topBarTrailing) { contactMenu(contact) }
+                ToolbarItem(placement: .topBarTrailing) {
+                    if !contactMenuActions(contact).visible.isEmpty { contactMenu(contact) }
+                }
             }
         }
     }
@@ -129,9 +131,16 @@ struct ContactDetailView: View {
     private func withData(_ screen: some View) -> some View {
         screen
             .task(id: contactId) { await load() }
+            .task(id: contactId) {
+                for await event in await graph.realtime.events() where event.changesContact(contactId) { await load() }
+            }
+            .task(id: contactId) {
+                for await _ in await graph.realtime.reconnected() { await load() }
+            }
+            .resyncOnForeground { reload() }
             .task(id: erasurePending) { await followErasure() }
             .task(id: companyId) { await loadWorkspace() }
-            .task(id: contact?.phone_e164 ?? "") { await loadConversations() }
+            .task(id: "\(contact?.phone_e164 ?? "")|\(contact?.merged_from?.id ?? "")") { await loadConversations() }
             .task(id: contact?.phone_e164 ?? "") { await loadBlockedSender() }
     }
 
@@ -376,7 +385,7 @@ struct ContactDetailView: View {
                 optedOut: contact.opted_out,
                 carrierEnforced: isCarrierEnforcedOptOut(contact.opt_out_source),
                 blocked: blockedSender != nil,
-                canBlock: canWrite,
+                canWrite: canWrite,
                 canDelete: canDelete,
                 canExport: MemberRole.has(role, Capability.contactsBulk),
                 canOptIn: contact.can_opt_in != false
@@ -475,12 +484,14 @@ struct ContactDetailView: View {
                         rows: contactDetailRows(contact, fields: fields, locale: appLocale),
                         onEdit: canWrite ? edit : nil,
                         onText: texting(contact),
-                        onCall: { callWithMicPreflight(contact, number: $0) }
+                        onCall: calling(contact)
                     )
                     ContactTasksSection(
                         graph: graph, companyId: companyId, contactId: contact.id, reloadKey: tasksMade,
                         onReady: { arrive(at: .tasks, proxy) }
                     )
+                    // Undoing a merge gives part of these lists back to the other customer.
+                    .id(contact.merged_from?.id)
                     .id(ContactPlace.tasks)
                     ContactFolds(
                         graph: graph,
@@ -493,6 +504,7 @@ struct ContactDetailView: View {
                         onOpenConversation: onOpenConversation,
                         onReady: { arrive(at: $0, proxy) }
                     )
+                    .id(contact.merged_from?.id)
                 }
                 .padding(.horizontal, 18)
                 .padding(.top, 4)
@@ -501,12 +513,20 @@ struct ContactDetailView: View {
         }
     }
 
+    /// Only somebody who may text and call customers is offered it.
+    private var mayReach: Bool { MemberRole.has(role, Capability.conversationsSend) }
+
     private func edit() { editing = ContactEditing(place: nil) }
 
     /// Nil where this page can't start a text.
     private func texting(_ contact: Contact) -> (@MainActor (String) -> Void)? {
-        guard let onComposeNumber else { return nil }
+        guard mayReach, let onComposeNumber else { return nil }
         return { number in onComposeNumber(contact.id, number) }
+    }
+
+    private func calling(_ contact: Contact) -> (@MainActor (String) -> Void)? {
+        guard mayReach else { return nil }
+        return { number in callWithMicPreflight(contact, number: number) }
     }
 
     /// A list the page was opened at is scrolled to once it is there.
@@ -553,7 +573,12 @@ struct ContactDetailView: View {
                     .font(.golos(13))
                     .foregroundStyle(BrandColor.destructive)
             }
-            if contact.opted_out { optedOutNotice(contact) }
+            // Our own record is taken back in the menu. A block their carrier holds can't be.
+            if contact.opted_out, isCarrierEnforcedOptOut(contact.opt_out_source) {
+                Text(t("contactsTasks.optedOutByCarrier"))
+                    .font(.golos(13))
+                    .foregroundStyle(BrandColor.muted500)
+            }
             if let mergedFrom = contact.merged_from {
                 MergedFromRow(mergedFrom: mergedFrom, canUnmerge: canUnmerge) {
                     runAction {
@@ -596,7 +621,7 @@ struct ContactDetailView: View {
                 // There is one, and which it is will be known in a moment.
                 Button(t("contactsTasks.openConversation")) {}
                     .disabled(true)
-            } else if let onComposeNew, !contact.opted_out {
+            } else if let onComposeNew, mayReach, !contact.opted_out {
                 Button(t("contactsTasks.messageAria")) { onComposeNew(contact.id) }
             }
         }
@@ -605,7 +630,7 @@ struct ContactDetailView: View {
 
     @ViewBuilder
     private func callButton(_ contact: Contact) -> some View {
-        if !contact.opted_out {
+        if mayReach, !contact.opted_out {
             Button(t(placingCall ? "contactsTasks.calling" : "contactsTasks.call")) {
                 callWithMicPreflight(contact)
             }
@@ -618,8 +643,7 @@ struct ContactDetailView: View {
     @ViewBuilder
     private func newMenu(_ contact: Contact) -> some View {
         if canWrite {
-            if onOpenConversation != nil, !contact.opted_out,
-               MemberRole.has(role, Capability.conversationsSend) {
+            if onOpenConversation != nil, mayReach, !contact.opted_out {
                 Menu {
                     Button(t("thread.newTask")) { startTask(contact) }
                     Button(t("quotes.newQuote")) { isQuoting = true }
@@ -643,36 +667,6 @@ struct ContactDetailView: View {
             contactName: contact.displayName,
             address: contact.address
         )
-    }
-
-    /// How to undo it. Texting STOP blocks them at the carrier, so nothing here can.
-    @ViewBuilder
-    private func optedOutNotice(_ contact: Contact) -> some View {
-        if isCarrierEnforcedOptOut(contact.opt_out_source) {
-            undoBox { Text(t("contactsTasks.optedOutByCarrier")) }
-        } else if contact.can_opt_in != false {
-            undoBox {
-                Text(t("contactsTasks.optedOutByHand"))
-                Button(t(working ? "contactsTasks.working" : "contactsTasks.markOptedInAgain")) {
-                    runAction {
-                        _ = try await mutations.revokeOptOut(companyId: companyId, contactId: contactId)
-                        reload()
-                    }
-                }
-                .buttonStyle(.secondary)
-                .controlSize(.small)
-                .disabled(working)
-            }
-        }
-    }
-
-    private func undoBox(@ViewBuilder _ content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 8, content: content)
-            .font(.golos(14))
-            .foregroundStyle(BrandColor.muted900)
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(BrandColor.cream, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     private func consent(_ contact: Contact) -> String? {

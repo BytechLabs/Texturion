@@ -13,7 +13,7 @@ import { useExportTasks } from "@/lib/api/tasks-export-hook";
 import { useActiveCompany } from "@/lib/company/provider";
 
 /** Taking customer data out needs `contacts.bulk`, and every task names a customer. */
-function useCanExportTasks(): boolean {
+export function useCanExportTasks(): boolean {
   const { role } = useActiveCompany();
   return role ? capabilitiesOf(role).includes("contacts.bulk") : false;
 }

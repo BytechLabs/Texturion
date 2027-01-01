@@ -888,6 +888,8 @@ describe("GET /v1/tasks — list filters + derived status", () => {
     // due_at < now AND still open (a done task is never overdue).
     expect(q.get("due_at")?.startsWith("lt.")).toBe(true);
     expect(q.get("task_done_at")).toBe("is.null");
+    // One that is booked again goes by its visit.
+    expect(q.get("or")).toMatch(/^\(task_scheduled_start\.is\.null,task_scheduled_start\.lt\./u);
     // due-sorted view → order by due_at NULLS LAST then id.
     expect(q.get("order")).toContain("due_at");
   });
@@ -2125,6 +2127,23 @@ describe("PATCH /v1/tasks/:id — metadata", () => {
     expect(body.assigned_user_id).toBe(OTHER_USER);
   });
 
+  it("keeps what a colleague added to the details in the meantime", async () => {
+    const stubs = patchStubs();
+    const saved = stubRoute(
+      (url, init) => url.pathname === "/rest/v1/tasks" && (init?.method ?? "GET") === "GET",
+      () => [taskRow({ description: "Bring the long ladder\nPark at the back" })],
+    );
+    stubFetch(saved.route, ...stubs.all);
+    const response = await request("PATCH", `/v1/tasks/${TASK_ID}`, {
+      description: "Bring the long ladder\nRing first",
+      description_was: "Bring the long ladder",
+    });
+    expect(response.status).toBe(200);
+    expect(stubs.update.calls[0].body).toMatchObject({
+      p_description: "Bring the long ladder\nPark at the back\nRing first",
+    });
+  });
+
   it("assignee_ids replaces the crew as a whole; 422 for a stranger or more than ten (#689 C)", async () => {
     const stubs = patchStubs({ current: { assigned_user_id: null } });
     stubFetch(...stubs.all);
@@ -2791,7 +2810,7 @@ describe("#106/#107 number access on tasks", () => {
   it("detail: a note-level viewer sees content with viewer_level 'note'", async () => {
     const detail = stubRoute(restMatch(env, "GET", "tasks"), () => [
       taskRow({
-        thread: { contact: { id: CONTACT_ID, name: "Pat Plumber", deleted_at: null } },
+        thread: { contact: { id: CONTACT_ID, name: "Pat Plumber", phone_e164: "+14155550123", deleted_at: null } },
         messages: {
           id: MESSAGE_ID,
           body: "hi",
@@ -2846,7 +2865,7 @@ describe("#106/#107 number access on tasks", () => {
       allowed_actions: string[];
     }>();
     expect(body.viewer_level).toBe("note");
-    expect(body.contact).toMatchObject({ id: CONTACT_ID, name: "Pat Plumber" });
+    expect(body.contact).toMatchObject({ id: CONTACT_ID, name: "Pat Plumber", phone_e164: "+14155550123" });
     expect(body.source_message).toMatchObject({ id: MESSAGE_ID });
     expect(body.allowed_actions).not.toContain("share_photos");
   });

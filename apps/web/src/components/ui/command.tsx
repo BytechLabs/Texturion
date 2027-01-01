@@ -83,7 +83,10 @@ function CommandInput({
   return (
     <div
       data-slot="command-input-wrapper"
-      className="flex h-10 items-center gap-2 border-b pl-3 pr-10"
+      // Somebody who comes back with the keyboard sees where they are (#238, 2.4.7): the line under
+      // the whole row turns dark. A ring around the field made a box inside the box it stands in.
+      data-focus-line=""
+      className="flex h-10 items-center gap-2 border-b pl-3 pr-10 has-[:focus-visible]:border-ring has-[:focus-visible]:shadow-[inset_0_-1px_0_var(--ring)]"
     >
       <SearchIcon className="size-4 shrink-0 opacity-50" />
       <CommandPrimitive.Input
@@ -95,18 +98,6 @@ function CommandInput({
           // pressing the search shortcut lurched the page every time. The
           // desktop size is unchanged.
           "flex h-10 w-full rounded-md bg-transparent px-1.5 py-2 text-base md:text-sm outline-hidden placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50",
-          // #238 — the palette's search field had `outline-hidden` and nothing
-          // in its place: focus arrived and there was no indicator at all
-          // (2.4.7). Easy to miss by eye, because the palette opens with focus
-          // already here, so the state nobody sees is the one where a reader
-          // has Tabbed down into the results and back up again.
-          //
-          // INSET, because this input fills a 36px header row that already has
-          // a bottom border: an outset ring would be clipped by the row and
-          // collide with that border. `ring-inset` is the established answer
-          // here — five other controls in this codebase use it for the same
-          // reason — and the ring is opaque for the reason FA-11 exists.
-          "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
           className
         )}
         {...props}

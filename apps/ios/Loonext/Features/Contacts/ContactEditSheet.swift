@@ -162,15 +162,15 @@ struct ContactEditSheet: View {
             keyboard: keyboard,
             saves: saves,
             name: field
-        ) { next in
-            try await write(field, value: next)
+        ) { next, was in
+            try await write(field, value: next, was: was)
         }
         .id(fieldId(field))
     }
 
-    private func write(_ field: String, value: String?) async throws {
+    private func write(_ field: String, value: String?, was: String? = nil) async throws {
         _ = try await mutations.updateField(
-            companyId: companyId, contactId: contact.id, field: field, value: value
+            companyId: companyId, contactId: contact.id, field: field, value: value, was: was
         )
         onChanged()
     }

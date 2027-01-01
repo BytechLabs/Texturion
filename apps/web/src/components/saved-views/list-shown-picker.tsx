@@ -30,6 +30,7 @@ import { useT } from "@/i18n/provider";
 import { ApiError } from "@/lib/api/error";
 import { useCreateSavedView, useDeleteSavedView, useSavedViewCounts, useSavedViews, useSetDefaultSavedView, useUpdateSavedView } from '@/lib/api/saved-views';
 import type { SavedView } from '@/lib/api/saved-views';
+import { useHasTeammates } from "@/lib/api/team";
 import { useActiveCompany } from "@/lib/company/provider";
 import { cn } from "@/lib/utils";
 
@@ -188,6 +189,7 @@ function SaveViewDialog({
   shareNote: string;
 }) {
   const t = useT();
+  const hasTeammates = useHasTeammates();
   const create = useCreateSavedView();
   const shareId = useId();
   const shareLabelId = `${shareId}-label`;
@@ -228,7 +230,7 @@ function SaveViewDialog({
               placeholder={t("inbox.viewNamePlaceholder")}
             />
           </div>
-          {canShare && (
+          {canShare && hasTeammates && (
             <label
               htmlFor={shareId}
               aria-labelledby={shareLabelId}
@@ -305,6 +307,7 @@ function ManageViewsDialog({
   canShare: boolean;
 }) {
   const t = useT();
+  const hasTeammates = useHasTeammates();
   const setDefault = useSetDefaultSavedView();
   const update = useUpdateSavedView();
   const remove = useDeleteSavedView();
@@ -363,7 +366,7 @@ function ManageViewsDialog({
                       <Pencil className="size-4" strokeWidth={1.75} aria-hidden />
                     </Button>
                   )}
-                  {canManage && canShare && (
+                  {canManage && canShare && hasTeammates && (
                     <Button
                       type="button"
                       variant="ghost"

@@ -146,6 +146,11 @@ class RecordActionsTest {
             optOut = OptOutState(optedOut = true, carrierEnforced = false, canOptIn = false),
         ).visibleIds()
         assertTrue("opt-in" !in noteOnly && "opt-out" !in noteOnly)
+        // Somebody who may only look can't stop the texts or start them again (D335).
+        for (stopped in listOf(false, true)) {
+            val reader = conversation(MemberRole.READ_ONLY, optOut = OptOutState(optedOut = stopped, carrierEnforced = false))
+            assertTrue(reader.visibleIds().none { it == "opt-in" || it == "stop-block-delete" })
+        }
     }
 
     @Test
@@ -186,7 +191,8 @@ class RecordActionsTest {
             messageActions(message(), viewer(MemberRole.MEMBER), "usr_1").visibleIds(),
         )
         assertEquals(
-            listOf("make-task", "done", "copy-text", "pin"),
+            // The server refuses the rest to somebody who only reads.
+            listOf("copy-text"),
             messageActions(message(), viewer(MemberRole.READ_ONLY), "usr_1").visibleIds(),
         )
     }
@@ -229,19 +235,25 @@ class RecordActionsTest {
 
     @Test
     fun `a call offers call back, text, copy and the two deletes last`() {
-        fun list(role: String, voicemail: Boolean) = callActions(
+        fun actions(role: String, voicemail: Boolean) = callActions(
             CallActionsInput(
                 hasConversation = true, hasContact = true, callerE164 = "+14165550100",
                 hasVoicemail = voicemail, canDelete = viewer(role).canDelete,
+                canWrite = role != MemberRole.READ_ONLY,
             ),
-        ).visibleIds()
+        )
+        fun list(role: String, voicemail: Boolean) =
+            actions(role, voicemail).visibleIds().filter { it != "block" }
         assertEquals(
             listOf("call-back", "text", "contact", "delete-voicemail", "delete-call"),
             list(MemberRole.OWNER, voicemail = true),
         )
         assertEquals(listOf("call-back", "text", "contact", "delete-call"), list(MemberRole.OWNER, voicemail = false))
         assertEquals(listOf("call-back", "text", "contact"), list(MemberRole.MEMBER, voicemail = true))
-        assertEquals(listOf("call-back", "text", "contact"), list(MemberRole.READ_ONLY, voicemail = true))
+        // Somebody who may only look opens the conversation, and can't call or text (D335).
+        assertEquals(listOf("text", "contact"), list(MemberRole.READ_ONLY, voicemail = true))
+        assertEquals("recordMenu.openConversation", actions(MemberRole.READ_ONLY, voicemail = true).visible().first().labelKey)
+        assertEquals("recordMenu.text", actions(MemberRole.MEMBER, voicemail = true).first { it.id == "text" }.labelKey)
     }
 
     @Test
@@ -255,16 +267,16 @@ class RecordActionsTest {
 
     @Test
     fun `a caller can be blocked and unblocked by someone who may, where there is a number`() {
-        fun list(number: String?, blocked: Boolean, canBlock: Boolean = true) = callActions(
+        fun list(number: String?, blocked: Boolean, canWrite: Boolean = true) = callActions(
             CallActionsInput(
                 hasConversation = false, hasContact = false, callerE164 = number,
-                hasVoicemail = false, canDelete = true, canBlock = canBlock, blocked = blocked,
+                hasVoicemail = false, canDelete = true, canWrite = canWrite, blocked = blocked,
             ),
         ).visibleIds()
         val number = "+14165550100"
         assertEquals(listOf("call-back", "text", "add-contact", "block", "delete-call"), list(number, blocked = false))
         assertEquals(listOf("call-back", "text", "add-contact", "unblock", "delete-call"), list(number, blocked = true))
-        assertFalse("block" in list(number, blocked = false, canBlock = false))
+        assertEquals(listOf("delete-call"), list(number, blocked = false, canWrite = false))
         assertEquals(listOf("delete-call"), list(null, blocked = false))
     }
 
@@ -283,6 +295,17 @@ class RecordActionsTest {
         )
         assertEquals(listOf("open", "copy-link", "done", "due"), task(MemberRole.MEMBER, canOpen = true))
         assertEquals(listOf("copy-link", "done", "due"), task(MemberRole.READ_ONLY, canOpen = false))
+    }
+
+    @Test
+    fun `somebody who works alone can't assign a conversation`() {
+        val open = ConversationActionsInput(
+            unread = false, closed = false, waiting = false, urgent = false, pinned = false, hasReminder = false, muted = false,
+            followed = false, hears = true, spam = false, blocked = null, optOut = null, viewer = viewer(MemberRole.OWNER),
+            surface = ConversationSurface(canOpen = false, hasCatchUp = false),
+        )
+        assertTrue("assign" in conversationActions(open).visibleIds())
+        assertFalse("assign" in conversationActions(open.copy(hasTeammates = false)).visibleIds())
     }
 
     @Test
@@ -333,7 +356,7 @@ class RecordActionsTest {
         contactActions(
             ContactActionsInput(
                 canOpen = canOpen, optedOut = optedOut, carrierEnforced = carrier, blocked = blocked,
-                canBlock = viewer(role).canWrite, canDelete = viewer(role).canDelete,
+                canWrite = viewer(role).canWrite, canDelete = viewer(role).canDelete,
                 canExport = MemberRole.has(role, Capability.CONTACTS_BULK),
                 canOptIn = canOptIn,
             ),
@@ -349,7 +372,7 @@ class RecordActionsTest {
             listOf("open", "text", "call", "block", "opt-out"),
             contact(MemberRole.MEMBER),
         )
-        assertEquals(listOf("open", "text", "call", "opt-out"), contact(MemberRole.READ_ONLY))
+        assertEquals(listOf("open"), contact(MemberRole.READ_ONLY))
     }
 
     @Test
@@ -370,11 +393,11 @@ class RecordActionsTest {
     @Test
     fun `a contact opted out by a carrier STOP can only be told, never re-opted in`() {
         assertEquals(
-            listOf("open", "text", "call", "block", "carrier-stop", "delete"),
+            listOf("open", "block", "carrier-stop", "delete"),
             contact(MemberRole.OWNER, optedOut = true, carrier = true),
         )
         assertEquals(
-            listOf("open", "text", "call", "block", "opt-in", "delete"),
+            listOf("open", "block", "opt-in", "delete"),
             contact(MemberRole.OWNER, optedOut = true, carrier = false),
         )
         assertFalse("block" in contact(MemberRole.OWNER, blocked = null) || "unblock" in contact(MemberRole.OWNER, blocked = null))
@@ -394,8 +417,8 @@ class RecordActionsTest {
             conversation(MemberRole.OWNER, hears = false) +
             messageActions(message(), viewer(MemberRole.OWNER), "usr_1") +
             messageActions(message(direction = MessageDirection.NOTE, status = null), viewer(MemberRole.OWNER), "usr_1") +
-            callActions(CallActionsInput(true, true, "+1", true, true, canBlock = true)) +
-            callActions(CallActionsInput(true, true, "+1", true, true, canBlock = true, blocked = true)) +
+            callActions(CallActionsInput(true, true, "+1", true, true, canWrite = true)) +
+            callActions(CallActionsInput(true, true, "+1", true, true, canWrite = true, blocked = true)) +
             taskActions(TaskActionsInput(false, true, true, true, true, hasDue = true, canAssign = true, confirmed = false, following = false, canLink = true, canRemoveCustomer = true)) +
             contactActions(ContactActionsInput(true, false, false, false, true, true, canExport = true)) +
             scheduledActions()

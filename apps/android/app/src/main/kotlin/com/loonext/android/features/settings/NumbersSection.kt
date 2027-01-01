@@ -76,6 +76,7 @@ import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.CopyablePhoneNumber
 import com.loonext.android.ui.common.rememberCacheFirst
 import com.loonext.android.ui.common.rememberHaptics
+import com.loonext.android.ui.common.rememberSaves
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -380,7 +381,7 @@ private fun NumberRow(
         )
         NumberPanel.Access -> NumberAccessDialog(scope = scope, number = number, onDismiss = close)
         NumberPanel.Identity ->
-            NumberIdentityDialog(scope = scope, number = number, onDismiss = close, onChanged = onChanged)
+            NumberIdentitySheet(scope, company, number, onDismiss = close, onChanged = onChanged)
         NumberPanel.Hours ->
             NumberHoursDialog(scope = scope, number = number, onDismiss = close, onChanged = onChanged)
         NumberPanel.Source -> sources?.let {
@@ -718,7 +719,7 @@ private fun NumberAccessDialog(
     var differs by remember { mutableStateOf("") }
     var pending by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    val coroutines = rememberCoroutineScope()
+    val saves = rememberSaves(scope.graph)
     val haptics = rememberHaptics()
     val locale = LocalAppLocale.current
 
@@ -848,7 +849,7 @@ private fun NumberAccessDialog(
                     }
                     pending = true
                     error = null
-                    coroutines.launch {
+                    saves.launch {
                         try {
                             scope.repo.setNumberAccess(
                                 scope.companyId,
@@ -865,7 +866,7 @@ private fun NumberAccessDialog(
                             )
                             onDismiss()
                         } catch (cause: Exception) {
-                            error = cause.userMessage(locale)
+                            saves.say(cause.userMessage(locale)) { error = it }
                         } finally {
                             pending = false
                         }

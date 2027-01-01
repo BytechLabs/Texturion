@@ -159,8 +159,8 @@ describe("notifyCallEnd — caps gating (§9.2)", () => {
       body: "+16135551000 was sent to voicemail.",
     });
     expect(callEndAlert("voicemail", "Sam Ruiz", null, "fr-CA")).toEqual({
-      title: "Appel dirigé vers la boîte vocale",
-      body: "L’appel de Sam Ruiz a été dirigé vers la boîte vocale.",
+      title: "Appel dirigé vers la messagerie vocale",
+      body: "L’appel de Sam Ruiz a été dirigé vers la messagerie vocale.",
     });
     expect(callEndAlert("missed", null, null)).toEqual({
       title: "Missed call",

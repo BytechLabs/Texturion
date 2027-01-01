@@ -32,10 +32,15 @@ export function FieldRow({ icon: Icon, iconClass = "text-app-muted", action, wra
       <span className="flex h-10 w-5 shrink-0 md:h-9 items-center justify-center">
         <Icon className={cn("size-4", !late && iconClass)} strokeWidth={1.75} aria-hidden />
       </span>
-      <div className={cn("min-w-0 flex-1", wraps && "basis-32")}>{children}</div>
+      <div className={cn("min-w-0 flex-1", wraps && "basis-auto")}>{children}</div>
       {action && <div className="ml-auto flex h-10 shrink-0 items-center md:h-9">{action}</div>}
     </div>
   );
+}
+
+/** A value to read, for somebody who can't change it. */
+export function FieldValue({ className, children }: { className?: string; children: ReactNode }) {
+  return <p className={cn("min-w-0 break-words px-2 py-2 text-base text-app-ink md:text-sm", className)}>{children}</p>;
 }
 
 export function FieldButton({ empty, className, ...props }: ComponentProps<"button"> & { empty?: boolean }) {
@@ -76,7 +81,8 @@ export function FieldText({
   ...props
 }: Omit<ComponentProps<"textarea">, "value" | "onChange" | "onBlur"> & {
   value: string;
-  onCommit: (text: string) => void;
+  /** `was` is the text it was written over. */
+  onCommit: (text: string, was: string) => void;
   /** Enter starts a new line rather than saving. */
   multiline?: boolean;
   /** `#` offers tasks and customers to refer to. */
@@ -84,14 +90,26 @@ export function FieldText({
 }) {
   const [draft, setDraft] = useState(value);
   const saved = useRef(value);
-  useEffect(() => {
-    saved.current = value;
-    setDraft(value);
-  }, [value]);
+  const over = useRef<string>(undefined);
+  // While rendering, since an effect would undo what somebody typed just before it ran.
+  const [given, setGiven] = useState(value);
+  if (given !== value) {
+    setGiven(value);
+    // A colleague's change doesn't replace words that are still being typed.
+    if (draft === saved.current) {
+      setDraft(value);
+      saved.current = value;
+    } else if (value === over.current) {
+      // The last save didn't go through, so what is stored is the text before it again.
+      saved.current = value;
+    }
+  }
   const commit = (text: string) => {
-    if (text === saved.current) return;
+    const was = saved.current;
+    if (text === was) return;
+    over.current = was;
     saved.current = text;
-    onCommit(text);
+    onCommit(text, was);
   };
   const saveDraft = useRef(() => {});
   saveDraft.current = () => commit(draft);

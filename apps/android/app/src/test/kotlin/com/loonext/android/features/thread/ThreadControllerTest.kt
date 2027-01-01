@@ -524,6 +524,22 @@ class ThreadControllerTest {
     }
 
     @Test
+    fun `a changed customer is read again, and somebody else is not`() {
+        val controller = controller()
+        controller.start()
+        awaitUntil { controller.load is LoadState.Ready }
+        awaitUntil { eventFetches.get() > 0 }
+        val before = eventFetches.get()
+        val customer = checkNotNull(controller.conversation?.contact_id)
+
+        controller.onRealtime(RealtimeEvent("contact.changed", buildJsonObject { put("contact_id", "somebody-else") }))
+        Thread.sleep(400)
+        assertEquals(before, eventFetches.get())
+        controller.onRealtime(RealtimeEvent("contact.changed", buildJsonObject { put("contact_id", customer) }))
+        awaitUntil { eventFetches.get() > before }
+    }
+
+    @Test
     fun `an outbound frame shows the fired text and clears its schedule`() {
         val scheduled = ScheduledMessage(
             id = "s1", conversation_id = "c1", body = "On my way", send_at = T2,

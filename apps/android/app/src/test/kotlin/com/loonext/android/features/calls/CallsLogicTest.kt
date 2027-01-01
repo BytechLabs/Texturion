@@ -421,19 +421,19 @@ class CallsLogicTest {
                 hasVoicemail = false,
                 canDelete = canDelete,
                 canMakeTask = call.outcome == "answered" && call.conversation_id != null,
-                canOpenDetails = true,
+                canOpenDetails = true, canWrite = true,
             ),
         ).filter { it.allowed }.map { it.id }
         val linked = call(outcome = "answered", callerE164 = "+14155550101")
             .copy(conversation_id = "conv-1", contact_id = "con-1")
         assertEquals(
-            listOf("call-back", "text", "contact", "task", "details", "delete-call"),
+            listOf("call-back", "text", "contact", "task", "details", "block", "delete-call"),
             ids(linked, canDelete = true),
         )
         // An unsaved number offers Add contact in place of Contact; a miss has no task.
         val bare = call(outcome = "missed", callerE164 = "+14155550101")
         assertEquals(
-            listOf("call-back", "text", "add-contact", "details"),
+            listOf("call-back", "text", "add-contact", "details", "block"),
             ids(bare),
         )
         // No number and no thread: Details is all that is left.

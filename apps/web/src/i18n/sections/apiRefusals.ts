@@ -136,6 +136,8 @@ export const apiRefusalsEn = {
   areaCodeNotAssigned: "requested_area_code is not an assigned US/CA geographic area code.",
   billingAlreadySubscribed: "This company already has a subscription.",
   carrierOptOutNeedsStart: "This customer texted STOP, so their carrier is blocking your texts. Only they can undo it, by texting START to your number.",
+  tooLongTogether: "A colleague wrote here too, and together it's too long. Shorten what you wrote.",
+  contactBusy: "Somebody else is changing this customer. Try again.",
   contactNotFound: "No such contact.",
   contactInTrash:
     "This contact is in the Trash. Ask an owner or admin to restore it.",
@@ -370,6 +372,8 @@ export const apiRefusalsFr: Translated<typeof apiRefusalsEn> = {
   areaCodeNotAssigned: "Choisissez un indicatif régional géographique attribué au Canada ou aux États-Unis.",
   billingAlreadySubscribed: "Cet espace de travail a déjà un abonnement.",
   carrierOptOutNeedsStart: "Ce client a texté STOP. Son fournisseur bloque vos textos. Seul le client peut lever ce blocage en textant START à votre numéro.",
+  tooLongTogether: "Un collègue a écrit ici aussi, et le tout est trop long. Raccourcissez ce que vous avez écrit.",
+  contactBusy: "Quelqu’un d’autre modifie ce client. Réessayez.",
   contactNotFound: "Ce client est introuvable.",
   contactInTrash:
     "Ce client est dans la corbeille. Demandez à un propriétaire ou à un administrateur de le restaurer.",

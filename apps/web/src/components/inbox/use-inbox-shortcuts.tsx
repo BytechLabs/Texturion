@@ -13,7 +13,7 @@ import {
   useSnoozeConversation,
 } from "@/lib/api/conversations";
 import { useTags } from "@/lib/api/tags";
-import { useMembers } from "@/lib/api/team";
+import { useHasTeammates, useMembers } from "@/lib/api/team";
 import type { ConversationListItem } from "@/lib/api/types";
 import { sendEach } from "@/lib/api/send-each";
 import type { BulkConversationsBody } from "@/lib/inbox/bulk-selection";
@@ -69,6 +69,7 @@ export function useInboxShortcuts({
   const [helpOpen, setHelpOpen] = useState(false);
   const [picker, setPicker] = useState<{ kind: PickerKind; id: string } | null>(null);
   const members = useMembers();
+  const hasTeammates = useHasTeammates();
   const tags = useTags();
   const snooze = useSnoozeConversation();
   const markRead = useMarkConversationRead();
@@ -173,8 +174,11 @@ export function useInboxShortcuts({
           else sendEach(markUnread, row.id, { onError });
           return;
         }
+        case "assign": {
+          if (hasTeammates) setPicker({ kind: action, id: row.id });
+          return;
+        }
         case "snooze":
-        case "assign":
         case "tag": {
           setPicker({ kind: action, id: row.id });
         }
@@ -189,7 +193,7 @@ export function useInboxShortcuts({
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [enabled, focus, router, markRead, markUnread]);
+  }, [enabled, focus, router, markRead, markUnread, hasTeammates]);
 
   const cursorRow = cursorId ? rows.find((row) => row.id === cursorId) : undefined;
   const announcement = cursorRow
