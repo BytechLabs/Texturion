@@ -120,7 +120,7 @@ struct PlannerTask: Decodable, Identifiable, Sendable {
 struct PlannerWeek: Decodable, Sendable {
     var today: String
     let days: [String]
-    let people: [PlannerPerson]
+    var people: [PlannerPerson]
     var tasks: [PlannerTask]
     var bookings: [PlannerBooking]
     let more_tasks: Bool
@@ -227,7 +227,7 @@ struct SavedBookings: Decodable, Sendable {
 }
 
 extension PlannerWeek {
-    /// "Booked Sam for Thu Jan 2.", or where the visit in `was` went: "Moved to Thu Jan 2, 9 – 11 AM."
+    /// "Booked Sam for Thu Jan 2.", "Booked for Thu Jan 2." for somebody who works alone, or where the visit in `was` went: "Moved to Thu Jan 2, 9 – 11 AM."
     func bookedMessage(_ choice: BookingChoice, was: PlannerBooking? = nil, locale: String?) -> String {
         if let was, choice.dates.count == 1,
            was.date != choice.dates[0] || was.start != choice.times.start || was.end != choice.times.end {
@@ -246,6 +246,9 @@ extension PlannerWeek {
         }
         if choice.assigneeIds.isEmpty {
             return AppStrings.translate(locale, "contactsTasks.planBookedNobody", ["when": when])
+        }
+        if people.count == 1, choice.assigneeIds == people.map(\.id) {
+            return AppStrings.translate(locale, "contactsTasks.planBookedAlone", ["when": when])
         }
         let names = choice.assigneeIds.map { id in
             person(id)?.shownName(locale: locale) ?? AppStrings.translate(locale, "contactsTasks.teammate")

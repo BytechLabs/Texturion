@@ -417,7 +417,7 @@ function applied(week: PlannerWeek, change: BookingChange): PlannerWeek {
   };
 }
 
-/** "Booked Sam for Thu, Jan 2.", or where the visit in `was` went: "Moved to Thu, Jan 2, 9 – 11 AM." */
+/** "Booked Sam for Thu, Jan 2.", "Booked for Thu, Jan 2." for somebody who works alone, or where the visit in `was` went: "Moved to Thu, Jan 2, 9 – 11 AM." */
 export function bookedMessage(
   t: Translate, week: PlannerWeek, { assigneeIds, dates, start, end }: Omit<BookingChoice, "taskId">, was?: PlannerBooking,
 ): string {
@@ -426,6 +426,7 @@ export function bookedMessage(
   }
   const when = dates.length === 1 ? formatScheduleDay(dates[0], t.locale) : t("tasks.planDayCount", { count: dates.length });
   if (assigneeIds.length === 0) return t("tasks.planBookedNobody", { when });
+  if (week.people.length === 1 && assigneeIds[0] === week.people[0].id) return t("tasks.planBookedAlone", { when });
   const names = assigneeIds.map((id) => week.people.find((person) => person.id === id)?.name ?? t("tasks.teammate"));
   return t("tasks.planBooked", { who: new Intl.ListFormat(t.locale, { style: "long", type: "conjunction" }).format(names), when });
 }

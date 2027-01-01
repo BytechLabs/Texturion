@@ -136,6 +136,14 @@ describe(bookedMessage, () => {
     expect(said({ start: "13:00", end: "15:00", assigneeIds: [] }, booking("b"))).toBe("Moved to Tue, Dec 22, 1 – 3 PM.");
     expect(said({ dates: ["2026-12-22", "2026-12-23"] }, booking("b"))).toBe("Booked sam for 2 days.");
   });
+
+  it("doesn't name somebody who works alone", () => {
+    const alone = { ...week(), people: [person("sam")] };
+    const choice = { assigneeIds: ["sam"], dates: ["2026-12-22", "2026-12-23"], ...times };
+    expect(bookedMessage(makeTranslate("en"), alone, choice)).toBe("Booked for 2 days.");
+    expect(bookedMessage(makeTranslate("en"), alone, { ...choice, assigneeIds: [] })).toBe("Booked for 2 days. Nobody is going yet.");
+    expect(bookedMessage(makeTranslate("en"), alone, { ...choice, assigneeIds: ["gone"] })).toContain("for 2 days.");
+  });
 });
 
 describe("what a save sends", () => {
