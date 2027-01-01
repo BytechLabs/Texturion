@@ -246,6 +246,8 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.teamAlreadyMember" to
             "Already a member of this company.",
         "apiRefusals.teamInviteGone" to "This invite was already used or canceled.",
+        "apiRefusals.changesStopped" to
+            "Somebody who runs this workspace said a change wasn’t theirs. Nobody can delete, export, close it or change the team until {until}.",
         "apiRefusals.teamInviteNoLongerValid" to
             "This invite has expired or was already used. Ask your team for a new one.",
         "apiRefusals.personHasEveryNumber" to "Owners and admins can use every number.",
@@ -681,6 +683,8 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.teamAlreadyMember" to
             "Cette personne est déjà membre de cet espace de travail.",
         "apiRefusals.teamInviteGone" to "Cette invitation a déjà été utilisée ou annulée.",
+        "apiRefusals.changesStopped" to
+            "Quelqu’un qui gère cet espace de travail a signalé un changement qui n’était pas le sien. Personne ne peut supprimer, exporter, fermer l’espace ni modifier l’équipe avant le {until}.",
         "apiRefusals.teamInviteNoLongerValid" to
             "Cette invitation a expiré ou a déjà été utilisée. Demandez-en une nouvelle à votre équipe.",
         "apiRefusals.personHasEveryNumber" to "Les propriétaires et les administrateurs peuvent utiliser tous les numéros.",

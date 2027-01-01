@@ -52,6 +52,10 @@ still exist.
 
 Reversal is possible at any point in phase 1 and impossible once phase 2 starts.
 
+While somebody's "This wasn't me" holds (D331), nothing can be closed or deleted, and an erasure
+that was due waits for the same 72 hours. An account whose owner just closed a workspace or
+handed one over is signed out at once and deleted 72 hours after that. Signing in again keeps it.
+
 Backup copies of the database (D305) and the locked copies of deleted files (D312) still hold
 what was erased, for 90 days at most. The legal pages say so. If a whole database is ever
 restored from one, erase again what was erased since that copy.

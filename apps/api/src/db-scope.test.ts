@@ -77,7 +77,7 @@ const TENANT_TABLES = new Set([
   "member_telephony_credentials",
   "message_attachments", "message_mentions", "messages",
   "messaging_registrations", "notification_prefs", "notification_read_items",
-  "notification_reads", "number_access", "number_port_outs", "opt_outs",
+  "not_me_links", "notification_reads", "number_access", "number_port_outs", "opt_outs",
   "outbound_call_authorizations", "outbound_dial_leases", "realtime_topic_seq",
   "alert_escalations", "appointment_reminder_rules",
   "contact_addresses", "contact_field_defs", "contact_phones",
@@ -97,6 +97,7 @@ const TENANT_TABLES = new Set([
   // carrying a phone number and an IP, so a query against it without a company
   // filter is the same defect as anywhere else.
   "widget_verifications",
+  "workspace_leaders",
   // #245: per-member schedule feed credentials.
   "calendar_feed_tokens",
   // #245/D137: encrypted connection state, short-lived OAuth proof, provider

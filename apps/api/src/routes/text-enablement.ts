@@ -31,6 +31,7 @@ import type { Context } from 'hono';
 import { z } from "zod";
 
 import { requireCapability } from "../auth/company";
+import { notWhileStopped } from "../auth/not-me";
 import { PLAN_LIMITS } from '../billing/plans';
 import type { PlanId } from '../billing/plans';
 import type { AppEnv, MemberRole } from "../context";
@@ -956,7 +957,7 @@ textEnablementRoutes.post(
  * POST /v1/text-enablements/:id/cancel — owner only: abandon a pending
  * enablement. 409 conflict if already completed/cancelled.
  */
-textEnablementRoutes.post("/:id/cancel", requireCapability("workspace.own"), async (c) => {
+textEnablementRoutes.post("/:id/cancel", requireCapability("workspace.own"), notWhileStopped, async (c) => {
   const env = getEnv(c.env);
   const db = getDb(env);
   const id = pathUuid(c, "id");

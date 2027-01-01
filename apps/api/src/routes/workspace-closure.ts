@@ -24,6 +24,7 @@ import { z } from "zod";
 
 import { recordAuditFromRequest } from "../audit/log";
 import { requireCapability } from "../auth/company";
+import { linkLeaders, nameInEmail, tellLeaders } from "../auth/not-me";
 import { revokeSessions } from "../auth/revoke-sessions";
 import { requireActionConfirmation } from "../auth/confirm-action";
 import { requireStepUpForEnrolled } from "../auth/step-up";
@@ -37,6 +38,7 @@ import type { AppEnv, MemberRole } from "../context";
 import { getDb } from "../db";
 import { getEnv } from '../env';
 import type { Env } from '../env';
+import { finishAnyway } from "../http/after-response";
 import { errorResponse } from "../http/errors";
 import { parseOptionalJsonBody } from "./core/http";
 import {
@@ -82,7 +84,7 @@ const closeSchema = z.object({
   confirmation_code: z.string().trim().min(1).max(16).optional(),
 });
 
-workspaceClosureRoutes.delete("/company", requireCapability("workspace.own"), async (c) => {
+workspaceClosureRoutes.delete("/company", requireCapability("workspace.own"), finishAnyway(async (c) => {
   const companyId = c.get("companyId");
   const env = getEnv(c.env);
   const db = getDb(env);
@@ -119,15 +121,17 @@ workspaceClosureRoutes.delete("/company", requireCapability("workspace.own"), as
     });
   }
 
+  const numbersHeld = (result.phone_number_ids ?? []).length;
+  // #371: the written record, sent to the owner who did it. Before the slow steps, because
+  // it also tells everybody who runs the workspace.
+  const receiptEmailed = await mailTheOwner(env, db, {
+    ownerUserId: c.get("userId"),
+    companyId,
+    numbersHeld,
+    purgeAfter: result.purge_after ?? null,
+  });
   const access = await endEveryMembersAccess(db, env, result.user_ids ?? []);
   const planStopped = await stopPlan(env, companyId, result.stripe_subscription_id ?? null);
-  const numbersHeld = (result.phone_number_ids ?? []).length;
-
-  // #371: the written record, sent to the owner who did it. Last of the
-  // best-effort steps because it is the only one that costs the customer
-  // nothing if it fails — and it is deliberately AFTER the teardown, so it can
-  // say what actually happened rather than what was about to.
-  const receiptEmailed = await mailTheOwner(env, db, c.get("userId"), companyId, numbersHeld);
 
   // #231: the end of a business's account is the single most consequential
   // thing anyone does in this product.
@@ -154,7 +158,7 @@ workspaceClosureRoutes.delete("/company", requireCapability("workspace.own"), as
     purge_after: result.purge_after ?? null,
     receipt_emailed: receiptEmailed,
   });
-});
+}));
 
 /**
  * The owner changes their mind before the erasure. Everybody can sign in again, the numbers
@@ -261,11 +265,31 @@ workspaceClosureRoutes.post("/company/reopen", async (c) => {
 async function mailTheOwner(
   env: Env,
   db: Db,
-  ownerUserId: string,
-  companyId: string,
-  numbersHeld: number,
+  { ownerUserId, companyId, numbersHeld, purgeAfter }: {
+    ownerUserId: string;
+    companyId: string;
+    numbersHeld: number;
+    purgeAfter: string | null;
+  },
 ): Promise<boolean> {
-  const email = await lookupUserEmail(db, ownerUserId);
+  const [email, leaders] = await Promise.all([
+    lookupUserEmail(db, ownerUserId),
+    linkLeaders(env, db, { companyId, actorId: ownerUserId, event: "workspace_closed" }).catch(
+      (error: unknown) => {
+        void reportHandledFailure(env, "big-change-notice", error, { ids: { companyId } });
+        return [];
+      },
+    ),
+  ]);
+  // The receipt carries the button for the owner, unless their address changed this week.
+  // Then the old one gets an email of its own.
+  const own = leaders.find((leader) => leader.user_id === ownerUserId && leader.email === email);
+  await tellLeaders(env, {
+    companyId,
+    actorId: ownerUserId,
+    change: { event: "workspace_closed", erasedOn: purgeAfter },
+    leaders: leaders.filter((leader) => leader !== own),
+  });
   if (!email) return false;
 
   // Stored before the send, not after: a failed send is chased by us from
@@ -274,7 +298,7 @@ async function mailTheOwner(
     .from("companies")
     .update({ purge_receipt_email: email })
     .eq("id", companyId)
-    .select("name,purge_after")
+    .select("name")
     .maybeSingle();
   if (error) {
     void captureException(
@@ -284,15 +308,15 @@ async function mailTheOwner(
     );
   }
 
-  const row = (company ?? null) as { name?: string; purge_after?: string } | null;
   const receipt = await sendDeletionEmail(
     env,
     email,
     workspaceClosedEmail({
-      companyName: row?.name ?? "Your workspace",
-      purgeAfter: row?.purge_after ?? null,
+      companyName: nameInEmail((company as { name?: string } | null)?.name) || "Your workspace",
+      purgeAfter,
       numbersHeld,
       signInUrl: `${env.APP_ORIGIN}/login`,
+      notMeUrl: own?.url ?? null,
     }),
     `workspace close ${companyId}`,
   );

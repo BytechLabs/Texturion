@@ -269,7 +269,7 @@
 
   /* Radii utilities: rounded-app-card / rounded-app-ctrl / rounded-app-bub. */
   --radius-app-card: var(--app-r-card);
-  --radius-app-ctrl: var(--app-r-ctrl);
+  --radius-app-ctrl: var(--app-r-ctrl, 9px); /* the public pages are outside .app-scope */
   --radius-app-bub: var(--app-r-bub);
 }
 

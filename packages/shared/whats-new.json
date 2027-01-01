@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "thisWasNotMe",
+      "date": "2027-01-01",
+      "href": "/settings/account",
+      "en": {
+        "title": "“This wasn’t me” stops big changes",
+        "body": "When a workspace is closed, a number released, a lot deleted or a new owner offered, whoever runs it gets an email. One button signs everybody out and stops changes like that for 72 hours."
+      },
+      "fr": {
+        "title": "« Ce n’était pas moi » bloque les gros changements",
+        "body": "Fermeture, numéro libéré, suppressions en masse, nouveau propriétaire : ceux qui gèrent l’espace reçoivent un courriel. Un bouton déconnecte tout le monde et bloque ces changements pendant 72 heures."
+      }
+    },
+    {
       "id": "codeBeforePassword",
       "date": "2027-01-01",
       "href": "/settings/account",

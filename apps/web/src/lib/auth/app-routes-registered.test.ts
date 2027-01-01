@@ -110,6 +110,8 @@ const DECLARED_TOP_LEVEL_ROUTES = [
   // token in this one can commit somebody to a price - so it needs the
   // TOKEN_PATH_PREFIXES rule at least as much as the others.
   "q",
+  // The page behind "This wasn't me" in an email (D331), for somebody who may be signed out.
+  "not-me",
   // Invite acceptance and onboarding: pre-workspace, so outside (app).
   "join",
   "onboarding",

@@ -152,8 +152,8 @@
       "config": "apps/api/wrangler.jsonc",
       "cron": "25 * * * *",
       "class": "run",
-      "jobs": ["job:carrier-ceiling", "job:daily-call-spend", "job:stored-files-total", "job:sweep-app-tokens"],
-      "note": "Database read plus one warning email per crew per day; S26 judges its 80% alert. daily-call-spend sums the day's outbound calls and notifies the team; it makes no carrier request. sweep-app-tokens is one database call that removes ended tokens of connected apps."
+      "jobs": ["job:carrier-ceiling", "job:daily-call-spend", "job:stored-files-total", "job:sweep-app-tokens", "job:sweep-stopped-workspaces", "job:delete-due-accounts"],
+      "note": "Database read plus one warning email per crew per day; S26 judges its 80% alert. daily-call-spend sums the day's outbound calls and notifies the team; it makes no carrier request. sweep-app-tokens is one database call that removes ended tokens of connected apps. sweep-stopped-workspaces and delete-due-accounts do nothing until somebody presses \"This wasn't me\" or deletes an account right after closing a workspace."
     },
     {
       "config": "apps/api/wrangler.jsonc",
@@ -254,6 +254,7 @@
         "job:prune-webhook-deliveries",
         "job:prune-audit-log",
         "job:prune-user-sessions",
+        "job:prune-not-me-links",
         "job:prune-public-link-access",
         "job:sweep-app-counts",
         "job:sweep-lou-proposals",

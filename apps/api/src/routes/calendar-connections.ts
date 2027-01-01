@@ -12,6 +12,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 
 import { requireCapability } from "../auth/company";
+import { notWhileStopped } from "../auth/not-me";
 import { authorizeCalendarConnection, CalendarCredentialRefreshUnavailableError } from '../calendar/authorization';
 import type { CalendarCredentialClaimResult, CalendarCredentialMutationResult } from '../calendar/authorization';
 import {
@@ -840,6 +841,7 @@ calendarConnectionRoutes.post(
   // A connected calendar can reschedule its mapped tasks through the worker,
   // so observer access would become a write-capability bypass.
   requireCapability("conversations.note"),
+  notWhileStopped,
   async (c) => {
     const provider = providerFromPath(c.req.param("provider"));
     const env = getEnv(c.env);
@@ -904,6 +906,7 @@ calendarConnectionRoutes.post(
 calendarConnectionRoutes.post(
   "/calendar/connections/:provider/finish",
   requireCapability("conversations.note"),
+  notWhileStopped,
   async (c) => {
     const provider = providerFromPath(c.req.param("provider"));
     const { state, code } = await parseJsonBody(c, finishSchema);

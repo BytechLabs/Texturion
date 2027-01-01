@@ -47,6 +47,7 @@ import { recordAuditFromRequest } from "../audit/log";
 import { announceAppAccess } from "../auth/account-notices";
 import { requireCapability } from "../auth/company";
 import { requireSignInProof } from "../auth/confirm-action";
+import { refusedWhileStopped } from "../auth/not-me";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { getEnv } from "../env";
@@ -240,6 +241,9 @@ webhooksRoutes.patch("/webhooks/:id", requireCapability("settings.manage"), asyn
   const id = pathUuid(c, "id");
   const env = getEnv(c.env);
   const body = await parseJsonBody(c, patchSchema);
+  const onlySwitchesOff = body.active === false && Object.keys(body).length === 1;
+  const stopped = onlySwitchesOff ? null : await refusedWhileStopped(c);
+  if (stopped) return stopped;
   if (body.url !== undefined) {
     const rejected = rejectUrl(c, env, body.url);
     if (rejected) return rejected;
