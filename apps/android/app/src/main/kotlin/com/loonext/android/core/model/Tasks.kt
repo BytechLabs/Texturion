@@ -382,7 +382,7 @@ data class TaskToBill(
 )
 
 @Serializable
-data class TaskSettled(val amount_cents: Int = 0, val currency: String = "usd")
+data class TaskSettled(val quote_id: String, val amount_cents: Int = 0, val currency: String = "usd")
 
 @Serializable
 data class NextTask(

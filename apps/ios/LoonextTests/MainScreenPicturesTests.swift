@@ -184,7 +184,7 @@ final class MainScreenPicturesTests: XCTestCase {
             "task owed": #""payment":"# + asked.replacingOccurrences(of: "STATUS", with: "requested"),
             "task paid": #""payment":"# + asked.replacingOccurrences(of: "STATUS", with: "paid")
                 .replacingOccurrences(of: #"["mark_paid"]"#, with: "[]"),
-            "task settled": #""settled":{"amount_cents":45000,"currency":"cad"}"#,
+            "task settled": #""settled":{"quote_id":"q1","amount_cents":45000,"currency":"cad"}"#,
         ]
         for (name, money) in stands {
             let answers = [

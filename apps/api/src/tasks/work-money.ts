@@ -15,7 +15,7 @@ export interface WorkMoney {
   /** The last thing that was asked for it. */
   payment: Record<string, unknown> | null;
   /** Somebody said that nothing is left to bill. */
-  settled: { amount_cents: number; currency: string } | null;
+  settled: { quote_id: string; amount_cents: number; currency: string } | null;
 }
 
 export const NO_MONEY: WorkMoney = { to_bill: null, payment: null, settled: null };
@@ -41,7 +41,7 @@ export async function workMoney(
   if (!quote) return NO_MONEY;
   const asked = (await lastAskedFor(db, companyId, [quote.id])).get(quote.id);
   if (isSettled(quote.settled_at, task.done_at, asked)) {
-    return { ...NO_MONEY, settled: { amount_cents: quote.amount_cents, currency: quote.currency } };
+    return { ...NO_MONEY, settled: { quote_id: quote.id, amount_cents: quote.amount_cents, currency: quote.currency } };
   }
   return { ...NO_MONEY, payment: asked ? requestJson(asked, role) : null };
 }

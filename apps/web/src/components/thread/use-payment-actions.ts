@@ -24,14 +24,15 @@ export function usePaymentActions() {
 
   const onError = (error: unknown) => toast.error(error instanceof ApiError ? error.message : t("payments.changeFailed"));
   const change = (next: PaymentChange, onSuccess?: () => void) => mutate(next, { onSuccess, onError });
-  const plain = (action: "unpaid" | "remind" | "cancel") => (row: Row) =>
-    change({ id: row.id, conversationId: row.conversation_id, action });
+  const plain = (action: "unpaid" | "remind" | "cancel", onSuccess?: (row: Row) => void) => (row: Row) =>
+    change({ id: row.id, conversationId: row.conversation_id, action }, () => onSuccess?.(row));
   const markUnpaid = plain("unpaid");
-  const sayPaid = (row: Row) => undoableToast({
-    message: t("payments.markedPaid", { amount: formatMoney(row.amount_cents, row.currency, row.currency, locale) }),
+  const say = (message: "payments.markedPaid" | "payments.dropped") => (row: Row) => undoableToast({
+    message: t(message, { amount: formatMoney(row.amount_cents, row.currency, row.currency, locale) }),
     undoLabel: t("thread.undo"),
     onUndo: () => markUnpaid(row),
   });
+  const sayPaid = say("payments.markedPaid");
 
   return {
     /** The row being changed, so its buttons wait. */
@@ -53,6 +54,6 @@ export function usePaymentActions() {
     recordingId: record.isPending ? record.variables.quoteId : null,
     markUnpaid,
     remind: plain("remind"),
-    cancel: plain("cancel"),
+    cancel: plain("cancel", say("payments.dropped")),
   };
 }

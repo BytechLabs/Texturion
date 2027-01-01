@@ -66,7 +66,11 @@ internal fun TaskMoney(
         bill != null -> ToBillLine(graph, companyId, bill, changer) { onAskForPayment?.invoke(bill.conversation_id, bill.quote_id) }
         payment != null -> AskedLine(payment, changer)
         settled != null -> FieldRow(Icons.Outlined.RemoveCircleOutline) {
-            FieldButton(t("quotes.settledAt", "amount" to money(settled.amount_cents, settled.currency)), onClick = null)
+            val stillToBill = LineAction(t("quotes.unsettle")) { changer.unsettle(settled.quote_id) }
+            MenuValue(
+                t("quotes.settledAt", "amount" to money(settled.amount_cents, settled.currency)),
+                listOf(stillToBill), isBusy = changer.busyId != null,
+            )
         }
     }
 }

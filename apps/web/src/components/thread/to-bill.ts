@@ -26,26 +26,26 @@ export function useCanCharge(enabled: boolean): boolean {
   return usePayoutAccount(enabled).data?.charges_enabled === true;
 }
 
-/** Nothing more has to be asked for about that quote: it was billed another way, or let go. */
-function useSettle() {
+/** Nothing more has to be asked for about that quote: it was billed another way, or let go. Or there is after all. */
+export function useSettle() {
   const t = useT();
   const change = useSettleQuote();
   const onError = (error: unknown) => toast.error(error instanceof ApiError ? error.message : t("payments.changeFailed"));
-  return (id: string) => sendEach(change, { id, settled: true }, {
-    onError,
-    onSuccess: () => undoableToast({
-      message: t("quotes.settle"),
-      undoLabel: t("thread.undo"),
-      onUndo: () => sendEach(change, { id, settled: false }, { onError }),
+  const putBack = (id: string) => sendEach(change, { id, settled: false }, { onError });
+  return {
+    settle: (id: string) => sendEach(change, { id, settled: true }, {
+      onError,
+      onSuccess: () => undoableToast({ message: t("quotes.settle"), undoLabel: t("thread.undo"), onUndo: () => putBack(id) }),
     }),
-  });
+    putBack: (id: string): LineAction => ({ id: "unsettle", label: t("quotes.unsettle"), onSelect: () => putBack(id) }),
+  };
 }
 
 /** What can be done about work to bill beside asking: they paid already, or nothing more has to be asked for. */
 export function useBillWork() {
   const t = useT();
   const payments = usePaymentActions();
-  const settle = useSettle();
+  const { settle, putBack } = useSettle();
   return {
     /** The quote whose payment is being written down. */
     busyId: payments.recordingId,
@@ -53,5 +53,6 @@ export function useBillWork() {
       ...paidWays(t, (way) => payments.paidForWork(work, way)),
       { id: "settle", label: t("quotes.settle"), onSelect: () => settle(work.quote_id) },
     ],
+    putBack,
   };
 }

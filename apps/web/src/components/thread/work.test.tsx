@@ -209,8 +209,12 @@ it("D338: writes down cash for it from the same menu, and says when nothing is l
     .toMatchObject({ amount_cents: 180_000, quote_id: "q1", paid_by: "cash" }));
   cleanup();
   const settled = await show({ quotes: [finished({ to_bill_cents: null, settled: true, allowed_actions: ["undo_acceptance"] })] });
-  await expect(settled.panel.findByText("$1,800, nothing left to bill")).resolves.toBeInstanceOf(Element);
+  fireEvent.keyDown(await settled.panel.findByRole("button", { name: /\$1,800, nothing left to bill/ }), { key: "Enter" });
   expect(settled.panel.queryByText(/Said yes/)).toBeNull();
+  // "Undo their yes" beside the way back would be pressed for it.
+  expect(screen.getAllByRole("menuitem")).toHaveLength(1);
+  fireEvent.click(screen.getByRole("menuitem", { name: "Still to bill" }));
+  await waitFor(() => expect(apiFetch.mock.calls.find(([path]) => path === "/v1/quotes/q1/settled")?.[1].body).toEqual({ settled: false }));
 });
 
 it("D338: asks for the rest after a deposit", async () => {

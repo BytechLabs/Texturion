@@ -1910,7 +1910,7 @@ describe("GET /v1/tasks/:id — detail + activity", () => {
         to_bill: null, settled: null, payment: { id: "last", state: "requested", allowed_actions: expect.arrayContaining(["mark_paid"]) },
       });
       // The last thing that happened to it counts.
-      const settled = { amount_cents: 45_000, currency: "cad" };
+      const settled = { quote_id: "quote", amount_cents: 45_000, currency: "cad" };
       await expect(read(done, "member", { left: 0, asked, settled: "2026-07-04T12:00:00.000Z" })).resolves.toMatchObject({ payment: null, settled });
       await expect(read(done, "member", { left: 0, asked, settled: "2026-07-03T09:00:00.000Z" })).resolves.toMatchObject({ payment: { id: "last" }, settled: null });
       // Work from before D338 was settled at the moment it was done, and nobody said so.

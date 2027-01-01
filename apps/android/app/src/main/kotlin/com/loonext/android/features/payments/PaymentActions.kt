@@ -99,14 +99,19 @@ class PaymentChanger(
         done = {
             saves.sayUndoable(
                 AppStrings.translate(locale, "quotes.settle"),
-                { change(work.quote_id) { quotes.settle(companyId, work.quote_id, settled = false) } },
+                { unsettle(work.quote_id) },
                 onUndoable,
             )
         },
     ) { quotes.settle(companyId, work.quote_id, settled = true) }
 
-    private fun sayPaid(id: String, cents: Int, money: BillingCurrency) = saves.sayUndoable(
-        AppStrings.translate(locale, "payments.markedPaid", mapOf("amount" to formatMoney(cents, money, locale = locale))),
+    /** There is something left to bill after all. */
+    fun unsettle(quoteId: String) = change(quoteId) { quotes.settle(companyId, quoteId, settled = false) }
+
+    private fun sayPaid(id: String, cents: Int, money: BillingCurrency) = say("payments.markedPaid", id, cents, money)
+
+    private fun say(key: String, id: String, cents: Int, money: BillingCurrency) = saves.sayUndoable(
+        AppStrings.translate(locale, key, mapOf("amount" to formatMoney(cents, money, locale = locale))),
         { markUnpaid(id) },
         onUndoable,
     )
@@ -129,7 +134,7 @@ class PaymentChanger(
 
     fun cancel(row: PaymentRequest) = change(
         row.id,
-        done = { saves.say(AppStrings.translate(locale, "thread.paymentCalledOff"), onNotice) },
+        done = { say("payments.dropped", row.id, row.amount_cents, row.money) },
     ) { repo.cancelRequest(companyId, row.id) }
 
     private fun change(id: String, done: () -> Unit = {}, send: suspend () -> Unit) {

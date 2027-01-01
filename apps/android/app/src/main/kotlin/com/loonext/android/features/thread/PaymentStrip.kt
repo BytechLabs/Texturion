@@ -90,9 +90,11 @@ internal fun paymentLine(
         if (row.can("remind") && failed == null) more += LineAction(t("quotes.remind")) { changer.remind(row) }
         val receipt = row.receipt_text
         if (receipt != null && onWrite != null) more += LineAction(t("payments.textReceipt")) { onWrite(receipt) }
-        if (row.can("mark_unpaid")) more += LineAction(t("payments.notPaid")) { changer.markUnpaid(row.id) }
+        if (row.can("mark_unpaid")) {
+            more += LineAction(t(if (state == PaymentState.CANCELLED) "payments.owedAgain" else "payments.notPaid")) { changer.markUnpaid(row.id) }
+        }
         if (row.allowed_actions?.contains("cancel") ?: Payments.cancellable(state)) {
-            more += LineAction(t("payments.cancelRequest"), destructive = true) { changer.cancel(row) }
+            more += LineAction(t("payments.cancelRequest")) { changer.cancel(row) }
         }
         val busy = changer.busyId == row.id
         val sendAgain = t("thread.sendAgain")

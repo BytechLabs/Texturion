@@ -12829,6 +12829,7 @@ A customer said yes to $450. The work was booked, done and ticked off, and then 
 - **Taking back a payment that was only written down puts the work back to bill.** Nobody was ever asked for it, so an open request would claim something that never happened.
 - **One job has one line, and it is the last thing that happened to it.** Once its money was asked for, the quote's line goes and the request stands for the work: what they owe, and then that they paid.
 - **A sign means one thing.** A banknote is work nobody has asked the money for, an hourglass is money the customer was asked for, and a circle with a line through it is work with nothing left to bill.
+- **Letting money go is never the last word.** "No longer owed" had no Undo, and no way back after it. It has both now, and so has "Nothing left to bill": "Still owed" and "Still to bill" stand on the line itself, and on settled work nothing stands beside it. It isn't red any more, because nothing is lost. The link a customer got works again too.
 - **Nothing is sent by itself.** The form opens filled in, and somebody presses Send (D317).
 - **Work done before this starts out settled**, so nobody opens the app to a list of old work.
 - It is no invoice, and no status of its own: it is read from the quote, its task and its payments.

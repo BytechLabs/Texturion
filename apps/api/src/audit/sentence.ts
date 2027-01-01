@@ -1069,8 +1069,8 @@ const AUDIT_LINES: Record<AuditAction, AuditLine> = {
   },
   "payments.marked_unpaid": {
     kind: "billing",
-    en: (subject) => `${subject.who} marked ${money(subject)} from ${subject.name} as not paid`,
-    fr: (subject) => `${subject.who} a indiqué que ${money(subject)} de ${subject.name} n'est pas payé`,
+    en: (subject) => `${subject.who} marked ${money(subject)} from ${subject.name} as still owed`,
+    fr: (subject) => `${subject.who} a indiqué que ${money(subject)} de ${subject.name} sont toujours dus`,
   },
   "payments.amount_owed": {
     kind: "billing",

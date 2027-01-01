@@ -1079,6 +1079,24 @@ describe("what customers owe (D259)", () => {
     expect(stored(asked)).toMatchObject({ status: "requested", paid_by: null });
   });
 
+  it("takes back \"No longer owed\", and the link works again", async () => {
+    const dropped = { status: "cancelled", cancelled_at: "2026-07-02T00:00:00Z", cancelled_by: OWNER_ID };
+    const harness = buildHarness({ requests: [owed(dropped)] });
+    const listed = await harness.request(`/v1/conversations/${CONVERSATION_ID}/payment-requests`);
+    await expect(listed.json()).resolves.toMatchObject({ payment_requests: [{ state: "cancelled", allowed_actions: ["mark_unpaid"] }] });
+    const response = await harness.request(`/v1/payment-requests/${REQUEST_ID}/unpaid`, post({}));
+    await expect(response.json()).resolves.toMatchObject({ state: "requested", cancelled_at: null });
+    expect(stored(harness)).toMatchObject({ status: "requested", cancelled_by: null });
+    expect(linkUpdates(harness)).toEqual(["true"]);
+    expect(told(harness)).toEqual([expect.objectContaining({ type: "payment_requested", payload: expect.objectContaining({ reopened: true }) })]);
+
+    // Its text never went out, so nobody called it off and there is nothing to put back.
+    const unsent = buildHarness({ requests: [owed({ ...dropped, cancelled_by: null })] });
+    const refused = await unsent.request(`/v1/payment-requests/${REQUEST_ID}/unpaid`, post({}));
+    expect(refused.status).toBe(409);
+    expect(stored(unsent).status).toBe("cancelled");
+  });
+
   it("never reopens a card payment", async () => {
     for (const paidBy of ["card", null]) {
       const harness = buildHarness({ requests: [owed({ status: "paid", paid_at: "2026-07-02T00:00:00Z", paid_by: paidBy })] });

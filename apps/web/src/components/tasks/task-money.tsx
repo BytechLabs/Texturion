@@ -6,7 +6,7 @@ import Link from "next/link";
 import { billingCurrencyOf, formatMoney } from "@loonext/shared";
 
 import { usePaymentLine } from "@/components/thread/payment-lines";
-import { useBillWork } from "@/components/thread/to-bill";
+import { useBillWork, useSettle } from "@/components/thread/to-bill";
 import type { LineAction } from "@/components/thread/use-money";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -20,14 +20,19 @@ import { FieldButton, FieldRow, FieldValue } from "./field-row";
 
 /** Where the price they agreed to for finished work stands (D338), with the signs and words of the conversation. */
 export function TaskMoney({ task }: { task: TaskDetail }) {
-  const t = useT();
   if (task.to_bill) return <ToBill work={task.to_bill} />;
   if (task.payment) return <Asked payment={task.payment} />;
-  if (!task.settled) return null;
-  const currency = billingCurrencyOf(task.settled.currency);
+  return task.settled ? <LetGo work={task.settled} /> : null;
+}
+
+/** Somebody said that nothing is left to bill, and can say that there is. */
+function LetGo({ work }: { work: NonNullable<TaskDetail["settled"]> }) {
+  const t = useT();
+  const currency = billingCurrencyOf(work.currency);
+  const { putBack } = useSettle();
   return (
     <FieldRow icon={CircleMinus}>
-      <FieldValue>{t("quotes.settledAt", { amount: formatMoney(task.settled.amount_cents, currency, currency, t.locale) })}</FieldValue>
+      <MenuValue title={t("quotes.settledAt", { amount: formatMoney(work.amount_cents, currency, currency, t.locale) })} actions={[putBack(work.quote_id)]} />
     </FieldRow>
   );
 }

@@ -1193,6 +1193,7 @@
     "state_transition_expected": [[{"name":"p_machine","hasDefault":false},{"name":"p_from","hasDefault":false},{"name":"p_to","hasDefault":false}]],
     "state_transition_expected_before_held_texts": [[{"name":"p_machine","hasDefault":false},{"name":"p_from","hasDefault":false},{"name":"p_to","hasDefault":false}]],
     "state_transition_expected_before_money_owed": [[{"name":"p_machine","hasDefault":false},{"name":"p_from","hasDefault":false},{"name":"p_to","hasDefault":false}]],
+    "state_transition_expected_before_owed_again": [[{"name":"p_machine","hasDefault":false},{"name":"p_from","hasDefault":false},{"name":"p_to","hasDefault":false}]],
     "state_transition_expected_before_quote_withdrawal": [[{"name":"p_machine","hasDefault":false},{"name":"p_from","hasDefault":false},{"name":"p_to","hasDefault":false}]],
     "state_transition_expected_before_yes_on_the_phone": [[{"name":"p_machine","hasDefault":false},{"name":"p_from","hasDefault":false},{"name":"p_to","hasDefault":false}]],
     "state_transition_expected_initial": [[{"name":"p_machine","hasDefault":false},{"name":"p_from","hasDefault":false},{"name":"p_to","hasDefault":false}]],

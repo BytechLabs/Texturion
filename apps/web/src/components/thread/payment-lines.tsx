@@ -105,9 +105,9 @@ export function usePaymentLine(
     if (receipt && canAct && onWrite) {
       more.push({ id: "receipt", label: t("payments.textReceipt"), afterClose: true, onSelect: () => onWrite(receipt) });
     }
-    if (can("mark_unpaid")) more.push({ id: "unpaid", label: t("payments.notPaid"), onSelect: () => actions.markUnpaid(row) });
+    if (can("mark_unpaid")) more.push({ id: "unpaid", label: t(row.state === "cancelled" ? "payments.owedAgain" : "payments.notPaid"), onSelect: () => actions.markUnpaid(row) });
     if (row.allowed_actions?.includes("cancel") ?? (canAct && paymentRequestCancellable(row))) {
-      more.push({ id: "cancel", label: t("payments.cancelRequest"), destructive: true, onSelect: () => actions.cancel(row) });
+      more.push({ id: "cancel", label: t("payments.cancelRequest"), onSelect: () => actions.cancel(row) });
     }
     function nextStep() {
       if (again.length > 0) return { label: retry.isPending ? t("quotes.sending") : again[0].label, busy: retry.isPending, actions: again };

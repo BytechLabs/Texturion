@@ -316,7 +316,7 @@ export const LOU_OPERATIONS: readonly LouOperation[] = [
   row("POST /v1/on-call", "careful", "team.manage", "Put somebody on call for a stretch of time.", onCallShiftSchema),
   row("DELETE /v1/on-call/:id", "careful", "team.manage", "Take an on-call shift away.", null),
   row("POST /v1/payment-requests/:id/paid", "customer_or_money", "conversations.send", "Mark a payment request as paid.", moneyOwedPaidSchema),
-  row("POST /v1/payment-requests/:id/unpaid", "customer_or_money", "conversations.send", "Mark a payment request as not paid after all.", null),
+  row("POST /v1/payment-requests/:id/unpaid", "customer_or_money", "conversations.send", "Money is still owed after all: take back a payment marked by hand, or a request somebody called off.", null),
   row("POST /v1/payment-requests/:id/remind", "customer_or_money", "conversations.send", "Text the customer a reminder to pay.", null),
   row("POST /v1/conversations/:id/payment-requests", "customer_or_money", "conversations.send", "Ask a customer for a payment by text.", paymentsCreateSchema),
   row("POST /v1/payment-requests/:id/cancel", "customer_or_money", "conversations.send", "Cancel a payment request.", null),

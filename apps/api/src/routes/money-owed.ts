@@ -210,37 +210,40 @@ moneyOwedRoutes.post("/payment-requests/:id/paid", requireCapability("conversati
   return c.json(requestJson(updated, c.get("role")));
 });
 
+/** They still owe it: somebody takes back "Paid in cash", or "No longer owed". */
 moneyOwedRoutes.post("/payment-requests/:id/unpaid", requireCapability("conversations.send"), async (c) => {
   const env = getEnv(c.env);
   const db = getDb(env);
   const row = await requireStored(c, db);
   if (isMoneyOwed(row)) return c.json(requestJson(row, c.get("role")));
 
+  const companyId = c.get("companyId");
+  const wasDropped = row.status === "cancelled" && Boolean(row.cancelled_by);
+
   // Nobody was ever asked for it: it was written down against a quote, which says by itself what is still to bill (D338).
   const stays = row.quote_id === null || row.message_id !== null || row.reminded_at !== null || row.stripe_payment_link_id !== null;
-  const companyId = c.get("companyId");
-  const result = stays
-    ? await db
-      .from("payment_requests")
-      .update({ status: "requested", paid_at: null, paid_by: null, amount_received_cents: null, updated_at: new Date().toISOString() })
-      .eq("company_id", companyId)
-      .eq("id", row.id)
-      .eq("status", "paid")
-      .in("paid_by", [...PAID_BY_HAND])
-      .select(REQUEST_COLUMNS)
-    : await db
-      .from("payment_requests")
-      .delete()
-      .eq("company_id", companyId)
-      .eq("id", row.id)
-      .eq("status", "paid")
-      .in("paid_by", [...PAID_BY_HAND])
-      .select(REQUEST_COLUMNS);
-  const [changed] = unwrap<unknown>(result, "payment marked unpaid") as PaymentRequestRow[];
-  const updated: PaymentRequestRow | undefined = stays || !changed
+  const now = new Date().toISOString();
+  const takeBack = async () => {
+    if (wasDropped) {
+      return db.from("payment_requests")
+        .update({ status: "requested", cancelled_at: null, cancelled_by: null, updated_at: now })
+        .eq("company_id", companyId).eq("id", row.id).eq("status", "cancelled").select(REQUEST_COLUMNS);
+    }
+    const byHand = stays
+      ? db.from("payment_requests")
+        .update({ status: "requested", paid_at: null, paid_by: null, amount_received_cents: null, updated_at: now })
+        .eq("company_id", companyId)
+      : db.from("payment_requests").delete().eq("company_id", companyId);
+    return byHand.eq("id", row.id).eq("status", "paid").in("paid_by", [...PAID_BY_HAND]).select(REQUEST_COLUMNS);
+  };
+  const [changed] = unwrap<unknown>(await takeBack(), "payment marked unpaid") as PaymentRequestRow[];
+  const updated: PaymentRequestRow | undefined = stays || wasDropped || !changed
     ? changed
-    : { ...changed, status: "cancelled", paid_at: null, paid_by: null, cancelled_at: new Date().toISOString() };
+    : { ...changed, status: "cancelled", paid_at: null, paid_by: null, cancelled_at: now };
   if (!updated) {
+    if (row.status === "cancelled") {
+      return errorResponse(c, "conflict", "This payment was called off.", { key: "apiRefusals.paymentCalledOff" });
+    }
     return errorResponse(c, "conflict", "A card payment can't be undone here. Refund it from Stripe instead.", {
       key: "apiRefusals.paymentByCardStays",
     });

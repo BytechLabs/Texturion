@@ -531,7 +531,7 @@ struct QuoteFormView: View {
 
 /// Everything a quote's line can ask for.
 enum QuoteStep {
-    case book(String), send, sendAgain(messageId: String), remind, stopReminders, askForPayment, paid(by: String), settle, revise, edit, saidYes, withdraw, decline, undo, delete
+    case book(String), send, sendAgain(messageId: String), remind, stopReminders, askForPayment, paid(by: String), settle, unsettle, revise, edit, saidYes, withdraw, decline, undo, delete
 }
 
 /// "Done, $450 to bill": work they agreed a price for, which nobody asked for yet (D338).
@@ -548,7 +548,7 @@ func quoteLine(
     _ quote: Quote,
     canAct: Bool,
     /// The customer was offered times for it, so the task says where it stands.
-    isOffered: Bool,
+    isOffered: Bool = false,
     canUndo: Bool,
     isSending: Bool,
     canCharge: Bool,
@@ -615,6 +615,11 @@ func quoteLine(
     if allowed("withdraw") { rest.append(action("withdraw", t("quotes.withdraw"), .withdraw)) }
     if canUndo { rest.append(action("undo", t("quotes.undoAcceptance"), .undo)) }
     if allowed("delete") { rest.append(action("delete", t("quotes.deleteDraft"), .delete, isDestructive: true)) }
+    if isSettled {
+        // Nothing is left to do about it, so the way back stands alone: "Undo their yes" beside it is another thing.
+        next = []
+        rest = canAct ? [action("unsettle", t("quotes.unsettle"), .unsettle)] : []
+    }
 
     let isReminded = isOpen && failed == nil && quote.reminded_at != nil && !allowed("remind")
         && nextReminder == nil

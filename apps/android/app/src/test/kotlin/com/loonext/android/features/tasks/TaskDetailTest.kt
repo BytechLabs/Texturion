@@ -827,10 +827,16 @@ class TaskDetailTest {
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `work with nothing left to bill goes on saying so`() {
-        show(furnace, done, """"settled":{"amount_cents":45000,"currency":"usd"}""")
+        show(furnace, done, """"settled":{"quote_id":"q1","amount_cents":45000,"currency":"usd"}""")
         waitForText("$450, nothing left to bill")
         compose.onNodeWithText("Ask for payment").assertDoesNotExist()
         compose.keepPicture("task-settled")
+        server.answer("POST /v1/quotes/q1/settled", """{"id":"q1","status":"accepted","amount_cents":45000,"currency":"usd"}""")
+        press("$450, nothing left to bill")
+        compose.keepPicture("task-settled-menu")
+        press("Still to bill")
+        waitForSent()
+        assertEquals("""POST /v1/quotes/q1/settled {"settled":false}""", server.sent.single())
     }
 
     @Test
@@ -842,12 +848,30 @@ class TaskDetailTest {
         show(furnace, done, payment("requested", """"mark_paid","remind","cancel""""))
         waitForText("$450 owed for")
         compose.keepPicture("task-owed-late")
-        server.task = TaskTestServer.task("Fix the sink", furnace, done, payment("cancelled", ""))
+        server.answer("POST /v1/payment-requests/p1/unpaid", """{"id":"p1","status":"requested","amount_cents":45000,"currency":"usd"}""")
+        server.task = TaskTestServer.task("Fix the sink", furnace, done, payment("cancelled", """"mark_unpaid""""))
         compose.onNode(hasText("$450 owed for", substring = true) and hasClickAction()).performClick()
         press("No longer owed")
         waitForText("No longer owed, $450")
         compose.onNodeWithText("Ask for payment").assertDoesNotExist()
+        compose.onNodeWithText("$450 is no longer owed.").assertExists()
         compose.keepPicture("task-dropped")
+        server.task = TaskTestServer.task("Fix the sink", furnace, done, payment("requested", """"mark_paid","remind","cancel""""))
+        press("Undo")
+        waitForText("$450 owed for")
+        assertTrue(server.sent.last(), server.sent.last().startsWith("POST /v1/payment-requests/p1/unpaid"))
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `money that was called off can be owed again later`() {
+        server.answer("POST /v1/payment-requests/p1/unpaid", """{"id":"p1","status":"requested","amount_cents":45000,"currency":"usd"}""")
+        show(furnace, done, """"payment":{"id":"p1","conversation_id":"c1","status":"cancelled","amount_cents":45000,"currency":"usd","created_at":"2026-07-01T12:00:00Z","allowed_actions":["mark_unpaid"]}""")
+        press("No longer owed, $450")
+        compose.keepPicture("task-dropped-menu")
+        press("Still owed")
+        waitForSent()
+        assertTrue(server.sent.single(), server.sent.single().startsWith("POST /v1/payment-requests/p1/unpaid"))
     }
 
     @Test

@@ -102,7 +102,7 @@ export const DAY_MS = 24 * 60 * 60 * 1000;
 /** The row shape every response is built from. */
 export const REQUEST_COLUMNS =
   "id,conversation_id,contact_id,message_id,amount_cents,currency,description," +
-  "status,paid_at,paid_by,refunded_at,amount_refunded_cents,disputed_at,cancelled_at," +
+  "status,paid_at,paid_by,refunded_at,amount_refunded_cents,disputed_at,cancelled_at,cancelled_by," +
   `reminded_at,expires_at,created_at,created_by,${CARRIED_BY_EMBED}`;
 
 export interface PaymentRequestRow extends CarriedRow {
@@ -119,6 +119,8 @@ export interface PaymentRequestRow extends CarriedRow {
   amount_refunded_cents: number | null;
   disputed_at: string | null;
   cancelled_at: string | null;
+  /** Who said it is no longer owed. Null when its text never went out. */
+  cancelled_by: string | null;
   reminded_at: string | null;
   expires_at: string;
   created_at: string;
@@ -168,6 +170,7 @@ function receiptText(row: PaymentRequestRow, view: PaymentSendView): string | nu
 /** What the state alone doesn't say: a card payment stays paid, and a customer isn't texted twice in a day. */
 function canStill(action: string, row: PaymentRequestRow): boolean {
   if (action === "mark_unpaid") {
+    if (row.status === "cancelled") return Boolean(row.cancelled_by);
     return row.paid_by !== null && row.paid_by !== "card";
   }
   return action !== "remind" || canRemindAboutPayment(row);

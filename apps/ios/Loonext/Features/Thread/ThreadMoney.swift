@@ -150,6 +150,7 @@ private extension ThreadMoneyState {
             ask(for: quote)
         case .paid(let way):
             if let work = quote.workToBill { changer?.paidFor(work, by: way, locale: locale) }
+        case .unsettle: changer?.unsettle(quote.id, locale: locale)
         case .settle:
             if let work = quote.workToBill { changer?.settle(work, locale: locale) }
         case .revise: form.revise(quote)

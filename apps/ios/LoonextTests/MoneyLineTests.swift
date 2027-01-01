@@ -195,10 +195,13 @@ final class MoneyLineTests: XCTestCase {
         // Its money was asked for, so the request is its line.
         XCTAssertFalse(quoteIsWorthShowing(try quote("accepted", [], done), now: Date()))
         XCTAssertTrue(quoteIsWorthShowing(try quote("accepted", [], toBill), now: Date()))
-        let settled = line(try quote("accepted", [], done + #","settled":true"#))
+        let settled = line(try quote("accepted", ["undo_acceptance"], done + #","settled":true"#))
         XCTAssertEqual(settled.title, "$480, nothing left to bill")
         XCTAssertNil(settled.state)
         XCTAssertEqual(settled.tone, .plain)
+        // "Undo their yes" beside the way back would be pressed for it.
+        XCTAssertEqual(settled.more.map(\.label), ["Still to bill"])
+        XCTAssertNil(settled.main)
         let ahead = #","task":{"id":"t1","booked":true}"#
         XCTAssertEqual(line(try quote("accepted", [], ahead)).state, "Booked")
     }
@@ -309,6 +312,31 @@ final class MoneyLineTests: XCTestCase {
         XCTAssertEqual(sent.map(\.body), [.object(["settled": .bool(true)])])
         XCTAssertEqual(AppRouter.shared.notice?.text, "Nothing left to bill")
         XCTAssertNotNil(AppRouter.shared.notice?.action)
+        let back = try await press(["POST /v1/quotes/q1/settled": #"{"id":"q1","status":"accepted"}"#]) {
+            $0.unsettle("q1", locale: "en")
+        }
+        XCTAssertEqual(back.map(\.body), [.object(["settled": .bool(false)])])
+    }
+
+    func testMoneyThatIsNoLongerOwedCanBePutBack() async throws {
+        let row = try request("")
+        let sent = try await press([
+            "POST /v1/payment-requests/p1/cancel":
+                #"{"id":"p1","conversation_id":"c1","contact_id":"k1","amount_cents":45000,"currency":"usd","description":"Deck","status":"cancelled"}"#,
+        ]) { $0.settle(row, .cancel, locale: "en") }
+        XCTAssertEqual(sent.count, 1)
+        XCTAssertEqual(AppRouter.shared.notice?.text, "$450 is no longer owed.")
+        XCTAssertNotNil(AppRouter.shared.notice?.action)
+
+        let dropped = try JSONDecoder().decode(PaymentRequest.self, from: Data("""
+        {"id":"p1","conversation_id":"c1","contact_id":"k1","amount_cents":45000,"currency":"usd",
+         "description":"Second half","status":"cancelled","allowed_actions":["mark_unpaid"]}
+        """.utf8))
+        let api = AppGraph(sessionStore: signedInStore(), transport: AnsweringServer([:])).api
+        let changer = PaymentChanger(payments: PaymentsApi(api: api), companyId: "co1", canText: true) {}
+        let shown = paymentLine(dropped, changer: changer, locale: "en")
+        XCTAssertEqual(shown.title, "No longer owed, $450")
+        XCTAssertEqual(shown.more.map(\.label), ["Still owed"])
     }
 
     private func request(_ extra: String) throws -> PaymentRequest {

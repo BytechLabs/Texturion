@@ -311,6 +311,7 @@ struct TaskToBill: Codable, Sendable {
 }
 
 struct TaskSettled: Codable, Sendable {
+    let quote_id: String
     let amount_cents: Int
     let currency: String
 }

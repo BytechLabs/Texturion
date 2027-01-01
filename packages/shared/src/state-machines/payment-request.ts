@@ -32,9 +32,9 @@ export const paymentRequestMachine = defineMachine<PaymentRequestState>({
     requested: ["paid", "cancelled", "expired"],
     // Taking back a mark made by hand. The database refuses it for a card payment.
     paid: ["requested"],
-    // The money is real: a payment that lands after a cancel or expiry is
+    // Owed after all, or paid: a payment that lands after a cancel or expiry is
     // recorded (api_mark_payment_request_paid keeps the cancellation stamp).
-    cancelled: ["paid"],
+    cancelled: ["requested", "paid"],
     // Only the link has run out, so a reminder can bring it back.
     expired: ["requested", "paid", "cancelled"],
   },
@@ -46,5 +46,6 @@ export const paymentRequestMachine = defineMachine<PaymentRequestState>({
     requested: OWED_ACTIONS,
     expired: OWED_ACTIONS,
     paid: [{ action: "mark_unpaid", capability: "conversations.send" }],
+    cancelled: [{ action: "mark_unpaid", capability: "conversations.send" }],
   }),
 });

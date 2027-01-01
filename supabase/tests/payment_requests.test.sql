@@ -1213,6 +1213,20 @@ begin
     raise exception 'PR-16 FAILED: money taken by hand is recorded as the customer paying';
   end if;
   raise notice 'PR-16 PASSED: money taken by hand is its own thing';
+
+  -- "No longer owed", and back. A text that never went out was nobody's press.
+  update public.payment_requests set status = 'cancelled', cancelled_at = now(), cancelled_by = 'ba000000-0000-4000-8000-00000000000a' where id = v_owed;
+  update public.payment_requests set status = 'requested', cancelled_at = null, cancelled_by = null where id = v_owed;
+  update public.payment_requests set status = 'cancelled', cancelled_at = now() where id = v_owed;
+  begin
+    update public.payment_requests set status = 'requested', cancelled_at = null where id = v_owed;
+    raise exception 'PR-17 FAILED: a request that never went out was reopened';
+  exception when check_violation then null;
+  end;
+  if not public.state_transition_expected('payment_request', 'cancelled', 'requested') then
+    raise exception 'PR-17 FAILED: putting it back is reported as a fault';
+  end if;
+  raise notice 'PR-17 PASSED: what is no longer owed can be owed again';
 end $$;
 
 rollback;
