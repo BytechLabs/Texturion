@@ -253,7 +253,7 @@ struct TextQuestionCard: View {
 
     var body: some View {
         GeometryReader { screen in
-            card(tallest: isTyping ? .infinity : screen.size.height * (textSize.isAccessibilitySize ? 0.6 : 0.45))
+            card(tallest: isTyping ? .infinity : screen.size.height * (textSize.isAccessibilitySize ? 0.7 : 0.45))
                 // Close to the keyboard, so there is room to see what is typed.
                 .padding(.bottom, isTyping ? 8 : bottom)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
@@ -289,9 +289,7 @@ struct TextQuestionCard: View {
                     .allowsHitTesting(false)
                 }
             }
-            if !textSize.isAccessibilitySize { hour }
-            InlineError(question.failure)
-            buttons
+            if !textSize.isAccessibilitySize { answer }
         }
         .padding(14)
         .frame(maxWidth: 480)
@@ -339,12 +337,20 @@ struct TextQuestionCard: View {
                     ForEach(question.offers) { row($0) }
                 }
             }
-            // With large text there is no room for it outside.
-            if textSize.isAccessibilitySize { hour }
+            // With large text there is no room for it outside, and "Send" would show
+            // without the question it answers.
+            if textSize.isAccessibilitySize { answer }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .fixedSize(horizontal: false, vertical: true)
         .disabled(asking.isBusy)
+    }
+
+    @ViewBuilder
+    private var answer: some View {
+        hour
+        InlineError(question.failure)
+        buttons
     }
 
     /// Said once when it is the same for all of them.
