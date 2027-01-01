@@ -1,5 +1,6 @@
 package com.loonext.android.features.auth
 
+import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,7 +16,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -31,9 +34,16 @@ import com.loonext.android.AppGraph
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.net.ApiException
+import com.loonext.android.features.settings.PasskeyResult
 import com.loonext.android.features.settings.RecoveryCodesDialog
+import com.loonext.android.features.settings.SecondFactors
 import com.loonext.android.features.settings.SettingsRepository
 import com.loonext.android.features.settings.proveFactor
+import com.loonext.android.features.settings.proveWithPasskey
+import com.loonext.android.features.settings.secondFactors
+import com.loonext.android.features.settings.usePasskey
+import com.loonext.android.ui.common.LoadError
+import com.loonext.android.ui.common.LoadErrorVariant
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.CancellationException
@@ -54,7 +64,7 @@ import kotlinx.serialization.json.jsonPrimitive
  * one question — "prove your second factor" — and the answer only differs in
  * whether they have one yet:
  *
- *   * ENROLLED (#496) — enter the code from the app. The common case.
+ *   * ENROLLED (#496) — use their passkey, or enter the code from the app.
  *   * NOT ENROLLED (#314) — the WORKSPACE requires a factor and this person has
  *     none, so the first step is getting one. Never shipped to the phones when
  *     #314 landed, which meant an Android user in an enforcing workspace met a
@@ -68,7 +78,14 @@ import kotlinx.serialization.json.jsonPrimitive
  * REMOVES the factor rather than letting them past it once.
  */
 private sealed interface GateStep {
-    /** Has a factor: ask for the six digits. */
+    data object Loading : GateStep
+
+    data object LoadFailed : GateStep
+
+    /** Has a passkey: one touch. */
+    data class Passkey(val factorId: String) : GateStep
+
+    /** Has an authenticator app: ask for the six digits. */
     data object Challenge : GateStep
 
     /** Has none and the workspace insists. Setting one up may ask for an emailed code first. */
@@ -82,6 +99,23 @@ private sealed interface GateStep {
     data object Recovery : GateStep
 }
 
+/** Every way in this person has, the easiest first. */
+private fun waysIn(factors: SecondFactors): List<GateStep> = listOfNotNull(
+    factors.passkey?.let(GateStep::Passkey),
+    GateStep.Challenge.takeIf { factors.code != null },
+    GateStep.Recovery,
+)
+
+/**
+ * One other way at a time under [current]: after the last comes the first again. Somebody
+ * who typed nothing yet may have left the passkey by mistake, so the code names both.
+ */
+private fun otherWaysIn(factors: SecondFactors, current: GateStep): List<GateStep> {
+    val ways = waysIn(factors)
+    val next = ways[(ways.indexOf(current) + 1) % ways.size]
+    return ways.filter { it != current && (current is GateStep.Challenge || it == next) }
+}
+
 @Composable
 fun MfaGate(
     graph: AppGraph,
@@ -89,10 +123,13 @@ fun MfaGate(
     enrolmentRequired: Boolean,
     onSatisfied: () -> Unit,
     onSignOut: () -> Unit,
+    askForPasskey: suspend (Context, String) -> PasskeyResult = { from, options -> usePasskey(from, options) },
 ) {
     var step by remember(enrolmentRequired) {
-        mutableStateOf(if (enrolmentRequired) GateStep.Start else GateStep.Challenge)
+        mutableStateOf(if (enrolmentRequired) GateStep.Start else GateStep.Loading)
     }
+    var factors by remember { mutableStateOf(SecondFactors()) }
+    var attempt by remember { mutableIntStateOf(0) }
     var code by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -101,7 +138,7 @@ fun MfaGate(
     val repo = remember(graph) { SettingsRepository(graph.api) }
 
     /*
-     * #228 — the three failure sentences, resolved HERE.
+     * #228 — the failure sentences, resolved HERE.
      *
      * Every one of them is assigned from inside a `scope.launch { }` or a
      * `runCatching { }.onFailure { }`, and neither is a composable scope, so
@@ -112,6 +149,7 @@ fun MfaGate(
      */
     val codeRejected = t("auth.mfaCodeRejected")
     val recoveryRejected = t("auth.mfaRecoveryRejected")
+    val passkeyFailed = t("auth.mfaPasskeyFailed")
     val noAuthenticator = t("auth.mfaNoAuthenticator")
     val setupFailed = t("auth.mfaSetupFailed")
     val locale = LocalAppLocale.current
@@ -141,6 +179,19 @@ fun MfaGate(
         }
     }
 
+    LaunchedEffect(enrolmentRequired, attempt) {
+        if (enrolmentRequired) return@LaunchedEffect
+        step = GateStep.Loading
+        step = try {
+            factors = repo.secondFactors()
+            waysIn(factors).first()
+        } catch (cause: CancellationException) {
+            throw cause
+        } catch (_: Exception) {
+            GateStep.LoadFailed
+        }
+    }
+
     fun verify(factorId: String?) {
         if (busy) return
         busy = true
@@ -167,6 +218,22 @@ fun MfaGate(
                 // from an expired one helps an attacker more than the person
                 // holding the phone, who tries the next one either way.
                 error = codeRejected
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    fun provePasskey(factorId: String) {
+        if (busy) return
+        busy = true
+        error = null
+        scope.launch {
+            try {
+                graph.proveWithPasskey(context, factorId, askForPasskey)
+                onSatisfied()
+            } catch (cause: Exception) {
+                error = passkeyFailed
             } finally {
                 busy = false
             }
@@ -205,10 +272,20 @@ fun MfaGate(
             RecoveryCodesDialog(codes = current.codes, onSaved = onSatisfied)
             return@Column
         }
+        if (current is GateStep.Loading) {
+            CircularProgressIndicator()
+            return@Column
+        }
+        if (current is GateStep.LoadFailed) {
+            LoadError(message = null, onRetry = { attempt += 1 }, variant = LoadErrorVariant.Card)
+            SecondaryButton(onClick = onSignOut, compact = true) { Text(t("auth.signOut")) }
+            return@Column
+        }
 
         Text(
             when (current) {
                 GateStep.Start, is GateStep.Enrol -> t("auth.mfaEnrolTitle")
+                is GateStep.Passkey -> t("auth.mfaPasskeyTitle")
                 GateStep.Recovery -> t("auth.mfaRecoveryTitle")
                 else -> t("auth.mfaChallengeTitle")
             },
@@ -220,6 +297,7 @@ fun MfaGate(
             when (current) {
                 GateStep.Start -> t("auth.mfaEnrolWhy")
                 is GateStep.Enrol -> t("auth.mfaEnrolBody")
+                is GateStep.Passkey -> t("auth.mfaPasskeyBody")
                 GateStep.Recovery -> t("auth.mfaRecoveryBody")
                 else -> t("auth.mfaChallengeBody")
             },
@@ -251,7 +329,7 @@ fun MfaGate(
             )
         }
 
-        if (current !is GateStep.Start) {
+        if (current !is GateStep.Start && current !is GateStep.Passkey) {
             Spacer(Modifier.height(20.dp))
             OutlinedTextField(
                 value = code,
@@ -296,11 +374,12 @@ fun MfaGate(
                 when (current) {
                     GateStep.Start -> start()
                     is GateStep.Enrol -> verify(current.factorId)
+                    is GateStep.Passkey -> provePasskey(current.factorId)
                     GateStep.Recovery -> recover()
                     else -> verify(null)
                 }
             },
-            enabled = !busy && (current is GateStep.Start || code.isNotBlank()),
+            enabled = !busy && (current is GateStep.Start || current is GateStep.Passkey || code.isNotBlank()),
             modifier = Modifier.fillMaxWidth(),
         ) {
             if (busy) {
@@ -313,6 +392,7 @@ fun MfaGate(
                 Text(
                     when (current) {
                         GateStep.Start -> t("shell.mfaSetupAction")
+                        is GateStep.Passkey -> t("auth.mfaUsePasskey")
                         GateStep.Recovery -> t("auth.mfaUseThisCode")
                         else -> t("auth.mfaContinue")
                     },
@@ -322,24 +402,28 @@ fun MfaGate(
 
         // Only offered to somebody who HAS a factor: recovery codes are issued
         // at enrolment, so a person who has not enrolled has none to burn.
-        if (current is GateStep.Challenge || current is GateStep.Recovery) {
+        val others = if (current is GateStep.Start || current is GateStep.Enrol) emptyList() else otherWaysIn(factors, current)
+        for (other in others) {
             Spacer(Modifier.height(4.dp))
-            SecondaryButton(compact = true, onClick = {
-                step = if (current is GateStep.Recovery) GateStep.Challenge else GateStep.Recovery
+            SecondaryButton(compact = true, enabled = !busy, onClick = {
+                step = other
                 code = ""
                 error = null
             }) {
                 Text(
-                    if (current is GateStep.Recovery) {
-                        t("auth.mfaHaveAuthenticator")
-                    } else {
-                        t("auth.mfaNoAuthenticatorSwitch")
+                    when (other) {
+                        is GateStep.Passkey -> t("auth.mfaUsePasskey")
+                        GateStep.Challenge ->
+                            t(if (current is GateStep.Passkey) "auth.mfaUseCode" else "auth.mfaHaveAuthenticator")
+                        else ->
+                            t(if (current is GateStep.Passkey) "auth.mfaRecoveryTitle" else "auth.mfaNoAuthenticatorSwitch")
                     },
                 )
             }
         }
         // Sign-out stays reachable on every gate in this app (#207): a person
         // who can satisfy neither path must still be able to get out.
+        Spacer(Modifier.height(24.dp))
         SecondaryButton(onClick = onSignOut, compact = true) { Text(t("auth.signOut")) }
     }
 }

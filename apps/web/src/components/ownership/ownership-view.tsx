@@ -149,14 +149,7 @@ export function OwnershipView() {
           seconds a factor is being proved against Supabase, which is what stops a
           second press burning the same six digits against a second challenge and
           being told they were wrong. */}
-      <HandoverConfirmDialog
-        kind={gate.kind}
-        pending={act.isPending || gate.requesting}
-        rejected={gate.rejected}
-        onConfirm={gate.handleConfirm}
-        onResend={gate.handleResend}
-        onCancel={gate.handleDismiss}
-      />
+      <HandoverConfirmDialog gate={gate} pending={act.isPending} />
 
     </div>
   );

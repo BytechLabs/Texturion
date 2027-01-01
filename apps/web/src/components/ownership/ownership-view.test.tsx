@@ -154,7 +154,7 @@ function refuseOnce(errorCode: string) {
 
 /** Type six digits into the confirmation dialog and press Confirm. */
 async function answer(digits: string) {
-  fireEvent.change(screen.getByLabelText(sayEnglish(HANDOVER_CONFIRM_FIELD)), {
+  fireEvent.change(await screen.findByLabelText(sayEnglish(HANDOVER_CONFIRM_FIELD)), {
     target: { value: digits },
   });
   // Awaited: the `reprove` path talks to Supabase before it retries, and every
@@ -316,7 +316,7 @@ describe("accepting a workspace when the server asks who is asking", () => {
     refuseOnce("mfa_reprove_required");
     acceptTheOffer();
 
-    fireEvent.change(screen.getByLabelText(sayEnglish(HANDOVER_CONFIRM_FIELD)), {
+    fireEvent.change(await screen.findByLabelText(sayEnglish(HANDOVER_CONFIRM_FIELD)), {
       target: { value: "123456" },
     });
     fireEvent.click(screen.getByRole("button", { name: sayEnglish(HANDOVER_CONFIRM_SUBMIT) }));

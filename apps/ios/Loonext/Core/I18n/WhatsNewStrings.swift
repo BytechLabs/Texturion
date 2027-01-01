@@ -5,6 +5,8 @@ enum WhatsNewStrings {
         en: [
             "whatsNew.thisWasNotMeTitle": "“This wasn’t me” stops big changes",
             "whatsNew.thisWasNotMeBody": "When a workspace is closed, a number released, a lot deleted or a new owner offered, whoever runs it gets an email. One button signs everybody out and stops changes like that for 72 hours.",
+            "whatsNew.codeBeforePasswordTitle": "A code before a new password",
+            "whatsNew.codeBeforePasswordBody": "Changing your password or email address now asks for a code from your email or authenticator app first, so nobody can do it on a phone or computer you left open.",
             "whatsNew.askedBeforeTextingTitle": "You decide if a customer hears about it",
             "whatsNew.askedBeforeTextingBody": "Move, delete or restore a visit and nothing goes to the customer by itself. You see the text first and can change it. Then press Send or Don’t send. If you do neither, it waits in the conversation.",
             "whatsNew.doneSaysWhenTitle": "See when work was finished",
@@ -25,12 +27,12 @@ enum WhatsNewStrings {
             "whatsNew.crewsShareARowBody": "People who go to the same visits share a row, so three crews fit on one phone screen. Press their names to book a task for all of them, or to move their visits together.",
             "whatsNew.plannerOpensAheadTitle": "The Planner opens where the work is",
             "whatsNew.plannerOpensAheadBody": "Open it on a Friday evening or a Sunday and you see Monday, not a week that is over. Every visit says whose it is and the street. Book all keeps weekends free until you say you work them.",
-            "whatsNew.quotesFollowUpTitle": "Quotes follow up for you",
-            "whatsNew.quotesFollowUpBody": "Offer up to three prices, and the customer picks one. Tick “Remind them after 3 and 7 days”: the reminders stop when they answer. If they say yes in a call, press the quote and choose “They said yes”.",
         ],
         frCA: [
             "whatsNew.thisWasNotMeTitle": "« Ce n’était pas moi » bloque les gros changements",
             "whatsNew.thisWasNotMeBody": "Fermeture, numéro libéré, suppressions en masse, nouveau propriétaire : ceux qui gèrent l’espace reçoivent un courriel. Un bouton déconnecte tout le monde et bloque ces changements pendant 72 heures.",
+            "whatsNew.codeBeforePasswordTitle": "Un code avant un nouveau mot de passe",
+            "whatsNew.codeBeforePasswordBody": "Changer votre mot de passe ou votre adresse courriel demande maintenant un code reçu par courriel ou de votre application, pour que personne ne le fasse sur un appareil resté ouvert.",
             "whatsNew.askedBeforeTextingTitle": "Vous décidez si le client est averti",
             "whatsNew.askedBeforeTextingBody": "Déplacez, supprimez ou restaurez une visite : rien ne part tout seul. Vous voyez le texto et pouvez le modifier, puis touchez Envoyer ou Ne pas envoyer. Sans réponse, il attend dans la conversation.",
             "whatsNew.doneSaysWhenTitle": "Voyez quand le travail a été terminé",
@@ -51,8 +53,6 @@ enum WhatsNewStrings {
             "whatsNew.crewsShareARowBody": "Les personnes qui vont aux mêmes visites partagent une ligne. Touchez leurs noms pour leur planifier une tâche à toutes, ou pour déplacer leurs visites ensemble.",
             "whatsNew.plannerOpensAheadTitle": "Le Planificateur s’ouvre là où il y a du travail",
             "whatsNew.plannerOpensAheadBody": "Ouvrez-le un vendredi soir ou un dimanche : vous voyez lundi. Chaque visite dit pour qui elle est et la rue. « Tout planifier » garde la fin de semaine libre tant que vous n’y inscrivez pas d’heures.",
-            "whatsNew.quotesFollowUpTitle": "Les soumissions font leur propre suivi",
-            "whatsNew.quotesFollowUpBody": "Proposez jusqu’à trois prix : le client en choisit un. Les rappels après 3 et 7 jours s’arrêtent quand il répond. S’il dit oui au téléphone, touchez la soumission et choisissez « Le client a dit oui ».",
         ]
     )
 }

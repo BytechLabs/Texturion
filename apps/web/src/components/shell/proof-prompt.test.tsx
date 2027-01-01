@@ -15,12 +15,15 @@ import { askForProof } from "@/lib/api/proof";
 
 import { ProofPrompt } from "./proof-prompt";
 
-const { apiFetch, proveFactor } = vi.hoisted(() => ({
+const { apiFetch, proveFactor, secondFactors, askForPasskey } = vi.hoisted(() => ({
+  secondFactors: vi.fn(),
+  askForPasskey: vi.fn(),
   apiFetch: vi.fn(),
   proveFactor: vi.fn(),
 }));
 vi.mock("@/lib/api/client", () => ({ apiFetch }));
 vi.mock("@/lib/supabase/prove-factor", () => ({ proveFactor }));
+vi.mock("@/lib/supabase/second-factor", () => ({ secondFactors, askForPasskey }));
 vi.mock("@/lib/company/provider", () => ({ useCompanyId: () => "company" }));
 vi.mock("@/lib/supabase/browser", () => ({
   getSupabaseBrowser: () => ({
@@ -61,6 +64,8 @@ async function enter(code: string) {
 beforeEach(() => {
   apiFetch.mockReset().mockResolvedValue({});
   proveFactor.mockReset().mockResolvedValue(undefined);
+  secondFactors.mockReset().mockResolvedValue({ code: "app" });
+  askForPasskey.mockReset().mockResolvedValue(true);
 });
 afterEach(cleanup);
 
@@ -164,6 +169,26 @@ describe("the code asked for before deleting", () => {
     expect(screen.queryByRole("button", { name: "I don't have my authenticator" })).toBeNull();
     await enter("123456");
     await erased;
+    expect(proveFactor).not.toHaveBeenCalled();
+  });
+
+  it("asks for a passkey where there is one, and a recovery code is the only way round it", async () => {
+    secondFactors.mockResolvedValue({ passkey: "key" });
+    render(<ProofPrompt />);
+    const { erase, fetch } = client(refusal("mfa_reprove_required"));
+    const erased = erase();
+    fireEvent.click(await screen.findByRole("button", { name: "Use a recovery code" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Use my passkey" }));
+
+    askForPasskey.mockResolvedValueOnce(false);
+    const ask = async () => fireEvent.click(await screen.findByRole("button", { name: "Use my passkey" }));
+    await screen.findByText(/Your device will ask/);
+    await ask();
+    await screen.findByText("We couldn't confirm it's you. Try again.");
+    expect(fetch).toHaveBeenCalledOnce();
+    await ask();
+    await erased;
+    expect(askForPasskey).toHaveBeenLastCalledWith("key");
     expect(proveFactor).not.toHaveBeenCalled();
   });
 

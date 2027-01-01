@@ -17,6 +17,8 @@ class LoadErrorGuardTest {
             regexRule("the old CenteredError", Regex("""\bCenteredError\b""")),
         ),
         roster = listOf(
+            GuardException("features/settings/HandoverGate.kt", "shared retry label", 1, "The question's own filled button: the shared card would stand above a greyed Confirm."),
+            GuardException("features/settings/HandoverGate.kt", "other retry label", 1, "The same button."),
             GuardException("features/thread/WaitingNote.kt", "shared retry label", 1, "Try again on one note this phone is keeping: an action on a note, not a failed load."),
             GuardException("features/thread/WaitingNote.kt", "other retry label", 1, "The same button: pressing the note offers Delete."),
         ),

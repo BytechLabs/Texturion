@@ -4,7 +4,7 @@ import { Check, Copy, Download, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { mfaSummaryKey, missingMfaFactorTypes } from "@loonext/shared";
+import { mfaSummaryKey, missingMfaFactorTypes, offersPasskeys } from "@loonext/shared";
 
 import { SettingRow } from "@/components/settings/setting-row";
 import { Button } from "@/components/ui/button";
@@ -30,6 +30,7 @@ import {
   useTurnOffTwoFactor,
 } from "@/lib/api/mfa";
 import { getSupabaseBrowser } from "@/lib/supabase/browser";
+import { askForPasskey, knowsPasskeys } from "@/lib/supabase/second-factor";
 
 /**
  * #314 — two-factor authentication, on Settings → Account beside the password.
@@ -127,6 +128,34 @@ export function TwoFactorRow({
     }
   }
 
+  async function addPasskey() {
+    setBusy(true);
+    setError(null);
+    try {
+      await prove();
+      await removeUnfinishedFactors();
+      const { data, error: enrolError } = await getSupabaseBrowser().auth.mfa.enroll({
+        factorType: "webauthn",
+        friendlyName: t("settingsMore.tfaPasskeyFactorName", {
+          date: new Date().toLocaleDateString(t.locale),
+        }),
+      });
+      if (enrolError) throw enrolError;
+      if (!(await askForPasskey(data.id))) {
+        await removeUnfinishedFactors();
+        return;
+      }
+      // Codes only after it works, and before anything else: without them, a lost
+      // phone is a lost account.
+      const { codes } = await issueCodes.mutateAsync();
+      showCodes(codes);
+    } catch (error_) {
+      setError(error_ instanceof ApiError ? error_.message : t("settingsMore.tfaPasskeyFailed"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function closeScan() {
     setStep({ kind: "idle" });
     setCode("");
@@ -212,6 +241,7 @@ export function TwoFactorRow({
   // The rule for naming what is on is shared, so all three apps say the same.
   const factorTypes = factors.map((factor) => factor.type);
   const missing = missingMfaFactorTypes(factorTypes);
+  const offersPasskey = offersPasskeys() && knowsPasskeys();
 
   const problem = error && step.kind === "idle" && (
     <p role="alert" className="text-sm text-destructive">{error}</p>
@@ -221,7 +251,17 @@ export function TwoFactorRow({
     <>
       {isOnlyTask && !enrolled ? (
         <div className="space-y-2 text-center">
-          <Button className="w-full" disabled={busy} onClick={() => { void beginEnrolment(); }}>
+          {offersPasskey && (
+            <Button className="w-full" disabled={busy} onClick={() => { void addPasskey(); }}>
+              {t("settingsMore.tfaUsePasskey")}
+            </Button>
+          )}
+          <Button
+            className="w-full"
+            variant={offersPasskey ? "outline" : "default"}
+            disabled={busy}
+            onClick={() => { void beginEnrolment(); }}
+          >
             {t("settingsMore.tfaUseAuthenticator")}
           </Button>
           {problem}
@@ -262,6 +302,13 @@ export function TwoFactorRow({
           </DialogHeader>
           {enrolled ? (
             <div className="divide-y divide-border-subtle">
+              {missing.includes("webauthn") && offersPasskey && (
+                <ItemRow
+                  title={t("settingsMore.tfaAddPasskey")}
+                  disabled={busy}
+                  onOpen={() => { void addPasskey(); }}
+                />
+              )}
               {missing.includes("totp") && (
                 <ItemRow
                   title={t("settingsMore.tfaAddAuthenticator")}
@@ -294,6 +341,14 @@ export function TwoFactorRow({
             </div>
           ) : (
             <div className="divide-y divide-border-subtle">
+              {offersPasskey && (
+                <ItemRow
+                  title={t("settingsMore.tfaUsePasskey")}
+                  detail={t("account.passkeyHint")}
+                  disabled={busy}
+                  onOpen={() => { void addPasskey(); }}
+                />
+              )}
               <ItemRow
                 title={t("settingsMore.tfaUseAuthenticator")}
                 disabled={busy}
