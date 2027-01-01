@@ -147,6 +147,11 @@ extension Font {
         .system(size: TypeScale.scaledValue(for: size), weight: weight, design: design)
     }
 
+    /// `scaled`, for a symbol in a circle that doesn't grow with it.
+    static func scaled(_ size: CGFloat, weight: Font.Weight = .regular, upTo most: CGFloat) -> Font {
+        .system(size: min(TypeScale.scaledValue(for: size), most), weight: weight)
+    }
+
     /// A point size that has ALREADY been through the reader's setting.
     ///
     /// The only caller is the initials badge, whose glyph is scaled and then capped to
