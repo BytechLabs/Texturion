@@ -351,6 +351,8 @@ class HoursCardsTest {
     @Test
     fun `how texts wait stays folded away until it is asked for`() {
         render { AutomaticTextsSection(it, company, { next -> company = next }, onOpenHours = {}) }
+        // The reminders above load on their own. When they come, the rows below move, and a press would miss.
+        awaitUntil("the reminders") { count(en("settingsMore.loading")) == 0 }
         assertEquals(0, count(en("domain.autoTextsWaitTitle")))
 
         press(en("domain.autoTextsMore"))
