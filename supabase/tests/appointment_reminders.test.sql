@@ -1169,6 +1169,40 @@ begin
   if (select count(*) from public.scheduled_messages where task_id = v_task and reminder_offset_minutes = 120 and status = 'pending') is distinct from 1::bigint then
     raise exception 'AR-13: the other reminder of the visit no longer waits';
   end if;
+  -- Given to another customer at the same time: they were sent nothing, so theirs waits.
+  -- Back with the first customer, who has had theirs: none waits.
+  update public.tasks set conversation_id = '5e000000-0000-4000-8000-0000000000e1' where id = v_task;
+  perform pg_temp.sync_gutter();
+  select count(*) into v_n from public.scheduled_messages
+   where task_id = v_task and reminder_offset_minutes = 1440 and status in ('pending', 'held')
+     and conversation_id = '5e000000-0000-4000-8000-0000000000e1';
+  if v_n is distinct from 1 then
+    raise exception 'AR-13: % day-before reminders wait for a customer who was sent none, expected 1', v_n;
+  end if;
+  update public.tasks set conversation_id = v_elsewhere where id = v_task;
+  perform pg_temp.sync_gutter();
+  select count(*) into v_n from public.scheduled_messages where task_id = v_task and reminder_offset_minutes = 1440 and status in ('pending', 'held');
+  if v_n is distinct from 0 then
+    raise exception 'AR-13: back with the customer who already got the reminder, % wait', v_n;
+  end if;
+  -- The same for one cancelled by hand: it stays cancelled for that customer, and the other gets theirs.
+  select id into v_hours from public.scheduled_messages where task_id = v_task and reminder_offset_minutes = 120 and status = 'pending';
+  update public.scheduled_messages set status = 'canceled', canceled_at = now(), canceled_by = v_owner, updated_at = now() where id = v_hours;
+  update public.tasks set conversation_id = '5e000000-0000-4000-8000-0000000000e1' where id = v_task;
+  perform pg_temp.sync_gutter();
+  select count(*) into v_n from public.scheduled_messages
+   where task_id = v_task and reminder_offset_minutes = 120 and status = 'pending' and conversation_id = '5e000000-0000-4000-8000-0000000000e1';
+  if v_n is distinct from 1 then
+    raise exception 'AR-13: % two-hour reminders wait for a customer nobody cancelled one for, expected 1', v_n;
+  end if;
+  update public.tasks set conversation_id = v_elsewhere where id = v_task;
+  perform pg_temp.sync_gutter();
+  select count(*) into v_n from public.scheduled_messages where task_id = v_task and origin = 'reminder' and status in ('pending', 'held');
+  if v_n is distinct from 0 then
+    raise exception 'AR-13: back with the first customer, % reminders wait though one went out and one was cancelled by hand', v_n;
+  end if;
+  update public.scheduled_messages set status = 'pending', canceled_at = null, canceled_by = null, updated_at = now() where id = v_hours;
+
   -- Another visit is told about again.
   update public.tasks set visit_at = visit_at + interval '1 day' where id = v_task;
   perform pg_temp.sync_gutter();

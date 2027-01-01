@@ -114,10 +114,12 @@ begin
        )
      );$new$),
     -- A reminder that went out for this visit is not planned a second time. One somebody sent or
-    -- moved earlier went before its planned hour, so the plan still holds it.
+    -- moved earlier went before its planned hour, so the plan still holds it. What one customer
+    -- got, or was spared, says nothing about another the task is given to.
     ('public.api_sync_task_reminders(uuid,uuid,uuid,jsonb,text,text,timestamptz)',
       E'         and s.status = ''canceled'' and s.canceled_by is not null\n',
       $new$         and ((s.status = 'canceled' and s.canceled_by is not null) or s.status = 'sent')
+         and s.conversation_id is not distinct from v_task.conversation_id
 $new$),
     -- Every planned reminder says which visit it was planned for.
     ('public.api_sync_task_reminders(uuid,uuid,uuid,jsonb,text,text,timestamptz)',
