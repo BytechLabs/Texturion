@@ -258,6 +258,54 @@ describe("PATCH /v1/scheduled-messages/:id follows the machine (#722)", () => {
     expect((await patchRow("pending")).status).toBe(200);
   });
 
+  it("says who changed the words or the time, and nobody where neither changed", async () => {
+    const waits = "2027-03-02T15:00:00.000Z";
+    const later = "2027-03-02T16:00:00.000Z";
+    vi.useFakeTimers({ now: new Date("2027-03-01T18:00:00Z"), toFake: ["Date"] });
+    try {
+      const cases: [Record<string, unknown>, boolean][] = [
+        [{ body: "See you Tuesday, use the side gate." }, true],
+        [{ send_at: later }, true],
+        [{ send_now: true }, true],
+        [{ body: "See you Tuesday, use the side gate.", send_at: later }, true],
+        // An app that sends back what is there has changed nothing.
+        [{ body: "See you Tuesday." }, false],
+        [{ send_at: waits }, false],
+        [{ send_at: "2027-03-02T15:00:00Z" }, false],
+        [{ body: "See you Tuesday.", send_at: waits }, false],
+      ];
+      const author = auth.subject;
+      const waiting = () => ({
+        status: "pending",
+        body: "See you Tuesday.",
+        send_at: "2027-03-02T15:00:00+00:00",
+        media: [],
+        conversation_id: CONVERSATION_ID,
+        created_by: author,
+        conversations: null,
+      });
+      for (const [body, changed] of cases) {
+        const sb = supabaseStub(env);
+        sb.on("POST", "/rest/v1/rpc/api_authorize_request", membershipResponder(MEMBER_ID, "member"));
+        sb.on("GET", "/rest/v1/scheduled_messages", waiting);
+        sb.on("GET", "/rest/v1/companies", () => [{ id: COMPANY_ID }]);
+        sb.on("PATCH", "/rest/v1/scheduled_messages", () => [{ id: SCHEDULED_ID, status: "pending" }]);
+        sb.on("GET", /\/rest\/v1\//, () => []);
+        stubFetch(jwksRoute(auth), sb.route);
+        const response = await apiRequest(app, env, await auth.token(), `/v1/scheduled-messages/${SCHEDULED_ID}`, {
+          method: "PATCH",
+          companyId: COMPANY_ID,
+          body,
+        });
+        expect(response.status, JSON.stringify(body)).toBe(200);
+        const written = sb.find("PATCH", "/rest/v1/scheduled_messages").map((call) => (call.body as Record<string, unknown>).edited_by);
+        expect(written, JSON.stringify(body)).toEqual([changed ? author : undefined]);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("reschedules a held text against the latest reply and releases the old claim", async () => {
     const sb = supabaseStub(env);
     const lastInbound = new Date().toISOString();
@@ -556,7 +604,7 @@ describe("a text that waits for a yes", () => {
     await expect(patch({ send_now: true })).resolves.toMatchObject({
       status: "pending", approved_by: auth.subject, created_by: auth.subject, expires_at: "2027-01-20T14:00:00+00:00",
     });
-    // Better words alone are no yes.
-    expect(Object.keys(await patch({ body: "See you at 10" }) as object).toSorted()).toEqual(["body", "claimed_at", "updated_at"]);
+    // Better words alone are no yes. They say whose words they are.
+    expect(Object.keys(await patch({ body: "See you at 10" }) as object).toSorted()).toEqual(["body", "claimed_at", "edited_by", "updated_at"]);
   });
 });
