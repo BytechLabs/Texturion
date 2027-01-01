@@ -109,7 +109,7 @@ describe("what a card can show", () => {
     const servers = [...LOU_SENDS_THE_SERVERS_WORDS];
     // A set of records in one request: what it does to each depends on fields a card would have to explain. Lou
     // writes one request a record instead, each with its own card.
-    const sets = ["POST /v1/contacts/bulk", "POST /v1/conversations/bulk", "POST /v1/tasks/bulk"];
+    const sets = ["POST /v1/contacts/bulk", "POST /v1/conversations/bulk", "POST /v1/tasks/bulk", "POST /v1/scheduled-messages/drop"];
     const richer = [
       "PUT /v1/appointment-reminders",
       "DELETE /v1/blocked-senders/:id",
@@ -138,9 +138,10 @@ describe("what a card can show", () => {
       "POST /v1/quotes/:id/send",
       "POST /v1/quotes/:id/remind",
       "POST /v1/quotes/:id/reminders",
+      "POST /v1/scheduled-messages/send",
     ]);
     expect(servers.every((op) => louOperation(op) !== undefined)).toBe(true);
-    expect(louProposable("owner")).toHaveLength(LOU_OPERATIONS.length - 26);
+    expect(louProposable("owner")).toHaveLength(LOU_OPERATIONS.length - 28);
     expect(louProposable("bookkeeper")).toEqual([]);
   });
 

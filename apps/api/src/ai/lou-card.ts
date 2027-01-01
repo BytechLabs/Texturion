@@ -150,7 +150,7 @@ function variants(shape: Record<string, unknown> | null): Record<string, unknown
 /**
  * Operations that text a customer words the server writes, now or by themselves later: a
  * quote, a request for a payment, a link to photos, the same text again, a quote's own
- * reminders. The words, who gets them and the amount are not in the request, so a card
+ * reminders, the texts a change to a task offers. The words, who gets them and the amount are not in the request, so a card
  * cannot put them in view. They are not offered until the read that comes with the press
  * hands them to the card.
  */
@@ -162,6 +162,7 @@ export const LOU_SENDS_THE_SERVERS_WORDS: readonly string[] = [
   "POST /v1/quotes/:id/send",
   "POST /v1/quotes/:id/remind",
   "POST /v1/quotes/:id/reminders",
+  "POST /v1/scheduled-messages/send",
 ];
 
 /**
