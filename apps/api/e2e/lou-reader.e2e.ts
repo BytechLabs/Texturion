@@ -37,6 +37,7 @@ import { LOU_CARD_NOT_YET, louCard } from "../src/ai/lou-card";
 import type { LouProposal } from "../src/ai/lou-proposals";
 import { louFollowWith } from "../src/ai/lou-propose";
 import { louSee } from "../src/ai/lou-seen";
+import { LOU_WAITS_MINUTES, louWriteDown } from "../src/ai/lou-waiting";
 import { LOU_FOLLOWS, LOU_QUERY_COLUMNS, LOU_READABLE, louQueryTool } from "../src/ai/lou-query";
 import { LOU_SEARCH_HITS, louSearchTool } from "../src/ai/lou-search";
 import { LOU_CEILINGS, LOU_REQUEST_CENTS } from "../src/ai/lou-spend";
@@ -2616,5 +2617,229 @@ describe("what a card is told, on the real database", () => {
     expect(seen.map((each) => each.before?.title)).toEqual(["Replace the valve", "Replace the valve", "Check the boiler"]);
     expect(seen[2]?.names.get(TIMED)?.name).toBe("Check the boiler");
     expect(reads).toHaveLength(2);
+  });
+
+  describe("what is written down", () => {
+    /** What waits or waited in our workspace: one line a proposal, in no order. */
+    const kept = () =>
+      h
+        .sql(
+          `copy (select id, set_id, user_id, op, ids->>'id', coalesce(body::text, ''), coalesce(before::text, ''), status, saw, more, left_out::text,
+                        round(extract(epoch from (expires_at - created_at)) / 60)
+                   from lou_private.proposals where company_id = '${OURS}') to stdout;`,
+        )
+        .split("\n")
+        .filter((line) => line !== "")
+        .map((line) => {
+          const [own, set, user, op, record, body, before, status, saw, more, leftOut, minutes] = line.split("\t");
+          return { own, set, user, op, record, body, before, status, saw, more, leftOut, minutes: Number(minutes) };
+        });
+    const writing = async (who: "owner" | "member", userId = who === "owner" ? OWNER_ID : MEMBER_ID) => {
+      const problems: string[] = [];
+      const reader = await louReaderFor(env, getDb(env), { companyId: OURS, userId: who === "owner" ? OWNER_ID : MEMBER_ID, role: who });
+      return { problems, to: { db: getDb(env), companyId: OURS, userId, reader, showing, currency: () => Promise.resolve("usd"), onProblem: (where: string, kind: string) => problems.push(`${where} ${kind}`) } };
+    };
+    const rename = proposal("PATCH /v1/tasks/:id", { id: VALVE }, { title: "Replace both valves" });
+    const give = proposal("PATCH /v1/tasks/:id", { id: VALVE_TOO }, { assignee_ids: [MEMBER_ID] });
+    const clear = () => h.sql(`delete from lou_private.proposals where company_id in ('${OURS}', '${THEIRS}');`);
+
+    beforeAll(clear);
+    afterAll(clear);
+
+    it("keeps each request for its person beside the mark of what its card was made from, and hands back the card under the proposal's own id", async () => {
+      clear();
+      const { problems, to } = await writing("owner");
+      const written = await louWriteDown([give, { ...rename, leftOut: ["due_at"], more: true }], to);
+      expect(problems).toEqual([]);
+      expect(written.lost).toBe(false);
+      expect(written.cards).toHaveLength(2);
+      const [given, renamed] = written.cards;
+      expect(given?.card.about).toEqual({ text: "Replace the valve", which: `#${numbers[VALVE_TOO]}`, quoted: false });
+      expect(text(given?.card.lines[0]?.now)).toEqual(["Sample Member"]);
+      expect(given?.card.lines[0]?.now[0]?.which).toBe("Member");
+      expect(renamed?.card.about).toEqual({ text: "Replace the valve", which: `#${numbers[VALVE]}`, quoted: false });
+      expect(text(renamed?.card.lines[0]?.now)).toEqual(["Replace both valves"]);
+      expect(text(renamed?.card.lines[0]?.was)).toEqual(["Replace the valve"]);
+      // No record's id reaches a screen.
+      const shown = JSON.stringify(written);
+      for (const record of [VALVE, VALVE_TOO, MEMBER_ID, OWNER_ID, OURS]) expect(shown).not.toContain(record);
+
+      // The database holds the two, each under the id its card was handed back with, in one set.
+      const rows = kept();
+      expect(rows).toHaveLength(2);
+      const marks = await see([give, rename]);
+      const giving = rows.find((row) => row.own === given?.id);
+      const renaming = rows.find((row) => row.own === renamed?.id);
+      expect(giving).toMatchObject({ set: given?.set, user: OWNER_ID, op: "PATCH /v1/tasks/:id", record: VALVE_TOO, status: "waiting", saw: marks[0]?.mark, more: "f", leftOut: "{}", minutes: LOU_WAITS_MINUTES });
+      expect(renaming).toMatchObject({ set: given?.set, user: OWNER_ID, op: "PATCH /v1/tasks/:id", record: VALVE, status: "waiting", saw: marks[1]?.mark, more: "t", leftOut: "{due_at}", minutes: LOU_WAITS_MINUTES });
+      expect(renamed?.set).toBe(given?.set);
+      expect(JSON.parse(giving?.body ?? "null")).toEqual({ assignee_ids: [MEMBER_ID] });
+      expect(JSON.parse(renaming?.before ?? "null")).toEqual({ title: "Replace the valve" });
+      expect(marks[0]?.mark).toMatch(/^[0-9a-f]{64}$/u);
+      expect(marks[0]?.mark).not.toBe(marks[1]?.mark);
+      // Nothing was changed.
+      expect(h.sql(`copy (select title, assigned_user_id is null from public.tasks where id in ('${VALVE}', '${VALVE_TOO}') order by assigned_user_id nulls last) to stdout;`).trim().split("\n").map((line) => line.split("\t")[0])).toEqual(["Replace the valve", "Replace the valve"]);
+
+      // They wait for their person and for nobody else, with what the card says beside.
+      const waiting = async (user: string) => (await getDb(env).rpc("api_lou_proposals_waiting", { p_company_id: OURS, p_user_id: user })).data as { id: string; saw: string; more: boolean; left_out: string[]; place: number }[];
+      const theirs = await waiting(OWNER_ID);
+      // In the order Lou proposed them, each saying where it stood.
+      expect(theirs.map((row) => [row.id, row.place])).toEqual([
+        [given?.id, 1],
+        [renamed?.id, 2],
+      ]);
+      expect(theirs.find((row) => row.id === renamed?.id)).toMatchObject({ saw: marks[1]?.mark, more: true, left_out: ["due_at"] });
+      await expect(waiting(MEMBER_ID)).resolves.toEqual([]);
+    });
+
+    it("keeps a set in the order it was proposed, and lets the same request asked for again take the place of the one that waited", async () => {
+      clear();
+      const { to } = await writing("owner");
+      const tasks = [VALVE, VALVE_TOO, TIMED, VALVE_TOO, VALVE, TIMED, VALVE];
+      const many = tasks.map((task, index) => proposal("PATCH /v1/tasks/:id", { id: task }, { title: `Renamed ${index}` }));
+      const written = await louWriteDown(many, to);
+      expect(written.cards).toHaveLength(7);
+      const inOrder = () =>
+        h
+          .sql(`copy (select id, body->>'title', status from lou_private.proposals where company_id = '${OURS}' order by created_at, set_id, place) to stdout;`)
+          .trim()
+          .split("\n")
+          .map((line) => line.split("\t"));
+      expect(inOrder()).toEqual(written.cards.map((card, index) => [card.id, `Renamed ${index}`, "waiting"]));
+      const handed = (await getDb(env).rpc("api_lou_press_set", { p_set_id: written.cards[0]?.set, p_company_id: OURS, p_user_id: OWNER_ID })).data as { id: string; place: number }[];
+      expect(handed.toSorted((left, right) => left.place - right.place).map((row) => row.id)).toEqual(written.cards.map((card) => card.id));
+      expect(handed.map((row) => row.place).toSorted((left, right) => left - right)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+
+      // Asked for again: the one that waited stops waiting, another request stays.
+      clear();
+      const before = await louWriteDown([give, rename], to);
+      const again = await louWriteDown([give], to);
+      const states = Object.fromEntries(inOrder().map((row) => [row[0], row[2]]));
+      expect(states).toEqual({ [before.cards[0]?.id ?? ""]: "dismissed", [before.cards[1]?.id ?? ""]: "waiting", [again.cards[0]?.id ?? ""]: "waiting" });
+      // A colleague's same request is not theirs to replace.
+      const member = await writing("member");
+      const theirs = await louWriteDown([give], member.to);
+      expect(theirs.cards).toHaveLength(1);
+      expect(inOrder().filter((row) => row[2] === "waiting")).toHaveLength(3);
+    });
+
+    it("gives the same mark until something the card says is changed, and the same again once it is put back", async () => {
+      const mark = async (made: LouProposal, who: "owner" | "member" = "owner", locale: "en" | "fr" = "en") => (await see([made], who, locale))[0]?.mark;
+      const renamed = await mark(rename);
+      const given = await mark(give);
+      await expect(mark(rename)).resolves.toBe(renamed);
+      // The same for whoever may read it, in either language.
+      await expect(mark(rename, "member", "fr")).resolves.toBe(renamed);
+
+      // What the card says it was.
+      h.sql(`update public.tasks set title = 'Replace the valves' where id = '${VALVE}';`);
+      await expect(mark(rename)).resolves.not.toBe(renamed);
+      h.sql(`update public.tasks set title = 'Replace the valve' where id = '${VALVE}';`);
+      await expect(mark(rename)).resolves.toBe(renamed);
+
+      // Who is on the task now.
+      h.sql(`insert into public.task_assignees (company_id, task_id, user_id) values ('${OURS}', '${VALVE_TOO}', '${OWNER_ID}');`);
+      await expect(mark(give)).resolves.not.toBe(given);
+      h.sql(`delete from public.task_assignees where task_id = '${VALVE_TOO}'; update public.tasks set assigned_user_id = null where id = '${VALVE_TOO}';`);
+      await expect(mark(give)).resolves.toBe(given);
+
+      // What somebody it names is called, and their role.
+      h.sql(`update public.profiles set display_name = 'Pat Lane' where user_id = '${MEMBER_ID}';`);
+      await expect(mark(give)).resolves.not.toBe(given);
+      h.sql(`update public.profiles set display_name = 'Sample Member' where user_id = '${MEMBER_ID}';`);
+      await expect(mark(give)).resolves.toBe(given);
+      h.sql(`update public.company_members set role = 'admin' where company_id = '${OURS}' and user_id = '${MEMBER_ID}';`);
+      await expect(mark(give)).resolves.not.toBe(given);
+      h.sql(`update public.company_members set role = 'member' where company_id = '${OURS}' and user_id = '${MEMBER_ID}';`);
+      await expect(mark(give)).resolves.toBe(given);
+
+      // What the record holds in the field the request sets, where nothing it is called by changes.
+      const later = proposal("PATCH /v1/tasks/:id", { id: VALVE }, { due_on: "2027-03-20" });
+      const due = await mark(later);
+      h.sql(`update public.tasks set due_on = '2027-03-16' where id = '${VALVE}';`);
+      await expect(mark(later)).resolves.not.toBe(due);
+      h.sql(`update public.tasks set due_on = '2027-03-15' where id = '${VALVE}';`);
+      await expect(mark(later)).resolves.toBe(due);
+
+      // A field the card says nothing of is no part of the mark.
+      h.sql(`update public.tasks set description = 'By the back door' where id = '${VALVE}';`);
+      await expect(mark(rename)).resolves.toBe(renamed);
+      h.sql(`update public.tasks set description = '' where id = '${VALVE}';`);
+
+      // A record that went to the Trash reads as gone.
+      h.sql(`update public.tasks set deleted_at = now(), trashed_at = now() where id = '${VALVE}';`);
+      const gone = await mark(rename);
+      h.sql(`update public.tasks set deleted_at = null, trashed_at = null where id = '${VALVE}';`);
+      expect(gone).not.toBe(renamed);
+      await expect(mark(rename)).resolves.toBe(renamed);
+    });
+
+    it("writes nothing down where the person may not open one of the records, whoever else may", async () => {
+      clear();
+      const closed = proposal("PATCH /v1/tasks/:id", { id: CLOSED_TASK }, { title: "Renamed" });
+      const member = await writing("member");
+      await expect(louWriteDown([give, closed], member.to)).resolves.toEqual({ cards: [], lost: true });
+      expect(member.problems).toEqual(["card no_card"]);
+      const owner = await writing("owner");
+      await expect(louWriteDown([give, proposal("PATCH /v1/tasks/:id", { id: THEIR_TASK }, { title: "Renamed" })], owner.to)).resolves.toEqual({ cards: [], lost: true });
+      expect(kept()).toEqual([]);
+      // The owner may open the closed line's task, so theirs is written.
+      expect((await louWriteDown([give, closed], owner.to)).cards).toHaveLength(2);
+      expect(kept()).toHaveLength(2);
+    });
+
+    it("is taken by the database only for somebody who is in the workspace now", async () => {
+      clear();
+      const outsider = await writing("owner", ROOFER_ID);
+      await expect(louWriteDown([give], outsider.to)).resolves.toEqual({ cards: [], lost: true });
+      expect(outsider.problems).toEqual(["keep database"]);
+      expect(kept()).toEqual([]);
+    });
+
+    it("writes down what Lou proposes in an answer, shows its card, and changes nothing", async () => {
+      clear();
+      h.sql(`delete from lou_private.spend where company_id = '${OURS}';`);
+      const usage = { in: 100, cachedIn: 0, out: 20 };
+      const turns: LouTurn[] = [
+        { model: LOU_DEFAULT_MODELS.first, text: null, toolCalls: [{ id: "call_1", name: "query", input: { table: "tasks", columns: ["title"], where: [{ column: "id", op: "=", value: VALVE_TOO }] } }], usage, costCents: 0.2 },
+        { model: LOU_DEFAULT_MODELS.first, text: null, toolCalls: [{ id: "call_2", name: "propose", input: { changes: [{ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { assigned_user_id: "me" } }] } }], usage, costCents: 0.2 },
+        { model: LOU_DEFAULT_MODELS.first, text: "[[rows L1: title]]", toolCalls: [], usage, costCents: 0.2 },
+      ];
+      const told: string[] = [];
+      const ask = async (request: LouRequest): Promise<LouTurn> => {
+        for (const message of request.messages) if (message.role === "tool") told.push(message.content);
+        const next = turns.shift();
+        if (next === undefined) throw new Error("the model was asked once too often");
+        return next;
+      };
+      const asker: LouAsker = { companyId: OURS, userId: OWNER_ID, role: "owner", plan: "starter", name: "Sample Owner", workspace: "Sample Plumbing" };
+      const said = [{ role: "user", content: "Give me the valve task." }];
+      const problems: string[] = [];
+      const answer = await louAnswer(env, getDb(env), asker, said, {
+        ask,
+        embedder: { embed: async (question: string) => sampleNumbers(question), spentCents: () => 0 },
+        proposes: true,
+        currency: () => Promise.resolve("usd"),
+        onProblem: (where, kind) => problems.push(`${where} ${kind}`),
+      });
+      expect(problems).toEqual([]);
+      expect(answer.outcome).toBe("answered");
+      expect(answer.waiting.lost).toBe(false);
+      expect(answer.waiting.cards).toHaveLength(1);
+      expect(answer.waiting.cards[0]?.card).toMatchObject({
+        title: "Change a task",
+        about: { text: "Replace the valve", which: `#${numbers[VALVE_TOO]}`, quoted: false },
+        lines: [{ label: "Assigned to", now: [{ text: "Sample Owner", which: "Owner", quoted: false }], was: [{ text: "Nobody", which: null, quoted: false }] }],
+        press: "crew_change",
+      });
+      // The model was told nothing that names a record, and no proposal's id.
+      for (const kind of [VALVE_TOO, OWNER_ID, answer.waiting.cards[0]?.id ?? "none"]) expect(told.join("\n")).not.toContain(kind);
+      const rows = kept();
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ own: answer.waiting.cards[0]?.id, set: answer.waiting.cards[0]?.set, user: OWNER_ID, op: "PATCH /v1/tasks/:id", record: VALVE_TOO, status: "waiting" });
+      expect(JSON.parse(rows[0]?.body ?? "null")).toEqual({ assigned_user_id: OWNER_ID });
+      expect(rows[0]?.saw).toBe((await see([proposal("PATCH /v1/tasks/:id", { id: VALVE_TOO }, { assigned_user_id: OWNER_ID })]))[0]?.mark);
+      expect(h.sql(`copy (select assigned_user_id is null from public.tasks where id = '${VALVE_TOO}') to stdout;`).trim()).toBe("t");
+    });
   });
 });

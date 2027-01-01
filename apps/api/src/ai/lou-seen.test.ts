@@ -349,3 +349,123 @@ describe("what a record holds now", () => {
     expect(seen === undefined ? "none" : louCard(later, seen, showing)).toBeNull();
   });
 });
+
+describe("the mark of what was read for a card", () => {
+  const change = proposal("PATCH /v1/tasks/:id", { id: id(1) }, { assignee_ids: [id(3)] });
+  const task = { lou_id: id(1), lou_part: null, name: "Fix the tap", number: 7, was_assignee_ids: [id(2)], was_assigned_user_id: id(2) };
+  const member = { lou_id: id(2), lou_part: null, name: "Sample Member", role: "member" };
+  const owner = { lou_id: id(3), lou_part: null, name: "Sample Owner", role: "owner" };
+  /** A reader that hands back of what a record held only the fields the read asked for, as the database does. */
+  const exactly = (tables: Record<string, LouRow[]>): LouReader => {
+    const reader = reading(tables);
+    return {
+      read: async (query) => (await reader.read(query)).map((row) => Object.fromEntries(Object.entries(row).filter(([column]) => !column.startsWith("was_") || query.text.includes(`as "${column}"`)))),
+    };
+  };
+  const mark = async (tables: Record<string, LouRow[]>, more: { locale?: "en" | "fr"; currency?: string | null; of?: LouProposal } = {}) => {
+    const [seen] = await louSee([more.of ?? change], { reader: exactly(tables), showing: { ...showing, locale: more.locale ?? "en" }, currency: more.currency === undefined ? "usd" : more.currency });
+    return seen?.mark ?? "none";
+  };
+  const AS_READ = { tasks: [task], profiles: [member, owner] };
+
+  it("is the same for the same read, in either language and whatever order the fields and the records came in", async () => {
+    const first = await mark(AS_READ);
+    expect(first).toMatch(/^[0-9a-f]{64}$/u);
+    await expect(mark(AS_READ)).resolves.toBe(first);
+    await expect(mark(AS_READ, { locale: "fr" })).resolves.toBe(first);
+    const turned = { number: 7, was_assigned_user_id: id(2), name: "Fix the tap", was_assignee_ids: [id(2)], lou_part: null, lou_id: id(1) };
+    await expect(mark({ tasks: [turned], profiles: [owner, member] })).resolves.toBe(first);
+  });
+
+  it("differs as soon as anything the card was made from does", async () => {
+    const first = await mark(AS_READ);
+    const others = [
+      // The record it changes: its name, what says which, what it holds now.
+      await mark({ ...AS_READ, tasks: [{ ...task, name: "Fix the taps" }] }),
+      await mark({ ...AS_READ, tasks: [{ ...task, number: 8 }] }),
+      await mark({ ...AS_READ, tasks: [{ ...task, was_assignee_ids: [id(2), id(3)] }] }),
+      await mark({ ...AS_READ, tasks: [{ ...task, was_assignee_ids: [] }] }),
+      await mark({ ...AS_READ, tasks: [{ ...task, was_assigned_user_id: null }] }),
+      // A record it only names: the one it gives the task to, and the one who had it.
+      await mark({ ...AS_READ, profiles: [member, { ...owner, name: "Sample Admin" }] }),
+      await mark({ ...AS_READ, profiles: [member, { ...owner, role: "admin" }] }),
+      await mark({ ...AS_READ, profiles: [{ ...member, name: "Pat Lane" }, owner] }),
+      // One that can no longer be read.
+      await mark({ ...AS_READ, profiles: [member] }),
+      await mark({ ...AS_READ, tasks: [] }),
+      // The currency amounts are said in.
+      await mark(AS_READ, { currency: "cad" }),
+      await mark(AS_READ, { currency: null }),
+    ];
+    for (const other of others) expect(other).toMatch(/^[0-9a-f]{64}$/u);
+    expect(new Set([first, ...others]).size).toBe(others.length + 1);
+  });
+
+  it("differs when the record holds something else in a field the request sets, although nothing it is called by changed", async () => {
+    const later = proposal("PATCH /v1/tasks/:id", { id: id(1) }, { due_on: "2027-03-20" });
+    const due = (on: string | null) => mark({ tasks: [{ ...task, was_due_on: on, was_due_at: null }] }, { of: later });
+    const first = await due("2027-03-15");
+    await expect(due("2027-03-15")).resolves.toBe(first);
+    await expect(due("2027-03-16")).resolves.not.toBe(first);
+    await expect(due(null)).resolves.not.toBe(first);
+    // A field the request does not set is not read, so it is no part of the mark.
+    await expect(mark({ tasks: [{ ...task, was_due_on: "2027-03-15", was_due_at: null, was_title: "Anything" }] }, { of: later })).resolves.toBe(first);
+  });
+
+  it("is the same whatever order the request names its records in", async () => {
+    const both = (ids: string[]) => mark(AS_READ, { of: proposal("PATCH /v1/tasks/:id", { id: id(1) }, { assignee_ids: ids }) });
+    await expect(both([id(3), id(2)])).resolves.toBe(await both([id(2), id(3)]));
+  });
+
+  it("is of this request and of the place each record has in it", async () => {
+    const tasks = { tasks: [task, { ...task, lou_id: id(9), name: "Check the pump", number: 9 }] };
+    // Two requests that read the same of the same record.
+    const remove = await mark(tasks, { of: proposal("DELETE /v1/tasks/:id", { id: id(1) }) });
+    await expect(mark(tasks, { of: proposal("PUT /v1/tasks/:id/reminders", { id: id(1) }, {}) })).resolves.not.toBe(remove);
+    // The same two records, each in the other's place.
+    const unlink = (from: string, other: string) => mark(tasks, { of: proposal("DELETE /v1/tasks/:id/links/:otherId", { id: from, otherId: other }) });
+    const one = await unlink(id(1), id(9));
+    await expect(unlink(id(1), id(9))).resolves.toBe(one);
+    await expect(unlink(id(9), id(1))).resolves.not.toBe(one);
+  });
+
+  it("is of this request on this record: the same rows read for another are another mark", async () => {
+    const first = await mark(AS_READ);
+    const both = { tasks: [task, { ...task, lou_id: id(9) }], profiles: [member, owner] };
+    await expect(mark(both)).resolves.toBe(first);
+    await expect(mark(both, { of: proposal("PATCH /v1/tasks/:id", { id: id(9) }, { assignee_ids: [id(3)] }) })).resolves.not.toBe(first);
+    await expect(mark(AS_READ, { of: proposal("DELETE /v1/tasks/:id", { id: id(1) }) })).resolves.not.toBe(first);
+  });
+
+  it("tells a part that moved under another record from one that stayed", async () => {
+    const phone = proposal("DELETE /v1/contacts/:id/phones/:phoneId", { id: id(1), phoneId: id(4) });
+    const tables = (under: string) => ({ contacts: [{ lou_id: id(1), lou_part: null, name: "Avery Stone", number: "+12125550101" }], contact_phones: [{ lou_id: id(4), lou_part: under, name: "+12125550102" }] });
+    const stayed = await mark(tables(id(1)), { of: phone });
+    await expect(mark(tables(id(1)), { of: phone })).resolves.toBe(stayed);
+    await expect(mark(tables(id(5)), { of: phone })).resolves.not.toBe(stayed);
+  });
+
+  it("makes no mark of a value that has no text of its own: two of them would read alike", async () => {
+    const holding = (value: unknown) => mark({ tasks: [{ ...task, name: "Fix the tap", number: value }], profiles: [member, owner] });
+    for (const odd of [new Date("2027-03-20T15:00:00Z"), new Map([["a", 1]]), Number.NaN, Number.POSITIVE_INFINITY, 12n, () => 1, Symbol("a"), new URL("https://example.com/a"), /a/u]) {
+      await expect(holding(odd)).rejects.toThrow(TypeError);
+    }
+    // What the database does hand over: text, a number, yes or no, nothing, a list, a plain record.
+    for (const plain of ["7", 7, true, null, undefined, [1, "a", null], { a: [{ b: null }] }, Object.create(null)]) {
+      await expect(holding(plain)).resolves.toMatch(/^[0-9a-f]{64}$/u);
+    }
+    // And each of those reads as itself.
+    await expect(holding(7)).resolves.not.toBe(await holding("7"));
+    await expect(holding([1, 2])).resolves.not.toBe(await holding([2, 1]));
+    await expect(holding(null)).resolves.not.toBe(await holding("null"));
+    await expect(holding({ a: 1, b: 2 })).resolves.toBe(await holding({ b: 2, a: 1 }));
+  });
+
+  it("gives each proposal of an answer its own mark, and holds nothing of what it was made from", async () => {
+    const other = proposal("PATCH /v1/tasks/:id", { id: id(9) }, { assignee_ids: [id(3)] });
+    const seen = await louSee([change, other, change], { reader: reading({ tasks: [task, { ...task, lou_id: id(9), name: "Check the pump" }], profiles: [member, owner] }), showing, currency: "usd" });
+    expect(seen.map((one) => one.mark.length)).toEqual([64, 64, 64]);
+    expect(seen[0]?.mark).toBe(seen[2]?.mark);
+    expect(seen[1]?.mark).not.toBe(seen[0]?.mark);
+  });
+});
