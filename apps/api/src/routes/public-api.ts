@@ -578,6 +578,8 @@ publicApiRoutes.post(
               created_by_user_id: c.get("userId"),
               creation_origin: "api",
               ...fields,
+              // D329: somebody who was here before is changed by this, and the history says by whom.
+              ...(existing ? { updated_by_user_id: c.get("userId") } : {}),
             },
             { onConflict: "company_id,phone_e164" },
           )
