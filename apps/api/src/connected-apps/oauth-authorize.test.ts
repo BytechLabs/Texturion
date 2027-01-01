@@ -58,10 +58,15 @@ async function open(query: Record<string, string> | string, options: Options = {
 }
 
 const goesTo = (response: Response) => new URL(response.headers.get("Location")!);
+/** What rides after the `#` of the page's address, which no server is sent. */
+const afterTheHash = (page: URL) => new URLSearchParams(page.hash.slice(1));
 /** What the ticket in the page's address holds, read the way the page's own request is read. */
 async function held(page: URL) {
-  expect([...page.searchParams.keys()]).toEqual(["ticket"]);
-  const read = await readAllowTicket(keyring, page.searchParams.get("ticket"), new Date());
+  // Nothing of it is in the part of the address a server or a log sees.
+  expect(page.search).toBe("");
+  expect(page.hash.startsWith("#ticket=")).toBe(true);
+  expect([...afterTheHash(page).keys()]).toEqual(["ticket"]);
+  const read = await readAllowTicket(keyring, afterTheHash(page).get("ticket"), new Date());
   if (!read.ours || read.ranOut) throw new Error("the page was handed no ticket of ours");
   return read;
 }
@@ -100,7 +105,7 @@ describe("GET /oauth/authorize", () => {
     const page = goesTo(await open({ ...asked, problem: "wait", next: "https://elsewhere.example", resource: `${API_ORIGIN}/mcp` }));
     // Where it works was the app's own, or the browser would not be here, so that is not said again.
     expect((await held(page)).asked).toEqual(asked);
-    expect(page.search).not.toContain("elsewhere");
+    expect(page.href).not.toContain("elsewhere");
   });
 
   it("hands over the permissions as they were read: each once, in one order, and none the app may not hold", async () => {
@@ -109,7 +114,7 @@ describe("GET /oauth/authorize", () => {
   });
 
   it("makes another ticket for the same request every time", async () => {
-    const tickets = await Promise.all([open(asked), open(asked)].map(async (one) => goesTo(await one).searchParams.get("ticket")));
+    const tickets = await Promise.all([open(asked), open(asked)].map(async (one) => afterTheHash(goesTo(await one)).get("ticket")));
     expect(new Set(tickets).size).toBe(2);
   });
 
