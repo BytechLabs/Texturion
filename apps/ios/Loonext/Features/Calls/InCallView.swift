@@ -50,14 +50,19 @@ struct InCallView: View {
     /// stay on screen (and the scroll backstop guarantees reachability below).
     @Environment(\.verticalSizeClass) private var vSizeClass
     @Environment(\.appLocale) private var appLocale
+    @Environment(\.dynamicTypeSize) private var textSize
 
     private func t(_ key: String) -> String { AppStrings.translate(appLocale, key) }
 
     private var compactHeight: Bool { vSizeClass == .compact }
-    private var avatarSize: CGFloat { compactHeight ? 76 : 112 }
-    private var avatarRingInner: CGFloat { compactHeight ? 94 : 130 }
-    private var avatarRingOuter: CGFloat { compactHeight ? 110 : 150 }
-    private var avatarBlockHeight: CGFloat { compactHeight ? 112 : 152 }
+    /// A second call and large words need the room more than the circle does.
+    private var smallAvatar: Bool {
+        compactHeight || !otherCalls.isEmpty || textSize.isAccessibilitySize
+    }
+    private var avatarSize: CGFloat { smallAvatar ? 76 : 112 }
+    private var avatarRingInner: CGFloat { smallAvatar ? 94 : 130 }
+    private var avatarRingOuter: CGFloat { smallAvatar ? 110 : 150 }
+    private var avatarBlockHeight: CGFloat { smallAvatar ? 112 : 152 }
 
     private var snapshot: SoftphoneSnapshot { pictured ?? manager.state }
 
@@ -71,16 +76,26 @@ struct InCallView: View {
         snapshot.liveCalls.filter { $0.phase != .ringing }
     }
 
+    /// Held calls to swap back to.
+    private var otherCalls: [CallSnapshot] {
+        answeredCalls.filter { $0.id != featured?.id && $0.id != manager.consultation?.originalCallId }
+    }
+
     var body: some View {
-        // #180: the live-call surface fills the viewport and distributes its
-        // rhythm on tall screens, but scrolls the instant the fixed content
-        // (avatar, controls, End-call pill, Hide) can't fit — so no control is
-        // ever stranded on a short/square viewport.
-        GeometryReader { proxy in
-            ScrollView {
-                callColumn
-                    .frame(maxWidth: .infinity, minHeight: proxy.size.height)
+        // #180: what is between the two bars fills the screen, and scrolls the
+        // instant it can't fit. Ending the call never scrolls away.
+        VStack(spacing: 0) {
+            topBar
+            GeometryReader { proxy in
+                ScrollView {
+                    callColumn
+                        .frame(maxWidth: .infinity, minHeight: proxy.size.height)
+                }
+                .scrollBounceBehavior(.basedOnSize)
             }
+            endCallBar
+                .padding(.top, 12)
+                .padding(.bottom, compactHeight ? 8 : 16)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(BrandColor.insetDeep.ignoresSafeArea())
@@ -122,6 +137,11 @@ struct InCallView: View {
             serverAddressable = false
             noteLookupGaveUp = false
             guard let session = featured?.sessionId else { return }
+            if pictured != nil {
+                conversationId = session
+                serverAddressable = true
+                return
+            }
             for attempt in 0 ..< 4 {
                 if let facts = try? await manager.liveFacts(sessionId: session) {
                     conversationId = facts.conversation_id
@@ -150,12 +170,29 @@ struct InCallView: View {
         }
     }
 
-    /// The identity + controls + actions column. Its top rhythm collapses under
-    /// a compact vertical size class (landscape / square) so the whole surface
-    /// stays on screen; the scroll backstop covers anything shorter still.
+    private var topBar: some View {
+        HStack {
+            PaperIconButton(
+                systemImage: "chevron.down",
+                label: t("contactsTasks.hideCallScreen"),
+                action: onClose
+            )
+            Spacer()
+            if hasOtherRoute {
+                // The iPhone's own list of what sound can go to.
+                AudioRoutePicker()
+                    .frame(width: 44, height: 44)
+                    .background(BrandColor.paper, in: Circle())
+            }
+        }
+        .padding(.horizontal, 22)
+        .padding(.top, 8)
+    }
+
+    /// Who is on the line, the calls on hold and the controls.
     private var callColumn: some View {
         VStack(spacing: 0) {
-            Spacer().frame(height: compactHeight ? 14 : 48)
+            if !compactHeight { Spacer().frame(height: 8) }
 
             if let featured {
                 ZStack {
@@ -171,12 +208,12 @@ struct InCallView: View {
                     InitialsAvatar(name: featured.peerName, size: avatarSize)
                 }
                 .frame(height: avatarBlockHeight)
-                Spacer().frame(height: compactHeight ? 10 : 20)
+                Spacer().frame(height: smallAvatar ? 10 : 20)
                 let numberIsName = !featured.peerNumber.isEmpty
                     && (featured.peerName == featured.peerNumber || featured.peerName == formatPhone(featured.peerNumber))
                 Group {
                     if numberIsName {
-                        CopyablePhoneNumber(number: featured.peerNumber, label: featured.peerName)
+                        CopyablePhoneNumber(number: featured.peerNumber, label: featured.peerName, minimumHeight: 44)
                     } else {
                         Text(featured.peerName).kerning(-0.26)
                     }
@@ -184,13 +221,14 @@ struct InCallView: View {
                     .font(.display(26))
                     .foregroundStyle(BrandColor.ink)
                     .multilineTextAlignment(.center)
+                    .padding(.horizontal, 22)
                 if !featured.peerNumber.isEmpty, !numberIsName {
-                    CopyablePhoneNumber(number: featured.peerNumber)
+                    CopyablePhoneNumber(number: featured.peerNumber, minimumHeight: 44)
                         .font(.golos(12.5))
                         .foregroundStyle(BrandColor.muted600)
-                        .padding(.top, 4)
+                } else {
+                    Spacer().frame(height: 8)
                 }
-                Spacer().frame(height: 8)
                 CallPhaseLine(call: featured)
             }
 
@@ -203,19 +241,17 @@ struct InCallView: View {
                     .padding(.horizontal, 24)
             }
 
-            // Other calls: held lines to swap back to.
-            let others = answeredCalls.filter { $0.id != featured?.id && $0.id != manager.consultation?.originalCallId }
-            if !others.isEmpty {
+            if !otherCalls.isEmpty {
                 Spacer().frame(height: 16)
                 VStack(spacing: 8) {
-                    ForEach(others) { other in
+                    ForEach(otherCalls) { other in
                         OtherCallRow(call: other, manager: manager)
                     }
                 }
                 .padding(.horizontal, 22)
             }
 
-            Spacer(minLength: compactHeight ? 16 : 0)
+            Spacer(minLength: 16)
 
             if let consultation = manager.consultation {
                 ConsultActions(
@@ -228,27 +264,7 @@ struct InCallView: View {
             if let featured {
                 controls(for: featured)
             }
-
-            Spacer().frame(height: compactHeight ? 16 : 22)
-
-            endCallBar
-
-            Spacer().frame(height: 14)
-            HStack {
-                Button(t("contactsTasks.hide"), action: onClose)
-                    .buttonStyle(.secondary)
-                    .controlSize(.small)
-                    .accessibilityLabel(t("contactsTasks.hideCallScreen"))
-                if hasOtherRoute {
-                    Spacer()
-                    // The iPhone's own list of what sound can go to.
-                    AudioRoutePicker()
-                        .frame(width: 44, height: 44)
-                        .background(BrandColor.paper, in: Circle())
-                }
-            }
-            .padding(.horizontal, 22)
-            Spacer().frame(height: 16)
+            Spacer().frame(height: 10)
         }
     }
 
@@ -331,10 +347,10 @@ struct InCallView: View {
                     on: false,
                     systemImage: "text.bubble",
                     label: t("contactsTasks.addNoteAction"),
-                    title: noteControlLabel(
+                    title: t(noteControlKey(
                         linked: conversationId != nil,
                         resolving: conversationId == nil && !noteLookupGaveUp
-                    ),
+                    )),
                     enabled: conversationId != nil
                 ) {
                     if let conversationId { openConversation(conversationId) }
@@ -378,20 +394,21 @@ private struct ControlToggle: View {
                         on ? BrandColor.ink : BrandColor.paper,
                         in: Circle()
                     )
+                    .opacity(enabled ? 1 : 0.4)
                 if let title {
                     Text(title)
                         .font(.golos(10.5, weight: on ? .bold : .semibold))
                         .foregroundStyle(on ? BrandColor.ink : BrandColor.muted700)
-                        // Larger than this, the words under the buttons run into each other.
-                        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
                 }
             }
+            // Larger than this, the symbols leave their circles and the words
+            // under them run into each other.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
-        .opacity(enabled ? 1 : 0.4)
         .accessibilityLabel(label)
         // Announce the on/off state (e.g. "Speaker, selected") — the toggle was
         // otherwise a silent icon flip for VoiceOver.
@@ -789,6 +806,7 @@ func callsFixture(onHold: Bool) -> SoftphoneSnapshot {
             peerName: name,
             peerNumber: number,
             phase: phase,
+            sessionId: id,
             activeSince: phase == .active ? Date().addingTimeInterval(-272) : nil
         )
     }

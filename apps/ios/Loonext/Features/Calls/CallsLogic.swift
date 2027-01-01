@@ -6,14 +6,14 @@ import Foundation
 /// imports so they unit-test without a device.
 
 /// #516 — the Note control's title while its conversation link is still being
-/// found, mirroring Android's `noteControlLabel`.
+/// found, mirroring Android's `noteControlKey`.
 ///
 /// A plain greyed "Note" read as broken to the founder (#202), and an absent
 /// one read as a missing feature (#516). Saying "Linking…" says which of the
 /// two this is, and stops saying it the moment the lookup gives up so the
 /// control never promises a wait that is already over.
-func noteControlLabel(linked: Bool, resolving: Bool) -> String {
-    !linked && resolving ? "Linking…" : "Note"
+func noteControlKey(linked: Bool, resolving: Bool) -> String {
+    !linked && resolving ? "contactsTasks.linking" : "contactsTasks.note"
 }
 
 /// Who called: contact > CNAM dip > formatted number, else nil.

@@ -434,8 +434,8 @@ fun routeTapTarget(toggle: AudioRoute, lit: Boolean): AudioRoute =
  * link is still resolving after answer (a plain greyed Note read as broken),
  * "Note" once linked or once resolution has genuinely given up.
  */
-fun noteControlLabel(linked: Boolean, resolving: Boolean): String =
-    if (!linked && resolving) "Linking…" else "Note"
+fun noteControlKey(linked: Boolean, resolving: Boolean): String =
+    if (!linked && resolving) "contactsTasks.linking" else "contactsTasks.note"
 
 // ------------------------------------------------------ #204 living backdrop
 
