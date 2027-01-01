@@ -1764,7 +1764,7 @@ describe("PATCH /v1/messages/:id — pin state (#3)", () => {
   });
 
   it("answers with who else got the text by name, as the lists do", async () => {
-    const stubs = pinStubs({ direction: "inbound", also_to: ["+14155550101"] } as Partial<MessageRow>);
+    const stubs = pinStubs({ direction: "inbound", also_to: ["+14155550101"] });
     stubFetch(
       ...stubs.all,
       stubRoute(restMatch(env, "GET", "contacts"), () => [{ id: "c9", name: "Dana Sample", phone_e164: "+14155550101" }]).route,
