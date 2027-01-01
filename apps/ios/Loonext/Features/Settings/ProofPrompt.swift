@@ -14,7 +14,7 @@ final class ProofPromptWindow {
 
     private init() {}
 
-    func show(_ demand: ProofDemand, graph: AppGraph, scheme: ColorScheme?) {
+    func show(_ demand: ProofDemand, graph: AppGraph, scheme: ColorScheme) {
         guard window == nil else { return }
         guard let scene = UIApplication.shared.connectedScenes
             .compactMap({ $0 as? UIWindowScene })
@@ -23,12 +23,14 @@ final class ProofPromptWindow {
             ProofDesk.shared.answer(false)
             return
         }
-        let host = UIHostingController(rootView: ProofPrompt(graph: graph, demand: demand, scheme: scheme))
+        let host = UIHostingController(rootView: ProofPrompt(graph: graph, demand: demand))
         host.view.backgroundColor = .clear
         let created = UIWindow(windowScene: scene)
         // Over the app and everything it presents, under the cover of a locked app.
         created.windowLevel = .normal + 1
         created.rootViewController = host
+        // The app's own light or dark, which a new window doesn't know.
+        created.overrideUserInterfaceStyle = scheme == .dark ? .dark : .light
         windowBefore = scene.windows.first { $0.isKeyWindow }
         window = created
         created.makeKeyAndVisible()
@@ -75,7 +77,6 @@ struct ProofPromptHost: ViewModifier {
 private struct ProofPrompt: View {
     let graph: AppGraph
     let demand: ProofDemand
-    let scheme: ColorScheme?
 
     @State private var isShown = false
     @State private var isGiven = false
@@ -110,7 +111,6 @@ private struct ProofPrompt: View {
                 .environment(\.locale, UiLocale.platformLocale(appLocale))
                 .appFont()
                 .tint(BrandColor.olive)
-                .preferredColorScheme(scheme)
             }
             .task {
                 isShown = true
