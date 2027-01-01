@@ -12521,3 +12521,23 @@ function does today somebody had to find the newest of several files that wrote 
   never cleared.
 - **A test asks for a function, a trigger or a table by its name**, never for a file
   (`packages/shared/src/state-machines/migration-text.ts`), so this can be done again.
+
+## D340 - anybody can try Loonext before they sign up
+
+Signing up asks for a card before anybody has sent a text, so people decided from pictures.
+They can press around in the real app first, in a sample business that answers them.
+
+- **It is the real app on an address of its own**, with a made-up plumbing business in it. What changes in the app changes there too, and nobody draws a demo twice.
+- **What somebody types there stays in their browser.** A small part of the page answers what the app asks. We only count pages and errors, as on the website. There is no account, no number, no text, no call and no cost, and nothing for somebody to misuse. Closing the page forgets it.
+- **The address is its own** because the browser then keeps its storage and cookies apart from a signed-in crew's. The build refuses the app's own address for it.
+- **It starts in a conversation with a customer who needs help now.** They answer a moment after the visitor does, and a task, a booking and a tag work as they do in a workspace.
+- **One line at the top says that it is a sample and that nothing is sent**, with the way to a number of one's own. What the sample doesn't have says so.
+- **It speaks English as a business in the United States and French as one in Quebec.**
+- **It is off** until `NEXT_PUBLIC_TRY_ORIGIN` is set, and nothing on the website names it before that.
+
+## D342 - nobody outside signs in to the database, PostHog included
+
+PostHog read a few views in the database as `posthog_reader` (D146, D147). That works only when
+the database takes connections from PostHog's computers. The server now sends the numbers itself,
+once an hour, as the event `ops_snapshot`: files, their bytes, open calls and stuck calls. Totals
+only, with no id, name or number. The login and its views are gone.

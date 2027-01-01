@@ -19,8 +19,10 @@
  * apex for free.
  */
 import { isAppSurfacePath } from "@/lib/app-surface";
+import { isProtectedPath } from "@/lib/auth/redirects";
 import { BLOG_POSTS } from "@/lib/marketing/blog";
 import { SITE_URL } from "@/lib/marketing/site";
+import { FIRST } from "@/lib/try/ids";
 
 /**
  * Decide the cross-host redirect (an absolute URL) for a request, or null to
@@ -123,4 +125,30 @@ export function decideBlogRoute(args: {
     return { kind: "rewrite", pathname: `/blog/${slug}` };
   }
   return { kind: "redirect", url: `${SITE_URL}${pathname}${search}` };
+}
+
+/** What the middleware should do with a request on the host of the sample business (D340). */
+export type TryRoute = { kind: "show" } | { kind: "redirect"; url: string };
+
+/**
+ * The sample business has a host of its own, so the browser keeps its cookies and storage apart from
+ * a signed-in crew's. Nobody signs in there: the app's pages open, signing up is on the app's own
+ * host, and everything else is the website's.
+ */
+export function decideTryRoute(args: {
+  host: string | null;
+  pathname: string;
+  search: string;
+  tryOrigin: string | undefined;
+  appOrigin: string | undefined;
+}): TryRoute | null {
+  const { host, pathname, search, tryOrigin, appOrigin } = args;
+  if (!tryOrigin || !host || !URL.canParse(tryOrigin)) return null;
+  const sample = new URL(tryOrigin);
+  if (host.toLowerCase() !== sample.host) return null;
+  if (pathname === "/") return { kind: "redirect", url: `${sample.origin}/inbox/${FIRST}${search}` };
+  const isSetup = pathname === "/onboarding" || pathname.startsWith("/onboarding/");
+  if (isProtectedPath(pathname) && !isSetup) return { kind: "show" };
+  const home = isAppSurfacePath(pathname) && appOrigin ? new URL(appOrigin).origin : SITE_URL;
+  return { kind: "redirect", url: `${home}${pathname}${search}` };
 }

@@ -14,6 +14,8 @@ import { isOlderThan, updateRequirement } from '@loonext/shared';
 import type { AppReleasePolicy, UpdateRequirement } from '@loonext/shared';
 import { useQuery } from "@tanstack/react-query";
 
+import { isTrying } from "@/lib/try/host";
+
 /** This build, injected from package.json at build time (next.config.ts). */
 export const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION ?? null;
 
@@ -42,7 +44,7 @@ async function fetchPolicy(): Promise<AppReleasePolicy | null> {
     // no demands. Importing a validator into the app shell to reach a fail-open
     // endpoint would make a config mistake louder than the feature it guards.
     const origin = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "");
-    if (!origin) return null;
+    if (!origin || isTrying()) return null;
 
     const response = await fetch(`${origin}/app-release?platform=web`, {
       // No credentials: the endpoint is public, and sending them would be the

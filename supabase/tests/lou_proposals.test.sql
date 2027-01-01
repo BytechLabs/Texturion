@@ -27,6 +27,9 @@
 --   LQ-17 a set is answered in the order it was given, a proposal keeps what
 --         its card says beside the request, and none is written without the
 --         mark of what its person was shown
+--   LQ-18 one press for a set names the proposals its person was shown, and
+--         runs none unless they are exactly the ones that wait. Nobody who
+--         left the workspace presses or puts back
 
 \set ON_ERROR_STOP on
 
@@ -68,6 +71,13 @@ create function pg_temp.one(p_why text default 'because') returns jsonb language
     'why', p_why));
 $$;
 
+-- The changes of a set that one press covers and that wait, as a screen would name them.
+create function pg_temp.crew(p_set uuid) returns uuid[] language sql as $$
+  select coalesce(array_agg(p.id order by p.place), '{}')
+    from lou_private.proposals p
+   where p.set_id = p_set and p.status = 'waiting' and p.press = 'crew_change' and p.reaches = '{}';
+$$;
+
 -- LQ-1
 do $$
 declare
@@ -77,7 +87,7 @@ declare
     'public.api_lou_propose(uuid, uuid, jsonb, integer)',
     'public.api_lou_proposals_waiting(uuid, uuid)',
     'public.api_lou_press(uuid, uuid, uuid)',
-    'public.api_lou_press_set(uuid, uuid, uuid)',
+    'public.api_lou_press_set(uuid, uuid, uuid, uuid[])',
     'public.api_lou_pressed(uuid, uuid, integer, jsonb)',
     'public.api_lou_dismiss(uuid, uuid, uuid)',
     'public.api_lou_undo(uuid, uuid, uuid)',
@@ -434,14 +444,14 @@ begin
   end if;
 
   -- Not somebody else, not from another workspace, not a set that is nobody's.
-  select count(*) into v_n from public.api_lou_press_set(v_set, '22000000-0000-4000-8000-0000000000a1', '22000000-0000-4000-8000-000000000001');
+  select count(*) into v_n from public.api_lou_press_set(v_set, '22000000-0000-4000-8000-0000000000a1', '22000000-0000-4000-8000-000000000001', pg_temp.crew(v_set));
   if v_n is distinct from 0::bigint then raise exception 'LQ-8: somebody else pressed a set'; end if;
-  select count(*) into v_n from public.api_lou_press_set(v_set, '22000000-0000-4000-8000-0000000000b1', '22000000-0000-4000-8000-000000000002');
+  select count(*) into v_n from public.api_lou_press_set(v_set, '22000000-0000-4000-8000-0000000000b1', '22000000-0000-4000-8000-000000000002', pg_temp.crew(v_set));
   if v_n is distinct from 0::bigint then raise exception 'LQ-8: a set was pressed from another workspace'; end if;
-  select count(*) into v_n from public.api_lou_press_set(null, '22000000-0000-4000-8000-0000000000a1', '22000000-0000-4000-8000-000000000002');
+  select count(*) into v_n from public.api_lou_press_set(null, '22000000-0000-4000-8000-0000000000a1', '22000000-0000-4000-8000-000000000002', pg_temp.crew(v_set));
   if v_n is distinct from 0::bigint then raise exception 'LQ-8: no set was pressed and something came back'; end if;
 
-  select count(*) into v_n from public.api_lou_press_set(v_set, '22000000-0000-4000-8000-0000000000a1', '22000000-0000-4000-8000-000000000002');
+  select count(*) into v_n from public.api_lou_press_set(v_set, '22000000-0000-4000-8000-0000000000a1', '22000000-0000-4000-8000-000000000002', pg_temp.crew(v_set));
   if v_n is distinct from 2::bigint then
     raise exception 'LQ-8: one press of a set handed over % changes', v_n;
   end if;
@@ -453,11 +463,11 @@ begin
      or (select status from lou_private.proposals where set_id = v_other) is distinct from 'waiting' then
     raise exception 'LQ-8: the set press touched what it does not cover';
   end if;
-  select count(*) into v_n from public.api_lou_press_set(v_set, '22000000-0000-4000-8000-0000000000a1', '22000000-0000-4000-8000-000000000002');
+  select count(*) into v_n from public.api_lou_press_set(v_set, '22000000-0000-4000-8000-0000000000a1', '22000000-0000-4000-8000-000000000002', pg_temp.crew(v_set));
   if v_n is distinct from 0::bigint then raise exception 'LQ-8: a set was pressed twice'; end if;
   -- One that stopped waiting is not in the press.
   update lou_private.proposals set expires_at = now() - interval '1 second' where set_id = v_other;
-  select count(*) into v_n from public.api_lou_press_set(v_other, '22000000-0000-4000-8000-0000000000a1', '22000000-0000-4000-8000-000000000002');
+  select count(*) into v_n from public.api_lou_press_set(v_other, '22000000-0000-4000-8000-0000000000a1', '22000000-0000-4000-8000-000000000002', pg_temp.crew(v_other));
   if v_n is distinct from 0::bigint then raise exception 'LQ-8: a set was pressed after it stopped waiting'; end if;
 end $$;
 
@@ -648,7 +658,7 @@ begin
   if (select r.place from public.api_lou_press(v_id, a1, two) r) is distinct from 3 then
     raise exception 'LQ-17: the press does not say where the proposal stood';
   end if;
-  if (select array_agg(r.place order by r.place) from public.api_lou_press_set(v_set, a1, two) r)
+  if (select array_agg(r.place order by r.place) from public.api_lou_press_set(v_set, a1, two, pg_temp.crew(v_set)) r)
      is distinct from array[1, 2, 4, 5]::smallint[] then
     raise exception 'LQ-17: one press for a set does not say where each stood';
   end if;
@@ -661,7 +671,7 @@ begin
   if t.left_out is distinct from array['due_at', 'notes'] or t.more is distinct from true or t.saw is distinct from repeat('ab', 32) then
     raise exception 'LQ-17: what is waiting does not say what its card says beside';
   end if;
-  select r.* into t from public.api_lou_press_set(v_set, a1, two) r;
+  select r.* into t from public.api_lou_press_set(v_set, a1, two, pg_temp.crew(v_set)) r;
   if t.left_out is distinct from array['due_at', 'notes'] or t.more is distinct from true or t.saw is distinct from repeat('ab', 32) then
     raise exception 'LQ-17: one press for a set did not bring what its card says beside';
   end if;
@@ -771,6 +781,155 @@ begin
      is distinct from 'waiting false' then
     raise exception 'LQ-17: one person''s new answer ended a colleague''s proposal';
   end if;
+end $$;
+
+-- LQ-18
+do $$
+declare
+  a1 uuid := '22000000-0000-4000-8000-0000000000a1';
+  one uuid := '22000000-0000-4000-8000-000000000001';
+  two uuid := '22000000-0000-4000-8000-000000000002';
+  three uuid := '22000000-0000-4000-8000-000000000003';
+  v_rows jsonb;
+  v_ids uuid[];
+  v_set uuid;
+  v_other uuid;
+  v_careful uuid;
+  v_named jsonb;
+  v_names uuid[];
+  v_answer uuid[];
+  v_n bigint;
+  v_id uuid;
+  v_case text;
+  t record;
+begin
+  update lou_private.proposals set status = 'dismissed' where status = 'waiting';
+  -- Eight changes inside the crew and one that needs a press of its own.
+  select jsonb_agg(pg_temp.one('number ' || g) -> 0 order by g)
+           || jsonb_build_array((pg_temp.one('a deletion') -> 0) || '{"press":"careful"}'::jsonb)
+    into v_rows from generate_series(1, 8) g;
+  select array_agg(r.id order by r.at), min(r.set_id::text)::uuid into v_ids, v_set
+    from public.api_lou_propose(a1, two, v_rows, 30) with ordinality as r(id, set_id, at);
+  v_careful := v_ids[9];
+  v_ids := v_ids[1:8];
+  select r.id into v_other from public.api_lou_propose(a1, two, pg_temp.one('another answer'), 30) r;
+
+  -- Named wrongly, nothing is pressed, and the answer is the ones that wait, in their order, by id alone.
+  for v_case, v_named in select * from (values
+    ('one left out', to_jsonb(v_ids[1:7])),
+    ('one of another answer besides', to_jsonb(v_ids || v_other)),
+    ('one that needs a press of its own besides', to_jsonb(v_ids || v_careful)),
+    ('one named twice in place of another', to_jsonb(v_ids[1:7] || v_ids[1])),
+    ('one named twice besides', to_jsonb(v_ids || v_ids[1])),
+    ('one that is nobody''s in place of another', to_jsonb(v_ids[1:7] || gen_random_uuid())),
+    ('nothing in place of one', to_jsonb(v_ids[1:7]) || 'null'::jsonb),
+    ('only another answer''s', to_jsonb(array[v_other])),
+    ('none', '[]'::jsonb),
+    ('no names at all', 'null'::jsonb)
+  ) as cases(what, named) loop
+    if jsonb_typeof(v_named) = 'array' then
+      select coalesce(array_agg(nullif(e.one, 'null')::uuid order by e.at), '{}') into v_names
+        from jsonb_array_elements_text(v_named) with ordinality as e(one, at);
+      if v_case = 'nothing in place of one' then v_names := v_ids[1:7] || null::uuid; end if;
+    else
+      v_names := null;
+    end if;
+    select array_agg(r.id order by r.at), count(*) filter (where r.handed is distinct from false
+             or r.op is not null or r.body is not null or r.ids is not null or r.saw is not null or r.before is not null)
+      into v_answer, v_n
+      from public.api_lou_press_set(v_set, a1, two, v_names) with ordinality
+        as r(handed, id, set_id, op, ids, body, query, press, reaches, before, left_out, more, saw, place, at);
+    if v_n is distinct from 0::bigint then
+      raise exception 'LQ-18: with %, something of a request was handed over', v_case;
+    end if;
+    if v_answer is distinct from v_ids then
+      raise exception 'LQ-18: with %, the answer is not the ones that wait in their order', v_case;
+    end if;
+    if (select count(*) from lou_private.proposals p where p.set_id = v_set and p.status = 'waiting') is distinct from 9::bigint
+       or exists (select 1 from lou_private.proposals p where p.set_id = v_set and p.status = 'pressed')
+       or (select status from lou_private.proposals where id = v_other) is distinct from 'waiting' then
+      raise exception 'LQ-18: with %, a press that named the wrong ones used some up', v_case;
+    end if;
+  end loop;
+
+  -- The same request asked for again takes the third out of the set. The eight the first card showed no longer press.
+  perform public.api_lou_propose(a1, two, jsonb_build_array(v_rows -> 2), 30);
+  if (select status from lou_private.proposals where id = v_ids[3]) is distinct from 'dismissed' then
+    raise exception 'LQ-18: asking again did not take the third out, so this checks nothing';
+  end if;
+  select array_agg(r.id order by r.at), count(*) filter (where r.handed is distinct from false) into v_answer, v_n
+    from public.api_lou_press_set(v_set, a1, two, v_ids) with ordinality
+      as r(handed, id, set_id, op, ids, body, query, press, reaches, before, left_out, more, saw, place, at);
+  if v_n is distinct from 0::bigint or v_answer is distinct from (v_ids[1:2] || v_ids[4:8]) then
+    raise exception 'LQ-18: a set with one taken out was pressed as its first card showed it';
+  end if;
+  if exists (select 1 from lou_private.proposals p where p.set_id = v_set and p.status = 'pressed') then
+    raise exception 'LQ-18: a refused press of a set marked something pressed';
+  end if;
+
+  -- Somebody else, another workspace and somebody who left get nothing, though they name the right ones.
+  v_names := v_ids[1:2] || v_ids[4:8];
+  select count(*) into v_n from public.api_lou_press_set(v_set, a1, one, v_names);
+  if v_n is distinct from 0::bigint then raise exception 'LQ-18: somebody else was answered about a set'; end if;
+  select count(*) into v_n from public.api_lou_press_set(v_set, '22000000-0000-4000-8000-0000000000b1', two, v_names);
+  if v_n is distinct from 0::bigint then raise exception 'LQ-18: another workspace was answered about a set'; end if;
+  select count(*) into v_n from public.api_lou_press_set(v_set, a1, three, v_names);
+  if v_n is distinct from 0::bigint then raise exception 'LQ-18: somebody who left was answered about a set'; end if;
+  -- Nor are they told which ones wait when they name the wrong ones. One is in both workspaces, and the set is Two's.
+  select count(*) into v_n from public.api_lou_press_set(v_set, a1, one, v_ids[1:1]);
+  if v_n is distinct from 0::bigint then raise exception 'LQ-18: somebody else was told what waits in a set'; end if;
+  select count(*) into v_n from public.api_lou_press_set(v_set, '22000000-0000-4000-8000-0000000000b1', one, v_ids[1:1]);
+  if v_n is distinct from 0::bigint then raise exception 'LQ-18: another workspace was told what waits in a set'; end if;
+  if exists (select 1 from lou_private.proposals p where p.set_id = v_set and p.status = 'pressed') then
+    raise exception 'LQ-18: a press by somebody else marked something pressed';
+  end if;
+
+  -- Named exactly, in any order, the seven are handed over in the order they were proposed, and nothing else is.
+  select array_agg(r.id order by r.at), count(*) filter (where r.handed is distinct from true or r.saw is null or r.op is null)
+    into v_answer, v_n
+    from public.api_lou_press_set(v_set, a1, two, array[v_ids[8], v_ids[1], v_ids[5], v_ids[2], v_ids[7], v_ids[4], v_ids[6]])
+      with ordinality as r(handed, id, set_id, op, ids, body, query, press, reaches, before, left_out, more, saw, place, at);
+  if v_n is distinct from 0::bigint or v_answer is distinct from v_names then
+    raise exception 'LQ-18: the ones that wait, named exactly, were not handed over in the order they were proposed';
+  end if;
+  if (select array_agg(p.id order by p.place) from lou_private.proposals p where p.set_id = v_set and p.status = 'pressed') is distinct from v_names
+     or (select status from lou_private.proposals where id = v_careful) is distinct from 'waiting'
+     or (select status from lou_private.proposals where id = v_other) is distinct from 'waiting' then
+    raise exception 'LQ-18: one press for a set marked something other than what it named';
+  end if;
+  select count(*) into v_n from public.api_lou_press_set(v_set, a1, two, v_names);
+  if v_n is distinct from 0::bigint then raise exception 'LQ-18: a set was pressed twice'; end if;
+
+  -- Somebody who has left the workspace presses nothing and puts nothing back, and is in again once they are back.
+  -- Being in another workspace does not count: Two is in Roofing all the while, and no press comes from there.
+  insert into public.company_members (company_id, user_id, role) values ('22000000-0000-4000-8000-0000000000b1', two, 'member');
+  select r.id into v_id from public.api_lou_propose(a1, two, pg_temp.one('before leaving'), 30) r;
+  select set_id into v_set from lou_private.proposals where id = v_id;
+  select count(*) into v_n from public.api_lou_press(v_id, '22000000-0000-4000-8000-0000000000b1', two);
+  if v_n is distinct from 0::bigint then raise exception 'LQ-18: a proposal was pressed from another workspace'; end if;
+  select count(*) into v_n from public.api_lou_press_set(v_set, '22000000-0000-4000-8000-0000000000b1', two, array[v_set]);
+  if v_n is distinct from 0::bigint then raise exception 'LQ-18: another workspace of the same person was told what waits in a set'; end if;
+  update public.company_members set deactivated_at = now() where company_id = a1 and user_id = two;
+  select count(*) into v_n from public.api_lou_press(v_id, a1, two);
+  if v_n is distinct from 0::bigint then raise exception 'LQ-18: somebody who left pressed'; end if;
+  select count(*) into v_n from public.api_lou_press_set(v_set, a1, two, array[v_id]);
+  if v_n is distinct from 0::bigint then raise exception 'LQ-18: somebody who left pressed a set'; end if;
+  if (select status from lou_private.proposals where id = v_id) is distinct from 'waiting' then
+    raise exception 'LQ-18: a press by somebody who left changed the proposal';
+  end if;
+  update public.company_members set deactivated_at = null where company_id = a1 and user_id = two;
+  select count(*) into v_n from public.api_lou_press(v_id, a1, two);
+  if v_n is distinct from 1::bigint then raise exception 'LQ-18: somebody who is back could not press'; end if;
+  perform public.api_lou_pressed(v_id, a1, 200, '{"op":"PATCH /v1/tasks/:id"}'::jsonb);
+  update public.company_members set deactivated_at = now() where company_id = a1 and user_id = two;
+  select count(*) into v_n from public.api_lou_undo(v_id, a1, two);
+  if v_n is distinct from 0::bigint or (select undo_taken_at from lou_private.proposals where id = v_id) is not null then
+    raise exception 'LQ-18: somebody who left put a change back';
+  end if;
+  update public.company_members set deactivated_at = null where company_id = a1 and user_id = two;
+  select count(*) into v_n from public.api_lou_undo(v_id, a1, two);
+  if v_n is distinct from 1::bigint then raise exception 'LQ-18: somebody who is back could not put their change back'; end if;
+  delete from public.company_members where company_id = '22000000-0000-4000-8000-0000000000b1' and user_id = two;
 end $$;
 
 -- LQ-11

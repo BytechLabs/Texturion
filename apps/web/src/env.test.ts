@@ -32,6 +32,40 @@ describe("public env validation (SPEC §3, §10)", () => {
     });
   });
 
+  describe("the host of the sample business", () => {
+    const check = (sample: string, app: string | undefined = "https://app.loonext.com") => {
+      vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", VALID_URL);
+      vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", VALID_KEY);
+      vi.stubEnv("NEXT_PUBLIC_API_URL", VALID_API);
+      vi.stubEnv("NEXT_PUBLIC_APP_ORIGIN", app);
+      vi.stubEnv("NEXT_PUBLIC_BLOG_ORIGIN", "https://blog.loonext.com");
+      vi.stubEnv("NEXT_PUBLIC_TRY_ORIGIN", sample);
+      return importEnv();
+    };
+
+    it.each(["https://try.loonext.com", "http://localhost:3200"])("takes %s", async (sample) => {
+      const { publicEnv } = await check(sample);
+      expect(publicEnv.NEXT_PUBLIC_TRY_ORIGIN).toBe(sample);
+    });
+
+    it.each([
+      ["the app's own", "https://app.loonext.com"],
+      ["the app's own without https", "http://app.loonext.com"],
+      ["the website's", "https://loonext.com"],
+      ["the website's with www", "https://www.loonext.com"],
+      ["the blog's", "https://blog.loonext.com"],
+      ["one without https", "http://try.loonext.com"],
+      ["one with a slash at the end", "https://try.loonext.com/"],
+      ["one in capitals", "https://Try.loonext.com"],
+    ])("refuses %s", async (_, sample) => {
+      await expect(check(sample)).rejects.toThrow(/NEXT_PUBLIC_TRY_ORIGIN/);
+    });
+
+    it("refuses any while the app has no origin of its own", async () => {
+      await expect(check("https://try.loonext.com", "")).rejects.toThrow(/NEXT_PUBLIC_TRY_ORIGIN/);
+    });
+  });
+
   it("fails loudly and names the key when the Supabase URL is missing", async () => {
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", undefined);
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", VALID_KEY);

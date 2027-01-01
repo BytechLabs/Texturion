@@ -22,6 +22,7 @@ import { NewTaskDialog } from "@/components/tasks/new-task";
 import { CommandPalette } from "./command-palette";
 import { MobileTabBar } from "./mobile-tab-bar";
 import { Sidebar } from "./sidebar";
+import { TryBanner } from "./try-sample";
 import { WindowDropGuard } from "./window-drop-guard";
 
 const SIDEBAR_PREF_KEY = "loonext:sidebar-collapsed";
@@ -106,6 +107,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           column (status banner + destination) fills the rest. */}
         <Sidebar collapsed={collapsed} onToggleSidebar={toggleSidebar} />
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <TryBanner />
           <CallBar />
           {/* #100: no mobile top header — the bottom tab bar's avatar sheet now
             carries the workspace switcher, the copyable number(s), the

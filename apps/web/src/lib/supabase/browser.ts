@@ -3,6 +3,8 @@ import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { publicEnv } from "@/env";
+import { isTrying } from "@/lib/try/host";
+import { tryClient } from "@/lib/try/session";
 import { SUPABASE_COOKIE_OPTIONS } from "./cookie-options";
 
 let client: SupabaseClient | undefined;
@@ -13,6 +15,7 @@ let client: SupabaseClient | undefined;
  * instance per tab: auth state, realtime socket, and token refresh share it.
  */
 export function getSupabaseBrowser(): SupabaseClient {
+  if (isTrying()) return tryClient;
   client ??= createBrowserClient(
     publicEnv.NEXT_PUBLIC_SUPABASE_URL,
     publicEnv.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,

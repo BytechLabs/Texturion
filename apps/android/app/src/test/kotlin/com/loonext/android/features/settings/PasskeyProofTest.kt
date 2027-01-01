@@ -4,6 +4,9 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -21,6 +24,7 @@ import com.loonext.android.ui.theme.LoonextTheme
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -55,6 +59,8 @@ class PasskeyProofTest {
     private var letIn = 0
     private val confirmed = mutableListOf<String?>()
     private var wayBack: String? = null
+    private var isChecking by mutableStateOf(false)
+    private var wasRefused by mutableStateOf(false)
 
     private fun has(vararg factors: String, ceremony: String = "request") {
         server.answer("GET /v1/mfa", """{"enrolled":true,"factors":[${factors.joinToString(",")}]}""")
@@ -92,8 +98,8 @@ class PasskeyProofTest {
                     HandoverConfirmDialog(
                         graph = server.graph,
                         kind = kind,
-                        pending = false,
-                        rejected = false,
+                        pending = isChecking,
+                        rejected = wasRefused,
                         onConfirm = { confirmed += it },
                         onResend = {},
                         onDismiss = {},
@@ -252,6 +258,27 @@ class PasskeyProofTest {
         window.keepPicture("passkey-confirm-code")
         window.press("Use my passkey")
         window.waitUntil("the passkey is asked for") { window.canPress("Use a code instead") }
+    }
+
+    @Test
+    fun `what was refused one way isn't said about the other`() {
+        has(PASSKEY, APP)
+        wasRefused = true
+        dialog()
+        val window = WindowReader(compose)
+        fun saysPasskey() = window.shows("We couldn't confirm it's you. Try again.")
+        fun saysCode() = window.shows("That code didn't work", partly = true)
+        window.waitUntil("the refusal") { saysPasskey() }
+        window.press("Use a code instead")
+        window.waitUntil("the code is asked for") { window.shows("I don't have my authenticator") }
+        assertFalse("no code was refused yet", saysCode())
+        isChecking = true
+        window.waitUntil("the code is being checked") { !window.canPress("I don't have my authenticator") }
+        isChecking = false
+        window.waitUntil("this one was refused") { saysCode() }
+        window.press("Use my passkey")
+        window.waitUntil("the passkey is asked for") { window.canPress("Use a code instead") }
+        assertFalse("nobody used the passkey yet", saysPasskey())
     }
 
     @Test

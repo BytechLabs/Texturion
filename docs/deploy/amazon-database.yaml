@@ -33,8 +33,9 @@ Resources:
   # Every Cloudflare customer shares them, so this keeps out most of the internet
   # and is not a lock. The lock is the sign-in: api_server has a long random
   # password, the owner has tokens only, and a refused sign-in raises an alarm.
-  # Each Hyperdrive asks for fewer connections than its role may have: 40 of 50 for
-  # api_server and 10 of 15 for auth_server (supabase/migrations/20261231234000).
+  # Each Hyperdrive opens far fewer connections than its role may have: 12 for
+  # api_server and 5 for auth_server. Every one takes memory on a small server, and 40 at
+  # once filled it: answers took seconds. scripts/ops/verify-hyperdrive.mjs keeps them low.
   # Both have caching off, or they would answer from before a change.
   Door:
     Type: AWS::EC2::SecurityGroup

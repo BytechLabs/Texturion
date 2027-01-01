@@ -99,6 +99,7 @@ object AuthStrings : AppStrings.Section {
         "auth.googleCancelled" to "Google sign-in was cancelled.",
         "auth.googleNotConfigured" to "Google sign-in isn't set up for this app yet.",
         "auth.googleExpired" to "That Google sign-in expired. Start it again.",
+        "auth.testPhone" to "A test phone can't make an account or get a code.",
         // The CSRF refusal. Deliberately says what happened without naming the
         // mechanism: the person who meets it did nothing wrong and can only
         // start again, and "state mismatch" tells them nothing they can act on.
@@ -216,6 +217,8 @@ object AuthStrings : AppStrings.Section {
         "auth.googleNoBrowser" to
             "Aucun navigateur n'est disponible pour la connexion avec Google.",
         "auth.googleCancelled" to "La connexion avec Google a été annulée.",
+        "auth.testPhone" to
+            "Un téléphone de test ne peut ni créer de compte ni recevoir de code.",
         "auth.googleNotConfigured" to
             "La connexion avec Google n'est pas encore configurée pour cette application.",
         "auth.googleExpired" to "Cette connexion avec Google a expiré. Recommencez.",
