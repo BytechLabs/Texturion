@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.35.0](https://github.com/BytechLabs/Texturion/compare/shared-v0.34.0...shared-v0.35.0) (2027-01-01)
+
+
+### Features
+
+* **api:** whoever says they are on their way goes on the visit ([0f5db93](https://github.com/BytechLabs/Texturion/commit/0f5db93da8d20db56bfcbb15dc0e94d1506da2b3))
+* **clients:** a task made from a text gets a short name ([cc5c04d](https://github.com/BytechLabs/Texturion/commit/cc5c04de585cff56c0786b820fdf735d4fc19fd1))
+* **clients:** colleagues' changes show at once, nothing is lost ([#1643](https://github.com/BytechLabs/Texturion/issues/1643)) ([2503f2c](https://github.com/BytechLabs/Texturion/commit/2503f2c69e0395f7937c937e49ea7a941f364417))
+* **clients:** nothing speaks of a crew when you work alone ([a982a7c](https://github.com/BytechLabs/Texturion/commit/a982a7c48bd72b38e84611471fe9d21e08f2872d))
+* **clients:** push today's visits back when you run late ([e8afff4](https://github.com/BytechLabs/Texturion/commit/e8afff4ac1addf0052a7479e8d46f594c5747e38))
+* **web:** people can try Loonext before they sign up ([#1665](https://github.com/BytechLabs/Texturion/issues/1665)) ([a065e9c](https://github.com/BytechLabs/Texturion/commit/a065e9c5880412a7ac808a17544a2e426887dab4))
+
+
+### Bug Fixes
+
+* **api:** customers can call while a payment is late ([#1668](https://github.com/BytechLabs/Texturion/issues/1668)) ([dc929f2](https://github.com/BytechLabs/Texturion/commit/dc929f2778603f23512764cf1560b26509d295f7))
+
+
+### Performance
+
+* **api:** three slow database questions are quick ([#1659](https://github.com/BytechLabs/Texturion/issues/1659)) ([e7607ec](https://github.com/BytechLabs/Texturion/commit/e7607ecc23f2f235fc5dd27ccfc259388c1667b4))
+
 ## [0.34.0](https://github.com/BytechLabs/Texturion/compare/shared-v0.33.0...shared-v0.34.0) (2027-01-01)
 
 

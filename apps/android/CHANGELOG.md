@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.38.0](https://github.com/BytechLabs/Texturion/compare/android-v0.37.0...android-v0.38.0) (2027-01-01)
+
+
+### Features
+
+* **clients:** a customer's name is ready to type ([39f56a3](https://github.com/BytechLabs/Texturion/commit/39f56a3010909aaf84ade4265de86bf223309387))
+* **clients:** a task made from a text gets a short name ([cc5c04d](https://github.com/BytechLabs/Texturion/commit/cc5c04de585cff56c0786b820fdf735d4fc19fd1))
+* **clients:** a visit after its task is due says so ([684efab](https://github.com/BytechLabs/Texturion/commit/684efab7614c4c551fe36f3d4a22a4da22899e21))
+* **clients:** colleagues' changes show at once, nothing is lost ([#1643](https://github.com/BytechLabs/Texturion/issues/1643)) ([2503f2c](https://github.com/BytechLabs/Texturion/commit/2503f2c69e0395f7937c937e49ea7a941f364417))
+* **clients:** nothing speaks of a crew when you work alone ([a982a7c](https://github.com/BytechLabs/Texturion/commit/a982a7c48bd72b38e84611471fe9d21e08f2872d))
+* **clients:** push today's visits back when you run late ([e8afff4](https://github.com/BytechLabs/Texturion/commit/e8afff4ac1addf0052a7479e8d46f594c5747e38))
+* **clients:** the due date warning stays once a visit is booked ([5190d22](https://github.com/BytechLabs/Texturion/commit/5190d2242b4c9caa934788d2f169cb4b9f65a461))
+
+
+### Bug Fixes
+
+* **android:** the inbox filter fits on one screen ([dc67bf1](https://github.com/BytechLabs/Texturion/commit/dc67bf1ad8cfbcf29bdebf19c2ad081431414b50))
+* **clients:** a booked task isn't late for its old due date ([c600a3f](https://github.com/BytechLabs/Texturion/commit/c600a3fb76ce2de6f12bd14c57faf2c5dcc35e39))
+* **clients:** a customer without a name is their number on a task ([846e33a](https://github.com/BytechLabs/Texturion/commit/846e33afd2e58ab0c412f4f389c54c98a4b266d6))
+* **clients:** a first reply stays done when a new month starts ([d8436eb](https://github.com/BytechLabs/Texturion/commit/d8436eb016b785f3a70d618eef02a33b2f70f46c))
+* **clients:** a task that is only due says so in the list ([71c0eb8](https://github.com/BytechLabs/Texturion/commit/71c0eb880cfee064d3254a134e6ece1183905abc))
+* **clients:** somebody invited by text is told to open the link ([8611405](https://github.com/BytechLabs/Texturion/commit/8611405af1737440ebfdcce86f420ef7c556f9c6))
+* **clients:** tasks don't name somebody who works alone ([bb79722](https://github.com/BytechLabs/Texturion/commit/bb79722907cb9313d61b2ddd1edcd8009cdbb6ac))
+* **clients:** the line about US texting fits a small French phone ([7e92f0c](https://github.com/BytechLabs/Texturion/commit/7e92f0c316fea8e823d1686c833172380142097c))
+* **mobile:** a time in French stays on one line ([4ea6792](https://github.com/BytechLabs/Texturion/commit/4ea6792f4e9dfccb1b69c3dac6ee47a4dbf87fe9))
+
 ## [0.37.0](https://github.com/BytechLabs/Texturion/compare/android-v0.36.0...android-v0.37.0) (2027-01-01)
 
 
