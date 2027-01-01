@@ -12410,3 +12410,26 @@ The proof of D308 now also guards what would do the most harm in somebody else's
 - **The prompt has a way on for somebody without their authenticator**, on all three apps: a recovery code, which turns two-factor off and says so first. The code from the email follows.
 - **It names the address the code went to.** "The address on your account" sent people to the wrong inbox.
 - An app from before this can still ask for the code its own form wants.
+## D334 - one company can be brought back from a copy of the database
+
+Somebody whose account was taken over, or closed by mistake, gets their workspace back as it was. This is everything but the support portal, so nobody can start a restore yet.
+
+- **Only that company's rows are read, compared and written.** A copy from before is opened beside the live database, its rows go into the closed schema `restore`, and they are written back in one transaction. Everything comes back, or nothing changes.
+- **A record is matched by its id.** What is gone comes back. What was changed gets its old value, column by column, only where the history or the activity log names the sign-in that was taken over, between the break-in and the lock. What somebody else changed or deleted stays. Where nobody can tell, or both changed the same thing, nothing changes, and the preview counts it with a choice to use the old value. Who owns the workspace, whether it asks for a second step, and where payments go are the exception: without a log that says somebody else changed them, the value from before comes back.
+- **Whoever joined after the break-in counts as the one who broke in.** What they did is undone too, and they are switched off until the owner lets them in.
+- **What was prepared is stopped**: texts waiting to go out, reminders, blocked customers and who may use a number, when they were made or changed since the break-in. Only a text that somebody else wrote, and nobody touched since, still goes. New API keys, webhooks, connected apps, calendars, invites and links to customers end, as with D331.
+- **Four rules, each with a test**: a STOP is never undone, nothing is sent by itself, nothing is billed twice, and somebody erased at their own request stays erased, also when that happened after the preview.
+- **Somebody who wrote START since the copy is on the do-not-text list again.** The preview counts them, so the owner can ask them to write START once more.
+- **What was in the Trash at that time goes back there**, with as many days left as it had.
+- **Ways in don't come back**: invites, API keys, connected apps and calendars, webhooks and customers' links. A number that was given up comes back as a given-up one, with its conversations.
+- **When the same thing exists twice**, what is here wins. A customer who was added again keeps the new record, and the old conversations and notes move to it. A task number that was used again becomes the next free one. A saved reply with a name that is taken gets a number behind it.
+- **The owner says whom they erased themselves.** Somebody erased with the sign-in that was taken over comes back only after the owner was asked. A restore can't be approved before that.
+- **It can be undone for seven days**, also after a release. What somebody changed or built on since then stays, what was switched off stays off, and nobody who was erased comes back. After that, what was read from the copy is deleted.
+- **The preview holds counts and who would be on the team, never what a record says.** Somebody approves those numbers. The restore counts once more before it writes, and when the numbers are others by then, it writes nothing and asks again.
+- **Texts and calls keep coming in while it writes.**
+- **The job signs in as `restore_job`**, which reads and writes no table. It can only run the steps of a restore that somebody started, and it can't start or approve one, or decide to undo it.
+- **Amazon does the waiting.** A state machine opens the copy, calls a function for each step and deletes the copy, also when something goes wrong. It costs one or two cents for each restore and nothing in between. A minute of the last 35 days can be opened, and before that the weekly copy from before it.
+- **The copy gets the migrations it lacks before it is read**, from their text in the live database, so a restore doesn't stop because of a release since then.
+- **Nothing of the copy is kept.** No last snapshot is made of it. Who needs another look opens another copy. What was read of the one company goes after seven days, or after 30 when the restore was never written, and always once it shows a day more than 90 days ago. So a backup never lives longer than the legal pages say.
+- **The function has no way to the internet and no password.** It signs in with tokens that last fifteen minutes, as the owner only on a copy. The portal's key can start the state machine and nothing else, and it is switched off by itself after more than ten starts in an hour.
+- **A migration that adds a table needs a line in `restore.tables`** that says whether its rows come back, and a new rule for unique values needs one in `restore.uniques`. `supabase/tests/one_company_restore.test.sql` names what was forgotten.

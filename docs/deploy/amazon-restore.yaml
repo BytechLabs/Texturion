@@ -1,0 +1,356 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  Brings one company back from a backup of Loonext's database (D334, docs/RESTORE.md).
+  A state machine opens a copy of the database beside the real one, a function carries the
+  company's rows over, and the copy is deleted. Nothing here runs, or costs anything,
+  until the support portal starts it. scripts/amazon/restore.sh sets it up.
+
+Parameters:
+  Vpc:
+    Type: AWS::EC2::VPC::Id
+    Description: The network the database is in.
+  Subnets:
+    Type: List<AWS::EC2::Subnet::Id>
+  Door:
+    Type: AWS::EC2::SecurityGroup::Id
+    Description: The database's own security group.
+  LiveHost:
+    Type: String
+  LiveResourceId:
+    Type: String
+    Description: Amazon's own id of the database (db-…), which sign-ins are allowed or refused by.
+  Settings:
+    Type: String
+    Description: The database's parameter group.
+  SubnetGroup:
+    Type: String
+    Description: The database's subnet group.
+  Alerts:
+    Type: String
+    Description: The topic that emails when something is wrong.
+
+Resources:
+  # ---------------------------------------------------------------------------
+  # The function. It has no address, no way to the internet and no password.
+  # ---------------------------------------------------------------------------
+  JobDoor:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: The restore function. It reaches the database and its copies only
+      VpcId: !Ref Vpc
+      # Without a rule of its own Amazon lets everything out.
+      SecurityGroupEgress:
+        - { IpProtocol: tcp, FromPort: 5432, ToPort: 5432, DestinationSecurityGroupId: !Ref Door }
+
+  CopyDoor:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: A copy of the database. Only the restore function gets in, and nothing gets out
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - { IpProtocol: tcp, FromPort: 5432, ToPort: 5432, SourceSecurityGroupId: !Ref JobDoor }
+      SecurityGroupEgress:
+        - { IpProtocol: icmp, FromPort: -1, ToPort: -1, CidrIp: 127.0.0.1/32 }
+
+  JobToCopy:
+    Type: AWS::EC2::SecurityGroupEgress
+    Properties:
+      GroupId: !Ref JobDoor
+      IpProtocol: tcp
+      FromPort: 5432
+      ToPort: 5432
+      DestinationSecurityGroupId: !Ref CopyDoor
+
+  JobToLive:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !Ref Door
+      IpProtocol: tcp
+      FromPort: 5432
+      ToPort: 5432
+      SourceSecurityGroupId: !Ref JobDoor
+
+  JobLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/loonext-restore
+      RetentionInDays: 90
+
+  JobRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: loonext-restore-job
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: restore
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !Sub "${JobLogs.Arn}:*"
+              - Effect: Allow
+                Action: rds-db:connect
+                Resource: !Sub "arn:${AWS::Partition}:rds-db:${AWS::Region}:${AWS::AccountId}:dbuser:${LiveResourceId}/restore_job"
+              # A copy gets its id when it is made, so this is any database but the real one.
+              - Effect: Allow
+                Action: rds-db:connect
+                Resource: !Sub "arn:${AWS::Partition}:rds-db:${AWS::Region}:${AWS::AccountId}:dbuser:*/postgres"
+              - Effect: Deny
+                Action: rds-db:connect
+                Resource: !Sub "arn:${AWS::Partition}:rds-db:${AWS::Region}:${AWS::AccountId}:dbuser:${LiveResourceId}/postgres"
+              # Lambda itself needs these to put the function into the network. The code may not.
+              - Effect: Allow
+                Action:
+                  - ec2:CreateNetworkInterface
+                  - ec2:DescribeNetworkInterfaces
+                  - ec2:DescribeSubnets
+                  - ec2:DeleteNetworkInterface
+                  - ec2:AssignPrivateIpAddresses
+                  - ec2:UnassignPrivateIpAddresses
+                Resource: "*"
+              - Effect: Deny
+                Action: "ec2:*"
+                Resource: "*"
+                Condition:
+                  ArnEquals:
+                    lambda:SourceFunctionArn: !Sub "arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:loonext-restore"
+
+  Job:
+    Type: AWS::Lambda::Function
+    DependsOn: [JobToCopy, JobToLive]
+    Properties:
+      FunctionName: loonext-restore
+      Description: One step of bringing a company back (apps/api/src/restore-job)
+      Runtime: nodejs24.x
+      Architectures: [arm64]
+      Handler: index.handler
+      # The real code comes from scripts/amazon/restore.sh, straight after.
+      Code: { ZipFile: "exports.handler = async () => { throw new Error('not set up yet') }" }
+      Role: !GetAtt JobRole.Arn
+      Timeout: 900
+      MemorySize: 512
+      VpcConfig:
+        SubnetIds: !Ref Subnets
+        SecurityGroupIds: [!Ref JobDoor]
+      LoggingConfig: { LogGroup: !Ref JobLogs }
+      Environment:
+        Variables:
+          LIVE_HOST: !Ref LiveHost
+          # Every authority of Amazon's, so the function knows it talks to the database.
+          NODE_EXTRA_CA_CERTS: /var/runtime/ca-cert.pem
+
+  # ---------------------------------------------------------------------------
+  # The steps
+  # ---------------------------------------------------------------------------
+  StepsRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: loonext-restore-steps
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: states.amazonaws.com }
+            Action: sts:AssumeRole
+            Condition: { StringEquals: { aws:SourceAccount: !Ref "AWS::AccountId" } }
+      Policies:
+        - PolicyName: steps
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !GetAtt Job.Arn
+              - Effect: Allow
+                Action: [rds:DescribeDBInstances, rds:DescribeDBInstanceAutomatedBackups, rds:DescribeDBSnapshots]
+                Resource: "*"
+              # The real database is only ever the source: its name is taken, so no copy can get it.
+              # A copy that could be reached from the internet is refused.
+              - Effect: Allow
+                Action: [rds:RestoreDBInstanceToPointInTime, rds:RestoreDBInstanceFromDBSnapshot]
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:rds:${AWS::Region}:${AWS::AccountId}:db:loonext"
+                  - !Sub "arn:${AWS::Partition}:rds:${AWS::Region}:${AWS::AccountId}:db:loonext-restore-*"
+                  - !Sub "arn:${AWS::Partition}:rds:${AWS::Region}:${AWS::AccountId}:auto-backup:*"
+                  - !Sub "arn:${AWS::Partition}:rds:${AWS::Region}:${AWS::AccountId}:snapshot:awsbackup:*"
+                  - !Sub "arn:${AWS::Partition}:rds:${AWS::Region}:${AWS::AccountId}:pg:${Settings}"
+                  - !Sub "arn:${AWS::Partition}:rds:${AWS::Region}:${AWS::AccountId}:og:default:postgres-17"
+                  - !Sub "arn:${AWS::Partition}:rds:${AWS::Region}:${AWS::AccountId}:subgrp:${SubnetGroup}"
+                Condition: { Bool: { rds:PubliclyAccessible: "false" } }
+              - Effect: Allow
+                Action: [rds:AddTagsToResource, rds:DeleteDBInstance]
+                Resource: !Sub "arn:${AWS::Partition}:rds:${AWS::Region}:${AWS::AccountId}:db:loonext-restore-*"
+
+  Steps:
+    Type: AWS::StepFunctions::StateMachine
+    Properties:
+      StateMachineName: loonext-restore
+      StateMachineType: STANDARD
+      RoleArn: !GetAtt StepsRole.Arn
+      DefinitionSubstitutions:
+        Job: !GetAtt Job.Arn
+        CopyDoor: !Ref CopyDoor
+        Settings: !Ref Settings
+        SubnetGroup: !Ref SubnetGroup
+      # scripts/amazon/restore-steps.mjs, put in by scripts/amazon/restore.sh. Amazon's templates
+      # can't say a thing once and use it twice, and the steps share their retries.
+      DefinitionString: __RESTORE__
+
+  # ---------------------------------------------------------------------------
+  # Who may start one: the support portal, with a key that can do nothing else. It names a
+  # restore, and the database knows whether that one may run.
+  # ---------------------------------------------------------------------------
+  Portal:
+    Type: AWS::IAM::User
+    Properties:
+      UserName: loonext-ops
+      Policies:
+        - PolicyName: start-a-restore
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: states:StartExecution
+                Resource: !Ref Steps
+
+  # ---------------------------------------------------------------------------
+  # Cleaning up: a copy whose restore died, and what a finished one read.
+  # ---------------------------------------------------------------------------
+  CleanUp:
+    Type: AWS::StepFunctions::StateMachine
+    Properties:
+      StateMachineName: loonext-restore-clean-up
+      StateMachineType: STANDARD
+      RoleArn: !GetAtt StepsRole.Arn
+      DefinitionSubstitutions: { Job: !GetAtt Job.Arn }
+      DefinitionString: __CLEAN_UP__
+
+  CleanUpTimes:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: loonext-restore-clean-up
+      ScheduleExpression: rate(6 hours)
+      FlexibleTimeWindow: { Mode: "OFF" }
+      Target:
+        Arn: !Ref CleanUp
+        RoleArn: !GetAtt StarterRole.Arn
+        Input: "{}"
+
+  StarterRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: loonext-restore-starter
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: [scheduler.amazonaws.com, events.amazonaws.com] }
+            Action: sts:AssumeRole
+            Condition: { StringEquals: { aws:SourceAccount: !Ref "AWS::AccountId" } }
+      Policies:
+        - PolicyName: start
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: states:StartExecution
+                Resource: [!Ref CleanUp, !Ref KeyOff]
+
+  # ---------------------------------------------------------------------------
+  # When something is wrong
+  # ---------------------------------------------------------------------------
+  Stopped:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: loonext-restore-stopped
+      AlarmDescription: A restore or its clean-up stopped. Its last step says why, in Step Functions
+      Metrics:
+        - Id: all
+          Expression: SUM(METRICS())
+          ReturnData: true
+        - Id: failed
+          ReturnData: false
+          MetricStat: { Stat: Sum, Period: 300, Metric: { Namespace: AWS/States, MetricName: ExecutionsFailed, Dimensions: [{ Name: StateMachineArn, Value: !Ref Steps }] } }
+        - Id: late
+          ReturnData: false
+          MetricStat: { Stat: Sum, Period: 300, Metric: { Namespace: AWS/States, MetricName: ExecutionsTimedOut, Dimensions: [{ Name: StateMachineArn, Value: !Ref Steps }] } }
+        - Id: cleanup
+          ReturnData: false
+          MetricStat: { Stat: Sum, Period: 300, Metric: { Namespace: AWS/States, MetricName: ExecutionsFailed, Dimensions: [{ Name: StateMachineArn, Value: !Ref CleanUp }] } }
+        - Id: cleanuplate
+          ReturnData: false
+          MetricStat: { Stat: Sum, Period: 300, Metric: { Namespace: AWS/States, MetricName: ExecutionsTimedOut, Dimensions: [{ Name: StateMachineArn, Value: !Ref CleanUp }] } }
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref Alerts]
+
+  # Nobody restores ten companies in an hour. Somebody who does has stolen the key, and
+  # gets nothing by it but our bill, so the key stops working.
+  TooMany:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: loonext-restore-too-many
+      AlarmDescription: The support portal's key started more than ten restores in an hour. It was switched off
+      Namespace: AWS/States
+      MetricName: ExecutionsStarted
+      Dimensions: [{ Name: StateMachineArn, Value: !Ref Steps }]
+      Statistic: Sum
+      Period: 3600
+      EvaluationPeriods: 1
+      Threshold: 10
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref Alerts]
+
+  WhenTooMany:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: loonext-restore-too-many
+      EventPattern:
+        source: [aws.cloudwatch]
+        detail-type: [CloudWatch Alarm State Change]
+        resources: [!GetAtt TooMany.Arn]
+        detail: { state: { value: [ALARM] } }
+      Targets:
+        - { Id: key-off, Arn: !Ref KeyOff, RoleArn: !GetAtt StarterRole.Arn }
+
+  KeyOffRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: loonext-restore-key-off
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: states.amazonaws.com }
+            Action: sts:AssumeRole
+            Condition: { StringEquals: { aws:SourceAccount: !Ref "AWS::AccountId" } }
+      Policies:
+        - PolicyName: key-off
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [iam:ListAccessKeys, iam:UpdateAccessKey]
+                Resource: !GetAtt Portal.Arn
+
+  KeyOff:
+    Type: AWS::StepFunctions::StateMachine
+    Properties:
+      StateMachineName: loonext-restore-key-off
+      StateMachineType: STANDARD
+      RoleArn: !GetAtt KeyOffRole.Arn
+      DefinitionSubstitutions: { Portal: !Ref Portal }
+      DefinitionString: __KEY_OFF__
+
+Outputs:
+  Steps:
+    Value: !Ref Steps

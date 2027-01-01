@@ -206,6 +206,7 @@ gets overlooked.
 | `email_events`, `email_suppressions` | **recipient email** | Events go after two years, and hold no subject. Suppressions outlive by design: they are how we stop mailing somebody who bounced or complained |
 | `email_ledger` | an email **key**, not the address | Rolling |
 | `email_sends` | a **hash** of an email's key and its address, and the email service's id (D266) | One day, then deleted with the next such email |
+| `restore.rows` | everything one company had, read from a copy of the database while it is being restored (D334). Nobody's sign-in reaches it, the server's included | Seven days after the restore, 30 days after it was read if it was never used, and never after the day it shows is 90 days ago |
 | `waiting_emails` | an email Amazon refused, as it goes out: **recipient email**, subject and text (D304) | Deleted once it is sent, and after three days at the latest |
 | `public_link_access` | **country only**, deliberately never the IP (#335) | 30 days, swept daily by `job:prune-public-link-access` — `apps/api/src/crons/retention-prunes.ts`. The window was published here while the SQL that enforces it had no caller (#581); the number was always right, the sweep is what makes the row true |
 | `public_links` | token **hash** only, never the token | Life of the linked object |
@@ -318,6 +319,7 @@ workspace's egress allowance before issuing a short-lived link.
 | Prospect records, member email routing and delivery diagnostics | `contact_messages`, `widget_verifications`, `marketing_contacts`, `marketing_claim_days`, `email_events`, `email_suppressions`, `email_ledger`, `email_sends`, `waiting_emails` |
 | Short-lived access, carrier and outgoing delivery logs | `public_link_access`, `webhook_events`, `webhook_deliveries`, `webhook_disable_emails`, `state_transition_outbox` |
 | Audit metadata about downloads | `data_exports` |
+| A second copy of the workspace's own records while it is being restored | `restore.rows` |
 | Counts behind an email to the owner about large contact exports and deletions | `bulk_contact_notices` |
 | Provider account, billing and metering records. Usage has a separate export. | `stripe_connect_accounts`, `usage_events`, `usage_alerts`, `egress_events`, `company_ai_usage`, `call_records`, `provider_costs`, `billing_disputes`, `prepayments`, `referrals` |
 
