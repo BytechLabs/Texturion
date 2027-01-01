@@ -90,19 +90,13 @@ export function FieldText({
 }) {
   const [draft, setDraft] = useState(value);
   const saved = useRef(value);
-  const typed = useRef(value);
-  const over = useRef<string>(undefined);
-  typed.current = draft;
-  useEffect(() => {
-    // A colleague's change doesn't replace words that are still being typed.
-    if (typed.current !== saved.current) {
-      // The last save didn't go through, so what is stored is the text before it again.
-      if (value === over.current) saved.current = value;
-      return;
-    }
-    saved.current = value;
+  // While rendering, since an effect would undo what somebody typed just before it ran.
+  const [given, setGiven] = useState(value);
+  if (given !== value) {
+    setGiven(value);
     setDraft(value);
-  }, [value]);
+    saved.current = value;
+  }
   const commit = (text: string) => {
     const was = saved.current;
     if (text === was) return;
