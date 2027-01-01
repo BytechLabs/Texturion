@@ -12564,7 +12564,8 @@ reads "Ask, or say what to change".
 - **What several records would get alike is said once**, with each record as a row under it.
   Words that would be sent are shown whole, as a quotation, with who wrote them.
 - **What a change can end in is said once for the changes it is true of**, where their
-  buttons are. "Can't be undone" stands beside a Confirm that Undo will not cover.
+  buttons are, reminders that go by themselves included. "Can't be undone" stands beside a
+  Confirm that Undo will not cover.
 - **One filled button on the page**: the first step that waits in the newest answer that has
   something to decide.
 - **After a press each proposal is one line**: a tick, a cross with "Dismissed", an arrow with
@@ -12572,7 +12573,11 @@ reads "Ask, or say what to change".
   read as the task being finished.
 - **What was refused, was not tried, or nobody can tell about stays open** with its sentence
   first. "We can't tell" says to check before asking again.
-- **Undo stands away from where Confirm stood** and takes no press for a moment after a press
-  ended. It puts back the last change first.
+- **A press whose answer never came back says so on the card**, which stays. Pressing the same
+  card again is safe and tells how it stands. Asking Lou again could do it twice.
+- **Undo stands away from where Confirm stood**, and puts back the last change first. Where
+  nobody can tell whether it was put back, the row says so and offers no second Undo.
+- **For a moment after a press ended, no button of that answer takes one** that confirms,
+  sends or undoes, so a second quick press is never taken for the next button.
 - **Nothing asked is kept after a reload**, and a proposal ends by itself after 30 minutes.
 - **The phones get the same chat next.** Lou stays off for everybody until then.

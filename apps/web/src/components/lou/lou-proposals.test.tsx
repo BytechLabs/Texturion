@@ -9,8 +9,10 @@ import { makeTranslate } from "@/i18n/translate";
 import { louProposalBlocks, louSameChanges } from "@/lib/api/lou";
 import type { LouAnswer, LouCard, LouPressKind, LouWaiting } from "@/lib/api/lou";
 
+import { ApiError } from "@/lib/api/error";
+
 import { LouAsking } from "./lou-asking";
-import { LOU_UNDO_AFTER_MS } from "./lou-proposals";
+import { LOU_PRESS_AFTER_MS } from "./lou-proposals";
 
 const t = makeTranslate("en");
 
@@ -61,9 +63,9 @@ const TEXT: LouWaiting = {
   },
 };
 const REACH = "A text about the change waits until somebody sends it.";
-/** A change inside the crew that can end in a text to a customer. */
+/** A moved visit as the server makes its card: whatever can reach a customer is `customer_or_money`, never a crew change. */
 const moved = (n: number, about: string) =>
-  waits(n, about, "crew_change", { lines: [{ label: "Due", now: [value("Fri, Jan 8")], was: [value("Wed, Jan 6")], words: false, kept: false }], hears: [REACH] });
+  waits(n, about, "customer_or_money", { lines: [{ label: "Due", now: [value("Fri, Jan 8")], was: [value("Wed, Jan 6")], words: false, kept: false }], hears: [REACH] });
 
 function answered(waiting: LouWaiting[], over: Partial<LouAnswer> = {}): LouAnswer {
   return {
@@ -91,13 +93,22 @@ async function shown(answer: LouAnswer, canAct = true) {
   fireEvent.keyDown(field, { key: "Enter" });
   await screen.findByText("Sam is free tomorrow.");
 }
-const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
-/** The clock the screen reads. Undo takes a press only a moment after the press before it ended. */
+/** The clock the screen reads. A button takes a press only a moment after the press before it ended. */
 let now = 0;
-const undo = (name: string) => {
-  now += LOU_UNDO_AFTER_MS;
-  press(name);
+/** A press with no time since the one before. */
+const tap = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+/** A press a moment later, as a person's is. */
+const press = (name: string) => {
+  now += LOU_PRESS_AFTER_MS;
+  tap(name);
 };
+const undo = press;
+/** The server answering with an error of this status. */
+function no(status: number): Promise<never> {
+  const refused = Promise.reject(new ApiError("internal_error", "no", status));
+  refused.catch(() => {});
+  return refused;
+}
 const proposed = () => within(screen.getByRole("group", { name: t("shell.louProposes") }));
 const confirmSeveral = (count: number) => t("shell.louConfirmChanges", { count });
 /** The row of one proposal, by the name of what it is about. */
@@ -127,6 +138,9 @@ describe("what one press covers", () => {
   it("leaves a change that can end in a text to a customer out of the press for the others, as the server does", () => {
     const got = louProposalBlocks([waits(1, "Fix the valve"), moved(2, "Check the heater"), waits(4, "Fix the tap"), moved(5, "Change the lock")]);
     expect(got.map((block) => block.map((one) => one.id))).toEqual([[id(1), id(4)], [id(2)], [id(5)]]);
+    // Whatever press a card says, one that somebody outside the crew can hear of never joins the others.
+    const heard = waits(6, "Flush the tank", "crew_change", { hears: [REACH] });
+    expect(louProposalBlocks([waits(1, "Fix the valve"), heard, waits(4, "Fix the tap")]).map((block) => block.map((one) => one.id))).toEqual([[id(1), id(4)], [id(6)]]);
   });
 });
 
@@ -193,6 +207,12 @@ describe("a proposal on the screen", () => {
     expect(row("Paint the fence").textContent).toBe(`Paint the fence #2${t("shell.louWas")} Dana Kay`);
     expect(inside.getAllByRole("checkbox")).toHaveLength(2);
     inside.getByRole("button", { name: confirmSeveral(2) });
+  });
+
+  it("says everybody a task was with before, where the tasks of a shared change differ in that", async () => {
+    const two = waits(1, "Fix the valve", "crew_change", { lines: [{ ...given("Sam Lee", "Pat Roy"), was: [value("Pat Roy", "Member"), value("Jo Lane", "Admin")] }] });
+    await shown(answered([two, waits(2, "Paint the fence")]));
+    expect(row("Fix the valve").textContent).toBe(`Fix the valve #1${t("shell.louWas")} Pat Roy Member, Jo Lane Admin`);
   });
 
   it("says once what they all held before, and on its own row what one of them gets besides", async () => {
@@ -313,7 +333,7 @@ describe("Confirm", () => {
 
   it("leaves out what was unticked before it presses for the rest", async () => {
     await shown(answered([waits(1, "Fix the valve"), waits(2, "Paint the fence"), waits(4, "Fix the tap")]));
-    fireEvent.click(screen.getAllByRole("checkbox")[1] as HTMLElement);
+    fireEvent.click(screen.getAllByRole("checkbox")[1]);
     routes[`proposals/${id(2)}/dismiss`] = { outcome: "dismissed", dismissed: true };
     routes[`sets/${SET}/press`] = {
       outcome: "stopped",
@@ -370,7 +390,7 @@ describe("Confirm", () => {
     const said = await screen.findByText(t(says));
     // What it is, then what is known, then the words it was about.
     expect(row("Send a text").textContent?.startsWith(`Send a text${t(says)}Conversation`)).toBe(true);
-    expect(said.compareDocumentPosition(screen.getByText(/We can come on Tuesday/u)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(said.compareDocumentPosition(screen.getByText(/We can come on Tuesday/u)) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
     expect(screen.queryByRole("img", { name: t("shell.louDone") })).toBeNull();
     expect(screen.queryByRole("button", { name: "Send a text" })).toBeNull();
     expect(screen.queryByRole("button", { name: /^Undo/u })).toBeNull();
@@ -424,15 +444,77 @@ describe("Confirm", () => {
     expect(screen.getAllByRole("img", { name: t("shell.louDone") })).toHaveLength(1);
   });
 
-  it("keeps the proposal waiting where the press did not get through or Lou is busy", async () => {
+  it("keeps the proposal waiting where the server said no before anything ran, or Lou is busy", async () => {
     await shown(answered([waits(1, "Fix the valve")]));
+    routes[`proposals/${id(1)}/press`] = no(429);
     press(t("shell.louConfirm"));
     await waitFor(() => expect(page.said).toHaveBeenCalledWith(t("shell.louPressUnreachable")));
+    expect(screen.queryByText(t("shell.louNoAnswer"))).toBeNull();
     routes[`proposals/${id(1)}/press`] = { outcome: "stepped_back", code: null, undo: false };
     press(t("shell.louConfirm"));
     await waitFor(() => expect(page.said).toHaveBeenCalledWith(t("shell.louBusy")));
-    screen.getByText("Sam Lee");
+    expect(screen.getAllByText("Sam Lee")).toHaveLength(1);
     expect(screen.getByRole<HTMLButtonElement>("button", { name: t("shell.louConfirm") }).disabled).toBe(false);
+  });
+
+  it.each([
+    ["no answer came back", undefined],
+    ["the server broke while it ran", 502],
+  ])("says on the card that nobody can tell where %s, and lets the same card be pressed again", async (_, status) => {
+    await shown(answered([TEXT]));
+    if (status !== undefined) routes[`proposals/${id(3)}/press`] = no(status);
+    press("Send a text");
+    // On the card, where it stays. A notice would go away, and asking Lou again could send a second text.
+    await screen.findByText(t("shell.louNoAnswer"));
+    expect(page.said).not.toHaveBeenCalled();
+    expect(screen.queryByText(/We can come on Tuesday/u)).not.toBeNull();
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Send a text" }).disabled).toBe(false);
+    // A press that Lou was too busy for tells nothing about the first, so it stays said.
+    routes[`proposals/${id(3)}/press`] = { outcome: "stepped_back", code: null, undo: false };
+    press("Send a text");
+    await waitFor(() => expect(page.said).toHaveBeenCalledWith(t("shell.louBusy")));
+    expect(screen.getAllByText(t("shell.louNoAnswer"))).toHaveLength(1);
+    // The next press of the same card is told how it stands.
+    routes[`proposals/${id(3)}/press`] = { outcome: "gone", code: null, undo: false };
+    press("Send a text");
+    await screen.findByText(t("shell.louGone"));
+    expect(screen.queryByText(t("shell.louNoAnswer"))).toBeNull();
+    expect(screen.queryByRole("button", { name: "Send a text" })).toBeNull();
+    expect(sent()).toHaveLength(3);
+    expect(new Set(sent().map(([path]) => path))).toEqual(new Set([`proposals/${id(3)}/press`]));
+  });
+
+  it("says the same of a set whose answer was lost, for all of it", async () => {
+    await shown(answered([waits(1, "Fix the valve"), waits(2, "Paint the fence")]));
+    press(confirmSeveral(2));
+    await screen.findByText(t("shell.louNoAnswer"));
+    expect(screen.getAllByText(t("shell.louNoAnswer"))).toHaveLength(1);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: confirmSeveral(2) }).disabled).toBe(false);
+  });
+
+  it("says that a change which asks for a code is made in the app itself", async () => {
+    await shown(answered([waits(1, "Fix the valve")]));
+    routes[`proposals/${id(1)}/press`] = { outcome: "refused", code: "mfa_reprove_required", undo: false };
+    press(t("shell.louConfirm"));
+    await screen.findByText(t("shell.louNeedsProof"));
+    expect(screen.queryByText(t("shell.louRefused"))).toBeNull();
+  });
+
+  it("does not take a press meant for one Send as the next one's", async () => {
+    await shown(answered([TEXT, { ...TEXT, id: id(9) }]));
+    routes[`proposals/${id(3)}/press`] = { outcome: "done", code: null, undo: false };
+    routes[`proposals/${id(9)}/press`] = { outcome: "done", code: null, undo: false };
+    press("Send a text");
+    await screen.findByRole("img", { name: t("shell.louDone") });
+    // The second text has the button now, near where the first one's stood.
+    tap("Send a text");
+    now += LOU_PRESS_AFTER_MS - 1;
+    tap("Send a text");
+    expect(sent()).toEqual([[`proposals/${id(3)}/press`, undefined]]);
+    now += 1;
+    tap("Send a text");
+    await waitFor(() => expect(screen.getAllByRole("img", { name: t("shell.louDone") })).toHaveLength(2));
+    expect(sent()).toEqual([[`proposals/${id(3)}/press`, undefined], [`proposals/${id(9)}/press`, undefined]]);
   });
 
   it("cannot be pressed twice while a press is on its way, and says that it is", async () => {
@@ -444,6 +526,8 @@ describe("Confirm", () => {
     await waitFor(() => expect(screen.getByRole<HTMLButtonElement>("button", { name: t("shell.louConfirm") }).disabled).toBe(true));
     expect(screen.getByRole<HTMLButtonElement>("button", { name: t("shell.louDismiss") }).disabled).toBe(true);
     screen.getByRole("status", { name: t("shell.louPressing") });
+    // Clearing now would hide how it ended.
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: t("shell.louClear") }).disabled).toBe(true);
     press(t("shell.louConfirm"));
     answer({ outcome: "done", code: null, undo: false });
     await screen.findByRole("img", { name: t("shell.louDone") });
@@ -477,6 +561,14 @@ describe("Confirm", () => {
 });
 
 describe("Dismiss and Undo", () => {
+  it("heads a change that is pressed alone with what it is, confirms it with Confirm, and says that Undo will not cover it", async () => {
+    await shown(answered([moved(1, "Check the heater")]));
+    expect(screen.getAllByText("Change a task")).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Change a task" })).toBeNull();
+    expect(screen.getAllByRole("button", { name: t("shell.louConfirm") })).toHaveLength(1);
+    expect(screen.getAllByText(t("shell.louDoneForGood"))).toHaveLength(1);
+  });
+
   it("gives buttons only to the first of several changes that are each pressed alone, and to the next when that one is decided", async () => {
     await shown(answered([moved(1, "Check the heater"), moved(2, "Flush the tank"), moved(3, "Bleed the radiators")]));
     // One Confirm in view, with what it can end in and that Undo will not cover it.
@@ -514,9 +606,9 @@ describe("Dismiss and Undo", () => {
 
   it("keeps a change of another kind open beside one that waits", async () => {
     await shown(answered([moved(1, "Check the heater"), TEXT]));
-    screen.getByRole("button", { name: t("shell.louConfirm") });
-    screen.getByRole("button", { name: "Send a text" });
-    screen.getByText(/We can come on Tuesday/u);
+    expect(screen.getAllByRole("button", { name: t("shell.louConfirm") })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "Send a text" })).toHaveLength(1);
+    expect(screen.queryByText(/We can come on Tuesday/u)).not.toBeNull();
   });
 
   it("does not take a second press meant for Confirm as Undo", async () => {
@@ -525,12 +617,12 @@ describe("Dismiss and Undo", () => {
     routes[`proposals/${id(1)}/undo`] = { outcome: "undone", code: null };
     press(t("shell.louConfirm"));
     await screen.findByRole("img", { name: t("shell.louDone") });
-    press(t("shell.louUndoChange"));
-    now += LOU_UNDO_AFTER_MS - 1;
-    press(t("shell.louUndoChange"));
+    tap(t("shell.louUndoChange"));
+    now += LOU_PRESS_AFTER_MS - 1;
+    tap(t("shell.louUndoChange"));
     expect(sent()).toEqual([[`proposals/${id(1)}/press`, undefined]]);
     now += 1;
-    press(t("shell.louUndoChange"));
+    tap(t("shell.louUndoChange"));
     await screen.findByText(t("shell.louUndone"));
   });
 
@@ -569,7 +661,7 @@ describe("Dismiss and Undo", () => {
     await shown(answered([waits(1, "Fix the valve"), waits(2, "Paint the fence"), TEXT]));
     routes[`proposals/${id(1)}/dismiss`] = { outcome: "dismissed", dismissed: true };
     routes[`proposals/${id(2)}/dismiss`] = { outcome: "dismissed", dismissed: true };
-    fireEvent.click(screen.getAllByRole("button", { name: t("shell.louDismiss") })[0] as HTMLElement);
+    fireEvent.click(screen.getAllByRole("button", { name: t("shell.louDismiss") })[0]);
     const line = await screen.findByText(t("shell.louChanges", { count: 2 }));
     expect(line.parentElement?.textContent).toBe(`${t("shell.louChanges", { count: 2 })}${t("shell.louDismissed")}`);
     expect(sent()).toEqual([[`proposals/${id(1)}/dismiss`, undefined], [`proposals/${id(2)}/dismiss`, undefined]]);
@@ -616,10 +708,24 @@ describe("Dismiss and Undo", () => {
     // The one that changed since has no way back any more and says so. The first still has.
     expect(row("Paint the fence").textContent).toBe(`Paint the fence${t("shell.louDoneForGood")}`);
     expect(row("Fix the valve").textContent).toBe(`Fix the valve`);
-    routes[`proposals/${id(1)}/undo`] = { outcome: "failed", code: null };
+    expect(screen.getAllByRole("button", { name: t("shell.louUndoChange") })).toHaveLength(1);
+  });
+
+  it.each([
+    ["no answer came back", undefined],
+    ["the server cannot tell", { outcome: "failed", code: null }],
+    ["an Undo before it was already taken", { outcome: "gone", code: null }],
+  ])("says that nobody can tell whether it was put back where %s, and offers no second Undo", async (_, answer) => {
+    await shown(answered([waits(1, "Fix the valve")]));
+    routes[`proposals/${id(1)}/press`] = { outcome: "done", code: null, undo: true };
+    press(t("shell.louConfirm"));
+    await screen.findByRole("img", { name: t("shell.louDone") });
+    if (answer !== undefined) routes[`proposals/${id(1)}/undo`] = answer;
     undo(t("shell.louUndoChange"));
-    await waitFor(() => expect(page.said).toHaveBeenCalledWith(t("shell.louUndoCantTell")));
-    expect(sent().at(-1)).toEqual([`proposals/${id(1)}/undo`, undefined]);
-    screen.getByRole("button", { name: t("shell.louUndoChange") });
+    // Never "it was changed again": it may well have been put back.
+    await within(row("Fix the valve")).findByText(t("shell.louUndoCantTell"));
+    expect(page.said).not.toHaveBeenCalled();
+    expect(screen.queryByRole("img", { name: t("shell.louDone") })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Undo/u })).toBeNull();
   });
 });

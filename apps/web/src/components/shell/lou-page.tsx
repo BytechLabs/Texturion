@@ -23,7 +23,7 @@ export function LouPage() {
       </PageFrame>
     );
   }
-  if (me.data?.flags?.["rollout:lou"] === true) return <LouAsking canAct={me.data.flags["rollout:lou-acts"] === true} />;
+  if (me.data?.flags?.["rollout:lou"] === true) return <LouAsking canAct={me.data.flags["rollout:lou-acts"]} />;
   return (
     <PageFrame className="space-y-6">
       <PageHeader title={t("shell.navLou")} description={t("shell.louDescription")} />

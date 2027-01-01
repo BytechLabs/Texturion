@@ -233,8 +233,8 @@
   },
   "reaches": {
     "visit_time": [
-      "If the customer was told a time, a text about the change waits until somebody sends it.",
-      "Si une heure a été annoncée au client, un texto sur le changement attend que quelqu'un l'envoie."
+      "The reminders before the visit follow the change. If the customer was told a time, a text about the change waits until somebody sends it.",
+      "Les rappels avant la visite suivent le changement. Si une heure a été annoncée au client, un texto sur le changement attend que quelqu'un l'envoie."
     ],
     "rating_ask": [
       "The customer can be asked by text how the work went.",

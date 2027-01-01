@@ -6,6 +6,7 @@ import { useCallback } from "react";
 import { useCompanyId } from "@/lib/company/provider";
 
 import { apiFetch } from "./client";
+import { ApiError } from "./error";
 import { keys } from "./keys";
 
 /** The server takes this many characters of one thing said, and this many things said. */
@@ -132,7 +133,7 @@ export interface LouAnswer {
  * How a proposal ended. `failed` means nobody can tell whether it happened, so the
  * screen says to look before asking again. `gone`: it no longer waited.
  */
-export type LouEnded = "done" | "refused" | "changed" | "not_allowed" | "gone" | "not_run" | "failed" | "dismissed" | "undone";
+export type LouEnded = "done" | "refused" | "changed" | "not_allowed" | "gone" | "not_run" | "failed" | "dismissed" | "undone" | "back_unknown";
 
 export interface LouDecision {
   ended: LouEnded;
@@ -151,13 +152,15 @@ export interface LouTurn {
   decided: Record<string, LouDecision>;
   /** The proposals a press is on its way for. */
   pressing: string[];
+  /** Pressed, and no answer came back: nobody can tell whether it went through. Pressing the same again is safe. */
+  unanswered: string[];
 }
 
 /** The answer when the server could not be reached at all. */
 const UNREACHABLE: LouAnswer = { outcome: "model_failed", answer: null, parts: [], looked_at: [], words: null, waiting: [], lost: false };
 
 /** What went wrong with a press that ended nothing, for the screen to say once. */
-export type LouPressProblem = "unreachable" | "busy" | "not_as_shown" | "undo_refused" | "undo_changed" | "undo_failed";
+export type LouPressProblem = "unreachable" | "busy" | "not_as_shown" | "undo_refused" | "undo_changed";
 
 interface PressedOne {
   outcome: string;
@@ -176,7 +179,7 @@ interface PressedSet {
  * one press. One that can end in a text to a customer is pressed alone, like anything
  * that reaches a customer or money.
  */
-const goesTogether = (card: LouCard) => card.press === "crew_change" && card.hears.length === 0;
+export const louGoesTogether = (card: LouCard) => card.press === "crew_change" && card.hears.length === 0;
 
 /**
  * What one press covers, in the order Lou proposed: the changes of one answer that stay
@@ -186,13 +189,13 @@ export function louProposalBlocks(waiting: readonly LouWaiting[]): LouWaiting[][
   const blocks: LouWaiting[][] = [];
   const crews = new Map<string, LouWaiting[]>();
   for (const one of waiting) {
-    const crew = goesTogether(one.card) ? crews.get(one.set.toLowerCase()) : undefined;
+    const crew = louGoesTogether(one.card) ? crews.get(one.set.toLowerCase()) : undefined;
     if (crew !== undefined) {
       crew.push(one);
       continue;
     }
     const block = [one];
-    if (goesTogether(one.card)) crews.set(one.set.toLowerCase(), block);
+    if (louGoesTogether(one.card)) crews.set(one.set.toLowerCase(), block);
     blocks.push(block);
   }
   return blocks;
@@ -223,13 +226,13 @@ export function louSameChanges(step: readonly LouWaiting[]): LouWaiting[][] {
 }
 
 /** The ways a press ends a proposal. Anything else the server says left it waiting. */
-const ENDS: readonly string[] = ["done", "refused", "changed", "not_allowed", "gone", "not_run", "failed"];
+const ENDS: ReadonlySet<string> = new Set(["done", "refused", "changed", "not_allowed", "gone", "not_run", "failed"]);
 
 const sameId = (one: string, other: string) => one.toLowerCase() === other.toLowerCase();
 
 /** The answer the server sent, with nothing missing that the screen reads. An older server sends no proposals. */
 function whole(answer: LouAnswer): LouAnswer {
-  return { ...answer, waiting: Array.isArray(answer.waiting) ? answer.waiting : [], lost: answer.lost === true };
+  return { ...answer, waiting: Array.isArray(answer.waiting) ? answer.waiting : [] };
 }
 
 /** Whether asking the same thing again can end differently. */
@@ -277,7 +280,7 @@ export function useLou() {
     async (id: string, question: string) => {
       const key = keys.lou(companyId);
       const before = queryClient.getQueryData<LouTurn[]>(key) ?? [];
-      const asked: LouTurn = { id, question, result: null, decided: {}, pressing: [] };
+      const asked: LouTurn = { id, question, result: null, decided: {}, pressing: [], unanswered: [] };
       const isAgain = before.some((turn) => turn.id === id);
       queryClient.setQueryData<LouTurn[]>(
         key,
@@ -321,6 +324,7 @@ export function useLou() {
       change(turnId, (turn) => ({ ...turn, pressing: [...turn.pressing, ...busy] }));
       const decide = (decided: Record<string, LouDecision>) => change(turnId, (turn) => ({ ...turn, decided: { ...turn.decided, ...decided } }));
       const free = () => change(turnId, (turn) => ({ ...turn, pressing: turn.pressing.filter((id) => !busy.includes(id)) }));
+      let isPressed = false;
       try {
         // None of these depends on another, so they go together and the list changes once.
         const left = await Promise.all(leftOut.map((id) => post<{ outcome: string }>(`proposals/${id}/dismiss`).catch(() => null)));
@@ -336,9 +340,10 @@ export function useLou() {
         if (left.some((one) => one?.outcome !== "dismissed" && one?.outcome !== "gone")) return "busy";
         const [only] = ids;
         if (only === undefined) return null;
+        isPressed = true;
         if (ids.length === 1 || set === undefined) {
           const pressed = await post<PressedOne>(`proposals/${only}/press`);
-          if (!ENDS.includes(pressed.outcome)) return "busy";
+          if (!ENDS.has(pressed.outcome)) return "busy";
           decide({ [only]: { ended: pressed.outcome as LouEnded, code: pressed.code ?? null, undo: pressed.undo === true } });
           return null;
         }
@@ -356,18 +361,26 @@ export function useLou() {
               ids.map((id) => {
                 const result = results.find((one) => sameId(one.id, id));
                 // One the answer does not speak of: nobody can tell.
-                if (result === undefined || !ENDS.includes(result.outcome)) return [id, { ended: "failed" as const, code: null, undo: false }];
+                if (result === undefined || !ENDS.has(result.outcome)) return [id, { ended: "failed" as const, code: null, undo: false }];
                 return [id, { ended: result.outcome as LouEnded, code: result.code, undo: result.undo }];
               }),
             ),
           );
           return null;
         }
-        if (!ENDS.includes(pressed.outcome)) return "busy";
+        if (!ENDS.has(pressed.outcome)) return "busy";
         // None of them ran, and why.
         decide(Object.fromEntries(ids.map((id) => [id, { ended: pressed.outcome as LouEnded, code: null, undo: false }])));
         return null;
-      } catch {
+      } catch (error) {
+        // The press left and nothing came back, or the server broke while it ran. It may have gone through, so the
+        // card says so and stays. A plain no from the server (4xx) comes before anything runs.
+        const isNo = error instanceof ApiError && error.status >= 400 && error.status < 500;
+        if (isPressed && !isNo) {
+          // It stays said until the proposal is known to have ended, whatever a later press answers.
+          change(turnId, (turn) => ({ ...turn, unanswered: [...new Set([...turn.unanswered, ...ids])] }));
+          return null;
+        }
         return "unreachable";
       } finally {
         free();
@@ -383,24 +396,32 @@ export function useLou() {
     async (turnId: string, ids: readonly string[]): Promise<LouPressProblem | null> => {
       change(turnId, (turn) => ({ ...turn, pressing: [...turn.pressing, ...ids] }));
       const decide = (id: string, decision: LouDecision) => change(turnId, (turn) => ({ ...turn, decided: { ...turn.decided, [id]: decision } }));
+      let asked: string | undefined;
       try {
-        for (const id of [...ids].reverse()) {
+        for (const id of ids.toReversed()) {
+          asked = id;
           const back = await post<{ outcome: string; code: string | null }>(`proposals/${id}/undo`);
           if (back.outcome === "undone") {
             decide(id, { ended: "undone", code: null, undo: false });
             continue;
           }
-          // Still done. A way back that cannot be used any more is no longer offered.
-          if (back.outcome === "changed" || back.outcome === "gone" || back.outcome === "not_allowed") {
+          // Still done, and known to be: somebody changed it since, or the app said no. That way back is no longer offered.
+          if (back.outcome === "changed" || back.outcome === "not_allowed") {
             decide(id, { ended: "done", code: null, undo: false });
-            return "undo_changed";
+            return back.outcome === "changed" ? "undo_changed" : "undo_refused";
           }
           if (back.outcome === "refused") return "undo_refused";
-          return back.outcome === "failed" ? "undo_failed" : "busy";
+          if (back.outcome === "busy") return "busy";
+          // Anything else, an Undo that was already taken among them: nobody can tell whether it was put back.
+          decide(id, { ended: "back_unknown", code: null, undo: false });
+          return null;
         }
         return null;
-      } catch {
-        return "unreachable";
+      } catch (error) {
+        if (error instanceof ApiError && error.status >= 400 && error.status < 500) return "unreachable";
+        // Asked, and no answer came back: it may have been put back.
+        if (asked !== undefined) decide(asked, { ended: "back_unknown", code: null, undo: false });
+        return null;
       } finally {
         change(turnId, (turn) => ({ ...turn, pressing: turn.pressing.filter((id) => !ids.includes(id)) }));
       }

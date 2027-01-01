@@ -1,14 +1,14 @@
 "use client";
 
 import { Check, CircleHelp, Loader2, MessageSquareText, TriangleAlert, Undo2, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { Fragment, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import type { MessageKey } from "@/i18n/provider";
 import { useT } from "@/i18n/provider";
-import { louProposalBlocks, louSameChanges } from "@/lib/api/lou";
+import { louGoesTogether, louProposalBlocks, louSameChanges } from "@/lib/api/lou";
 import type { LouCard, LouCardValue, LouDecision, LouEnded, LouPressProblem, LouTurn, LouWaiting } from "@/lib/api/lou";
 import { cn } from "@/lib/utils";
 
@@ -26,7 +26,6 @@ const PROBLEMS: Record<LouPressProblem, MessageKey> = {
   not_as_shown: "shell.louNotAsShown",
   undo_refused: "shell.louUndoRefused",
   undo_changed: "shell.louUndoChanged",
-  undo_failed: "shell.louUndoCantTell",
 };
 
 /**
@@ -45,15 +44,19 @@ const ENDED: Record<LouEnded, { folds: true; state: MessageKey | null } | { fold
   not_allowed: { folds: false, says: "shell.louNotAllowedChange" },
   gone: { folds: false, says: "shell.louGone" },
   failed: { folds: false, says: "shell.louCantTell" },
+  back_unknown: { folds: false, says: "shell.louUndoCantTell" },
 };
 
 /** Why the app took a request and the thing itself did not happen, for the kinds the screen has words for. */
 const REFUSALS: Record<string, MessageKey> = {
   not_done: "shell.louTextNotSent",
+  // The app wants a code to make sure it is them, and only the app's own screen can ask for one.
+  mfa_reprove_required: "shell.louNeedsProof",
+  confirmation_code_required: "shell.louNeedsProof",
 };
 
 /** The endings after which the record is as it was before Lou proposed. */
-const DID_NOT_HAPPEN: readonly LouEnded[] = ["undone", "dismissed"];
+const DID_NOT_HAPPEN: ReadonlySet<LouEnded> = new Set(["undone", "dismissed"]);
 
 /** The words for how many changes a button covers. */
 type Counted = (one: MessageKey, several: MessageKey, count: number) => string;
@@ -67,7 +70,7 @@ function EndedIcon({ ended, isSaid = true }: { ended: LouEnded; isSaid?: boolean
   if (ended === "done") return <Check className="size-4 text-app-olive" {...common} />;
   if (ended === "undone") return <Undo2 className="size-4 text-app-muted" {...common} />;
   if (ended === "dismissed") return <X className="size-4 text-app-muted" {...common} />;
-  if (ended === "failed" || ended === "gone") return <CircleHelp className="size-4 text-app-amber-ink" {...common} />;
+  if (ended === "failed" || ended === "gone" || ended === "back_unknown") return <CircleHelp className="size-4 text-app-amber-ink" {...common} />;
   return <TriangleAlert className="size-4 text-app-amber-ink" {...common} />;
 }
 
@@ -206,9 +209,9 @@ function Row({
   const isWaiting = decision === undefined;
   const isFolded = !isWaiting && ENDED[decision.ended].folds;
   const says = isWaiting ? null : saysOf(card, decision, isUndoAbout);
-  const isBack = !isWaiting && DID_NOT_HAPPEN.includes(decision.ended);
+  const isBack = !isWaiting && DID_NOT_HAPPEN.has(decision.ended);
   const [line] = card.lines;
-  const was = hasOwnWas && isWaiting && line !== undefined && line.was !== null ? line.was[0] : undefined;
+  const was = hasOwnWas && isWaiting && line !== undefined && line.was !== null && line.was.length > 0 ? line.was : undefined;
   // Folded, what set one thing still says it: the task's new day, or whose conversation a text went to.
   const values = card.lines.filter((each) => !each.words);
   const set = isFolded && !isShared && values.length === 1 ? values[0] : undefined;
@@ -245,7 +248,14 @@ function Row({
             </span>
             {was !== undefined && (
               <span className="block text-[13px] text-app-muted md:ml-2 md:inline">
-                {t("shell.louWas")} <Value value={was} quote={quote} />
+                {t("shell.louWas")}{" "}
+                {was.map((value, entry) => (
+                  // eslint-disable-next-line react/no-array-index-key
+                  <Fragment key={entry}>
+                    {entry > 0 && ", "}
+                    <Value value={value} quote={quote} />
+                  </Fragment>
+                ))}
               </span>
             )}
             {set !== undefined && (
@@ -349,14 +359,12 @@ function headingsOf(
   cards: readonly LouWaiting[],
   decided: LouTurn["decided"],
   saidAbove: string | null,
-  isBehind: boolean,
 ): { headings: (string | null)[]; said: string | null } {
   if (isDismissedWhole(cards, decided)) return { headings: [], said: null };
-  const isCrew = cards[0]?.card.press === "crew_change";
   let said = saidAbove;
   const headings = louSameChanges(cards).map(([one]) => {
-    const isHeaded = one !== undefined && one.card.about !== null && (isCrew || isBehind || decided[one.id] !== undefined);
-    const title = isHeaded ? one.card.title : null;
+    // What is about no record is called by what it does, on its button or on its row.
+    const title = one !== undefined && one.card.about !== null ? one.card.title : null;
     const heading = title === said ? null : title;
     said = title;
     return heading;
@@ -364,8 +372,14 @@ function headingsOf(
   return { headings, said };
 }
 
-/** How long after a press ends Undo does not take one. */
-export const LOU_UNDO_AFTER_MS = 700;
+/** How long after a press ended no button of the same answer takes one that confirms, sends or undoes. */
+export const LOU_PRESS_AFTER_MS = 700;
+
+/** One for a whole answer: the button that takes the next press may stand where the last one stood. */
+interface Guard {
+  settle: () => void;
+  isOpen: () => boolean;
+}
 
 /**
  * What one press covers, with its own buttons right under it: the changes inside the
@@ -381,6 +395,7 @@ function Step({
   saidTitle,
   hidesHears,
   isBehind,
+  guard,
   actions,
 }: {
   turn: LouTurn;
@@ -393,30 +408,37 @@ function Step({
   hidesHears: boolean;
   /** One of the same kind above still waits, so this one has no buttons until its turn. */
   isBehind: boolean;
+  guard: Guard;
   actions: LouActions;
 }) {
   const t = useT();
   const [out, setOut] = useState<readonly string[]>([]);
-  const settled = useRef(0);
   const [first] = cards;
   if (first === undefined) return null;
 
   const open = cards.filter((one) => turn.decided[one.id] === undefined);
   const picked = open.filter((one) => !out.includes(one.id));
-  const back = cards.filter((one) => turn.decided[one.id]?.undo === true);
+  const back = cards.filter((one) => turn.decided[one.id]?.undo);
   const isBusy = cards.some((one) => turn.pressing.includes(one.id));
-  const isCrew = first.card.press === "crew_change";
+  // What is about no record is called by what it does, so its button says that. Anything else is confirmed.
+  const isNamedByTitle = first.card.about === null;
+  // Only what stays inside the crew is ever put back.
+  const isForGood = !louGoesTogether(first.card) && !isNamedByTitle;
+  const isUnanswered = open.some((one) => turn.unanswered.includes(one.id));
   const ids = (some: readonly LouWaiting[]) => some.map((one) => one.id);
   const counted: Counted = (one, several, count) => (count === 1 ? t(one) : t(several, { count }));
 
   const run = async (press: Promise<LouPressProblem | null>) => {
     const problem = await press;
-    settled.current = Date.now();
+    guard.settle();
     if (problem !== null) toast.error(t(PROBLEMS[problem]));
   };
-  // A second press meant for Confirm lands a moment after the first, and must not be taken for Undo.
+  // A second press meant for the button before lands a moment after the first, where another button now stands.
   const undo = () => {
-    if (Date.now() - settled.current >= LOU_UNDO_AFTER_MS) void run(actions.undo(turn.id, ids(back)));
+    if (guard.isOpen()) void run(actions.undo(turn.id, ids(back)));
+  };
+  const confirm = () => {
+    if (guard.isOpen()) void run(actions.confirm(turn.id, ids(picked), ids(open.filter((one) => out.includes(one.id))), first.set));
   };
 
   const listing: Listing = {
@@ -425,12 +447,12 @@ function Step({
     out,
     onTick: (id, on) => setOut((now) => (on ? now.filter((other) => other !== id) : [...now, id])),
     isBusy,
-    isUndoAbout: cards.some((one) => turn.decided[one.id]?.undo === true || turn.decided[one.id]?.ended === "undone"),
-    isNamedByButton: !isCrew && !isBehind,
+    isUndoAbout: cards.some((one) => turn.decided[one.id]?.undo || turn.decided[one.id]?.ended === "undone"),
+    isNamedByButton: isNamedByTitle && !isBehind,
     hidesHears,
   };
   const groups = louSameChanges(cards);
-  const { headings } = headingsOf(cards, turn.decided, saidTitle, isBehind);
+  const { headings } = headingsOf(cards, turn.decided, saidTitle);
 
   // A step of several that was dismissed whole is one line: nothing of it happened.
   if (isDismissedWhole(cards, turn.decided)) {
@@ -450,6 +472,15 @@ function Step({
       {groups.map((group, at) => (
         <Group key={group[0]?.id} cards={group} listing={listing} hasTick={cards.length > 1} title={headings[at] ?? null} />
       ))}
+      {/* Stays on the card until it is pressed again: a notice would go away, and asking Lou again could do it twice. */}
+      {!isBehind && isUnanswered && !isBusy && (
+        <p role="alert" className="flex gap-2 text-app-ink">
+          <span className="mt-0.5 shrink-0">
+            <EndedIcon ended="failed" />
+          </span>
+          {t("shell.louNoAnswer")}
+        </p>
+      )}
       {/* One of the same kind above still waits: this one shows all it would change, and gets its buttons when that one is decided. */}
       {!isBehind && (open.length > 0 || back.length > 0) && (
         <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -458,15 +489,14 @@ function Step({
               <Button
                 variant={isMain ? "default" : "outline"}
                 disabled={isBusy || picked.length === 0}
-                onClick={() => void run(actions.confirm(turn.id, ids(picked), ids(open.filter((one) => out.includes(one.id))), first.set))}
+                onClick={confirm}
               >
-                {isCrew ? counted("shell.louConfirm", "shell.louConfirmChanges", picked.length) : first.card.title}
+                {isNamedByTitle ? first.card.title : counted("shell.louConfirm", "shell.louConfirmChanges", picked.length)}
               </Button>
               <Button variant="ghost" disabled={isBusy} onClick={() => void run(actions.dismiss(turn.id, ids(open)))}>
                 {t("shell.louDismiss")}
               </Button>
-              {/* A change inside the crew is put back with Undo, except one that can end in a text. */}
-              {isCrew && first.card.hears.length > 0 && <span className="text-[13px] text-app-muted">{t("shell.louDoneForGood")}</span>}
+              {isForGood && <span className="text-[13px] text-app-muted">{t("shell.louDoneForGood")}</span>}
             </>
           )}
           {isBusy && <Loader2 role="status" aria-label={t("shell.louPressing")} className="ml-1 size-4 animate-spin text-app-muted" />}
@@ -497,6 +527,16 @@ export function LouProposals({
   actions: LouActions;
 }) {
   const t = useT();
+  const settledAt = useRef(0);
+  const guard = useMemo<Guard>(
+    () => ({
+      settle: () => {
+        settledAt.current = Date.now();
+      },
+      isOpen: () => Date.now() - settledAt.current >= LOU_PRESS_AFTER_MS,
+    }),
+    [],
+  );
   const { result } = turn;
   if (result === null) return null;
   const quote = result.words?.quote ?? (["“", "”"] as const);
@@ -518,9 +558,9 @@ export function LouProposals({
   // What each step is told the one above it last said.
   const saidAbove: (string | null)[] = [];
   let said: string | null = null;
-  for (const [at, cards] of steps.entries()) {
+  for (const cards of steps) {
     saidAbove.push(said);
-    ({ said } = headingsOf(cards, turn.decided, said, behind[at] === true));
+    ({ said } = headingsOf(cards, turn.decided, said));
   }
   // What a run of steps can all end in belongs to the run, and is said once: where its buttons are, and once
   // nothing of it waits, under the last of it that went through.
@@ -552,8 +592,9 @@ export function LouProposals({
                   quote={quote}
                   isMain={isDeciding && at === firstOpen}
                   saidTitle={saidAbove[at] ?? null}
-                  hidesHears={hearsSaid[at] === true}
-                  isBehind={behind[at] === true}
+                  hidesHears={hearsSaid[at]}
+                  isBehind={behind[at]}
+                  guard={guard}
                   actions={actions}
                 />
               </li>

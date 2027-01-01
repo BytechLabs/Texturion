@@ -44,7 +44,8 @@ export function LouAsking({ canAct = false }: { canAct?: boolean }) {
         secondary={
           <>
             {!isEmpty && (
-              <Button variant="ghost" onClick={clear}>
+              // Clearing while a press is on its way would hide how it ended.
+              <Button variant="ghost" disabled={turns.some((turn) => turn.pressing.length > 0)} onClick={clear}>
                 {t("shell.louClear")}
               </Button>
             )}
