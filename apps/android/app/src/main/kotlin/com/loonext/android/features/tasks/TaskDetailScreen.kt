@@ -167,6 +167,7 @@ internal fun TaskDetailScreen(
                     val conversation = id("conversation_id")
                     if (conversation == null || shown?.conversation_id == null || conversation == shown.conversation_id) editor.refresh()
                 }
+                "contact.changed" -> if (event.changesContact(shown?.contact_id)) editor.refresh()
                 "message.status" -> if (shown == null || id("message_id") == shown.message_id) editor.refresh()
             }
         }
@@ -180,7 +181,7 @@ internal fun TaskDetailScreen(
         mutations.members(companyId).data
     }.valueOrNull()
     var writes by remember(taskId) { mutableIntStateOf(0) }
-    val freshness = writes + task?.updated_at.hashCode()
+    val freshness = writes + editor.reads + task?.updated_at.hashCode()
     val notes = remember(taskId) { TaskNotes(mutations, companyId, taskId) }
     LaunchedEffect(notes, freshness) { notes.load() }
     val references = rememberReferenceSource(graph, companyId) { target ->

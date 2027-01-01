@@ -233,7 +233,7 @@ class ContactMutations(private val api: ApiClient, baseUrl: String) {
     suspend fun conversations(companyId: String, contact: Contact): List<ConversationListItem> {
         val page: Page<ConversationListItem> = api.get(
             "/v1/conversations",
-            query = mapOf("q" to contact.phone_e164, "limit" to "25"),
+            query = mapOf("q" to contact.phone_e164, "snoozed" to "all", "limit" to "25"),
             companyId = companyId,
         )
         return page.data.filter { it.contact_id == contact.id }

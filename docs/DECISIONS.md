@@ -12404,3 +12404,17 @@ Two people who had the same customer open could each save the notes, and the lat
 - **Words being typed aren't replaced by a colleague's change.** It joins them at the next save.
 - Only when both together are too long is anybody asked to do something: shorten what they wrote.
 - Short values with one right answer, such as a name, an address or a due date, still take the last one.
+
+## D333 - what a colleague changes shows on the page you have open
+
+A customer or a task that was open kept its old words until the page was loaded again, so two people could work from two different addresses.
+
+- **A changed customer is told to every device in the workspace** (`contact.changed`), with only the customer's id. Each device then reads again what it shows of them: their page, the contacts list, a conversation, a task. Everybody in a workspace may see every customer, so this goes to the company's topic.
+- **Only what a screen shows counts**: a field, a tag, another number or address, the Trash, a merge. The time of the last text doesn't, because every text moves it.
+- **It is sent when the change is saved for good, and an import says it twice, not a thousand times.** The second one has no id and means "several".
+- **An open task is read again when it changes**, on the website too, and when the text it was made from is marked done. A note, a tag and a link on a task count as a change.
+- **What is one person's own follows them to their other devices**: a reminder, a mute and a follow. They are private, so the event says only that something about the conversation changed, never who did it.
+- **A conversation that comes back shows up again** in every list it belongs in, when somebody takes it out of Spam or the Trash or opens it again.
+- **A customer's page shows a conversation with a reminder on it too.** It was left out, and "Text" then stood where "Open conversation" belongs.
+- **A price a colleague is preparing shows in the conversation** (`quote.updated`), so a customer doesn't get two.
+- **Words being typed stay** (D330).

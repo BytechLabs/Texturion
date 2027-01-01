@@ -3,6 +3,8 @@ enum WhatsNewStrings {
     static let section = AppStrings.Section(
         name: "WhatsNewStrings",
         en: [
+            "whatsNew.changesShowRightAwayTitle": "See a colleague’s changes right away",
+            "whatsNew.changesShowRightAwayBody": "Keep a customer or a task open, and what a colleague adds or changes shows up by itself. Your own reminders and muted conversations follow you to your other devices too.",
             "whatsNew.bothKeepTheirWordsTitle": "Write notes at the same time",
             "whatsNew.bothKeepTheirWordsBody": "Two people can write on the same customer or task, and both keep their words. If a colleague saved first, your note is added to theirs instead of taking its place.",
             "whatsNew.numberAnswersAtAGlanceTitle": "See how each number answers",
@@ -27,10 +29,10 @@ enum WhatsNewStrings {
             "whatsNew.crewsShareARowBody": "People who go to the same visits share a row, so three crews fit on one phone screen. Press their names to book a task for all of them, or to move their visits together.",
             "whatsNew.plannerOpensAheadTitle": "The Planner opens where the work is",
             "whatsNew.plannerOpensAheadBody": "Open it on a Friday evening or a Sunday and you see Monday, not a week that is over. Every visit says whose it is and the street. Book all keeps weekends free until you say you work them.",
-            "whatsNew.quotesFollowUpTitle": "Quotes follow up for you",
-            "whatsNew.quotesFollowUpBody": "Tick “Remind them after 3 and 7 days” when you write a quote. The reminders stop when the customer answers. If they say yes in a call, press the quote and choose “They said yes”.",
         ],
         frCA: [
+            "whatsNew.changesShowRightAwayTitle": "Voyez tout de suite les changements d’un collègue",
+            "whatsNew.changesShowRightAwayBody": "Gardez un client ou une tâche à l’écran : ce qu’un collègue ajoute ou change apparaît tout seul. Vos rappels et vos conversations en sourdine vous suivent aussi sur vos autres appareils.",
             "whatsNew.bothKeepTheirWordsTitle": "Écrivez des notes en même temps",
             "whatsNew.bothKeepTheirWordsBody": "Deux personnes peuvent écrire sur le même client ou la même tâche, et chacune garde ses mots. Si un collègue a enregistré en premier, votre note s’ajoute à la sienne au lieu de la remplacer.",
             "whatsNew.numberAnswersAtAGlanceTitle": "Voyez comment chaque numéro répond",
@@ -55,8 +57,6 @@ enum WhatsNewStrings {
             "whatsNew.crewsShareARowBody": "Les personnes qui vont aux mêmes visites partagent une ligne. Touchez leurs noms pour leur planifier une tâche à toutes, ou pour déplacer leurs visites ensemble.",
             "whatsNew.plannerOpensAheadTitle": "Le Planificateur s’ouvre là où il y a du travail",
             "whatsNew.plannerOpensAheadBody": "Ouvrez-le un vendredi soir ou un dimanche : vous voyez lundi. Chaque visite dit pour qui elle est et la rue. « Tout planifier » garde la fin de semaine libre tant que vous n’y inscrivez pas d’heures.",
-            "whatsNew.quotesFollowUpTitle": "Les devis font leur propre suivi",
-            "whatsNew.quotesFollowUpBody": "Cochez « Envoyer un rappel après 3 et 7 jours » en écrivant un devis. Les rappels s’arrêtent quand le client répond. S’il dit oui au téléphone, touchez le devis et choisissez « Le client a dit oui ».",
         ]
     )
 }

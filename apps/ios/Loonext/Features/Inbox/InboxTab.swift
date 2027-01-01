@@ -1492,7 +1492,8 @@ private struct InboxList: View {
         .onReceive(AppRouter.shared.$inboxDestination) { applyDestination($0) }
         .task(id: companyId) {
             for await event in await graph.realtime.events()
-                where event.event == "message.created" || event.event == "conversation.updated" {
+                where ["message.created", "conversation.updated", "contact.changed"].contains(event.event)
+                    || event.isReadBy(me.user_id) {
                 controller?.scheduleRealtimeRefresh()
             }
         }

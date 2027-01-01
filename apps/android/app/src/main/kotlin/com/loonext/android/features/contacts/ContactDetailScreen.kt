@@ -107,6 +107,7 @@ import com.loonext.android.features.thread.MoreRow
 import com.loonext.android.features.thread.memberNames
 import com.loonext.android.features.thread.rememberGallery
 import com.loonext.android.ui.common.CopyablePhoneNumber
+import com.loonext.android.ui.common.ResyncOnResume
 import com.loonext.android.ui.common.asHeading
 import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.pressScale
@@ -119,6 +120,7 @@ import com.loonext.android.ui.common.valueOrNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 
 /** Auto-save lifecycle for one field: idle → saving → saved / failed. */
@@ -240,6 +242,11 @@ internal fun ContactDetailScreen(
             throw cause
         }
     }
+    LaunchedEffect(contactId) {
+        graph.realtime.events.filter { it.changesContact(contactId) }.collect { refreshKey++ }
+    }
+    LaunchedEffect(contactId) { graph.realtime.reconnected.collect { refreshKey++ } }
+    ResyncOnResume(contactId) { refreshKey++ }
     LaunchedEffect(companyId) {
         runCatching { mutations.members(companyId) }.onSuccess { members = it.data }
     }

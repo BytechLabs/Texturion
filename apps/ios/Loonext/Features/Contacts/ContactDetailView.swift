@@ -129,6 +129,13 @@ struct ContactDetailView: View {
     private func withData(_ screen: some View) -> some View {
         screen
             .task(id: contactId) { await load() }
+            .task(id: contactId) {
+                for await event in await graph.realtime.events() where event.changesContact(contactId) { await load() }
+            }
+            .task(id: contactId) {
+                for await _ in await graph.realtime.reconnected() { await load() }
+            }
+            .resyncOnForeground { reload() }
             .task(id: erasurePending) { await followErasure() }
             .task(id: companyId) { await loadWorkspace() }
             .task(id: "\(contact?.phone_e164 ?? "")|\(contact?.merged_from?.id ?? "")") { await loadConversations() }

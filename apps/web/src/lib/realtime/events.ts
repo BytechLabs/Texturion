@@ -59,6 +59,8 @@ export function messageStatusPatch(event: MessageStatusEvent): Partial<Message> 
 
 export interface ConversationUpdatedEvent {
   conversation_id: string;
+  /** D333: it may belong in other lists now. It came back, or somebody set a reminder or a mute. */
+  relist?: true;
   contact_id?: string;
 }
 
@@ -73,6 +75,11 @@ export interface ConversationUpdatedEvent {
  */
 export interface TaskChangedEvent {
   conversation_id: string;
+}
+
+/** D333: what a screen shows of a customer changed. Null when one write changed several. */
+export interface ContactChangedEvent {
+  contact_id: string | null;
 }
 
 export interface NumberUpdatedEvent {
@@ -177,6 +184,7 @@ export const REALTIME_EVENTS = [
   "message.status",
   "conversation.updated",
   "task.changed",
+  "contact.changed",
   // #133: the calls read model moved (a new session, an outcome merge).
   "call.updated",
   // #607: a deposit cleared, was refunded, or was disputed.

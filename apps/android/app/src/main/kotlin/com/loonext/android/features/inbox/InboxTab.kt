@@ -364,6 +364,9 @@ internal data class InboxNotice(
 /** The assign choice that clears the assignee; no member id can collide with it. */
 private const val UNASSIGNED_CHOICE = "unassigned"
 
+/** What moves a row or changes what it says. */
+private val SHOWN_EVENTS = setOf("message.created", "conversation.updated", "contact.changed")
+
 /** The selection menu's Tags row; the conversation's own actions have no such id. */
 private object BulkMenu {
     const val SELECT_LOADED = "select-loaded"
@@ -1630,7 +1633,7 @@ private fun InboxList(
     }
     LaunchedEffect(controller) {
         graph.realtime.events.collect { event ->
-            if (event.event == "message.created" || event.event == "conversation.updated") {
+            if (event.event in SHOWN_EVENTS || event.isReadBy(controller.meUserId)) {
                 controller.scheduleRealtimeRefresh()
             }
         }

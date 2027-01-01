@@ -148,6 +148,7 @@ import com.loonext.android.features.settings.plain
 import com.loonext.android.ui.common.ItemRow
 import com.loonext.android.ui.common.PaperCard
 import com.loonext.android.ui.common.PaperIconButton
+import com.loonext.android.ui.common.ResyncOnResume
 import com.loonext.android.ui.common.SectionHeader
 import com.loonext.android.ui.common.Timestamp
 import com.loonext.android.ui.common.announcesChanges
@@ -156,6 +157,8 @@ import com.loonext.android.ui.common.rememberListFromTop
 import com.loonext.android.ui.common.showOpen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -248,6 +251,15 @@ fun ContactsTab(
 ) {
     val mutations = remember(companyId) { ContactMutations(graph.api, BuildConfig.API_URL) }
     var listRefresh by remember(companyId) { mutableIntStateOf(0) }
+    LaunchedEffect(companyId) {
+        graph.realtime.events.filter { it.event == "contact.changed" }.collectLatest {
+            // Somebody typing in one customer saves every second or so.
+            delay(1_000)
+            listRefresh++
+        }
+    }
+    LaunchedEffect(companyId) { graph.realtime.reconnected.collect { listRefresh++ } }
+    ResyncOnResume(companyId) { listRefresh++ }
 
     // Role for the import gate. Quiet resolve when the shell didn't pass me;
     // until it lands the import affordance simply isn't there yet.

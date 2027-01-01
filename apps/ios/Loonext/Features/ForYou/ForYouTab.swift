@@ -177,13 +177,11 @@ struct ForYouTab: View {
             // Any conversation/task/call movement can change the queue —
             // refetch quietly.
             for await event in await graph.realtime.events() {
-                let ownRead = event.event == "read.conversation" &&
-                    event.payload["user_id"]?.stringValue == me.user_id
                 if event.event.hasPrefix("message.") ||
                     event.event.hasPrefix("conversation.") ||
                     event.event.hasPrefix("task.") ||
                     event.event == "payment.updated" ||
-                    event.event.hasPrefix("call.") || ownRead {
+                    event.event.hasPrefix("call.") || event.isReadBy(me.user_id) {
                     refreshKey += 1
                 }
             }

@@ -268,6 +268,21 @@ struct ContactsTab: View {
         // A pushed contact detail popped — refetch so edits/opt-outs/deletes
         // made inside it show on return (the shell bumps this on pop).
         .onChange(of: router.contactsRevision) { _, _ in refreshKey += 1 }
+        .task(id: companyId) {
+            var refresh: Task<Void, Never>?
+            for await event in await graph.realtime.events() where event.event == "contact.changed" {
+                refresh?.cancel()
+                refresh = Task {
+                    // Somebody typing in one customer saves every second or so.
+                    try? await Task.sleep(for: .seconds(1))
+                    if !Task.isCancelled { refreshKey += 1 }
+                }
+            }
+        }
+        .task(id: companyId) {
+            for await _ in await graph.realtime.reconnected() { refreshKey += 1 }
+        }
+        .resyncOnForeground { refreshKey += 1 }
         .task(id: query) {
             // Debounce typing; an empty query applies immediately.
             if !query.isEmpty {

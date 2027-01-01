@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "changesShowRightAway",
+      "date": "2027-01-01",
+      "href": "/contacts",
+      "en": {
+        "title": "See a colleague’s changes right away",
+        "body": "Keep a customer or a task open, and what a colleague adds or changes shows up by itself. Your own reminders and muted conversations follow you to your other devices too."
+      },
+      "fr": {
+        "title": "Voyez tout de suite les changements d’un collègue",
+        "body": "Gardez un client ou une tâche à l’écran : ce qu’un collègue ajoute ou change apparaît tout seul. Vos rappels et vos conversations en sourdine vous suivent aussi sur vos autres appareils."
+      }
+    },
+    {
       "id": "bothKeepTheirWords",
       "date": "2027-01-01",
       "href": "/contacts",

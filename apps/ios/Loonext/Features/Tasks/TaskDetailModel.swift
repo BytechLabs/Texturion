@@ -195,6 +195,8 @@ final class TaskDetailModel {
                 let changed = event.payload["conversation_id"]?.stringValue
                 let mine = task?.conversation_id
                 if changed == nil || mine == nil || changed == mine { refresh() }
+            case "contact.changed":
+                if event.changesContact(task?.contact?.id) { refresh() }
             case "message.status":
                 let changed = event.payload["message_id"]?.stringValue
                 if task == nil || changed == task?.message_id { refresh() }

@@ -813,6 +813,19 @@ final class ThreadController {
         event.payload[key]?.stringValue
     }
 
+    /// A burst of changes, to its status, tags or customer, is one reading of the conversation.
+    private func refreshDetailSoon() {
+        convRefreshTask?.cancel()
+        convRefreshTask = Task {
+            try? await Task.sleep(for: .milliseconds(250))
+            if Task.isCancelled { return }
+            try? await self.refreshConversationDetail()
+            try? await self.refreshEvents()
+            try? await self.refreshPinned()
+            try? await self.refreshContact()
+        }
+    }
+
     func onRealtime(_ event: RealtimeEvent) {
         switch event.event {
         case "message.created":
@@ -855,18 +868,10 @@ final class ThreadController {
             }
 
         case "conversation.updated":
-            guard payloadString(event, "conversation_id") == conversationId else { return }
-            // 250ms debounce per SPEC §8 — status/assign/spam/tag/pin bursts
-            // collapse into one detail refetch.
-            convRefreshTask?.cancel()
-            convRefreshTask = Task {
-                try? await Task.sleep(for: .milliseconds(250))
-                if Task.isCancelled { return }
-                try? await self.refreshConversationDetail()
-                try? await self.refreshEvents()
-                try? await self.refreshPinned()
-                try? await self.refreshContact()
-            }
+            if payloadString(event, "conversation_id") == conversationId { refreshDetailSoon() }
+
+        case "contact.changed":
+            if event.changesContact(conversation?.contact_id) { refreshDetailSoon() }
 
         case "task.changed":
             let changed = payloadString(event, "conversation_id")

@@ -11,6 +11,10 @@
 --   QB-8  a watermark moved back over an unread message sends one
 --   QB-9  STOP and START refresh only threads for the affected contact
 --   QB-10 a note's file is announced once it is stored, and again when removed
+--   QB-11 a changed customer is announced once, bookkeeping never, and many customers as two
+--   QB-12 a note and a tag on a task each send one task.changed
+--   QB-13 a reminder names nobody, and a conversation back from Spam says so
+--   QB-14 a new and a changed quote are each told once
 --
 -- One transaction, rolled back. Fixtures use a '3b' id prefix.
 
@@ -374,6 +378,120 @@ begin
       pg_temp.sends('conversation.updated');
   end if;
   raise notice 'QB-10 PASSED: a note file reaches everyone with the thread open';
+end $$;
+
+do $$
+declare
+  v_co constant uuid := '3b000000-0000-4000-8000-0000000000c1';
+  v_contact constant uuid := '3b000000-0000-4000-8000-0000000000a1';
+  v_tag uuid;
+  v_sent jsonb;
+begin
+  -- The fixtures were made in this transaction, so what they said is cleared first.
+  set constraints all immediate;
+  set constraints all deferred;
+  perform set_config('loonext.contact_told', '', true);
+  delete from realtime.messages;
+
+  update public.contacts set last_activity_at = now(), geocoded_at = now() where id = v_contact;
+  set constraints all immediate;
+  if pg_temp.sends('contact.changed') is distinct from 0 then
+    raise exception 'QB-11 FAILED: a bookkeeping write sent % contact.changed', pg_temp.sends('contact.changed');
+  end if;
+
+  set constraints all deferred;
+  insert into public.tags (company_id, name) values (v_co, 'VIP') returning id into v_tag;
+  update public.contacts set name = 'Dana', notes = 'Dog in the yard' where id = v_contact;
+  insert into public.contact_tags (company_id, contact_id, tag_id) values (v_co, v_contact, v_tag);
+  set constraints all immediate;
+  select jsonb_agg(payload - 'seq' - 'id') into v_sent from realtime.messages
+   where event = 'contact.changed' and topic = 'company:' || v_co::text;
+  if v_sent is distinct from jsonb_build_array(jsonb_build_object('contact_id', v_contact)) then
+    raise exception 'QB-11 FAILED: one changed customer sent %', v_sent;
+  end if;
+
+  set constraints all deferred;
+  perform set_config('loonext.contact_told', '', true);
+  delete from realtime.messages;
+  insert into public.contacts (company_id, phone_e164)
+  select v_co, '+1415555' || n from generate_series(7000, 7049) n;
+  set constraints all immediate;
+  select jsonb_agg(payload -> 'contact_id' = 'null'::jsonb order by payload -> 'seq') into v_sent
+    from realtime.messages where event = 'contact.changed';
+  if v_sent is distinct from '[false, true]'::jsonb then
+    raise exception 'QB-11 FAILED: fifty new customers sent %', v_sent;
+  end if;
+  raise notice 'QB-11 PASSED: a changed customer is announced once, and many as two events';
+end $$;
+
+do $$
+declare
+  v_co constant uuid := '3b000000-0000-4000-8000-0000000000c1';
+  v_task constant uuid := '3b000000-0000-4000-8000-0000000000b1';
+  v_tag uuid;
+  v_sent text[];
+begin
+  delete from realtime.messages;
+  insert into public.task_comments (company_id, task_id, author_user_id, body)
+  values (v_co, v_task, '3b000000-0000-4000-8000-00000000000a', 'Bring the ladder');
+  insert into public.tags (company_id, name) values (v_co, 'Ladder') returning id into v_tag;
+  insert into public.task_tags (company_id, task_id, tag_id) values (v_co, v_task, v_tag);
+  select array_agg(topic || ' ' || (payload ->> 'conversation_id')) into v_sent
+    from realtime.messages where event = 'task.changed';
+  if v_sent is distinct from array_fill(
+    'company:' || v_co::text || ':number:3b000000-0000-4000-8000-0000000000f1 3b000000-0000-4000-8000-0000000000e1',
+    array[2]) then
+    raise exception 'QB-12 FAILED: a note and a tag sent %', v_sent;
+  end if;
+  raise notice 'QB-12 PASSED: a note and a tag on a task are heard by whoever has it open';
+end $$;
+
+do $$
+declare
+  v_co constant uuid := '3b000000-0000-4000-8000-0000000000c1';
+  v_conv constant uuid := '3b000000-0000-4000-8000-0000000000e1';
+  v_user constant uuid := '3b000000-0000-4000-8000-00000000000a';
+  v_back text[];
+begin
+  delete from realtime.messages;
+  insert into public.conversation_snoozes (company_id, conversation_id, user_id, until)
+  values (v_co, v_conv, v_user, now() + interval '1 day');
+  delete from public.conversation_snoozes where conversation_id = v_conv;
+  if (select count(*) from realtime.messages
+       where event = 'conversation.updated' and payload - 'id' - 'seq'
+         = jsonb_build_object('conversation_id', v_conv, 'relist', true)) is distinct from 2 then
+    raise exception 'QB-13 FAILED: a reminder set and taken away sent %',
+      (select jsonb_agg(payload) from realtime.messages);
+  end if;
+
+  delete from realtime.messages;
+  update public.conversations set is_spam = true where id = v_conv;
+  update public.conversations set is_spam = false where id = v_conv;
+  select array_agg(coalesce(payload ->> 'relist', 'no') order by payload ->> 'relist' nulls first)
+    into v_back from realtime.messages where event = 'conversation.updated';
+  if v_back is distinct from array['no', 'true'] then
+    raise exception 'QB-13 FAILED: into Spam and back said %', v_back;
+  end if;
+  raise notice 'QB-13 PASSED: a reminder names nobody, and coming back from Spam says so';
+end $$;
+
+do $$
+declare
+  v_co constant uuid := '3b000000-0000-4000-8000-0000000000c1';
+  v_conv constant uuid := '3b000000-0000-4000-8000-0000000000e1';
+  v_quote uuid;
+begin
+  delete from realtime.messages;
+  insert into public.quotes (company_id, conversation_id, contact_id, amount_cents, currency, description, status, expires_at)
+  select v_co, v_conv, c.contact_id, 45000, 'usd', 'New pump', 'draft', now() + interval '30 days'
+    from public.conversations c where c.id = v_conv
+  returning id into v_quote;
+  update public.quotes set amount_cents = 46000 where id = v_quote;
+  update public.quotes set updated_at = now() where id = v_quote;
+  if pg_temp.sends('quote.updated') is distinct from 2 then
+    raise exception 'QB-14 FAILED: a new and a changed quote sent % quote.updated (want 2)', pg_temp.sends('quote.updated');
+  end if;
+  raise notice 'QB-14 PASSED: a colleague hears of a price somebody is preparing';
 end $$;
 
 rollback;

@@ -6,6 +6,18 @@ import Foundation
 struct RealtimeEvent: Sendable {
     let event: String
     let payload: JSONValue
+
+    /// Whether this customer changed, or several did at once (D333).
+    func changesContact(_ contactId: String?) -> Bool {
+        guard event == "contact.changed", let contactId else { return false }
+        let changed = payload["contact_id"]?.stringValue
+        return changed == nil || changed == contactId
+    }
+
+    /// This person read a conversation, on any of their devices.
+    func isReadBy(_ userId: String) -> Bool {
+        event == "read.conversation" && payload["user_id"]?.stringValue == userId
+    }
 }
 
 /// Supabase Realtime private-broadcast client (Phoenix protocol over

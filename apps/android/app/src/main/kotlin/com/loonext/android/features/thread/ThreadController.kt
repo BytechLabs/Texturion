@@ -902,6 +902,20 @@ class ThreadController(
     private fun payloadString(event: RealtimeEvent, key: String): String? =
         (event.payload[key] as? JsonPrimitive)?.contentOrNull
 
+    /** A burst of changes, to its status, tags or customer, is one reading of the conversation. */
+    private fun refreshDetailSoon() {
+        convRefreshJob?.cancel()
+        convRefreshJob = scope.launch {
+            delay(250)
+            runCatching {
+                refreshConversationDetail()
+                refreshEvents()
+                refreshPinned()
+                refreshContact()
+            }
+        }
+    }
+
     fun onRealtime(event: RealtimeEvent) {
         when (event.event) {
             "message.created" -> {
@@ -941,20 +955,10 @@ class ThreadController(
             }
 
             "conversation.updated" -> {
-                if (payloadString(event, "conversation_id") != conversationId) return
-                // 250ms debounce per SPEC §8 — status/assign/spam/tag/pin bursts
-                // collapse into one detail refetch.
-                convRefreshJob?.cancel()
-                convRefreshJob = scope.launch {
-                    delay(250)
-                    runCatching {
-                        refreshConversationDetail()
-                        refreshEvents()
-                        refreshPinned()
-                        refreshContact()
-                    }
-                }
+                if (payloadString(event, "conversation_id") == conversationId) refreshDetailSoon()
             }
+
+            "contact.changed" -> if (event.changesContact(conversation?.contact_id)) refreshDetailSoon()
 
             "task.changed" -> {
                 val changed = payloadString(event, "conversation_id")

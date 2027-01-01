@@ -21,13 +21,14 @@ import { keys } from "@/lib/api/keys";
 import { fetchMessagesPage } from "@/lib/api/messages";
 import { trimToFirstPage } from "@/lib/api/pagination";
 import { scheduledKeys } from "@/lib/api/scheduled-messages";
-import type { ConversationUpdatedEvent,MessageCreatedEvent,MessageStatusEvent,PaymentUpdatedEvent,ReadStateEvent,TaskChangedEvent } from "./events";
+import type { ContactChangedEvent,ConversationUpdatedEvent,MessageCreatedEvent,MessageStatusEvent,PaymentUpdatedEvent,ReadStateEvent,TaskChangedEvent } from "./events";
 import type {
   ConversationDetail,
   ConversationListItem,
   ForYou,
   Message,
   Page,
+  Task,
 } from "@/lib/api/types";
 import { useActiveCompany } from "@/lib/company/provider";
 import { contactDisplayName } from "@/lib/format/phone";
@@ -106,6 +107,18 @@ function threadMessage(
     if (message) return message;
   }
   return undefined;
+}
+
+type TaskState = Pick<Task, "message_id" | "done_at">;
+
+/** Whether a task made from this text is shown as open when it is done, or the other way round. */
+function showsOtherwise(cached: unknown, messageId: string, isDone: boolean): boolean {
+  const { pages, data } = (cached ?? {}) as { pages?: { data: TaskState[] }[]; data?: TaskState[] };
+  const tasks = pages?.flatMap((page) => page.data) ?? data ?? [cached as TaskState | undefined];
+  return (
+    Array.isArray(tasks) &&
+    tasks.some((task) => task?.message_id === messageId && (task.done_at != null) !== isDone)
+  );
 }
 
 /** The conversation fields whose change writes a timeline line, and that a row shows. */
@@ -626,6 +639,10 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
         refreshSoon(keys.conversations.events(companyId, id));
         return;
       }
+      if (event.relist) {
+        refreshSoon([companyId, "conversations"]);
+        refreshSoon(keys.forYou(companyId));
+      }
       const existing = pendingUpdates.get(id);
       if (existing) clearTimeout(existing);
       pendingUpdates.set(
@@ -749,6 +766,13 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
         }
         refreshSoon(keys.forYou(companyId));
       }
+      // A task made from a text is done when its text is.
+      if ("done_at" in patch) {
+        const isStale = queryClient
+          .getQueriesData({ queryKey: [companyId, "tasks"] })
+          .some(([, data]) => showsOtherwise(data, event.message_id, patch.done_at != null));
+        if (isStale) refreshSoon([companyId, "tasks"]);
+      }
     }
 
     /**
@@ -792,20 +816,10 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
     }
 
     function handleTaskChanged(event: TaskChangedEvent) {
-      // TASKS.md T1.3: a task metadata change (create / assign / due / delete)
-      // by ANY crew member — the ID-only payload carries just the source
-      // conversation_id (D9). Refetch the two derived task reads through the
-      // API so authorization stays server-side: the checklists (the
-      // context-panel Tasks list, which also has the customer's tasks from outside
-      // the conversation) and the /tasks page lists root
-      // (every filter combination — List/Board/Calendar/Map). This is the exact
-      // invalidation the acting client's own mutation hooks run (lib/api/tasks.ts
-      // invalidateTasks), now driven cross-client off the broadcast. Done toggles
-      // are NOT this event (they ride message.status), so the derived done-state
-      // on the checklist already updates via that path.
-      refreshSoon(keys.tasks.checklists(companyId));
-      refreshSoon(keys.tasks.lists(companyId));
-      refreshSoon(keys.tasks.plannerWeeks(companyId));
+      // TASKS.md T1.3: any crew member changed a task, or a note, tag or link on one. The payload
+      // carries only the source conversation_id (D9), so every task read on screen is made again,
+      // as the acting client's own hooks do. Done toggles ride message.status instead.
+      refreshSoon([companyId, "tasks"]);
       // D223: an accepted quote offers to book its task until the task has a day.
       refreshSoon(keys.quotes.forConversation(companyId, event.conversation_id));
       // #89: refresh the /for-you "Your tasks" section DIRECTLY (a teammate
@@ -821,6 +835,19 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
       // message live too — not just the checklist and the /tasks page.
       refreshSoon(keys.thread(companyId, event.conversation_id));
       refreshSoon(keys.conversations.detail(companyId, event.conversation_id));
+    }
+
+    function handleContactChanged({ contact_id: contactId }: ContactChangedEvent) {
+      if (contactId === null) {
+        refreshSoon([companyId]);
+        return;
+      }
+      // A customer who is new, or whose new name fits a search, isn't in the list yet.
+      refreshSoon(keys.contacts.lists(companyId));
+      // Everything that shows this customer: their page, a conversation, a task, a row.
+      for (const { queryKey, state } of queryClient.getQueryCache().findAll({ queryKey: [companyId] })) {
+        if (JSON.stringify(state.data)?.includes(contactId)) refreshSoon(queryKey);
+      }
     }
 
     function handleCallUpdated(payload: { call_session_id?: unknown; state?: unknown } | undefined) {
@@ -1136,6 +1163,9 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
         )
         .on("broadcast", { event: "task.changed" }, ({ payload }) =>
           handleTaskChanged(payload as TaskChangedEvent),
+        )
+        .on("broadcast", { event: "contact.changed" }, ({ payload }) =>
+          handleContactChanged(payload as ContactChangedEvent),
         )
         .on("broadcast", { event: "call.updated" }, ({ payload }) => handleCallUpdated(payload))
         // #607: {conversation_id, payment_request_id, type} — ID-only like the

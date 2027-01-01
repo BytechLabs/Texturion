@@ -46,7 +46,7 @@ function ContactBody({ contact }: { contact: ContactDetail }) {
   // conversation, open it directly instead of the compose screen. (Compose
   // reuses the same thread on send, so the compose fallback is safe while this
   // loads or when there's no thread yet.)
-  const conversations = useConversations({ q: contact.phone_e164 });
+  const conversations = useConversations({ q: contact.phone_e164, snoozed: "all" });
   const existingConversation = flattenPages(conversations.data)
     .find((row) => row.contact_id === contact.id && !row.is_spam) ?? null;
   const callPhone = existingConversation?.contact_phone_e164 ?? contact.phone_e164;

@@ -66,9 +66,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 
 /**
@@ -267,13 +265,11 @@ fun ForYouTab(
     // Any conversation/task/call movement can change the queue — refetch quietly.
     LaunchedEffect(companyId, me.user_id) {
         graph.realtime.events.collect { event ->
-            val ownRead = event.event == "read.conversation" &&
-                (event.payload["user_id"] as? JsonPrimitive)?.contentOrNull == me.user_id
             if (event.event.startsWith("message.") ||
                 event.event.startsWith("conversation.") ||
                 event.event.startsWith("task.") ||
                 event.event == PAYMENT_UPDATED ||
-                event.event.startsWith("call.") || ownRead
+                event.event.startsWith("call.") || event.isReadBy(me.user_id)
             ) {
                 refreshKey++
             }
