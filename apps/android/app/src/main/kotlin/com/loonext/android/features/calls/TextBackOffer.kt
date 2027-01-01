@@ -39,7 +39,7 @@ import com.loonext.android.features.compose.MergeFields
 import com.loonext.android.features.settings.MISSED_CALL_TOKENS
 import com.loonext.android.features.settings.PreviewBubble
 import com.loonext.android.features.settings.SettingsRepository
-import com.loonext.android.features.settings.defaultMessage
+import com.loonext.android.features.settings.missedCallDefaultText
 import com.loonext.android.features.settings.rememberMessageWords
 import com.loonext.android.features.settings.withPartsOf
 import com.loonext.android.ui.common.ConfirmDialog
@@ -119,12 +119,7 @@ internal fun TextBackOffer(
         modifier = modifier,
     )
     if (open) {
-        val message = defaultMessage(
-            company.locale,
-            "settings.textBackDefault",
-            company.mctb_message,
-            company.mctb_effective_message,
-        )
+        val message = missedCallDefaultText(company)
         ConfirmDialog(
             title = t("settings.textBackSwitch"),
             body = t("shell.textBackOfferBody"),

@@ -38,6 +38,7 @@ import com.loonext.android.ui.common.ItemRow
 import com.loonext.android.ui.common.LinkButton
 import com.loonext.android.ui.common.RowDivider
 import com.loonext.android.ui.common.SecondaryButton
+import com.loonext.android.ui.common.rememberSaves
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -120,6 +121,7 @@ internal fun GreetingRecorderControls(
 ) {
     val context = LocalContext.current
     val coroutines = rememberCoroutineScope()
+    val saves = rememberSaves(scope.graph)
     // Read here for the messages that callbacks and coroutines write.
     val locale = LocalAppLocale.current
     val recorder = remember { GreetingRecorder(context) }
@@ -220,7 +222,7 @@ internal fun GreetingRecorderControls(
     }
 
     fun save(current: GreetingTake) {
-        coroutines.launch {
+        saves.launch {
             pending = true
             error = null
             try {
@@ -236,7 +238,7 @@ internal fun GreetingRecorderControls(
                 onRecorded()
                 scope.showMessage(message(use.savedKey))
             } catch (cause: Exception) {
-                error = cause.userMessage(locale)
+                saves.say(cause.userMessage(locale)) { error = it }
             } finally {
                 pending = false
             }
@@ -398,7 +400,7 @@ private fun DeleteGreeting(
     onDeleted: suspend () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val coroutines = rememberCoroutineScope()
+    val saves = rememberSaves(scope.graph)
     val locale = LocalAppLocale.current
     val deleted = t("settingsMore.deletedToast")
     var deleting by remember { mutableStateOf<VoicemailGreeting?>(null) }
@@ -406,7 +408,7 @@ private fun DeleteGreeting(
     var error by remember { mutableStateOf<String?>(null) }
 
     fun delete(recording: VoicemailGreeting) {
-        coroutines.launch {
+        saves.launch {
             pending = true
             error = null
             try {
@@ -417,7 +419,7 @@ private fun DeleteGreeting(
             } catch (cause: CancellationException) {
                 throw cause
             } catch (cause: Exception) {
-                error = cause.userMessage(locale)
+                saves.say(cause.userMessage(locale)) { error = it }
             } finally {
                 pending = false
             }

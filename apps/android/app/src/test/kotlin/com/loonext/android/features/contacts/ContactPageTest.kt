@@ -173,12 +173,13 @@ class ContactPageTest {
     private val sinceStop = """"opted_out":true,"opt_out_source":"""
 
     @Test
-    fun `being stopped by somebody here can be undone, and is said once`() {
+    fun `being stopped by somebody here is taken back in the menu`() {
         show(contact().replace(""""opted_out":false""", sinceStop + """"manual""""))
         compose.onAllNodesWithText("Opted out", substring = true).assertCountEquals(1)
-        compose.onNodeWithText("Someone here recorded this, so you can undo it.").assertExists()
-        compose.onNodeWithText("Mark opted in again").assertExists()
+        compose.onNodeWithText("opt back in", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Call").assertDoesNotExist()
+        compose.onNodeWithContentDescription("More", substring = true).performClick()
+        compose.onNodeWithText("Mark opted in again").assertExists()
     }
 
     @Test

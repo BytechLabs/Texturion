@@ -90,7 +90,7 @@ import kotlinx.coroutines.launch
  *
  * WHY IT IS SHARED RATHER THAN TYPED TWICE. This clause is the difference
  * between a hold and a release, and it is the sentence a reader stops on. Two
- * copies of it are two chances for one of them to lose the "still reach it"
+ * copies of it are two chances for one of them to lose the "texts still arrive"
  * half in an edit — after which one screen says the line is dead and the other
  * says it is fine, and the owner believes whichever they read first. The numbers
  * screen says it under the number ([suspendedNumberNote]); the billing screen

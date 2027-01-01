@@ -54,7 +54,7 @@ export const CUSTOMER_DOCUMENT_WORDS: Record<Locale, CustomerDocumentWords> = {
     automatic: (company) => `${company} (automatique)`,
     voicemail: (transcript) => `A laissé un message vocal : ${transcript}`,
     answered: (by) => (by ? `A appelé. ${by} a répondu.` : "A appelé. On a répondu."),
-    wentToVoicemail: "A appelé. La boîte vocale a répondu.",
+    wentToVoicemail: "A appelé. La messagerie vocale a répondu.",
     missed: "A appelé. Sans réponse.",
     called: "A appelé.",
     undelivered: "Non remis",

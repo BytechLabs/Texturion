@@ -89,7 +89,7 @@ function DialogContent({
         <NoticesInReach />
         <div
           data-slot="dialog-body"
-          className={cn("grid min-h-0 gap-4 overflow-y-auto overscroll-contain p-6", bodyClassName)}
+          className={cn("grid min-h-0 grid-cols-1 gap-4 overflow-y-auto overscroll-contain p-6", bodyClassName)}
         >
           {children}
         </div>
@@ -145,7 +145,8 @@ function DialogTitle({
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      className={cn("text-lg leading-none font-semibold", className)}
+      // Room for the cross, which would lie over the end of a long title.
+      className={cn("px-6 text-lg leading-tight font-semibold text-balance sm:pr-6 sm:pl-0", className)}
       {...props}
     />
   )

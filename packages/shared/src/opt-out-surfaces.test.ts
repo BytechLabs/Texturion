@@ -115,6 +115,13 @@ const OFFERS_REVOKE =
   /Mark opted in again|Remove opt-out|contactMarkOptedIn|markOptedInAgain|\bmarkOptedIn\b|removeOptOut/;
 
 /**
+ * On the phones a customer's page and the list both draw the control from the
+ * shared menu, so calling that menu is offering it. The file that builds the
+ * menu puts nothing in front of anybody.
+ */
+const DRAWS_CONTACT_MENU = /(?<!\bfunc? )\bcontactActions\s*\(/;
+
+/**
  * #228: the CATALOGUE is not a surface.
  *
  * `apps/web/src/i18n/sections/*.ts` holds the words every screen says, so it
@@ -136,11 +143,11 @@ const IS_CATALOGUE = (file: string) =>
   file.replaceAll("\\", "/").toLowerCase().includes("/i18n/");
 
 describe("#407 — every surface offering a revoke asks which kind it is", () => {
-  const offering = CLIENT_ROOTS.flatMap(walk).filter(
-    (file) =>
-      !IS_CATALOGUE(file) &&
-      OFFERS_REVOKE.test(code(readFileSync(file, "utf8"))),
-  );
+  const offering = CLIENT_ROOTS.flatMap(walk).filter((file) => {
+    if (IS_CATALOGUE(file)) return false;
+    const source = code(readFileSync(file, "utf8"));
+    return OFFERS_REVOKE.test(source) || DRAWS_CONTACT_MENU.test(source);
+  });
 
   /**
    * The surfaces that must be found BY NAME, not by count.
@@ -162,6 +169,8 @@ describe("#407 — every surface offering a revoke asks which kind it is", () =>
     "Features/Thread/ThreadView.swift",
     "features/contacts/ContactDetailScreen.kt",
     "Features/Contacts/ContactDetailView.swift",
+    "features/contacts/ContactRecordMenu.kt",
+    "Features/Contacts/ContactsTab.swift",
   ];
 
   it.each(MUST_OFFER)("finds %s", (suffix) => {

@@ -54,7 +54,7 @@ export function ContactTasks({ contactId }: { contactId: string }) {
           <Button
             variant="ghost"
             size="sm"
-            className="-ml-3"
+            className="-ml-2.5"
             aria-expanded={showsDone}
             onClick={() => setShowsDone(!showsDone)}
           >

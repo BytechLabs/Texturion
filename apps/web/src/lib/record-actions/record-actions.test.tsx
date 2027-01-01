@@ -469,7 +469,7 @@ describe("#712 contact", () => {
         optedOut: true,
         viewer: { canBlock: true, canDelete: false, canExport: false, canOptIn },
       }),
-      ["open", "text", "call", "block", ...(canOptIn ? ["opt-in"] : [])],
+      ["open", "block", ...(canOptIn ? ["opt-in"] : [])],
     );
   }
   expectOneList(
@@ -480,7 +480,7 @@ describe("#712 contact", () => {
       carrierEnforced: true,
       viewer: { canBlock: true, canDelete: true, canExport: true },
     }),
-    ["open", "text", "call", "block", "carrier-stop", "delete"],
+    ["open", "block", "carrier-stop", "delete"],
   );
   expectOneList(
     "owner on a contact opted out in the office: can opt back in",
@@ -489,7 +489,7 @@ describe("#712 contact", () => {
       optedOut: true,
       viewer: { canBlock: true, canDelete: true, canExport: true },
     }),
-    ["open", "text", "call", "block", "opt-in", "delete"],
+    ["open", "block", "opt-in", "delete"],
   );
   expectOneList(
     "owner on the contact's own page: the header has Text and Call",

@@ -4,7 +4,6 @@ import { ChevronLeft, SquarePen } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { use, useEffect } from "react";
-import { toast } from "sonner";
 
 import { useBlockedNumber } from "@/components/blocked/block-number";
 import { BlockedBadge, OptedOutBadge } from "@/components/blocked/blocked-badge";
@@ -27,7 +26,6 @@ import { useT } from "@/i18n/provider";
 import {
   useContact,
   useCustomerErasure,
-  useRevokeOptOut,
 } from "@/lib/api/contacts";
 import { useConversations } from "@/lib/api/conversations";
 import { ApiError } from "@/lib/api/error";
@@ -39,38 +37,6 @@ import { contactDisplayName, formatPhone } from "@/lib/format/phone";
 import { useCanDeleteRecords } from "@/lib/hooks/use-records-delete";
 import { useDocumentTitle } from "@/lib/push/document-title";
 import { updateSearch } from "@/lib/url/search-state";
-
-/** What can be done about an opt-out. The sign by their name already says there is one. */
-function OptOutNotice({ contact }: { contact: ContactDetail }) {
-  const t = useT();
-  const revoke = useRevokeOptOut();
-  // Undoing our record would not lift a block their carrier holds.
-  if (isCarrierEnforcedOptOut(contact.opt_out_source)) {
-    return <p className="text-sm text-muted-foreground">{t("appShell.contactCarrierOptOut")}</p>;
-  }
-  if (contact.can_opt_in === false) return null;
-  return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-      <p className="text-sm text-muted-foreground">{t("appShell.contactManualOptOutNote")}</p>
-      <Button
-        variant="outline"
-        size="sm"
-        disabled={revoke.isPending}
-        onClick={() =>
-          revoke.mutate(contact.id, {
-            onSuccess: () => toast.success(t("appShell.contactOptedBackIn")),
-            onError: (cause) =>
-              toast.error(
-                cause instanceof ApiError ? cause.message : t("appShell.contactOptInFailed"),
-              ),
-          })
-        }
-      >
-        {revoke.isPending ? t("appShell.contactWorking") : t("appShell.contactMarkOptedIn")}
-      </Button>
-    </div>
-  );
-}
 
 function ContactBody({ contact }: { contact: ContactDetail }) {
   const t = useT();
@@ -106,8 +72,6 @@ function ContactBody({ contact }: { contact: ContactDetail }) {
     // it is one page to scroll.
     <div className="space-y-8 lg:grid lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:items-start lg:gap-12 lg:space-y-0">
       <div className="min-w-0 space-y-6">
-        {/* #695: only when a record was folded into this one. */}
-        <MergedFrom contact={contact} />
         <RecordHeader
           title={
             // The name leads, as in every list and on the phones; a contact
@@ -183,7 +147,11 @@ function ContactBody({ contact }: { contact: ContactDetail }) {
           }
         />
 
-        {contact.opted_out && <OptOutNotice contact={contact} />}
+        {/* Our own record is taken back in the menu. A block their carrier holds can't be. */}
+        {contact.opted_out && isCarrierEnforcedOptOut(contact.opt_out_source) && (
+          <p className="text-sm text-muted-foreground">{t("appShell.contactCarrierOptOut")}</p>
+        )}
+        <MergedFrom contact={contact} />
 
         <ContactDetails contact={contact} editing={editing} onEditingChange={setEditing} />
       </div>

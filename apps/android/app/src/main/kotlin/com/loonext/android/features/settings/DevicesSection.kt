@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import com.loonext.android.ui.common.InitialsAvatar
 import com.loonext.android.ui.common.ItemRow
 import com.loonext.android.ui.common.TimedText
+import com.loonext.android.ui.common.rememberSaves
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import androidx.compose.runtime.Composable
@@ -134,7 +135,7 @@ private fun MyDevicesCard(
     var busy by remember { mutableStateOf(false) }
     var confirmingAll by remember { mutableStateOf(false) }
     var actionError by remember { mutableStateOf<String?>(null) }
-    val coroutines = rememberCoroutineScope()
+    val saves = rememberSaves(scope.graph)
     val haptics = rememberHaptics()
     // Every sentence below is reported from a coroutine a press started, so the
     // locale is captured while composition still has it.
@@ -189,14 +190,14 @@ private fun MyDevicesCard(
                 haptics.reject()
                 busy = true
                 actionError = null
-                coroutines.launch {
+                saves.launch {
                     try {
                         scope.repo.revokeMySessions(device.sessionIds)
                         target = null
                         scope.showMessage(signedOutOne)
                         onChanged()
                     } catch (cause: Exception) {
-                        actionError = cause.userMessage(locale)
+                        saves.say(cause.userMessage(locale)) { actionError = it }
                     } finally {
                         busy = false
                     }
@@ -228,7 +229,7 @@ private fun MyDevicesCard(
                 haptics.reject()
                 busy = true
                 actionError = null
-                coroutines.launch {
+                saves.launch {
                     try {
                         val result = scope.repo.revokeMyOtherSessions()
                         confirmingAll = false
@@ -250,7 +251,7 @@ private fun MyDevicesCard(
                         )
                         onChanged()
                     } catch (cause: Exception) {
-                        actionError = cause.userMessage(locale)
+                        saves.say(cause.userMessage(locale)) { actionError = it }
                     } finally {
                         busy = false
                     }
@@ -277,7 +278,7 @@ private fun TeamDevicesCard(
     var isAsking by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var actionError by remember { mutableStateOf<String?>(null) }
-    val coroutines = rememberCoroutineScope()
+    val saves = rememberSaves(scope.graph)
     val haptics = rememberHaptics()
 
     SettingsCard(anchor = "crew-devices", title = t("settings.devicesCrewTitle")) {
@@ -322,7 +323,7 @@ private fun TeamDevicesCard(
                 haptics.reject()
                 busy = true
                 actionError = null
-                coroutines.launch {
+                saves.launch {
                     try {
                         val result = scope.repo.revokeMemberSessions(scope.companyId, current.memberId)
                         target = null
@@ -348,7 +349,7 @@ private fun TeamDevicesCard(
                         )
                         onChanged()
                     } catch (cause: Exception) {
-                        actionError = cause.userMessage(locale)
+                        saves.say(cause.userMessage(locale)) { actionError = it }
                     } finally {
                         busy = false
                     }

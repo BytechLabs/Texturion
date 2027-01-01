@@ -29,6 +29,7 @@ import com.loonext.android.ui.common.RecordMenu
 import com.loonext.android.ui.common.contactActions
 import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.rememberHaptics
+import com.loonext.android.ui.common.rememberSaves
 import com.loonext.android.ui.common.showUndo
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.launch
@@ -59,6 +60,7 @@ internal fun ContactRecordMenu(
     extras: ContactMenuExtras,
 ) {
     val scope = rememberCoroutineScope()
+    val saves = rememberSaves(graph)
     val context = LocalContext.current
     val haptics = rememberHaptics()
     val locale = LocalAppLocale.current
@@ -108,12 +110,12 @@ internal fun ContactRecordMenu(
                     if (softphone.hasMicPermission()) placeCall()
                     else micLauncher.launch(Manifest.permission.RECORD_AUDIO)
                 ContactActionId.OPT_OUT -> confirmOptOut = true
-                ContactActionId.OPT_IN -> scope.launch {
+                ContactActionId.OPT_IN -> saves.launch {
                     try {
                         mutations.revokeOptOut(companyId, contact.id)
                         onChanged()
                     } catch (cause: Exception) {
-                        onMessage(cause.userMessage(locale))
+                        saves.say(cause.userMessage(locale), onMessage)
                     }
                 }
                 ContactActionId.DELETE -> confirmDelete = true
@@ -130,12 +132,12 @@ internal fun ContactRecordMenu(
             onConfirm = {
                 haptics.reject()
                 confirmOptOut = false
-                scope.launch {
+                saves.launch {
                     try {
                         mutations.optOut(companyId, contact.id)
                         onChanged()
                     } catch (cause: Exception) {
-                        onMessage(cause.userMessage(locale))
+                        saves.say(cause.userMessage(locale), onMessage)
                     }
                 }
             },
@@ -154,13 +156,13 @@ internal fun ContactRecordMenu(
             onConfirm = {
                 haptics.reject()
                 confirmDelete = false
-                scope.launch {
+                saves.launch {
                     try {
                         mutations.delete(companyId, contact.id)
                         onChanged()
                         onDeleted()
                     } catch (cause: Exception) {
-                        onMessage(cause.userMessage(locale))
+                        saves.say(cause.userMessage(locale), onMessage)
                     }
                 }
             },

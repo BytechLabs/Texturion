@@ -54,6 +54,7 @@ import com.loonext.android.features.quotes.QuoteChaser
 import com.loonext.android.features.quotes.QuotesRepository
 import com.loonext.android.features.tasks.TaskTestServer
 import com.loonext.android.features.thread.MessagingRepository
+import com.loonext.android.ui.common.Saves
 import com.loonext.android.ui.common.keepPicture
 import com.loonext.android.ui.common.onAPhoneIn
 import com.loonext.android.ui.common.pictureOfAllWindows
@@ -65,8 +66,6 @@ import java.time.ZonedDateTime
 import java.util.concurrent.CopyOnWriteArrayList
 import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -115,17 +114,17 @@ class ForYouPageTest {
         canText: Boolean = true,
     ) {
         shown = content
-        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val saves = Saves(server.graph)
         val undoable = { said: String, back: () -> Unit ->
             pressed += said
             undo = back
         }
         val textAgain: suspend (String) -> Unit = { MessagingRepository(server.graph.api).retry("co_1", it) }
         val payments = PaymentChanger(
-            PaymentsRepository(server.graph.api), "co_1", scope, "en", {}, undoable, { readAgain() }, textAgain.takeIf { canText },
+            PaymentsRepository(server.graph.api), "co_1", saves, "en", {}, undoable, { readAgain() }, textAgain.takeIf { canText },
         )
         val quotes = QuoteChaser(
-            QuotesRepository(server.graph.api), "co_1", scope, "en", {}, undoable, { readAgain() }, textAgain.takeIf { canText },
+            QuotesRepository(server.graph.api), "co_1", saves, "en", {}, undoable, { readAgain() }, textAgain.takeIf { canText },
         )
         val actions = ForYouActions(
             openConversation = { pressed += "conversation $it" },
@@ -374,7 +373,10 @@ class ForYouPageTest {
         press("Ada Bell")
         press("They said yes")
         waitForSent("POST /v1/quotes/q2/accept")
-        compose.waitUntil(10_000) { pressed.isNotEmpty() }
+        compose.waitUntil(10_000) {
+            compose.waitForIdle()
+            pressed.isNotEmpty()
+        }
         assertEquals(listOf("Ada Bell said yes"), pressed)
         undo()
         waitForSent("POST /v1/quotes/q2/undo-acceptance")

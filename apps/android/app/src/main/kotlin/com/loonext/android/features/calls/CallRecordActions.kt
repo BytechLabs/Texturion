@@ -39,6 +39,7 @@ import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.RecordAction
 import com.loonext.android.ui.common.callActions
 import com.loonext.android.ui.common.rememberHaptics
+import com.loonext.android.ui.common.rememberSaves
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -121,6 +122,7 @@ internal fun rememberCallRecordActions(
     val context = LocalContext.current
     val locale = LocalAppLocale.current
     val scope = rememberCoroutineScope()
+    val saves = rememberSaves(graph)
     val softphone = remember(graph) { SoftphoneManager.get(context, graph.api) }
     val messaging = remember(graph) { MessagingRepository(graph.api) }
     val currentRoutes by rememberUpdatedState(routes)
@@ -163,15 +165,15 @@ internal fun rememberCallRecordActions(
                 }
             },
             unblock = { sender ->
-                scope.launch {
+                saves.launch {
                     try {
                         messaging.unblockSender(companyId, sender.id)
                         actions.blocked = actions.blocked - sender
-                        currentRoutes.say(AppStrings.translate(locale, "thread.numberUnblocked"))
+                        saves.say(AppStrings.translate(locale, "thread.numberUnblocked"), currentRoutes.say)
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (cause: Exception) {
-                        currentRoutes.say(cause.userMessage(locale))
+                        saves.say(cause.userMessage(locale), currentRoutes.say)
                     }
                 }
             },
@@ -189,7 +191,7 @@ internal fun rememberCallRecordActions(
 internal fun CallRecordDialogs(graph: AppGraph, companyId: String, actions: CallRecordActions) {
     val (actionId, call) = actions.asking ?: return
     val locale = LocalAppLocale.current
-    val scope = rememberCoroutineScope()
+    val saves = rememberSaves(graph)
     val haptics = rememberHaptics()
     val close = { actions.asking = null }
     when (actionId) {
@@ -224,15 +226,15 @@ internal fun CallRecordDialogs(graph: AppGraph, companyId: String, actions: Call
             confirmLabel = t("thread.blockConfirm"),
             onConfirm = {
                 haptics.reject()
-                scope.launch {
+                saves.launch {
                     try {
                         val sender = MessagingRepository(graph.api).blockSender(companyId, call.caller_e164.orEmpty())
                         actions.blocked = actions.blocked + sender
-                        actions.say(AppStrings.translate(locale, "thread.numberBlocked"))
+                        saves.say(AppStrings.translate(locale, "thread.numberBlocked"), actions::say)
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (cause: Exception) {
-                        actions.say(cause.userMessage(locale))
+                        saves.say(cause.userMessage(locale), actions::say)
                     } finally {
                         close()
                     }

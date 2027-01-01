@@ -533,6 +533,13 @@ export function invalidateDuplicates(
   });
 }
 
+/** Merging and unmerging give conversations, calls, tasks and money another customer. */
+function refreshCustomers(queryClient: QueryClient, companyId: string) {
+  for (const about of ["contacts", "conversations", "calls", "tasks", "quotes", "payments", "for-you"]) {
+    void queryClient.invalidateQueries({ queryKey: [companyId, about] });
+  }
+}
+
 /**
  * #246 — POST /v1/contacts/:id/merge.
  *
@@ -555,14 +562,7 @@ export function useMergeContacts() {
         companyId,
         body: { into_contact_id: input.intoContactId },
       }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: [companyId, "contacts"],
-      });
-      void queryClient.invalidateQueries({
-        queryKey: keys.conversations.lists(companyId),
-      });
-    },
+    onSuccess: () => refreshCustomers(queryClient, companyId),
   });
 }
 
@@ -710,8 +710,8 @@ export function useRemoveContactAddress(contactId: string) {
  * #246 / #695 - POST /v1/contacts/:id/unmerge: put the folded-in record back.
  *
  * The id is the RECORD THAT WAS FOLDED IN (`merged_from.id` on the survivor's
- * detail), not the survivor's. Restores that contact and its number; the
- * conversations stay where they are, which the confirmation says out loud.
+ * detail), not the survivor's. Restores that contact with its number, and what
+ * was theirs goes back to them.
  */
 export function useUnmergeContact() {
   const companyId = useCompanyId();
@@ -722,12 +722,7 @@ export function useUnmergeContact() {
         method: "POST",
         companyId,
       }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: [companyId, "contacts"] });
-      void queryClient.invalidateQueries({
-        queryKey: keys.conversations.lists(companyId),
-      });
-    },
+    onSuccess: () => refreshCustomers(queryClient, companyId),
   });
 }
 

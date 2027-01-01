@@ -3,6 +3,8 @@ package com.loonext.android.core.i18n
 
 object WhatsNewStrings : AppStrings.Section {
     override val en = mapOf(
+        "whatsNew.numberAnswersAtAGlanceTitle" to "See how each number answers",
+        "whatsNew.numberAnswersAtAGlanceBody" to "Open a number and press How this number answers. Seven short rows show what it does, and whether that’s its own choice or the same as your workspace. The greeting row says which one callers hear.",
         "whatsNew.askedBeforeTextingTitle" to "You decide if a customer hears about it",
         "whatsNew.askedBeforeTextingBody" to "Move, delete or restore a visit and nothing goes to the customer by itself. You see the text first and can change it. Then press Send or Don’t send. If you do neither, it waits in the conversation.",
         "whatsNew.doneSaysWhenTitle" to "See when work was finished",
@@ -25,11 +27,11 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.plannerOpensAheadBody" to "Open it on a Friday evening or a Sunday and you see Monday, not a week that is over. Every visit says whose it is and the street. Book all keeps weekends free until you say you work them.",
         "whatsNew.quotesFollowUpTitle" to "Quotes follow up for you",
         "whatsNew.quotesFollowUpBody" to "Tick “Remind them after 3 and 7 days” when you write a quote. The reminders stop when the customer answers. If they say yes in a call, press the quote and choose “They said yes”.",
-        "whatsNew.automaticTextsStartOffTitle" to "Automatic texts are off until you turn them on",
-        "whatsNew.automaticTextsStartOffBody" to "“Text the customer back” in an emergency and “Ask how it went after a task” are now off, unless you had set them yourself. Your team still gets the emergency alert. Turn on what you want in Settings.",
     )
 
     override val frCA = mapOf(
+        "whatsNew.numberAnswersAtAGlanceTitle" to "Voyez comment chaque numéro répond",
+        "whatsNew.numberAnswersAtAGlanceBody" to "Ouvrez un numéro et touchez Comment ce numéro répond. Sept courtes lignes montrent ce qu’il fait, et si c’est son propre choix ou celui de l’espace de travail. L’accueil dit lequel est entendu.",
         "whatsNew.askedBeforeTextingTitle" to "Vous décidez si le client est averti",
         "whatsNew.askedBeforeTextingBody" to "Déplacez, supprimez ou restaurez une visite : rien ne part tout seul. Vous voyez le texto et pouvez le modifier, puis touchez Envoyer ou Ne pas envoyer. Sans réponse, il attend dans la conversation.",
         "whatsNew.doneSaysWhenTitle" to "Voyez quand le travail a été terminé",
@@ -52,7 +54,5 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.plannerOpensAheadBody" to "Ouvrez-le un vendredi soir ou un dimanche : vous voyez lundi. Chaque visite dit pour qui elle est et la rue. « Tout planifier » garde la fin de semaine libre tant que vous n’y inscrivez pas d’heures.",
         "whatsNew.quotesFollowUpTitle" to "Les devis font leur propre suivi",
         "whatsNew.quotesFollowUpBody" to "Cochez « Envoyer un rappel après 3 et 7 jours » en écrivant un devis. Les rappels s’arrêtent quand le client répond. S’il dit oui au téléphone, touchez le devis et choisissez « Le client a dit oui ».",
-        "whatsNew.automaticTextsStartOffTitle" to "Les textos automatiques sont désactivés au départ",
-        "whatsNew.automaticTextsStartOffBody" to "La réponse au client en cas d’urgence et « Demander comment ça s’est passé » sont désactivées, sauf si vous les aviez réglées. Votre équipe reçoit toujours l’alerte. Activez ce que vous voulez dans les paramètres.",
     )
 }

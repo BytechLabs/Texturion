@@ -800,10 +800,10 @@ enum ShellStrings {
             // ── When calling itself refuses ───────────────────────────────────
             "shell.ringing": "Sonnerie…",
             "shell.callRoutingBlocked": "Numéro bloqué",
-            "shell.callRoutingLineBusy": "Ligne occupée",
+            "shell.callRoutingLineBusy": "Numéro occupé",
             "shell.callRoutingScreened": "Filtré comme pourriel",
             "shell.callRoutingAfterHours": "Hors des heures, personne de garde",
-            "shell.callRoutingPaused": "Ligne en pause",
+            "shell.callRoutingPaused": "Numéro en pause",
             "shell.callRoutingOverCap": "Limite d'appels atteinte",
             "shell.callRoutingNobodyReachable": "Aucun téléphone n'a pu sonner",
             "shell.navTrash": "Corbeille",
@@ -827,7 +827,7 @@ enum ShellStrings {
             "trash.quoted": "« {text} »",
             "trash.callOutcomeAnswered": "Répondu",
             "trash.callOutcomeMissed": "Manqué",
-            "trash.callOutcomeVoicemail": "Allé à la boîte vocale",
+            "trash.callOutcomeVoicemail": "Allé à la messagerie vocale",
             "trash.callWithVoicemail": "Comprend un message vocal",
             "trash.voicemailLength": "Message vocal, {duration}",
             "trash.deletedByLine": "Supprimé {when} par {who}",
@@ -917,7 +917,7 @@ enum ShellStrings {
             "shell.callEndedNobodyReachable": "Aucun téléphone n'a pu sonner",
             "shell.callEndedRejectedBlocked": "Numéro bloqué",
             "shell.callEndedRejectedOverLimit": "Limite d'appels atteinte",
-            "shell.callEndedLinePaused": "Ligne en pause",
+            "shell.callEndedLinePaused": "Numéro en pause",
             "shell.callEndedStuckCallCleanedUp": "L'appel ne répondait plus et a été terminé",
             "shell.callEndedIntentExpired": "Le transfert a expiré",
             "shell.callEndedVoicemailFailed": "Le message vocal n'a pas pu être enregistré",
@@ -934,7 +934,7 @@ enum ShellStrings {
             "shell.tooManyCalls": "Vous avez déjà deux appels en cours.",
             "shell.callStartFailedPleaseRetry":
                 "Impossible de lancer l'appel. Veuillez réessayer.",
-            "shell.lineUnreachable": "Impossible de joindre la ligne. Veuillez réessayer.",
+            "shell.lineUnreachable": "Impossible de joindre ce numéro. Veuillez réessayer.",
             "shell.phoneConnectFailed":
                 "Impossible de connecter votre téléphone. Vérifiez votre connexion "
                 + "et réessayez.",

@@ -29,7 +29,6 @@ import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -64,12 +63,12 @@ import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.rememberCacheFirst
 import com.loonext.android.ui.common.rememberHaptics
+import com.loonext.android.ui.common.rememberSaves
 import com.loonext.android.ui.common.userMessage
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
 import kotlin.math.roundToInt
-import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -376,7 +375,7 @@ private fun CapSheet(
     var proposed by rememberSaveable { mutableDoubleStateOf(current) }
     var isSaving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    val coroutines = rememberCoroutineScope()
+    val saves = rememberSaves(scope.graph)
     val haptics = rememberHaptics()
     val locale = LocalAppLocale.current
 
@@ -387,7 +386,7 @@ private fun CapSheet(
         haptics.tap()
         error = null
         isSaving = true
-        coroutines.launch {
+        saves.launch {
             try {
                 val updated = scope.repo.updateCompany(
                     scope.companyId,
@@ -403,7 +402,7 @@ private fun CapSheet(
                 )
                 onSaved(updated)
             } catch (cause: Exception) {
-                error = cause.userMessage(locale)
+                saves.say(cause.userMessage(locale)) { error = it }
             } finally {
                 isSaving = false
             }

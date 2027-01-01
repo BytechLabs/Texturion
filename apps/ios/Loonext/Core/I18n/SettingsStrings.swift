@@ -562,7 +562,7 @@ private let settingsCallingEn: [String: String] = [
     "settings.ringInTurnDetail":
         "The longest-serving person's phone rings first. Another joins every 12 seconds.",
     "settings.ringHowLong": "How long they ring",
-    "settings.ringSecondsLabel": "{seconds} seconds (about {rings} rings)",
+    "settings.ringSecondsLabel": "{seconds} seconds, about {rings} rings",
     "settings.ringInTurnNoteOne": "In {seconds} seconds, only one phone rings.",
     "settings.ringInTurnNote": "In {seconds} seconds, up to {phones} phones ring.",
     "settings.ringUpdated": "Ringing updated.",
@@ -628,7 +628,7 @@ private let settingsCallingFr: [String: String] = [
     "settings.voicemailSaved": "Message d'accueil enregistré.",
     "settings.voicemailReadOnly":
         "Seuls les propriétaires et les administrateurs peuvent modifier le message "
-        + "d'accueil de la boîte vocale.",
+        + "d'accueil de la messagerie vocale.",
 
     "settings.screeningTitle": "Filtrage des appels",
     "settings.screeningIntro":
@@ -654,7 +654,7 @@ private let settingsCallingFr: [String: String] = [
         "Le téléphone de la personne la plus ancienne sonne en premier. Un autre s'ajoute "
         + "toutes les 12 secondes.",
     "settings.ringHowLong": "Durée de la sonnerie",
-    "settings.ringSecondsLabel": "{seconds} secondes (environ {rings} sonneries)",
+    "settings.ringSecondsLabel": "{seconds} secondes, environ {rings} sonneries",
     "settings.ringInTurnNoteOne": "En {seconds} secondes, un seul téléphone sonne.",
     "settings.ringInTurnNote": "En {seconds} secondes, jusqu'à {phones} téléphones sonnent.",
     "settings.ringUpdated": "Sonnerie mise à jour.",
@@ -1116,9 +1116,9 @@ private let settingsCoreEn: [String: String] = [
     "settings.handoverWithdraw": "Withdraw my request",
     "settings.heldKept":
         "A number on hold hasn't been given up. We're still holding it, "
-            + "texts and calls still reach it, and nothing in its history has "
-            + "been touched. You just can't send or answer from it while it's "
-            + "on hold.",
+            + "texts still arrive, and nothing in its history has been "
+            + "touched. While it's on hold you can't send from it, and callers "
+            + "hear that it isn't taking calls.",
     "settings.heldLead":
         "Your plan covers {allowance} numbers, and you have more than that.",
     "settings.heldLeadOne": "Your plan covers 1 number, and you have more than that.",
@@ -1260,7 +1260,7 @@ private let settingsCoreEn: [String: String] = [
     "settings.reinstateTitle": "Bring back {number}?",
     "settings.releaseBodyHeld":
         "This gives the number up for good. It's on hold, not gone. Texts "
-            + "and calls still reach it, and releasing ends that too. You can't "
+            + "still arrive, and releasing ends that too. You can't "
             + "get the same number back, and bringing it back from Settings › "
             + "Billing stops being an option. Type the number to confirm.",
     "settings.releaseBodyPlain":
@@ -1487,9 +1487,9 @@ private let settingsCoreFr: [String: String] = [
     "settings.handoverWithdraw": "Retirer ma demande",
     "settings.heldKept":
         "Un numéro en attente n'a pas été abandonné. Nous le conservons, "
-            + "les textos et les appels s'y rendent toujours, et rien dans son "
-            + "historique n'a été touché. Vous ne pouvez simplement pas envoyer "
-            + "ni répondre à partir de lui pendant l'attente.",
+            + "les textos arrivent encore, et rien dans son historique n'a été "
+            + "touché. Pendant l'attente, vous ne pouvez pas envoyer à partir de "
+            + "ce numéro, et les appelants entendent qu'il ne prend pas d'appels.",
     "settings.heldLead":
         "Votre forfait couvre {allowance} numéros, et vous en avez plus "
             + "que cela.",
@@ -1650,7 +1650,7 @@ private let settingsCoreFr: [String: String] = [
     "settings.reinstateTitle": "Ramener {number} ?",
     "settings.releaseBodyHeld":
         "Cela abandonne le numéro pour de bon. Il est en attente, pas "
-            + "perdu. Les textos et les appels s'y rendent toujours, et le "
+            + "perdu. Les textos arrivent encore, et le "
             + "libérer met fin à cela aussi. Vous ne pouvez pas récupérer le "
             + "même numéro, et le ramener depuis Paramètres › Facturation cesse "
             + "d'être possible. Tapez le numéro pour confirmer.",
@@ -1778,10 +1778,10 @@ private let settingsCoreFr: [String: String] = [
         + "dépenses. Les textos entrants arrivent toujours.",
     "settingsMore.usagePausedCalls":
         "Les appels sont en pause jusqu'au {date}. Vous avez atteint votre plafond de "
-        + "dépenses. Les appelants manqués reçoivent toujours votre texto de rappel.",
+        + "dépenses. Les appels manqués reçoivent toujours votre texto de rappel.",
     "settingsMore.usagePausedBoth":
         "Les envois et les appels sont en pause jusqu'au {date}. Vous avez atteint votre "
-        + "plafond de dépenses. Les textos entrants arrivent toujours, et les appelants "
+        + "plafond de dépenses. Les textos entrants arrivent toujours, et les appels "
         + "manqués reçoivent toujours votre texto de rappel.",
     "settingsMore.usageNearCapMessages":
         "Les envois s'arrêtent bientôt. Vous avez utilisé {used} des {cap} messages que "

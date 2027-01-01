@@ -45,6 +45,7 @@ import com.loonext.android.core.model.ReferralMoment
 import com.loonext.android.core.model.ForYouFollowUp
 import com.loonext.android.core.model.ForYouTask
 import com.loonext.android.ui.common.AppSnackbarHost
+import com.loonext.android.ui.common.rememberSaves
 import com.loonext.android.ui.common.showUndo
 import com.loonext.android.features.calls.CallsRepository
 import com.loonext.android.features.settings.SettingsRepository
@@ -119,6 +120,7 @@ fun ForYouTab(
     // #342: the review strip's two answers are one-shot mutations; the strip
     // refetches itself afterwards rather than patching a cache by hand.
     val coroutines = rememberCoroutineScope()
+    val saves = rememberSaves(graph)
     val queueKey = CacheKeys.forYou(companyId, selectedLine?.id)
     val state = key(queueKey) {
         rememberCacheFirst(graph.storeCache, queueKey, refreshKey) {
@@ -397,7 +399,7 @@ fun ForYouTab(
         if (canText) ({ messageId -> MessagingRepository(graph.api).retry(companyId, messageId) }) else null
     val payments = remember(graph, companyId, locale, canText) {
         PaymentChanger(
-            PaymentsRepository(graph.api), companyId, coroutines, locale, notice, undoable,
+            PaymentsRepository(graph.api), companyId, saves, locale, notice, undoable,
             onChanged = {
                 runCatching { PaymentsRepository(graph.api).owed(companyId) }
                     .onSuccess { graph.storeCache.put(CacheKeys.moneyOwed(companyId), it) }
@@ -408,7 +410,7 @@ fun ForYouTab(
     }
     val quotes = remember(graph, companyId, locale, canText) {
         QuoteChaser(
-            QuotesRepository(graph.api), companyId, coroutines, locale, notice, undoable,
+            QuotesRepository(graph.api), companyId, saves, locale, notice, undoable,
             onChanged = {
                 runCatching { QuotesRepository(graph.api).outstanding(companyId) }
                     .onSuccess { graph.storeCache.put(CacheKeys.outstandingQuotes(companyId), it) }

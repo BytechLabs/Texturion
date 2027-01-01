@@ -1473,7 +1473,7 @@ export const threadFr: Translated<typeof threadEn> = {
   sysTransferredTo: "Appel transféré à {to}",
   sysTransferred: "Appel transféré",
   sysLeftVoicemail: "Message vocal laissé",
-  sysWentToVoicemail: "L'appel s'est rendu à la boîte vocale",
+  sysWentToVoicemail: "L'appel s'est rendu à la messagerie vocale",
   sysMissedCall: "Appel manqué",
   sysAnsweredBy: "Appel répondu par {name}",
   sysAnswered: "Appel répondu",

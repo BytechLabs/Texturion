@@ -36,6 +36,7 @@ import com.loonext.android.features.foryou.MoneyOwedPanel
 import com.loonext.android.features.tasks.TaskTestServer
 import com.loonext.android.features.thread.MoneyLines
 import com.loonext.android.features.thread.threadPayments
+import com.loonext.android.ui.common.Saves
 import com.loonext.android.ui.common.showUndo
 import com.loonext.android.ui.theme.LoonextTheme
 import java.io.File
@@ -142,9 +143,8 @@ class MoneyOwedTest {
                "total":2,"totals":[{"currency":"cad","amount_cents":90000}]}""",
         )
         host(dark, locale, fontScale) { actions ->
-            val scope = rememberCoroutineScope()
             val changer = remember {
-                PaymentChanger(PaymentsRepository(server.graph.api), "co_1", scope, locale, actions.notice, actions.undoable, {}, null)
+                PaymentChanger(PaymentsRepository(server.graph.api), "co_1", Saves(server.graph), locale, actions.notice, actions.undoable, {}, null)
             }
             MoneyOwedPanel(owed, changer, onOpenConversation = {})
         }

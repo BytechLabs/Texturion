@@ -732,7 +732,7 @@ export const shellFr: Translated<typeof shellEn> = {
 
   filterAll: "Tous",
   filterMissed: "Manqués",
-  filterVoicemail: "Boîte vocale",
+  filterVoicemail: "Messagerie vocale",
   filterCalls: "Filtrer les appels",
   textBackOfferBody: "Quand personne ne répond, l'appelant reçoit ce texto.",
   textBackOn: "Les appels manqués reçoivent maintenant un texto",
@@ -744,14 +744,14 @@ export const shellFr: Translated<typeof shellEn> = {
   emptyCalls: "Les appels à votre numéro d'entreprise apparaîtront ici.",
   emptyCallsDescription:
     "Les appels sonnent ici même dans l'application ; ceux qui restent sans " +
-    "réponse vont à votre boîte vocale et se retrouvent dans ce journal. " +
+    "réponse vont à votre messagerie vocale et se retrouvent dans ce journal. " +
     "Votre message d'accueil, le filtrage des appels et le texto de rappel " +
     "automatique se trouvent dans Paramètres › Appels.",
   setUpCalls: "Configurer les appels",
   loadMore: "Afficher plus",
 
   ringing: "Sonnerie…",
-  goingToVoicemail: "Vers la boîte vocale",
+  goingToVoicemail: "Vers la messagerie vocale",
   outgoingCall: "Appel sortant",
   withMember: "Avec {name}",
   aTeammate: "un coéquipier",
@@ -814,5 +814,5 @@ export const shellFr: Translated<typeof shellEn> = {
   tooManyCalls: "Vous avez déjà deux appels en cours. Raccrochez-en un d'abord.",
   callStartFailedPleaseRetry:
     "Impossible de lancer l'appel. Veuillez réessayer.",
-  lineUnreachable: "Impossible de joindre la ligne. Veuillez réessayer.",
+  lineUnreachable: "Impossible de joindre ce numéro. Veuillez réessayer.",
 };

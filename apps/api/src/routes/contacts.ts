@@ -3604,9 +3604,8 @@ contactsRoutes.post(
 /**
  * #246 — POST /v1/contacts/:id/unmerge: put the second record back.
  *
- * Restores the contact and its number. It does NOT move the conversations
- * back: which thread came from which record is not recoverable once they are
- * under one contact, and a guess would be worse than the honest limit.
+ * Restores the contact and its number, and gives them back the conversations
+ * with that number and everything in them (D319).
  *
  * The opt-out union is never undone either. If the customer said stop, they
  * said stop — an undo of a bookkeeping mistake is not consent to text them.

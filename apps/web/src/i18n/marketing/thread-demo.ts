@@ -33,7 +33,7 @@ export const threadDemoFr: Translated<typeof threadDemoEn> = {
   callNoAnswer: "Appelé, sans réponse",
   callYouCalled: "Vous avez appelé",
   callLeftVoicemail: "A laissé un message vocal",
-  callWentToVoicemail: "L'appel est allé à la boîte vocale",
+  callWentToVoicemail: "L'appel est allé à la messagerie vocale",
   callMissed: "Appel manqué",
   callAnswered: "Appel répondu",
   missedCallTextBack:

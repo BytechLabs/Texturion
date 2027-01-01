@@ -445,11 +445,11 @@ final class RecordActionsTests: XCTestCase {
     func testAContactOptedOutByACarrierStopCanOnlyBeToldNeverReOptedIn() {
         XCTAssertEqual(
             contact(MemberRole.owner, optedOut: true, carrier: true),
-            ["open", "text", "call", "block", "carrier-stop", "delete"]
+            ["open", "block", "carrier-stop", "delete"]
         )
         XCTAssertEqual(
             contact(MemberRole.owner, optedOut: true, carrier: false),
-            ["open", "text", "call", "block", "opt-in", "delete"]
+            ["open", "block", "opt-in", "delete"]
         )
         XCTAssertFalse(
             contact(MemberRole.member, optedOut: true, canOptIn: false).contains("opt-in")

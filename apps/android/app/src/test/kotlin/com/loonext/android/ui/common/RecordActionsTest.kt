@@ -370,11 +370,11 @@ class RecordActionsTest {
     @Test
     fun `a contact opted out by a carrier STOP can only be told, never re-opted in`() {
         assertEquals(
-            listOf("open", "text", "call", "block", "carrier-stop", "delete"),
+            listOf("open", "block", "carrier-stop", "delete"),
             contact(MemberRole.OWNER, optedOut = true, carrier = true),
         )
         assertEquals(
-            listOf("open", "text", "call", "block", "opt-in", "delete"),
+            listOf("open", "block", "opt-in", "delete"),
             contact(MemberRole.OWNER, optedOut = true, carrier = false),
         )
         assertFalse("block" in contact(MemberRole.OWNER, blocked = null) || "unblock" in contact(MemberRole.OWNER, blocked = null))

@@ -5,7 +5,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import com.loonext.android.AppGraph
 import com.loonext.android.core.data.CacheKeys
@@ -20,6 +19,7 @@ import com.loonext.android.features.settings.formatMoney
 import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.ResyncOnResume
 import com.loonext.android.ui.common.rememberCacheFirst
+import com.loonext.android.ui.common.rememberSaves
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.CancellationException
 
@@ -93,7 +93,7 @@ fun threadPayments(
     onAccount: (PayoutAccount?) -> Unit = {},
 ): MoneyPart<PaymentRequest> {
     val repo = remember(graph) { PaymentsRepository(graph.api) }
-    val coroutines = rememberCoroutineScope()
+    val saves = rememberSaves(graph)
     // #228: read in composition and held. Every use below is inside a coroutine
     // lambda, where a `@Composable` lookup cannot go.
     val locale = LocalAppLocale.current
@@ -159,7 +159,7 @@ fun threadPayments(
         PaymentChanger(
             repo = repo,
             companyId = companyId,
-            scope = coroutines,
+            saves = saves,
             locale = locale,
             onNotice = onNotice,
             onUndoable = onUndoable,
@@ -182,6 +182,7 @@ fun threadPayments(
         if (open) {
             AskForPayment(
                 account = account,
+                saves = saves,
                 onClose = { onFormOpen(false) },
                 businessName = businessName,
                 messageLocale = messageLocale,
@@ -193,12 +194,13 @@ fun threadPayments(
                         } catch (_: ApiDecodeException) {
                             // It was written down. Only our reading of the answer failed.
                         }
-                        onNotice(
+                        saves.say(
                             AppStrings.translate(
                                 locale,
                                 "payments.recorded",
                                 mapOf("amount" to formatMoney(ask.amountCents, ask.currency, locale = locale)),
                             ),
+                            onNotice,
                         )
                         requestsRefresh++
                         onSent()
@@ -206,7 +208,7 @@ fun threadPayments(
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (cause: Exception) {
-                        onNotice(cause.userMessage(locale))
+                        saves.say(cause.userMessage(locale), onNotice)
                         false
                     }
                 },
@@ -221,7 +223,7 @@ fun threadPayments(
                             description = ask.description,
                             idempotencyKey = ask.idempotencyKey,
                         )
-                        onNotice(
+                        saves.say(
                             AppStrings.translate(
                                 locale,
                                 "thread.askedFor",
@@ -233,6 +235,7 @@ fun threadPayments(
                                     ),
                                 ),
                             ),
+                            onNotice,
                         )
                         requestsRefresh++
                         onSent()
@@ -247,7 +250,7 @@ fun threadPayments(
                         onSent()
                         true
                     } catch (cause: Exception) {
-                        onNotice(cause.userMessage(locale))
+                        saves.say(cause.userMessage(locale), onNotice)
                         false
                     }
                 },

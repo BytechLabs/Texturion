@@ -648,11 +648,11 @@ func contactActions(_ input: ContactActionsInput) -> [RecordAction] {
         ),
         RecordAction(
             id: ContactActionId.text, labelKey: "recordMenu.text",
-            group: .primary, allowed: input.canOpen
+            group: .primary, allowed: input.canOpen && !input.optedOut
         ),
         RecordAction(
             id: ContactActionId.call, labelKey: "recordMenu.call",
-            group: .primary, allowed: input.canOpen
+            group: .primary, allowed: input.canOpen && !input.optedOut
         ),
         RecordAction(
             id: ContactActionId.export, labelKey: "recordMenu.exportHistory",

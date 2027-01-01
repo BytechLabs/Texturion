@@ -1,6 +1,6 @@
 import SwiftUI
 
-private let awayReplyTokens = ["first_name", "business_name"]
+let awayReplyTokens = ["first_name", "business_name"]
 
 /// Whether customers are texted back while the business is closed, and with what.
 @MainActor

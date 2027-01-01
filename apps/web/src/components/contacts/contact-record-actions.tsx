@@ -45,6 +45,7 @@ import { useNavigate } from "@/lib/use-navigate";
  * #712 — the contact's ONE action list. The contact page's ⋯ and the contacts
  * list row's right-click / long-press menu both render it.
  *
+ * Somebody who opted out can be neither texted nor called: the server refuses both.
  * Opt-out follows the carrier-truth rule: a STOP the customer sent is a carrier
  * block that only they can lift, so it is a note, never a button.
  */
@@ -101,17 +102,15 @@ export function buildContactActions(input: ContactActionsInput): RecordAction[] 
       label: t("recordMenu.text"),
       icon: MessageSquareText,
       group: "primary",
-      allowed: !isOwnPage,
+      allowed: !isOwnPage && !input.optedOut,
       onSelect: run.text,
     },
     {
-      // Opted-out contacts stay callable: STOP is SMS consent, and a requested
-      // callback may be the only channel left.
       id: "call",
       label: t("recordMenu.call"),
       icon: Phone,
       group: "primary",
-      allowed: !isOwnPage,
+      allowed: !isOwnPage && !input.optedOut,
       disabled: input.calling,
       onSelect: run.call,
     },

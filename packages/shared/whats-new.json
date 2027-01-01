@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "numberAnswersAtAGlance",
+      "date": "2027-01-01",
+      "href": "/settings/numbers",
+      "en": {
+        "title": "See how each number answers",
+        "body": "Open a number and press How this number answers. Seven short rows show what it does, and whether that’s its own choice or the same as your workspace. The greeting row says which one callers hear."
+      },
+      "fr": {
+        "title": "Voyez comment chaque numéro répond",
+        "body": "Ouvrez un numéro et touchez Comment ce numéro répond. Sept courtes lignes montrent ce qu’il fait, et si c’est son propre choix ou celui de l’espace de travail. L’accueil dit lequel est entendu."
+      }
+    },
+    {
       "id": "askedBeforeTexting",
       "date": "2026-12-28",
       "href": "/tasks",

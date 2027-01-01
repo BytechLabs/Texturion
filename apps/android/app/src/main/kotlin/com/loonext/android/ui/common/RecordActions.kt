@@ -598,8 +598,8 @@ data class ContactActionsInput(
 
 fun contactActions(input: ContactActionsInput): List<RecordAction> = listOf(
     RecordAction(ContactActionId.OPEN, "recordMenu.open", ActionGroup.PRIMARY, allowed = input.canOpen),
-    RecordAction(ContactActionId.TEXT, "recordMenu.text", ActionGroup.PRIMARY, allowed = input.canOpen),
-    RecordAction(ContactActionId.CALL, "recordMenu.call", ActionGroup.PRIMARY, allowed = input.canOpen),
+    RecordAction(ContactActionId.TEXT, "recordMenu.text", ActionGroup.PRIMARY, allowed = input.canOpen && !input.optedOut),
+    RecordAction(ContactActionId.CALL, "recordMenu.call", ActionGroup.PRIMARY, allowed = input.canOpen && !input.optedOut),
     RecordAction(
         ContactActionId.EXPORT, "recordMenu.exportHistory", ActionGroup.PRIMARY,
         allowed = input.canExport && !input.canOpen,

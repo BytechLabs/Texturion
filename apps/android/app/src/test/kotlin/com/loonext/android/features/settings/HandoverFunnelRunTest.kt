@@ -2,6 +2,7 @@ package com.loonext.android.features.settings
 
 import androidx.test.core.app.ApplicationProvider
 import com.loonext.android.AppGraph
+import com.loonext.android.end
 import com.loonext.android.core.auth.Session
 import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.core.model.Me
@@ -10,8 +11,6 @@ import com.loonext.android.core.model.Membership
 import com.loonext.android.core.model.SubscriptionStatus
 import com.loonext.android.core.ownership.HandoverConfirmation
 import java.util.concurrent.CopyOnWriteArrayList
-import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import mockwebserver3.Dispatcher
@@ -192,7 +191,7 @@ class HandoverFunnelRunTest {
 
     @After
     fun tearDown() {
-        if (::graph.isInitialized) runBlocking { graph.appScope.coroutineContext.job.cancelAndJoin() }
+        if (::graph.isInitialized) graph.end()
         if (::ours.isInitialized) ours.close()
         if (::gotrue.isInitialized) gotrue.close()
     }

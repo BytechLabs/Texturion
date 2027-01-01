@@ -12383,3 +12383,14 @@ The proof of D308 now also guards what would do the most harm in somebody else's
 - **A number its owner releases goes back to the phone company at once.** Holding it for somebody who may never want it back costs rent every month, and the owner of Loonext decided against that.
 - **What protects it is the question before it goes:** the number typed out, a warning that the same one can't be had again, and a code of its own.
 - The 30 days after a canceled subscription stay as they are.
+
+## D319 - undo puts everything back (amends D298)
+
+Every button that can be undone was pressed and undone against a real database, and what differed afterwards was looked at. Two of them left something behind.
+
+- **"Not spam" means back in the inbox.** The conversation used to stay closed, so a customer marked by mistake was found only by somebody who went looking. It comes back as it was before the mark. If they wrote while it was marked, it comes back as new, with their last text on top and waiting for an answer.
+- **It stays closed where it was closed before the mark** and nothing has been written since, or where the same customer has another open conversation on that number.
+- **A conversation that is closed or taken by mistake keeps its wait.** Undone within ten minutes, the customer is still waiting since they wrote. Later, or once somebody has answered, it is a new start.
+- **Undoing a merge gives each customer their own back**: conversations, calls, tasks, quotes and payments, including what came in on their number since the merge. The conversations used to stay with the other customer, and the next text could go to the wrong person. A conversation carries the number it is with, so this also works for merges made earlier.
+- **Merging no longer closes a conversation.** That was needed while a customer had one number and one open conversation. It hid a question nobody had answered.
+- **An opt-out stays**, on both numbers, whatever is undone. A yes to being texted goes back to the one who gave it.

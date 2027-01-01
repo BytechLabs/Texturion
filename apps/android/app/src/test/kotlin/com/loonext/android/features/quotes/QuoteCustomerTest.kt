@@ -122,7 +122,10 @@ class QuoteCustomerTest {
         waitFor("1,250")
         shoot("quote-customer-sheet", sheet = true)
         compose.onNodeWithText("Send for", substring = true).performClick()
-        compose.waitUntil(5_000) { opened == "c9" }
+        compose.waitUntil(5_000) {
+            compose.waitForIdle()
+            opened == "c9"
+        }
 
         val body = Json.parseToJsonElement(server.sent.first { it.startsWith("POST /v1/quotes {") }.substringAfter("quotes ")).jsonObject
         assertEquals("k1", body.getValue("contact_id").jsonPrimitive.content)
@@ -143,7 +146,10 @@ class QuoteCustomerTest {
         price()
         shoot("quote-customer-sheet-dark-fr", sheet = true)
         compose.onNodeWithText("Envoyer pour", substring = true).performClick()
-        compose.waitUntil(5_000) { opened == "c9" }
+        compose.waitUntil(5_000) {
+            compose.waitForIdle()
+            opened == "c9"
+        }
     }
 
     @Test

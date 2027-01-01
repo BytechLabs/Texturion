@@ -1113,8 +1113,8 @@ conversationsRoutes.patch(
       patch.is_spam = body.is_spam;
       if (body.is_spam) {
         // "Mark as spam" sets is_spam AND closes the thread (SPEC §6); the
-        // forced close overrides any status in the same request. Un-spam only
-        // clears the flag — the conversation stays closed.
+        // forced close overrides any status in the same request. Un-spam sends the
+        // flag alone: the database brings the conversation back as it was.
         patch.status = "closed";
         patch.closed_at = (current.closed_at) ?? now;
         event("spam_marked", { forced_status: "closed" });

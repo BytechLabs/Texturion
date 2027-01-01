@@ -5,7 +5,6 @@ import com.loonext.android.ui.common.BlockedBadge
 import com.loonext.android.ui.common.OptedOutBadge
 import com.loonext.android.ui.common.LineAction
 import com.loonext.android.ui.common.PaperIconButton
-import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.RecordHeader
 import android.Manifest
 import com.loonext.android.ui.common.ConfirmDialog
@@ -49,6 +48,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -113,6 +113,7 @@ import com.loonext.android.ui.common.pressScale
 import com.loonext.android.ui.common.rememberCacheFirst
 import com.loonext.android.ui.common.rememberDebouncedTextSave
 import com.loonext.android.ui.common.rememberHaptics
+import com.loonext.android.ui.common.rememberSaves
 import com.loonext.android.ui.common.userMessage
 import com.loonext.android.ui.common.valueOrNull
 import kotlinx.coroutines.CoroutineScope
@@ -259,7 +260,7 @@ internal fun ContactDetailScreen(
     }
     val customer = (state as? LoadState.Ready)?.value
     val phone = customer?.phone_e164
-    LaunchedEffect(phone) {
+    LaunchedEffect(phone, customer?.merged_from?.id) {
         if (customer == null) return@LaunchedEffect
         runCatching { mutations.conversations(companyId, customer) }.onSuccess { conversations = it }
     }
@@ -433,7 +434,7 @@ private fun ContactDetailBody(
     }
     var confirmDelete by remember(contact.id) { mutableStateOf(false) }
     var working by remember(contact.id) { mutableStateOf(false) }
-    val gallery = rememberGallery(messaging, graph.storeCache, companyId, GalleryScope.contact(contact.id), refreshKey = 0)
+    val gallery = rememberGallery(messaging, graph.storeCache, companyId, GalleryScope.contact(contact.id), refreshKey = contact.merged_from?.id.hashCode())
 
     val softphone = remember(graph) { SoftphoneManager.get(context, graph.api) }
     var placingCall by remember(contact.id) { mutableStateOf(false) }
@@ -470,14 +471,15 @@ private fun ContactDetailBody(
         }
     }
 
+    val saves = rememberSaves(graph)
     fun runAction(action: suspend () -> Unit) {
         working = true
         actionError = null
-        scope.launch {
+        saves.launch {
             try {
                 action()
             } catch (cause: Exception) {
-                actionError = cause.userMessage(locale)
+                saves.say(cause.userMessage(locale)) { actionError = it }
             } finally {
                 working = false
             }
@@ -695,30 +697,14 @@ private fun ContactDetailBody(
             )
         }
 
-        // Taking back a STOP here would not lift the carrier's block, so only a record made by hand has a button.
-        val stoppedByCustomer = isCarrierEnforcedOptOut(contact.opt_out_source)
-        if (contact.opted_out && (stoppedByCustomer || contact.can_opt_in != false)) {
-            PaperCard(Modifier.fillMaxWidth().padding(horizontal = CONTACT_SIDE).padding(top = 12.dp)) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        t(if (stoppedByCustomer) "contactsTasks.optedOutByCarrier" else "contactsTasks.optedOutByHand"),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    if (!stoppedByCustomer) {
-                        SecondaryButton(
-                            enabled = !working,
-                            onClick = {
-                                haptics.confirm()
-                                runAction {
-                                    mutations.revokeOptOut(companyId, contact.id)
-                                    onChanged()
-                                }
-                            },
-                            compact = true,
-                        ) { Text(t(if (working) "contactsTasks.working" else "contactsTasks.markOptedInAgain")) }
-                    }
-                }
-            }
+        // Our own record is taken back in the menu. A block their carrier holds can't be.
+        if (contact.opted_out && isCarrierEnforcedOptOut(contact.opt_out_source)) {
+            Text(
+                t("contactsTasks.optedOutByCarrier"),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = CONTACT_SIDE).padding(top = 12.dp),
+            )
         }
 
         // #695: only when a record was folded into this one.
@@ -745,15 +731,18 @@ private fun ContactDetailBody(
             onText = onComposeNumber?.let { compose -> { number -> compose(contact.id, number) } },
             onCall = ::startCall,
         )
-        if (onOpenTask != null) ContactTasksSection(graph, companyId, contact.id, tasksMade, onOpenTask)
+        // Undoing a merge gives part of these lists back to the other customer.
+        key(contact.merged_from?.id) {
+            if (onOpenTask != null) ContactTasksSection(graph, companyId, contact.id, tasksMade, onOpenTask)
 
-        Spacer(Modifier.height(8.dp))
-        if (gallery is LoadState.Failed || !gallery.valueOrNull()?.items.isNullOrEmpty()) {
-            MoreRow(t("thread.photosAndFiles"), style = MaterialTheme.typography.titleSmall, side = CONTACT_SIDE, onOpen = onOpenFiles)
+            Spacer(Modifier.height(8.dp))
+            if (gallery is LoadState.Failed || !gallery.valueOrNull()?.items.isNullOrEmpty()) {
+                MoreRow(t("thread.photosAndFiles"), style = MaterialTheme.typography.titleSmall, side = CONTACT_SIDE, onOpen = onOpenFiles)
+            }
+            ContactCallsFold(graph, mutations, companyId, contact.id, blocked = blockedSender != null, onOpenCall)
+            if (onOpenConversation != null) ContactConversationsFold(conversations, onOpenConversation)
+            ContactHistoryFold(graph, companyId, contact.id, memberNames(members)::get, onOpenConversation, onOpenTask)
         }
-        ContactCallsFold(graph, mutations, companyId, contact.id, blocked = blockedSender != null, onOpenCall)
-        if (onOpenConversation != null) ContactConversationsFold(conversations, onOpenConversation)
-        ContactHistoryFold(graph, companyId, contact.id, memberNames(members)::get, onOpenConversation, onOpenTask)
 
         Spacer(Modifier.height(24.dp))
     }

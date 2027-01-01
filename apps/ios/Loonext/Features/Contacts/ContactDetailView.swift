@@ -131,7 +131,7 @@ struct ContactDetailView: View {
             .task(id: contactId) { await load() }
             .task(id: erasurePending) { await followErasure() }
             .task(id: companyId) { await loadWorkspace() }
-            .task(id: contact?.phone_e164 ?? "") { await loadConversations() }
+            .task(id: "\(contact?.phone_e164 ?? "")|\(contact?.merged_from?.id ?? "")") { await loadConversations() }
             .task(id: contact?.phone_e164 ?? "") { await loadBlockedSender() }
     }
 
@@ -481,6 +481,8 @@ struct ContactDetailView: View {
                         graph: graph, companyId: companyId, contactId: contact.id, reloadKey: tasksMade,
                         onReady: { arrive(at: .tasks, proxy) }
                     )
+                    // Undoing a merge gives part of these lists back to the other customer.
+                    .id(contact.merged_from?.id)
                     .id(ContactPlace.tasks)
                     ContactFolds(
                         graph: graph,
@@ -493,6 +495,7 @@ struct ContactDetailView: View {
                         onOpenConversation: onOpenConversation,
                         onReady: { arrive(at: $0, proxy) }
                     )
+                    .id(contact.merged_from?.id)
                 }
                 .padding(.horizontal, 18)
                 .padding(.top, 4)
@@ -553,7 +556,12 @@ struct ContactDetailView: View {
                     .font(.golos(13))
                     .foregroundStyle(BrandColor.destructive)
             }
-            if contact.opted_out { optedOutNotice(contact) }
+            // Our own record is taken back in the menu. A block their carrier holds can't be.
+            if contact.opted_out, isCarrierEnforcedOptOut(contact.opt_out_source) {
+                Text(t("contactsTasks.optedOutByCarrier"))
+                    .font(.golos(13))
+                    .foregroundStyle(BrandColor.muted500)
+            }
             if let mergedFrom = contact.merged_from {
                 MergedFromRow(mergedFrom: mergedFrom, canUnmerge: canUnmerge) {
                     runAction {
@@ -643,36 +651,6 @@ struct ContactDetailView: View {
             contactName: contact.displayName,
             address: contact.address
         )
-    }
-
-    /// How to undo it. Texting STOP blocks them at the carrier, so nothing here can.
-    @ViewBuilder
-    private func optedOutNotice(_ contact: Contact) -> some View {
-        if isCarrierEnforcedOptOut(contact.opt_out_source) {
-            undoBox { Text(t("contactsTasks.optedOutByCarrier")) }
-        } else if contact.can_opt_in != false {
-            undoBox {
-                Text(t("contactsTasks.optedOutByHand"))
-                Button(t(working ? "contactsTasks.working" : "contactsTasks.markOptedInAgain")) {
-                    runAction {
-                        _ = try await mutations.revokeOptOut(companyId: companyId, contactId: contactId)
-                        reload()
-                    }
-                }
-                .buttonStyle(.secondary)
-                .controlSize(.small)
-                .disabled(working)
-            }
-        }
-    }
-
-    private func undoBox(@ViewBuilder _ content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 8, content: content)
-            .font(.golos(14))
-            .foregroundStyle(BrandColor.muted900)
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(BrandColor.cream, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     private func consent(_ contact: Contact) -> String? {

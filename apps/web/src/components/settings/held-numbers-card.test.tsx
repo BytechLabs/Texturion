@@ -139,7 +139,7 @@ describe("HeldNumbersCard", () => {
     // otherwise is arguing against the decision they just made.
     const html = render(view());
     expect(html).toContain("Nothing has been given up");
-    expect(html).toContain("texts and calls still come through");
+    expect(html).toContain("texts still arrive");
     const lower = html.toLowerCase();
     for (const word of ["lost", "expired", "deleted", "released", "urgent"]) {
       expect(lower).not.toContain(word);

@@ -43,6 +43,7 @@ import com.loonext.android.ui.common.SelectField
 import com.loonext.android.ui.common.SelectOption
 import com.loonext.android.ui.common.announcesChanges
 import com.loonext.android.ui.common.rememberHaptics
+import com.loonext.android.ui.common.rememberSaves
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.launch
 
@@ -89,7 +90,7 @@ private fun NameSetting(scope: SettingsScope) {
     var name by remember { mutableStateOf(savedName) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    val coroutines = rememberCoroutineScope()
+    val saves = rememberSaves(scope.graph)
     val locale = LocalAppLocale.current
     val trimmed = name.trim()
     val changed = trimmed != savedName
@@ -98,14 +99,14 @@ private fun NameSetting(scope: SettingsScope) {
     fun save() {
         error = null
         saving = true
-        coroutines.launch {
+        saves.launch {
             try {
                 scope.graph.meRepo.updateDisplayName(trimmed)
                 savedName = trimmed
                 scope.reloadMe()
                 scope.showMessage(AppStrings.translate(locale, "account.nameSaved"))
             } catch (cause: Exception) {
-                error = cause.userMessage(locale)
+                saves.say(cause.userMessage(locale)) { error = it }
             } finally {
                 saving = false
             }
@@ -136,7 +137,7 @@ private fun NameSetting(scope: SettingsScope) {
 
 @Composable
 private fun LanguageSetting(scope: SettingsScope) {
-    val coroutines = rememberCoroutineScope()
+    val saves = rememberSaves(scope.graph)
     val haptics = rememberHaptics()
     var saving by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
@@ -147,7 +148,7 @@ private fun LanguageSetting(scope: SettingsScope) {
         if (value == chosen) return
         failed = false
         saving = true
-        coroutines.launch {
+        saves.launch {
             try {
                 // Server first: this phone must not show a language the person's other devices never get.
                 scope.graph.meRepo.updateLocale(value)
@@ -263,7 +264,7 @@ private fun EmailDialog(
     var newEmail by remember { mutableStateOf("") }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    val coroutines = rememberCoroutineScope()
+    val saves = rememberSaves(scope.graph)
     val locale = LocalAppLocale.current
 
     fun submit() {
@@ -274,12 +275,12 @@ private fun EmailDialog(
         }
         saving = true
         error = null
-        coroutines.launch {
+        saves.launch {
             try {
                 authClient.updateEmail(freshAccessToken(scope, locale), trimmed, locale)
                 onSent()
             } catch (cause: Exception) {
-                error = cause.userMessage(locale)
+                saves.say(cause.userMessage(locale)) { error = it }
             } finally {
                 saving = false
             }
@@ -334,7 +335,7 @@ private fun PasswordDialog(
     var codeNeeded by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    val coroutines = rememberCoroutineScope()
+    val saves = rememberSaves(scope.graph)
     val locale = LocalAppLocale.current
     // Saving a first password changes this, and the dialog keeps the name it opened with.
     val hasPassword = remember { scope.me.has_password }
@@ -355,7 +356,7 @@ private fun PasswordDialog(
     fun submit() {
         saving = true
         error = null
-        coroutines.launch {
+        saves.launch {
             try {
                 authClient.updatePassword(
                     accessToken = freshAccessToken(scope, locale),
@@ -383,7 +384,7 @@ private fun PasswordDialog(
                     code = ""
                     codeNeeded = false
                 }
-                error = cause.userMessage(locale)
+                saves.say(cause.userMessage(locale)) { error = it }
             } finally {
                 saving = false
             }
@@ -426,7 +427,7 @@ private fun PasswordDialog(
                 SecondaryButton(
                     onClick = {
                         saving = true
-                        coroutines.launch {
+                        saves.launch {
                             emailCode()
                             saving = false
                         }

@@ -410,8 +410,8 @@ class ContactMutations(private val api: ApiClient, baseUrl: String) {
     /**
      * #695: put the folded-in record back. [mergedContactId] is the record that
      * was merged AWAY (`merged_from.id` on the survivor), not the survivor.
-     * Restores that contact and its number; the conversations stay where they
-     * are, and an opt-out stays an opt-out.
+     * Restores that contact with its number and what was theirs, and an opt-out
+     * stays an opt-out.
      */
     suspend fun unmerge(companyId: String, mergedContactId: String) {
         api.post<kotlinx.serialization.json.JsonObject>(

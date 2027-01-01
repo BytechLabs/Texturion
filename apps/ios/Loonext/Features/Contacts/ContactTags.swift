@@ -90,7 +90,7 @@ struct ContactTagsField: View {
     }
 }
 
-/// "Merged from Jane Smith, Nov 2", and the way back for somebody who could have merged them.
+/// "Merged with Jane Smith", and the way back for somebody who could have merged them.
 struct MergedFromRow: View {
     let mergedFrom: MergedFrom
     let canUnmerge: Bool
@@ -102,20 +102,9 @@ struct MergedFromRow: View {
 
     private var name: String { describeContact(mergedFrom.name, mergedFrom.phone_e164) }
 
-    private var mergedLine: TimedText {
-        timedText(locale: appLocale) { time in
-            AppStrings.translate(
-                appLocale,
-                "contactsTasks.mergedFromLine",
-                ["name": name, "date": time(mergedFrom.merged_at)]
-            )
-        }
-    }
-
     var body: some View {
         HStack(alignment: .center, spacing: 8) {
-            Text(mergedLine.visible)
-            .spokenAs(mergedLine)
+            Text(AppStrings.translate(appLocale, "contactsTasks.mergedFromLine", ["name": name]))
             .font(.golos(13))
             .foregroundStyle(BrandColor.muted500)
             .frame(maxWidth: .infinity, alignment: .leading)

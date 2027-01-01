@@ -372,7 +372,7 @@ private struct NumberRow: View {
         case .access:
             NumberAccessSheet(scope: scope, number: number, onDismiss: close)
         case .identity:
-            NumberIdentitySheet(scope: scope, number: number, onDismiss: close)
+            NumberIdentitySheet(scope: scope, company: company, number: number)
         case .hours:
             NumberHoursSheet(scope: scope, number: number, onDismiss: close)
         case .source:

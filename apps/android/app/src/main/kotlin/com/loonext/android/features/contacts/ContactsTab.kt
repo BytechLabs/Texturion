@@ -122,6 +122,7 @@ import com.loonext.android.core.data.RecordDeletionRepository
 import com.loonext.android.features.shell.LocalShellPageActive
 import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.CopyablePhoneNumber
+import com.loonext.android.ui.common.rememberSaves
 import com.loonext.android.ui.common.selectableRow
 import com.loonext.android.ui.common.BlockedBadge
 import com.loonext.android.ui.common.OptedOutBadge
@@ -478,12 +479,14 @@ private fun ContactListScreen(
         else -> LoadState.Loading
     }
 
+    val saves = rememberSaves(graph)
     val selection = remember(companyId, locale) {
         ContactSelection(
             mutations = mutations,
             deletion = RecordDeletionRepository(graph.api),
             companyId = companyId,
             scope = scope,
+            saves = saves,
             snackbar = snackbar,
             locale = locale,
             onChanged = onRefresh,

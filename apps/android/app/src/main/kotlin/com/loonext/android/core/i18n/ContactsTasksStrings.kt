@@ -379,7 +379,6 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.add" to "Add",
         "contactsTasks.new" to "New",
         "contactsTasks.done" to "Done",
-        "contactsTasks.working" to "Working…",
         "contactsTasks.saveFailed" to "Couldn't save. Check your connection.",
         "contactsTasks.optional" to "Optional",
         "contactsTasks.labelField" to "Label",
@@ -424,8 +423,6 @@ object ContactsTasksStrings : AppStrings.Section {
         // STOP and START are carrier keywords: a carrier matches on the literal
         // word, so they are never translated.
         "contactsTasks.optedOutByCarrier" to "Only they can opt back in, by texting START.",
-        "contactsTasks.optedOutByHand" to "Someone here recorded this, so you can undo it.",
-        "contactsTasks.markOptedInAgain" to "Mark opted in again",
         "contactsTasks.optOut" to "Opt out",
         "contactsTasks.optOutTitle" to "Opt out this contact?",
         "contactsTasks.optOutBody" to
@@ -521,14 +518,13 @@ object ContactsTasksStrings : AppStrings.Section {
 
         // Undoing a merge, and tags on a customer (#695)
         "contactsTasks.mergedUndone" to "Merge undone.",
-        "contactsTasks.mergedFromLine" to "Merged from {name} ({date})",
+        "contactsTasks.mergedFromLine" to "Merged with {name}",
         "contactsTasks.unmergeAction" to "Unmerge",
         "contactsTasks.unmergeTitle" to "Unmerge {name}?",
         "contactsTasks.unmergeBody" to
-            "{name} comes back as its own customer, with its own number. Their " +
-            "conversations stay under this contact, because there is no telling " +
-            "which conversation came from which record. If either number was opted " +
-            "out, it stays opted out.",
+            "{name} becomes a separate customer again, with their own number, " +
+            "conversations, calls and tasks. If either number was opted out, it " +
+            "stays opted out.",
         "contactsTasks.unmergeConfirm" to "Unmerge",
         "contactsTasks.tagsHeading" to "Tags",
         "contactsTasks.tagAdd" to "Tag",
@@ -572,7 +568,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.yesterday" to "Yesterday",
         "contactsTasks.connected" to "Connected",
         "contactsTasks.connecting" to "Connecting…",
-        "contactsTasks.reconnectingLine" to "Reconnecting your line…",
+        "contactsTasks.reconnectingLine" to "Reconnecting your number…",
         "contactsTasks.decline" to "Decline",
         "contactsTasks.answer" to "Answer",
         "contactsTasks.hangUp" to "Hang up",
@@ -1224,7 +1220,6 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.add" to "Ajouter",
         "contactsTasks.new" to "Créer",
         "contactsTasks.done" to "Terminé",
-        "contactsTasks.working" to "Traitement…",
         "contactsTasks.saveFailed" to
             "Enregistrement impossible. Vérifiez votre connexion.",
         "contactsTasks.optional" to "Facultatif",
@@ -1269,8 +1264,6 @@ object ContactsTasksStrings : AppStrings.Section {
             "Loonext a besoin du microphone pour passer des appels. Autorisez-le " +
             "dans Paramètres › Applications › Loonext › Autorisations.",
         "contactsTasks.optedOutByCarrier" to "Seule la personne peut se réabonner, en textant START.",
-        "contactsTasks.optedOutByHand" to "Quelqu'un d'ici l'a noté, donc vous pouvez l'annuler.",
-        "contactsTasks.markOptedInAgain" to "Marquer comme réabonné",
         "contactsTasks.optOut" to "Désabonner",
         "contactsTasks.optOutTitle" to "Désabonner ce client ?",
         "contactsTasks.optOutBody" to
@@ -1365,13 +1358,12 @@ object ContactsTasksStrings : AppStrings.Section {
 
         // Annuler une fusion, et les étiquettes d'un client (#695)
         "contactsTasks.mergedUndone" to "Fusion annulée.",
-        "contactsTasks.mergedFromLine" to "Fusionné depuis {name} ({date})",
+        "contactsTasks.mergedFromLine" to "Fusionné avec {name}",
         "contactsTasks.unmergeAction" to "Défusionner",
         "contactsTasks.unmergeTitle" to "Défusionner {name} ?",
         "contactsTasks.unmergeBody" to
-            "{name} redevient un client distinct, avec son propre numéro. Ses " +
-            "conversations restent sous cette fiche, car on ne peut pas savoir " +
-            "quel fil venait de quelle fiche. Si l'un des numéros était " +
+            "{name} redevient un client distinct, avec son numéro, ses " +
+            "conversations, ses appels et ses tâches. Si l'un des numéros était " +
             "désabonné, il le reste.",
         "contactsTasks.unmergeConfirm" to "Défusionner",
         "contactsTasks.tagsHeading" to "Étiquettes",
@@ -1418,7 +1410,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.yesterday" to "Hier",
         "contactsTasks.connected" to "Connecté",
         "contactsTasks.connecting" to "Connexion…",
-        "contactsTasks.reconnectingLine" to "Reconnexion de votre ligne…",
+        "contactsTasks.reconnectingLine" to "Reconnexion de votre numéro…",
         "contactsTasks.decline" to "Refuser",
         "contactsTasks.answer" to "Répondre",
         "contactsTasks.hangUp" to "Raccrocher",
@@ -1432,7 +1424,7 @@ object ContactsTasksStrings : AppStrings.Section {
 
         // Le clavier
         "contactsTasks.fromNumber" to "Depuis {number}",
-        "contactsTasks.lineReady" to "Ligne prête : {number}",
+        "contactsTasks.lineReady" to "Numéro prêt : {number}",
         "contactsTasks.enterANumber" to "Entrez un numéro",
         "contactsTasks.matchNamesFromContacts" to "Associer les noms de vos contacts",
         "contactsTasks.sendMessageInstead" to "Envoyer un texto à la place",
