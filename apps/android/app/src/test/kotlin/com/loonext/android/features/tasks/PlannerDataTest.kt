@@ -234,6 +234,13 @@ class PlannerDataTest {
     }
 
     @Test
+    fun `somebody who works alone isn't named`() {
+        val alone = week.copy(people = week.people.filter { it.id == "sam" })
+        val choice = BookingChoice("paint", listOf("sam"), listOf(FRI), "10:00", "11:00")
+        assertEquals("Booked for Fri Dec 25.", bookedMessage(choice, alone, "en"))
+    }
+
+    @Test
     fun `the week shows a change before the server answers`() {
         val added = PlannerBooking("b2", "paint", "dana", THU, "08:00", "17:00")
         val next = week.applying(BookingChange(listOf(added)))

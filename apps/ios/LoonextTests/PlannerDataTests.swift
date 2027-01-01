@@ -290,6 +290,14 @@ final class PlannerDataTests: XCTestCase {
         XCTAssertFalse(week.bookedMessage(choice("roof", ["ana"], ["2026-12-28"]), locale: "en").contains("Moved"))
     }
 
+    func testSomebodyWhoWorksAloneIsNotNamed() {
+        var alone = makeWeek()
+        alone.people = alone.people.filter { $0.id == "ana" }
+        let booked = choice("roof", ["ana"], ["2026-12-28"])
+        XCTAssertEqual(alone.bookedMessage(booked, locale: "en"), "Booked for Mon Dec 28.")
+        XCTAssertNotEqual(makeWeek().bookedMessage(booked, locale: "en"), "Booked for Mon Dec 28.")
+    }
+
     // MARK: What is saved
 
     func testACrewOverSeveralDaysIsOneBookingEach() {

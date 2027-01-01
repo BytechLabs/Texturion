@@ -465,7 +465,7 @@ internal fun PlannerWeek.usualTimes(task: PlannerTask?, assigneeId: String?, dat
     return day.free to addMinutes(day.free, (task?.minutes ?: USUAL_MINUTES).toLong())
 }
 
-/** "Booked Sam for Thu Jan 2.", or where the visit in [was] went: "Moved to Thu Jan 2, 9 – 11 AM." */
+/** "Booked Sam for Thu Jan 2.", "Booked for Thu Jan 2." for somebody who works alone, or where the visit in [was] went: "Moved to Thu Jan 2, 9 – 11 AM." */
 internal fun bookedMessage(choice: BookingChoice, week: PlannerWeek, locale: String, was: PlannerBooking? = null): String {
     val day = choice.dates.singleOrNull()
     val dayName = day?.let { TimestampFormat.weekdayDate(LocalDate.parse(it), false, locale) }
@@ -477,6 +477,9 @@ internal fun bookedMessage(choice: BookingChoice, week: PlannerWeek, locale: Str
         ?: AppStrings.translate(locale, "contactsTasks.planDayCount", mapOf("count" to choice.dates.size.toString()))
     if (choice.assigneeIds.isEmpty()) {
         return AppStrings.translate(locale, "contactsTasks.planBookedNobody", mapOf("when" to days))
+    }
+    if (choice.assigneeIds == week.people.singleOrNull()?.let { listOf(it.id) }) {
+        return AppStrings.translate(locale, "contactsTasks.planBookedAlone", mapOf("when" to days))
     }
     val names = choice.assigneeIds.map { id ->
         week.people.firstOrNull { it.id == id }?.name ?: AppStrings.translate(locale, "contactsTasks.teammate")
