@@ -96,20 +96,38 @@ create trigger lou_proposals_leave_removed
   after delete on public.contacts
   for each row execute function lou_private.proposals_leave_with_customer();
 
--- What was proposed before a record went to the Trash, when that record is
--- deleted for good. The trigger names the column that says when it went there,
--- and a record that was never in the Trash counts from now.
+-- What was proposed while a record could still be read, when that record is
+-- deleted for good. A record counts from when it went to the Trash: the
+-- trigger names the columns that say so, the first that holds a time. One
+-- with no such time of its own counts from when its conversation or its task
+-- went there, and one that was never out of sight counts from now. The hour
+-- is for an answer that read the record just before it went.
 create function lou_private.proposals_leave_with_record() returns trigger
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
-  v_since timestamptz := coalesce((to_jsonb(old) ->> coalesce(tg_argv[0], 'deleted_at'))::timestamptz, now());
+  v_row constant jsonb := to_jsonb(old);
+  v_mark text;
+  v_since timestamptz;
 begin
+  foreach v_mark in array case when tg_nargs = 0 then array['deleted_at'] else tg_argv end loop
+    v_since := coalesce(v_since, (v_row ->> v_mark)::timestamptz);
+  end loop;
+  if v_since is null and v_row ->> 'conversation_id' is not null then
+    select c.deleted_at into v_since
+      from public.conversations c
+     where c.id = (v_row ->> 'conversation_id')::uuid;
+  end if;
+  if v_since is null and v_row ->> 'task_id' is not null then
+    select t.deleted_at into v_since
+      from public.tasks t
+     where t.id = (v_row ->> 'task_id')::uuid;
+  end if;
   delete from lou_private.proposals p
    where p.company_id = old.company_id
-     and p.created_at <= v_since + interval '1 hour';
+     and p.created_at <= coalesce(v_since, now()) + interval '1 hour';
   return null;
 end;
 $$;
@@ -132,15 +150,37 @@ end $$;
 create trigger lou_proposals_leave_voicemail
   after update of voicemail_transcript on public.calls
   for each row when (old.voicemail_transcript is not null and new.voicemail_transcript is null)
-  execute function lou_private.proposals_leave_with_record('voicemail_deleted_at');
+  execute function lou_private.proposals_leave_with_record('voicemail_deleted_at', 'deleted_at');
 
--- A comment and a file are removed as rows. One that was in the Trash by
--- itself is what "delete for good" removed. One that goes with its task or
--- its text is covered by that record's own mark.
+-- Words are copied out of a text or a call: into the task made from it, into
+-- a repeat of that task and into the conversation's summary. Deleting the
+-- source for good takes the copies too, and a copy that was still in view
+-- counts from now. A task loses its source, or is named 'Removed'.
+create trigger lou_proposals_leave_copied
+  after update of title, message_id, source_call_id on public.tasks
+  for each row when (
+    (new.title = 'Removed' and old.title is distinct from 'Removed')
+    or (old.message_id is not null and new.message_id is null)
+    or (old.source_call_id is not null and new.source_call_id is null)
+  )
+  execute function lou_private.proposals_leave_with_record();
+
+create trigger lou_proposals_leave_copied
+  after update of title on public.task_series
+  for each row when (new.title = 'Removed' and old.title is distinct from 'Removed')
+  execute function lou_private.proposals_leave_with_record();
+
+create trigger lou_proposals_leave_copied
+  after delete on public.conversation_summaries
+  for each row execute function lou_private.proposals_leave_with_record();
+
+-- A comment and a file are removed as rows. A comment counts from when it
+-- or its task went to the Trash. A file that was in the Trash, by itself or
+-- with its task, counts from then, and one that goes with its text is covered
+-- by that text's own mark.
 create trigger lou_proposals_leave_removed
   after delete on public.task_comments
-  for each row when (old.deleted_at is not null)
-  execute function lou_private.proposals_leave_with_record();
+  for each row execute function lou_private.proposals_leave_with_record();
 
 create trigger lou_proposals_leave_removed
   after delete on public.attachments

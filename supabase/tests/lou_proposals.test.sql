@@ -607,7 +607,7 @@ begin
   update lou_private.proposals set created_at = now() - interval '30 days 1 minute' where id in (v_old, v_others);
   update lou_private.proposals set created_at = now() - interval '29 days 23 hours' where id = v_young;
   v_gone := public.api_lou_sweep_proposals();
-  if v_gone <> 2 then
+  if v_gone is distinct from 2 then
     raise exception 'LQ-11: the sweep removed % and not the two that are a month old', v_gone;
   end if;
   if exists (select 1 from lou_private.proposals where id in (v_old, v_others)) then
@@ -616,7 +616,7 @@ begin
   if not exists (select 1 from lou_private.proposals where id = v_young) then
     raise exception 'LQ-11: the sweep removed a proposal younger than a month';
   end if;
-  if public.api_lou_sweep_proposals() <> 0 then
+  if public.api_lou_sweep_proposals() is distinct from 0 then
     raise exception 'LQ-11: a second sweep found something to remove';
   end if;
 end $$;
@@ -642,7 +642,7 @@ begin
     if v_step = 'changed' then
       -- An ordinary change to a customer removes nothing.
       update public.contacts set name = 'Sample Customer Two' where id = v_customer;
-      if (select count(*) from lou_private.proposals where company_id = '22000000-0000-4000-8000-0000000000a1') <> 1 then
+      if (select count(*) from lou_private.proposals where company_id = '22000000-0000-4000-8000-0000000000a1') is distinct from 1 then
         raise exception 'LQ-12: renaming a customer removed a proposal';
       end if;
       continue;
@@ -656,7 +656,7 @@ begin
     if exists (select 1 from lou_private.proposals where company_id = '22000000-0000-4000-8000-0000000000a1') then
       raise exception 'LQ-12: a proposal outlived a customer (%)', v_step;
     end if;
-    if (select count(*) from lou_private.proposals where company_id = '22000000-0000-4000-8000-0000000000b1') <> 1 then
+    if (select count(*) from lou_private.proposals where company_id = '22000000-0000-4000-8000-0000000000b1') is distinct from 1 then
       raise exception 'LQ-12: a customer leaving (%) removed another workspace''s proposal', v_step;
     end if;
   end loop;
@@ -676,172 +676,364 @@ begin
   end if;
 end $$;
 
--- LQ-13
-do $$
-begin
-  delete from lou_private.proposals;
-  perform public.api_lou_propose(
-    '22000000-0000-4000-8000-0000000000a1', '22000000-0000-4000-8000-000000000002', pg_temp.one('of a workspace that closes'), 30);
-  perform public.api_lou_propose(
-    '22000000-0000-4000-8000-0000000000b1', '22000000-0000-4000-8000-000000000001', pg_temp.one('another workspace'), 30);
-  -- A change that closes nothing removes nothing.
-  update public.companies set name = 'Sample Plumbing Two' where id = '22000000-0000-4000-8000-0000000000a1';
-  if (select count(*) from lou_private.proposals) <> 2 then
-    raise exception 'LQ-13: renaming a workspace removed a proposal';
-  end if;
-  update public.companies set deleted_at = now(), purge_after = now() + interval '30 days'
-   where id = '22000000-0000-4000-8000-0000000000a1';
-  if exists (select 1 from lou_private.proposals where company_id = '22000000-0000-4000-8000-0000000000a1') then
-    raise exception 'LQ-13: a proposal outlived its workspace''s closing';
-  end if;
-  if (select count(*) from lou_private.proposals where company_id = '22000000-0000-4000-8000-0000000000b1') <> 1 then
-    raise exception 'LQ-13: closing one workspace removed another''s proposal';
-  end if;
-  -- Erased at the end, with whatever was written in between.
-  insert into lou_private.proposals (company_id, user_id, set_id, op, press, expires_at)
-  values ('22000000-0000-4000-8000-0000000000a1', '22000000-0000-4000-8000-000000000002', gen_random_uuid(),
-          'PATCH /v1/tasks/:id', 'crew_change', now() + interval '30 minutes');
-  update public.companies set purged_at = now() where id = '22000000-0000-4000-8000-0000000000a1';
-  if exists (select 1 from lou_private.proposals where company_id = '22000000-0000-4000-8000-0000000000a1') then
-    raise exception 'LQ-13: a proposal outlived its workspace''s erasure';
-  end if;
-end $$;
-
 -- LQ-14
-create function pg_temp.proposed_at(p_company uuid, p_user uuid, p_why text, p_at timestamptz) returns uuid
-language plpgsql as $$
-declare
-  v_id uuid;
-begin
-  select id into v_id from public.api_lou_propose(p_company, p_user, pg_temp.one(p_why), 30);
-  update lou_private.proposals set created_at = p_at where id = v_id;
-  return v_id;
-end $$;
+-- Five proposals around the time a record went to the Trash: a minute before,
+-- while an answer could still be under way, just after that hour, today, and
+-- one of another workspace.
+create temp table lq14 (name text primary key, id uuid not null);
 
-do $$
+create function pg_temp.proposals_around(p_trashed timestamptz) returns void
+language plpgsql as $$
 declare
   a1 constant uuid := '22000000-0000-4000-8000-0000000000a1';
   b1 constant uuid := '22000000-0000-4000-8000-0000000000b1';
   u1 constant uuid := '22000000-0000-4000-8000-000000000001';
   u2 constant uuid := '22000000-0000-4000-8000-000000000002';
+begin
+  delete from lou_private.proposals;
+  delete from lq14;
+  insert into lq14 (name, id)
+  select 'before', id from public.api_lou_propose(a1, u2, pg_temp.one('before it went to the Trash'), 30);
+  insert into lq14 (name, id)
+  select 'within', id from public.api_lou_propose(a1, u2, pg_temp.one('an answer under way when it went'), 30);
+  insert into lq14 (name, id)
+  select 'since', id from public.api_lou_propose(a1, u1, pg_temp.one('since it went to the Trash'), 30);
+  insert into lq14 (name, id)
+  select 'today', id from public.api_lou_propose(a1, u1, pg_temp.one('today'), 30);
+  insert into lq14 (name, id)
+  select 'others', id from public.api_lou_propose(b1, u1, pg_temp.one('another workspace'), 30);
+  update lou_private.proposals p
+     set created_at = case l.name
+           when 'before' then p_trashed - interval '1 minute'
+           when 'within' then p_trashed + interval '59 minutes'
+           when 'since' then p_trashed + interval '61 minutes'
+           when 'others' then p_trashed - interval '1 minute'
+           else now() end
+    from lq14 l where l.id = p.id;
+end $$;
+
+-- Which of them are left, in that order.
+create function pg_temp.left_of(p_case text, p_want text) returns void
+language plpgsql as $$
+declare
+  v_left text;
+begin
+  select coalesce(string_agg(l.name, ' ' order by array_position(array['before', 'within', 'since', 'today', 'others'], l.name)), '')
+    into v_left
+    from lq14 l join lou_private.proposals p on p.id = l.id;
+  if v_left is distinct from p_want then
+    raise exception 'LQ-14: %: left are "%", and it should be "%"', p_case, v_left, p_want;
+  end if;
+end $$;
+
+-- The app put something in the Trash just now. This makes it some days ago.
+create function pg_temp.trashed_at(p_at timestamptz) returns void
+language plpgsql as $$
+declare
+  c record;
+begin
+  for c in
+    select table_name, column_name from information_schema.columns
+     where table_schema = 'public' and data_type = 'timestamp with time zone'
+       and table_name in ('attachments', 'calls', 'contacts', 'conversations', 'messages', 'scheduled_messages', 'task_comments', 'tasks')
+       and column_name in ('deleted_at', 'trashed_at', 'trashed_with_source_at', 'trashed_with_conversation_at', 'voicemail_deleted_at')
+  loop
+    execute format('update public.%I set %I = $1 where %I = now()', c.table_name, c.column_name, c.column_name) using p_at;
+  end loop;
+end $$;
+
+-- The app's own "Delete forever".
+create function pg_temp.forever(p_case text, p_kind text, p_id uuid, p_by_hand boolean default true) returns void
+language plpgsql as $$
+declare
+  v_outcome text;
+begin
+  if p_by_hand then
+    v_outcome := public.api_purge_trash_item(p_kind, p_id, '22000000-0000-4000-8000-000000000001', '22000000-0000-4000-8000-0000000000a1') ->> 'outcome';
+  else
+    v_outcome := public.api_purge_trash_item(p_kind, p_id) ->> 'outcome';
+  end if;
+  if v_outcome is distinct from 'purged' then
+    raise exception 'LQ-14: %: the app did not delete it for good (%), so this checks nothing', p_case, v_outcome;
+  end if;
+end $$;
+
+do $$
+declare
+  a1 constant uuid := '22000000-0000-4000-8000-0000000000a1';
+  u1 constant uuid := '22000000-0000-4000-8000-000000000001';
+  line constant uuid := '22000000-0000-4000-8000-0000000000f1';
   v_trashed constant timestamptz := now() - interval '3 days';
   v_contact uuid;
   v_conversation uuid;
+  v_other uuid;
   v_message uuid;
   v_task uuid;
   v_comment uuid;
   v_call uuid;
   v_file uuid;
-  v_before uuid;
-  v_within uuid;
-  v_since uuid;
-  v_others uuid;
-  v_kind text;
+  v_series uuid;
+  v_case text;
 begin
   insert into public.phone_numbers (id, company_id, number_e164, status, country, provisioning_key)
-  values ('22000000-0000-4000-8000-0000000000f1', a1, '+14155550144', 'active', 'US', 'lou-proposals-1');
-  insert into public.contacts (company_id, phone_e164, name) values (a1, '+14155550145', 'Trashed Customer')
+  values (line, a1, '+14155550144', 'active', 'US', 'lou-proposals-1');
+  insert into public.contacts (company_id, phone_e164, name) values (a1, '+14155550145', 'Sample Customer')
   returning id into v_contact;
   insert into public.conversations (company_id, contact_id, phone_number_id)
-  values (a1, v_contact, '22000000-0000-4000-8000-0000000000f1') returning id into v_conversation;
+  values (a1, v_contact, line) returning id into v_conversation;
+
+  v_case := 'a text that went to the Trash and came back';
+  perform pg_temp.proposals_around(v_trashed);
   insert into public.messages (company_id, conversation_id, direction, body)
   values (a1, v_conversation, 'note', 'the gate code is 0000') returning id into v_message;
+  insert into public.tasks (company_id, title, created_by_user_id, message_id, conversation_id)
+  values (a1, 'the gate code is 0000', u1, v_message, v_conversation) returning id into v_task;
+  perform public.api_trash_message(a1, u1, v_message, null, true);
+  perform public.api_restore_trash(a1, u1, 'message', v_message);
+  if exists (select 1 from public.messages where id = v_message and deleted_at is not null) then
+    raise exception 'LQ-14: %: it did not come back, so this checks nothing', v_case;
+  end if;
+  -- What a person does themselves takes nothing either: a task renamed and
+  -- deleted, a repeat renamed, a voicemail written down again, deleted and
+  -- brought back, a summary made again.
+  update public.tasks set title = 'Open the gate', description = '' where id = v_task;
+  perform public.delete_task(a1, v_task, u1);
+  insert into public.task_series (company_id, kind, unit, time_zone, anchor_on, title, created_by_user_id, conversation_id)
+  values (a1, 'schedule', 'week', 'America/Toronto', current_date, 'Open the gate', u1, v_conversation)
+  returning id into v_series;
+  update public.task_series set title = 'Close the gate', description = '' where id = v_series;
+  insert into public.calls (company_id, call_session_id, phone_number_id, conversation_id, voicemail_transcript)
+  values (a1, 'lou-proposals-call-0', line, v_conversation, 'please call me back') returning id into v_call;
+  update public.calls set voicemail_transcript = 'please call back' where id = v_call;
+  perform public.api_trash_call(a1, u1, v_call, true);
+  perform public.api_restore_trash(a1, u1, 'voicemail', v_call);
+  if exists (select 1 from public.calls where id = v_call and (voicemail_deleted_at is not null or voicemail_transcript is null)) then
+    raise exception 'LQ-14: %: the voicemail did not come back, so this checks nothing', v_case;
+  end if;
+  insert into public.conversation_summaries (conversation_id, company_id, last_message_id, lines, model)
+  values (v_conversation, a1, v_message, '[{"text":"gate"}]', 'sample-model');
+  update public.conversation_summaries set lines = '[{"text":"the gate"}]' where conversation_id = v_conversation;
+  perform pg_temp.left_of(v_case, 'before within since today others');
+  -- So that the next check starts without a summary. It is the app that removes one, when a text is deleted for good.
+  delete from public.conversation_summaries where conversation_id = v_conversation;
+
+  v_case := 'a text';
+  perform pg_temp.proposals_around(v_trashed);
+  insert into public.messages (company_id, conversation_id, direction, body)
+  values (a1, v_conversation, 'note', 'the gate code is 0000') returning id into v_message;
+  perform public.api_trash_message(a1, u1, v_message);
+  perform pg_temp.trashed_at(v_trashed);
+  perform pg_temp.forever(v_case, 'message', v_message);
+  perform pg_temp.left_of(v_case, 'since today others');
+
+  -- The task keeps the text's words in view until the text is deleted for good.
+  v_case := 'a text whose task was kept';
+  perform pg_temp.proposals_around(v_trashed);
+  insert into public.messages (company_id, conversation_id, direction, body)
+  values (a1, v_conversation, 'note', 'the gate code is 0000') returning id into v_message;
+  insert into public.tasks (company_id, title, created_by_user_id, message_id, conversation_id)
+  values (a1, 'the gate code is 0000', u1, v_message, v_conversation) returning id into v_task;
+  perform public.api_trash_message(a1, u1, v_message);
+  perform pg_temp.trashed_at(v_trashed);
+  perform pg_temp.forever(v_case, 'message', v_message);
+  if exists (select 1 from public.tasks where id = v_task and (title ~ 'gate' or deleted_at is not null)) then
+    raise exception 'LQ-14: %: the task was not kept without its words, so this checks nothing', v_case;
+  end if;
+  perform pg_temp.left_of(v_case, 'others');
+
+  v_case := 'a text whose task went to the Trash a day ago';
+  perform pg_temp.proposals_around(v_trashed);
+  insert into public.messages (company_id, conversation_id, direction, body)
+  values (a1, v_conversation, 'note', 'the gate code is 0000') returning id into v_message;
+  insert into public.tasks (company_id, title, created_by_user_id, message_id, conversation_id)
+  values (a1, 'the gate code is 0000', u1, v_message, v_conversation) returning id into v_task;
+  perform public.api_trash_message(a1, u1, v_message);
+  perform pg_temp.trashed_at(v_trashed);
+  perform public.delete_task(a1, v_task, u1);
+  perform pg_temp.trashed_at(now() - interval '1 day');
+  perform pg_temp.forever(v_case, 'message', v_message);
+  perform pg_temp.left_of(v_case, 'today others');
+
+  v_case := 'a text whose task went to the Trash with it';
+  perform pg_temp.proposals_around(v_trashed);
+  insert into public.messages (company_id, conversation_id, direction, body)
+  values (a1, v_conversation, 'note', 'the gate code is 0000') returning id into v_message;
+  insert into public.tasks (company_id, title, created_by_user_id, message_id, conversation_id)
+  values (a1, 'the gate code is 0000', u1, v_message, v_conversation) returning id into v_task;
+  insert into public.task_comments (company_id, task_id, author_user_id, body)
+  values (a1, v_task, u1, 'the gate code is 0000');
+  perform public.api_trash_message(a1, u1, v_message, null, true);
+  if not exists (select 1 from public.tasks where id = v_task and deleted_at is not null) then
+    raise exception 'LQ-14: %: the task did not go with it, so this checks nothing', v_case;
+  end if;
+  perform pg_temp.trashed_at(v_trashed);
+  perform pg_temp.forever(v_case, 'message', v_message);
+  perform pg_temp.left_of(v_case, 'since today others');
+
+  v_case := 'a text whose task repeats';
+  perform pg_temp.proposals_around(v_trashed);
+  insert into public.messages (company_id, conversation_id, direction, body)
+  values (a1, v_conversation, 'note', 'the gate code is 0000') returning id into v_message;
+  insert into public.task_series (company_id, kind, unit, time_zone, anchor_on, title, created_by_user_id, conversation_id)
+  values (a1, 'schedule', 'week', 'America/Toronto', current_date, 'the gate code is 0000', u1, v_conversation)
+  returning id into v_series;
+  insert into public.tasks (company_id, title, created_by_user_id, message_id, conversation_id, series_id, occurrence_no)
+  values (a1, 'the gate code is 0000', u1, v_message, v_conversation, v_series, 1) returning id into v_task;
+  perform public.api_trash_message(a1, u1, v_message, null, true);
+  perform pg_temp.trashed_at(v_trashed);
+  perform pg_temp.forever(v_case, 'message', v_message);
+  if exists (select 1 from public.task_series where id = v_series and title ~ 'gate') then
+    raise exception 'LQ-14: %: the repeat kept its words, so this checks nothing', v_case;
+  end if;
+  perform pg_temp.left_of(v_case, 'others');
+
+  v_case := 'a text in a conversation with a summary';
+  perform pg_temp.proposals_around(v_trashed);
+  insert into public.messages (company_id, conversation_id, direction, body)
+  values (a1, v_conversation, 'note', 'the gate code is 0000') returning id into v_message;
+  insert into public.conversation_summaries (conversation_id, company_id, last_message_id, lines, model)
+  values (v_conversation, a1, v_message, '[{"text":"gate code 0000"}]', 'sample-model');
+  perform public.api_trash_message(a1, u1, v_message);
+  perform pg_temp.trashed_at(v_trashed);
+  perform pg_temp.forever(v_case, 'message', v_message);
+  if exists (select 1 from public.conversation_summaries where conversation_id = v_conversation) then
+    raise exception 'LQ-14: %: the summary stayed, so this checks nothing', v_case;
+  end if;
+  perform pg_temp.left_of(v_case, 'others');
+
+  v_case := 'a call';
+  perform pg_temp.proposals_around(v_trashed);
+  insert into public.calls (company_id, call_session_id, phone_number_id, conversation_id, voicemail_transcript)
+  values (a1, 'lou-proposals-call-1', line, v_conversation, 'please call me back') returning id into v_call;
+  perform public.api_trash_call(a1, u1, v_call);
+  perform pg_temp.trashed_at(v_trashed);
+  perform pg_temp.forever(v_case, 'call', v_call);
+  perform pg_temp.left_of(v_case, 'since today others');
+
+  v_case := 'a call whose task was kept';
+  perform pg_temp.proposals_around(v_trashed);
+  insert into public.calls (company_id, call_session_id, phone_number_id, conversation_id)
+  values (a1, 'lou-proposals-call-2', line, v_conversation) returning id into v_call;
+  insert into public.tasks (company_id, title, created_by_user_id, source_call_id, conversation_id)
+  values (a1, 'the gate code is 0000', u1, v_call, v_conversation) returning id into v_task;
+  perform public.api_trash_call(a1, u1, v_call);
+  perform pg_temp.trashed_at(v_trashed);
+  perform pg_temp.forever(v_case, 'call', v_call);
+  if exists (select 1 from public.tasks where id = v_task and (title ~ 'gate' or deleted_at is not null)) then
+    raise exception 'LQ-14: %: the task was not kept without its words, so this checks nothing', v_case;
+  end if;
+  perform pg_temp.left_of(v_case, 'others');
+
+  v_case := 'a voicemail';
+  perform pg_temp.proposals_around(v_trashed);
+  insert into public.calls (company_id, call_session_id, phone_number_id, conversation_id, voicemail_transcript)
+  values (a1, 'lou-proposals-call-3', line, v_conversation, 'please call me back') returning id into v_call;
+  perform public.api_trash_call(a1, u1, v_call, true);
+  perform pg_temp.trashed_at(v_trashed);
+  perform pg_temp.forever(v_case, 'voicemail', v_call);
+  if exists (select 1 from public.calls where id = v_call and voicemail_transcript is not null) then
+    raise exception 'LQ-14: %: its words stayed, so this checks nothing', v_case;
+  end if;
+  perform pg_temp.left_of(v_case, 'since today others');
+
+  v_case := 'a task';
+  perform pg_temp.proposals_around(v_trashed);
   insert into public.tasks (company_id, title, created_by_user_id) values (a1, 'Fix the gate', u1) returning id into v_task;
   insert into public.task_comments (company_id, task_id, author_user_id, body)
-  values (a1, v_task, u1, 'the gate code is 0000') returning id into v_comment;
-  insert into public.calls (company_id, call_session_id, phone_number_id, voicemail_transcript)
-  values (a1, 'lou-proposals-vm-1', '22000000-0000-4000-8000-0000000000f1', 'please call me back') returning id into v_call;
+  values (a1, v_task, u1, 'the gate code is 0000');
+  perform public.delete_task(a1, v_task, u1);
+  perform pg_temp.trashed_at(v_trashed);
+  perform pg_temp.forever(v_case, 'task', v_task);
+  perform pg_temp.left_of(v_case, 'since today others');
 
-  foreach v_kind in array array['not purged', 'message', 'task', 'task_comment', 'voicemail', 'call', 'conversation', 'contact', 'never in the Trash'] loop
-    delete from lou_private.proposals;
-    v_before := pg_temp.proposed_at(a1, u2, 'before it went to the Trash', v_trashed - interval '1 minute');
-    v_within := pg_temp.proposed_at(a1, u2, 'an answer under way when it went', v_trashed + interval '59 minutes');
-    v_since := pg_temp.proposed_at(a1, u1, 'since it went to the Trash', v_trashed + interval '61 minutes');
-    v_others := pg_temp.proposed_at(b1, u1, 'another workspace', v_trashed - interval '1 minute');
+  -- A comment is deleted for good only by the nightly run, a month on.
+  v_case := 'a comment';
+  perform pg_temp.proposals_around(now() - interval '31 days');
+  insert into public.tasks (company_id, title, created_by_user_id) values (a1, 'Fix the gate', u1) returning id into v_task;
+  insert into public.task_comments (company_id, task_id, author_user_id, body, deleted_at)
+  values (a1, v_task, u1, 'the gate code is 0000', now() - interval '31 days') returning id into v_comment;
+  perform pg_temp.forever(v_case, 'task_comment', v_comment, false);
+  perform pg_temp.left_of(v_case, 'since today others');
 
-    if v_kind = 'not purged' then
-      -- Going to the Trash, coming back and any other change remove nothing.
-      update public.messages set deleted_at = v_trashed where id = v_message;
-      update public.messages set deleted_at = null, body = 'the gate code is 1111' where id = v_message;
-      update public.calls set voicemail_deleted_at = v_trashed, voicemail_transcript = 'please call back' where id = v_call;
-      update public.calls set voicemail_deleted_at = null where id = v_call;
-      update public.task_comments set deleted_at = v_trashed where id = v_comment;
-      update public.task_comments set deleted_at = null where id = v_comment;
-      if (select count(*) from lou_private.proposals) <> 4 then
-        raise exception 'LQ-14: a record that was not deleted for good removed a proposal';
-      end if;
-      continue;
-    elsif v_kind = 'message' then
-      update public.messages set deleted_at = v_trashed where id = v_message;
-      update public.messages set body = '', purged_at = now() where id = v_message;
-    elsif v_kind = 'task' then
-      update public.tasks set deleted_at = v_trashed where id = v_task;
-      update public.tasks set purged_at = now() where id = v_task;
-    elsif v_kind = 'task_comment' then
-      insert into public.task_comments (company_id, task_id, author_user_id, body, deleted_at)
-      values (a1, v_task, u1, 'the gate code is 0000', v_trashed) returning id into v_comment;
-      delete from public.task_comments where id = v_comment;
-    elsif v_kind = 'voicemail' then
-      update public.calls set voicemail_deleted_at = v_trashed where id = v_call;
-      update public.calls set voicemail_transcript = null where id = v_call;
-    elsif v_kind = 'call' then
-      update public.calls set deleted_at = v_trashed where id = v_call;
-      update public.calls set purged_at = now() where id = v_call;
-    elsif v_kind = 'conversation' then
-      update public.conversations set deleted_at = v_trashed where id = v_conversation;
-      update public.conversations set purged_at = now() where id = v_conversation;
-    elsif v_kind = 'contact' then
-      update public.contacts set deleted_at = v_trashed where id = v_contact;
-      update public.contacts set purged_at = now() where id = v_contact;
-    else
-      -- Removed without a day in the Trash, as a task made from a purged text is: everything up to now goes.
-      insert into public.tasks (company_id, title, created_by_user_id) values (a1, 'Made from a text', u1) returning id into v_task;
-      update public.tasks set purged_at = now() where id = v_task;
-      if exists (select 1 from lou_private.proposals where company_id = a1) then
-        raise exception 'LQ-14: a proposal outlived a record that was removed without a day in the Trash';
-      end if;
-      if not exists (select 1 from lou_private.proposals where id = v_others) then
-        raise exception 'LQ-14: a record removed in one workspace cleared another''s proposal';
-      end if;
-      -- It is removed once. Marking it again later takes nothing that was proposed in between.
-      v_since := pg_temp.proposed_at(a1, u1, 'after it was removed', now());
-      update public.tasks set purged_at = now() + interval '1 second' where id = v_task;
-      if not exists (select 1 from lou_private.proposals where id = v_since) then
-        raise exception 'LQ-14: a record already deleted for good removed a later proposal';
-      end if;
-      continue;
-    end if;
+  v_case := 'a file';
+  perform pg_temp.proposals_around(v_trashed);
+  insert into public.attachments (company_id, owner_type, owner_id, storage_path, content_type, size_bytes, deleted_at, trashed_at)
+  values (a1, 'task', v_task, 'lou-proposals/sample.pdf', 'application/pdf', 10, v_trashed, v_trashed) returning id into v_file;
+  perform pg_temp.forever(v_case, 'file', v_file);
+  perform pg_temp.left_of(v_case, 'since today others');
 
-    if exists (select 1 from lou_private.proposals where id in (v_before, v_within)) then
-      raise exception 'LQ-14: a proposal written before a % went to the Trash outlived it', v_kind;
-    end if;
-    if not exists (select 1 from lou_private.proposals where id = v_since) then
-      raise exception 'LQ-14: deleting a % for good removed a proposal written since it went to the Trash', v_kind;
-    end if;
-    if not exists (select 1 from lou_private.proposals where id = v_others) then
-      raise exception 'LQ-14: deleting a % for good cleared another workspace''s proposal', v_kind;
-    end if;
-  end loop;
+  v_case := 'a customer';
+  perform pg_temp.proposals_around(v_trashed);
+  insert into public.contacts (company_id, phone_e164, name) values (a1, '+14155550146', 'Another Sample')
+  returning id into v_comment;
+  update public.contacts set deleted_at = v_trashed, deleted_by_user_id = u1 where id = v_comment;
+  perform pg_temp.forever(v_case, 'contact', v_comment);
+  perform pg_temp.left_of(v_case, 'since today others');
 
-  -- A file that was in the Trash by itself.
-  delete from lou_private.proposals;
-  v_before := pg_temp.proposed_at(a1, u2, 'before it went to the Trash', v_trashed - interval '1 minute');
-  v_since := pg_temp.proposed_at(a1, u1, 'since it went to the Trash', v_trashed + interval '61 minutes');
-  insert into public.tasks (company_id, title, created_by_user_id) values (a1, 'Has a file', u1) returning id into v_task;
-  insert into public.attachments (company_id, owner_type, owner_id, storage_path, content_type, size_bytes, deleted_at)
-  values (a1, 'task', v_task, 'lou-proposals/sample.pdf', 'application/pdf', 10, v_trashed) returning id into v_file;
-  delete from public.attachments where id = v_file;
-  if exists (select 1 from lou_private.proposals where id = v_before)
-     or not exists (select 1 from lou_private.proposals where id = v_since) then
-    raise exception 'LQ-14: a file deleted for good did not take exactly what was proposed before it went to the Trash';
+  -- Its texts and its call have no time of their own: they count from the conversation's.
+  v_case := 'a conversation';
+  perform pg_temp.proposals_around(v_trashed);
+  insert into public.contacts (company_id, phone_e164, name) values (a1, '+14155550147', 'Third Sample')
+  returning id into v_contact;
+  insert into public.conversations (company_id, contact_id, phone_number_id)
+  values (a1, v_contact, line) returning id into v_other;
+  insert into public.messages (company_id, conversation_id, direction, body)
+  values (a1, v_other, 'note', 'the gate code is 0000') returning id into v_message;
+  insert into public.calls (company_id, call_session_id, phone_number_id, conversation_id, voicemail_transcript)
+  values (a1, 'lou-proposals-call-4', line, v_other, 'please call me back') returning id into v_call;
+  insert into public.tasks (company_id, title, created_by_user_id, message_id, conversation_id)
+  values (a1, 'the gate code is 0000', u1, v_message, v_other) returning id into v_task;
+  insert into public.conversation_summaries (conversation_id, company_id, last_message_id, lines, model)
+  values (v_other, a1, v_message, '[{"text":"gate code 0000"}]', 'sample-model');
+  perform public.api_trash_conversations(a1, u1, array[v_other]);
+  perform pg_temp.trashed_at(v_trashed);
+  perform pg_temp.forever(v_case, 'conversation', v_other);
+  if exists (select 1 from public.messages where id = v_message and purged_at is null)
+     or exists (select 1 from public.tasks where id = v_task and title ~ 'gate') then
+    raise exception 'LQ-14: %: its text or its task kept their words, so this checks nothing', v_case;
   end if;
-  -- A file or a comment that was not in the Trash goes with its record, which has its own mark.
+  perform pg_temp.left_of(v_case, 'since today others');
+
+  -- The task was moved to a conversation that stays, so it was in view until now.
+  v_case := 'a conversation whose text has a task somewhere else';
+  perform pg_temp.proposals_around(v_trashed);
+  insert into public.contacts (company_id, phone_e164, name) values (a1, '+14155550148', 'Fourth Sample')
+  returning id into v_contact;
+  insert into public.conversations (company_id, contact_id, phone_number_id)
+  values (a1, v_contact, line) returning id into v_other;
+  insert into public.messages (company_id, conversation_id, direction, body)
+  values (a1, v_other, 'note', 'the gate code is 0000') returning id into v_message;
+  insert into public.tasks (company_id, title, created_by_user_id, message_id, conversation_id)
+  values (a1, 'the gate code is 0000', u1, v_message, v_other) returning id into v_task;
+  perform public.api_trash_conversations(a1, u1, array[v_other]);
+  perform pg_temp.trashed_at(v_trashed);
+  update public.tasks set conversation_id = v_conversation, deleted_at = null, trashed_at = null,
+         trashed_with_conversation_at = null, deleted_by_user_id = null
+   where id = v_task;
+  perform pg_temp.forever(v_case, 'conversation', v_other);
+  if exists (select 1 from public.tasks where id = v_task and title ~ 'gate') then
+    raise exception 'LQ-14: %: the task kept its words, so this checks nothing', v_case;
+  end if;
+  perform pg_temp.left_of(v_case, 'others');
+
+  -- A record marked as deleted for good that was never in the Trash: everything up to now goes.
+  v_case := 'a record that was never in the Trash';
+  perform pg_temp.proposals_around(v_trashed);
+  insert into public.tasks (company_id, title, created_by_user_id) values (a1, 'Made from a text', u1) returning id into v_task;
+  update public.tasks set purged_at = now() where id = v_task;
+  perform pg_temp.left_of(v_case, 'others');
+  -- It is removed once. Marking it again later takes nothing that was proposed in between.
+  perform pg_temp.proposals_around(v_trashed);
+  update public.tasks set purged_at = now() + interval '1 second' where id = v_task;
+  perform pg_temp.left_of(v_case || ', marked again', 'before within since today others');
+
+  -- A file that was not in the Trash goes with its record, which has its own mark.
+  v_case := 'a file that was never in the Trash';
+  insert into public.tasks (company_id, title, created_by_user_id) values (a1, 'Has a file', u1) returning id into v_task;
   insert into public.attachments (company_id, owner_type, owner_id, storage_path, content_type, size_bytes)
   values (a1, 'task', v_task, 'lou-proposals/sample-2.pdf', 'application/pdf', 10) returning id into v_file;
   delete from public.attachments where id = v_file;
-  if not exists (select 1 from lou_private.proposals where id = v_since) then
-    raise exception 'LQ-14: a file that was never in the Trash removed a proposal';
-  end if;
+  perform pg_temp.left_of(v_case, 'before within since today others');
 end $$;
 
 -- LQ-15
@@ -862,8 +1054,50 @@ begin
       raise exception 'LQ-15: public.% is deleted for good by a mark, and Lou''s proposals do not leave with it', t.table_name;
     end if;
   end loop;
-  if (select count(*) from pg_trigger where tgname = 'lou_proposals_leave_purged') <> 5 then
+  if (select count(*) from pg_trigger where tgname = 'lou_proposals_leave_purged') is distinct from 5 then
     raise exception 'LQ-15: the tables deleted for good by a mark are not the five this test was written for';
+  end if;
+end $$;
+
+-- A proposal written at a given time.
+create function pg_temp.proposed_at(p_company uuid, p_user uuid, p_why text, p_at timestamptz) returns uuid
+language plpgsql as $$
+declare
+  v_id uuid;
+begin
+  select id into v_id from public.api_lou_propose(p_company, p_user, pg_temp.one(p_why), 30);
+  update lou_private.proposals set created_at = p_at where id = v_id;
+  return v_id;
+end $$;
+
+-- LQ-13, after the checks that need the workspace open
+do $$
+begin
+  delete from lou_private.proposals;
+  perform public.api_lou_propose(
+    '22000000-0000-4000-8000-0000000000a1', '22000000-0000-4000-8000-000000000002', pg_temp.one('of a workspace that closes'), 30);
+  perform public.api_lou_propose(
+    '22000000-0000-4000-8000-0000000000b1', '22000000-0000-4000-8000-000000000001', pg_temp.one('another workspace'), 30);
+  -- A change that closes nothing removes nothing.
+  update public.companies set name = 'Sample Plumbing Two' where id = '22000000-0000-4000-8000-0000000000a1';
+  if (select count(*) from lou_private.proposals) is distinct from 2 then
+    raise exception 'LQ-13: renaming a workspace removed a proposal';
+  end if;
+  update public.companies set deleted_at = now(), purge_after = now() + interval '30 days'
+   where id = '22000000-0000-4000-8000-0000000000a1';
+  if exists (select 1 from lou_private.proposals where company_id = '22000000-0000-4000-8000-0000000000a1') then
+    raise exception 'LQ-13: a proposal outlived its workspace''s closing';
+  end if;
+  if (select count(*) from lou_private.proposals where company_id = '22000000-0000-4000-8000-0000000000b1') is distinct from 1 then
+    raise exception 'LQ-13: closing one workspace removed another''s proposal';
+  end if;
+  -- Erased at the end, with whatever was written in between.
+  insert into lou_private.proposals (company_id, user_id, set_id, op, press, expires_at)
+  values ('22000000-0000-4000-8000-0000000000a1', '22000000-0000-4000-8000-000000000002', gen_random_uuid(),
+          'PATCH /v1/tasks/:id', 'crew_change', now() + interval '30 minutes');
+  update public.companies set purged_at = now() where id = '22000000-0000-4000-8000-0000000000a1';
+  if exists (select 1 from lou_private.proposals where company_id = '22000000-0000-4000-8000-0000000000a1') then
+    raise exception 'LQ-13: a proposal outlived its workspace''s erasure';
   end if;
 end $$;
 
@@ -891,7 +1125,7 @@ begin
   end if;
   -- The sweep takes the other workspace's and leaves the held one's.
   v_gone := public.api_lou_sweep_proposals();
-  if v_gone <> 1 or exists (select 1 from lou_private.proposals where id = v_free)
+  if v_gone is distinct from 1 or exists (select 1 from lou_private.proposals where id = v_free)
      or not exists (select 1 from lou_private.proposals where id = v_held) then
     raise exception 'LQ-16: the sweep removed a proposal of a workspace under a legal hold, or left the other workspace''s';
   end if;
@@ -908,7 +1142,7 @@ begin
   -- Once the hold is lifted, the sweep takes what is a month old.
   update public.companies set legal_hold_at = null where id = a1;
   v_gone := public.api_lou_sweep_proposals();
-  if v_gone <> 1 or exists (select 1 from lou_private.proposals where id = v_held) then
+  if v_gone is distinct from 1 or exists (select 1 from lou_private.proposals where id = v_held) then
     raise exception 'LQ-16: a month-old proposal stayed after the hold was lifted';
   end if;
 end $$;
