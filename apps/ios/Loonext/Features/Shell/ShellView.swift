@@ -53,8 +53,10 @@ struct ConversationsSections: View {
 /// the whole tab shell (pill included). The iOS twin of Android's `routeStack`.
 enum ShellRoute: Hashable {
     /// A thread; `highlightMessageId` is the search-result jump target (scroll
-    /// to + flash that message).
-    case thread(conversationId: String, highlightMessageId: String?, findQuery: String? = nil)
+    /// to + flash that message), and `askForQuoteId` the quote whose money the payment form opens for.
+    case thread(
+        conversationId: String, highlightMessageId: String?, findQuery: String? = nil, askForQuoteId: String? = nil
+    )
     case task(taskId: String)
     /// `place` is what on their page the link was about.
     case contact(contactId: String, place: ContactPlace? = nil)
@@ -250,8 +252,12 @@ struct ShellView: View {
             let highlight = router.pendingHighlightMessageId
             let findQuery = router.pendingFindQuery
             router.pendingFindQuery = nil
+            let askFor = router.pendingAskForQuoteId
+            router.pendingAskForQuoteId = nil
             activeSheet = nil
-            path.append(.thread(conversationId: id, highlightMessageId: highlight, findQuery: findQuery))
+            path.append(.thread(
+                conversationId: id, highlightMessageId: highlight, findQuery: findQuery, askForQuoteId: askFor
+            ))
             Task { @MainActor in
                 router.openConversationId = nil
                 router.pendingHighlightMessageId = nil
@@ -349,7 +355,7 @@ struct ShellView: View {
         // the Android `routeStack.lastOrNull() as Thread` twin. Global surfaces
         // (inbound toast, foreground push banners) stay quiet for it.
         .onChange(of: path) { _, next in
-            if case .thread(let id, _, _)? = next.last {
+            if case .thread(let id, _, _, _)? = next.last {
                 router.viewedConversationId = id
                 PushCoordinator.clearConversationNotifications(id)
             } else {
@@ -725,7 +731,7 @@ struct ShellView: View {
     @ViewBuilder
     private func routeView(_ route: ShellRoute) -> some View {
         switch route {
-        case .thread(let conversationId, let highlightMessageId, let findQuery):
+        case .thread(let conversationId, let highlightMessageId, let findQuery, let askForQuoteId):
             ThreadView(
                 graph: graph,
                 companyId: companyId,
@@ -735,6 +741,7 @@ struct ShellView: View {
                 findQuery: findQuery,
                 incomingShare: shareForThread.flatMap { $0.conversationID == conversationId ? $0.attachments : nil },
                 onShareConsumed: { shareForThread = nil },
+                askForQuoteId: askForQuoteId,
                 onBack: { popRoute() }
             )
         case .task(let taskId):
@@ -1065,7 +1072,7 @@ struct ShellView: View {
                 onSelect: { id in
                     shareForThread = (id, attachments)
                     activeSheet = nil
-                    if case .thread(let current, _, _)? = path.last, current == id { return }
+                    if case .thread(let current, _, _, _)? = path.last, current == id { return }
                     path.append(.thread(conversationId: id, highlightMessageId: nil))
                 },
                 onCancel: {

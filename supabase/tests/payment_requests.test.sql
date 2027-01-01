@@ -702,10 +702,10 @@ declare
   v_sent   int;
   v_before int;
   v_loud   text[] := array[]::text[];
-  -- The decision, sorted the way the loop below visits the enum. `requested`
-  -- rides the outbound message's own `message.created`; `cancelled` is done by a
-  -- crew member in the app and #607 did not ask for it.
-  v_want  text[] := array['payment_disputed', 'payment_paid', 'payment_refunded'];
+  -- The decision, sorted the way the loop below visits the enum. D338: that
+  -- somebody asked for the money, or called it off, decides what is left to
+  -- bill, so a colleague's open page has to hear it too.
+  v_want  text[] := array['payment_cancelled', 'payment_disputed', 'payment_paid', 'payment_refunded', 'payment_requested'];
 begin
   for v_label in
     select e.enumlabel::text
@@ -732,7 +732,7 @@ begin
         v_label,
         'ba000000-0000-4000-8000-000000000031';
 
-    -- Loud or quiet, the row is written. The three that broadcast are the ones
+    -- Loud or quiet, the row is written. The ones that broadcast are the ones
     -- whose loss would be invisible, since the screen would still say "Paid".
     if pg_temp.recorded('ba000000-0000-4000-8000-0000000000f1'::uuid, v_label)
        is distinct from v_before + 1 then

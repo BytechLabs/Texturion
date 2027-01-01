@@ -179,6 +179,7 @@ extension ThreadWork {
             id: quote.id,
             status: quote.shownStatus(),
             to_book: quote.task?.booked == false && !isOffered,
+            to_bill: quote.to_bill_cents != nil,
             can_send: quote.allowed_actions?.contains("send") == true,
             can_remind: quote.allowed_actions?.contains("remind") == true && quote.nextReminder() == nil,
             undelivered: quote.failed_text != nil
@@ -341,6 +342,12 @@ private struct LeadWords {
             return LeadLine(
                 id: row.id, isQuiet: true, tone: .plain,
                 title: t("quotes.lineFor", said), detail: line(of: row.id)?.state ?? row.description
+            )
+        }
+        if kind == .toBill, let cents = row.to_bill_cents {
+            return LeadLine(
+                id: row.id, tone: .good, title: toBillTitle(row, cents, locale: locale),
+                detail: row.description, step: step(of: row.id)
             )
         }
         let title: String

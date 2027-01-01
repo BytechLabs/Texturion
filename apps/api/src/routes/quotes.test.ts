@@ -182,7 +182,7 @@ describe("GET /v1/quotes", () => {
     ]);
   });
 
-  it("leaves out a quote another one replaced, and says which work still needs a day", async () => {
+  it("leaves out a quote another one replaced, and says which work needs a day or asks for its money", async () => {
     const sb = stubWithRole("member");
     sb.on("GET", "/rest/v1/quotes", () => [
       row({ id: "draft-again", status: "draft", replaces_quote_id: "still-open" }),
@@ -190,20 +190,37 @@ describe("GET /v1/quotes", () => {
       row({ id: "newer", status: "accepted", sent_at: inDays(-1), replaces_quote_id: "older", message_id: "m-1" }),
       row({ id: "older", status: "withdrawn", sent_at: inDays(-2) }),
       row({ id: "booked", status: "accepted", sent_at: inDays(-3), message_id: "m-2" }),
+      row({ id: "finished", status: "accepted", sent_at: inDays(-4), message_id: "m-3" }),
+      row({ id: "let-go", status: "accepted", sent_at: inDays(-5), message_id: "m-4", settled_at: inDays(0) }),
+      row({ id: "long-done", status: "accepted", sent_at: inDays(-6), message_id: "m-5", settled_at: inDays(-3) }),
+      row({ id: "asked-since", status: "accepted", sent_at: inDays(-7), message_id: "m-6", settled_at: inDays(-1) }),
     ]);
     sb.on("GET", "/rest/v1/tasks", () => [
-      { id: "t-1", message_id: "m-1", due_on: null, done_at: null, task_schedule_blocks: [] },
-      { id: "t-2", message_id: "m-2", due_on: null, done_at: null, task_schedule_blocks: [{ id: "b-1" }] },
+      { id: "t-1", message_id: "m-1", due_on: null, done_state: null, task_schedule_blocks: [] },
+      { id: "t-2", message_id: "m-2", due_on: null, done_state: null, task_schedule_blocks: [{ id: "b-1" }] },
+      { id: "t-3", message_id: "m-3", due_on: null, done_state: inDays(0), task_schedule_blocks: [] },
+      { id: "t-4", message_id: "m-4", due_on: null, done_state: inDays(-1), task_schedule_blocks: [] },
+      { id: "t-5", message_id: "m-5", due_on: null, done_state: inDays(-3), task_schedule_blocks: [] },
+      { id: "t-6", message_id: "m-6", due_on: null, done_state: inDays(-2), task_schedule_blocks: [] },
     ]);
+    sb.on("POST", "/rest/v1/rpc/api_work_to_bill", () => [{ quote_id: "finished", amount_cents: 25_000 }]);
+    sb.on("GET", "/rest/v1/payment_requests", () => [{ quote_id: "asked-since", created_at: inDays(0) }, { quote_id: "let-go", created_at: inDays(-3) }]);
     stubFetch(jwksRoute(auth), sb.route);
     const res = await apiRequest(app, env, await auth.token(), "/v1/quotes", { companyId: COMPANY_ID });
-    const { data } = await res.json<{ data: { id: string; task: unknown }[] }>();
-    expect(data.map((quote) => [quote.id, quote.task])).toEqual([
-      ["draft-again", null],
-      ["still-open", null],
-      ["newer", { id: "t-1", booked: false }],
-      ["booked", { id: "t-2", booked: true }],
+    const { data } = await res.json<{ data: { id: string; task: unknown; to_bill_cents: number | null; settled: boolean }[] }>();
+    expect(data.map((quote) => [quote.id, quote.task, quote.to_bill_cents])).toEqual([
+      ["draft-again", null, null],
+      ["still-open", null, null],
+      ["newer", { id: "t-1", booked: false, done: false }, null],
+      ["booked", { id: "t-2", booked: true, done: false }, null],
+      // Done without a day is done, and some of the price was asked for already.
+      ["finished", { id: "t-3", booked: true, done: true }, 25_000],
+      ["let-go", { id: "t-4", booked: true, done: true }, null],
+      ["long-done", { id: "t-5", booked: true, done: true }, null],
+      ["asked-since", { id: "t-6", booked: true, done: true }, null],
     ]);
+    // What was done before D338 was settled at that moment, and nobody said so. Asking for the money after all counts more.
+    expect(data.filter((quote) => quote.settled).map((quote) => quote.id)).toEqual(["let-go"]);
     expect(sb.find("GET", "/rest/v1/tasks")[0].url.searchParams.get("company_id")).toBe(`eq.${COMPANY_ID}`);
   });
 
@@ -501,6 +518,20 @@ describe("quote decisions", () => {
       await expect(response.json()).resolves.toMatchObject({ error: { message_key: "apiRefusals.quotePriceNeeded" } });
       expect(sb.find("POST", "/rest/v1/rpc/api_record_quote_decision")).toHaveLength(0);
     });
+  });
+
+  it("has nothing left to bill once somebody says so, until they take that back (D338)", async () => {
+    const sb = stubWithRole("member");
+    sb.on("GET", "/rest/v1/quotes", () => [row({ status: "accepted" })]);
+    sb.on("PATCH", "/rest/v1/quotes", ({ url }) => (url.searchParams.get("status") === "eq.accepted" ? [row({ status: "accepted" })] : []));
+    stubFetch(jwksRoute(auth), sb.route);
+    const settle = async (settled: unknown) => apiRequest(app, env, await auth.token(), `/v1/quotes/${QUOTE_ID}/settled`, {
+      method: "POST", companyId: COMPANY_ID, body: { settled },
+    });
+    expect((await settle(true)).status).toBe(200);
+    expect((await settle(false)).status).toBe(200);
+    expect((await settle("yes")).status).toBe(422);
+    expect(sb.find("PATCH", "/rest/v1/quotes").map((call) => (call.body as { settled_at: unknown }).settled_at)).toEqual([expect.any(String), null]);
   });
 
   it("makes no task when the quote was answered in the meantime", async () => {

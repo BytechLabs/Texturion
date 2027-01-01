@@ -75,6 +75,7 @@
     "POST /v1/quotes/:id/send": ["Send a quote", "Envoyer une soumission"],
     "POST /v1/quotes/:id/remind": ["Send a reminder about a quote", "Envoyer un rappel de soumission"],
     "POST /v1/quotes/:id/reminders": ["Start or stop a quote's reminders", "Démarrer ou arrêter les rappels d'une soumission"],
+    "POST /v1/quotes/:id/settled": ["Nothing left to bill on finished work", "Plus rien à facturer pour un travail terminé"],
     "POST /v1/scheduled-messages": ["Schedule a text", "Programmer un texto"],
     "POST /v1/scheduled-messages/send": ["Send the texts a change offered", "Envoyer les textos proposés par un changement"],
     "POST /v1/scheduled-messages/drop": ["Don't send the texts a change offered", "Ne pas envoyer les textos proposés par un changement"],
@@ -124,6 +125,7 @@
     "otherId": ["Other task", "Autre tâche"]
   },
   "fields": {
+    "settled": ["Nothing left to bill", "Plus rien à facturer"],
     "scope": ["Applies to", "S'applique à"],
     "title": ["Title", "Titre"],
     "description": ["Details", "Détails"],

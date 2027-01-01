@@ -179,7 +179,24 @@ data class MoneyOwed(
     val data: List<PaymentRequest> = emptyList(),
     val total: Int = 0,
     val totals: List<MoneyTotal> = emptyList(),
+    /** What nobody has asked for yet, oldest first. */
+    val to_bill: List<WorkToBill> = emptyList(),
 )
+
+/** Finished work they agreed a price for, and how much of it nobody has asked for (D338). */
+@Serializable
+data class WorkToBill(
+    val quote_id: String,
+    val conversation_id: String = "",
+    val amount_cents: Int = 0,
+    val currency: String = "usd",
+    val description: String = "",
+    val can_ask: Boolean = false,
+    val contact: PaymentContact? = null,
+) {
+    val money: BillingCurrency
+        get() = billingCurrencyOrNull(currency) ?: BillingCurrency.USD
+}
 
 @Serializable
 data class PaymentRequestPage(
@@ -207,6 +224,8 @@ internal data class CreatePaymentRequestBody(
      */
     val amount_cents: Int,
     val description: String,
+    /** The accepted quote it is for (D338). */
+    val quote_id: String?,
 )
 
 @Serializable
@@ -214,6 +233,7 @@ internal data class RecordPaymentBody(
     val id: String,
     val amount_cents: Int,
     val description: String,
+    val quote_id: String?,
     /** Left out when they still owe it, which the API reads as null. */
     val paid_by: String?,
 )
@@ -260,9 +280,10 @@ class PaymentsRepository(private val api: ApiClient) {
         amountCents: Int,
         description: String,
         idempotencyKey: String,
+        quoteId: String? = null,
     ): PaymentRequest = api.post(
         "/v1/conversations/${pathSegment(conversationId)}/payment-requests",
-        body = CreatePaymentRequestBody(amountCents, description),
+        body = CreatePaymentRequestBody(amountCents, description, quoteId),
         companyId = companyId,
         idempotencyKey = idempotencyKey,
     )
@@ -285,9 +306,10 @@ class PaymentsRepository(private val api: ApiClient) {
         amountCents: Int,
         description: String,
         paidBy: String?,
+        quoteId: String? = null,
     ): PaymentRequest = api.post(
         "/v1/conversations/${pathSegment(conversationId)}/payments",
-        body = RecordPaymentBody(id, amountCents, description, paidBy),
+        body = RecordPaymentBody(id, amountCents, description, quoteId, paidBy),
         companyId = companyId,
     )
 

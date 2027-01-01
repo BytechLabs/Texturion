@@ -11,9 +11,11 @@ final class ThreadMoneyState {
 
     var payments: ThreadPaymentsModel?
     var changer: PaymentChanger?
-    /// The payment form is open, filled in from an accepted quote when there is one (D223).
+    /// The payment form is open, and the accepted quote it asks for, when it is for one (D223).
     var isAsking = false
-    var prefill: PaymentPrefill?
+    var agreed: PaymentPrefill?
+    /// The quote whose money somebody asked for on another screen, once its form has opened here.
+    private var askedFor: String?
 
     var quotes: ThreadQuotesModel?
     let form = QuoteForm()
@@ -23,6 +25,26 @@ final class ThreadMoneyState {
     /// They said yes to one of its prices, and somebody has to say which (D282).
     var quoteToAccept: Quote?
     var quoteToDelete: Quote?
+
+    func ask(for quote: Quote?) {
+        agreed = quote.map {
+            PaymentPrefill(
+                quoteId: $0.id, amountCents: $0.to_bill_cents ?? $0.amount_cents, description: $0.description
+            )
+        }
+        isAsking = true
+    }
+
+    /// Both have to be read before the form for a quote can open.
+    var canAsk: Bool { payments?.account != nil && quotes?.isRead == true }
+
+    /// Once, or coming back to the conversation would open it again. Somebody may have asked
+    /// already, and then the conversation says so itself (D338).
+    func askOnce(for quoteId: String) {
+        guard askedFor != quoteId else { return }
+        askedFor = quoteId
+        if let quote = quotes?.rows.first(where: { $0.id == quoteId }), quote.to_bill_cents != nil { ask(for: quote) }
+    }
 
     func retry() {
         Task {
@@ -102,7 +124,7 @@ extension ThreadMoney {
         // The form draws once the workspace's own answer is in, so the way to it waits too.
         if isAccountRead {
             actions.append(LineAction(id: "ask", label: AppStrings.translate(locale, "payments.recordAction")) {
-                state.isAsking = true
+                state.ask(for: nil)
             })
         }
     }
@@ -125,8 +147,11 @@ private extension ThreadMoneyState {
         case .remind: Task { if await quotes?.remind(quote.id, locale: locale) == true { onSent() } }
         case .stopReminders: Task { await stopReminders(quote, locale: locale) }
         case .askForPayment:
-            prefill = PaymentPrefill(amountCents: quote.amount_cents, description: quote.description)
-            isAsking = true
+            ask(for: quote)
+        case .paid(let way):
+            if let work = quote.workToBill { changer?.paidFor(work, by: way, locale: locale) }
+        case .settle:
+            if let work = quote.workToBill { changer?.settle(work, locale: locale) }
         case .revise: form.revise(quote)
         case .edit: form.edit(quote)
         case .saidYes:
@@ -151,6 +176,7 @@ private extension ThreadMoneyState {
             undo: { Task { _ = await self.quotes?.setReminders(quote, on: true, locale: locale) } }
         )
     }
+
 }
 
 extension ThreadMoneyState {

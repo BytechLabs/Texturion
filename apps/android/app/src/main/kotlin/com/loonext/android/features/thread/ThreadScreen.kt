@@ -209,6 +209,9 @@ fun ThreadScreen(
     findQuery: String? = null,
     incomingShare: IncomingShare? = null,
     onShareConsumed: () -> Unit = {},
+    /** The quote whose money was asked for elsewhere: its form opens, once (D338). */
+    askForQuoteId: String? = null,
+    onAsked: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val openTrash = LocalOpenTrash.current
@@ -362,56 +365,51 @@ fun ThreadScreen(
                         onNotice = { scope.launch { snackbar.showSnackbar(it) } },
                     )
                 } else {
-                    FileHoldHost(repo, companyId, me) {
-                        val holds = LocalFileHolds.current
-                        ThreadLoaded(
-                            graph = graph,
-                            references = references,
-                            controller = controller,
-                            repo = repo,
-                            companyId = companyId,
-                            me = me,
-                            highlightMessageId = highlightMessageId,
-                            findQuery = findQuery,
-                            incomingShare = incomingShare,
-                            onShareConsumed = onShareConsumed,
-                            onOpenSettings = onOpenSettings,
-                            onOpenContact = onOpenContact,
-                            onDialPhone = onDialPhone,
-                            onTextPhone = onTextPhone,
-                            onBack = onBack,
-                            // #189 file chips: mint a signed URL, open.
-                            onOpenAttachment = { attachment ->
-                                scope.launch {
-                                    try {
-                                        // #240: handing the file to another app
-                                        // means handing over the FILE, not a
-                                        // picture of it.
-                                        //
-                                        // #289: which is exactly why it waits for
-                                        // Wi-Fi when somebody has asked it to. The
-                                        // thread above already rendered from a
-                                        // 200 KB preview; this is the 25 MB one.
-                                        openOriginal(
-                                            context = context,
-                                            wifiOnlyOriginals = wifiOnlyOriginals,
-                                            snackbar = snackbar,
-                                            locale = readerLocale,
-                                            mint = {
-                                                repo.attachmentUrl(
-                                                    companyId,
-                                                    attachment.id,
-                                                    "original",
-                                                ).url
-                                            },
-                                        )
-                                    } catch (cause: Exception) {
-                                        if (cause.isFileOnHold) {
-                                            holds.setAndExplain(attachment)
-                                        } else {
-                                            snackbar.showSnackbar(cause.userMessage(readerLocale))
-                                        }
-                                    }
+                    ThreadLoaded(
+                        graph = graph,
+                        references = references,
+                        controller = controller,
+                        repo = repo,
+                        companyId = companyId,
+                        me = me,
+                        highlightMessageId = highlightMessageId,
+                        findQuery = findQuery,
+                        incomingShare = incomingShare,
+                        onShareConsumed = onShareConsumed,
+                        askForQuoteId = askForQuoteId,
+                        onAsked = onAsked,
+                        onOpenSettings = onOpenSettings,
+                        onOpenContact = onOpenContact,
+                        onDialPhone = onDialPhone,
+                        onTextPhone = onTextPhone,
+                        onBack = onBack,
+                        // #189 file chips: mint a signed URL, open.
+                        onOpenAttachment = { attachment ->
+                            scope.launch {
+                                try {
+                                    // #240: handing the file to another app
+                                    // means handing over the FILE, not a
+                                    // picture of it.
+                                    //
+                                    // #289: which is exactly why it waits for
+                                    // Wi-Fi when somebody has asked it to. The
+                                    // thread above already rendered from a
+                                    // 200 KB preview; this is the 25 MB one.
+                                    openOriginal(
+                                        context = context,
+                                        wifiOnlyOriginals = wifiOnlyOriginals,
+                                        snackbar = snackbar,
+                                        locale = readerLocale,
+                                        mint = {
+                                            repo.attachmentUrl(
+                                                companyId,
+                                                attachment.id,
+                                                "original",
+                                            ).url
+                                        },
+                                    )
+                                } catch (cause: Exception) {
+                                    snackbar.showSnackbar(cause.userMessage(readerLocale))
                                 }
                             },
                             onNotice = { scope.launch { snackbar.showSnackbar(it) } },
@@ -473,6 +471,9 @@ private fun ThreadLoaded(
     findQuery: String? = null,
     incomingShare: IncomingShare? = null,
     onShareConsumed: () -> Unit = {},
+    /** The quote whose money was asked for elsewhere: its form opens, once (D338). */
+    askForQuoteId: String? = null,
+    onAsked: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -800,8 +801,7 @@ private fun ThreadLoaded(
             timezone = controller.company?.timezone,
             onClose = { bookingTask = null },
             onOpenTask = { onOpenTask?.invoke(it) },
-            onChanged = controller::booked,
-            onOffered = controller::offered,
+            onChanged = controller::workChanged,
         )
     }
 
@@ -864,6 +864,8 @@ private fun ThreadLoaded(
             onPanels(emptyList())
             writeToThem(it)
         }) else null,
+        askForQuoteId = askForQuoteId,
+        onAsked = onAsked,
     )
     val work = rememberThreadWork(
         controller = controller,

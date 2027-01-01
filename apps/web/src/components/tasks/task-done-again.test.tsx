@@ -37,8 +37,9 @@ const finished = {
   confirmed_at: null, created_at: "2026-12-01T12:00:00.000Z", updated_at: "2026-12-01T12:00:00.000Z",
 };
 
-function open(task: object) {
-  apiFetch.mockImplementation(async (path) => (path === "/v1/tasks/t1" ? task : { data: [], next_cursor: null }));
+function open(task: object, takesCards = true) {
+  const answers: Record<string, object> = { "/v1/tasks/t1": task, "/v1/payments/account": { charges_enabled: takesCards } };
+  apiFetch.mockImplementation(async (path) => answers[path] ?? { data: [], next_cursor: null });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
@@ -96,6 +97,46 @@ describe("a finished task", () => {
     }
     fireEvent.keyDown(again, { key: "Enter" });
     expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Every 3 months", "Every 6 months", "Every year"]);
+  });
+
+  it("D338: says what is left to bill, and takes you to the customer to ask for it", async () => {
+    const unpaid = { ...finished, to_bill: { quote_id: "q1", conversation_id: "c1", amount_cents: 45_000, currency: "cad", description: "Replace the sink" } };
+    open(unpaid);
+    await expect(screen.findByText("$450 to bill")).resolves.toBeDefined();
+    const ask = await screen.findByRole("link", { name: "Ask for payment" });
+    expect(ask.getAttribute("href")).toBe("/inbox/c1?ask=q1");
+    cleanup();
+    open(unpaid, false);
+    await expect(screen.findByRole("link", { name: "New payment" })).resolves.toBeDefined();
+  });
+
+  it("D338: writes down that they paid in cash without leaving the task", async () => {
+    const work = { quote_id: "q1", conversation_id: "c1", amount_cents: 45_000, currency: "cad", description: "Replace the sink" };
+    open({ ...finished, to_bill: work });
+    fireEvent.keyDown(await screen.findByRole("button", { name: "$450 to bill" }), { key: "Enter" });
+    expect(screen.getAllByRole("menuitem").at(-1)?.textContent).toBe("Nothing left to bill");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Paid in cash" }));
+    await waitFor(() => expect(apiFetch.mock.calls.find(([path]) => path === "/v1/conversations/c1/payments")?.[1]?.body)
+      .toMatchObject({ amount_cents: 45_000, description: "Replace the sink", quote_id: "q1", paid_by: "cash" }));
+  });
+
+  it("D338: goes on saying where that money stands once it was asked for", async () => {
+    const payment = {
+      id: "p1", conversation_id: "c1", contact_id: "k1", message_id: "m2", amount_cents: 45_000, currency: "cad", description: "Replace the sink",
+      status: "requested", state: "requested", allowed_actions: ["mark_paid"], paid_at: null, paid_by: null, refunded_at: null, amount_refunded_cents: null,
+      disputed_at: null, cancelled_at: null, expires_at: "2099-01-01T00:00:00Z", created_at: new Date().toISOString(), created_by: null,
+    } as const;
+    open({ ...finished, to_bill: null, payment });
+    fireEvent.keyDown(await screen.findByRole("button", { name: "$450 owed" }), { key: "Enter" });
+    fireEvent.click(screen.getByRole("menuitem", { name: "Paid in cash" }));
+    await waitFor(() => expect(apiFetch.mock.calls.find(([path]) => path === "/v1/payment-requests/p1/paid")?.[1]?.body).toEqual({ paid_by: "cash" }));
+    cleanup();
+    open({ ...finished, payment: { ...payment, status: "paid", state: "paid", paid_by: "card", paid_at: payment.created_at, allowed_actions: [] } });
+    await expect(screen.findByText("$450 paid")).resolves.toBeDefined();
+    expect(screen.queryByRole("button", { name: "$450 paid" })).toBeNull();
+    cleanup();
+    open({ ...finished, settled: { amount_cents: 45_000, currency: "cad" } });
+    await expect(screen.findByText("$450, nothing left to bill")).resolves.toBeDefined();
   });
 
   it("makes the next one without booking it, and Undo takes it back", async () => {

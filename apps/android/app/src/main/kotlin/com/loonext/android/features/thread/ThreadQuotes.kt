@@ -14,6 +14,8 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.EventAvailable
+import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.TimerOff
 import androidx.compose.material.icons.outlined.Visibility
@@ -27,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,6 +45,9 @@ import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.core.time.parseServerTime
+import com.loonext.android.features.payments.PaymentChanger
+import com.loonext.android.features.payments.PaymentsRepository
+import com.loonext.android.features.payments.paidWays
 import com.loonext.android.features.quotes.ONE_PRICE
 import com.loonext.android.features.quotes.QUOTE_STATUS_KEYS
 import com.loonext.android.features.quotes.Quote
@@ -57,6 +63,7 @@ import com.loonext.android.features.quotes.readPrices
 import com.loonext.android.features.quotes.rememberLastReminded
 import com.loonext.android.features.quotes.typedPrices
 import com.loonext.android.features.settings.BillingCurrency
+import com.loonext.android.features.settings.formatMoney
 import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.LineAction
 import com.loonext.android.ui.common.LoadState
@@ -109,9 +116,13 @@ private data class PendingQuoteDecision(val id: String, val action: QuoteDecisio
 private fun canUndoAcceptance(quote: Quote): Boolean = quote.allowed_actions?.contains("undo_acceptance") == true
 
 internal fun isWorthShowing(quote: Quote, now: Long): Boolean {
+    // Finished, and its money was asked for: the request is the line of this work now.
+    if (quote.task?.done == true && quote.to_bill_cents == null && !quote.settled) return false
     if (canUndoAcceptance(quote) && (parseServerTime(quote.expires_at)?.toEpochMilli() ?: 0L) > now) return true
     // A yes stays until the work it promised has a day.
     if (quote.task?.booked == false) return true
+    // Then until its money was asked for.
+    if (quote.to_bill_cents != null) return true
     val status = quote.shownStatus(now)
     if (status != QuoteStatus.WITHDRAWN && !Quotes.isDecided(status)) return true
     val decided = parseServerTime(quote.decided_at) ?: return false
@@ -150,6 +161,8 @@ fun threadQuotes(
     onAskForPayment: ((Quote) -> Unit)?,
     /** Whether a card can pay it, or it can only be written down. */
     canCharge: Boolean = true,
+    /** Money was written down for finished work, or that was taken back. */
+    onPaid: () -> Unit = {},
 ): MoneyPart<Quote> {
     val repo = remember(graph) { QuotesRepository(graph.api) }
     var refreshKey by remember { mutableIntStateOf(0) }
@@ -284,6 +297,25 @@ fun threadQuotes(
     fun saidYes(id: String) =
         saves.sayUndoable(AppStrings.translate(locale, "quotes.markAccepted"), { answer(id, QuoteDecision.Undo.path) }, onUndoable)
 
+    val moneyMoved by rememberUpdatedState(onPaid)
+    /** What ends finished work to bill, the same as on For you (D338). */
+    val changer = remember(repo, companyId, conversationId, locale) {
+        PaymentChanger(
+            repo = PaymentsRepository(graph.api),
+            quotes = repo,
+            companyId = companyId,
+            saves = saves,
+            locale = locale,
+            onNotice = onNotice,
+            onUndoable = onUndoable,
+            textAgain = null,
+            onChanged = {
+                refreshKey++
+                moneyMoved()
+            },
+        )
+    }
+
     fun setReminders(id: String, on: Boolean) {
         saves.launch {
             try {
@@ -324,6 +356,7 @@ fun threadQuotes(
             canAct = canAct,
             offered = quote.task?.id in offered,
             sending = sendingId == quote.id,
+            busy = changer.busyId == quote.id,
             onSend = { send(quote.id) },
             onSendAgain = { messageId -> textCustomer(quote.id) { onSendAgain(messageId) } },
             onRemind = { textCustomer(quote.id) { repo.remind(companyId, quote.id) } },
@@ -335,6 +368,8 @@ fun threadQuotes(
             onBook = onBook,
             onAskForPayment = onAskForPayment?.let { ask -> { ask(quote) } },
             canCharge = canCharge,
+            onPaid = { way -> quote.workToBill?.let { changer.paidFor(it, way) } },
+            onSettle = { quote.workToBill?.let(changer::settle) },
             onSaidYes = {
                 if (quote.options == null) {
                     answer(quote.id, "accept") { saidYes(quote.id) }
@@ -476,6 +511,12 @@ fun threadQuotes(
     }
 }
 
+/** "Done, $450 to bill": work they agreed a price for, which nobody asked for yet (D338). */
+@Composable
+internal fun toBillTitle(quote: Quote, cents: Int): String =
+    // An amount stays in one piece where the line has to wrap.
+    t("thread.leadToBill", "amount" to formatMoney(cents, quote.money, locale = LocalAppLocale.current).replace(' ', '\u00A0'))
+
 /** One quote and what to do next with it, from the day it goes out to the day it is paid (D223). */
 @Composable
 internal fun quoteLine(
@@ -485,6 +526,8 @@ internal fun quoteLine(
     /** The customer was texted times for it. */
     offered: Boolean = false,
     sending: Boolean,
+    /** What was paid for it is being written down. */
+    busy: Boolean = false,
     onSend: () -> Unit,
     onSendAgain: (messageId: String) -> Unit = {},
     onRemind: () -> Unit,
@@ -493,6 +536,9 @@ internal fun quoteLine(
     onBook: (taskId: String) -> Unit,
     onAskForPayment: (() -> Unit)?,
     canCharge: Boolean = true,
+    /** They paid for finished work before anybody asked: "cash" or another way. */
+    onPaid: (String) -> Unit = {},
+    onSettle: () -> Unit = {},
     onSaidYes: () -> Unit,
     onDecision: (QuoteDecision) -> Unit,
     onEdit: () -> Unit,
@@ -501,8 +547,10 @@ internal fun quoteLine(
     val status = quote.shownStatus(now)
     val open = status == QuoteStatus.SENT || status == QuoteStatus.VIEWED
     fun allowed(action: String) = canAct && quote.allowed_actions?.contains(action) == true
-    val toBook = quote.task?.takeIf { canAct && !it.booked && !offered }
-    val booked = status == QuoteStatus.ACCEPTED && quote.task?.booked == true
+    val toBook = quote.task?.takeIf { canAct && !it.booked }
+    val toBill = quote.to_bill_cents
+    val settled = status == QuoteStatus.ACCEPTED && quote.settled && toBill == null
+    val booked = status == QuoteStatus.ACCEPTED && quote.task?.booked == true && !quote.task.done
     val failed = quote.failed_text
     // A quote keeps the currency it was written in.
     val locale = LocalAppLocale.current
@@ -526,6 +574,10 @@ internal fun quoteLine(
         if (allowed("revise") && !open) add(LineAction(t("quotes.quoteAgain"), onSelect = onRevise))
     }
     val rest = buildList {
+        if (toBill != null && canAct) {
+            addAll(paidWays(onPaid))
+            add(LineAction(t("quotes.settle"), onSelect = onSettle))
+        }
         // It reminds them by itself, so doing it now is no longer the next step.
         if (remind != null && nextReminder != null) add(remind)
         if (allowed("revise") && open) add(LineAction(t("quotes.change"), onSelect = onRevise))
@@ -554,12 +606,15 @@ internal fun quoteLine(
         rank = when {
             failed != null -> 0
             toBook != null -> 1
-            status == QuoteStatus.DRAFT -> 3
-            open -> 4
-            else -> 5
+            toBill != null -> 2
+            status == QuoteStatus.DRAFT -> 4
+            open -> 5
+            else -> 6
         },
         icon = when {
             failed != null -> Icons.Outlined.ErrorOutline
+            toBill != null -> Icons.Outlined.Payments
+            settled -> Icons.Outlined.RemoveCircleOutline
             reminded -> Icons.AutoMirrored.Outlined.Send
             booked -> Icons.Outlined.EventAvailable
             status == QuoteStatus.SENT -> Icons.Outlined.Schedule
@@ -572,14 +627,15 @@ internal fun quoteLine(
         },
         tone = when {
             failed != null -> LineTone.FAILED
-            status == QuoteStatus.ACCEPTED -> LineTone.GOOD
+            status == QuoteStatus.ACCEPTED && !settled -> LineTone.GOOD
             else -> LineTone.PLAIN
         },
-        title = t(
+        title = if (toBill != null && failed == null) toBillTitle(quote, toBill) else t(
             // How it ended is said here. While they still have to answer, the line under it says where it stands.
             when {
                 failed != null -> failed.quoteTitle
                 open -> "quotes.lineFor"
+                settled -> "quotes.settledAt"
                 status == QuoteStatus.ACCEPTED -> "thread.leadSaidYes"
                 status == QuoteStatus.DECLINED && quote.options != null -> "quotes.leadSaidNoToPrices"
                 status == QuoteStatus.DECLINED -> "thread.leadSaidNo"
@@ -596,7 +652,7 @@ internal fun quoteLine(
         detail = quote.description,
         prices = quote.pricesOnOffer(locale),
         main = next.firstOrNull()?.let {
-            NextStep(if (sending) t("quotes.sending") else it.label, listOf(it), busy = sending)
+            NextStep(if (sending) t("quotes.sending") else it.label, listOf(it), busy = sending || busy)
         },
         more = next.drop(1) + rest,
     )

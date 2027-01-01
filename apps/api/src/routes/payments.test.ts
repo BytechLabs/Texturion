@@ -102,6 +102,8 @@ function buildHarness(options: {
   /** Stripe's answer to creating a connected account, when it refuses. */
   refuseAccountCreate?: string;
   requests?: Record<string, unknown>[];
+  /** Finished work nobody has asked the money for (D338). */
+  toBill?: Record<string, unknown>[];
   role?: "owner" | "admin" | "member" | "read_only" | "bookkeeper";
 } = {}) {
   const env = completeEnv();
@@ -113,6 +115,7 @@ function buildHarness(options: {
   rest.table("phone_numbers");
   rest.table("stripe_connect_accounts", {}, [["company_id"]]);
   rest.table("payment_requests", { status: "requested" });
+  rest.table("quotes");
   rest.table("public_links");
   rest.table("messages");
   rest.table("conversation_events");
@@ -126,7 +129,7 @@ function buildHarness(options: {
   rest.insert("companies", { id: COMPANY_ID, name: "Northline Plumbing", country: "US", locale: options.locale, timezone: "America/Toronto" });
   // `profiles` has no email column; the owner's email is on the auth user.
   rest.insert("profiles", { id: OWNER_ID });
-  rest.insert("contacts", { id: CONTACT_ID, name: "Maria", address: null, timezone: null });
+  rest.insert("contacts", { id: CONTACT_ID, company_id: COMPANY_ID, name: "Maria", address: null, timezone: null });
   rest.insert("phone_numbers", {
     id: NUMBER_ID,
     number_e164: "+14155550100",
@@ -169,6 +172,7 @@ function buildHarness(options: {
     registration_status: "approved",
   }));
   rest.rpc("api_evaluate_flags", () => ({}));
+  rest.rpc("api_work_to_bill", () => options.toBill ?? []);
   rest.rpc("api_mint_public_link", () => "link-0001");
   rest.rpc("api_revoke_public_link", () => null);
   const queueText = (args: Record<string, unknown>) => {
@@ -976,6 +980,7 @@ describe("what customers owe (D259)", () => {
     contact: { name: "Maria", phone_e164: "+14155550199" },
     ...fields,
   });
+  const QUOTE_ID = "55555555-0000-4000-8000-000000000338";
   const stored = (harness: ReturnType<typeof buildHarness>) => harness.rest.rows("payment_requests")[0];
   const told = (harness: ReturnType<typeof buildHarness>) => harness.rest.rows("conversation_events");
   const linkUpdates = (harness: ReturnType<typeof buildHarness>) =>
@@ -1060,6 +1065,20 @@ describe("what customers owe (D259)", () => {
     expect(linkUpdates(harness)).toEqual(["true"]);
   });
 
+  it("D338: what was only written down against a quote goes, so the quote is to bill again", async () => {
+    const written = { status: "paid", paid_at: "2026-07-02T00:00:00Z", paid_by: "cash", quote_id: QUOTE_ID, message_id: null, stripe_payment_link_id: null };
+    const harness = buildHarness({ requests: [owed(written)] });
+    const response = await harness.request(`/v1/payment-requests/${REQUEST_ID}/unpaid`, post({}));
+    await expect(response.json()).resolves.toMatchObject({ id: REQUEST_ID, state: "cancelled", paid_by: null });
+    expect(stored(harness)).toBeUndefined();
+    expect(told(harness)).toEqual([expect.objectContaining({ type: "payment_requested", payload: expect.objectContaining({ reopened: true }) })]);
+
+    // The customer was texted about this one, so they still owe it.
+    const asked = buildHarness({ requests: [owed({ ...written, reminded_at: "2026-07-01T00:00:00Z" })] });
+    await asked.request(`/v1/payment-requests/${REQUEST_ID}/unpaid`, post({}));
+    expect(stored(asked)).toMatchObject({ status: "requested", paid_by: null });
+  });
+
   it("never reopens a card payment", async () => {
     for (const paidBy of ["card", null]) {
       const harness = buildHarness({ requests: [owed({ status: "paid", paid_at: "2026-07-02T00:00:00Z", paid_by: paidBy })] });
@@ -1098,6 +1117,65 @@ describe("what customers owe (D259)", () => {
     );
     await expect(response.json()).resolves.toMatchObject({ state: "requested", allowed_actions: ["mark_paid", "remind", "cancel"] });
     expect(told(harness)[0]).toMatchObject({ type: "payment_requested", payload: { written_down: true } });
+  });
+
+  describe("finished work nobody asked the money for (D338)", () => {
+    const work = {
+      quote_id: QUOTE_ID, task_id: "55555555-0000-4000-8000-000000000339", conversation_id: CONVERSATION_ID, contact_id: CONTACT_ID,
+      phone_number_id: NUMBER_ID, amount_cents: 25_000, currency: "usd", description: "Deck stain", done_at: "2026-07-01T00:00:00Z",
+    };
+
+    it("is listed with who it was for, beside what was asked for", async () => {
+      const harness = buildHarness({ requests: [owed()], toBill: [work] });
+      const body = await (await harness.request("/v1/payment-requests")).json<Record<string, unknown>>();
+      const { phone_number_id: _line, ...shown } = work;
+      expect(body.to_bill).toEqual([{ ...shown, can_ask: true, contact: expect.objectContaining({ name: "Maria" }) }]);
+      // Apps from before it add up what they can show.
+      expect(body.totals).toEqual([{ currency: "usd", amount_cents: 45_000 }]);
+    });
+
+    it("can only be looked at by somebody who can't text the customer", async () => {
+      const harness = buildHarness({ role: "read_only", toBill: [work] });
+      harness.rest.rpc("member_number_levels", () => []);
+      const body = await (await harness.request("/v1/payment-requests")).json<Record<string, unknown>>();
+      expect(body.to_bill).toMatchObject([{ can_ask: false }]);
+    });
+
+    it("is what a payment says it is for, whether it was asked for or written down", async () => {
+      const harness = buildHarness();
+      harness.rest.insert("quotes", { id: QUOTE_ID, company_id: COMPANY_ID, conversation_id: CONVERSATION_ID });
+      const written = await harness.request(`/v1/conversations/${CONVERSATION_ID}/payments`,
+        post({ id: REQUEST_ID, amount_cents: 5000, description: "Deck stain", paid_by: "cash", quote_id: QUOTE_ID }));
+      expect(written.status).toBe(201);
+      const asked = await harness.request(`/v1/conversations/${CONVERSATION_ID}/payment-requests`,
+        post({ amount_cents: 20_000, description: "Deck stain", quote_id: QUOTE_ID }));
+      expect(asked.status, await asked.clone().text()).toBe(201);
+      expect(harness.rest.rows("payment_requests").map((row) => row.quote_id)).toEqual([QUOTE_ID, QUOTE_ID]);
+    });
+
+    it("is for nothing in particular when the quote is null", async () => {
+      const harness = buildHarness();
+      const written = await harness.request(`/v1/conversations/${CONVERSATION_ID}/payments`,
+        post({ id: REQUEST_ID, amount_cents: 5000, description: "Deposit", paid_by: null, quote_id: null }));
+      const asked = await harness.request(`/v1/conversations/${CONVERSATION_ID}/payment-requests`,
+        post({ amount_cents: 20_000, description: "Deposit", quote_id: null }));
+      expect([written.status, asked.status]).toEqual([201, 201]);
+      expect(harness.rest.rows("payment_requests").map((row) => row.quote_id)).toEqual([null, null]);
+    });
+
+    it("can't be another customer's quote", async () => {
+      const harness = buildHarness();
+      harness.rest.insert("quotes", { id: QUOTE_ID, company_id: COMPANY_ID, conversation_id: "55555555-0000-4000-8000-000000000340" });
+      for (const [path, body] of [
+        ["payments", { id: REQUEST_ID, amount_cents: 5000, description: "Deck stain", paid_by: "cash", quote_id: QUOTE_ID }],
+        ["payment-requests", { amount_cents: 5000, description: "Deck stain", quote_id: QUOTE_ID }],
+      ] as const) {
+        const response = await harness.request(`/v1/conversations/${CONVERSATION_ID}/${path}`, post(body));
+        expect(response.status).toBe(404);
+      }
+      expect(harness.rest.rows("payment_requests")).toEqual([]);
+      expect(harness.stripeCalls).toEqual([]);
+    });
   });
 
   it("refuses an amount of nothing", async () => {

@@ -159,7 +159,7 @@ enum PaymentsStrings {
             "payments.forDay": "En retard, 1 jour",
             "payments.forDays": "En retard, {days} jours",
             "payments.lateReminded": "En retard, rappel envoyé",
-            "payments.owes": "{amount} à payer",
+            "payments.owes": "{amount} dus",
             "payments.lineIs": "{state}, {amount}",
             "payments.cancelRequest": "N'est plus dû",
             "payments.showMore": "{count} de plus",

@@ -19,7 +19,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,10 +68,12 @@ data class PaymentAsk(
     val description: String,
     val idempotencyKey: String,
     val currency: BillingCurrency,
+    /** The accepted quote it is for, if it started from one. */
+    val quoteId: String? = null,
 )
 
-/** What an accepted quote puts in the form: the price and the work the customer agreed to. */
-data class PaymentPrefill(val amountCents: Int, val description: String)
+/** What an accepted quote puts in the form: what is left of its price, and the work the customer agreed to. */
+data class PaymentPrefill(val quoteId: String, val amountCents: Int, val description: String)
 
 /** Money as somebody would type it: "450", or "450.50". */
 internal fun typedAmount(cents: Int): String =
@@ -130,9 +131,8 @@ fun AskForPayment(
     /** Written down, not texted: how they paid, or null when they still owe it. Answers like [onAsk]. */
     onRecord: suspend (PaymentAsk, paidBy: String?) -> Boolean,
     modifier: Modifier = Modifier,
-    /** Opens the form with these in it, still editable: a deposit is often part of a quote. */
-    prefill: PaymentPrefill? = null,
-    onPrefillUsed: () -> Unit = {},
+    /** What a new form starts with, still editable: a deposit is often part of a quote. */
+    agreed: PaymentPrefill? = null,
 ) {
     val canCharge = account.canCharge
     val currency = moneyCurrency(account, country)
@@ -145,22 +145,17 @@ fun AskForPayment(
         if (canCharge) "thread.askDefaultDescription" else "payments.workDone",
     )
 
-    var amount by remember { mutableStateOf("") }
+    var amount by remember { mutableStateOf(agreed?.let { typedAmount(it.amountCents) }.orEmpty()) }
     // Smart Defaults: the ask this feature was built for, editable in one tap.
-    var description by remember(messageLocale, canCharge) { mutableStateOf(defaultDescription) }
+    var description by remember(messageLocale, canCharge) {
+        mutableStateOf(agreed?.description?.take(Payments.DESCRIPTION_MAX) ?: defaultDescription)
+    }
     // Minted once per ASK, not per tap. A tap that timed out on a cell
     // connection and the tap the person makes again are the same request, and
     // the server dedupes them on this key; a fresh key per tap would send the
     // customer two bills. What is typed is part of the ask, so changing it makes
     // another one.
     var idempotencyKey by remember { mutableStateOf(UUID.randomUUID().toString()) }
-
-    LaunchedEffect(prefill) {
-        val agreed = prefill ?: return@LaunchedEffect
-        amount = typedAmount(agreed.amountCents)
-        description = agreed.description.take(Payments.DESCRIPTION_MAX)
-        onPrefillUsed()
-    }
 
     val cents = Payments.parseAmountToCents(amount, LocalAppLocale.current)
     val problem = cents?.let { Payments.amountProblem(it) }
@@ -192,17 +187,12 @@ fun AskForPayment(
                     description = description.trim(),
                     idempotencyKey = idempotencyKey,
                     currency = currency,
+                    quoteId = agreed?.quoteId,
                 ),
             )
             onSending(false)
-            if (sent) {
-                onClose()
-                amount = ""
-                description = defaultDescription
-                // A new key for the next ask: reusing it would let the server
-                // dedupe a genuinely different request as a retry of this one.
-                idempotencyKey = UUID.randomUUID().toString()
-            }
+            // The next form is a new one, with a key of its own.
+            if (sent) onClose()
         }
     }
 

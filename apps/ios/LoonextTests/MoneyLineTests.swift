@@ -161,6 +161,156 @@ final class MoneyLineTests: XCTestCase {
         XCTAssertTrue(shown.more.isEmpty)
     }
 
+    private let toBill = #","task":{"id":"t1","booked":true,"done":true},"to_bill_cents":45000"#
+
+    private func finished(_ canAct: Bool = true, canCharge: Bool = true, _ extra: String = "") throws -> MoneyLine {
+        quoteLine(
+            try quote("accepted", [], toBill + extra), canAct: canAct, canUndo: false, isSending: false,
+            canCharge: canCharge, asksForPayment: true, locale: "en", onStep: { _ in }
+        )
+    }
+
+    func testFinishedWorkAsksForItsMoney() throws {
+        let shown = try finished()
+        XCTAssertEqual(shown.title, "Done, $450 to bill")
+        XCTAssertEqual(shown.tone, .good)
+        XCTAssertNil(shown.state)
+        XCTAssertEqual(shown.main?.label, "Ask for payment")
+        XCTAssertEqual(
+            shown.more.map(\.label),
+            ["Paid in cash", "Paid by cheque", "Paid by transfer", "Paid another way", "Nothing left to bill"]
+        )
+        XCTAssertEqual(try finished(canCharge: false).main?.label, "New payment")
+        // What never arrived says so first.
+        XCTAssertEqual(try finished(true, lost).title, "Quote for $480, not\u{00A0}delivered")
+
+        let watched = try finished(false)
+        XCTAssertEqual(watched.title, "Done, $450 to bill")
+        XCTAssertNil(watched.main)
+        XCTAssertTrue(watched.more.isEmpty)
+    }
+
+    func testFinishedWorkHasOneLine() throws {
+        let done = #","task":{"id":"t1","booked":true,"done":true}"#
+        // Its money was asked for, so the request is its line.
+        XCTAssertFalse(quoteIsWorthShowing(try quote("accepted", [], done), now: Date()))
+        XCTAssertTrue(quoteIsWorthShowing(try quote("accepted", [], toBill), now: Date()))
+        let settled = line(try quote("accepted", [], done + #","settled":true"#))
+        XCTAssertEqual(settled.title, "$480, nothing left to bill")
+        XCTAssertNil(settled.state)
+        XCTAssertEqual(settled.tone, .plain)
+        let ahead = #","task":{"id":"t1","booked":true}"#
+        XCTAssertEqual(line(try quote("accepted", [], ahead)).state, "Booked")
+    }
+
+    private func openMoney(_ server: AnsweringServer) async -> ThreadMoneyState {
+        let api = AppGraph(sessionStore: signedInStore(), transport: server).api
+        let state = ThreadMoneyState()
+        state.canSee = true
+        let payments = ThreadPaymentsModel(
+            payments: PaymentsApi(api: api), companyId: "co-to-bill", conversationId: "c1", role: "owner"
+        )
+        let quotes = ThreadQuotesModel(quotes: QuotesApi(api: api), companyId: "co-to-bill", conversationId: "c1")
+        state.payments = payments
+        state.quotes = quotes
+        XCTAssertFalse(state.canAsk)
+        await payments.load()
+        await quotes.load()
+        return state
+    }
+
+    private var billed: [String: String] {
+        let row = #"{"id":"q1","amount_cents":48000,"currency":"usd","description":"Deck","status":"accepted"\#(toBill)}"#
+        return [
+            "GET /v1/quotes": #"{"data":[\#(row)]}"#,
+            "GET /v1/payments/account": #"{"connected":true,"readiness":"ready","currency":"usd","charges_enabled":true}"#,
+            "GET /v1/conversations/c1/payment-requests": #"{"payment_requests":[]}"#,
+        ]
+    }
+
+    func testAskingFromAnotherScreenOpensTheFormOnce() async throws {
+        let state = await openMoney(AnsweringServer(billed))
+        XCTAssertTrue(state.canAsk)
+        state.askOnce(for: "q1")
+        XCTAssertTrue(state.isAsking)
+        XCTAssertEqual(state.agreed, PaymentPrefill(quoteId: "q1", amountCents: 45_000, description: "Deck"))
+
+        // Coming back to the conversation isn't asking again, and a payment of its own starts empty.
+        state.isAsking = false
+        state.askOnce(for: "q1")
+        XCTAssertFalse(state.isAsking)
+        state.ask(for: nil)
+        XCTAssertNil(state.agreed)
+    }
+
+    func testAskingForWhatSomebodyElseAskedForOpensNothing() async throws {
+        var answers = billed
+        answers["GET /v1/quotes"] = billed["GET /v1/quotes"]?.replacingOccurrences(of: "45000", with: "null")
+        let state = await openMoney(AnsweringServer(answers))
+        state.askOnce(for: "q1")
+        XCTAssertFalse(state.isAsking)
+    }
+
+    func testWhatWasAskedForIsTakenOffAtOnce() async throws {
+        let state = await openMoney(AnsweringServer(billed))
+        let quotes = try XCTUnwrap(state.quotes)
+        quotes.takeOff(20_000, from: "q1")
+        XCTAssertEqual(quotes.rows.first?.to_bill_cents, 25_000)
+        quotes.takeOff(25_000, from: "q1")
+        XCTAssertNil(quotes.rows.first?.to_bill_cents)
+    }
+
+    private func work() throws -> WorkToBill {
+        try JSONDecoder().decode(WorkToBill.self, from: Data("""
+        {"quote_id":"q1","conversation_id":"c1","amount_cents":45000,"currency":"usd","description":"Deck",
+         "done_at":"2026-12-28T15:00:00Z","can_ask":true,"contact":{"name":"Maria","phone_e164":"+14155550111"}}
+        """.utf8))
+    }
+
+    /// One press on For you. Returns what reached the server.
+    private func press(
+        _ answers: [String: String], _ step: @escaping @MainActor (PaymentChanger) throws -> Void
+    ) async throws -> [AnsweringServer.Sent] {
+        let server = AnsweringServer(answers)
+        let api = AppGraph(sessionStore: signedInStore(), transport: server).api
+        let changed = expectation(description: "changed")
+        let changer = PaymentChanger(payments: PaymentsApi(api: api), companyId: "co1", canText: true) { changed.fulfill() }
+        try step(changer)
+        await fulfillment(of: [changed], timeout: 5)
+        return await server.sent
+    }
+
+    func testWorkTheyPaidForBeforeAnybodyAskedCountsTowardsItsQuote() async throws {
+        let paid = #"""
+        {"id":"p1","conversation_id":"c1","contact_id":"k1","amount_cents":45000,"currency":"usd","description":"Deck","status":"paid"}
+        """#
+        let sent = try await press(["POST /v1/conversations/c1/payments": paid]) {
+            $0.paidFor(try self.work(), by: "cash", locale: "en")
+        }
+        let body = try XCTUnwrap(sent.first?.body)
+        XCTAssertEqual(body["quote_id"], .string("q1"))
+        XCTAssertEqual(body["paid_by"], .string("cash"))
+        XCTAssertEqual(body["amount_cents"], .number(45_000))
+        XCTAssertEqual(AppRouter.shared.notice?.text, "$450 marked as paid.")
+    }
+
+    func testTheConversationWritesDownCashForTheSameWork() throws {
+        let row = try quote("accepted", [], toBill)
+        let work = try XCTUnwrap(row.workToBill)
+        XCTAssertEqual([work.quote_id, work.description], [row.id, row.description])
+        XCTAssertEqual(work.amount_cents, 45_000)
+        XCTAssertNil(try quote("accepted", []).workToBill)
+    }
+
+    func testWorkWithNothingLeftToBillSaysSoToTheServer() async throws {
+        let sent = try await press(["POST /v1/quotes/q1/settled": #"{"id":"q1","status":"accepted"}"#]) {
+            $0.settle(try self.work(), locale: "en")
+        }
+        XCTAssertEqual(sent.map(\.body), [.object(["settled": .bool(true)])])
+        XCTAssertEqual(AppRouter.shared.notice?.text, "Nothing left to bill")
+        XCTAssertNotNil(AppRouter.shared.notice?.action)
+    }
+
     private func request(_ extra: String) throws -> PaymentRequest {
         try JSONDecoder().decode(PaymentRequest.self, from: Data("""
         {"id":"p1","conversation_id":"c1","contact_id":"k1","amount_cents":45000,"currency":"usd",

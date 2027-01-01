@@ -23,7 +23,7 @@ import { isNetworkError } from "@/lib/observability/errors";
 import { apiFetch } from "./client";
 import { ApiError } from "./error";
 import { patchConversationLists, writtenIn, writtenKey } from "./conversations";
-import { keys } from "./keys";
+import { keys, moneyLeftKeys } from "./keys";
 import { flattenPages, nextCursorParam } from "./pagination";
 import { refreshAfterRecordChange } from "./trash";
 import type {
@@ -441,6 +441,8 @@ export function useSetMessageDone(conversationId: string) {
         keys.conversations.detail(companyId, conversationId),
         (detail) => detailPatchMessage(detail, message.id, message),
       );
+      // Finished work asks for its money (D338).
+      for (const queryKey of moneyLeftKeys(companyId)) void queryClient.invalidateQueries({ queryKey });
       // AUDITABLE (APP-LAYOUT-V2 §4.2/§4.3): the done PATCH wrote a
       // message_done / message_undone row into conversation_events. Pull it
       // into the open timeline now — the events infinite query won't refetch

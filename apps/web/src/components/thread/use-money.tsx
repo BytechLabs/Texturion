@@ -2,12 +2,13 @@
 
 import { Banknote, ChevronDown, ChevronUp, ReceiptText } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
 import { roleHasCapability } from "@loonext/shared";
 
 import { AskForPayment } from "@/components/thread/ask-for-payment";
+import type { PaymentPrefill } from "@/components/thread/ask-for-payment";
 import { LEAD_TONES } from "@/components/thread/lead-tone";
 import type { Pressing } from "@/components/thread/lead-tone";
 import { NextStep } from "@/components/thread/next-step";
@@ -106,6 +107,8 @@ export function useMoney({
   contactLocale,
   onOpenForm,
   onWrite,
+  askFor = null,
+  onAskedFor,
 }: {
   conversationId: string;
   contactLocale: string | null;
@@ -113,6 +116,9 @@ export function useMoney({
   onOpenForm: () => void;
   /** Puts words in the message box. Left out where the customer can't be texted. */
   onWrite?: (text: string) => void;
+  /** The quote whose money a link asks for (D338), and what forgets that link. */
+  askFor?: string | null;
+  onAskedFor?: () => void;
 }): Money {
   const t = useT();
   const { role } = useActiveCompany();
@@ -121,24 +127,41 @@ export function useMoney({
   const requests = usePaymentRequests(conversationId);
   const quoteList = useQuotes(conversationId);
   const [form, setForm] = useState<MoneyAction["id"] | null>(null);
-  const [prefill, setPrefill] = useState<{ amountCents: number; description: string } | null>(null);
-  const start = (next: MoneyAction["id"]) => {
+  /** What the payment form that is open asks for, when that is a quote's price. */
+  const [agreed, setAgreed] = useState<PaymentPrefill | null>(null);
+  const start = (next: MoneyAction["id"], about: PaymentPrefill | null = null) => {
     setForm(next);
+    setAgreed(about);
     onOpenForm();
   };
+  const answered = useRef<string | null>(null);
+  useEffect(() => {
+    if (!askFor) answered.current = null;
+    if (!askFor || answered.current === askFor || !quoteList.data || quoteList.isFetching) return;
+    answered.current = askFor;
+    onAskedFor?.();
+    const quote = quoteList.data.data.find((one) => one.id === askFor);
+    // Somebody may have asked already, and then the conversation says so.
+    if (!quote?.to_bill_cents || !canSend) return;
+    setAgreed({ quoteId: quote.id, amountCents: quote.to_bill_cents, description: quote.description });
+    setForm("payment");
+    onOpenForm();
+  }, [askFor, quoteList.data, quoteList.isFetching, canSend, onAskedFor, onOpenForm]);
   const payments = usePaymentLines(conversationId, onWrite);
   const quotes = useQuoteLines({
     conversationId,
     canSend,
     draftOpen: form === "quote",
     onCloseDraft: () => setForm(null),
-    onAskForPayment: (agreed) => {
-      setPrefill(agreed);
-      start("payment");
-    },
+    onAskForPayment: (about) => start("payment", about),
   });
-  const onClose = quotes.onClose ?? (form === "payment" ? () => setForm(null) : null);
-  const lines = [...payments, ...quotes.lines]
+  const closePayment = () => {
+    setForm(null);
+    setAgreed(null);
+  };
+  const onClose = quotes.onClose ?? (form === "payment" ? closePayment : null);
+  // The form stands in for the quote it asks for.
+  const lines = [...payments, ...quotes.lines.filter((line) => line.id !== agreed?.quoteId)]
     .map((line) => (onClose ? withoutButton(line) : line))
     .toSorted((a, b) => a.rank - b.rank);
   const actions: MoneyAction[] = canSend
@@ -160,12 +183,12 @@ export function useMoney({
       <>
         {quotes.panel}
         <AskForPayment
+          key={agreed?.quoteId}
           conversationId={conversationId}
           contactLocale={contactLocale}
           open={form === "payment"}
-          onOpenChange={(open) => setForm(open ? "payment" : null)}
-          prefill={prefill}
-          onPrefillUsed={() => setPrefill(null)}
+          onClose={closePayment}
+          agreed={agreed}
         />
       </>
     ),

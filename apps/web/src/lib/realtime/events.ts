@@ -107,7 +107,7 @@ export interface ReadStateEvent {
 }
 
 /**
- * #607 — the three `conversation_event_type` labels the database broadcasts a
+ * #607 — the `conversation_event_type` labels the database broadcasts a
  * `payment.updated` for, VERBATIM.
  *
  * The full enum labels and not a trimmed 'paid'/'refunded'/'disputed', because
@@ -116,16 +116,10 @@ export interface ReadStateEvent {
  * both directions (`scripts/check-conversation-events.mjs`), and every timeline
  * row on every client is already keyed on them.
  *
- * `payment_requested` and `payment_cancelled` are deliberately not broadcast —
- * the first rides `message.created` (the request IS an outbound text) and the
- * second is somebody in this app doing it on purpose. The database asserts that
- * exact set in both directions (supabase/tests/payment_requests.test.sql PR-10),
- * so a fourth type cannot land here quietly.
- *
- * Not the same set as `NARRATED_PAYMENT_EVENT_TYPES` in
- * `components/thread/payment-line.ts`, which is the FIVE the timeline reads.
- * Broadcasting is about what arrives without a fetch; narrating is about what
- * the transcript says once it has been fetched.
+ * All of them since D338: that somebody asked for the money, or called it off,
+ * decides what is left to bill, and two people must not ask for the same work.
+ * The database asserts that exact set in both directions
+ * (supabase/tests/payment_requests.test.sql PR-10).
  *
  * ## This list is checked, in both directions, against two other lists
  *
@@ -143,7 +137,9 @@ export interface ReadStateEvent {
  * wrong.
  */
 export const PAYMENT_EVENT_TYPES = [
+  "payment_requested",
   "payment_paid",
+  "payment_cancelled",
   "payment_refunded",
   "payment_disputed",
 ] as const satisfies readonly ConversationEventType[];

@@ -68,6 +68,7 @@ struct TaskDetailView: View {
                 await offer
             }
             .task(id: model.refreshes) { await model.loadLinks() }
+            .task(id: model.task?.to_bill?.quote_id) { await model.loadPayoutAccount() }
             .task { await model.loadChoices() }
             .task { await model.followChanges() }
             .task {
@@ -345,6 +346,16 @@ struct TaskDetailView: View {
         if !hasChecklist(task) { actions.addChecklist = { startsChecklist = true } }
 
         if canWriteNotes { actions.again = { model.doAgain(months: $0) } }
+        if let work = task.to_bill, let canCharge = model.canCharge {
+            let label = text(canCharge ? "quotes.askForPayment" : "payments.recordAction")
+            actions.bill = NextStep(label: label, actions: [LineAction(id: "bill", label: label) {
+                AppRouter.shared.askForPayment(conversationId: work.conversation_id, quoteId: work.quote_id)
+            }])
+            actions.money = model.moneyChanger.waysToBill(work.work, locale: appLocale)
+        } else if let payment = task.payment {
+            let line = paymentLine(payment, changer: model.moneyChanger, locale: appLocale)
+            actions.money = (line.main?.actions ?? []) + line.more
+        }
         if !task.done, canWriteNotes {
             actions.book = { visit in
                 let last = task.visitsAhead(clock, nameOf: { _ in nil }).last

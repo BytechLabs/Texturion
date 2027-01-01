@@ -329,5 +329,12 @@ export function taskMetadataInvalidationKeys(
     keys.tasks.lists(companyId),
     keys.tasks.plannerWeeks(companyId),
     keys.forYou(companyId),
+    // Work that is done asks for its money (D338).
+    ...moneyLeftKeys(companyId),
   ];
+}
+
+/** What is still to be asked for, which a finished task and a payment both change (D338). */
+export function moneyLeftKeys(companyId: string): readonly (readonly unknown[])[] {
+  return [keys.quotes.all(companyId), keys.payments.owed(companyId)];
 }

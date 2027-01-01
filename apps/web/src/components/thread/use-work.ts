@@ -15,6 +15,7 @@ import { onMyWayChoices, useOnMyWay } from "@/components/thread/on-my-way";
 import { isLate, owedTitle } from "@/components/thread/payment-lines";
 import { pinnedSnippet } from "@/components/thread/pinned-banner";
 import { quotePrice } from "@/components/thread/quote-prices";
+import { toBillTitle } from "@/components/thread/to-bill";
 import type { Money, NextAction } from "@/components/thread/use-money";
 import { undoableToast } from "@/components/ui/optimistic-undo";
 import { useT } from "@/i18n/provider";
@@ -168,6 +169,7 @@ export function useWork({
       id: quote.id,
       status: quote.effective_status,
       to_book: Boolean(quote.task && !quote.task.booked && !offers.has(quote.task.id)),
+      to_bill: Boolean(quote.to_bill_cents),
       can_send: quote.allowed_actions?.includes("send") ?? false,
       can_remind: (quote.allowed_actions?.includes("remind") ?? false) && !nextReminder(quote, now.getTime()),
       undelivered: Boolean(quote.failed_text),
@@ -242,6 +244,9 @@ export function useWork({
       const amount = quotePrice(quote, t);
       // Where it stands says whether to chase them. The work is one press away.
       if (quiet) return { id: about, quiet, tone: "plain", title: t("quotes.lineFor", { amount }), detail: lineOf(about)?.state || quote.description };
+      if (kind === "to_bill") {
+        return { id: about, tone: "good", title: toBillTitle(quote, quote.to_bill_cents ?? 0, t), detail: quote.description, action: moneyStep(about) };
+      }
       const title = kind === "to_book" ? "thread.leadSaidYes" : (kind === "draft" ? "thread.leadNotSent" : "thread.leadNoAnswer");
       return {
         id: about,

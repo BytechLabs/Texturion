@@ -49,8 +49,8 @@ const val PAYMENT_CONVERSATION_ID = "conversation_id"
 /**
  * Is this frame the database telling us a payment on [conversationId] changed?
  *
- * Deliberately blind to WHICH change it was. The trigger admits exactly three
- * types and a refund and a chargeback are two of them — filtering down to the
+ * Deliberately blind to WHICH change it was. Being asked, called off, paid,
+ * refunded and disputed all say so — filtering down to the
  * happy one would leave a crew unwarned about the disputed payment that
  * [PaymentStrip] calls the one failure it exists to prevent.
  *

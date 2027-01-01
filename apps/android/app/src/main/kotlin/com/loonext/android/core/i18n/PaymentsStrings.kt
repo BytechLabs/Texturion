@@ -147,7 +147,7 @@ object PaymentsStrings : AppStrings.Section {
         "payments.forDay" to "En retard, 1 jour",
         "payments.forDays" to "En retard, {days} jours",
         "payments.lateReminded" to "En retard, rappel envoyé",
-        "payments.owes" to "{amount} à payer",
+        "payments.owes" to "{amount} dus",
         "payments.lineIs" to "{state}, {amount}",
         "payments.cancelRequest" to "N'est plus dû",
         "payments.showMore" to "{count} de plus",

@@ -75,6 +75,8 @@ class QuoteRowTest {
         onRevise = { pressed += "revise" },
         onBook = { pressed += "book $it" },
         onAskForPayment = if (canCharge) ({ pressed += "pay" }) else null,
+        onPaid = { way -> pressed += "paid $way" },
+        onSettle = { pressed += "settle" },
         onSaidYes = { pressed += "yes" },
         onDecision = { pressed += it.name },
         onEdit = {},
@@ -144,6 +146,47 @@ class QuoteRowTest {
         compose.onNodeWithText("Ask for payment").performClick()
         compose.onNodeWithText("Book the work").performClick()
         assertEquals(listOf("pay", "book t1"), pressed)
+    }
+
+    private val finished = quote(QuoteStatus.ACCEPTED, listOf("undo_acceptance"), QuoteTask("t1", booked = true, done = true)).copy(to_bill_cents = 30_000)
+
+    @Test
+    fun `finished work asks for what is left of its price, or is let go`() {
+        show(finished, canCharge = true)
+        compose.onNodeWithText("Said yes to", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Booked", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("$300", substring = true).performClick()
+        compose.onNodeWithText("Nothing left to bill").performClick()
+        compose.onNodeWithText("$300", substring = true).performClick()
+        compose.onNodeWithText("Paid in cash").performClick()
+        compose.onNodeWithText("$300", substring = true).performClick()
+        compose.onNodeWithText("Ask for payment").performClick()
+        assertEquals(listOf("settle", "paid cash", "pay"), pressed)
+    }
+
+    @Test
+    fun `work whose money was asked for has one line, its request`() {
+        assertFalse(isWorthShowing(finished.copy(to_bill_cents = null), now))
+        assertTrue(isWorthShowing(finished.copy(to_bill_cents = null, settled = true), now))
+        assertTrue(isWorthShowing(finished, now))
+    }
+
+    @Test
+    fun `work somebody said was settled keeps saying so`() {
+        show(finished.copy(to_bill_cents = null, settled = true))
+        compose.onNodeWithText("$480, nothing left to bill").assertExists()
+        compose.onNodeWithText("Said yes", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `finished work stays in sight until its money was asked for`() {
+        val old = finished.copy(
+            allowed_actions = emptyList(),
+            decided_at = Instant.ofEpochMilli(now - 30 * 86_400_000L).toString(),
+            expires_at = Instant.ofEpochMilli(now - 20 * 86_400_000L).toString(),
+        )
+        assertTrue(isWorthShowing(old, now))
+        assertFalse(isWorthShowing(old.copy(to_bill_cents = null), now))
     }
 
     @Test
