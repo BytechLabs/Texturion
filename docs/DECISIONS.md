@@ -12533,7 +12533,7 @@ They can press around in the real app first, in a sample business that answers t
 - **It starts in a conversation with a customer who needs help now.** They answer a moment after the visitor does, and a task, a booking and a tag work as they do in a workspace.
 - **One line at the top says that it is a sample and that nothing is sent**, with the way to a number of one's own. What the sample doesn't have says so.
 - **It speaks English as a business in the United States and French as one in Quebec.**
-- **It is off** until `NEXT_PUBLIC_TRY_ORIGIN` is set, and nothing on the website names it before that.
+- **It is at try.loonext.com**, and the homepage leads there. Without `NEXT_PUBLIC_TRY_ORIGIN` it is off, and nothing on the website names it.
 
 ## D342 - nobody outside signs in to the database, PostHog included
 

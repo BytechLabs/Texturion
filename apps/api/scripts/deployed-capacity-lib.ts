@@ -29,6 +29,7 @@ const PRODUCTION_API_HOSTS = new Set([
   "api.loonext.com",
   "app.loonext.com",
   "blog.loonext.com",
+  "try.loonext.com",
   "status.loonext.com",
   // #578 records these as the production Workers' historical second origins.
   // They are configured off now, but a future dashboard/config regression must
