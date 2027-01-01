@@ -249,6 +249,14 @@
       "Les rappels en attente avant chaque visite sont réécrits avec ces mots."
     ]
   },
+  "names": {
+    "textTo": ["Text to {who}", "Texto à {who}"],
+    "quoteFor": ["Quote of {amount} for {who}", "Devis de {amount} pour {who}"],
+    "paymentTo": ["Payment request of {amount} to {who}", "Demande de paiement de {amount} à {who}"],
+    "callWith": ["Call with {who}", "Appel avec {who}"],
+    "noWords": ["A text with no words", "Un texto sans mots"],
+    "apart": ["{name} ({apart})", "{name} ({apart})"]
+  },
   "says": {
     "hidden": ["Some characters here cannot be seen. Each is written as its code in brackets.", "Certains caractères ne se voient pas. Chacun est écrit par son code entre crochets."],
     "yes": ["Yes", "Oui"],

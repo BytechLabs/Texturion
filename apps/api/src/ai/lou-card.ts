@@ -43,6 +43,8 @@ interface CardWords {
   readonly values: Readonly<Record<string, Pairs>>;
   readonly valuesOf: Readonly<Record<string, Pairs>>;
   readonly reaches: Readonly<Record<LouReach, Pair>>;
+  /** What a record is called where its name is made of others: "Text to {who}". */
+  readonly names: Readonly<Record<"textTo" | "quoteFor" | "paymentTo" | "callWith" | "noWords" | "apart", Pair>>;
   readonly says: Readonly<Record<"yes" | "no" | "nothing" | "nobody" | "lous" | "leftOut" | "more" | "hidden", Pair>>;
 }
 
@@ -335,7 +337,7 @@ class NoCardError extends Error {
  * told to leave out, a control character, a line or paragraph separator, a blank braille cell.
  */
 const UNSEEN = /\r\n|[\p{Default_Ignorable_Code_Point}\p{Cc}\p{Zl}\p{Zp}\u2800]/gu;
-const BEFORE_A_JOINER = /\p{Extended_Pictographic}[\uFE0F\u{1F3FB}-\u{1F3FF}]*$/u;
+const BEFORE_A_JOINER = /\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})*$/u;
 const AFTER_A_JOINER = /^\p{Extended_Pictographic}/u;
 
 /**
