@@ -12,7 +12,7 @@ struct WorkspaceExportRow: View {
     /// The newest export, or none, once the server has answered.
     @State private var latest: LoadState<DataExport?> = .loading
     @State private var reads = 0
-    @State private var isStarting = false
+    @State private var isBusy = false
     @State private var isOpen = false
     @State private var problem: String?
 
@@ -71,15 +71,15 @@ struct WorkspaceExportRow: View {
                 ForEach(Array(files.enumerated()), id: \.element.id) { index, file in
                     let label = downloadLabel(file, number: index + 1, of: files.count)
                     if files.count == 1 {
-                        Button(label) { openExternal(file.url) }.buttonStyle(.filled)
+                        Button(label) { download(index) }.buttonStyle(.filled).disabled(isBusy)
                     } else {
-                        Button(label) { openExternal(file.url) }.buttonStyle(.secondary)
+                        Button(label) { download(index) }.buttonStyle(.secondary).disabled(isBusy)
                     }
                 }
                 if files.isEmpty {
                     Button(t("settingsMore.exportDataAction")) { start() }
                         .buttonStyle(.filled)
-                        .disabled(isStarting)
+                        .disabled(isBusy)
                 }
             }
             if !files.isEmpty {
@@ -87,7 +87,7 @@ struct WorkspaceExportRow: View {
                 Divider().padding(.vertical, 12)
                 Button(t("settingsMore.exportDataAgain")) { start() }
                     .buttonStyle(.secondary)
-                    .disabled(isStarting)
+                    .disabled(isBusy)
             }
             InlineError(problem)
         }
@@ -130,19 +130,37 @@ struct WorkspaceExportRow: View {
     }
 
     private func start() {
-        isStarting = true
+        whileBusy {
+            _ = try await scope.repo.requestWorkspaceExport(scope.companyId)
+            Haptics.confirm()
+            try await readNewest()
+            reads += 1
+            isOpen = false
+        }
+    }
+
+    private func download(_ index: Int) {
+        guard let row else { return }
+        whileBusy {
+            let linked = try await scope.repo.exportWithLinks(scope.companyId, id: row.id)
+            if linked.files.indices.contains(index) {
+                openExternal(linked.files[index].url)
+            } else {
+                try await readNewest()
+            }
+        }
+    }
+
+    private func whileBusy(_ work: @escaping @MainActor () async throws -> Void) {
+        isBusy = true
         problem = nil
         Task {
             do {
-                _ = try await scope.repo.requestWorkspaceExport(scope.companyId)
-                Haptics.confirm()
-                try await readNewest()
-                reads += 1
-                isOpen = false
+                try await work()
             } catch {
                 problem = error.userMessage
             }
-            isStarting = false
+            isBusy = false
         }
     }
 

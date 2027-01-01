@@ -57,7 +57,7 @@ import { TaskChecklist } from "./task-checklist";
 import { useTaskClock } from "./task-clock";
 import type { TaskClock } from "./task-clock";
 import { TaskCommentComposer, TaskNoteComposer } from "./task-composer";
-import { showBookingCorrection } from "./task-correction-toast";
+import { askToText } from "./ask-to-text";
 import { dueRequest, dueText, taskDue } from "./task-due";
 import { TaskFields } from "./task-fields";
 import { isOverdue, taskCallerName, taskThreadId } from "./task-format";
@@ -211,7 +211,7 @@ function TaskDetailLoaded({
       sendEach(
         update,
         { taskId: task.id, ...changes, ...(scope ? { scope } : {}) },
-        { onError: failed(failure), onSuccess: (row) => showBookingCorrection(row.correction) },
+        { onError: failed(failure), onSuccess: ({ id, offers }) => askToText({ tasks: [id], offers, t }) },
       ),
     );
 

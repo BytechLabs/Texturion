@@ -1,10 +1,10 @@
 "use client";
 
-import { AlertTriangle, ChevronDown, Clock } from "lucide-react";
+import { AlertTriangle, ChevronDown, Clock, MessageCircleDashed, MessageCircleOff } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { SCHEDULED_BODY_MAX, scheduledHoldText } from "@loonext/shared";
+import { SCHEDULED_BODY_MAX, SCHEDULED_HOLD_REASON_KEYS, scheduledHoldText } from "@loonext/shared";
 
 import { dayInZone } from "@/components/tasks/day-keys";
 import { formatClock, formatWhen } from "@/components/tasks/task-when";
@@ -21,6 +21,7 @@ import {
   scheduledMediaLabel,
   scheduledQuietHour,
   useCancelScheduledMessage,
+  useSendOfferedTexts,
   useUpdateScheduledMessage,
 } from "@/lib/api/scheduled-messages";
 import type { ScheduledMessage, ScheduledTextPatch } from "@/lib/api/scheduled-messages";
@@ -39,6 +40,7 @@ const FOLDS_FROM = 3;
  *
  * A held one says why in the words the shared module chose, in amber, with the
  * way out beside it (docs/DECISIONS.md: a text never disappears in silence).
+ * One that nobody has said yes to (D317) isn't stuck, so it is dashed and grey.
  */
 export function ScheduledStrip({ rows, clock }: {
   rows: readonly ScheduledMessage[];
@@ -88,16 +90,19 @@ function ScheduledText({
 }) {
   const t = useT();
   const update = useUpdateScheduledMessage();
+  const offered = useSendOfferedTexts();
   const [draft, setDraft] = useState<string | null>(null);
   const [pickingTime, setPickingTime] = useState(false);
   /** What was asked for, and the hour it is there, until somebody confirms it. */
   const [late, setLate] = useState<{ patch: ScheduledTextPatch; localHour: number | null } | null>(null);
   const held = row.status === "held";
-  const holdText = scheduledHoldText(row.held_reason_key, row.held_reason, t);
+  const unasked = held && row.needs_yes === true;
+  const isOptedOut = row.held_reason_key === SCHEDULED_HOLD_REASON_KEYS.needs_yes_opted_out;
+  const holdText = isOptedOut ? t("thread.outboxNotSent") : scheduledHoldText(row.held_reason_key, row.held_reason, t);
   const canEdit = scheduledActionAllowed(row, "edit");
   const canCancel = scheduledActionAllowed(row, "cancel");
   const mediaLabel = scheduledMediaLabel(row, t);
-  const busy = update.isPending || cancelling;
+  const busy = update.isPending || offered.isPending || cancelling;
 
   async function save(patch: ScheduledTextPatch) {
     try {
@@ -112,6 +117,12 @@ function ScheduledText({
     }
   }
 
+  /** An offered one waits for the morning by itself, so there is no late hour to confirm. */
+  function sendNow() {
+    if (!unasked) return void save({ send_now: true });
+    offered.mutate({ texts: [{ id: row.id }], drop: [] }, { onError: () => toast.error(t("tasks.askTextFailed")) });
+  }
+
   const words = (
     <>
       {row.body && <span className="line-clamp-4 whitespace-pre-wrap break-words">{row.body}</span>}
@@ -120,15 +131,18 @@ function ScheduledText({
   );
   const bubble = cn(
     "max-w-full rounded-[18px] border bg-app-paper px-3.5 py-2.5 text-left text-[16px] leading-[1.45] text-app-ink [border-bottom-right-radius:5px] md:text-[14px]",
-    held ? "border-app-amber" : "border-app-muted-2",
+    unasked ? "border-dashed border-app-muted-2" : (held ? "border-app-amber" : "border-app-muted-2"),
   );
   const goesOut = Date.parse(row.send_at) <= Date.now()
     ? t("thread.scheduledGoingOut")
     // "8 AM" stays on one line.
     : t("thread.scheduledGoesOut", { when: sendAtLabel(row, t) }).replaceAll(/(\d) (AM|PM|h)\b/g, "$1\u00A0$2");
-  const Sign = held ? AlertTriangle : Clock;
+  const Waiting = isOptedOut ? MessageCircleOff : MessageCircleDashed;
+  const Sign = unasked ? Waiting : (held ? AlertTriangle : Clock);
+  const action = "tap-target rounded-sm px-1 text-[13px] font-medium underline-offset-2 hover:underline disabled:opacity-50";
+  const send = t(unasked ? "thread.send" : "thread.sendNow");
   const line = (opens: boolean) => (
-    <span className={cn("flex items-start gap-1.5 px-1 text-[13px]", held ? "text-app-amber" : "text-app-muted")}>
+    <span className={cn("flex items-start gap-1.5 px-1 text-[13px]", held && !unasked ? "text-app-amber" : "text-app-muted")}>
       <Sign className="mt-0.5 size-3.5 shrink-0" strokeWidth={1.75} aria-hidden />
       <span className="min-w-0">{held ? holdText ?? t("tasks.scheduledWaiting") : goesOut}</span>
       {opens && <ChevronDown className="mt-0.5 size-3.5 shrink-0" strokeWidth={1.75} aria-hidden />}
@@ -137,7 +151,7 @@ function ScheduledText({
 
   return (
     <li className="flex max-w-[82%] flex-col items-end gap-1 md:max-w-[min(85%,34rem)]">
-      {canEdit || canCancel ? (
+      {canEdit || (canCancel && !unasked) ? (
         <DropdownMenu>
           <DropdownMenuTrigger
             disabled={busy}
@@ -147,10 +161,10 @@ function ScheduledText({
             {line(true)}
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            {canEdit && <DropdownMenuItem onSelect={() => void save({ send_now: true })}>{t("thread.sendNow")}</DropdownMenuItem>}
+            {canEdit && <DropdownMenuItem onSelect={sendNow}>{send}</DropdownMenuItem>}
             {canEdit && <DropdownMenuItem onSelect={() => setDraft(row.body)}>{t("thread.scheduledEditText")}</DropdownMenuItem>}
             {canEdit && <DropdownMenuItem onSelect={() => setPickingTime(true)}>{t("thread.scheduledChangeTime")}</DropdownMenuItem>}
-            {canCancel && <DropdownMenuItem variant="destructive" onSelect={onCancel}>{t("thread.scheduledDontSend")}</DropdownMenuItem>}
+            {canCancel && !unasked && <DropdownMenuItem variant="destructive" onSelect={onCancel}>{t("thread.scheduledDontSend")}</DropdownMenuItem>}
           </DropdownMenuContent>
         </DropdownMenu>
       ) : (
@@ -159,15 +173,24 @@ function ScheduledText({
           {line(false)}
         </>
       )}
-      {held && canEdit && (
-        <button
-          type="button"
-          className="tap-target rounded-sm px-1 text-[13px] font-medium text-app-amber underline-offset-2 hover:underline disabled:opacity-50"
-          disabled={busy}
-          onClick={() => void save({ send_now: true })}
-        >
-          {t("thread.sendNow")}
-        </button>
+      {held && (canEdit || (unasked && canCancel)) && (
+        <div className="flex gap-6">
+          {canEdit && (
+            <button type="button" className={cn(action, unasked ? "text-app-ink" : "text-app-amber")} disabled={busy} onClick={sendNow}>
+              {send}
+            </button>
+          )}
+          {unasked && canCancel && (isOptedOut ? (
+            // Loonext can't reach them, so somebody says it another way.
+            <Button type="button" variant="outline" size="sm" className="mt-1" disabled={busy} onClick={onCancel}>
+              {t("thread.scheduledMarkTold")}
+            </Button>
+          ) : (
+            <button type="button" className={cn(action, "text-app-muted")} disabled={busy} onClick={onCancel}>
+              {t("thread.scheduledDontSend")}
+            </button>
+          ))}
+        </div>
       )}
       <ConfirmDialog
         open={draft !== null}

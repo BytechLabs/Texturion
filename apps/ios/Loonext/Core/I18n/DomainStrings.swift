@@ -435,13 +435,15 @@ enum DomainStrings {
                 "That task is no longer booked, so this reminder was not sent.",
             "domain.scheduledHoldAuthorLostAccess":
                 "The person who scheduled this can no longer text from this number. Change the time to send it yourself.",
+            "domain.scheduledHoldNeedsYes": "Nobody has sent this yet.",
+            "domain.scheduledHoldNeedsYesOptedOut": "They opted out, so this can't be sent.",
             "domain.scheduledPickerReassurance":
                 "You can change or cancel it any time before it goes.",
             "domain.scheduledQuietHoursChoice":
                 "You can send it anyway, or pick a time in their morning.",
             "domain.scheduledQuietHoursUnknown":
                 "That time is inside this customer's quiet hours.",
-            "domain.scheduledCancelled": "Cancelled. That text will not go out.",
+            "domain.scheduledCancelled": "That text won’t go out.",
             "domain.scheduledNothingWaiting":
                 "Nothing is waiting to send. Anything you schedule shows up here.",
             "domain.clockTheirTimeContact": "their time, set on their contact",
@@ -940,6 +942,8 @@ enum DomainStrings {
                 "Cette tâche n'est plus prévue, alors ce rappel n'a pas été envoyé.",
             "domain.scheduledHoldAuthorLostAccess":
                 "La personne qui a programmé ceci ne peut plus texter depuis ce numéro. Changez l'heure pour l'envoyer vous-même.",
+            "domain.scheduledHoldNeedsYes": "Personne n'a encore envoyé ce texto.",
+            "domain.scheduledHoldNeedsYesOptedOut": "Désabonné, ce texto ne peut pas partir.",
             "domain.scheduledPickerReassurance":
                 "Vous pouvez le modifier ou l'annuler à tout moment avant l'envoi.",
             "domain.scheduledQuietHoursChoice":
@@ -947,7 +951,7 @@ enum DomainStrings {
                 + "eux.",
             "domain.scheduledQuietHoursUnknown":
                 "Cette heure tombe dans les heures de silence de ce client.",
-            "domain.scheduledCancelled": "Annulé. Ce texto ne partira pas.",
+            "domain.scheduledCancelled": "Ce texto ne partira pas.",
             "domain.scheduledNothingWaiting":
                 "Rien n'est en attente d'envoi. Tout ce que vous programmez apparaît "
                 + "ici.",

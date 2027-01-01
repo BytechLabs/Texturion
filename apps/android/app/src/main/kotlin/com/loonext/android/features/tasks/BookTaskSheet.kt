@@ -12,7 +12,6 @@ import com.loonext.android.AppGraph
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
-import com.loonext.android.core.model.BookingCorrection
 import com.loonext.android.core.time.workspaceZone
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadErrorVariant
@@ -39,8 +38,8 @@ internal fun BookTaskSheet(
     onClose: () -> Unit,
     /** Null on the task's own page, which is right behind this. */
     onOpenTask: ((String) -> Unit)?,
-    /** What was booked, in words, and how to take it back. */
-    onSaved: (news: String, undo: suspend () -> Unit) -> Unit,
+    /** It was booked, or that was taken back. */
+    onChanged: () -> Unit,
     /** Its name, where it is known before the week is. */
     title: String? = null,
     /** The visit to change. Without one, the task is booked. */
@@ -57,8 +56,6 @@ internal fun BookTaskSheet(
     var attempt by remember { mutableIntStateOf(0) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    /** Saved, with a text on its way that says so. That is shown first, since it would cover Undo. */
-    var told by remember { mutableStateOf<Pair<BookingCorrection, () -> Unit>?>(null) }
 
     LaunchedEffect(planner, attempt) {
         failed = false
@@ -77,21 +74,18 @@ internal fun BookTaskSheet(
         graph.finish {
             try {
                 val saved = planner.save(monday, change)
-                val finished = { news: String -> onSaved(news) { planner.save(monday, saved.undo) } }
-                val news = saved.news(message, locale)
-                val correction = saved.correction
-                when {
-                    // Closed before the answer came.
-                    !scope.isActive -> finished(listOfNotNull(news, correction?.let { correctionLine(it, locale) }).joinToString(" "))
-                    correction != null -> told = correction to {
-                        finished(news)
-                        onClose()
+                onChanged()
+                graph.askToText(companyId, locale, listOf(taskId), saved.offers, TaskNotice(saved.news(message, locale)) {
+                    try {
+                        graph.askToText(companyId, locale, listOf(taskId), planner.save(monday, saved.undo).offers)
+                        onChanged()
+                    } catch (cause: CancellationException) {
+                        throw cause
+                    } catch (cause: Exception) {
+                        graph.taskNotices.tryEmit(TaskNotice(cause.userMessage(locale)))
                     }
-                    else -> {
-                        finished(news)
-                        onClose()
-                    }
-                }
+                })
+                if (scope.isActive) onClose()
             } catch (cause: CancellationException) {
                 throw cause
             } catch (cause: Exception) {
@@ -103,10 +97,6 @@ internal fun BookTaskSheet(
         }
     }
 
-    told?.let { (correction, finish) ->
-        BookingCorrectionSheet(correction, graph, companyId, onClose = finish)
-        return
-    }
     val opened = week
     if (opened == null) {
         PlannerSheet(title ?: t("contactsTasks.planBookTask"), onClose) {
@@ -136,7 +126,8 @@ internal fun BookTaskSheet(
         loadWeek = planner::week,
         onDismiss = onClose,
         onBook = { choice, days ->
-            save(days.changeFor(choice, start.booking?.let(days::visitOf).orEmpty()), bookedMessage(choice, days, locale, start.booking))
+            val change = days.changeFor(choice, start.booking?.let(days::visitOf).orEmpty())
+            save(change.copy(texts = listOf(taskId)), bookedMessage(choice, days, locale, start.booking))
         },
         onRemove = { bookings, later ->
             save(removalOf(bookings, later), AppStrings.translate(locale, "contactsTasks.planRemoved"))

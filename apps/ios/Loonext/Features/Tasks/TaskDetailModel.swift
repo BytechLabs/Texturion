@@ -48,7 +48,6 @@ final class TaskDetailModel {
     /// A fresh link to the photos, for the share sheet.
     var photoLink: String?
     private(set) var isDeleted = false
-    var correction: BookingCorrectionNotice?
     var asksScope = false
     var asksDeleteScope = false
     /// Kept here because reading the list again draws its rows afresh.
@@ -274,7 +273,7 @@ final class TaskDetailModel {
     private func update(_ body: JSONValue, scope: String? = nil) async throws {
         let row = try await mutations.update(companyId: companyId, taskId: taskId, body: body, scope: scope)
         if let task { phase = .ready(task.applying(row)) }
-        if let queued = row.correction { correction = queued }
+        AskToText.shared.changed(tasks: [taskId], offers: row.offers, api: graph.api, companyId: companyId)
     }
 
     // MARK: - Changes
@@ -584,10 +583,12 @@ final class TaskDetailModel {
         isDeleting = true
         Task {
             do {
-                let queued = try await mutations.delete(companyId: companyId, taskId: taskId, scope: scope)
-                if isShown { correction = queued }
+                let offers = try await mutations.delete(companyId: companyId, taskId: taskId, scope: scope)
                 isDeleted = true
-                if correction == nil { sayDeleted(told: queued) }
+                sayTasksDeleted(
+                    text("contactsTasks.deleted"), ids: [taskId], offers: offers, api: graph.api,
+                    companyId: companyId, locale: UiLocaleStore.shared.resolved
+                )
             } catch let error as ApiError where error.code == ApiErrorCode.forbidden {
                 AppRouter.shared.say(text("contactsTasks.deleteForbidden"))
             } catch {
@@ -595,13 +596,5 @@ final class TaskDetailModel {
             }
             isDeleting = false
         }
-    }
-
-    func sayDeleted(told: BookingCorrectionNotice? = nil) {
-        let locale = UiLocaleStore.shared.resolved
-        sayTasksDeleted(
-            withCorrection(text("contactsTasks.deleted"), told, locale: locale),
-            ids: [taskId], api: graph.api, companyId: companyId, locale: locale
-        )
     }
 }

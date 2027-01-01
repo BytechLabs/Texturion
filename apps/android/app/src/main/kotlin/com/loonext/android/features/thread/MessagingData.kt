@@ -36,6 +36,7 @@ import com.loonext.android.core.model.ScheduledMessageEnvelope
 import com.loonext.android.core.model.ScheduledCancellationReceipt
 import com.loonext.android.core.model.ScheduledMessagePage
 import com.loonext.android.core.model.SearchResult
+import com.loonext.android.core.model.SentOffers
 import com.loonext.android.core.model.Tag
 import com.loonext.android.core.model.THREAD_SUMMARY_NOT_ALLOWED
 import com.loonext.android.core.model.ThreadSummary
@@ -394,6 +395,35 @@ class MessagingRepository(private val api: ApiClient) {
     /** Cancel it. A message that has already gone is a 404, not a success. */
     suspend fun cancelScheduledMessage(companyId: String, id: String) {
         api.delete("/v1/scheduled-messages/${pathSegment(id)}", companyId = companyId)
+    }
+
+    /**
+     * D317: lets offered texts go, with new words where somebody changed them. The answer has
+     * the ones that did; one that a teammate settled first is missing.
+     */
+    suspend fun sendOffers(companyId: String, texts: Map<String, String?>): List<String> = api.post<SentOffers, JsonObject>(
+        "/v1/scheduled-messages/send",
+        buildJsonObject {
+            putJsonArray("texts") {
+                texts.forEach { (id, body) ->
+                    add(buildJsonObject {
+                        put("id", id)
+                        if (body != null) put("body", body)
+                    })
+                }
+            }
+        },
+        companyId = companyId,
+    ).sent.map { it.id }
+
+    /** Don't send. */
+    suspend fun dropOffers(companyId: String, ids: List<String>) {
+        api.raw(
+            "POST",
+            "/v1/scheduled-messages/drop",
+            body = buildJsonObject { putJsonArray("ids") { ids.forEach { add(it) } } }.toString(),
+            companyId = companyId,
+        )
     }
 
     suspend fun cancelScheduledWithReceipt(companyId: String, id: String): ScheduledCancellationReceipt =

@@ -25,7 +25,7 @@ export function useRemoveTask(task: Task, onRemoved?: () => void) {
   const send = (scope?: TaskScope) =>
     sendEach(del, { taskId: task.id, scope }, {
       onSuccess: (result) => {
-        announceDeleted(t("tasks.deleted"), [{ kind: "task", id: task.id }], result?.correction);
+        announceDeleted(t("tasks.deleted"), [{ kind: "task", id: task.id }], result?.offers);
         onRemoved?.();
       },
       onError: () => toast.error(t("tasks.deleteFailed")),

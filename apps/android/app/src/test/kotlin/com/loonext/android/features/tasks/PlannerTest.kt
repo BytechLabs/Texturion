@@ -3,10 +3,14 @@ package com.loonext.android.features.tasks
 import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.activity.ComponentDialog
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
@@ -15,7 +19,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
-import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
@@ -41,8 +44,8 @@ import androidx.test.core.app.ApplicationProvider
 import com.loonext.android.AppGraph
 import com.loonext.android.core.auth.Session
 import com.loonext.android.core.auth.SessionPreferencesRule
-import com.loonext.android.core.model.BookingCorrection
 import com.loonext.android.core.model.MemberRole
+import com.loonext.android.core.model.TextOffer
 import com.loonext.android.core.model.TaskRepeat
 import com.loonext.android.core.time.LocalWorkspaceZone
 import com.loonext.android.core.time.TimestampFormat
@@ -56,6 +59,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.temporal.TemporalAdjusters
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.job
@@ -117,7 +121,6 @@ class PlannerTest {
                 "paint",
                 "Paint the porch",
                 assignee_ids = listOf("dana"),
-                customer_text = CustomerText("Maria", on = true, from = "2000-01-01T00:00"),
             ),
         ),
         bookings = listOf(booked),
@@ -153,7 +156,8 @@ class PlannerTest {
     @Volatile private var hold = CountDownLatch(0)
     private var closed by mutableStateOf(false)
     @Volatile private var repeated = false
-    @Volatile private var correction: BookingCorrection? = null
+    /** What the server could tell customers, one answer after the other. */
+    private val offers = ConcurrentLinkedQueue<List<TextOffer>>()
     private val undo = BookingChange(
         remove = listOf("undo-this"),
         assignees = listOf(TaskPeople("paint", listOf("dana"))),
@@ -203,7 +207,7 @@ class PlannerTest {
                 if (saveFails) return MockResponse(code = 500, body = """{"error":"internal"}""")
                 val change = json.decodeFromString<BookingChange>(body)
                 week = week.applying(change)
-                MockResponse(body = json.encodeToString(SavedBookings(week, undo, correction = correction, repeated = repeated)))
+                MockResponse(body = json.encodeToString(SavedBookings(week, undo, offers = offers.poll().orEmpty(), repeated = repeated)))
             }
             "POST /v1/tasks" -> {
                 createKeys += request.headers["Idempotency-Key"]
@@ -212,7 +216,7 @@ class PlannerTest {
                 week = week.copy(tasks = week.tasks + PlannerTask("gutter", "Fit gutter"))
                 MockResponse(code = 201, body = NEW_TASK)
             }
-            "DELETE /v1/scheduled-messages/text-1" -> MockResponse(code = 204)
+            "POST /v1/scheduled-messages/send" -> MockResponse(body = """{"sent":[{"id":"text-1","sends_at":null}]}""")
             else -> MockResponse(code = 404, body = """{"error":"not in this test"}""")
         }
     }
@@ -251,7 +255,7 @@ class PlannerTest {
             LoonextTheme {
                 CompositionLocalProvider(LocalWorkspaceZone provides ZoneId.of(timezone)) {
                     if (!closed) Planner(graph, "co_1", role, me, timezone, onClose = {}, onOpenTask = { opened += it })
-                    TaskNoticeHost(graph, onOpenTask = {})
+                    TaskNoticeHost(graph, "co_1", onOpenTask = {}, Modifier.fillMaxSize().wrapContentHeight(Alignment.Bottom))
                 }
             }
         }
@@ -517,7 +521,7 @@ class PlannerTest {
         fun heading(date: String) = hasText(TimestampFormat.weekdayDate(LocalDate.parse(date), false, "en")) and hasAnyAncestor(isDialog())
         show()
         compose.onNodeWithText("Move day").performClick()
-        waitFor("Text the customers about the change")
+        compose.waitUntil(10_000) { runCatching { compose.onNodeWithText("Move").assertIsEnabled() }.isSuccess }
         compose.onNode(heading(days.last())).assertDoesNotExist()
         // A day with work already has a dot, and says so aloud.
         compose.onNodeWithContentDescription(TimestampFormat.fullDay(LocalDate.parse(today), "en") + ", already booked").assertExists()
@@ -551,7 +555,7 @@ class PlannerTest {
     }
 
     @Test
-    fun `somebody's day can be given to somebody else, without texting the customers`() {
+    fun `somebody's day can be given to somebody else, and the server is asked for the texts about it`() {
         show()
         compose.onNodeWithText("Move day").performClick()
         waitFor("Who goes")
@@ -560,11 +564,11 @@ class PlannerTest {
         waitFor("Give to Dana")
         compose.waitUntil(10_000) { moveAsks.any { it["give_to"] == "dana" && it["person"] == "sam" } }
         compose.waitUntil(10_000) { runCatching { compose.onNodeWithText("Give to Dana").assertIsEnabled() }.isSuccess }
-        compose.onNodeWithText("Text the customers about the change").assertIsOn().performClick()
+        compose.onNodeWithText("Text", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Give to Dana").performClick()
         waitFor("Dana has these visits now.")
-        assertEquals(listOf(TaskReminder("sink", on = false)), change(0).reminders)
-        assertEquals(null, change(0).texts)
+        assertEquals(null, change(0).reminders)
+        assertEquals(listOf("sink"), change(0).texts)
     }
 
     @Test
@@ -683,32 +687,39 @@ class PlannerTest {
     }
 
     @Test
-    fun `the customer's text about a visit can be left out`() {
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `the customer is asked about after booking, and hears nothing before Send`() {
+        offers += listOf(TextOffer("text-1", "paint", "cv-1", "Maria, we come Thursday at 8 AM to paint the porch.", "Maria"))
         show()
         openPaint()
         waitFor("Who")
-        compose.onNodeWithText("Text Maria about this visit").assertIsOn().performClick()
+        compose.onNodeWithText("Text Maria", substring = true).assertDoesNotExist()
+        shootAll("planner-book-form")
         inSheet("Book").performClick()
-        waitForSent(1)
-        assertEquals(listOf(TaskReminder("paint", on = false)), change(0).reminders)
-        assertEquals(emptyList<String>(), change(0).texts)
+        waitFor("Text Maria about it?")
+        assertEquals(listOf("paint"), change(0).texts)
+        assertEquals(null, change(0).reminders)
+        assertEquals(1, sent.size)
+        shootAll("planner-asks-to-text")
+
+        compose.onNodeWithText("Send").performClick()
+        waitFor("Sending to Maria.")
+        assertEquals("POST /v1/scheduled-messages/send" to """{"texts":[{"id":"text-1"}]}""", sent.last())
     }
 
     @Test
-    fun `the text about a changed visit can be stopped, and Undo waits for it`() {
-        correction = BookingCorrection("text-1", "Your visit moved to Friday.", "Maria")
+    fun `Undo takes the question away, and what putting it back would say is asked instead`() {
+        offers += listOf(TextOffer("text-1", "sink", "cv-1", "Your visit is off.", "Maria"))
+        offers += listOf(TextOffer("text-2", "sink", "cv-1", "Your visit is on again.", "Maria"))
         show()
         compose.onNodeWithText("Inspect sink leak").performClick()
         waitFor("Save")
         fromMenu("Remove this visit")
-        waitFor("Maria will get this text unless you stop it.")
-        compose.onNodeWithText("Your visit moved to Friday.").assertExists()
-        compose.onNodeWithText("Undo").assertDoesNotExist()
-
-        compose.onNodeWithText("Don't send").performClick()
-        waitFor("Undo")
-        assertEquals("DELETE /v1/scheduled-messages/text-1", sent.last().first)
-        compose.onNodeWithText("Maria will get this text unless you stop it.").assertDoesNotExist()
+        waitFor("Your visit is off.")
+        compose.onNodeWithText("Undo").performClick()
+        waitFor("Your visit is on again.")
+        compose.onNodeWithText("Your visit is off.").assertDoesNotExist()
+        assertEquals(listOf("undo-this"), change(1).remove)
     }
 
     @Test

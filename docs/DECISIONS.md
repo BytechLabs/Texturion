@@ -12351,3 +12351,35 @@ Most of what somebody deletes can be put back from the Trash for 30 days. What i
 - **Sign-in refuses the change on its own.** The apps ask our server first, because their request path knows how to ask for the code, and then talk to sign-in to add one. The rule itself is one function in the database that both use.
 - **In a workspace that requires two-factor, the phones say why and wait for a press** before the email goes out. The website already did.
 - An app from before this shows the server's sentence, which says to update.
+
+## D317 - nobody is texted without a yes (amends D170, D210, D292, D300, D303)
+
+Moving a visit texted the customer ten minutes later. So did deleting, restoring or canceling one, and a move made in Google. A notice said so and could stop it, but whoever missed the notice sent a text they never chose.
+
+- **A change never texts a customer by itself.** When somebody does something else and a customer should perhaps hear of it, the text is written and held. It goes when a person has seen it and pressed Send, and at no other time. That holds for texts, emails and calls.
+- **The question is a light one.** It stands where notices stand: what happened with Undo, the text, "Send" and "Don't send". It covers no other work, has no time limit, and swiping it away sends nothing. The text can be corrected on the spot. This takes the place of the ticked boxes in the booking forms and of the notice about a text on its way.
+- **One question for one change.** Moving a day or deleting ten tasks asks once, with a tick beside each customer. A second change to the same visit leaves one text, with the latest facts. Undo takes the question away, because the customer never heard of it.
+- **What nobody answered stays easy to find.** In the conversation the text has a dashed edge and says "Nobody has sent this yet.", with Send beside it. In For you the customer "Doesn't know about the change". A move made in Google or Outlook, where nobody can be asked, is found there too.
+- **Somebody who opted out is named, not asked about.** Loonext can neither text nor call them. The question says "Ana opted out and can't be texted.", For you says "Opted out, doesn't know about the change", and in the conversation "Mark as told" takes the place of Send.
+- **It lapses by itself** when the visit has come, or after a week, and tells nobody.
+- **Four kinds have their yes already**: what a person writes, now or for later, what an owner turned on in Settings, a customer's own answer to something they pressed, and what the law or a carrier requires.
+- **The database holds the rule**, in `text_has_a_yes`. A new feature that queues a text is held until it is named there, so forgetting the rule sends nothing. `nobody_is_texted_without_a_yes.test.sql` keeps the list of everything that can queue one.
+- **What was on its way without a yes when this went live** was held as well.
+
+## D321 - the same code before data leaves or money moves
+
+The proof of D308 now also guards what would do the most harm in somebody else's hands. It is the same proof, the same prompt and the same ten minutes, on all three clients.
+
+- **Data leaving:** making a copy of the workspace and downloading it, the spreadsheets of customers and tasks, and one customer's history. The list of copies shows what there is. Its links work only once somebody downloads one, for an hour.
+- **Money:** Stripe's pages for the payment method, invoices and cancelling, setting up where payouts go, and the payouts dashboard. **Somebody whose payment failed goes straight through**, because a question there could cost them their numbers.
+- **Other programs:** making an API key, adding a webhook, changing its address and replacing its secret. Its name, its events and its switch ask nothing, because they send nothing anywhere new. A connected app will ask the same way when it is allowed in.
+- **The backup owner:** naming or changing one, because that person can take the workspace over.
+- **What still asks nothing:** changing the plan, calendars, removing somebody from the team and the usage summary.
+- **Closing, handing over, giving up a number and relaxing two-factor sign-in keep a code of their own for each time.** That is stronger than ten minutes, so they don't move.
+- **Somebody who can't reach their email writes to support**, who make sure it is them first.
+
+## D322 - a released number isn't held
+
+- **A number its owner releases goes back to the phone company at once.** Holding it for somebody who may never want it back costs rent every month, and the owner of Loonext decided against that.
+- **What protects it is the question before it goes:** the number typed out, a warning that the same one can't be had again, and a code of its own.
+- The 30 days after a canceled subscription stay as they are.

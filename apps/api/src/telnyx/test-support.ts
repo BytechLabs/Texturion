@@ -111,7 +111,11 @@ function parsePrefer(request: Request): {
 export class FakeRest {
   private readonly env: Env;
   private readonly tables = new Map<string, TableSpec>();
-  private readonly rpcs = new Map<string, (args: Record<string, unknown>) => unknown>();
+  /** Nobody has an authenticator, and everybody confirmed a moment ago who they are. */
+  private readonly rpcs = new Map<string, (args: Record<string, unknown>) => unknown>([
+    ["user_has_verified_mfa", () => false],
+    ["api_missing_proof", () => null],
+  ]);
   private readonly users = new Map<string, { id: string; email: string }>();
 
   constructor(env: Env) {

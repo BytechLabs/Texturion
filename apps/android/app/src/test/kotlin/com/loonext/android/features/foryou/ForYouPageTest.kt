@@ -45,6 +45,7 @@ import com.loonext.android.core.model.ForYou
 import com.loonext.android.core.model.ForYouMissedCall
 import com.loonext.android.core.model.ForYouTotals
 import com.loonext.android.core.model.LeadSourceReport
+import com.loonext.android.core.model.TextOffer
 import com.loonext.android.core.time.LocalWorkspaceZone
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.features.payments.PaymentChanger
@@ -251,6 +252,19 @@ class ForYouPageTest {
         assertShown("Text not delivered")
         assertGone("You: Your quote is still open")
         compose.keepPicture("for you, last text lost")
+    }
+
+    @Test
+    fun `a customer who doesn't know about a change opens the conversation with the text in it`() {
+        val day = fullDay()
+        val untold = TextOffer("s1", "t3", "c8", "Your appointment is now Thursday.", "Ana Whitfield", "+14155550142")
+        open(day.copy(forYou = day.forYou.copy(not_told = listOf(untold,
+            untold.copy(id = "s2", conversation_id = "c9", recipient = "Ben Ortiz", opted_out = true)))))
+        assertShown("Doesn’t know about the change")
+        assertShown("Opted out, doesn’t know about the change")
+        shoot("for-you-not-told")
+        compose.onNodeWithText("Ana Whitfield").performClick()
+        assertEquals("conversation c8", pressed.last())
     }
 
     @Test

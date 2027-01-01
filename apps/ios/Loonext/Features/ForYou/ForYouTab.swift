@@ -196,6 +196,7 @@ struct ForYouTab: View {
         // #215 Part A: rebuild the queue on foreground so movement missed while
         // backgrounded (a new unread, a task change) shows on return.
         .resyncOnForeground { refreshKey += 1 }
+        .onChange(of: AskToText.shared.answers) { refreshKey += 1 }
     }
 
     private var header: ForYouHeader {

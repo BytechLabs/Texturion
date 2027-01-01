@@ -326,6 +326,7 @@ enum ThreadStrings {
             "thread.scheduledWaiting": "Waiting",
             "thread.scheduledGoesOut": "Goes out {when}",
             "thread.scheduledGoingOut": "Going out now",
+            "thread.scheduledMarkTold": "Mark as told",
             "thread.scheduledDontSend": "Don't send",
 
             // --- Photos & files (#165 / #317) --------------------------------------
@@ -370,6 +371,7 @@ enum ThreadStrings {
             "thread.noShareThreads": "No conversations you can text match this search.",
             "thread.savedReply": "Saved reply",
             "thread.sendLater": "Send later",
+            "thread.send": "Send",
             "thread.sendMessage": "Send message",
             "thread.saveNote": "Save note",
             "thread.removeAttachment": "Remove attachment",
@@ -1150,6 +1152,7 @@ enum ThreadStrings {
             "thread.scheduledWaiting": "En attente",
             "thread.scheduledGoesOut": "Part {when}",
             "thread.scheduledGoingOut": "Part maintenant",
+            "thread.scheduledMarkTold": "Marquer comme prévenu",
             "thread.scheduledDontSend": "Ne pas envoyer",
 
             // --- Photos & files (#165 / #317) --------------------------------------
@@ -1196,6 +1199,7 @@ enum ThreadStrings {
             "thread.noShareThreads": "Aucune conversation où vous pouvez envoyer des textos ne correspond à cette recherche.",
             "thread.savedReply": "Réponse enregistrée",
             "thread.sendLater": "Envoyer plus tard",
+            "thread.send": "Envoyer",
             "thread.sendMessage": "Envoyer le message",
             "thread.saveNote": "Enregistrer la note",
             "thread.removeAttachment": "Retirer la pièce jointe",

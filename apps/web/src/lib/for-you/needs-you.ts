@@ -40,6 +40,11 @@ function isVisitToday(task: ForYouTask, clock: TaskClock): boolean {
   return when !== null && when.booked && when.day === dayInZone(clock.now, clock.timeZone);
 }
 
+function notTold({ not_told = [] }: ForYou): ForYouTextAlert[] {
+  return not_told.map(({ conversation_id, recipient, phone_e164, opted_out }) =>
+    ({ conversation_id, kind: opted_out ? "not_told_opted_out" : "not_told", contact: { name: recipient, phone_e164: phone_e164 ?? "" } }));
+}
+
 function waiting(item: ForYouWaiting | ForYouTriageConversation, isUntaken: boolean): NeedRow {
   return {
     kind: item.status === "new" ? "lead" : "waiting",
@@ -53,7 +58,7 @@ function waiting(item: ForYouWaiting | ForYouTriageConversation, isUntaken: bool
 /** D262: everything that needs this member today, in the order to deal with it. */
 export function needsYou(data: ForYou, clock: TaskClock): NeedRow[] {
   return needsInOrder<NeedRow>([
-    ...(data.text_alerts ?? []).map((item) => ({ kind: "text_alert" as const, id: item.conversation_id, item })),
+    ...[...data.text_alerts ?? [], ...notTold(data)].map((item) => ({ kind: "text_alert" as const, id: item.conversation_id, item })),
     ...data.my_tasks
       .filter((task) => isForToday(task, clock))
       .map((item) => ({
@@ -78,7 +83,11 @@ export function needsYouCount(data: ForYou, clock: TaskClock): number {
   const { totals } = data;
   if (!totals) return needsYou(data, clock).length;
   const today = data.my_tasks.filter((task) => isForToday(task, clock)).length;
-  return Math.max(0, totals.distinct_work - totals.my_tasks - totals.triage_tasks + today);
+  // The totals don't know about these. One whose customer is there for something else is one thing.
+  const counted = new Set([...data.text_alerts ?? [], ...data.follow_ups ?? [], ...data.waiting_on_you, ...data.triage?.conversations ?? []]
+    .map(({ conversation_id }) => conversation_id));
+  const untold = new Set(notTold(data).flatMap(({ conversation_id: id }) => (counted.has(id) ? [] : [id]))).size;
+  return Math.max(0, totals.distinct_work - totals.my_tasks - totals.triage_tasks + today) + untold;
 }
 
 /** Customers waiting that the server counted and did not send. */

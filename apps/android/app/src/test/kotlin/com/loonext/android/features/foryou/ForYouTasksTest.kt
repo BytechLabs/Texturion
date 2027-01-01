@@ -119,6 +119,8 @@ class ForYouTasksTest {
         server.answer("GET /v1/for-you", ONE_TASK)
         compose.onNodeWithText("Undo").performClick()
         waitFor(TITLE)
+        // The task is back on the screen before its change is sent.
+        compose.waitUntil(WAIT_MS) { compose.waitForIdle(); changes().size == 2 }
         assertEquals("""PATCH /v1/tasks/t1 {"done":false}""", changes().last())
         assertEquals(null, opened)
     }

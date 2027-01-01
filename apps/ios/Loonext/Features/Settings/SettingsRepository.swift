@@ -284,9 +284,14 @@ struct SettingsRepository: Sendable {
         try await api.post("/v1/exports", companyId: companyId)
     }
 
-    /// GET /v1/exports: the recent exports of one kind, newest first, each with a download
-    /// link made for this read. The server leaves out a kind this person may not have, so
-    /// there is no role check here.
+    /// GET /v1/exports/:id: one export, with links that download it.
+    func exportWithLinks(_ companyId: String, id: String) async throws -> DataExport {
+        try await api.get("/v1/exports/\(id)", companyId: companyId)
+    }
+
+    /// GET /v1/exports: the recent exports of one kind, newest first. The server leaves out a
+    /// kind this person may not have, so there is no role check here. The links of a
+    /// workspace's copy work only from `exportWithLinks`.
     func dataExports(_ companyId: String, kind: String) async throws -> Page<DataExport> {
         try await api.get("/v1/exports", query: ["kind": kind], companyId: companyId)
     }

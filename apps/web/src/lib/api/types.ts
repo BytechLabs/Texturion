@@ -1188,10 +1188,21 @@ export interface TaskAssignee {
   display_name: string | null;
 }
 
-export interface BookingCorrection {
+/** A text that would tell a customer about a change. It goes once somebody presses Send (D317). */
+export interface TextOffer {
   id: string;
+  task_id: string | null;
+  conversation_id: string;
   body: string;
+  /** Their name, or null when nobody typed one. */
   recipient: string | null;
+  phone_e164: string | null;
+  /** The time it says, on the clock it says it in. Neither `at` nor `on`: the visit is off. Null when it's about something else. */
+  visit: { at: string | null; on: string | null; timezone: string } | null;
+  /** When it would go. Null means at once; it never goes at night, where they are. */
+  sends_at: string | null;
+  /** They replied STOP, so Loonext can neither text nor call them about it. */
+  opted_out?: boolean;
 }
 
 export interface PublishedWork {
@@ -1246,7 +1257,8 @@ export interface Task {
   due_time_set?: boolean;
   scheduled_at?: string | null;
   published_work?: PublishedWork[];
-  correction?: BookingCorrection;
+  /** Only in the answer to a change: the texts it would send. */
+  offers?: TextOffer[];
   calendar_hold?: boolean;
   created_by_user_id: string;
   created_at: string;
@@ -2765,8 +2777,9 @@ export interface ForYouWaiting {
 
 export interface ForYouTextAlert {
   conversation_id: string;
-  kind: "opt_out_hint" | "text_failed";
-  contact: ContactSummary;
+  /** `not_told`: their visit changed, and nobody has sent the text about it (D317). */
+  kind: "opt_out_hint" | "text_failed" | "not_told" | "not_told_opted_out";
+  contact: Pick<ContactSummary, "name" | "phone_e164"> & { id?: string };
 }
 
 /**
@@ -2882,6 +2895,8 @@ export interface ForYou {
    */
   follow_ups?: ForYouFollowUp[];
   text_alerts?: ForYouTextAlert[];
+  /** Unsent texts for customers who still believe what they were told before. */
+  not_told?: TextOffer[];
   waiting_on_you: ForYouWaiting[];
   my_tasks: ForYouTask[];
   /** null for a plain member (never leaked); the strip for owner/admin. */

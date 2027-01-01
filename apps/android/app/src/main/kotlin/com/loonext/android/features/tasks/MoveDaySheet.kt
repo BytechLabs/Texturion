@@ -68,7 +68,6 @@ internal fun MoveDaySheet(
     var answer by remember { mutableStateOf<Pair<DayMoveAsk, DayMove>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
-    var textCustomers by remember { mutableStateOf(true) }
     LaunchedEffect(ask, attempt) {
         error = null
         try {
@@ -121,11 +120,8 @@ internal fun MoveDaySheet(
             day.replaceFirstChar(Char::titlecase),
         ).joinToString("\n").takeIf { people.isNotEmpty() },
         footer = {
-            if (!move?.texts.isNullOrEmpty()) {
-                SwitchRow(t("contactsTasks.planTextCustomers"), textCustomers) { textCustomers = it }
-            }
             Button(
-                onClick = { move?.let { onMove(it.change(textCustomers), message(it)) } },
+                onClick = { move?.let { onMove(it.change(), message(it)) } },
                 enabled = isReady && !busy,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             ) {

@@ -17,7 +17,7 @@ import { ItemRow } from "@/components/ui/item-row";
 import { useT } from "@/i18n/provider";
 import type { Translate } from "@/i18n/translate";
 import { ApiError } from "@/lib/api/error";
-import { isBuilding, useDataExports, useRequestDataExport } from "@/lib/api/exports";
+import { isBuilding, useDataExports, useExportLinks, useRequestDataExport } from "@/lib/api/exports";
 import type { DataExport } from "@/lib/api/types";
 import { formatCalendarDate } from "@/lib/format/time";
 import { cn } from "@/lib/utils";
@@ -72,6 +72,7 @@ function ExportDialog({
 }) {
   const t = useT();
   const request = useRequestDataExport();
+  const links = useExportLinks();
   const files = latest?.files ?? [];
   const hasFiles = files.length > 0;
 
@@ -80,6 +81,18 @@ function ExportDialog({
       onSuccess: onStarted,
       onError: (cause) =>
         toast.error(cause instanceof ApiError ? cause.message : t("settings.exportDataStartFailed")),
+    });
+  }
+
+  function download(id: string, index: number) {
+    links.mutate(id, {
+      onSuccess: ({ files: linked }) => {
+        const url = linked[index]?.url;
+        if (url) window.location.assign(url);
+        else toast.error(t("tasks.exportDownloadFailed"));
+      },
+      onError: (cause) =>
+        toast.error(cause instanceof ApiError ? cause.message : t("tasks.exportDownloadFailed")),
     });
   }
 
@@ -92,11 +105,14 @@ function ExportDialog({
         )}
       </DialogHeader>
       {files.map((file, index) => (
-        <Button key={file.name} asChild variant={files.length === 1 ? "default" : "outline"}>
-          <a href={file.url} download={file.name}>
-            <Download aria-hidden />
-            {downloadLabel(file.size_bytes ?? 0, index + 1, files.length, t)}
-          </a>
+        <Button
+          key={file.name}
+          variant={files.length === 1 ? "default" : "outline"}
+          disabled={links.isPending}
+          onClick={() => latest && download(latest.id, index)}
+        >
+          <Download aria-hidden />
+          {downloadLabel(file.size_bytes ?? 0, index + 1, files.length, t)}
         </Button>
       ))}
       {/* Under a line, so it doesn't read as one more download. */}

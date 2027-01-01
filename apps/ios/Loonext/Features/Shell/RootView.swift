@@ -43,6 +43,7 @@ struct RootView: View {
 
             case .signedOut:
                 AuthFlow(authManager: graph.authManager)
+                    .onAppear { AskToText.shared.close() }
 
             // #496/#314: the two-factor wall. The whole screen rather than an
             // overlay on the shell — there is no shell yet, because every

@@ -1,9 +1,7 @@
 package com.loonext.android.features.tasks
 
 import java.io.File
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneOffset
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -210,37 +208,6 @@ class PlannerDataTest {
     }
 
     @Test
-    fun `texting the customer is offered for a visit that is new or moves, while there is time`() {
-        val roof = paint.copy(customer_text = CustomerText("Maria", on = true, from = "${THU}T09:00"))
-        val booked = PlannerBooking("b", "paint", "sam", THU, "10:00", "11:00")
-        assertEquals("Maria", roof.customerToText(listOf(FRI, THU), "09:01")?.customer)
-        assertEquals(null, roof.customerToText(listOf(FRI, THU), "09:00"))
-        assertEquals(null, roof.customerToText(emptyList(), "09:01"))
-        assertEquals(null, paint.customerToText(listOf(FRI), "09:01"))
-        assertEquals(null, roof.customerToText(listOf(THU), "10:00", booked))
-        assertEquals("Maria", roof.customerToText(listOf(THU), "11:00", booked)?.customer)
-    }
-
-    @Test
-    fun `the customer isn't told about another day of the visit they expect`() {
-        val roof = paint.copy(customer_text = CustomerText("Maria", on = true, from = "${WED}T09:00", next = "${THU}T10:00"))
-        val expected = booked.copy(date = THU, start = "10:00")
-        assertEquals(null, roof.customerToText(listOf(FRI), "10:00"))
-        assertEquals("Maria", roof.customerToText(listOf(WED), "10:00")?.customer)
-        assertEquals("Maria", roof.customerToText(listOf(FRI), "10:00", expected)?.customer)
-        assertEquals(null, roof.customerToText(listOf(SAT), "10:00", expected.copy(date = FRI)))
-    }
-
-    @Test
-    fun `the customer is only told when the choice is on`() {
-        val choice = BookingChoice("faucet", listOf("sam"), listOf(THU), "13:00", "14:00")
-        fun sent(text: Boolean?) = week.changeFor(choice.copy(text = text)).let { it.reminders to it.texts }
-        assertEquals(null to null, sent(null))
-        assertEquals(listOf(TaskReminder("faucet", on = false)) to emptyList<String>(), sent(false))
-        assertEquals(listOf(TaskReminder("faucet", on = true)) to listOf("faucet"), sent(true))
-    }
-
-    @Test
     fun `the notice says where a visit went`() {
         val visit = PlannerBooking("b", "paint", "sam", THU, "10:00", "11:00")
         val stays = BookingChoice("paint", emptyList(), listOf(THU), "10:00", "11:00")
@@ -250,14 +217,6 @@ class PlannerDataTest {
         assertEquals("Moved to Thu Dec 24, 1 – 2 PM.", said(stays.copy(start = "13:00", end = "14:00")))
         assertEquals("Booked for Thu Dec 24. Nobody is going yet.", said(stays))
         assertEquals("Booked for Fri Dec 25. Nobody is going yet.", said(stays.copy(dates = listOf(FRI)), was = null))
-    }
-
-    @Test
-    fun `the message says when the text goes`() {
-        val now = Instant.parse("2026-12-24T14:31:00Z")
-        fun news(name: String?, at: String) = textNews(VisitText(name, at), "en", now, ZoneOffset.UTC)
-        assertEquals("Maria gets a text at 2:41 PM.", news("Maria", "2026-12-24T14:41:00Z"))
-        assertEquals("The customer gets a text tomorrow at 8:00 AM.", news(null, "2026-12-25T08:00:00Z"))
     }
 
     @Test

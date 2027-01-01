@@ -280,6 +280,9 @@ fun ForYouTab(
     LaunchedEffect(companyId) {
         graph.realtime.reconnected.collect { refreshKey++ }
     }
+    LaunchedEffect(companyId) {
+        graph.textQuestion.answered.collect { refreshKey++ }
+    }
     // #215: heal a frame missed while backgrounded/blurred by revalidating on
     // return to the foreground.
     ResyncOnResume(companyId) { refreshKey++ }

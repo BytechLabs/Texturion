@@ -30,7 +30,7 @@ afterEach(() => {
 it("offers Undo for each of two changes made quickly, one after the other", async () => {
   const answers: (() => void)[] = [];
   apiFetch.mockImplementation((_path: string, { body }: { body: BookingChange }) => new Promise((resolve) => {
-    answers.push(() => { resolve({ week: WEEK, correction: null, text: null, repeated: false, undo: changed(`back ${body.remove.join(" ")}`) }); });
+    answers.push(() => { resolve({ week: WEEK, offers: [], repeated: false, undo: changed(`back ${body.remove.join(" ")}`) }); });
   }));
   const client = new QueryClient();
   client.setQueryData(keys.tasks.plannerWeek("c-1", MONDAY), WEEK);

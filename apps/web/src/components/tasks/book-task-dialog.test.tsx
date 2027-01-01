@@ -28,7 +28,7 @@ const week = {
   people: ["Dana", "Sam"].map((name) => ({
     id: name.toLowerCase(), name, hours: {}, own_hours: false, time_off: [], days: Object.fromEntries(days.map((day) => [day, open])),
   })),
-  tasks: [{ id: "t1", title: "Repipe the bath", due: null, done: false, booked: false, minutes: null, assignee_ids: ["sam"], customer_text: null, repeats: false, repeat: null }],
+  tasks: [{ id: "t1", title: "Repipe the bath", due: null, done: false, booked: false, minutes: null, assignee_ids: ["sam"], repeats: false, repeat: null }],
   bookings: [],
 };
 

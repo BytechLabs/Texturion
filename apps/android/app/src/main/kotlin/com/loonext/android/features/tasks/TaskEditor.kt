@@ -8,7 +8,6 @@ import androidx.compose.runtime.setValue
 import com.loonext.android.AppGraph
 import com.loonext.android.core.data.CacheKeys
 import com.loonext.android.core.i18n.AppStrings
-import com.loonext.android.core.model.BookingCorrection
 import com.loonext.android.core.model.ChecklistChange
 import com.loonext.android.core.model.ChecklistLine
 import com.loonext.android.core.model.Contact
@@ -75,8 +74,6 @@ internal class TaskEditor(
     /** A repeating task's change waits here for which ones it reaches. Null gives it up. */
     var scopeAsk by mutableStateOf<CompletableDeferred<TaskScope?>?>(null)
         private set
-    var correction by mutableStateOf<BookingCorrection?>(null)
-        private set
     private var deleting = false
     private var checklistChanges = 0
 
@@ -91,19 +88,10 @@ internal class TaskEditor(
     fun close() {
         open = false
         scopeAsk?.complete(TaskScope.This)
-        if (deleted) correction?.let(::sayDeleted)
-        correction = null
     }
 
     fun report(message: String?) {
         if (message != null && !open) notice(message) else error = message
-    }
-
-    fun correctionHandled() {
-        correction = null
-        if (!deleted) return
-        sayDeleted(told = null)
-        onDeleted()
     }
 
     fun rename(title: String) = save { mutations.rename(companyId, taskId, title, it) }
@@ -326,14 +314,10 @@ internal class TaskEditor(
         error = null
         graph.appScope.launch(Dispatchers.Main.immediate) {
             try {
-                val queued = turn.withLock { mutations.delete(companyId, taskId, scope) }
+                val offers = turn.withLock { mutations.delete(companyId, taskId, scope) }
                 deleted = true
-                if (open && queued != null) {
-                    correction = queued
-                } else {
-                    sayDeleted(queued)
-                    if (open) onDeleted()
-                }
+                graph.sayDeleted(companyId, listOf(taskId), offers, AppStrings.translate(locale, "contactsTasks.taskDeleted"), locale)
+                if (open) onDeleted()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (cause: Exception) {
@@ -343,11 +327,6 @@ internal class TaskEditor(
                 deleting = false
             }
         }
-    }
-
-    private fun sayDeleted(told: BookingCorrection?) {
-        val message = withCorrection(AppStrings.translate(locale, "contactsTasks.taskDeleted"), told, locale)
-        graph.sayDeleted(companyId, listOf(taskId), message, locale)
     }
 
     private fun save(shown: ((TaskDetail) -> TaskDetail)? = null, send: suspend (TaskScope?) -> Task) =
@@ -395,7 +374,6 @@ internal class TaskEditor(
     }
 
     private fun apply(before: TaskDetail, saved: Task) {
-        saved.correction?.let(::tell)
         task.value = task.value?.copy(
             title = saved.title,
             description = saved.description,
@@ -418,8 +396,11 @@ internal class TaskEditor(
             occurrence_no = saved.occurrence_no,
             repeat = saved.repeat,
         )
+        val isMoved = saved.due_at != before.due_at || saved.due_on != before.due_on
+        // Other changes say nothing about when it is, so a text about that is still asked about.
+        if (isMoved || saved.offers.isNotEmpty()) graph.askToText(companyId, locale, listOf(taskId), saved.offers)
         // A new date changes which reminders are waiting.
-        if (saved.due_at != before.due_at || saved.due_on != before.due_on) refresh()
+        if (isMoved) refresh()
     }
 
     private fun failed(message: String) {
@@ -429,11 +410,6 @@ internal class TaskEditor(
         } else {
             notice(message)
         }
-    }
-
-    /** Asks about the text the customer will get, or says it's going once the screen has closed. */
-    private fun tell(queued: BookingCorrection) {
-        if (open) correction = queued else notice(correctionLine(queued, locale))
     }
 
     private fun notice(message: String) {

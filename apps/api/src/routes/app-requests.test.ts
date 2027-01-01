@@ -111,7 +111,7 @@ type Answers = Record<string, (args: Rpc) => unknown>;
 const pressed = (over: Answers = {}): Answers => ({
   app_allow_read: () => storedForPerson,
   app_allow_standing: () => stands(),
-  api_sign_in_proved: () => true,
+  api_missing_proof: () => null,
   app_allow: () => goesBack(),
   ...over,
 });
@@ -414,7 +414,7 @@ describe("POST /v1/app-requests/:id/allow", () => {
     expect(goTo).toBe(`${PERSON_BACK}?${new URLSearchParams({ code, state: STATE, iss: env.API_ORIGIN }).toString()}`);
     await expect(readAppTokenOfKind(keyring, code, "code")).resolves.toMatchObject({ hash: await sha256(code) });
 
-    expect(reached(sb)).toEqual(["app_allow_read", "app_allow_standing", "user_has_verified_mfa", "api_sign_in_proved", "app_allow"]);
+    expect(reached(sb)).toEqual(["app_allow_read", "app_allow_standing", "api_missing_proof", "app_allow"]);
     const whose = { p_request_id: REQUEST_ID, p_person_id: auth.subject };
     expect(sentTo(sb, "app_allow_read")).toEqual([whose]);
     expect(sentTo(sb, "app_allow_standing")).toEqual([{ ...whose, p_company_id: COMPANY_ID }]);
@@ -567,14 +567,14 @@ describe("POST /v1/app-requests/:id/allow", () => {
     });
   });
 
-  it("does not press until this sign-in has given its code, and says what the code is for", async () => {
-    const sb = world("owner", pressed({ api_sign_in_proved: () => false }));
+  it.each([
+    ["email", "confirmation_code_required"],
+    ["authenticator", "mfa_reprove_required"],
+  ])("does not press until this sign-in has given its proof (%s), and says what it is for", async (missing, code) => {
+    const sb = world("owner", pressed({ api_missing_proof: () => missing }));
     const res = await call(sb, ALLOW, EVERY_NUMBER);
     expect(res.status).toBe(403);
-    expect((await res.json<{ error: { code: string; prove?: string } }>()).error).toMatchObject({
-      code: "confirmation_code_required",
-      prove: "connect_app",
-    });
+    expect((await res.json<{ error: { code: string; prove?: string } }>()).error).toMatchObject({ code, prove: "connect_app" });
     expect(reached(sb)).not.toContain("app_allow");
   });
 

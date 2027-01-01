@@ -41,10 +41,11 @@ internal fun WorkspaceExportRow(scope: SettingsScope) {
     var error by remember { mutableStateOf<String?>(null) }
     var latest by remember(scope.companyId) { mutableStateOf<LoadState<DataExport?>>(LoadState.Loading) }
     var reads by remember { mutableIntStateOf(0) }
-    var starting by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
     val coroutines = rememberCoroutineScope()
     val haptics = rememberHaptics()
     val locale = LocalAppLocale.current
+    val context = LocalContext.current
 
     LaunchedEffect(scope.companyId, reads) {
         pollExports(
@@ -54,24 +55,34 @@ internal fun WorkspaceExportRow(scope: SettingsScope) {
         )
     }
 
-    fun start() {
-        starting = true
+    fun whileBusy(work: suspend () -> Unit) {
+        busy = true
         error = null
         coroutines.launch {
             try {
-                val started = scope.repo.startWorkspaceExport(scope.companyId)
-                latest = LoadState.Ready(DataExport(id = started.export_id, status = "pending"))
-                reads++
-                isOpen = false
-                haptics.confirm()
+                work()
             } catch (cause: CancellationException) {
                 throw cause
             } catch (cause: Exception) {
                 error = cause.userMessage(locale)
             } finally {
-                starting = false
+                busy = false
             }
         }
+    }
+
+    fun start() = whileBusy {
+        val started = scope.repo.startWorkspaceExport(scope.companyId)
+        latest = LoadState.Ready(DataExport(id = started.export_id, status = "pending"))
+        reads++
+        isOpen = false
+        haptics.confirm()
+    }
+
+    fun download(id: String, index: Int) = whileBusy {
+        val linked = scope.repo.exportWithLinks(scope.companyId, id)
+        val file = linked.files.getOrNull(index)
+        if (file == null) reads++ else openExternal(context, file.url)
     }
 
     val row = (latest as? LoadState.Ready)?.value
@@ -101,15 +112,19 @@ internal fun WorkspaceExportRow(scope: SettingsScope) {
         onDismiss = { isOpen = false },
     ) {
         ButtonFlow {
-            files.forEachIndexed { index, file -> DownloadButton(file, number = index + 1, total = files.size) }
+            files.forEachIndexed { index, file ->
+                DownloadButton(file, number = index + 1, total = files.size, enabled = !busy) {
+                    row?.let { download(it.id, index) }
+                }
+            }
             if (files.isEmpty()) {
-                Button(onClick = ::start, enabled = !starting) { Text(t("settingsMore.exportDataAction")) }
+                Button(onClick = ::start, enabled = !busy) { Text(t("settingsMore.exportDataAction")) }
             }
         }
         if (files.isNotEmpty()) {
             // Not one more download.
             HorizontalDivider(Modifier.padding(vertical = 12.dp))
-            SecondaryButton(onClick = ::start, enabled = !starting) { Text(t("settingsMore.exportDataAgain")) }
+            SecondaryButton(onClick = ::start, enabled = !busy) { Text(t("settingsMore.exportDataAgain")) }
         }
         InlineError(error)
     }
@@ -117,14 +132,18 @@ internal fun WorkspaceExportRow(scope: SettingsScope) {
 
 /** A workspace too big for one zip has a button for each part of it. */
 @Composable
-private fun DownloadButton(file: DataExportFile, number: Int, total: Int) {
-    val context = LocalContext.current
-    val open = { openExternal(context, file.url) }
+private fun DownloadButton(
+    file: DataExportFile,
+    number: Int,
+    total: Int,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
     if (total == 1) {
-        Button(onClick = open) { Text(downloadLabel(file)) }
+        Button(onClick = onClick, enabled = enabled) { Text(downloadLabel(file)) }
         return
     }
-    SecondaryButton(onClick = open) {
+    SecondaryButton(onClick = onClick, enabled = enabled) {
         Text(
             t(
                 "settingsMore.exportDataDownloadPart",
