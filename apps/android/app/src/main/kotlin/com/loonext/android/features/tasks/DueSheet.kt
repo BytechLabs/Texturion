@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
+import com.loonext.android.core.time.LocalWorkspaceZone
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.ui.common.AppSheet
 import com.loonext.android.ui.common.IconSize
@@ -44,6 +45,7 @@ import com.loonext.android.ui.common.TimePickerSheet
 import com.loonext.android.ui.common.asHeading
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.rememberMonthState
+import com.loonext.android.ui.common.wrappedGap
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -62,6 +64,7 @@ internal fun DueSheet(
     onDismiss: () -> Unit,
 ) {
     val locale = LocalAppLocale.current
+    val zone = LocalWorkspaceZone.current
     val haptics = rememberHaptics()
     val calendar = rememberMonthState(
         initialSelectedDateMillis = due?.day?.toUtcMillis(),
@@ -95,7 +98,7 @@ internal fun DueSheet(
                     SecondaryButton(
                         onClick = {
                             haptics.tap()
-                            close(dueOnDay(day, time, LocalDateTime.now()))
+                            close(dueOnDay(day, time, LocalDateTime.now(zone)))
                         },
                         contentPadding = PaddingValues(horizontal = 14.dp),
                         modifier = Modifier.heightIn(min = 48.dp),
@@ -112,6 +115,7 @@ internal fun DueSheet(
             FlowRow(
                 Modifier.padding(horizontal = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(wrappedGap()),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 val chosen = time
@@ -136,6 +140,7 @@ internal fun DueSheet(
                     IconTextButton(Icons.Outlined.EventBusy, t("contactsTasks.removeDate"), onClick = { close(null) })
                 }
             }
+            ZoneLine(Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp))
             Button(
                 onClick = { close(draft()) },
                 modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 8.dp).heightIn(min = 48.dp),

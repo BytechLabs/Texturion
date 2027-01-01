@@ -20,6 +20,7 @@ import { useRetryMessage } from "@/lib/api/messages";
 import { usePaymentRequests } from "@/lib/api/payments";
 import type { PaymentRequest } from "@/lib/api/payments";
 import { useActiveCompany } from "@/lib/company/provider";
+import { failedTitle } from "@/lib/failed-text";
 import { useNow } from "@/lib/use-now";
 
 const DAY_MS = 86_400_000;
@@ -87,7 +88,7 @@ export function usePaymentLines(
   const canAct = roleHasCapability(role, "conversations.send");
   const requests = usePaymentRequests(conversationId);
   const actions = usePaymentActions();
-  const retry = useRetryMessage(conversationId);
+  const retry = useRetryMessage();
   const now = useNow();
 
   return (requests.data?.payment_requests ?? []).filter((row) => isWorthShowing(row)).map((row): MoneyLine => {
@@ -96,7 +97,7 @@ export function usePaymentLines(
     const failed = row.failed_text;
     const ways = owed ? paidWays(t, (way) => actions.markPaid(row, way)) : [];
     const again: LineAction[] = failed?.send_again && canAct
-      ? [{ id: "again", label: t("thread.sendAgain"), onSelect: () => retry.mutate(failed.message_id) }]
+      ? [{ id: "again", label: t("thread.sendAgain"), onSelect: () => retry.mutate({ conversationId, messageId: failed.message_id }) }]
       : [];
     // Paid anyway, while the text that asked for it goes out again.
     const more: LineAction[] = again.length > 0 ? ways : [];
@@ -119,7 +120,8 @@ export function usePaymentLines(
       icon: failed ? CircleAlert : (wasReminded(row, can("remind")) ? Send : ICONS[row.state]),
       tone: failed ? "failed" : (isLate(row, now) ? "late" : toneOf(row.state)),
       title: titleOf(row, owed, now, t),
-      detail: `${stateNote(row, can("remind"), t)}${row.description}`,
+      state: stateNote(row, can("remind"), t),
+      detail: row.description,
       main: nextStep(),
       more,
     };
@@ -144,7 +146,7 @@ function toneOf(state: PaymentRequestState): MoneyLine["tone"] {
 /** "$450 owed for 6 days", "$450 paid", "Refunded, $450". */
 function titleOf(row: PaymentRequest, owed: boolean, now: number, t: Translate): string {
   if (row.failed_text) {
-    return t("thread.leadRequestFailed", { amount: formatMoney(row.amount_cents, row.currency, row.currency, t.locale).replaceAll(" ", "\u00A0") });
+    return t(failedTitle("request", row.failed_text), { amount: formatMoney(row.amount_cents, row.currency, row.currency, t.locale).replaceAll(" ", "\u00A0") });
   }
   if (owed || row.state === "requested") return owedTitle(row, now, t);
   const amount = formatMoney(row.amount_cents, row.currency, row.currency, t.locale);
@@ -159,8 +161,8 @@ function titleOf(row: PaymentRequest, owed: boolean, now: number, t: Translate):
 
 /** What the title leaves out: how it was paid, that they were reminded. */
 function stateNote(row: PaymentRequest, canRemind: boolean, t: Translate): string {
-  if (row.state === "paid" && row.paid_by) return `${t(PAID_BY_KEYS[row.paid_by])}, `;
-  if (row.state === "disputed") return `${t("payments.disputedNote")} `;
-  if (!row.failed_text && wasReminded(row, canRemind)) return `${t("quotes.reminded")}, `;
+  if (row.state === "paid" && row.paid_by) return t(PAID_BY_KEYS[row.paid_by]);
+  if (row.state === "disputed") return t("payments.disputedNote");
+  if (!row.failed_text && wasReminded(row, canRemind)) return t("quotes.reminded");
   return "";
 }

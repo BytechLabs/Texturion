@@ -8,7 +8,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.loonext.android.core.model.FailedText
-import com.loonext.android.features.foryou.OutstandingQuoteRow
+import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.features.quotes.Quote
 import com.loonext.android.features.quotes.QuoteContact
 import com.loonext.android.features.quotes.QuoteStatus
@@ -16,6 +16,7 @@ import com.loonext.android.features.quotes.QuoteTask
 import com.loonext.android.ui.common.LineAction
 import com.loonext.android.ui.theme.LoonextTheme
 import java.time.Instant
+import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -64,9 +65,11 @@ class QuoteRowTest {
         onSend = { pressed += "send" },
         onSendAgain = { pressed += "again $it" },
         onRemind = { pressed += "remind" },
+        onStopReminders = { pressed += "stop" },
         onRevise = { pressed += "revise" },
         onBook = { pressed += "book $it" },
         onAskForPayment = if (canCharge) ({ pressed += "pay" }) else null,
+        onSaidYes = { pressed += "yes" },
         onDecision = { pressed += it.name },
         onEdit = {},
         onDelete = {},
@@ -101,15 +104,30 @@ class QuoteRowTest {
 
     @Test
     fun `an open quote can be followed up and changed by pressing it`() {
-        show(quote(QuoteStatus.SENT, listOf("remind", "revise", "withdraw", "decline")))
+        show(quote(QuoteStatus.SENT, listOf("remind", "revise", "accept", "withdraw", "decline")))
         compose.onNodeWithText("Send a reminder").assertDoesNotExist()
         more()
         compose.onNodeWithText("Send a reminder").performClick()
         more()
         compose.onNodeWithText("Change").performClick()
         more()
+        compose.onNodeWithText("They said yes").performClick()
+        more()
         compose.onNodeWithText("Withdraw").performClick()
-        assertEquals(listOf("remind", "revise", "Withdraw"), pressed)
+        assertEquals(listOf("remind", "revise", "yes", "Withdraw"), pressed)
+    }
+
+    @Test
+    fun `a quote that reminds them by itself says when, and can be stopped`() {
+        // Two days on is never today, so the day is said.
+        val next = Instant.ofEpochMilli(now + 2 * 86_400_000L)
+        val day = TimestampFormat.shortWeekday(next.atZone(ZoneId.systemDefault()).toLocalDate(), "en")
+        show(quote(QuoteStatus.SENT, listOf("remind", "revise")).copy(next_reminder_at = next.toString()))
+        compose.onNodeWithText("Not opened yet, reminder $day", substring = true).assertExists()
+        more()
+        compose.onNodeWithText("Send a reminder").assertExists()
+        compose.onNodeWithText("Stop reminders").performClick()
+        assertEquals(listOf("stop"), pressed)
     }
 
     @Test
@@ -135,12 +153,42 @@ class QuoteRowTest {
     }
 
     @Test
+    fun `they can still say yes once the price ran out`() {
+        show(quote(QuoteStatus.EXPIRED, listOf("revise", "accept")))
+        more()
+        compose.onNodeWithText("Quote again").assertExists()
+        compose.onNodeWithText("They said yes").performClick()
+        assertEquals(listOf("yes"), pressed)
+    }
+
+    @Test
+    fun `a yes to a price that ran out can be undone from its menu`() {
+        val yesterday = Instant.ofEpochMilli(now - 86_400_000).toString()
+        show(quote(QuoteStatus.ACCEPTED, listOf("undo_acceptance")).copy(expires_at = yesterday))
+        more()
+        compose.onNodeWithText("Undo their yes").performClick()
+        assertEquals(listOf("Undo"), pressed)
+    }
+
+    @Test
     fun `one whose text never arrived says so, and offers nothing else that sends`() {
         val lost = quote(QuoteStatus.DRAFT, listOf("send", "revise"))
         show(lost.copy(failed_text = FailedText("m1", send_again = true)))
         compose.onNodeWithText("Quote for $480, not\u00A0delivered").assertExists()
         more()
         compose.onNodeWithText("Send $480").assertDoesNotExist()
+        compose.onNodeWithText("Send again").performClick()
+        assertEquals(listOf("again m1"), pressed)
+    }
+
+    @Test
+    fun `a reminder that never arrived says so`() {
+        val lost = FailedText("m1", send_again = true, reminder = true)
+        show(quote(QuoteStatus.VIEWED, listOf("remind", "accept")).copy(failed_text = lost))
+        compose.onNodeWithText("Quote for $480, reminder not\u00A0delivered").assertExists()
+        more()
+        compose.onNodeWithText("Send a reminder").assertDoesNotExist()
+        compose.onNodeWithText("They said yes").assertExists()
         compose.onNodeWithText("Send again").performClick()
         assertEquals(listOf("again m1"), pressed)
     }
@@ -158,34 +206,6 @@ class QuoteRowTest {
         val waiting = quote(QuoteStatus.ACCEPTED, task = QuoteTask("t1"))
         assertTrue(isWorthShowing(waiting, now))
         assertFalse(isWorthShowing(waiting.copy(task = QuoteTask("t1", booked = true)), now))
-    }
-
-    @Test
-    fun `the list says who it is for, and the row reminds them`() {
-        compose.setContent {
-            LoonextTheme {
-                OutstandingQuoteRow(
-                    quote(QuoteStatus.SENT, listOf("remind")),
-                    sending = false,
-                    onOpen = { pressed += "open" },
-                    onRemind = { pressed += "remind" },
-                )
-            }
-        }
-        compose.onNodeWithText("Maria Alvarez").performClick()
-        compose.onNodeWithText("Send a reminder").performClick()
-        assertEquals(listOf("remind"), pressed)
-    }
-
-    @Test
-    fun `the list says when they have been reminded`() {
-        compose.setContent {
-            LoonextTheme {
-                OutstandingQuoteRow(quote(QuoteStatus.SENT, remindedAt = Instant.now().toString()), false, {}, {})
-            }
-        }
-        compose.onNodeWithText("Reminded").performClick()
-        compose.onNodeWithText("Send a reminder").assertDoesNotExist()
     }
 
     @Test

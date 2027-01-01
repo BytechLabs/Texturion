@@ -9,6 +9,7 @@ enum TrashKind: String, Sendable {
     case voicemail
     case contact
     case file
+    case task
 }
 
 struct TrashLinkedTask: Codable, Identifiable, Sendable {
@@ -29,11 +30,13 @@ private struct DeletedConversations: Decodable, Sendable {
 
 struct RestoredRecord: Decodable, Sendable {
     var scheduled_missed: Int?
+    /// The text telling a customer that their visit is back on.
+    var correction: BookingCorrectionNotice?
 
     func notice(locale: String?, fallback: String) -> String {
         let count = scheduled_missed ?? 0
         switch count {
-        case 0: return AppStrings.translate(locale, fallback)
+        case 0: return withCorrection(AppStrings.translate(locale, fallback), correction, locale: locale)
         case 1: return AppStrings.translate(locale, "trash.restoredOneMissed")
         default: return AppStrings.translate(locale, "trash.restoredManyMissed", ["count": String(count)])
         }
@@ -41,12 +44,13 @@ struct RestoredRecord: Decodable, Sendable {
 }
 
 /// The delete and restore calls for messages, conversations, calls and
-/// voicemails. A delete moves the record to the workspace Trash for 30 days;
+/// voicemails, and the restore of a task. A delete moves the record to the workspace Trash for 30 days;
 /// restore is what an Undo calls. The Trash screen (#735) restores and purges
 /// through `TrashModel`.
 struct RecordDeletionRepository: Sendable {
     /// The most conversations the server deletes in one request.
     private static let deleteLimit = 100
+    private static let restoresAtOnce = 5
 
     let api: ApiClient
 
@@ -107,6 +111,21 @@ struct RecordDeletionRepository: Sendable {
             companyId: companyId
         )
     }
+
+    /// Several at a time, so that undoing a page of tasks doesn't take a minute.
+    func restoreTasks(companyId: String, ids: [String]) async throws -> RestoredRecord {
+        var answer = RestoredRecord()
+        for start in stride(from: 0, to: ids.count, by: Self.restoresAtOnce) {
+            let chunk = ids[start..<min(start + Self.restoresAtOnce, ids.count)]
+            try await withThrowingTaskGroup(of: RestoredRecord.self) { group in
+                for id in chunk {
+                    group.addTask { try await restore(companyId: companyId, kind: .task, id: id) }
+                }
+                for try await restored in group where restored.correction != nil { answer = restored }
+            }
+        }
+        return answer
+    }
 }
 
 /// The decisions around deleting, kept pure so they can be tested without a
@@ -154,7 +173,7 @@ enum RecordDeletion {
         case .conversation: return "thread.conversationRestored"
         case .call: return "thread.callRestored"
         case .voicemail: return "thread.voicemailRestored"
-        case .contact, .file: return "trash.restored"
+        case .contact, .file, .task: return "trash.restored"
         }
     }
 

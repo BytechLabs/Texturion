@@ -283,6 +283,8 @@ describe("GET /v1/for-you", () => {
         messages: [
           newestMessage({
             body: "",
+            direction: "outbound",
+            status: "failed",
             message_attachments: [{ content_type: "application/pdf" }, { content_type: "image/jpeg" }],
           }),
         ],
@@ -307,12 +309,14 @@ describe("GET /v1/for-you", () => {
       has_attachments: false,
       attachment_count: 0,
       attachment_kind: null,
+      failed: false,
     });
     expect(body.follow_ups[0].last_message).toEqual(body.waiting_on_you[0].last_message);
     expect(body.unread[0].last_message).toMatchObject({
       has_attachments: true,
       attachment_count: 2,
       attachment_kind: "image",
+      failed: true,
     });
     expect(body.triage.conversations[0].last_message).toBeNull();
 

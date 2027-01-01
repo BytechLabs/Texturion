@@ -27,12 +27,13 @@ import { formatPhone } from "@/lib/format/phone";
 import { cn } from "@/lib/utils";
 
 import { AssigneeField } from "./assignee-field";
-import { dayKey } from "./day-keys";
+import { dayInZone } from "./day-keys";
 import { DueField } from "./due-field";
 import { AddButton, FieldButton, FieldLink, FieldRow, FieldText, PromptButton } from "./field-row";
+import { useTaskClock } from "./task-clock";
 import { dueText, dueWhen } from "./task-due";
 import type { TaskDue } from "./task-due";
-import { draftSummary, firstRepeatDay, isFlaggedPriority, PRIORITY_CHOICES, priorityLabelKey } from "./task-planning";
+import { AGAIN_AFTER, draftSummary, firstRepeatDay, isFlaggedPriority, PRIORITY_CHOICES, priorityLabelKey } from "./task-planning";
 import type { RepeatDraft } from "./task-planning";
 import { EditableLabelChips, LabelPicker, PRIORITY_SIGNS, RepeatField } from "./task-planning-ui";
 import { routeHref } from "./task-route";
@@ -56,10 +57,16 @@ export interface TaskFieldsProps {
   /** The day somebody is going, which a repeat counts from. */
   bookedDay?: string;
   assigneeIds: readonly string[];
+  /** The visits, or who finished it, name everybody already. */
+  peopleAreNamed?: boolean;
   onAssignees: (ids: string[]) => void;
   customer: { name: string; href?: string } | null;
   /** Left out when the text or call a task came from decides its customer, and once a saved task has one. */
   onCustomer?: (contact: Contact | null) => void;
+  /** Tells them somebody is driving there. */
+  onMyWay?: ReactNode;
+  /** What they were told about today. */
+  told?: ReactNode;
   /** The conversation to open from the customer. */
   threadLink?: string;
   /** Whether the customer is reminded, under their name. */
@@ -84,8 +91,16 @@ export interface TaskFieldsProps {
   /** The repeat is saved, so it can be paused. */
   repeatSaved?: boolean;
   textingCustomer?: { name?: string | null };
-  /** Where to book the first visit. */
-  bookHref?: string;
+  /** Books the first visit. */
+  onBook?: () => void;
+  /** When it was finished, and by whom. There is nothing left to plan about it then, so its due date goes. */
+  finished?: ReactNode;
+  /** Has the finished work done again, that many months from now. */
+  onAgain?: (months: number) => void;
+  /** When the next one is, once this one is finished. */
+  nextOne?: ReactNode;
+  /** When it was done last, on the one that came after. */
+  lastOne?: ReactNode;
 }
 
 /** What a task can still say, chosen from "More". */
@@ -99,21 +114,22 @@ type Detail = "checklist" | "due" | "customer" | "address" | "notes" | "priority
  * and after it exists.
  */
 export function TaskFields({
-  due, onDue, overdue, dueMarks, blockers, booking, bookedDay, assigneeIds, onAssignees, customer, onCustomer, threadLink, reminder, address,
+  due, onDue, overdue, dueMarks, blockers, booking, bookedDay, assigneeIds, peopleAreNamed = false, onAssignees, customer, onCustomer, onMyWay, told, threadLink, reminder, address,
   onAddress,  addressSource, notes, onNotes, onAddChecklist, priority, onPriority, labels, onAddLabel, onNewLabel, onRemoveLabel, repeat, onRepeat,
-  repeatSaved = false, textingCustomer, bookHref,
+  repeatSaved = false, textingCustomer, onBook, finished, onAgain, nextOne, lastOne,
 }: TaskFieldsProps) {
+  const done = Boolean(finished);
   const t = useT();
   const hasTeammates = useHasTeammates();
-  const now = new Date();
+  const clock = useTaskClock();
   const flagged = isFlaggedPriority(priority);
   /** The empty detail being filled in, which has its row until another one is. */
   const [adding, setAdding] = useState<Detail | null>(null);
   /** Until it is saved there is no visit to book, so the day it's due is the first thing to say. */
-  const offersDue = due === null && !repeatSaved;
+  const offersDue = due === null && !repeatSaved && !done;
   const isShown = (detail: Detail, filled: boolean) => filled || adding === detail;
 
-  const today = dayKey(now);
+  const today = dayInZone(clock.now, clock.timeZone);
   const bookedOrToday = bookedDay && bookedDay > today ? bookedDay : today;
   const countsFrom = due ? dueText(due) : bookedOrToday;
   const repeatField = {
@@ -131,6 +147,7 @@ export function TaskFields({
 
   return (
     <div className="space-y-0.5">
+      {finished}
       {isShown("priority", flagged) && (
         <FieldRow icon={flagged ? PRIORITY_SIGNS[priority].icon : Flag} iconClass={flagged ? PRIORITY_SIGNS[priority].ink : undefined}>
           <PriorityMenu priority={priority} onPriority={onPriority} defaultOpen={adding === "priority"}>
@@ -142,16 +159,16 @@ export function TaskFields({
       )}
       {blockers}
       {booking}
-      {isShown("due", due !== null) && (
+      {isShown("due", due !== null && !done) && (
         <FieldRow icon={CalendarDays} action={dueMarks} late={overdue}>
           <DueField value={due} onCommit={onDue} defaultOpen={adding === "due"}>
             <FieldButton empty={!due}>
-              {due ? t(overdue ? "thread.leadWasDue" : "tasks.dueWhen", { when: formatWhen(dueWhen(due), now, t) }) : t("tasks.addDueDate")}
+              {due ? t(overdue ? "thread.leadWasDue" : "tasks.dueWhen", { when: formatWhen(dueWhen(due, clock), clock, t) }) : t("tasks.addDueDate")}
             </FieldButton>
           </DueField>
         </FieldRow>
       )}
-      {assigneeIds.length > (hasTeammates ? 0 : 1) && (
+      {!peopleAreNamed && assigneeIds.length > (hasTeammates ? 0 : 1) && (
         <FieldRow icon={Users}>
           <AssigneeField ariaLabel={t("tasks.assignee")} value={assigneeIds} onCommit={onAssignees} />
         </FieldRow>
@@ -159,8 +176,10 @@ export function TaskFields({
       {(customer ?? onCustomer) && isShown("customer", customer !== null) && (
         <FieldRow
           icon={User}
+          wraps={Boolean(onMyWay)}
           action={
             <>
+              {onMyWay}
               {threadLink && (
                 <Button asChild variant="ghost" size="icon-sm" className="text-app-muted">
                   <Link href={threadLink} aria-label={t("tasks.linkedConversation")} title={t("tasks.linkedConversation")}>
@@ -179,6 +198,7 @@ export function TaskFields({
           <CustomerName customer={customer} onCustomer={onCustomer} defaultOpen={adding === "customer"} />
         </FieldRow>
       )}
+      {told}
       {reminder}
       {isShown("address", address !== "") && <FieldRow
         icon={MapPin}
@@ -214,7 +234,9 @@ export function TaskFields({
           ref={adding === "notes" ? focusField : undefined}
         />
       </FieldRow>}
-      {repeat && (
+      {lastOne}
+      {nextOne}
+      {repeat && !nextOne && (
         <FieldRow icon={Repeat}>
           <RepeatField {...repeatField}><FieldButton>{draftSummary(repeat, countsFrom, t)}</FieldButton></RepeatField>
         </FieldRow>
@@ -229,33 +251,30 @@ export function TaskFields({
       )}
         <Offers
           details={[
-            onAddChecklist && "checklist",
-            due === null && !offersDue && "due",
+            !done && onAddChecklist && "checklist",
+            !done && due === null && !offersDue && "due",
             customer === null && onCustomer && "customer",
             address === "" && "address",
             notes === "" && "notes",
-            !flagged && "priority",
+            !done && !flagged && "priority",
             labels.length === 0 && "label",
-          ].filter((detail) => Boolean(detail) && detail !== adding) as Detail[]}
+          ].filter((detail): detail is Detail => Boolean(detail) && detail !== adding)}
           onAdd={(detail) => {
             if (detail === "checklist") onAddChecklist?.();
             else setAdding(detail);
           }}
         >
-          {bookHref && (
-            <Button asChild variant="outline" size="sm">
-              <Link href={bookHref}><CalendarClock strokeWidth={1.75} aria-hidden />{t("tasks.bookTime")}</Link>
-            </Button>
-          )}
+          {onBook && <PromptButton icon={CalendarClock} aria-haspopup="dialog" onClick={onBook}>{t(booking ? "tasks.planAddDay" : "tasks.bookTime")}</PromptButton>}
           {offersDue && (
             <DueField value={due} onCommit={onDue}><PromptButton icon={CalendarDays}>{t("tasks.addDueDate")}</PromptButton></DueField>
           )}
-          {hasTeammates && assigneeIds.length === 0 && (
+          {hasTeammates && !done && !peopleAreNamed && assigneeIds.length === 0 && (
             <AssigneeField ariaLabel={t("tasks.assignee")} value={assigneeIds} onCommit={onAssignees}>
               <PromptButton icon={Users}>{t("tasks.assignSomeone")}</PromptButton>
             </AssigneeField>
           )}
-          {!repeat && <RepeatField {...repeatField}><PromptButton icon={Repeat}>{t("tasks.repeat")}</PromptButton></RepeatField>}
+          {!repeat && !done && <RepeatField {...repeatField}><PromptButton icon={Repeat}>{t("tasks.repeat")}</PromptButton></RepeatField>}
+          {!repeat && done && onAgain && <AgainMenu onAgain={onAgain} />}
         </Offers>
     </div>
   );
@@ -307,6 +326,23 @@ function Offers({ details, onAdd, children }: { details: Detail[]; onAdd: (detai
   );
 }
 
+/** Finished work that is worth doing again later: a yearly service, a check after the winter. */
+function AgainMenu({ onAgain }: { onAgain: (months: number) => void }) {
+  const t = useT();
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild><PromptButton icon={Repeat}>{t("tasks.doAgain")}</PromptButton></DropdownMenuTrigger>
+      <DropdownMenuContent align="start">
+        {AGAIN_AFTER.map((months) => (
+          <DropdownMenuItem key={months} onSelect={() => onAgain(months)}>
+            {months === 12 ? t("tasks.everyYear") : t("tasks.againMonths", { count: months })}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 function focusField(field: HTMLElement | null) {
   field?.focus();
 }
@@ -346,12 +382,12 @@ function CustomerName({ customer, onCustomer, defaultOpen = false }: Pick<TaskFi
     const isShared = found.filter((other) => other.name === name).length > 1;
     return isShared ? `${name}, ${formatPhone(phone_e164)}` : name;
   };
-  if (customer?.href) return <FieldLink href={customer.href}><span className="truncate">{customer.name}</span></FieldLink>;
+  if (customer?.href) return <FieldLink href={customer.href}><span className="min-w-0 break-words">{customer.name}</span></FieldLink>;
   if (!onCustomer) return <p className="px-2 py-2 text-base md:text-sm">{customer?.name}</p>;
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <FieldButton empty={!customer}><span className="truncate">{customer?.name ?? t("tasks.addCustomer")}</span></FieldButton>
+        <FieldButton empty={!customer}><span className="min-w-0 break-words">{customer?.name ?? t("tasks.addCustomer")}</span></FieldButton>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-72 p-0">
         <Command shouldFilter={false}>

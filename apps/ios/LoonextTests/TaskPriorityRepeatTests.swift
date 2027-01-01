@@ -195,6 +195,23 @@ final class TaskPriorityRepeatTests: XCTestCase {
         }
     }
 
+    func testDeletingSeveralSaysHowManyCustomersAreTold() throws {
+        func said(_ told: String) throws -> String {
+            let body = #"{"action":"delete","matched":2,"applied":[{"id":"a"},{"id":"b"}]\#(told)}"#
+            let result = try JSONDecoder().decode(BulkTasksResult.self, from: Data(body.utf8))
+            return TaskBulkChange.delete.message(for: result, locale: "en")
+        }
+        XCTAssertEqual(try said(""), "2 tasks moved to Trash")
+        XCTAssertEqual(
+            try said(#","customers_told":1"#),
+            "2 tasks moved to Trash. A text will tell the customer that their visit is canceled."
+        )
+        XCTAssertEqual(
+            try said(#","customers_told":2"#),
+            "2 tasks moved to Trash. A text will tell 2 customers that their visit is canceled."
+        )
+    }
+
     // MARK: priority
 
     func testOnlyHighAndUrgentEarnAMark() {
@@ -339,6 +356,32 @@ final class TaskPriorityRepeatTests: XCTestCase {
                 "ends": .object(["kind": .string("never")]),
             ])
         )
+    }
+
+    func testDoingItAgainMakesTheNextOneWithoutAVisit() {
+        XCTAssertEqual(
+            taskAgainBody(months: 6),
+            .object(["repeat": .object([
+                "kind": .string("after_done"),
+                "unit": .string("month"),
+                "every": .number(6),
+                "paused": .bool(false),
+                "ends": .object(["kind": .string("never")]),
+                "books_itself": .bool(false),
+            ])])
+        )
+    }
+
+    func testTwelveMonthsAreAYear() {
+        func words(_ months: Int, _ locale: String) -> String {
+            taskRepeatSummary(
+                TaskRepeatRule(kind: TaskRepeatKind.afterDone, unit: TaskRepeatUnit.month, every: months), locale: locale
+            )
+        }
+        XCTAssertEqual(words(12, MessageLocale.en), "Repeats 1 year after it's done")
+        XCTAssertEqual(words(24, MessageLocale.en), "Repeats 2 years after it's done")
+        XCTAssertEqual(words(18, MessageLocale.en), "Repeats 18 months after it's done")
+        XCTAssertEqual(words(12, MessageLocale.frCA), "Se répète 1 an après avoir été terminée")
     }
 
     func testAMonthlyScheduleIsOnTheDayTheTaskIsDue() {

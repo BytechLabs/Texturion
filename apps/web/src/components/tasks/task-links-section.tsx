@@ -9,6 +9,7 @@ import { RecordContextMenu, RecordHoverMenu } from "@/components/ui/record-menu"
 import { useT } from '@/i18n/provider';
 import type { MessageKey, Translate } from '@/i18n/provider';
 import { ApiError } from "@/lib/api/error";
+import { sendEach } from "@/lib/api/send-each";
 import { useAddTaskLink, useRemoveTaskLink, useTaskLinks } from "@/lib/api/task-links";
 import type { TaskLink, TaskRelation } from "@/lib/api/types";
 import type { RecordAction } from "@/lib/record-actions/types";
@@ -98,7 +99,7 @@ export function TaskLinkPicker({
       tasksOnly
       onPick={(_text, picked) => {
         if (relation === null || picked.kind !== "task") return;
-        add.mutate({ relation, otherTaskId: picked.id }, { onError: (cause) => explain(cause, t) });
+        sendEach(add, { relation, otherTaskId: picked.id }, { onError: (cause) => explain(cause, t) });
       }}
     >
       <span aria-hidden className="pointer-events-none block h-0" />
@@ -118,7 +119,8 @@ function useLinkRows(taskId: string) {
     group: "danger",
     destructive: true,
     allowed: true,
-    onSelect: () => remove.mutate(
+    onSelect: () => sendEach(
+      remove,
       { relation: row.relation, otherTaskId: row.task_id },
       { onError: (cause) => explain(cause, t) },
     ),

@@ -15,8 +15,8 @@ class TrashNoticeTest {
     }
 
     @Test
-    fun aDeleteNoticeCarriesUndoThenViewTrash() {
+    fun aDeleteNoticeEndsOnUndo() {
         val visuals = TrashSnackbarVisuals("Conversation moved to Trash", "Undo", "View Trash")
-        assertEquals(listOf("Undo", "View Trash"), snackbarActionLabels(visuals))
+        assertEquals(listOf("View Trash", "Undo"), snackbarActionLabels(visuals))
     }
 }

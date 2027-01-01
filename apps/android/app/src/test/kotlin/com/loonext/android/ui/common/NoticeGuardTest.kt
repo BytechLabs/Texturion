@@ -58,11 +58,15 @@ class NoticeGuardTest {
     private fun deleteExceptions() = listOf(
         undoable("features/calls/CallDetailScreen.kt", 2),
         undoable("features/calls/CallsScreen.kt", 2),
+        undoable("features/tasks/BookTaskSheet.kt", 1),
         undoable("features/tasks/Planner.kt", 2),
+        undoable("features/tasks/TaskDetailScreen.kt", 1),
+        undoable("features/tasks/TasksTab.kt", 1),
         undoable("features/thread/ThreadController.kt", 3),
+        undoable("features/tasks/TaskEditor.kt", 3),
         GuardException(
-            "features/tasks/TaskEditor.kt", deleteRule, 3,
-            "TaskDetailScreen asks before a task with notes or files goes, and a checklist line or a customer taken off carries Undo",
+            "features/tasks/TaskBulkBar.kt", deleteRule, 4,
+            "TasksTab says that tasks were deleted with Undo, and a tag is put back from the same menu",
         ),
         GuardException(
             "features/foryou/LayoutEditor.kt", deleteRule, 1,

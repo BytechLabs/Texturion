@@ -9,7 +9,8 @@ import { roleHasCapability } from "@loonext/shared";
 
 import { AskForPayment } from "@/components/thread/ask-for-payment";
 import { LEAD_TONES } from "@/components/thread/lead-tone";
-import type { LeadTone, Pressing } from "@/components/thread/lead-tone";
+import type { Pressing } from "@/components/thread/lead-tone";
+import { NextStep } from "@/components/thread/next-step";
 import { usePaymentLines } from "@/components/thread/payment-lines";
 import { useQuoteLines } from "@/components/thread/quote-lines";
 import { Button } from "@/components/ui/button";
@@ -17,7 +18,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useActionsAfterClose } from "@/components/ui/record-menu";
@@ -57,6 +57,9 @@ export interface MoneyLine {
   /** The task they said yes to, while nobody has booked it. */
   toBook?: string;
   title: string;
+  /** Where it stands, on a line of its own so it never reads as part of the work. */
+  state?: string;
+  /** The work. */
   detail: string;
   main?: NextAction;
   /** Everything else, in the menu. */
@@ -200,7 +203,8 @@ function Line({ line, lead }: { line: MoneyLine; lead?: Pressing }) {
   // Work they said yes to is green until it is booked, what is late is amber and what never
   // arrived is red, also where the conversation leads with something else.
   const tone = lead?.tone ?? (line.toBook ? "good" : (line.tone === "late" || line.tone === "failed" ? line.tone : undefined));
-  const { title, detail } = lead && !lead.quiet ? lead : line;
+  const { title, detail, state }: Pick<MoneyLine, "title" | "detail" | "state"> = lead && !lead.quiet ? lead : line;
+  const quiet = tone ? "opacity-80" : "text-app-muted";
   const Icon = line.icon;
   // Beside a row of amounts a button gets pressed for the wrong amount, so an amount keeps
   // it in the menu unless the conversation leads with it.
@@ -231,7 +235,8 @@ function Line({ line, lead }: { line: MoneyLine; lead?: Pressing }) {
           {title}
           {more.length > 0 && <ChevronDown className="-mr-4.5 ml-1 inline size-3.5 align-[-2px] opacity-60" strokeWidth={1.75} aria-hidden />}
         </span>
-        <span className={cn("line-clamp-2 break-words text-[13px]", tone ? "opacity-80" : "text-app-muted")}>{detail}</span>
+        {state && <span className={cn("block text-[13px]", quiet)}>{state}</span>}
+        <span className={cn("break-words text-[13px]", state ? "line-clamp-1" : "line-clamp-2", quiet)}>{detail}</span>
       </span>
     </>
   );
@@ -261,41 +266,5 @@ function Line({ line, lead }: { line: MoneyLine; lead?: Pressing }) {
         </span>
       )}
     </li>
-  );
-}
-
-export function NextStep({ label, busy = false, heading, actions, tone }: NextAction & { tone?: LeadTone }) {
-  // Filled where it answers what the conversation leads with, and plain anywhere else.
-  const look = {
-    variant: tone && tone !== "plain" ? "default" as const : "outline" as const,
-    className: cn(
-      tone === "today" && "bg-app-today-ink text-app-today hover:bg-app-today-ink/90",
-      tone === "failed" && "bg-app-failed-ink text-app-failed hover:bg-app-failed-ink/90",
-    ),
-  };
-  if (actions.length === 1) {
-    return (
-      <Button type="button" {...look} size="sm" disabled={busy} onClick={() => actions[0].onSelect()}>
-        {label}
-      </Button>
-    );
-  }
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button type="button" {...look} size="sm" disabled={busy}>
-          {label}
-          <ChevronDown strokeWidth={1.75} aria-hidden />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="max-w-64">
-        {heading && <DropdownMenuLabel>{heading}</DropdownMenuLabel>}
-        {actions.map((action) => (
-          <DropdownMenuItem key={action.id} onSelect={() => action.onSelect()}>
-            {action.short ?? action.label}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
   );
 }

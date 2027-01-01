@@ -49,6 +49,7 @@ import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.RecordAction
 import com.loonext.android.ui.common.RecordMenu
 import com.loonext.android.ui.common.rememberHaptics
+import com.loonext.android.ui.common.wrappedGap
 import java.time.LocalDate
 import java.time.ZonedDateTime
 
@@ -93,7 +94,9 @@ internal class TaskChoices(
     val profiles: List<TaskProfile> = emptyList(),
     val loadTags: suspend () -> List<Tag>,
     val searchCustomers: suspend (String) -> List<Contact>,
-)
+) {
+    val hasCrew = people == null || people.size > 1
+}
 
 private enum class Picking { Due, People, Customer, Priority, Repeat, CustomRepeat, Tags }
 
@@ -115,25 +118,38 @@ internal fun TaskFields(
     modifier: Modifier = Modifier,
     /** The task exists, so each change saves by itself. */
     saved: Boolean = false,
-    done: Boolean = false,
+    /** When it was finished, and by whom. There is nothing left to plan about it then, so its due date goes. */
+    finished: (@Composable () -> Unit)? = null,
     /** Left out once there is a checklist, and before the task exists. */
     onAddChecklist: (() -> Unit)? = null,
     /** The tasks that have to be done first. */
     blockers: (@Composable () -> Unit)? = null,
     /** When somebody is going. */
     booking: (@Composable () -> Unit)? = null,
-    /** Books the first visit. Null when there is one, or none to book. */
+    /** The visits, or who finished it, name everybody already. */
+    peopleAreNamed: Boolean = false,
+    /** Books the first visit, or adds a day to the ones ahead. Null when there is none to book. */
     onBook: (() -> Unit)? = null,
     /** The day somebody is going, which a repeat counts from. */
     bookedDay: LocalDate? = null,
     dueMarks: (@Composable () -> Unit)? = null,
     onOpenCustomer: (() -> Unit)? = null,
     onOpenConversation: (() -> Unit)? = null,
+    /** Tells them somebody is driving there. */
+    onMyWay: (@Composable () -> Unit)? = null,
+    /** What they were told about today. */
+    told: (@Composable () -> Unit)? = null,
     /** Whether the customer is reminded, under their name. */
     reminder: (@Composable () -> Unit)? = null,
     references: ReferenceSource? = null,
     /** Who each visit of a repeat can be texted to, empty when their name isn't known. */
     textingCustomer: String? = null,
+    /** Has the finished work done again, that many months from now. */
+    onAgain: ((months: Int) -> Unit)? = null,
+    /** When the next one is, once this one is finished. */
+    nextOne: (@Composable () -> Unit)? = null,
+    /** When it was done last, on the one that came after. */
+    lastOne: (@Composable () -> Unit)? = null,
     saveFailures: Int = 0,
 ) {
     val locale = LocalAppLocale.current
@@ -153,11 +169,13 @@ internal fun TaskFields(
     val due = values.due
     val countsFrom = due?.day ?: maxOf(bookedDay ?: today, today)
     val flagged = TaskPriority.isFlagged(values.priority)
-    val hasCrew = choices.people == null || choices.people.size > 1
+    val hasCrew = choices.hasCrew
     // A task that isn't made yet has no visit to book, so the day it's due comes first.
-    val offersDue = due == null && !saved
+    val done = finished != null
+    val offersDue = due == null && !saved && !done
 
     Column(modifier.fillMaxWidth()) {
+        finished?.invoke()
         if (flagged) {
             val ink = priorityInk(values.priority)
             FieldRow(priorityIcon(values.priority), iconInk = ink) {
@@ -172,8 +190,8 @@ internal fun TaskFields(
         }
         blockers?.invoke()
         booking?.invoke()
-        if (due != null) {
-            val late = !done && due.isPast(now.toLocalDateTime())
+        if (due != null && !done) {
+            val late = due.isPast(now.toLocalDateTime())
             FieldRow(Icons.Outlined.CalendarToday, late = late, action = dueMarks) {
                 FieldButton(
                     text = t(if (late) "thread.leadWasDue" else "contactsTasks.dueWhen", "when" to formatWhen(due.toWhen(now.zone), now, locale)),
@@ -182,7 +200,7 @@ internal fun TaskFields(
                 )
             }
         }
-        if (values.assigneeIds.isNotEmpty() && (hasCrew || values.assigneeIds.size > 1)) {
+        if (!peopleAreNamed && values.assigneeIds.isNotEmpty() && (hasCrew || values.assigneeIds.size > 1)) {
             FieldRow(Icons.Outlined.Group) {
                 FieldButton(
                     text = peopleText(values.assigneeIds, choices),
@@ -197,7 +215,9 @@ internal fun TaskFields(
             onRemove = edits.onCustomer?.let { change -> { change(null) } },
             onOpen = onOpenCustomer,
             onOpenConversation = onOpenConversation,
+            onMyWay = onMyWay,
         )
+        told?.invoke()
         reminder?.invoke()
         if (values.address.isNotEmpty() || typing == Typed.Address) FieldRow(
             Icons.Outlined.Place,
@@ -246,7 +266,9 @@ internal fun TaskFields(
                 startsFocused = typing == Typed.Notes,
             )
         }
-        if (values.repeat != null) {
+        lastOne?.invoke()
+        nextOne?.invoke()
+        if (values.repeat != null && nextOne == null) {
             FieldRow(Icons.Outlined.Repeat) {
                 FieldButton(
                     text = repeatSummary(values.repeat.toRepeat(countsFrom), locale),
@@ -266,25 +288,29 @@ internal fun TaskFields(
         FlowRow(
             Modifier.padding(start = 18.dp, end = 18.dp, top = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(wrappedGap()),
         ) {
-            if (onBook != null) IconTextButton(Icons.Outlined.EditCalendar, t("contactsTasks.bookTime"), onClick = onBook)
+            if (onBook != null) {
+                IconTextButton(Icons.Outlined.EditCalendar, t(if (booking == null) "contactsTasks.bookTime" else "contactsTasks.planAddDay"), onClick = onBook)
+            }
             if (offersDue) {
                 IconTextButton(Icons.Outlined.CalendarToday, t("contactsTasks.addDueDate"), onClick = { pick(Picking.Due) })
             }
-            if (values.assigneeIds.isEmpty() && hasCrew) {
+            if (hasCrew && !done && !peopleAreNamed && values.assigneeIds.isEmpty()) {
                 IconTextButton(Icons.Outlined.Group, t("contactsTasks.assignSomeone"), onClick = { pick(Picking.People) })
             }
-            if (values.repeat == null) {
+            if (values.repeat == null && !done) {
                 IconTextButton(Icons.Outlined.Repeat, t("contactsTasks.repeat"), onClick = { pick(Picking.Repeat) })
             }
+            if (values.repeat == null && done && onAgain != null) AgainMenu(onAgain)
             MoreDetails(
                 listOfNotNull(
-                    RecordAction(CHECKLIST, "contactsTasks.checklist", ActionGroup.STATE).takeIf { onAddChecklist != null },
-                    offer(Picking.Due, "contactsTasks.addDueDate").takeIf { due == null && !offersDue },
+                    RecordAction(CHECKLIST, "contactsTasks.checklist", ActionGroup.STATE).takeIf { onAddChecklist != null && !done },
+                    offer(Picking.Due, "contactsTasks.addDueDate").takeIf { due == null && !offersDue && !done },
                     offer(Picking.Customer, "contactsTasks.addCustomer").takeIf { values.customer == null && edits.onCustomer != null },
                     offer(Typed.Address, "contactsTasks.addAnAddress").takeIf { values.address.isEmpty() && typing != Typed.Address },
                     offer(Typed.Notes, "contactsTasks.addDetails").takeIf { values.notes.isEmpty() && typing != Typed.Notes },
-                    offer(Picking.Priority, "contactsTasks.priority").takeIf { !flagged },
+                    offer(Picking.Priority, "contactsTasks.priority").takeIf { !flagged && !done },
                     offer(Picking.Tags, "contactsTasks.tagAdd").takeIf { values.labels.isEmpty() },
                 ),
             ) { chosen ->
@@ -365,6 +391,27 @@ internal fun TaskFields(
 
 private fun offer(detail: Enum<*>, label: String) = RecordAction(detail.name, label, ActionGroup.STATE)
 
+/** Finished work that is worth doing again later: a yearly service, a check after the winter. */
+@Composable
+private fun AgainMenu(onAgain: (months: Int) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconTextButton(Icons.Outlined.Repeat, t("contactsTasks.doAgain"), onClick = { open = true })
+        RecordMenu(
+            expanded = open,
+            onDismiss = { open = false },
+            actions = AGAIN_AFTER.map { months ->
+                if (months == 12) {
+                    RecordAction("$months", "contactsTasks.everyYear", ActionGroup.STATE)
+                } else {
+                    RecordAction("$months", "contactsTasks.againMonths", ActionGroup.STATE, count = months)
+                }
+            },
+            onSelect = { months, _ -> onAgain(months.toInt()) },
+        )
+    }
+}
+
 /** What few tasks need, out of the way until it's asked for. */
 @Composable
 private fun MoreDetails(offers: List<RecordAction>, onChoose: (String) -> Unit) {
@@ -383,10 +430,12 @@ private fun CustomerRow(
     onRemove: (() -> Unit)?,
     onOpen: (() -> Unit)?,
     onOpenConversation: (() -> Unit)?,
+    onMyWay: (@Composable () -> Unit)?,
 ) {
     val press = onOpen ?: onPick
     FieldRow(
         Icons.Outlined.Person,
+        wideAction = onMyWay,
         action = {
             if (onOpenConversation != null) {
                 RowIcon(Icons.AutoMirrored.Outlined.Chat, t("contactsTasks.openConversation"), onOpenConversation)
@@ -417,15 +466,18 @@ internal fun RowIcon(icon: ImageVector, label: String, onClick: () -> Unit) {
     }
 }
 
-/** "You", "Sam and Maria" or "Sam and 3 more". */
-@Composable
-private fun peopleText(ids: List<String>, choices: TaskChoices): String {
-    val teammate = t("contactsTasks.teammate")
-    val you = t("contactsTasks.you")
+/** Everybody by name, where [you] is whoever is looking. */
+internal fun peopleNames(ids: List<String>, choices: TaskChoices, you: String, teammate: String): List<String> {
     val known = taskAssigneeNames(ids, choices.profiles) { id ->
         choices.people?.firstOrNull { it.user_id == id }?.display_name?.ifBlank { null }
     }
-    val names = ids.mapIndexed { index, id -> if (id == choices.meUserId) you else known[index] ?: teammate }
+    return ids.mapIndexed { index, id -> if (id == choices.meUserId) you else known[index] ?: teammate }
+}
+
+/** "You", "Sam and Maria" or "Sam and 3 more". */
+@Composable
+private fun peopleText(ids: List<String>, choices: TaskChoices): String {
+    val names = peopleNames(ids, choices, you = t("contactsTasks.you"), teammate = t("contactsTasks.teammate"))
     return when (names.size) {
         1 -> names.single()
         2, 3 -> names.dropLast(1).joinToString(", ") + t("contactsTasks.andJoiner") + names.last()

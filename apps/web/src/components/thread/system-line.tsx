@@ -40,6 +40,8 @@ export function eventSentence(
   messageBody: (messageId: string) => string | undefined = () => undefined,
   t: Translate = EN,
   locale: Locale = DEFAULT_LOCALE,
+  /** The business's, for a task's times. */
+  timeZone?: string,
 ): string {
   const actor = memberName(event.actor_user_id);
   // The product name, never translated.
@@ -139,7 +141,7 @@ export function eventSentence(
     case "task_attachment_added":
     case "task_attachment_removed": {
       return (
-        taskEventSentence(event, by, memberName, t) ??
+        taskEventSentence(event, by, memberName, t, timeZone) ??
         t("thread.sysTaskUpdated", { by })
       );
     }

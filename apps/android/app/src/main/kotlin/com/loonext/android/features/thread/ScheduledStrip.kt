@@ -43,6 +43,7 @@ import com.loonext.android.core.scheduled.ScheduledSend
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.core.time.TwoClocks
 import com.loonext.android.core.time.parseServerTime
+import com.loonext.android.core.time.zoneOf
 import com.loonext.android.features.compose.QuietHoursScheduleDialog
 import com.loonext.android.features.compose.ScheduleOutcome
 import com.loonext.android.features.compose.SendLaterPicker
@@ -334,9 +335,9 @@ internal fun scheduledMediaLabel(row: ScheduledMessage, locale: String): String?
 internal fun sendAtOf(row: ScheduledMessage, locale: String, inSentence: Boolean = false): String {
     val at = parseServerTime(row.send_at) ?: return "Scheduled"
     val here = ZoneId.systemDefault()
-    val zone = runCatching { ZoneId.of(row.clock_timezone) }.getOrElse { here }
+    val zone = zoneOf(row.clock_timezone) ?: here
     fun said(on: ZonedDateTime) =
-        if (inSentence) formatWhen(TaskWhen(on.toLocalDate(), on, booked = false), ZonedDateTime.now(on.zone), locale)
+        if (inSentence) formatWhen(TaskWhen(on.toLocalDate(), on, booked = false), ZonedDateTime.now(on.zone), locale, phone = on.zone)
         else sendAtLabel(at, on.zone)
     val theirs = at.atZone(zone)
     val ours = at.atZone(here)

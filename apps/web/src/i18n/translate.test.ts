@@ -5,14 +5,10 @@ import { makeTranslate } from "./translate";
 import type { MessageKey } from "./translate";
 
 it("preserves placeholder text inside inserted titles", () => {
-  const titles = { first: "{second}", second: "{first}" };
+  const names = { when: "{who}", who: "{when}" };
 
-  expect(makeTranslate("en")("tasks.deleteSummaryAnd", titles)).toBe(
-    "{second} and {first}",
-  );
-  expect(makeTranslate("fr-CA")("tasks.deleteSummaryAnd", titles)).toBe(
-    "{second} et {first}",
-  );
+  expect(makeTranslate("en")("trash.deletedByLine", names)).toBe("Deleted {who} by {when}");
+  expect(makeTranslate("fr-CA")("trash.deletedByLine", names)).toBe("Supprimé {who} par {when}");
 });
 
 it("keeps French quotation marks on the line of the words they hold", () => {

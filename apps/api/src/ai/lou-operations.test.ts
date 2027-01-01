@@ -353,6 +353,17 @@ describe("the model can be told what each one takes", () => {
     expect(all.join("").length).toBeLessThan(40_000);
   });
 
+  it("says a value that may be left empty, and a list of fixed values, in one line", () => {
+    const task = louOperation("PATCH /v1/tasks/:id");
+    const properties = (task === undefined ? null : louRequestShape(task).body?.properties) as Record<string, unknown>;
+    expect(properties.due_on).toEqual({ type: ["string", "null"], format: "date" });
+    expect(properties.contact_id).toEqual({ type: ["string", "null"], format: "uuid" });
+    const shape = JSON.stringify(properties);
+    expect(shape).toContain('"nth":{"type":"number","enum":[1,2,3,4,-1]}');
+    expect(shape).toContain('"enum":["message","contact","company","manual",null]');
+    expect(shape).not.toContain("anyOf");
+  });
+
   it("says what each one does in a line the model can read", () => {
     for (const operation of LOU_OPERATIONS) {
       expect(operation.says.length, operation.op).toBeGreaterThan(10);
@@ -485,6 +496,7 @@ describe("a change that is no text can still reach a customer", () => {
     ["PATCH /v1/messages/:id", { done: true }, ["visit_time", "rating_ask"], "customer_or_money"],
     ["POST /v1/trash/restore", { kind: "file", id: "f" }, [], "crew_change"],
     ["POST /v1/trash/restore", { kind: "contact", id: "c" }, [], "crew_change"],
+    ["POST /v1/trash/restore", { kind: "task", id: "t" }, ["visit_time"], "customer_or_money"],
     ["POST /v1/trash/restore", { kind: "message", id: "m" }, ["visit_time"], "customer_or_money"],
     ["POST /v1/trash/restore", { kind: "conversation", id: "c" }, ["visit_time", "texts_return"], "customer_or_money"],
     ["PUT /v1/planner/bookings", { from: "2026-01-05", to: "2026-01-11" }, ["visit_time"], "customer_or_money"],

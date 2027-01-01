@@ -27,7 +27,7 @@ should not, and the distinction is not stylistic:
 | Kind of action | Guard | Why |
 |---|---|---|
 | **Reversible state flip** — spam, assignment, done, open/closed | **Undo toast** | The prior value still exists. A confirmation on something frequent and reversible is friction that trains people to click through confirmations. |
-| **Deletion that destroys data** — a contact, a task, a template | **Confirmation** | There is nothing to flip back to. The pause is the only protection, and it is worth the interruption because the action is rare. |
+| **Deletion that destroys data** — a file, a template | **Confirmation** | There is nothing to flip back to. The pause is the only protection, and it is worth the interruption because the action is rare. |
 | **Self-reversing control** — removing a tag chip, toggling read | **Neither** | The control that undoes it is the control that did it, still on screen, one click away. A toast would be noise. |
 
 **Undo is not "better" than confirmation.** They protect against different
@@ -73,6 +73,7 @@ toast on something that just vanished is the only way back.
 | Delete a message or note (#691) | yes | **undo** ⁵ | **undo** ⁵ | **undo** ⁵ |
 | Delete a conversation (#691) | yes (leaves the inbox) | **undo** ⁵ | **undo** ⁵ | **undo** ⁵ |
 | Delete a call or a voicemail (#691) | yes | **undo** ⁵ | **undo** ⁵ | **undo** ⁵ |
+| Delete a task, or several (D300) | yes (leaves every list) | **undo** ⁵ | **undo** ⁵ | **undo** ⁵ |
 
 ¹ Added by this audit. Web's status control and iOS's swipe-close both changed
 status with no undo at all, while Android had offered one since its swipe
@@ -98,7 +99,6 @@ checkbox you can just tap again is noise on a small screen.
 | Action | W | A | I | Where |
 |---|:-:|:-:|:-:|---|
 | Delete a file / attachment | **confirm** ² | confirm | confirm | `task-attachments.tsx`, `DeleteFileDialog.kt`, `Composer.swift` |
-| Delete a task | confirm | confirm with notes or files | confirm with notes or files | `task-detail-panel.tsx`, `TaskDetailScreen.kt`, `TaskDetailView.swift` |
 | Delete a contact | confirm | confirm | confirm | `contacts/[id]/page.tsx`, `ContactDetailScreen.kt`, `ContactDetailView.swift` |
 | Delete a template | confirm | confirm | confirm | `settings/templates/page.tsx`, `TemplatesSection.{kt,swift}` |
 | Leave the workspace | confirm | confirm | confirm | `leave-workspace-row.tsx`, `LeaveWorkspaceRow.{kt,swift}` |
@@ -129,7 +129,7 @@ The undo of a bulk contact tag or untag is the other tag action over the rows
 contact **delete** asks first and states the count, per §1 and §4. The contacts go
 to the Trash, so it offers an undo as well.
 
-⁵ Added by #691. A delete of a message, conversation, call or voicemail is not a
+⁵ Added by #691. A delete of a message, conversation, call, voicemail or task is not a
 destruction at the moment of the tap: the item moves to the Trash for 30 days, so
 the prior state exists and the guard is an undo toast (undo is `POST
 /v1/trash/restore`). A SENT text keeps a confirmation first on the phones, because
@@ -137,7 +137,8 @@ the copy has to say it is removed from Loonext only and the customer still has i
 The **final** step is the destructive one and gets the confirmation: **Delete
 forever** (Trash, a confirm dialog and a code for the person's own sign-in, D308) and the daily
 expiry that erases what has sat in the Trash 30 days. Bulk delete in the inbox
-(web) states the count in its confirmation and then offers one undo for the lot.
+(web) states the count in its confirmation and then offers one undo for the lot. A task
+that repeats asks which ones are meant, and that is a choice rather than a warning.
 Everything is gated by `records.delete`, and every delete, restore and purge
 writes a content-free audit event. Trash is in the web sidebar and is its own screen
 on Android and iOS (#735).

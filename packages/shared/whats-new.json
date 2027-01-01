@@ -10,6 +10,136 @@
   ],
   "entries": [
     {
+      "id": "doneSaysWhen",
+      "date": "2026-12-28",
+      "href": "/tasks",
+      "en": {
+        "title": "See when work was finished",
+        "body": "A finished task says the day and time it was done, and by whom. What was finished last is on top, in Tasks and on the customer’s page. Handy when a customer calls about it, or when you send the bill."
+      },
+      "fr": {
+        "title": "Voyez quand le travail a été terminé",
+        "body": "Une tâche terminée dit le jour, l’heure et par qui. La dernière terminée est en haut, dans Tâches et sur la page du client. Pratique quand un client appelle à ce sujet ou quand vous envoyez la facture."
+      }
+    },
+    {
+      "id": "deletedTasksComeBack",
+      "date": "2026-12-28",
+      "href": "/tasks",
+      "en": {
+        "title": "Bring back a deleted task",
+        "body": "Deleted a task by mistake? Press Undo, or open the Trash within 30 days and restore it. It comes back with its notes, photos and visits, and a customer who was told it’s canceled hears that it’s on again."
+      },
+      "fr": {
+        "title": "Récupérez une tâche supprimée",
+        "body": "Tâche supprimée par erreur ? Touchez Annuler, ou restaurez-la depuis la corbeille dans les 30 jours. Elle revient avec ses notes, photos et visites, et le client averti de l’annulation apprend que c’est maintenu."
+      }
+    },
+    {
+      "id": "onMyWayFromTask",
+      "date": "2026-12-28",
+      "href": "/tasks",
+      "en": {
+        "title": "Say you’re on your way from the task",
+        "body": "On the day of a visit, open the task and press On my way beside the customer’s name. Pick how many minutes, and they get the text. The task then tells everybody who is on the way, and about when."
+      },
+      "fr": {
+        "title": "Dites « En route » depuis la tâche",
+        "body": "Le jour de la visite, ouvrez la tâche et touchez En route à côté du nom du client. Choisissez les minutes et le client reçoit le texto. La tâche dit ensuite à tout le monde qui est en route, et vers quelle heure."
+      }
+    },
+    {
+      "id": "doThisAgain",
+      "date": "2026-12-28",
+      "href": "/tasks",
+      "en": {
+        "title": "Yearly work comes back by itself",
+        "body": "Finished a yearly service? Open the task, press Do this again and pick every 3 months, every 6 months or every year. It comes back by itself with the customer and the address, and opens the last one with its photos."
+      },
+      "fr": {
+        "title": "L’entretien annuel revient tout seul",
+        "body": "Un entretien annuel est terminé? Ouvrez la tâche, touchez Refaire cette tâche, puis tous les 3 mois, tous les 6 mois ou chaque année. Elle revient avec le client et l’adresse, et ouvre la dernière avec ses photos."
+      }
+    },
+    {
+      "id": "weekCarriesOn",
+      "date": "2026-12-28",
+      "href": "/tasks/planner",
+      "en": {
+        "title": "Next week from last week",
+        "body": "Work that ran for several days goes on. Open next week in the Planner and press Book all: those tasks come first, with the same days, hours and people. Untick what is finished, and book the rest in one press."
+      },
+      "fr": {
+        "title": "La semaine prochaine, comme celle d’avant",
+        "body": "Un travail de plusieurs jours continue. Ouvrez la semaine prochaine dans le Planificateur et touchez Tout planifier : mêmes jours, mêmes heures, mêmes personnes. Décochez ce qui est terminé et planifiez le reste."
+      }
+    },
+    {
+      "id": "chaseFromForYou",
+      "date": "2026-12-28",
+      "href": "/for-you",
+      "en": {
+        "title": "Chase a quote from For you",
+        "body": "Press a quote with no answer to note that they said yes. A quote, a reminder or a payment request that never reached your customer says so now, and “Send again” tries once more."
+      },
+      "fr": {
+        "title": "Relancez un devis depuis Pour vous",
+        "body": "Touchez un devis sans réponse pour noter un oui. Un devis, un rappel ou une demande de paiement qui n’a jamais atteint votre client le dit maintenant, et « Renvoyer » réessaie."
+      }
+    },
+    {
+      "id": "bookFromTheTask",
+      "date": "2026-12-28",
+      "href": "/tasks",
+      "en": {
+        "title": "Book a visit without leaving the task",
+        "body": "A task shows every visit still ahead. Press one to change the time or who goes. Does it take longer? Press “Add a day”: the same people and hours are filled in. Undo puts anything back."
+      },
+      "fr": {
+        "title": "Planifiez une visite sans quitter la tâche",
+        "body": "Une tâche montre toutes les visites à venir. Touchez-en une pour changer l’heure ou qui y va. Un jour de plus? « Ajouter un jour » reprend les mêmes personnes et heures. « Annuler » remet tout."
+      }
+    },
+    {
+      "id": "crewsShareARow",
+      "date": "2026-12-28",
+      "href": "/tasks/planner",
+      "en": {
+        "title": "A crew is one row in the Planner",
+        "body": "People who go to the same visits share a row, so three crews fit on one phone screen. Press their names to book a task for all of them, or to move their visits together."
+      },
+      "fr": {
+        "title": "Une équipe tient sur une ligne dans le Planificateur",
+        "body": "Les personnes qui vont aux mêmes visites partagent une ligne. Touchez leurs noms pour leur planifier une tâche à toutes, ou pour déplacer leurs visites ensemble."
+      }
+    },
+    {
+      "id": "plannerOpensAhead",
+      "date": "2026-12-28",
+      "href": "/tasks/planner",
+      "en": {
+        "title": "The Planner opens where the work is",
+        "body": "Open it on a Friday evening or a Sunday and you see Monday, not a week that is over. Every visit says whose it is and the street. Book all keeps weekends free until you say you work them."
+      },
+      "fr": {
+        "title": "Le Planificateur s’ouvre là où il y a du travail",
+        "body": "Ouvrez-le un vendredi soir ou un dimanche : vous voyez lundi. Chaque visite dit pour qui elle est et la rue. « Tout planifier » garde la fin de semaine libre tant que vous n’y inscrivez pas d’heures."
+      }
+    },
+    {
+      "id": "quotesFollowUp",
+      "date": "2026-12-28",
+      "href": "/inbox",
+      "en": {
+        "title": "Quotes follow up for you",
+        "body": "Tick “Remind them after 3 and 7 days” when you write a quote. The reminders stop when the customer answers. If they say yes in a call, press the quote and choose “They said yes”."
+      },
+      "fr": {
+        "title": "Les devis font leur propre suivi",
+        "body": "Cochez « Envoyer un rappel après 3 et 7 jours » en écrivant un devis. Les rappels s’arrêtent quand le client répond. S’il dit oui au téléphone, touchez le devis et choisissez « Le client a dit oui »."
+      }
+    },
+    {
       "id": "automaticTextsStartOff",
       "date": "2026-12-28",
       "href": "/settings/automatic-texts",

@@ -3,6 +3,56 @@
 let whatsNewGeneratedEntries: [WhatsNewEntry] = [
     WhatsNewEntry(
         date: "2026-12-28",
+        title: "whatsNew.doneSaysWhenTitle",
+        body: "whatsNew.doneSaysWhenBody"
+    ),
+    WhatsNewEntry(
+        date: "2026-12-28",
+        title: "whatsNew.deletedTasksComeBackTitle",
+        body: "whatsNew.deletedTasksComeBackBody"
+    ),
+    WhatsNewEntry(
+        date: "2026-12-28",
+        title: "whatsNew.onMyWayFromTaskTitle",
+        body: "whatsNew.onMyWayFromTaskBody"
+    ),
+    WhatsNewEntry(
+        date: "2026-12-28",
+        title: "whatsNew.doThisAgainTitle",
+        body: "whatsNew.doThisAgainBody"
+    ),
+    WhatsNewEntry(
+        date: "2026-12-28",
+        title: "whatsNew.weekCarriesOnTitle",
+        body: "whatsNew.weekCarriesOnBody"
+    ),
+    WhatsNewEntry(
+        date: "2026-12-28",
+        title: "whatsNew.chaseFromForYouTitle",
+        body: "whatsNew.chaseFromForYouBody"
+    ),
+    WhatsNewEntry(
+        date: "2026-12-28",
+        title: "whatsNew.bookFromTheTaskTitle",
+        body: "whatsNew.bookFromTheTaskBody"
+    ),
+    WhatsNewEntry(
+        date: "2026-12-28",
+        title: "whatsNew.crewsShareARowTitle",
+        body: "whatsNew.crewsShareARowBody"
+    ),
+    WhatsNewEntry(
+        date: "2026-12-28",
+        title: "whatsNew.plannerOpensAheadTitle",
+        body: "whatsNew.plannerOpensAheadBody"
+    ),
+    WhatsNewEntry(
+        date: "2026-12-28",
+        title: "whatsNew.quotesFollowUpTitle",
+        body: "whatsNew.quotesFollowUpBody"
+    ),
+    WhatsNewEntry(
+        date: "2026-12-28",
         title: "whatsNew.automaticTextsStartOffTitle",
         body: "whatsNew.automaticTextsStartOffBody"
     ),
@@ -10,55 +60,5 @@ let whatsNewGeneratedEntries: [WhatsNewEntry] = [
         date: "2026-12-27",
         title: "whatsNew.codeBeforeDeletingTitle",
         body: "whatsNew.codeBeforeDeletingBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-12-27",
-        title: "whatsNew.forYouInOneListTitle",
-        body: "whatsNew.forYouInOneListBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-12-27",
-        title: "whatsNew.inviteWithALinkTitle",
-        body: "whatsNew.inviteWithALinkBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-12-27",
-        title: "whatsNew.textsThatDidNotSendTitle",
-        body: "whatsNew.textsThatDidNotSendBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-12-27",
-        title: "whatsNew.olderIphonesTitle",
-        body: "whatsNew.olderIphonesBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-12-26",
-        title: "whatsNew.whatTheyNeedFirstTitle",
-        body: "whatsNew.whatTheyNeedFirstBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-12-26",
-        title: "whatsNew.taskChecklistsTitle",
-        body: "whatsNew.taskChecklistsBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-12-26",
-        title: "whatsNew.anyTextLaterTitle",
-        body: "whatsNew.anyTextLaterBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-12-26",
-        title: "whatsNew.quoteFromTheirPageTitle",
-        body: "whatsNew.quoteFromTheirPageBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-12-26",
-        title: "whatsNew.planTheWeekTitle",
-        body: "whatsNew.planTheWeekBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-12-24",
-        title: "whatsNew.tasksOneListTitle",
-        body: "whatsNew.tasksOneListBody"
     ),
 ]

@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -125,6 +126,8 @@ internal fun TitleWithArrow(
     color: Color,
     fontWeight: FontWeight,
     arrowColor: Color = color,
+    style: TextStyle = MaterialTheme.typography.bodyMedium,
+    maxLines: Int = 2,
 ) {
     val size = with(LocalDensity.current) { IconSize.Small.toSp() }
     val icon = arrow?.let { vector ->
@@ -143,10 +146,10 @@ internal fun TitleWithArrow(
         // The arrow stands in the text as a character nobody should hear.
         Modifier.clearAndSetSemantics { text = AnnotatedString(title) },
         inlineContent = if (icon == null) emptyMap() else mapOf(ARROW to icon),
-        style = MaterialTheme.typography.bodyMedium,
+        style = style,
         fontWeight = fontWeight,
         color = color,
-        maxLines = 2,
+        maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
     )
 }

@@ -42,7 +42,7 @@ final class MessageAutomationTests: XCTestCase {
     }
 
     func testEveryAutomationHasItsOwnNameInBothLanguages() {
-        XCTAssertEqual(messageAutomations.count, 7)
+        XCTAssertEqual(messageAutomations.count, 8)
         let english = messageAutomations.map { messageAutomationName($0) }
         let french = messageAutomations.map { messageAutomationName($0, fr) }
         XCTAssertFalse(english.contains(where: { $0 == nil }))
@@ -89,7 +89,7 @@ final class MessageAutomationTests: XCTestCase {
     func testTheAutomationKeysExistInBothCatalogues() {
         let keys = AppStrings.en.keys.filter { $0.hasPrefix("thread.automation") }
             + ["thread.sentAutomatically", "thread.sentAutomaticallyBy"]
-        XCTAssertEqual(keys.count, 9)
+        XCTAssertEqual(keys.count, 10)
         for key in keys {
             XCTAssertNotNil(AppStrings.frCA[key], key)
         }

@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.features.tasks.TaskTestServer
+import com.loonext.android.ui.common.keepPicture
 import com.loonext.android.ui.theme.LoonextTheme
 import java.time.Duration
 import java.time.Instant
@@ -24,6 +25,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w390dp-h1200dp")
@@ -53,6 +55,11 @@ class TrashScreenTest {
             row(
                 "file", "f1", Duration.ofDays(10),
                 """{"contact_name":"Priya Nair","file_name":"IMG_4021.jpg","content_type":"image/jpeg"}""",
+            ),
+            row(
+                "task", "t9", Duration.ofDays(29),
+                """{"contact_name":"Maria Alvarez","number":9,"title":"Service the furnace","later":2,
+                    "scheduled_at":"${Instant.now().plus(Duration.ofDays(3))}"}""",
             ),
         )
         server.answer("GET /v1/trash", """{"data":[${rows.joinToString()}],"next_cursor":null}""")
@@ -114,6 +121,26 @@ class TrashScreenTest {
         }
         compose.onAllNodesWithText("Priya Nair").assertCountEquals(2)
         waitToSee(hasText("Restore"))
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-xhdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `a task goes by its name, and says what its customer is told once it is back`() {
+        server.answer(
+            "POST /v1/trash/restore",
+            """{"kind":"task","id":"t9","correction":{"id":"s1","body":"You're booked.","recipient":"Maria"}}""",
+        )
+        compose.keepPicture("a task in the Trash")
+        press("Service the furnace")
+        waitFor("Includes the 2 after it")
+        assertEquals(1, count("Booked "))
+        waitToSee(hasContentDescription("by Sam Okafor", substring = true))
+        compose.keepPicture("a deleted task")
+        press("Restore")
+        waitFor("Restored. Maria will be told about the schedule change.")
+        assertTrue(server.sent.single().contains(""""kind":"task","id":"t9""""))
+        assertEquals(0, count("Service the furnace"))
     }
 
     @Test

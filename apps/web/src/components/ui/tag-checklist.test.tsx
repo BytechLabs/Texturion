@@ -41,18 +41,25 @@ describe(TagChecklist, () => {
   it("removes a tag every item has and adds one only some have", () => {
     const onToggle = open([["warranty"], ["warranty", "vip"]]);
     fireEvent.click(item("Warranty"));
-    expect(onToggle).toHaveBeenLastCalledWith(TAGS[0], "remove");
+    expect(onToggle).toHaveBeenLastCalledWith(TAGS[0], "remove", expect.any(Function));
     fireEvent.click(item("VIP"));
-    expect(onToggle).toHaveBeenLastCalledWith(TAGS[1], "add");
+    expect(onToggle).toHaveBeenLastCalledWith(TAGS[1], "add", expect.any(Function));
   });
 
   it("lets a filter selection take back a tag it just added", () => {
     const onToggle = open(null);
     expect(item("VIP").getAttribute("aria-checked")).toBe("mixed");
     fireEvent.click(item("VIP"));
-    expect(onToggle).toHaveBeenLastCalledWith(TAGS[1], "add");
+    expect(onToggle).toHaveBeenLastCalledWith(TAGS[1], "add", expect.any(Function));
     fireEvent.click(item("VIP"));
-    expect(onToggle).toHaveBeenLastCalledWith(TAGS[1], "remove");
+    expect(onToggle).toHaveBeenLastCalledWith(TAGS[1], "remove", expect.any(Function));
+  });
+
+  it("takes the tick back when it wasn't saved", () => {
+    const onToggle = open([["warranty"], ["warranty"]], vi.fn((_tag, _action, failed: () => void) => failed()));
+    fireEvent.click(item("VIP"));
+    expect(onToggle).toHaveBeenCalledOnce();
+    expect(item("VIP").getAttribute("aria-checked")).toBe("false");
   });
 
   it("says so when there are no tags", () => {

@@ -8,7 +8,7 @@ type Block = StoredPlan["blocks"][number];
 /** Monday to Sunday, 8 to 5 in Los Angeles, with the weekend off. It is Monday at 6. */
 const DATES = Array.from({ length: 14 }, (_, index) => `2026-12-${String(7 + index).padStart(2, "0")}`);
 const NOW = Date.parse("2026-12-07T14:00:00Z");
-const [MONDAY, TUESDAY, , THURSDAY] = DATES;
+const [MONDAY, TUESDAY, WEDNESDAY, THURSDAY] = DATES;
 const at = (date: string, hour: number) => new Date(Date.parse(`${date}T08:00:00Z`) + hour * 3_600_000).toISOString();
 
 const visit = (task_id: string, assignee_id: string | null, date: string, from: number, to: number): Block => ({
@@ -38,6 +38,7 @@ function filled(stored: StoredPlan, people?: string[], recent: Block[] = []) {
 }
 
 const sam = { assignee_ids: ["sam"] };
+const shifted = (iso: string) => new Date(Date.parse(iso) + 7 * 86_400_000).toISOString().slice(0, 10);
 
 describe(fillWeek, () => {
   it("gives everything still to book a time, one after the other, and leaves the rest alone", () => {
@@ -65,6 +66,15 @@ describe(fillWeek, () => {
   it("goes earlier rather than late when the day it is due is full", () => {
     expect(filled(plan({ job: {}, quote: { ...sam, due_on: TUESDAY } }, [visit("job", "sam", TUESDAY, 8, 17)])))
       .toContain(`quote ${MONDAY} 08:00 10:00 sam`);
+  });
+
+  it("keeps weekends free until somebody sets hours", () => {
+    const [saturday, nextMonday] = [DATES[5], DATES[7]];
+    const stored = plan({ one: sam, two: { ...sam, dispatch_estimate: 480 } }, DATES.slice(0, 5).map((date) => visit("job", "sam", date, 8, 15)), null);
+    const never = { ...stored, days: stored.days.map((day) => ({ ...day, closed: false })) };
+    expect(filled(never)).toEqual([`one ${MONDAY} 15:00 17:00 sam`, `two ${nextMonday} 08:00 16:00 sam`]);
+    const works = { [saturday]: { start: at(saturday, 8), end: at(saturday, 17), breaks: [] } };
+    expect(filled({ ...never, members: [{ id: "sam", name: "Sam", availability: works }] })).toContain(`two ${saturday} 08:00 16:00 sam`);
   });
 
   it("finds a time when the whole crew is free", () => {
@@ -97,6 +107,52 @@ describe(fillWeek, () => {
     expect(filled(plan({ paint: sam }, [], null))).toEqual([`paint ${MONDAY} 08:00 10:00 sam`]);
     const stored = plan({ paint: { ...sam, dispatch_estimate: 700 } });
     expect(fillWeek(stored, [], undefined, NOW)).toMatchObject({ visits: [], save: [], left: 1 });
+  });
+
+  describe("a job that ran for days last week", () => {
+    const [LAST_MONDAY, LAST_TUESDAY, LAST_THURSDAY] = ["2026-11-30", "2026-12-01", "2026-12-03"];
+    const again = { last_visit_ends: at(LAST_THURSDAY, 12), days_before: 3 };
+    const ran = [
+      visit("house", "mia", LAST_MONDAY, 7, 16), { ...visit("house", "sam", LAST_MONDAY, 7, 16), id: "two" },
+      visit("house", "sam", LAST_TUESDAY, 7, 16), visit("house", "sam", LAST_THURSDAY, 8, 12),
+      visit("house", "sam", "2026-11-24", 8, 12), visit("sink", "sam", LAST_TUESDAY, 16, 17),
+    ];
+    const carry = (stored: StoredPlan, recent = ran) => fillWeek(stored, recent, undefined, NOW, true);
+    const lines = ({ visits }: ReturnType<typeof fillWeek>) =>
+      visits.map(({ title, date, start, end, assignee_ids, carried }) => [title, date, start, end, ...assignee_ids, ...(carried ? ["again"] : [])].join(" "));
+
+    it("comes again on the same weekdays, at the same hours, with the same people", () => {
+      const stored = plan({ house: again, sink: { ...sam, last_visit_ends: at(LAST_TUESDAY, 17), days_before: 1 } });
+      expect(lines(carry(stored))).toEqual([
+        `house ${MONDAY} 07:00 16:00 mia sam again`, `house ${TUESDAY} 07:00 16:00 sam again`,
+        `sink ${WEDNESDAY} 08:00 10:00 sam`, `house ${THURSDAY} 08:00 12:00 sam again`,
+      ]);
+      expect(carry(stored).save).toHaveLength(5);
+      expect(filled(stored, undefined, ran)).toContain(`house ${MONDAY} 08:00 10:00 mia`);
+    });
+
+    it("leaves out whoever is away or busy, and a day with nobody left", () => {
+      const off = { [MONDAY]: { start: null, end: null, breaks: [] }, [TUESDAY]: { start: null, end: null, breaks: [] } };
+      const stored = plan({ house: again, roof: { ...sam, last_visit_ends: at(THURSDAY, 9) } }, [visit("roof", "sam", THURSDAY, 8, 9)]);
+      const away = { ...stored, members: stored.members.map((member) => member.id === "sam" ? { ...member, availability: off } : member) };
+      expect(lines(carry(away))).toEqual([`house ${MONDAY} 07:00 16:00 mia again`]);
+    });
+
+    it("also goes on in a week that is planned before this one is over", () => {
+      const nextWeek = plan({ house: { last_visit_ends: at(DATES[3], 12), days_before: 3 } });
+      const ahead = { ...nextWeek, days: nextWeek.days.slice(7) };
+      const now = ran.slice(0, 4).map((block) => ({ ...block, starts_at: at(shifted(block.starts_at), 8), ends_at: at(shifted(block.starts_at), 12) }));
+      expect(lines(carry(ahead, now)).map((line) => line.split(" ")[1])).toEqual([DATES[7], DATES[8], DATES[10]]);
+      expect(fillWeek(ahead, now, undefined, NOW).visits).toEqual([]);
+    });
+
+    it("tells the customer about the first day only when they don't expect one", () => {
+      const customer_text = { customer: "Ana", on: true };
+      const stored = plan({ house: { ...again, customer_text } }, [], 8);
+      expect(carry({ ...stored, days: stored.days.slice(1) }).texts).toEqual(["house"]);
+      const expects = plan({ house: { ...again, customer_text, next_visit_starts: at(MONDAY, 7) } });
+      expect(carry({ ...expects, days: expects.days.slice(1) }).texts).toEqual([]);
+    });
   });
 
   it("tells the customers who get texts, when there is time to", () => {

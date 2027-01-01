@@ -36,7 +36,7 @@ final class BookingSheetTests: XCTestCase {
                 start: BookingStart(taskId: "t1", date: "2026-12-29"),
                 loadWeek: { _ in week },
                 onBook: { _, _ in nil },
-                onRemove: { _, _ in },
+                onRemove: { _, _ in nil },
                 onOpenTask: { _ in }
             )
         }
@@ -46,10 +46,32 @@ final class BookingSheetTests: XCTestCase {
                 start: BookingStart(booking: week.bookings[0]),
                 loadWeek: { _ in week },
                 onBook: { _, _ in nil },
-                onRemove: { _, _ in },
+                onRemove: { _, _ in nil },
                 onOpenTask: { _ in }
             )
         }
+        // From the task's own page. Its name opens nothing there, and its repeat is behind the sheet.
+        try await keepPictures("change a visit from its task", height: 844) { _ in
+            BookingSheet(
+                week: week,
+                start: BookingStart(taskId: "t1", booking: week.bookings[0]),
+                loadWeek: { _ in week },
+                onBook: { _, _ in nil },
+                onRemove: { _, _ in nil },
+                onOpenTask: nil
+            )
+        }
+        try await keepPictures("add a day to a job", height: 844) { _ in
+            BookingSheet(
+                week: week,
+                start: BookingStart(taskId: "t1", after: week.bookings[0]),
+                loadWeek: { _ in week },
+                onBook: { _, _ in nil },
+                onRemove: { _, _ in nil },
+                onOpenTask: nil
+            )
+        }
+        try await keepPictures("visits of two people", height: 420) { _ in visitsOfTwoPeople() }
         try await keepPictures("move a day", height: 844) { _ in
             MoveDaySheet(
                 week: week,
@@ -81,7 +103,7 @@ final class BookingSheetTests: XCTestCase {
             MoveDaySheet(
                 week: week,
                 date: "2026-12-28",
-                startWith: "Sam",
+                people: ["Sam"],
                 loadWeek: { _ in week },
                 loadMove: { _ in
                     DayMove(
@@ -107,6 +129,28 @@ final class BookingSheetTests: XCTestCase {
                 load: { _, _ in Self.filledWeek },
                 onBook: { _, _ in }
             )
+        }
+    }
+
+    func testTimesPickedOnAPhoneElsewhereNameTheirZone() async throws {
+        // Hours from any clock a test phone is set to.
+        let zone = try XCTUnwrap(TimeZone(identifier: "Asia/Tokyo"))
+        let days = (0 ..< 14).map { PlannerClock.shift("2026-12-21", by: $0) }
+        let week = PlannerWeek(today: "2026-12-24", days: days, people: [], tasks: [], bookings: [], more_tasks: false)
+        try await keepPictures("book a visit elsewhere", height: 844) { _ in
+            BookingSheet(
+                week: week,
+                start: BookingStart(date: "2026-12-29"),
+                loadWeek: { _ in week },
+                onBook: { _, _ in nil },
+                onRemove: { _, _ in nil },
+                onOpenTask: { _ in }
+            )
+            .environment(\.workspaceZone, zone)
+        }
+        let clock = TaskClock(in: zone)
+        try await keepPictures("a due time elsewhere", height: 844) { _ in
+            TaskDueSheet(initial: TaskDue(at: clock.now, clock: clock), clock: clock, onSave: { _ in })
         }
     }
 
@@ -163,16 +207,123 @@ final class BookingSheetTests: XCTestCase {
         }
     }
 
+    func testACrewOnTheSameVisitIsOneRow() async throws {
+        let date = "2026-12-28"
+        let days = (0 ..< 14).map { PlannerClock.shift(date, by: $0) }
+        let working = Dictionary(uniqueKeysWithValues: days.enumerated().map { index, day in
+            (day, PlannerDay(off: index % 7 > 4, start: "08:00", end: "17:00", free: "16:00"))
+        })
+        // The crews are busy until Wednesday, so Thursday is the first day with room.
+        let taken = Array(days.prefix(3))
+        let thursday = days[3]
+        let crews = [
+            "garage": ["Ana Silva", "Ben Carter", "Chris Doyle", "Dana Brightside"],
+            "driveway": ["Eli Novak", "Faye Lund", "Gus Romero"],
+            "drywall": ["Hana Ito", "Ivan Petrov", "Kai Brooks"],
+        ]
+        let names = crews.values.flatMap { $0 } + ["Jo Walsh", "Leo Park"]
+        func task(_ id: String, _ title: String, _ place: [String]) -> PlannerTask {
+            var task = PlannerTask(
+                id: id, title: title, due: nil, done: false, booked: true, minutes: nil, assignee_ids: []
+            )
+            task.place = place
+            return task
+        }
+        let week = PlannerWeek(
+            today: "2026-12-27",
+            days: days,
+            people: names.sorted().map { name in
+                PlannerPerson(id: name, name: name, hours: [:], own_hours: false, days: working)
+            },
+            tasks: [
+                task("garage", "Frame the garage", ["Mercer Homes", "41 Quarry Road"]),
+                task("driveway", "Pour the driveway", ["Dale Finch", "9 Harbour Lane"]),
+                task("drywall", "Drywall, second floor", ["Oak Street Dental", "220 Oak Street"]),
+            ],
+            bookings: crews.flatMap { crew in
+                crew.value.flatMap { name in
+                    taken.map { day in
+                        PlannerBooking(
+                            id: "\(name) \(day)", task_id: crew.key, assignee_id: name, date: day, start: "08:00",
+                            end: "16:00"
+                        )
+                    }
+                }
+            },
+            more_tasks: false
+        )
+        XCTAssertEqual(week.rows(on: [date]).map(\.people.count), [4, 3, 3, 1, 1])
+        try await keepPictures("crews in the planner", height: 844) { _ in
+            VStack(spacing: 20) {
+                PlannerDayCard(
+                    week: week, date: date, onBook: { _ in }, onMove: { _ in }, canSetOff: { _ in true },
+                    onTimeOff: { _ in }, onOpen: { _ in }
+                )
+                Spacer()
+            }
+            .padding(18)
+            .background(BrandColor.canvas)
+        }
+        let crew = crews["garage"] ?? []
+        try await keepPictures("move a crew's visits", height: 844) { _ in
+            MoveDaySheet(
+                week: week,
+                date: date,
+                people: crew,
+                loadWeek: { _ in week },
+                loadMove: { ask in
+                    XCTAssertEqual(ask.person, "Ana Silva")
+                    return DayMove(
+                        to: thursday,
+                        visits: [
+                            MovedVisit(
+                                task_id: "garage", title: "Frame the garage", date: thursday, start: "08:00",
+                                end: "16:00", assignee_ids: crew
+                            ),
+                        ],
+                        save: [],
+                        remove: ["Ana Silva"],
+                        texts: ["garage"],
+                        full: ["2026-12-29", "2026-12-30"]
+                    )
+                },
+                onMove: { _, _ in }
+            )
+        }
+        try await keepPictures("book a task for a crew", height: 844) { _ in
+            BookingSheet(
+                week: week,
+                start: BookingStart(taskId: "garage", assigneeIds: crew, date: date),
+                loadWeek: { _ in week },
+                onBook: { _, _ in nil },
+                onRemove: { _, _ in nil },
+                onOpenTask: { _ in }
+            )
+        }
+    }
+
     private static let filledWeek = FilledWeek(
         people: ["Sam"],
         visits: [
-            MovedVisit(
+            FilledVisit(
+                task_id: "garage", title: "Frame the garage", date: "2026-12-28", start: "08:00", end: "16:00",
+                assignee_ids: ["Dana", "Sam"], carried: true
+            ),
+            FilledVisit(
+                task_id: "garage", title: "Frame the garage", date: "2026-12-29", start: "08:00", end: "16:00",
+                assignee_ids: ["Dana", "Sam"], carried: true
+            ),
+            FilledVisit(
+                task_id: "garage", title: "Frame the garage", date: "2026-12-31", start: "08:00", end: "16:00",
+                assignee_ids: ["Dana", "Sam"], carried: true
+            ),
+            FilledVisit(
                 task_id: "t1", title: "Swap the water heater", date: "2026-12-29", start: "09:00", end: "12:00",
                 assignee_ids: ["Sam"]
             ),
-            MovedVisit(
+            FilledVisit(
                 task_id: "t2", title: "Mend the fence", date: "2026-12-30", start: "08:00", end: "10:00",
-                assignee_ids: ["Dana"]
+                assignee_ids: ["Sam"]
             ),
         ],
         save: [],
@@ -195,5 +346,111 @@ final class BookingSheetTests: XCTestCase {
                 )
             )
         }
+    }
+
+    /// The rows of a task that both go to tomorrow, one the day after, and nobody the day after that.
+    func testFinishedWorkCanBeDoneAgain() async throws {
+        func next(_ year: Int) -> OtherTask {
+            OtherTask(id: "t\(year)", when: TaskWhen(day: "\(year)-12-27", at: nil, booked: false))
+        }
+        let sam = AssigneeFace(id: "Sam", name: "Sam Rivera")
+        let priya = TaskCustomer(contactId: "c1", name: "Priya Shah")
+        var values = TaskFieldValues(people: [sam], customer: priya, address: "14 Birch Lane", isDone: true)
+        try await keepPictures("finished work to do again", height: 420) { _ in taskPage(values) }
+        values.nextOne = next(2027)
+        try await keepPictures("finished work that comes back", height: 420) { _ in taskPage(values) }
+        values.isDone = false
+        values.nextOne = nil
+        values.lastOne = next(2025)
+        values.repeatRule = TaskRepeatRule(kind: TaskRepeatKind.afterDone, unit: TaskRepeatUnit.month, every: 12)
+        try await keepPictures("work that came back", height: 480) { _ in taskPage(values) }
+    }
+
+    /// Its own page says when and by whom. In the list the newest is on top, each with its day.
+    func testFinishedWorkSaysWhenItWasDone() async throws {
+        let clock = TaskClock(in: .current)
+        func done(_ title: String, daysAgo: Int) -> TaskItem {
+            let at = encodeDueAt(Date(timeIntervalSinceNow: TimeInterval(-daysAgo) * 86_400))
+            return TaskItem(
+                id: title, company_id: "c1", message_id: nil, conversation_id: nil, title: title, description: "",
+                assigned_user_id: nil, due_at: nil, due_on: "2026-12-01", scheduled_at: nil, created_by_user_id: "u1",
+                created_at: at, updated_at: at, done: true, done_at: at, done_by_user_id: "u2", status: "done",
+                contact: nil, attachment_count: nil,
+                assignees: [TaskProfile(user_id: "u2", display_name: "Sam Rivera")]
+            )
+        }
+        let sam = AssigneeFace(id: "Sam", name: "Sam Rivera")
+        let finished = TaskWhen(day: "2026-12-24", at: Date(timeIntervalSince1970: 1_798_146_600), booked: false)
+        let values = TaskFieldValues(
+            booked: TaskWhen(day: "2026-12-24", at: Date(timeIntervalSince1970: 1_798_128_000), booked: true),
+            people: [sam], customer: TaskCustomer(contactId: "c1", name: "Priya Shah"), address: "14 Birch Lane",
+            isDone: true, finished: finished, finishedBy: sam
+        )
+        try await keepPictures("a finished task", height: 420) { _ in taskPage(values) }
+        let page = Page(data: [done("Fix faucet", daysAgo: 0), done("Flush tank", daysAgo: 3)], next_cursor: nil)
+        try await keepPictures("finished tasks in the list", height: 260) { _ in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    DoneTasksSection(
+                        done: page, failure: nil, loadingMore: false, clock: clock,
+                        context: TaskListContext(
+                            showsPeople: true, people: [], selection: nil, ticks: [:],
+                            onOpen: { _ in }, onTick: { _, _ in }, onAssign: { _ in }, onSelect: { _ in }
+                        ),
+                        onRetry: {}, onLoadMore: {}
+                    )
+                }
+            }
+            .background(BrandColor.canvas)
+        }
+    }
+
+    /// The customer's row on the day of the visit: before the text, on the way, and when it never arrived.
+    func testOnTheDayTheCustomerCanBeToldFromTheTask() async throws {
+        let clock = TaskClock(in: .current)
+        let today = VisitAhead(id: "b0", when: TaskWhen(day: clock.today, at: Date(), booked: true), crew: [])
+        var values = TaskFieldValues(
+            booked: today.when, visits: [today], customer: TaskCustomer(contactId: "c1", name: "Priya Shah"), address: "14 Birch Lane"
+        )
+        let choices = [10, 20, 30, 45].map { OnMyWayChoice(minutes: $0, text: "On my way - about \($0) minutes.") }
+        values.onMyWay = choices
+        try await keepPictures("on my way from the task", height: 420) { _ in taskPage(values) }
+        values.told = ToldCustomer(words: "Text not delivered", hasFailed: true)
+        try await keepPictures("on my way that never arrived", height: 440) { _ in taskPage(values) }
+        values.onMyWay = []
+        values.told = ToldCustomer(words: "Sam arrives about 9:20 AM")
+        try await keepPictures("on the way to a task", height: 440) { _ in taskPage(values) }
+    }
+
+    private func taskPage(_ values: TaskFieldValues) -> some View {
+        var actions = TaskFieldActions(
+            setDue: { _ in }, setPeople: { _ in }, setAddress: { _ in }, setNotes: { _ in }, setPriority: { _ in },
+            setRepeat: { _, _ in }, addTag: { _ in }, createTag: { _ in }, removeTag: { _ in }
+        )
+        if !values.isDone { actions.book = { _ in } }
+        actions.again = { _ in }
+        actions.sayOnMyWay = { _ in }
+        actions.openConversation = {}
+        return TaskFields(
+            values: values,
+            actions: actions,
+            choices: TaskFieldChoices(
+                members: [], tags: [], meUserId: "Dana", textingCustomer: nil,
+                searchCustomers: { _ in nil }, searchReferences: { _ in [] }
+            )
+        )
+        .padding(18)
+        .background(BrandColor.canvas)
+    }
+
+    private func visitsOfTwoPeople() -> some View {
+        let dana = AssigneeFace(id: "Dana", name: "Dana Brightside")
+        let sam = AssigneeFace(id: "Sam", name: "Sam Rivera")
+        let clock = TaskClock(in: .current)
+        let visits = [[dana, sam], [sam], []].enumerated().map { index, crew in
+            let at = Date(timeIntervalSinceNow: TimeInterval(index + 1) * 86_400)
+            return VisitAhead(id: "b\(index)", when: TaskWhen(day: clock.day(of: at), at: at, booked: true), crew: crew)
+        }
+        return taskPage(TaskFieldValues(booked: visits[0].when, visits: visits, isConfirmed: true, people: [dana, sam]))
     }
 }

@@ -27,8 +27,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -37,6 +35,7 @@ import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.ConversationListItem
 import com.loonext.android.core.model.Task
+import com.loonext.android.core.time.LocalWorkspaceZone
 import com.loonext.android.features.activity.ActivityFailed
 import com.loonext.android.features.activity.ActivityRecordType
 import com.loonext.android.features.activity.ActivityRow
@@ -46,13 +45,14 @@ import com.loonext.android.features.tasks.TaskListFilters
 import com.loonext.android.features.tasks.TaskMutations
 import com.loonext.android.features.tasks.TaskStatus
 import com.loonext.android.features.tasks.TaskWhen
+import com.loonext.android.features.tasks.doneTiming
 import com.loonext.android.features.tasks.groupTasks
 import com.loonext.android.features.tasks.isOverdue
 import com.loonext.android.features.tasks.latestOfEach
+import com.loonext.android.features.tasks.namedTaskTiming
 import com.loonext.android.features.tasks.newestFirst
 import com.loonext.android.features.tasks.taskListKey
-import com.loonext.android.features.tasks.taskTiming
-import com.loonext.android.features.tasks.taskWhen
+import com.loonext.android.features.tasks.warningInk
 import com.loonext.android.features.thread.FoldButton
 import com.loonext.android.features.thread.FoldRow
 import com.loonext.android.features.thread.statusLabel
@@ -66,7 +66,6 @@ import com.loonext.android.ui.common.rememberCacheFirst
 import com.loonext.android.ui.common.spokenAs
 import com.loonext.android.ui.common.timedText
 import com.loonext.android.ui.common.valueOrNull
-import com.loonext.android.features.tasks.warningInk
 import java.time.ZonedDateTime
 import kotlinx.coroutines.launch
 
@@ -120,7 +119,8 @@ internal fun ContactTasksSection(
     val doneTasks = done.valueOrNull()?.data ?: if (done is LoadState.Failed) emptyList() else return
     if (openTasks.isEmpty() && doneTasks.isEmpty()) return
 
-    val now = remember(openTasks) { ZonedDateTime.now() }
+    val zone = LocalWorkspaceZone.current
+    val now = remember(openTasks, zone) { ZonedDateTime.now(zone) }
     val rows = remember(openTasks, now) { groupTasks(openTasks, now).flatMap { it.rows } }
     var showsAll by rememberSaveable(contactId) { mutableStateOf(false) }
     var showsDone by rememberSaveable(contactId) { mutableStateOf(false) }
@@ -133,14 +133,14 @@ internal fun ContactTasksSection(
             showsDone,
             side = CONTACT_SIDE,
         ) { showsDone = !showsDone }
-        if (showsDone) doneTasks.forEach { TaskLine(it, taskWhen(it, now), now, onOpenTask) }
+        if (showsDone) doneTasks.forEach { TaskLine(it, time = null, now, onOpenTask) }
     }
 }
 
 @Composable
 private fun TaskLine(task: Task, time: TaskWhen?, now: ZonedDateTime, onOpen: (String) -> Unit) {
-    val timing = time?.takeUnless { task.done }?.let { taskTiming(it, now, LocalAppLocale.current, isOverdue(task, now)) }
-    val finished = t("taskLinks.chipFinished", "label" to task.title)
+    val locale = LocalAppLocale.current
+    val timing = if (task.done) doneTiming(task.done_at, now, locale) else time?.let { namedTaskTiming(it, now, locale, isOverdue(task, now)) }
     PressableLine(onClick = { onOpen(task.id) }) {
         Text(
             task.title,
@@ -149,12 +149,10 @@ private fun TaskLine(task: Task, time: TaskWhen?, now: ZonedDateTime, onOpen: (S
             textDecoration = TextDecoration.LineThrough.takeIf { task.done },
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            // The line through it can't be heard.
-            modifier = if (task.done) Modifier.semantics { contentDescription = finished } else Modifier,
         )
         if (timing != null) {
             Text(
-                timing.visible.replaceFirstChar { it.uppercase() },
+                timing.visible,
                 style = MaterialTheme.typography.bodySmall,
                 color = if (isOverdue(task, now)) warningInk() else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.spokenAs(timing),
