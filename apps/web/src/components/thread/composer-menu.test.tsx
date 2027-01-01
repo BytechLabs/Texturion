@@ -28,9 +28,12 @@ afterEach(() => {
   window.localStorage.clear();
 });
 
-function showComposer(props: Partial<Parameters<typeof Composer>[0]> = {}) {
+function showComposer(props: Partial<Parameters<typeof Composer>[0]> = {}, people = 2) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { enabled: false } } });
   queryClient.setQueryData(keys.me, { memberships: [{ company_id: "workspace", role: "owner" }] });
+  queryClient.setQueryData(keys.members("workspace"), {
+    data: ["author", "sam"].slice(0, people).map((id) => ({ user_id: id, display_name: id, deactivated_at: null })),
+  });
 
   render(
     <QueryClientProvider client={queryClient}>
@@ -64,6 +67,13 @@ it("keeps what a text and a note can carry under one plus, and the text while a 
   const input = screen.getByRole("textbox", { name: "Message" });
   expect(input).toHaveProperty("value", "Ready to review");
   await waitFor(() => { expect(document.activeElement).toBe(input); });
+});
+
+it("says who sees a note of somebody who works alone", async () => {
+  showComposer({}, 1);
+  await openMenu("Add to message");
+  fireEvent.click(screen.getByRole("menuitem", { name: "Note to yourself" }));
+  await expect(screen.findByText("Note, the customer doesn't see it")).resolves.toBeInstanceOf(Element);
 });
 
 it("says how late it is there once there is a text to send, and never over a note", async () => {

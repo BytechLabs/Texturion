@@ -32,7 +32,9 @@ vi.mock("@/lib/api/conversations", () => ({
   useFollowConversation: () => ({ mutate: vi.fn(), isPending: false }),
   useChangeConversationOptOut: () => ({ mutate: vi.fn(), isPending: false }),
 }));
+const roster = vi.hoisted(() => ({ hasTeammates: true }));
 vi.mock("@/lib/api/team", () => ({
+  useHasTeammates: () => roster.hasTeammates,
   useMembers: () => ({ data: { data: [{ user_id: "u-2", display_name: "Sam Rivera", role: "member" }] } }),
 }));
 vi.mock("@/lib/api/blocked-senders", () => ({
@@ -113,6 +115,15 @@ describe("the conversation's header", () => {
     expect(underTheName({ assigned_user_id: "u-2" })).toBe("Assigned to Sam Rivera");
   });
 
+  it("says nothing about whose it is to somebody who works alone", () => {
+    roster.hasTeammates = false;
+    try {
+      expect(underTheName({ assigned_user_id: "u-1" })).toBeNull();
+    } finally {
+      roster.hasTeammates = true;
+    }
+  });
+
   it("says it is closed", () => {
     expect(underTheName({ status: "closed" })).toBe("Closed");
   });
@@ -136,6 +147,9 @@ describe("the conversation's header", () => {
     dom.render(header({ contact: { ...CONVERSATION.contact, name: null } }, { onAddName }));
     dom.fireEvent.click(dom.screen.getByRole("button", { name: "Add a name" }));
     expect(onAddName).toHaveBeenCalledOnce();
+    dom.cleanup();
+    dom.render(header({ contact: { ...CONVERSATION.contact, name: null } }, { onAddName: undefined }));
+    expect(dom.screen.queryByRole("button", { name: "Add a name" })).toBeNull();
   });
 
   it("marks an urgent conversation until it is closed", () => {

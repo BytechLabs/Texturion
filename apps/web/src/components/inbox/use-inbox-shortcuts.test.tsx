@@ -20,7 +20,11 @@ vi.mock("@/lib/api/conversations", () => ({
   useMarkConversationUnread: () => ({ mutate: vi.fn() }),
 }));
 vi.mock("@/lib/api/tags", () => ({ useTags: () => ({ data: { data: [] } }) }));
-vi.mock("@/lib/api/team", () => ({ useMembers: () => ({ data: { data: [] } }) }));
+const roster = vi.hoisted(() => ({ hasTeammates: true }));
+vi.mock("@/lib/api/team", () => ({
+  useMembers: () => ({ data: { data: [] } }),
+  useHasTeammates: () => roster.hasTeammates,
+}));
 
 
 
@@ -126,6 +130,25 @@ describe("inbox shortcuts", () => {
     expect(screen.getByText("Next conversation")).toBeInstanceOf(Element);
     expect(screen.getByText("Alt+T")).toBeInstanceOf(Element);
     expect(screen.getByText("Focus the notifications and Undo actions")).toBeInstanceOf(Element);
+  });
+
+  it("a opens who takes it, but not for somebody who works alone", () => {
+    const view = render(<Harness />);
+    fireEvent.keyDown(document.body, { key: "j" });
+    fireEvent.keyDown(document.body, { key: "a" });
+    expect(screen.getByRole("dialog").textContent).toContain("Assign to");
+    view.unmount();
+    roster.hasTeammates = false;
+    try {
+      render(<Harness />);
+      fireEvent.keyDown(document.body, { key: "j" });
+      fireEvent.keyDown(document.body, { key: "a" });
+      expect(screen.queryByRole("dialog")).toBeNull();
+      fireEvent.keyDown(document.body, { key: "?" });
+      expect(screen.getByRole("dialog").textContent).not.toContain("Assign");
+    } finally {
+      roster.hasTeammates = true;
+    }
   });
 
   it("/ requests inbox search focus even while search is collapsed", () => {

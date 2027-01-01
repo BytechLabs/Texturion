@@ -703,11 +703,14 @@ delete from public.tasks where message_id='b7b7b7b7-b7b7-4b7b-8b7b-b7b700000004'
 do $$
 declare res jsonb; v_task_id uuid; n int;
 begin
+  -- Two people, or the task would be the only one's from the start (D336).
+  update public.company_members set deactivated_at = null where user_id='a7a7a7a7-a7a7-4a7a-8a7a-a7a700000002';
   v_task_id := (public.create_task(
     'b7b7b7b7-b7b7-4b7b-8b7b-b7b7b7b7b7b7',
     'b7b7b7b7-b7b7-4b7b-8b7b-b7b700000004',
     'Original title', 'first', null, null,
     'a7a7a7a7-a7a7-4a7a-8a7a-a7a7a7a7a7a7')->'task'->>'id')::uuid;
+  update public.company_members set deactivated_at = now() where user_id='a7a7a7a7-a7a7-4a7a-8a7a-a7a700000002';
 
   -- assign to the active owner → task_assigned with from=null, to=owner.
   res := public.assign_task(

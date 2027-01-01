@@ -83,6 +83,16 @@ begin
       ) n where n.company_id = 'cf000000-0000-4000-8000-0000000000c2') is distinct from 1 then
     raise exception 'CF-1 FAILED: the overdue window missed a task';
   end if;
+  -- Booked again for later: the visit is the date to go by, so nobody is told that it is overdue.
+  insert into public.task_schedule_blocks(id, company_id, task_id, assignee_id, starts_at, ends_at)
+    select gen_random_uuid(), n.company_id, n.id, n.assigned_user_id, now() + interval '1 day', now() + interval '25 hours'
+      from public.api_due_task_notices('overdue', now() - interval '2 hours', now() - interval '15 minutes', 25, 100) n
+     where n.company_id = 'cf000000-0000-4000-8000-0000000000c2';
+  if exists (select 1 from public.api_due_task_notices(
+        'overdue', now() - interval '2 hours', now() - interval '15 minutes', 25, 100
+      ) n where n.company_id = 'cf000000-0000-4000-8000-0000000000c2') then
+    raise exception 'CF-1 FAILED: a task that is booked again is overdue';
+  end if;
   raise notice 'CF-1 PASSED: each workspace gets its share of a reminder run';
 end $$;
 

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { makeTranslate } from "@/i18n/translate";
 import type { Task } from "@/lib/api/types";
 
-import { formatWhen, groupTasks, hasVisitAhead, taskWhen } from "./task-when";
+import { dueBeforeVisit, formatWhen, groupTasks, hasVisitAhead, taskWhen } from "./task-when";
 
 /** Wednesday 23 December 2026, 10 in the morning on this device. */
 const clock = { now: new Date(2026, 11, 23, 10) };
@@ -26,6 +26,19 @@ describe(hasVisitAhead, () => {
     expect(hasVisitAhead(task("a", { scheduled_at: at(23, 8) }), clock)).toBe(true);
     expect(hasVisitAhead(task("a", { scheduled_at: at(22, 9) }), clock)).toBe(false);
     expect(hasVisitAhead(task("a", { due_on: "2026-12-30" }), clock)).toBe(false);
+  });
+});
+
+describe(dueBeforeVisit, () => {
+  it("names the day a visit misses, while that day can still be met", () => {
+    const visit = { scheduled_at: at(28, 9) };
+    expect(dueBeforeVisit(task("a", { ...visit, due_on: "2026-12-24" }), clock)).toBe("2026-12-24");
+    expect(dueBeforeVisit(task("a", { ...visit, due_at: at(23, 18) }), clock)).toBe("2026-12-23");
+    expect(dueBeforeVisit(task("a", { ...visit, due_on: "2026-12-28" }), clock)).toBeNull();
+    expect(dueBeforeVisit(task("a", { ...visit, due_on: "2026-12-22" }), clock)).toBeNull();
+    expect(dueBeforeVisit(task("a", { ...visit, due_on: "2026-12-24", done: true }), clock)).toBeNull();
+    expect(dueBeforeVisit(task("a", { ...visit, due_on: "2026-12-24", repeat: {} as Task["repeat"] }), clock)).toBeNull();
+    expect(dueBeforeVisit(task("a", { due_on: "2026-12-24" }), clock)).toBeNull();
   });
 });
 

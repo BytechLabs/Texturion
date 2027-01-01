@@ -71,6 +71,8 @@ struct TaskFieldActions {
     var openConversation: (@MainActor () -> Void)?
     /// Tells them somebody is driving there.
     var sayOnMyWay: (@MainActor (OnMyWayChoice) -> Void)?
+    /// Pushes back what they still have today. Nil when somebody else goes there.
+    var runLate: (@MainActor () -> Void)?
     var setReminder: (@MainActor (Bool) -> Void)?
     /// Left out once there is a checklist, and before the task exists.
     var addChecklist: (@MainActor () -> Void)?
@@ -159,9 +161,10 @@ struct TaskFields: View {
         _ title: String,
         spoken: String? = nil,
         color: Color = BrandColor.ink,
+        iconColor: Color? = nil,
         action: (@MainActor () -> Void)?
     ) -> some View {
-        let row = TaskRow(icon: icon, iconColor: color == BrandColor.ink ? BrandColor.muted600 : color) {
+        let row = TaskRow(icon: icon, iconColor: iconColor ?? (color == BrandColor.ink ? BrandColor.muted600 : color)) {
             Text(title).foregroundStyle(color)
         }
         if let action {
@@ -252,14 +255,20 @@ struct TaskFields: View {
             )
         }
         if let due = values.due {
-            TaskRowWithActions(isLate: values.isOverdue) {
+            // Once somebody is going, its visit is the date to go by, as in the list.
+            // Somebody goes after the day it is due, and that day can still be met.
+            let isTooLate = !values.isOverdue && values.repeatRule == nil && !values.isDone
+                && values.booked.map { $0.day > due.when.day } == true
+            let isLate = values.isOverdue && (!isBooked || values.isVisitOver)
+            TaskRowWithActions(isLate: isLate) {
                 pressable(
-                    "calendar",
+                    isTooLate ? "exclamationmark.triangle" : "calendar",
                     text(
                         values.isOverdue ? "thread.leadWasDue" : "contactsTasks.dueWhen",
                         ["when": words(due.when)]
                     ),
-                    color: values.isOverdue ? LeadTone.late.ink : BrandColor.ink,
+                    color: isLate ? LeadTone.late.ink : BrandColor.ink,
+                    iconColor: isTooLate ? BrandColor.overdueAmber : nil,
                     action: opens(.due)
                 )
             } actions: {
@@ -307,7 +316,10 @@ struct TaskFields: View {
                 customerName(customer)
             } actions: {
                 if let say = actions.sayOnMyWay, !values.onMyWay.isEmpty {
-                    NextStepButton(step: onMyWayStep(values.onMyWay, locale: appLocale, onChoose: say), tone: .plain)
+                    NextStepButton(
+                        step: onMyWayStep(values.onMyWay, locale: appLocale, onLate: actions.runLate, onChoose: say),
+                        tone: .plain
+                    )
                 }
                 if let openConversation = actions.openConversation {
                     TaskRowIconButton(
@@ -379,7 +391,7 @@ struct TaskFields: View {
                 }
             }
         } actions: {
-            if !values.address.isBlank, let url = routeURL([values.address]) {
+            if !isForm, !values.address.isBlank, let url = routeURL([values.address]) {
                 Link(text("contactsTasks.directions"), destination: url)
                     .buttonStyle(.secondary)
                     .controlSize(.small)

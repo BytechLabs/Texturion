@@ -58,6 +58,16 @@ internal fun taskWhen(scheduledAt: String?, dueOn: String?, dueAt: String?, now:
 internal fun taskWhen(task: Task, now: ZonedDateTime): TaskWhen? =
     taskWhen(task.scheduled_at, task.due_on, task.due_at, now)
 
+/**
+ * The day it is due, when its visit comes later and that day can still be met. A task that repeats
+ * breaks no promise: the repeat made its due date.
+ */
+internal fun dueBeforeVisit(task: Task, now: ZonedDateTime): LocalDate? {
+    if (task.done || task.repeat != null) return null
+    val visit = visitWhen(task.scheduled_at, now) ?: return null
+    return taskWhen(null, task.due_on, task.due_at, now)?.day?.takeIf { it >= now.toLocalDate() && it < visit.day }
+}
+
 /** When it was finished. A row says the day, its own page the time too. */
 internal fun doneWhen(doneAt: String?, now: ZonedDateTime): TaskWhen? = timed(doneAt, now, booked = false)
 

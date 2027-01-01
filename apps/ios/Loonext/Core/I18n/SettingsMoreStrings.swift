@@ -1568,8 +1568,7 @@ private let settingsMoreIosTagsFr: [String: String] = [
 
 private let settingsMoreIosTemplatesEn: [String: String] = [
     "settingsMore.createTemplate": "Save reply",
-    "settingsMore.deleteTemplateBody":
-        "It disappears for the whole team. This can't be undone.",
+    "settingsMore.deleteTemplateBody": "This can't be undone.",
     "settingsMore.deleteTemplateTitle": "Delete \"{name}\"?",
     "settingsMore.editTemplate": "Edit saved reply",
     "settingsMore.keepIt": "Keep it",
@@ -1589,8 +1588,7 @@ private let settingsMoreIosTemplatesEn: [String: String] = [
 
 private let settingsMoreIosTemplatesFr: [String: String] = [
     "settingsMore.createTemplate": "Enregistrer la réponse",
-    "settingsMore.deleteTemplateBody":
-        "Elle disparaît pour toute l'équipe. Cette action est irréversible.",
+    "settingsMore.deleteTemplateBody": "Cette action est irréversible.",
     "settingsMore.deleteTemplateTitle": "Supprimer « {name} » ?",
     "settingsMore.editTemplate": "Modifier la réponse enregistrée",
     "settingsMore.keepIt": "Le garder",

@@ -142,7 +142,7 @@ function ScheduledText({
   const action = "tap-target rounded-sm px-1 text-[13px] font-medium underline-offset-2 hover:underline disabled:opacity-50";
   const send = t(unasked ? "thread.send" : "thread.sendNow");
   const line = (opens: boolean) => (
-    <span className={cn("flex items-start gap-1.5 px-1 text-[13px]", held && !unasked ? "text-app-amber" : "text-app-muted")}>
+    <span className={cn("flex items-start gap-1.5 px-1 text-[13px]", held && !unasked ? "text-warning" : "text-app-muted")}>
       <Sign className="mt-0.5 size-3.5 shrink-0" strokeWidth={1.75} aria-hidden />
       <span className="min-w-0">{held ? holdText ?? t("tasks.scheduledWaiting") : goesOut}</span>
       {opens && <ChevronDown className="mt-0.5 size-3.5 shrink-0" strokeWidth={1.75} aria-hidden />}
@@ -176,7 +176,7 @@ function ScheduledText({
       {held && (canEdit || (unasked && canCancel)) && (
         <div className="flex gap-6">
           {canEdit && (
-            <button type="button" className={cn(action, unasked ? "text-app-ink" : "text-app-amber")} disabled={busy} onClick={sendNow}>
+            <button type="button" className={cn(action, unasked ? "text-app-ink" : "text-warning")} disabled={busy} onClick={sendNow}>
               {send}
             </button>
           )}

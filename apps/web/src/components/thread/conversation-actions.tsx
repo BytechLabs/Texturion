@@ -216,7 +216,7 @@ export function buildConversationActions(
       label: t("thread.assignTo"),
       icon: UserRound,
       group: "state",
-      allowed: viewer.canWrite && input.members.length > 0,
+      allowed: viewer.canWrite && input.members.length > 1,
       submenu: [
         {
           id: "unassigned",

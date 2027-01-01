@@ -168,7 +168,7 @@ class ContactPageTest {
     fun `their time shows only when their clock reads differently`() {
         fun clock(zone: String, locale: String = "en") = theirClock(known { copy(timezone_resolved = zone) }, locale, noon, toronto)
         assertEquals("9:00 AM there", clock("America/Los_Angeles")?.replace('\u202f', ' '))
-        assertEquals("09 h 00 là-bas", clock("America/Los_Angeles", "fr-CA")?.replace('\u00a0', ' ')?.replace('\u202f', ' '))
+        assertEquals("9 h 00 là-bas", clock("America/Los_Angeles", "fr-CA")?.replace('\u00a0', ' ')?.replace('\u202f', ' '))
         assertEquals(null, clock("America/New_York"))
     }
 

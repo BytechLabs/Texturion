@@ -113,9 +113,10 @@ vi.mock("@/components/thread/panel-width", () => ({
   PanelResizeHandle: () => null,
 }));
 vi.mock("./thread-header", () => ({
-  ThreadHeader: ({ conversation, onOpenPanel, onBack }: { conversation: ConversationDetail; onOpenPanel: () => void; onBack?: () => void }) => (
+  ThreadHeader: ({ conversation, onOpenPanel, onAddName, onBack }: { conversation: ConversationDetail; onOpenPanel: () => void; onAddName: () => void; onBack?: () => void }) => (
     <header>
       <button type="button" data-testid="thread-header" onClick={() => onOpenPanel()}>{conversation.contact.name}</button>
+      <button type="button" onClick={() => onAddName()}>Add a name</button>
       {onBack && <button type="button" onClick={() => onBack()}>Back</button>}
     </header>
   ),
@@ -132,7 +133,7 @@ vi.mock("@/components/thread/presence-strip", () => ({ PresenceStrip: () => null
 vi.mock("@/components/thread/spam-suspected-banner", () => ({
   SpamSuspectedBanner: () => null,
 }));
-vi.mock("@/components/contact-panel/contact-panel", () => ({ ContactPanel: () => <div data-testid="details" /> }));
+vi.mock("@/components/contact-panel/contact-panel", () => ({ ContactPanel: ({ nameAsked }: { nameAsked: boolean }) => <div data-testid="details">{nameAsked && "Typing a name"}</div> }));
 vi.mock("@/components/tasks/task-detail-panel", () => ({ TaskDetailPanel: () => null }));
 vi.mock("./use-money", () => ({ useMoney: () => ({ lines: [], actions: [], panel: null }) }));
 vi.mock("./use-work", () => ({ useWork: () => ({ lead: mocks.lead.current, tasks: [], notes: [] }) }));
@@ -564,6 +565,16 @@ describe("what is behind the name and the line under it (D245)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     await waitFor(() => expect(screen.queryByTestId("work")).toBeNull());
     expect(screen.getByTestId("composer").closest("[inert]")).toBeNull();
+  });
+
+  it("goes straight to typing a name from Add a name, but not from the details", async () => {
+    renderThread();
+    fireEvent.click(screen.getByRole("button", { name: "Add a name" }));
+    expect((await screen.findByTestId("details")).textContent).toBe("Typing a name");
+    cleanup();
+    at("details");
+    renderThread();
+    expect(screen.getByTestId("details").textContent).toBe("");
   });
 
   it("covers the conversation on a phone and keeps what was typed", () => {

@@ -29,6 +29,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 /**
  * #724: what just happened to a task, said after the form or screen it happened on
@@ -82,6 +83,31 @@ internal fun AppGraph.sayDeleted(
             onRestored()
         },
     )
+}
+
+/** Saves visits from a task's page, offers to text whoever is concerned, and says so with Undo. */
+internal suspend fun AppGraph.saveVisits(
+    planner: PlannerApi,
+    companyId: String,
+    monday: LocalDate,
+    change: BookingChange,
+    message: String,
+    locale: String,
+    onChanged: () -> Unit,
+) {
+    val saved = planner.save(monday, change)
+    val tasks = saved.tasksOf(change)
+    onChanged()
+    askToText(companyId, locale, tasks, saved.offers, TaskNotice(saved.news(message, locale)) {
+        try {
+            askToText(companyId, locale, tasks, planner.save(monday, saved.undo).offers)
+            onChanged()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (cause: Exception) {
+            taskNotices.tryEmit(TaskNotice(cause.userMessage(locale)))
+        }
+    })
 }
 
 /** The notices, and under them the question about texting customers when there is one. */

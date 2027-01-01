@@ -33,7 +33,13 @@ private const val USUAL_MINUTES = 120
 private const val DAY_MINUTES = 24 * 60L
 
 @Serializable
-internal data class PlannerWarning(val reason: String, val minutes: Int? = null, val title: String? = null)
+internal data class PlannerWarning(
+    val reason: String,
+    val minutes: Int? = null,
+    val title: String? = null,
+    /** For "due", which is said here and not by the server: the day the task is due. */
+    val due: String? = null,
+)
 
 /** Dates and times are the workspace's own: "2026-12-24", "13:00". */
 @Serializable
@@ -106,6 +112,8 @@ internal data class PlannerWeek(
     val more_tasks: Boolean = false,
     /** Today, or the next day with work in it once today has none left. */
     val opens_on: String? = null,
+    /** Whoever has a visit today they can still be late for. */
+    val can_run_late: List<String> = emptyList(),
 )
 
 @Serializable
@@ -123,6 +131,8 @@ internal data class BookingChange(
     val reminders: List<TaskReminder>? = null,
     /** Tasks whose customer could be told about the visit. The server offers the text for it (D317). */
     val texts: List<String>? = null,
+    /** They are told that somebody runs late, and at once. */
+    val late: Boolean? = null,
     /** Do the same to the visits after this one, for a task that repeats. */
     val later: Boolean? = null,
     val repeat: BookingRepeat? = null,
@@ -184,11 +194,16 @@ private data class SaveBookings(
     val assignees: List<TaskPeople>?,
     val reminders: List<TaskReminder>?,
     val texts: List<String>?,
+    val late: Boolean?,
     val later: Boolean?,
     val repeat: BookingRepeat?,
     val series: JsonElement?,
     val saved_at: String?,
 )
+
+/** Two times on the clock of the business. */
+@Serializable
+internal data class VisitTimes(val start: String, val end: String)
 
 /** One visit of a day being moved, where it lands. */
 @Serializable
@@ -200,6 +215,11 @@ internal data class MovedVisit(
     val end: String,
     val assignee_ids: List<String> = emptyList(),
     val warning: PlannerWarning? = null,
+    /** The time it had, when it has to change. */
+    val was: VisitTimes? = null,
+    /** When somebody runs late: no text reaches this customer. */
+    val untold: Boolean = false,
+    val customer: String? = null,
 )
 
 /** One visit "Book all" proposes. */
@@ -307,7 +327,7 @@ internal class PlannerApi(
         "/v1/planner/bookings",
         SaveBookings(
             monday.toString(), LOADED_DAYS, task, change.save, change.remove, change.assignees, change.reminders,
-            change.texts, change.later, change.repeat, change.series, change.saved_at,
+            change.texts, change.late, change.later, change.repeat, change.series, change.saved_at,
         ),
         companyId,
     )
@@ -317,6 +337,10 @@ internal class PlannerApi(
         mapOf("from" to ask.from, "to" to ask.to, "person" to ask.person, "give_to" to ask.giveTo),
         companyId,
     )
+
+    /** Where today's visits of [person] land when they are [minutes] late. */
+    suspend fun late(person: String, minutes: Int): DayMove =
+        api.get("/v1/planner/late", mapOf("person" to person, "by" to minutes.toString()), companyId)
 
     /** Without [people], the server picks who the tasks nobody is on go to. */
     suspend fun filledWeek(from: String, people: List<String>?): FilledWeek =
@@ -408,6 +432,15 @@ internal fun PlannerWeek.hasWork(people: Collection<String>, date: String, taskI
 
 internal fun PlannerTask.isOverdue(today: String): Boolean = due != null && due < today
 
+/**
+ * A visit after the day its task is due, while that day can still be met. Moving one of a task that
+ * repeats breaks no promise: the repeat made its due date.
+ */
+internal fun PlannerWeek.pastDue(taskId: String, date: String): PlannerWarning? {
+    val task = task(taskId)?.takeIf { !it.done && !it.repeats && !it.isOverdue(today) }
+    return task?.due?.takeIf { date > it }?.let { PlannerWarning("due", due = it) }
+}
+
 /** Open tasks waiting for a day, the ones due first at the top. */
 internal fun PlannerWeek.toBook(): List<PlannerTask> =
     tasks.filter { !it.done && (!it.booked || it.goes_on) }.sortedWith(compareBy(nullsLast()) { it.due })
@@ -450,7 +483,7 @@ internal fun PlannerWeek.usualTimes(task: PlannerTask?, assigneeId: String?, dat
     return day.free to addMinutes(day.free, (task?.minutes ?: USUAL_MINUTES).toLong())
 }
 
-/** "Booked Sam for Thu Jan 2.", or where the visit in [was] went: "Moved to Thu Jan 2, 9 – 11 AM." */
+/** "Booked Sam for Thu Jan 2.", "Booked for Thu Jan 2." for somebody who works alone, or where the visit in [was] went: "Moved to Thu Jan 2, 9 – 11 AM." */
 internal fun bookedMessage(choice: BookingChoice, week: PlannerWeek, locale: String, was: PlannerBooking? = null): String {
     val day = choice.dates.singleOrNull()
     val dayName = day?.let { TimestampFormat.weekdayDate(LocalDate.parse(it), false, locale) }
@@ -462,6 +495,9 @@ internal fun bookedMessage(choice: BookingChoice, week: PlannerWeek, locale: Str
         ?: AppStrings.translate(locale, "contactsTasks.planDayCount", mapOf("count" to choice.dates.size.toString()))
     if (choice.assigneeIds.isEmpty()) {
         return AppStrings.translate(locale, "contactsTasks.planBookedNobody", mapOf("when" to days))
+    }
+    if (choice.assigneeIds == week.people.singleOrNull()?.let { listOf(it.id) }) {
+        return AppStrings.translate(locale, "contactsTasks.planBookedAlone", mapOf("when" to days))
     }
     val names = choice.assigneeIds.map { id ->
         week.people.firstOrNull { it.id == id }?.name ?: AppStrings.translate(locale, "contactsTasks.teammate")
@@ -499,7 +535,8 @@ internal fun PlannerWeek.clashOf(choice: BookingChoice, editing: List<PlannerBoo
     val isAsBooked = editing.isNotEmpty() && choice.dates.size == 1 &&
         editing.mapNotNull { it.assignee_id }.toSet() == choice.assigneeIds.toSet() &&
         editing.all { it.date == choice.dates[0] && it.start == choice.start && it.end == choice.end }
-    if (isAsBooked) return editing.firstNotNullOfOrNull { it.warning }
+    val late = choice.dates.maxOrNull()?.let { pastDue(choice.taskId, it) }
+    if (isAsBooked) return editing.firstNotNullOfOrNull { it.warning } ?: late
     val (from, until) = spanOf(choice.start, choice.end)
     for (date in choice.dates.filter { it >= today }.sorted()) {
         for (person in people.filter { it.id in choice.assigneeIds }) {
@@ -515,7 +552,7 @@ internal fun PlannerWeek.clashOf(choice: BookingChoice, editing: List<PlannerBoo
             if (isOutside && hasBusinessHours(person.hours)) return PlannerWarning("hours")
         }
     }
-    return null
+    return late
 }
 
 /** Everybody booked on the same task at the same time: one visit, which is moved and changed together. */

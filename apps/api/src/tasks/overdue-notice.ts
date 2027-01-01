@@ -7,7 +7,8 @@
  * ring the customer.
  *
  * WHO: the assignee only, while an active member who can still see the task's
- * number (#106, as `notifyAssigned` does), and only if the task is still open.
+ * number (#106, as `notifyAssigned` does), and only if the task is still open
+ * and no visit is still to come (D327: a task booked again goes by its visit).
  *
  * ONCE: `tasks.overdue_notified_at` is claimed before sending. Moving the due
  * time or the assignee clears it (trigger `tasks_rearm_due_notice`), so a

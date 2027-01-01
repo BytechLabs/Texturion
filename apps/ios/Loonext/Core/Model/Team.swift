@@ -9,6 +9,15 @@ struct Member: Codable, Sendable {
     @Default<DefaultEmptyString> var display_name: String
 }
 
+extension Array where Element == Member {
+    /// Whether anybody else works here. Where nobody does, nothing offers to give work away, and
+    /// no words speak of a crew (D336). An empty list is one that hasn't loaded, and counts as a
+    /// crew, so a crew's screens never move once the names arrive.
+    var hasTeammates: Bool {
+        isEmpty || filter { $0.deactivated_at == nil }.count > 1
+    }
+}
+
 /// The open work somebody holds: what needs a new person when they leave.
 struct MemberHoldings: Codable, Sendable {
     @Default<DefaultZero> var conversations: Int

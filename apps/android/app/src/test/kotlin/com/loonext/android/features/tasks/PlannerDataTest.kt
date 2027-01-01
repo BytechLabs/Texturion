@@ -144,6 +144,20 @@ class PlannerDataTest {
     }
 
     @Test
+    fun `a visit after the day its task is due says so`() {
+        fun clash(due: String, repeats: Boolean = false, date: String = FRI) =
+            week.copy(tasks = listOf(paint.copy(due = due, repeats = repeats)), bookings = emptyList())
+                .clashOf(BookingChoice("paint", listOf("dana"), listOf(date), "13:00", "14:00"))
+        assertEquals(PlannerWarning("due", due = THU), clash(due = THU))
+        assertEquals("After its due date, Thu Dec 24", warningText(clash(due = THU)!!, "en"))
+        assertEquals(null, clash(due = THU, date = THU))
+        // It was late already, or the repeat made the date.
+        assertEquals(null, clash(due = "2026-12-22"))
+        assertEquals(null, clash(due = THU, repeats = true))
+        assertEquals(null, warningText(PlannerWarning("something new"), "en"))
+    }
+
+    @Test
     fun `a visit shows what the server found until it is changed`() {
         val visit = booked.copy(warning = PlannerWarning("travel", minutes = 20))
         val choice = BookingChoice("faucet", listOf("sam"), listOf(THU), "13:00", "14:00")
@@ -217,6 +231,13 @@ class PlannerDataTest {
         assertEquals("Moved to Thu Dec 24, 1 – 2 PM.", said(stays.copy(start = "13:00", end = "14:00")))
         assertEquals("Booked for Thu Dec 24. Nobody is going yet.", said(stays))
         assertEquals("Booked for Fri Dec 25. Nobody is going yet.", said(stays.copy(dates = listOf(FRI)), was = null))
+    }
+
+    @Test
+    fun `somebody who works alone isn't named`() {
+        val alone = week.copy(people = week.people.filter { it.id == "sam" })
+        val choice = BookingChoice("paint", listOf("sam"), listOf(FRI), "10:00", "11:00")
+        assertEquals("Booked for Fri Dec 25.", bookedMessage(choice, alone, "en"))
     }
 
     @Test

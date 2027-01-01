@@ -17,11 +17,16 @@ import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.CompanyView
+import com.loonext.android.core.model.hasTeammates
 import com.loonext.android.features.notifications.NotificationPrefsCards
 import com.loonext.android.ui.common.rememberSaves
 import com.loonext.android.ui.common.userMessage
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import com.loonext.android.core.data.CacheKeys
+import com.loonext.android.features.tasks.TaskMutations
+import com.loonext.android.ui.common.rememberCacheFirst
+import com.loonext.android.ui.common.valueOrNull
 
 /** LEAD_CHASE_WIDEN_MINUTES in packages/shared/src/lead-chase.ts, which Kotlin cannot import. */
 private const val WIDEN_MINUTES = 5
@@ -42,7 +47,10 @@ fun NotificationsSection(
         val saves = rememberSaves(scope.graph)
         val locale = LocalAppLocale.current
         var saving by remember { mutableStateOf(false) }
-        TeamNotificationsCard(company, enabled = !saving) { setting, on ->
+        val members = rememberCacheFirst(scope.graph.storeCache, CacheKeys.inboxMembers(scope.companyId)) {
+            TaskMutations(scope.graph.api).members(scope.companyId).data
+        }.valueOrNull().orEmpty()
+        TeamNotificationsCard(company, hasTeammates = members.hasTeammates, enabled = !saving) { setting, on ->
             saving = true
             saves.launch {
                 try {
@@ -60,27 +68,31 @@ fun NotificationsSection(
 
 /**
  * The two notification settings that apply to the whole crew. They sit in a card
- * of their own, away from the personal ones. [onSave] takes the setting's name on
+ * of their own, away from the personal ones. For somebody who works alone it is only
+ * the lock screen. [onSave] takes the setting's name on
  * the server and whether it is on.
  */
 @Composable
 internal fun TeamNotificationsCard(
     company: CompanyView,
+    hasTeammates: Boolean,
     enabled: Boolean,
     onSave: (setting: String, on: Boolean) -> Unit,
 ) {
-    SettingsCard(title = t("settingsMore.notifTeamTitle"), anchor = "team-notifications") {
-        LabeledSwitchRow(
-            label = t("settingsMore.leadChaseLabel", "minutes" to "$WIDEN_MINUTES"),
-            supporting = t("settingsMore.leadChaseSupporting"),
-            checked = company.lead_chase_crew_enabled,
-            enabled = enabled,
-            onCheckedChange = { onSave("lead_chase_crew_enabled", it) },
-        )
-        HorizontalDivider(
-            Modifier.padding(vertical = 8.dp),
-            color = MaterialTheme.colorScheme.outlineVariant,
-        )
+    SettingsCard(title = if (hasTeammates) t("settingsMore.notifTeamTitle") else null, anchor = "team-notifications") {
+        if (hasTeammates) {
+            LabeledSwitchRow(
+                label = t("settingsMore.leadChaseLabel", "minutes" to "$WIDEN_MINUTES"),
+                supporting = t("settingsMore.leadChaseSupporting"),
+                checked = company.lead_chase_crew_enabled,
+                enabled = enabled,
+                onCheckedChange = { onSave("lead_chase_crew_enabled", it) },
+            )
+            HorizontalDivider(
+                Modifier.padding(vertical = 8.dp),
+                color = MaterialTheme.colorScheme.outlineVariant,
+            )
+        }
         LabeledSwitchRow(
             label = t("settingsMore.pushContentLabel"),
             supporting = t("settingsMore.pushContentSupporting"),

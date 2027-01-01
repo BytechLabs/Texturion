@@ -17,7 +17,9 @@ vi.mock("@/lib/api/companies", () => ({
 vi.mock("@/lib/api/tags", () => ({
   useTags: () => ({ data: { data: [{ id: "t1", name: "Quote sent" }] } }),
 }));
+const roster = vi.hoisted(() => ({ hasTeammates: true }));
 vi.mock("@/lib/api/team", () => ({
+  useHasTeammates: () => roster.hasTeammates,
   useMembers: () => ({
     data: {
       data: [
@@ -111,6 +113,18 @@ describe("FilterBar (#1264 compact top section)", () => {
     expect(screen.getByRole("button", { name: "Conversation status: Quotes" }).textContent).toBe("Quotes");
     expect(screen.getByRole("button", { name: "Filter" })).toBeInstanceOf(Element);
     expect(screen.queryByRole("button", { name: "Clear all" })).toBeNull();
+  });
+
+  it("offers no assignee to somebody who works alone", () => {
+    roster.hasTeammates = false;
+    try {
+      mountBar({ status: "open" });
+      fireEvent.click(screen.getByRole("button", { name: "Filter" }));
+      expect(screen.queryByText("Unassigned")).toBeNull();
+      expect(screen.getByText("Quote sent")).toBeInstanceOf(Element);
+    } finally {
+      roster.hasTeammates = true;
+    }
   });
 
   it("omits Mine from the status selector and shows assignee=me as an assignee filter", () => {

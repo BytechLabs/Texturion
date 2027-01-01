@@ -156,6 +156,8 @@ struct TaskSourceCall: Codable, Sendable {
 struct TaskContact: Codable, Sendable {
     let id: String
     let name: String?
+    /// Says who it is while they have no name.
+    var phone_e164: String?
 }
 
 struct TaskProfile: Codable, Sendable {
@@ -328,6 +330,8 @@ struct TaskOnMyWay: Codable, Sendable {
     var failed: Bool
     /// What this member can tell them now.
     var choices: [OnMyWayChoice]
+    /// They go there themselves, so they can push it back when they run late.
+    var late: Bool? = nil
     let conversation_id: String
 }
 

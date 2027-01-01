@@ -2,6 +2,14 @@
 import type { Translated } from "../translated";
 
 export const whatsNewEn = {
+  runningLateTitle: "Running late? Move the rest of your day",
+  runningLateBody: "Press Running late under On my way, or on a name in the Planner. Pick 30 minutes, 1 hour or 2 hours, see the new times, and the rest of the day moves. Press Send, and each customer gets their new time by text.",
+  worksAloneTitle: "Simpler when you work alone",
+  worksAloneBody: "If you are the only one in your workspace, every task is yours, a note is a note to yourself, and nothing asks you to assign or share. It all comes back when you add somebody to your team.",
+  shortTaskNamesTitle: "Tasks made from a text get a short name",
+  shortTaskNamesBody: "Make a task from \"Hi, our furnace stopped blowing warm air. Can you come look?\" and it is called \"Furnace stopped blowing warm air\". The whole text stays on the task, and you can change the name.",
+  dueBeforeVisitTitle: "See when a visit comes too late",
+  dueBeforeVisitBody: "Book or move a visit past the day its task is due, and you see a warning before you save. It stays in your task list until the date fits. A task you booked again no longer counts as overdue.",
   changesShowRightAwayTitle: "See a colleague’s changes right away",
   changesShowRightAwayBody: "Keep a customer or a task open, and what a colleague adds or changes shows up by itself. Your own reminders and muted conversations follow you to your other devices too.",
   bothKeepTheirWordsTitle: "Write notes at the same time",
@@ -18,17 +26,17 @@ export const whatsNewEn = {
   doneSaysWhenBody: "A finished task says the day and time it was done, and by whom. What was finished last is on top, in Tasks and on the customer’s page. Handy when a customer calls about it, or when you send the bill.",
   deletedTasksComeBackTitle: "Bring back a deleted task",
   deletedTasksComeBackBody: "Deleted a task by mistake? Press Undo, or open the Trash within 30 days and restore it. It comes back with its notes, photos and visits.",
-  onMyWayFromTaskTitle: "Say you’re on your way from the task",
-  onMyWayFromTaskBody: "On the day of a visit, open the task and press On my way beside the customer’s name. Pick how many minutes, and they get the text. The task then tells everybody who is on the way, and about when.",
-  doThisAgainTitle: "Yearly work comes back by itself",
-  doThisAgainBody: "Finished a yearly service? Open the task, press Do this again and pick every 3 months, every 6 months or every year. It comes back by itself with the customer and the address, and opens the last one with its photos.",
-  weekCarriesOnTitle: "Next week from last week",
-  weekCarriesOnBody: "Work that ran for several days goes on. Open next week in the Planner and press Book all: those tasks come first, with the same days, hours and people. Untick what is finished, and book the rest in one press.",
-  chaseFromForYouTitle: "Chase a quote from For you",
-  chaseFromForYouBody: "Press a quote with no answer to note that they said yes. A quote, a reminder or a payment request that never reached your customer says so now, and “Send again” tries once more.",
 };
 
 export const whatsNewFr: Translated<typeof whatsNewEn> = {
+  runningLateTitle: "En retard ? Repoussez le reste de la journée",
+  runningLateBody: "Touchez Signaler un retard sous En route, ou un nom dans le Planificateur. Choisissez 30 minutes, 1 heure ou 2 heures, et le reste de la journée suit. Touchez Envoyer, et chaque client reçoit sa nouvelle heure par texto.",
+  worksAloneTitle: "Plus simple quand il n’y a que vous",
+  worksAloneBody: "S’il n’y a que vous dans l’espace, chaque tâche est à vous, une note est pour vous, et rien ne vous demande d’assigner ou de partager. Tout revient dès que vous ajoutez quelqu’un à l’équipe.",
+  shortTaskNamesTitle: "Un nom court pour une tâche tirée d’un texto",
+  shortTaskNamesBody: "Le texto « Bonjour, notre fournaise ne chauffe plus. Pouvez-vous passer? » donne la tâche « Fournaise ne chauffe plus ». Le texto entier reste sur la tâche, et vous pouvez changer le nom.",
+  dueBeforeVisitTitle: "Voyez quand une visite arrive trop tard",
+  dueBeforeVisitBody: "Planifiez une visite après l’échéance de sa tâche, et un avertissement s’affiche avant d’enregistrer. Il reste dans vos tâches. Une tâche planifiée de nouveau n’est plus en retard.",
   changesShowRightAwayTitle: "Voyez tout de suite les changements d’un collègue",
   changesShowRightAwayBody: "Gardez un client ou une tâche à l’écran : ce qu’un collègue ajoute ou change apparaît tout seul. Vos rappels et vos conversations en sourdine vous suivent aussi sur vos autres appareils.",
   bothKeepTheirWordsTitle: "Écrivez des notes en même temps",
@@ -45,12 +53,4 @@ export const whatsNewFr: Translated<typeof whatsNewEn> = {
   doneSaysWhenBody: "Une tâche terminée dit le jour, l’heure et par qui. La dernière terminée est en haut, dans Tâches et sur la page du client. Pratique quand un client appelle à ce sujet ou quand vous envoyez la facture.",
   deletedTasksComeBackTitle: "Récupérez une tâche supprimée",
   deletedTasksComeBackBody: "Tâche supprimée par erreur ? Touchez Annuler, ou restaurez-la depuis la corbeille dans les 30 jours. Elle revient avec ses notes, ses photos et ses visites.",
-  onMyWayFromTaskTitle: "Dites « En route » depuis la tâche",
-  onMyWayFromTaskBody: "Le jour de la visite, ouvrez la tâche et touchez En route à côté du nom du client. Choisissez les minutes et le client reçoit le texto. La tâche dit ensuite à tout le monde qui est en route, et vers quelle heure.",
-  doThisAgainTitle: "L’entretien annuel revient tout seul",
-  doThisAgainBody: "Un entretien annuel est terminé? Ouvrez la tâche, touchez Refaire cette tâche, puis tous les 3 mois, tous les 6 mois ou chaque année. Elle revient avec le client et l’adresse, et ouvre la dernière avec ses photos.",
-  weekCarriesOnTitle: "La semaine prochaine, comme celle d’avant",
-  weekCarriesOnBody: "Un travail de plusieurs jours continue. Ouvrez la semaine prochaine dans le Planificateur et touchez Tout planifier : mêmes jours, mêmes heures, mêmes personnes. Décochez ce qui est terminé et planifiez le reste.",
-  chaseFromForYouTitle: "Relancez une soumission depuis Pour vous",
-  chaseFromForYouBody: "Touchez une soumission sans réponse pour noter un oui. Une soumission, un rappel ou une demande de paiement qui n’a jamais atteint votre client le dit maintenant, et « Renvoyer » réessaie.",
 };

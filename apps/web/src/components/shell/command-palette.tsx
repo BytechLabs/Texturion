@@ -41,7 +41,7 @@ import type { Translate } from "@/i18n/translate";
 import { useConversation, useUpdateConversation } from "@/lib/api/conversations";
 import { ApiError } from "@/lib/api/error";
 import { useSearch } from "@/lib/api/search";
-import { useMembers } from "@/lib/api/team";
+import { useActiveMembers, useHasTeammates } from "@/lib/api/team";
 import type { ConversationStatus } from "@/lib/api/types";
 import { contactDisplayName, formatPhone } from "@/lib/format/phone";
 import { CopyablePhoneNumber } from "@/components/ui/copyable-phone-number";
@@ -137,7 +137,8 @@ export function ConversationActions({
   const t = useT();
   const detail = useConversation(conversationId);
   const update = useUpdateConversation(conversationId);
-  const members = useMembers();
+  const members = useActiveMembers();
+  const hasTeammates = useHasTeammates();
   const name = detail.data
     ? contactDisplayName(detail.data.contact)
     : t("shell.thisConversation");
@@ -182,34 +183,34 @@ export function ConversationActions({
             action that never ran. Removed rather than ship a control that lies;
             they return once the thread grows a compose trigger the palette can
             invoke. */}
-        <CommandItem
-          value="unassign conversation"
-          onSelect={() => patch({ assigned_user_id: null }, t("shell.unassigned"))}
-        >
-          <Ban className="size-4" strokeWidth={1.75} />
-          {t("shell.unassign")}
-        </CommandItem>
-        {(members.data?.data ?? [])
-          .filter((m) => m.deactivated_at === null)
-          .map((member) => (
-            <CommandItem
-              key={member.user_id}
-              value={`assign to ${member.display_name || "teammate"} ${member.user_id}`}
-              onSelect={() =>
-                patch(
-                  { assigned_user_id: member.user_id },
-                  t("shell.assignedTo", {
-                    name: member.display_name || t("shell.teammateInline"),
-                  }),
-                )
-              }
-            >
-              <UserRoundPlus className="size-4" strokeWidth={1.75} />
-              {t("shell.assignTo", {
-                name: member.display_name || t("shell.teammate"),
-              })}
-            </CommandItem>
-          ))}
+        {hasTeammates && (
+          <CommandItem
+            value="unassign conversation"
+            onSelect={() => patch({ assigned_user_id: null }, t("shell.unassigned"))}
+          >
+            <Ban className="size-4" strokeWidth={1.75} />
+            {t("shell.unassign")}
+          </CommandItem>
+        )}
+        {hasTeammates && members.map((member) => (
+          <CommandItem
+            key={member.user_id}
+            value={`assign to ${member.display_name || "teammate"} ${member.user_id}`}
+            onSelect={() =>
+              patch(
+                { assigned_user_id: member.user_id },
+                t("shell.assignedTo", {
+                  name: member.display_name || t("shell.teammateInline"),
+                }),
+              )
+            }
+          >
+            <UserRoundPlus className="size-4" strokeWidth={1.75} />
+            {t("shell.assignTo", {
+              name: member.display_name || t("shell.teammate"),
+            })}
+          </CommandItem>
+        ))}
       </CommandGroup>
       <CommandGroup heading={t("shell.changeStatus")}>
         {(["new", "open", "waiting", "closed"] as ConversationStatus[]).map(

@@ -59,7 +59,7 @@ const SURFACES = {
       "iOS sheet; all three share `isDeliberateDrag` from packages/shared.",
   },
   "apps/android/app/src/main/kotlin/com/loonext/android/features/compose/Composer.kt": {
-    alternative: 'text = { Text(t("thread.noteForTheCrew")) }',
+    alternative: 'text = { Text(t(if (hasTeammates) "thread.noteForTheCrew" else "thread.noteToYourself")) }',
     why:
       "Open Add to message and choose Note for the crew, and the X over the note goes back.",
   },

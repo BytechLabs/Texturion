@@ -367,6 +367,8 @@ fun ThreadComposer(
     noteOnly: Boolean,
     /** #315: view-only — no text box and no note box, just the reason. */
     readOnly: Boolean = false,
+    /** False for somebody who works alone, so a note is for themselves. */
+    hasTeammates: Boolean = true,
     onNewQuote: (() -> Unit)? = null,
     /** Opens the payment form. Null where nobody here can ask. */
     onAskForPayment: (() -> Unit)? = null,
@@ -975,7 +977,7 @@ fun ThreadComposer(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        t("thread.noteHeading"),
+                        t(if (hasTeammates) "thread.noteHeading" else "thread.noteHeadingAlone"),
                         style = MaterialTheme.typography.labelLarge,
                         color = NoteYellow.ink(),
                         modifier = Modifier.weight(1f),
@@ -1168,7 +1170,7 @@ fun ThreadComposer(
                                 dismiss = { attachMenuOpen = false },
                             ) {
                                 DropdownMenuItem(
-                                    text = { Text(t("thread.noteForTheCrew")) },
+                                    text = { Text(t(if (hasTeammates) "thread.noteForTheCrew" else "thread.noteToYourself")) },
                                     leadingIcon = {
                                         Icon(Icons.AutoMirrored.Outlined.StickyNote2, contentDescription = null)
                                     },

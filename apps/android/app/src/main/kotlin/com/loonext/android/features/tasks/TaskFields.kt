@@ -20,6 +20,7 @@ import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Repeat
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -193,10 +194,19 @@ internal fun TaskFields(
         blockers?.invoke()
         booking?.invoke()
         if (due != null && !done) {
-            val late = due.isPast(now.toLocalDateTime())
-            FieldRow(Icons.Outlined.CalendarToday, late = late, action = dueMarks) {
+            val isPast = due.isPast(now.toLocalDateTime())
+            // Once somebody is going, its visit is the date to go by, as in the list.
+            // Somebody goes after the day it is due, and that day can still be met.
+            val tooLate = !isPast && values.repeat == null && bookedDay != null && bookedDay > due.day
+            val late = isPast && (bookedDay == null || bookedDay < today)
+            FieldRow(
+                if (tooLate) Icons.Outlined.WarningAmber else Icons.Outlined.CalendarToday,
+                late = late,
+                iconInk = if (tooLate) warningInk() else MaterialTheme.colorScheme.onSurfaceVariant,
+                action = dueMarks,
+            ) {
                 FieldButton(
-                    text = t(if (late) "thread.leadWasDue" else "contactsTasks.dueWhen", "when" to formatWhen(due.toWhen(now.zone), now, locale)),
+                    text = t(if (isPast) "thread.leadWasDue" else "contactsTasks.dueWhen", "when" to formatWhen(due.toWhen(now.zone), now, locale)),
                     onClick = { pick(Picking.Due) }.takeUnless { readOnly },
                     color = if (late) LeadTone.LATE.colors().ink else MaterialTheme.colorScheme.onSurface,
                 )
@@ -223,7 +233,7 @@ internal fun TaskFields(
         reminder?.invoke()
         if (values.address.isNotEmpty() || typing == Typed.Address) FieldRow(
             Icons.Outlined.Place,
-            wideAction = if (values.address.isEmpty()) {
+            wideAction = if (!saved || values.address.isEmpty()) {
                 null
             } else {
                 {
