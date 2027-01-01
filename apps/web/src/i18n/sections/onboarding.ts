@@ -394,12 +394,11 @@ export const onboardingEn = {
   mfaRecoveryTitle: "Use a recovery code",
   mfaCodeBody: "Open your authenticator app and type the six digits it shows.",
   mfaRecoveryBody:
-    "One of the ten codes you saved when you set two-factor up. Using one " +
-    "turns two-factor OFF so you can get in and set it up again.",
+    "This turns two-factor off. Use one of the ten codes you saved when you set it up.",
   mfaRecoveryAria: "Recovery code",
   mfaUseThisCode: "Use this code",
   mfaNoAuthenticator: "I don't have my authenticator",
-  mfaHaveAuthenticator: "I have my authenticator after all",
+  mfaHaveAuthenticator: "I have my authenticator",
   mfaNoFactor:
     "We couldn't find an authenticator on this account. Sign out and back in.",
   mfaCodeMismatch: "That code didn't match. Check your app and try the next one.",
@@ -863,13 +862,11 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
   mfaCodeBody:
     "Ouvrez votre application d'authentification et tapez les six chiffres affichés.",
   mfaRecoveryBody:
-    "Un des dix codes que vous avez enregistrés à l'activation de la double " +
-    "authentification. En utiliser un DÉSACTIVE la double authentification, " +
-    "pour que vous puissiez entrer et la réactiver.",
+    "Ceci désactive la double authentification. Utilisez un des dix codes enregistrés à son activation.",
   mfaRecoveryAria: "Code de récupération",
   mfaUseThisCode: "Utiliser ce code",
   mfaNoAuthenticator: "Je n'ai pas mon application d'authentification",
-  mfaHaveAuthenticator: "J'ai finalement mon application d'authentification",
+  mfaHaveAuthenticator: "J'ai mon application d'authentification",
   mfaNoFactor:
     "Nous n'avons trouvé aucune application d'authentification sur ce compte. Déconnectez-vous et reconnectez-vous.",
   mfaCodeMismatch:

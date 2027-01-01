@@ -1,8 +1,9 @@
+import { REGISTERED_APPS } from "@loonext/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { supabaseStub } from "../test/routes-harness";
 import { completeEnv, stubFetch } from "../test/support";
-import { sendSecondFactorNotices } from "./account-notices";
+import { APP_CONNECTIONS_PATH, sendSecondFactorNotices } from "./account-notices";
 import { EMAIL_URL, sendKey, sentEmail } from "../test/email-support";
 
 const CLAIM = "/rest/v1/rpc/claim_second_factor_notices";
@@ -54,5 +55,13 @@ describe("telling somebody an authenticator was added to their account", () => {
     const { env, sb } = setup(422, null);
     await expect(sendSecondFactorNotices(env)).rejects.toThrow("Second factor notice errors: 1.");
     expect(sb.find("POST", RELEASE)[0].body).toEqual({ p_factor_id: FACTOR_ID });
+  });
+});
+
+describe("where an email about a connected app leads", () => {
+  it("is Settings only for as long as no app can be connected", () => {
+    // The email tells somebody to disconnect an app. Until the page where that
+    // is done exists it can only lead to Settings, and so no app is listed.
+    expect(APP_CONNECTIONS_PATH === "/settings" ? REGISTERED_APPS : []).toEqual([]);
   });
 });

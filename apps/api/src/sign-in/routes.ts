@@ -53,8 +53,9 @@ const MOST_CODE_TRIES = 20;
 /** A session nobody used for a month ends, and so does one whose old token comes back. */
 const IDLE = 720 * 3600;
 const OVERLAP = 10;
-/** An older session needs a code by email before its password changes. */
-const FRESH = 24 * 3600;
+/** For this long after a code or link by email, somebody can choose a new password without another. */
+const TIME_TO_CHOOSE = 3600;
+const A_DAY = 24 * 3600;
 const MOST_FACTORS = 4;
 /** This many codes from an authenticator within a day, from places its owner never used. */
 const TRIES_WORTH_A_WORD = 10;
@@ -545,7 +546,7 @@ async function withApple(c: Context<AppEnv>): Promise<Response> {
   // One session for each token, which is good for ten minutes. The same token can be
   // written in more than one way, and what is signed inside it can't.
   const token = toHex(await keyedHash(signIn, "token", `apple|${person.subject}|${body.nonce}`));
-  if ((await askSignIn(signIn, "count_try", { key: `apple:${token}`, seconds: FRESH })) > 1) {
+  if ((await askSignIn(signIn, "count_try", { key: `apple:${token}`, seconds: A_DAY })) > 1) {
     throw new RefusalError(400, "bad_jwt", "ID token was used already");
   }
   return signedIn(c, await openFor(c, await accountOf(c, "apple", person)));
@@ -632,7 +633,7 @@ signInRoutes.put("/user", async (c) => {
 
   async function changePassword(at: Context<AppEnv>, password: string, nonce?: string) {
     if (isHalfIn) throw needsSecondFactor();
-    await countTry(signIn, "password-here", `own|${ids.user}`);
+    await countTry(signIn, "password-here", `own|${ids.session}`);
     const current = await askSignIn(signIn, "own_password", ids);
     if (current !== null && (await isPassword(signIn, password, current))) {
       throw new RefusalError(422, "same_password", "New password should be different from the old password.");
@@ -642,7 +643,7 @@ signInRoutes.put("/user", async (c) => {
       ...ids,
       password: await hashPassword(signIn, password),
       code: nonce ? await hashCode(signIn, "reauthentication", person.email, nonce.trim()) : null,
-      fresh: FRESH,
+      fresh: TIME_TO_CHOOSE,
       most_tries: MOST_CODE_TRIES,
       place: await placeKey(at, signIn, person.email),
     });
@@ -658,8 +659,12 @@ signInRoutes.put("/user", async (c) => {
         }
         return answer.person;
       }
+      // The apps answer this one the same way. One from before that asks for a code of its own.
       case "needs_code": {
         throw new RefusalError(400, "reauthentication_needed", "Password update requires reauthentication");
+      }
+      case "needs_proof": {
+        throw askForProof(session, answer.missing);
       }
       case "wrong_code": {
         throw new RefusalError(422, "reauthentication_not_valid", "Nonce has expired or is invalid");
@@ -689,6 +694,9 @@ signInRoutes.put("/user", async (c) => {
         await sendFresh(at, signIn, to, emailChangeEmail(locale, now.email, to, link(next.token)), next);
         await sendFresh(at, signIn, now.email, emailChangeEmail(locale, now.email, to, link(old.token)), next);
         return answer.person;
+      }
+      case "needs_proof": {
+        throw askForProof(session, answer.missing);
       }
       case "exists": {
         throw new RefusalError(422, "email_exists", "A user with this email address has already been registered");

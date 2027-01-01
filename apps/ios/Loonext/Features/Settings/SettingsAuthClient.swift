@@ -3,16 +3,11 @@ import Foundation
 /// GoTrue's structural code for "confirm it's you before this change".
 let reauthenticationNeededCode = "reauthentication_needed"
 
-/// The two GoTrue account operations the settings surface needs beyond
-/// Core/SupabaseAuth (which owns sign-in/up/out/refresh): PUT /auth/v1/user
-/// for email + password changes, and GET /auth/v1/reauthenticate for the
-/// stale-session nonce flow. Same direct-REST posture as SupabaseAuth —
-/// defensive error parsing, structural codes only (never message sniffing).
+/// The account changes the settings need beyond Core/SupabaseAuth (which owns
+/// sign-in/up/out/refresh): PUT /auth/v1/user for the email address and the password. Same
+/// direct-REST posture as SupabaseAuth: defensive error parsing, structural codes only.
 ///
-/// Email change is Supabase's double-confirm flow: links go to both the old
-/// and new address, nothing changes until confirmed. Password change on a
-/// stale session throws `reauthenticationNeededCode`; the caller then requests
-/// a nonce (emailed to the user) and retries the same change with it.
+/// Links go to both the old and the new address, and nothing changes until both are confirmed.
 struct SettingsAuthClient: Sendable {
     var supabaseURL: URL = AppConfig.supabaseURL
     var publishableKey: String = AppConfig.supabasePublishableKey
@@ -38,20 +33,11 @@ struct SettingsAuthClient: Sendable {
         )
     }
 
-    /// Change (or first-set, for OAuth-only accounts) the password. Throws
-    /// an `ApiError` with code `reauthenticationNeededCode` when the session
-    /// is too stale — request a nonce and retry with it.
-    func updatePassword(accessToken: String, password: String, nonce: String? = nil) async throws {
-        var body: [String: JSONValue] = ["password": .string(password)]
-        if let nonce {
-            body["nonce"] = .string(nonce)
-        }
-        _ = try await request(method: "PUT", path: "user", body: body, bearer: accessToken)
-    }
-
-    /// Emails the signed-in user a one-time nonce for the retry above.
-    func requestReauthenticationNonce(accessToken: String) async throws {
-        _ = try await request(method: "GET", path: "reauthenticate", body: nil, bearer: accessToken)
+    /// Changes the password, or adds a first one for somebody who signs in with Google or Apple.
+    func updatePassword(accessToken: String, password: String) async throws {
+        _ = try await request(
+            method: "PUT", path: "user", body: ["password": .string(password)], bearer: accessToken
+        )
     }
 
     // MARK: - Two-factor (#314)

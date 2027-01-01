@@ -231,33 +231,28 @@ class AccountSectionTest {
     }
 
     @Test
-    fun `an older session is asked for an emailed code, and can have another`() {
-        val codeField = "Code from the email"
-        server.answer("GET /gotrue/auth/v1/reauthenticate", "{}")
+    fun `a new password or address waits for proof, and then goes out again`() {
         open()
-        refuseChange("reauthentication_needed")
-        changePassword("ladder-paint-9")
-        window.waitUntil("the code") { window.shows("we emailed you a one-time code", partly = true) }
-        assertFalse(window.canPress("Change password"))
-
-        refuseChange("reauthentication_not_valid")
-        window.type("11111111", codeField)
-        window.press("Change password")
-        window.waitUntil("the refusal") { window.shows("That code isn't right or has expired", partly = true) }
-        window.press("Send a new code")
-        window.waitUntil("a second code") {
-            server.asked.count { it == "GET /gotrue/auth/v1/reauthenticate" } == 2 &&
-                !window.shows("isn't right", partly = true)
+        server.writes = { route ->
+            if (route == "POST /v1/mfa/proof") server.answer("PUT /gotrue/auth/v1/user", "{}")
+            null
         }
-
-        server.answer("PUT /gotrue/auth/v1/user", "{}")
-        window.type("12345678", codeField)
-        window.press("Change password")
-        window.waitUntil("the save") { reloads == 1 }
-        assertEquals(
-            """PUT /gotrue/auth/v1/user {"password":"ladder-paint-9","nonce":"12345678"}""",
-            server.sent.last(),
-        )
+        server.answer("POST /v1/mfa/proof", "{}")
+        for ((code, change) in listOf(
+            "reauthentication_needed" to { changePassword("ladder-paint-9") },
+            "mfa_reprove_required" to {
+                openForm("Email", titled = "Change email")
+                window.type("sam.new@example.test")
+                window.press("Change email")
+            },
+        )) {
+            server.sent.clear()
+            refuseChange(code)
+            change()
+            waitFor("both tries") { server.sent.count { it.startsWith("PUT") } == 2 }
+            assertEquals(3, server.sent.size)
+            assertEquals(server.sent.first(), server.sent.last())
+        }
     }
 
     @Test

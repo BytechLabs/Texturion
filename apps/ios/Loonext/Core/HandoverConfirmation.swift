@@ -109,16 +109,20 @@ enum HandoverConfirmation {
         codeDestination(kind) == .api
     }
 
-    /// The dialog's heading. The same every time, because the ask is the same.
-    static let titleKey = "domain.handoverTitle"
-    static var title: String { AppStrings.translate(nil, titleKey) }
+    /// The dialog's heading: where to look, because the emailed code can follow the authenticator's.
+    static func titleKey(_ kind: Kind) -> String {
+        switch kind {
+        case .authenticator, .reprove: "domain.handoverTitleAuthenticator"
+        case .email: "domain.handoverTitleEmail"
+        }
+    }
 
     /// Where to find the code.
     ///
     /// Deliberately different sentences rather than one that covers both: "enter your
     /// code" is useless to somebody who does not know which code, and the two live in
-    /// completely different places.
-    static func whereToLook(_ kind: Kind, locale: String? = nil) -> String {
+    /// completely different places. `email` is where the code went, when that is known here.
+    static func whereToLook(_ kind: Kind, locale: String? = nil, email: String? = nil) -> String {
         switch kind {
         case .authenticator:
             return AppStrings.translate(locale, "domain.handoverWhereAuthenticator")
@@ -130,7 +134,10 @@ enum HandoverConfirmation {
         case .reprove:
             return AppStrings.translate(locale, "domain.handoverWhereAuthenticator")
         case .email:
-            return AppStrings.translate(locale, "domain.handoverWhereEmail")
+            guard let email, !email.isEmpty else {
+                return AppStrings.translate(locale, "domain.handoverWhereEmail")
+            }
+            return AppStrings.translate(locale, "domain.handoverWhereEmailTo", ["email": email])
         }
     }
 

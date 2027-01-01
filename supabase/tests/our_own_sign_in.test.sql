@@ -115,7 +115,7 @@ begin
     sign_in.session(ann, bos) ->> 'outcome',
     sign_in.own_password(ann, bos),
     sign_in.change_details(ann, bos, '{"x": 1}') ->> 'outcome',
-    sign_in.change_password(ann, bos, 'x', null, 86400, 5, 'here') ->> 'outcome',
+    sign_in.change_password(ann, bos, 'x', null, 3600, 5, 'here') ->> 'outcome',
     sign_in.change_email(ann, bos, 'new@sign-in.test', 'a', 'b', 600, 60) ->> 'outcome',
     sign_in.code_for_password(ann, bos, 'a', 'b', 600, 60) ->> 'outcome',
     sign_in.add_factor(ann, bos, gen_random_uuid(), 'x', 'x', 4) ->> 'outcome'
@@ -126,7 +126,7 @@ begin
   raise notice 'SI-5 PASSED: a session speaks for nobody else';
 end $$;
 
--- SI-6. An older session changes its password only with the code, and five wrong
+-- SI-6. Whoever signed in with the password changes it only with a code, and five wrong
 --       codes are the end of it.
 do $$
 declare
@@ -134,14 +134,19 @@ declare
   s uuid := (select id from people where name = 'ann session');
   v_outcome text;
 begin
+  update auth.sessions set created_at = now() where id = s;
+  v_outcome := sign_in.change_password(ann, s, 'hash', null, 3600, 5, 'here') ->> 'outcome';
+  if v_outcome is distinct from 'needs_code' then
+    raise exception 'SI-6 FAILED: without a code it said %', v_outcome;
+  end if;
   perform sign_in.code_for_password(ann, s, 'right', 'token', 600, 60);
   for n in 1..5 loop
-    v_outcome := sign_in.change_password(ann, s, 'hash', 'wrong', 86400, 5, 'here') ->> 'outcome';
+    v_outcome := sign_in.change_password(ann, s, 'hash', 'wrong', 3600, 5, 'here') ->> 'outcome';
     if v_outcome is distinct from 'wrong_code' then
       raise exception 'SI-6 FAILED: a wrong code said %', v_outcome;
     end if;
   end loop;
-  v_outcome := sign_in.change_password(ann, s, 'hash', 'right', 86400, 5, 'here') ->> 'outcome';
+  v_outcome := sign_in.change_password(ann, s, 'hash', 'right', 3600, 5, 'here') ->> 'outcome';
   if v_outcome is distinct from 'wrong_code' or (select encrypted_password from auth.users where id = ann) is distinct from '' then
     raise exception 'SI-6 FAILED: the code still worked after five wrong ones';
   end if;
@@ -271,7 +276,8 @@ begin
   s := (sign_in.with_password(v_user, 'old', 'here', '', '') ->> 'session_id')::uuid;
   perform sign_in.remember_place(v_user, 'here', true);
   perform sign_in.change_email(v_user, s, 'ed.new@sign-in.test', 'ed old', 'ed new', 600, 60);
-  if sign_in.change_password(v_user, s, 'new', null, 86400, 5, 'here') ->> 'outcome' is distinct from 'ok' then
+  perform public.api_prove_sign_in(v_user, s, public.api_issue_proof_code(v_user, s));
+  if sign_in.change_password(v_user, s, 'new', null, 3600, 5, 'here') ->> 'outcome' is distinct from 'ok' then
     raise exception 'SI-12 FAILED: the password did not change';
   end if;
   select string_agg(place || ' ' || proved, ', ') into v_places from sign_in.places where user_id = v_user;
@@ -438,6 +444,95 @@ begin
     raise exception 'SI-16 FAILED: a proof outlived the last authenticator';
   end if;
   raise notice 'SI-16 PASSED: an authenticator is changed with an authenticator';
+end $$;
+
+-- SI-17. A new password or address takes an authenticator's code from whoever has one, and
+--        the link that signed somebody in to choose a password is enough for an hour.
+do $$
+declare
+  v_user uuid := sign_in.add_person('jon@sign-in.test', '{}', true, false);
+  v_other uuid := (sign_in.open_session(v_user, 'password', '', '') ->> 'session_id')::uuid;
+  s uuid := (sign_in.open_session(v_user, 'otp', '', '') ->> 'session_id')::uuid;
+  v_factor uuid := gen_random_uuid();
+  v_answers jsonb[];
+begin
+  perform public.api_issue_proof_code(v_user, v_other);
+  perform public.api_prove_sign_in(v_user, v_other, 'wrong');
+  perform public.api_issue_proof_code(v_user, s);
+  perform public.api_prove_sign_in(v_user, s, 'wrong');
+
+  update sign_in.sessions set proofs = jsonb_build_object('otp', extract(epoch from now())::bigint - 3601)
+  where session_id = s;
+  if sign_in.change_password(v_user, s, 'new', null, 3600, 5, 'here') ->> 'outcome' is distinct from 'needs_code' then
+    raise exception 'SI-17 FAILED: a link from over an hour ago was enough';
+  end if;
+  update sign_in.sessions set proofs = jsonb_build_object('otp', extract(epoch from now())::bigint - 3000)
+  where session_id = s;
+  if public.api_missing_proof(v_user, s) is distinct from 'email'
+     or sign_in.change_password(v_user, s, 'new', null, 3600, 5, 'here') ->> 'outcome' is distinct from 'ok' then
+    raise exception 'SI-17 FAILED: the link they came with was not enough for a password, or was for more';
+  end if;
+  if exists (select 1 from public.sign_in_proofs where user_id = v_user and (session_id <> s or wrong > 0)) then
+    raise exception 'SI-17 FAILED: wrong codes from before still count';
+  end if;
+
+  insert into auth.mfa_factors (id, user_id, factor_type, status, created_at, updated_at, secret)
+  values (v_factor, v_user, 'totp', 'verified', now() - interval '30 days', now(), 'x');
+  insert into public.second_factor_notices (factor_id, seen_at) values (v_factor, now() - interval '30 days');
+  perform sign_in.prove_factor(v_user, s, v_factor, (sign_in.challenge(v_user, s, v_factor) ->> 'id')::uuid, 1, '');
+  update sign_in.sessions
+  set proofs = jsonb_build_object('otp', extract(epoch from now())::bigint, 'totp', extract(epoch from now())::bigint - 660)
+  where session_id = s;
+  perform public.api_prove_sign_in(v_user, s, public.api_issue_proof_code(v_user, s));
+  perform sign_in.code_for_password(v_user, s, 'code', 'jon token', 600, 60);
+  v_answers := array[
+    sign_in.change_password(v_user, s, 'newer', 'code', 3600, 5, 'here'),
+    sign_in.change_email(v_user, s, 'jon.new@sign-in.test', 'jon old', 'jon new', 600, 60)
+  ];
+  if v_answers is distinct from array_fill('{"outcome": "needs_proof", "missing": "authenticator"}'::jsonb, array[2]) then
+    raise exception 'SI-17 FAILED: an email stood in for the authenticator: %', v_answers;
+  end if;
+  perform sign_in.prove_factor(v_user, s, v_factor, (sign_in.challenge(v_user, s, v_factor) ->> 'id')::uuid, 2, '');
+  v_answers := array[
+    sign_in.change_email(v_user, s, 'jon.new@sign-in.test', 'jon old', 'jon new', 600, 60),
+    sign_in.change_password(v_user, s, 'newer', null, 3600, 5, 'here')
+  ];
+  if v_answers[1] ->> 'outcome' is distinct from 'ok' or v_answers[2] ->> 'outcome' is distinct from 'ok' then
+    raise exception 'SI-17 FAILED: its own code was not enough: %', v_answers;
+  end if;
+
+  -- An authenticator from this week needs the email beside it, and the link they came with is one.
+  update auth.mfa_factors set created_at = now() - interval '3 days' where id = v_factor;
+  update public.second_factor_notices set seen_at = now() - interval '3 days' where factor_id = v_factor;
+  update public.sign_in_proofs set proved_at = null where session_id = s;
+  if public.api_missing_proof(v_user, s) is distinct from 'email'
+     or sign_in.change_password(v_user, s, 'newest', null, 3600, 5, 'here') ->> 'outcome' is distinct from 'ok' then
+    raise exception 'SI-17 FAILED: a link and a new authenticator together were not enough';
+  end if;
+  raise notice 'SI-17 PASSED: a new password or address takes proof';
+end $$;
+
+-- SI-18. Ten wrong recovery codes rest for an hour, and then there are ten again.
+do $$
+declare
+  v_user uuid := sign_in.add_person('kay@sign-in.test', '{}', true, false);
+  n int;
+begin
+  for n in 1..10 loop
+    perform public.api_mfa_consume_recovery_code(v_user, 'wrong');
+  end loop;
+  if public.api_mfa_consume_recovery_code(v_user, 'wrong') ->> 'outcome' is distinct from 'locked' then
+    raise exception 'SI-18 FAILED: guessing went on';
+  end if;
+  update public.mfa_recovery_attempts set locked_until = now() where user_id = v_user;
+  for n in 1..9 loop
+    perform public.api_mfa_consume_recovery_code(v_user, 'wrong');
+  end loop;
+  if public.api_mfa_consume_recovery_code(v_user, 'wrong') ->> 'outcome' is distinct from 'no_match'
+     or public.api_mfa_consume_recovery_code(v_user, 'wrong') ->> 'outcome' is distinct from 'locked' then
+    raise exception 'SI-18 FAILED: the next hour did not have ten guesses';
+  end if;
+  raise notice 'SI-18 PASSED: a rest from guessing ends';
 end $$;
 
 rollback;

@@ -51,6 +51,10 @@ function DialogOverlay({
   )
 }
 
+/** A long title would run under the button that closes the dialog. */
+const CLEAR_OF_CLOSE =
+  "[&_[data-slot=dialog-header]_[data-slot=dialog-title]]:px-6 sm:[&_[data-slot=dialog-header]_[data-slot=dialog-title]]:pl-0 md:[&_[data-slot=dialog-header]_[data-slot=dialog-title]]:pr-4"
+
 function DialogContent({
   className,
   bodyClassName,
@@ -89,7 +93,11 @@ function DialogContent({
         <NoticesInReach />
         <div
           data-slot="dialog-body"
-          className={cn("grid min-h-0 grid-cols-1 gap-4 overflow-y-auto overscroll-contain p-6", bodyClassName)}
+          className={cn(
+            "grid min-h-0 grid-cols-1 gap-4 overflow-y-auto overscroll-contain p-6",
+            showCloseButton && CLEAR_OF_CLOSE,
+            bodyClassName
+          )}
         >
           {children}
         </div>
@@ -145,8 +153,7 @@ function DialogTitle({
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      // Room for the cross, which would lie over the end of a long title.
-      className={cn("px-6 text-lg leading-tight font-semibold text-balance sm:pr-6 sm:pl-0", className)}
+      className={cn("text-lg leading-tight font-semibold text-balance", className)}
       {...props}
     />
   )

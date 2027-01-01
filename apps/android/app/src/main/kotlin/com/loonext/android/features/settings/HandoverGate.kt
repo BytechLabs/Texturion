@@ -24,7 +24,7 @@ import com.loonext.android.core.model.MessageLocale
 import com.loonext.android.core.net.ApiException
 import com.loonext.android.core.ownership.HandoverConfirmation
 import com.loonext.android.ui.common.InlineError
-import com.loonext.android.ui.common.SecondaryButton
+import com.loonext.android.ui.common.LinkButton
 import com.loonext.android.ui.common.announcesChanges
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.CancellationException
@@ -261,6 +261,10 @@ internal fun HandoverConfirmDialog(
     resent: Boolean = false,
     /** What the right code does is delete, so the button says that. */
     deletes: Boolean = false,
+    /** Where the code was emailed, when that is known here. */
+    email: String? = null,
+    /** The way on for somebody without their authenticator. */
+    onNoAuthenticator: (() -> Unit)? = null,
 ) {
     // Keyed on the kind so a second demand starts empty. Digits left in the field
     // from a refused attempt read as though the app were retrying by itself.
@@ -279,8 +283,8 @@ internal fun HandoverConfirmDialog(
     }
 
     ConfirmDialog(
-        title = t(HandoverConfirmation.TITLE_KEY),
-        body = HandoverConfirmation.where(kind, LocalAppLocale.current),
+        title = t(HandoverConfirmation.titleKey(kind)),
+        body = HandoverConfirmation.where(kind, LocalAppLocale.current, email),
         confirmLabel = t(if (deletes) "common.delete" else HandoverConfirmation.SUBMIT_KEY),
         destructive = deletes,
         confirmEnabled = HandoverConfirmation.isCode(code),
@@ -308,8 +312,12 @@ internal fun HandoverConfirmDialog(
             // Only on the email path. There is nothing to resend to somebody whose
             // app is generating the codes, and the button would imply otherwise.
             if (kind == HandoverConfirmation.Kind.EMAIL) {
-                SecondaryButton(onClick = onResend, enabled = !pending && !resent, compact = true) {
+                LinkButton(onClick = onResend, enabled = !pending && !resent) {
                     Text(t(if (resent) HandoverConfirmation.RESENT_KEY else HandoverConfirmation.RESEND_KEY))
+                }
+            } else if (onNoAuthenticator != null) {
+                LinkButton(onClick = onNoAuthenticator, enabled = !pending) {
+                    Text(t("auth.mfaNoAuthenticatorSwitch"))
                 }
             }
         },

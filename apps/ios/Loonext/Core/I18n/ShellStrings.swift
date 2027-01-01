@@ -96,6 +96,7 @@ enum ShellStrings {
             "shell.authSignUpFailed": "Sign-up failed.",
             "shell.authCodeNotSent": "Couldn't send the code. Try again shortly.",
             "shell.authNewPasswordFailed": "Couldn't save your password. Try again shortly.",
+            "shell.authNewPasswordTooLate": "That took over an hour. You can still change your password in Settings.",
             "shell.authErrInvalidCredentials": "That email or password isn't right. Try again.",
             "shell.authErrEmailTaken": "You already have an account with this email. Sign in instead.",
             "shell.authErrWeakPassword": "Choose another password: this one has leaked online.",
@@ -147,8 +148,7 @@ enum ShellStrings {
                 "Open your authenticator app, add the key below, then type the six digits it shows.",
             "shell.mfaRecoveryTitle": "Use a recovery code",
             "shell.mfaRecoveryBody":
-                "One of the ten codes you saved when you set two-factor up. Using one "
-                + "turns two-factor OFF so you can get in and set it up again.",
+                "This turns two-factor off. Use one of the ten codes you saved when you set it up.",
             "shell.mfaOpenAuthenticator": "Open my authenticator",
             "shell.mfaNoAuthenticatorApp":
                 "No authenticator app answered. Copy the key below instead.",
@@ -157,7 +157,7 @@ enum ShellStrings {
             "shell.mfaChecking": "Checking…",
             "shell.mfaUseThisCode": "Use this code",
             "shell.mfaContinue": "Continue",
-            "shell.mfaHaveItAfterAll": "I have my authenticator after all",
+            "shell.mfaHaveItAfterAll": "I have my authenticator",
             "shell.mfaNoAuthenticator": "I don't have my authenticator",
             "shell.mfaSetupFailed": "Couldn't start setup.",
             "shell.mfaCodeInvalid": "That code is not valid.",
@@ -572,6 +572,8 @@ enum ShellStrings {
             "shell.authCodeNotSent": "Impossible d'envoyer le code. Réessayez dans un instant.",
             "shell.authNewPasswordFailed":
                 "Impossible d'enregistrer votre mot de passe. Réessayez dans un instant.",
+            "shell.authNewPasswordTooLate":
+                "Cela a pris plus d'une heure. Vous pouvez encore changer votre mot de passe dans les réglages.",
             "shell.authErrInvalidCredentials":
                 "Ce courriel ou ce mot de passe n'est pas le bon. Réessayez.",
             "shell.authErrEmailTaken":
@@ -609,19 +611,17 @@ enum ShellStrings {
             "shell.mfaChallengeTitle": "Entrez votre code",
             "shell.mfaChallengeBody":
                 "Ouvrez votre application d'authentification et tapez les six chiffres affichés.",
-            "shell.mfaSetupDeadline": "Configurez l’authentification à deux facteurs avant le {when} pour garder accès à cet espace.",
+            "shell.mfaSetupDeadline": "Configurez la double authentification avant le {when} pour garder accès à cet espace.",
             "shell.mfaSetupAction": "Configurer la double authentification",
             "shell.mfaEnrolTitle":
-                "Cet espace de travail exige l'authentification à deux facteurs",
+                "Cet espace de travail exige la double authentification",
             "shell.mfaEnrolWhy": "Le propriétaire l'a activée et la période de grâce est terminée.",
             "shell.mfaEnrolBody":
                 "Ouvrez votre application d'authentification, ajoutez la clé "
                 + "ci-dessous, puis tapez les six chiffres affichés.",
             "shell.mfaRecoveryTitle": "Utiliser un code de récupération",
             "shell.mfaRecoveryBody":
-                "Un des dix codes que vous avez conservés lors de la configuration. "
-                + "En utiliser un DÉSACTIVE l'authentification à deux facteurs pour "
-                + "que vous puissiez entrer et la reconfigurer.",
+                "Ceci désactive la double authentification. Utilisez un des dix codes enregistrés à son activation.",
             "shell.mfaOpenAuthenticator": "Ouvrir mon application d'authentification",
             "shell.mfaNoAuthenticatorApp":
                 "Aucune application d'authentification n'a répondu. Copiez plutôt la clé ci-dessous.",
@@ -630,7 +630,7 @@ enum ShellStrings {
             "shell.mfaChecking": "Vérification…",
             "shell.mfaUseThisCode": "Utiliser ce code",
             "shell.mfaContinue": "Continuer",
-            "shell.mfaHaveItAfterAll": "J'ai finalement mon application d'authentification",
+            "shell.mfaHaveItAfterAll": "J'ai mon application d'authentification",
             "shell.mfaNoAuthenticator": "Je n'ai pas mon application d'authentification",
             "shell.mfaSetupFailed": "Impossible de démarrer la configuration.",
             "shell.mfaCodeInvalid": "Ce code n'est pas valide.",

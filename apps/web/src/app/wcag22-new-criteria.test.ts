@@ -239,7 +239,7 @@ describe("#238 WCAG 2.2 criteria beyond the named three", () => {
     // what lets a phone offer the code from the message it just received.
     for (const rel of [
       "components/auth/code-input.tsx",
-      "components/settings/password-row.tsx",
+      "components/ownership/handover-confirm-dialog.tsx",
       "components/settings/two-factor-row.tsx",
     ]) {
       expect(code(rel), rel).toContain("one-time-code");

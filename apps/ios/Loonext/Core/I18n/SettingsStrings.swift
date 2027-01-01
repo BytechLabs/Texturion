@@ -1854,7 +1854,6 @@ private let settingsLeadSourcesFr: [String: String] = [
 private let settingsSignInEn: [String: String] = [
     "settings.emailRelayNote": "Apple made this address and forwards it to your own email.",
     "settings.emailConfirmBoth": "We'll ask you to confirm from both your old and new inbox.",
-    "settings.passwordReauthSent": "For your security, enter the code we just emailed you.",
     "settings.passwordSet": "Password set.",
     "settings.signInGoogleOrApple": "Google or Apple",
 ]
@@ -1863,7 +1862,6 @@ private let settingsSignInFr: [String: String] = [
     "settings.emailRelayNote": "Apple a créé cette adresse et la transfère à votre propre courriel.",
     "settings.emailConfirmBoth":
         "Nous vous demanderons de confirmer à partir de vos deux boîtes de réception, l'ancienne et la nouvelle.",
-    "settings.passwordReauthSent": "Par sécurité, entrez le code que nous venons de vous envoyer.",
     "settings.passwordSet": "Mot de passe défini.",
     "settings.signInGoogleOrApple": "Google ou Apple",
 ]

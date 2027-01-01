@@ -403,10 +403,6 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.sending" to "Sending…",
         "settingsMore.passwordUpdated" to "Password updated.",
         "settingsMore.newPassword" to "New password",
-        "settingsMore.reauthCodeNote" to
-            "To confirm it's you, we emailed you a one-time code. Enter it here " +
-            "and save again.",
-        "settingsMore.codeFromEmail" to "Code from the email",
 
         // -- US carrier registration (10DLC) ---------------------------------
         "settingsMore.regSectionTitle" to "US texting registration",
@@ -1509,10 +1505,6 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.sending" to "Envoi…",
         "settingsMore.passwordUpdated" to "Mot de passe mis à jour.",
         "settingsMore.newPassword" to "Nouveau mot de passe",
-        "settingsMore.reauthCodeNote" to
-            "Pour confirmer que c'est bien vous, nous vous avons envoyé un code à " +
-            "usage unique par courriel. Entrez-le ici et enregistrez de nouveau.",
-        "settingsMore.codeFromEmail" to "Code reçu par courriel",
 
         // -- US carrier registration (10DLC) ---------------------------------
         "settingsMore.regSectionTitle" to "Inscription pour les textos américains",
@@ -1914,7 +1906,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.hostedCancelled" to "L'ajout des textos est arrêté.",
 
         // -- Two-factor ------------------------------------------------------
-        "settingsMore.twoFactorTitle" to "Authentification à deux facteurs",
+        "settingsMore.twoFactorTitle" to "Double authentification",
         "settingsMore.tfaAuthenticatorOn" to
             "L'application d'authentification est active",
         "settingsMore.tfaPasskeyOn" to "La clé d'accès est activée",
@@ -1958,18 +1950,18 @@ object SettingsMoreStrings : AppStrings.Section {
             "téléphone, un de ces codes vous permet de revenir. Sans eux, " +
             "récupérer l'accès à votre ligne d'affaires nous prend des semaines.",
         "settingsMore.savedThem" to "Je les ai enregistrés",
-        "settingsMore.twoFactorOn" to "L'authentification à deux facteurs est active.",
+        "settingsMore.twoFactorOn" to "La double authentification est active.",
         "settingsMore.recoveryCodesClipLabel" to "Codes de récupération",
         "settingsMore.copied" to "Copié",
         "settingsMore.copyAllCodes" to "Copier tous les codes",
         "settingsMore.turnOffTwoFactorTitle" to
-            "Désactiver l'authentification à deux facteurs ?",
+            "Désactiver la double authentification ?",
         "settingsMore.turnOffTwoFactorBody" to
             "Votre compte revient au mot de passe seul. Si cet espace de travail " +
             "exige la double authentification, on vous demandera de la configurer " +
             "de nouveau à votre prochaine ouverture de l'application.",
         "settingsMore.turnItOff" to "Désactiver",
-        "settingsMore.twoFactorOff" to "L'authentification à deux facteurs est désactivée.",
+        "settingsMore.twoFactorOff" to "La double authentification est désactivée.",
 
         // -- La double authentification pour toute l'équipe --------------------
         "settingsMore.requireTwoFactor" to "Exiger la double authentification pour tout le monde",

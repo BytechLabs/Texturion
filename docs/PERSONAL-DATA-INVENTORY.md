@@ -61,6 +61,29 @@ Entries are scoped to the member and workspace. Ending the session or handing
 over the phone clears the cache. Authorization and missing-record responses
 discard the eligible saved response.
 
+## What Lou keeps for itself
+
+Lou's own tables are in the schema `lou_private`, which no signed-in role can
+enter. Only the server's functions reach them.
+
+- **Proposals.** A change Lou proposed, kept until the person it was written
+  for presses: the request as the app's own route would take it, and what the
+  record held before. It can hold a customer's words, such as a text to them or
+  a task's title. A proposal is removed 30 days after it was written, by a
+  daily job. All of a workspace's proposals are removed at once when one of its
+  customers is erased, and when the workspace closes. When a record is deleted
+  for good, from the Trash by hand or after its 30 days there, every proposal
+  written while its words could still be read is removed: up to when the
+  record went to the Trash, and up to now where a copy of its words stayed in
+  view, in a task made from it, a repeat of that task or the conversation's
+  summary. A workspace under a legal hold keeps its proposals until
+  the hold is lifted. Proposals are not in a workspace export: what a person
+  confirmed is in the records it changed.
+- **Spend and questions under way.** A count of requests and cost for each
+  workspace and day, and one row for each question being answered, with the
+  member who asked. No customer data. Removed with the workspace.
+- **Signing keys.** No personal data.
+
 ## 1. Contact data — the customer's customer
 
 The most sensitive category, because the person never chose us.

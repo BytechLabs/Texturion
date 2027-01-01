@@ -249,7 +249,7 @@ struct MfaGateView: View {
         error = nil
         defer { busy = false }
         do {
-            try await repo.proveBeforeTwoFactorChange(graph.prefs.activeCompanyId)
+            try await repo.proveBeforeChange(graph.prefs.activeCompanyId)
             let token = try await repo.freshAccessToken(locale: appLocale)
             let enrolment = try await SettingsAuthClient().enrollTotp(
                 accessToken: token,

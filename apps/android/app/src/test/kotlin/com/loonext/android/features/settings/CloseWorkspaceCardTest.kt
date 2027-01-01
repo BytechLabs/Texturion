@@ -47,7 +47,7 @@ class CloseWorkspaceCardTest {
         )
         ask()
         window.press("Close workspace")
-        window.waitUntil("the code is asked for") { window.shows("Confirm it's you") }
+        window.waitUntil("the code is asked for") { window.shows("Check your email") }
         server.answers.remove("DELETE /v1/company")
         window.type("123456")
         window.press("Confirm")

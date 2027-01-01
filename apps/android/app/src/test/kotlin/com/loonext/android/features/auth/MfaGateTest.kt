@@ -68,7 +68,7 @@ class MfaGateTest {
         compose.onNodeWithText("This workspace needs two-factor").assertExists()
         assertEquals("nothing is sent before they press", emptyList<String>(), server.sent.toList())
         compose.onNodeWithText("Set up two-factor").performClick()
-        window.waitUntil("the code is asked for") { window.shows("Confirm it's you") }
+        window.waitUntil("the code is asked for") { window.shows("Check your email") }
     }
 
     private fun waitFor(text: String) = compose.waitUntil(30_000) {
@@ -92,6 +92,6 @@ class MfaGateTest {
         waitFor("Nothing changed")
         assertEquals(0, server.sent.count { it.startsWith("POST $FACTORS") })
         compose.onNodeWithText("Set up two-factor").performClick()
-        window.waitUntil("the code is asked for again") { window.shows("Confirm it's you") }
+        window.waitUntil("the code is asked for again") { window.shows("Check your email") }
     }
 }

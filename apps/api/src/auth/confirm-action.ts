@@ -256,6 +256,10 @@ export async function requireSignInProof(
 export const requireDeletingProof = (c: Context<AppEnv>) =>
   requireSignInProof(c, "delete_records");
 
+/** Before an app is let in (D275): the press on Allow, whoever's app it is. */
+export const requireProofToConnectApp = (c: Context<AppEnv>) =>
+  requireSignInProof(c, "connect_app");
+
 /** Before somebody gets a role that may delete, unless they had one already. */
 export async function requireProofToGiveRole(
   c: Context<AppEnv>,
