@@ -628,14 +628,13 @@ fun SignedAttachmentImage(
     var mintKey by remember(attachment.id) { mutableStateOf(0) }
     var autoRetried by remember(attachment.id) { mutableStateOf(false) }
     var failed by remember(attachment.id) { mutableStateOf(false) }
-    var isHeld by remember(attachment.id) { mutableStateOf(false) }
+    var isHeld by rememberIsHeld(attachment)
     var open by remember(attachment.id) { mutableStateOf(false) }
-    val showHold = LocalFileHold.current
     val photo = attachment.file_name ?: t("thread.photo")
 
-    LaunchedEffect(attachment.id, mintKey) {
+    LaunchedEffect(attachment.id, attachment.quarantined_at, mintKey) {
         failed = false
-        isHeld = false
+        if (isHeld) return@LaunchedEffect
         url = try {
             mintUrl(attachment.id)
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
@@ -658,18 +657,10 @@ fun SignedAttachmentImage(
             },
         )
 
-        isHeld -> Box(
-            modifier
-                .size(width = 220.dp, height = 140.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                .combinedClickable(
-                    role = Role.Button,
-                    onClick = { showHold(HeldFile(attachment.id) { mintKey++ }) },
-                    onLongClick = onLongPress,
-                ),
-            contentAlignment = Alignment.Center,
-        ) { FileOnHold() }
+        isHeld -> HeldPhoto(attachment.id, photo, modifier.size(width = 220.dp, height = 140.dp)) {
+            isHeld = false
+            mintKey++
+        }
 
         url == null -> Box(
             modifier
@@ -739,8 +730,13 @@ fun AttachmentFileChip(
     val kind = mmsKindOf(attachment.content_type)
     val video = kind == MmsKind.Video
     var open by remember(attachment.id) { mutableStateOf(false) }
+    var isHeld by rememberIsHeld(attachment)
     val showHold = LocalFileHold.current
     val label = attachment.file_name ?: t(kind.labelKey)
+    if (isHeld) {
+        HeldFileRow(attachment.id, label, modifier) { isHeld = false }
+        return
+    }
     val chipBg = if (onInk) MaterialTheme.colorScheme.surface
     else MaterialTheme.colorScheme.surfaceContainer
     val interaction = remember { MutableInteractionSource() }
@@ -805,7 +801,8 @@ fun AttachmentFileChip(
                 } catch (cause: ApiException) {
                     if (cause.isFileOnHold) {
                         open = false
-                        showHold(HeldFile(attachment.id) { open = true })
+                        isHeld = true
+                        showHold(HeldFile(attachment.id) { isHeld = false })
                     }
                     throw cause
                 }

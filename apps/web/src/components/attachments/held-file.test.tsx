@@ -54,7 +54,8 @@ describe("a reported file", () => {
   });
 
   it("is told apart from a file that didn't load", () => {
-    expect(isOnHold(new ApiError("forbidden", "", 403))).toBe(true);
-    expect(isOnHold(new ApiError("not_found", "", 404))).toBe(false);
+    expect(isOnHold({}, new ApiError("forbidden", "", 403))).toBe(true);
+    expect(isOnHold({}, new ApiError("not_found", "", 404))).toBe(false);
+    expect(isOnHold({ quarantined_at: "2026-07-31T00:00:00Z" }, null)).toBe(true);
   });
 });

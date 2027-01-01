@@ -6,6 +6,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
@@ -34,7 +35,7 @@ class FileHoldTest {
 
     private val released = mutableListOf<String>()
 
-    private fun show(mayRelease: Boolean, dark: Boolean = false) {
+    private fun show(mayRelease: Boolean, pressed: String, dark: Boolean = false) {
         val release: suspend (String) -> Unit = { released += it }
         compose.setContent {
             LoonextTheme(darkTheme = dark) {
@@ -47,7 +48,11 @@ class FileHoldTest {
                                 direction = MessageDirection.INBOUND,
                                 body = "Here is the leak.",
                                 created_at = "2026-07-15T13:54:00Z",
-                                attachments = listOf(AttachmentSummary("leak", "image/jpeg", 123_000, "leak.jpg")),
+                                attachments = listOf(
+                                    AttachmentSummary("leak", "image/jpeg", 123_000, "leak.jpg"),
+                                    AttachmentSummary("spec", "application/pdf", 193_000, "heater-spec.pdf", quarantined_at = "2026-07-15T14:00:00Z"),
+                                    AttachmentSummary("voice", "audio/mpeg", 93_000, quarantined_at = "2026-07-15T14:00:00Z"),
+                                ),
                             ),
                             authorName = "Dana",
                             onPress = {},
@@ -63,28 +68,28 @@ class FileHoldTest {
                 }
             }
         }
-        compose.waitUntil(5_000) { compose.onNodeWithText("On hold").isDisplayed() }
+        compose.waitUntil(5_000) { compose.onNodeWithContentDescription("leak.jpg, On hold").isDisplayed() }
         compose.keepPicture(if (dark) "file-on-hold-thread-dark" else "file-on-hold-thread")
-        compose.onNodeWithText("On hold").performClick()
+        compose.onNodeWithText(pressed).performClick()
     }
 
     @Test
     fun anOwnerOrAdminReleasesItWhereItWas() {
-        show(mayRelease = true)
+        show(mayRelease = true, pressed = "heater-spec.pdf")
         compose.keepPicture("file-on-hold")
         compose.onNodeWithText("Release file").performClick()
-        compose.waitUntil(5_000) { !compose.onNodeWithText("On hold").isDisplayed() }
-        assertEquals(listOf("leak"), released)
+        compose.waitUntil(5_000) { compose.onNodeWithContentDescription("Save").isDisplayed() }
+        assertEquals(listOf("spec"), released)
         compose.onNodeWithText("This file is on hold").assertDoesNotExist()
     }
 
     @Test
     fun anybodyElseReadsWhoCan() {
-        show(mayRelease = false, dark = true)
+        show(mayRelease = false, pressed = "Audio message", dark = true)
         compose.onNodeWithText("An owner or admin can release it.", substring = true).assertExists()
         compose.keepPicture("file-on-hold-member")
         compose.onNodeWithText("Release file").assertDoesNotExist()
         compose.onNodeWithText("Close").performClick()
-        compose.onNodeWithText("On hold").assertExists()
+        compose.onNodeWithContentDescription("leak.jpg, On hold").assertExists()
     }
 }

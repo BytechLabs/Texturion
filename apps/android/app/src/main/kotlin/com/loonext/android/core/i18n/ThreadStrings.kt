@@ -1223,7 +1223,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.reportFile" to "Signaler le fichier",
         "thread.reportFileFailed" to
             "Impossible de signaler ce fichier. Réessayez.",
-        "thread.fileOnHold" to "Bloqué",
+        "thread.fileOnHold" to "Fichier bloqué",
         "thread.fileOnHoldTitle" to "Ce fichier est bloqué",
         "thread.fileOnHoldReason" to "Quelqu'un de votre équipe l'a signalé, donc personne ne peut l'ouvrir.",
         "thread.fileOnHoldWho" to "Un propriétaire ou un administrateur peut le débloquer.",

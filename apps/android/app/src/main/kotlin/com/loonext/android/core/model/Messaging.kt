@@ -225,6 +225,8 @@ data class AttachmentSummary(
     val file_name: String? = null,
     /** Who added a note's file: they may delete it. */
     val uploaded_by_user_id: String? = null,
+    /** Set while a reported file is on hold (D349). */
+    val quarantined_at: String? = null,
 )
 
 /** The linked-task chip a promoted message / task-linked note carries. */

@@ -281,6 +281,16 @@ describe(AttachmentFileChip, () => {
   });
 });
 
+describe("a reported video", () => {
+  it("closes its player and says it is on hold", async () => {
+    refuse.add("video");
+    renderWith(<AttachmentFileChip attachment={VIDEO} />);
+    fireEvent.click(screen.getByRole("button", { name: /video/i }));
+    await expect(screen.findByRole("button", { name: /On hold$/ })).resolves.toBeInstanceOf(Element);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
 describe(AttachmentAudio, () => {
   it("applies a refreshed URL only once the clip is paused", async () => {
     const { container, queryClient } = renderWith(

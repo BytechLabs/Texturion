@@ -356,7 +356,7 @@ export const miscFr: Translated<typeof miscEn> = {
     "Rien n'est supprimé.",
   reportFileAction: "Signaler le fichier",
   reportingFile: "Signalement…",
-  fileOnHold: "Bloqué",
+  fileOnHold: "Fichier bloqué",
   fileOnHoldTitle: "Ce fichier est bloqué",
   fileOnHoldReason: "Quelqu'un de votre équipe l'a signalé, donc personne ne peut l'ouvrir.",
   fileOnHoldWho: "Un propriétaire ou un administrateur peut le débloquer.",

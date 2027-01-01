@@ -125,7 +125,7 @@ function ImageAttachmentRow({
   // the ORIGINAL's: it is what "12.4 MB" means to somebody deciding whether to
   // open it on mobile data.
   const t = useT();
-  const url = useAttachmentUrl(attachment.id);
+  const url = useAttachmentUrl(attachment.id, !attachment.quarantined_at);
   const { loaded, onLoad } = useThumbnailReveal(url.data?.url);
   const [open, setOpen] = useState(false);
   const fullSize = useAttachmentUrl(
@@ -135,7 +135,7 @@ function ImageAttachmentRow({
   );
   const label = attachmentLabel(attachment);
 
-  if (isOnHold(url.error)) return <HeldFile id={attachment.id} name={label} />;
+  if (isOnHold(attachment, url.error)) return <HeldFile id={attachment.id} name={label} />;
 
   if (url.isError) {
     return (
@@ -223,10 +223,10 @@ function FileAttachmentRow({
   // original explicitly is what keeps that true if the rule ever widens: a
   // download that quietly saved a thumbnail would be a silent data loss.
   const t = useT();
-  const url = useAttachmentUrl(attachment.id, true, "original");
+  const url = useAttachmentUrl(attachment.id, !attachment.quarantined_at, "original");
   const label = attachmentLabel(attachment);
 
-  if (isOnHold(url.error)) return <HeldFile id={attachment.id} name={label} />;
+  if (isOnHold(attachment, url.error)) return <HeldFile id={attachment.id} name={label} />;
 
   if (url.isError) {
     return (

@@ -58,13 +58,13 @@ function AttachmentFileLink({ attachment }: { attachment: AttachmentSummary }) {
   // has a preview (they are PDFs and documents), but asking for the original
   // explicitly is what keeps a download from ever saving a thumbnail.
   const t = useT();
-  const url = useAttachmentUrl(attachment.id, true, "original");
+  const url = useAttachmentUrl(attachment.id, !attachment.quarantined_at, "original");
   const kind = mmsMediaKind(attachment.content_type);
   const { icon: Icon, label: labelKey } = KIND_VIEW[kind];
   const kindLabel = t(labelKey);
   const label = attachment.file_name ?? kindLabel;
 
-  if (isOnHold(url.error)) return <HeldFile id={attachment.id} name={label} />;
+  if (isOnHold(attachment, url.error)) return <HeldFile id={attachment.id} name={label} />;
   if (url.isError) {
     return (
       <div className="flex items-center gap-2.5 rounded-lg border border-border bg-muted/50 px-3 py-2 text-muted-foreground">
@@ -131,7 +131,10 @@ function AttachmentFileLink({ attachment }: { attachment: AttachmentSummary }) {
 function AttachmentVideoChip({ attachment }: { attachment: AttachmentSummary }) {
   const t = useT();
   const [open, setOpen] = useState(false);
+  // The player's own request, asked for only once it opens.
+  const url = useAttachmentUrl(attachment.id, open, "original");
   const label = attachment.file_name ?? t("thread.mediaVideo");
+  if (isOnHold(attachment, url.error)) return <HeldFile id={attachment.id} name={label} />;
   return (
     <>
       <button

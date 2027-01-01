@@ -141,8 +141,10 @@ struct TaskFileCell: View {
 
     @ViewBuilder
     private var fileMenu: some View {
-        Button(action: save) {
-            Label(AppStrings.translate(appLocale, "thread.saveAttachment"), systemImage: "square.and.arrow.down")
+        if item.quarantined_at == nil {
+            Button(action: save) {
+                Label(AppStrings.translate(appLocale, "thread.saveAttachment"), systemImage: "square.and.arrow.down")
+            }
         }
         if onDelete != nil {
             Button(role: .destructive) { asksDelete = true } label: {
@@ -165,6 +167,21 @@ struct TaskFileCell: View {
     }
 
     private var photo: some View {
+        Group {
+            if isHeld {
+                HeldPhoto(id: item.id, name: photoName) {
+                    isHeld = false
+                    attempt += 1
+                }
+            } else {
+                square
+            }
+        }
+        .onChange(of: item.quarantined_at, initial: true) { _, since in isHeld = since != nil }
+        .task(id: [item.quarantined_at, String(attempt)]) { await load() }
+    }
+
+    private var square: some View {
         Button(action: press) {
             Color.clear
                 .overlay { picture }
@@ -174,16 +191,13 @@ struct TaskFileCell: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .task(id: attempt) { await load() }
         .accessibilityLabel(photoName)
         .fullScreenCover(isPresented: $isOpen) { viewer }
     }
 
     @ViewBuilder
     private var picture: some View {
-        if isHeld {
-            FileOnHold()
-        } else if failed {
+        if failed {
             Text(AppStrings.translate(appLocale, "thread.mediaRetry"))
                 .font(.golos(12))
                 .foregroundStyle(BrandColor.muted600)
@@ -227,18 +241,12 @@ struct TaskFileCell: View {
     }
 
     private func press() {
-        if isHeld {
-            showFileHold(HeldFile(id: item.id) { attempt += 1 })
-        } else if failed {
-            attempt += 1
-        } else {
-            isOpen = true
-        }
+        if failed { attempt += 1 } else { isOpen = true }
     }
 
     private func load() async {
+        guard item.quarantined_at == nil || attempt > 0 else { return }
         failed = false
-        isHeld = false
         do {
             url = URL(string: try await address(item.id, "preview"))
         } catch {
@@ -252,7 +260,8 @@ struct TaskFileCell: View {
             id: item.id,
             content_type: item.content_type ?? "application/octet-stream",
             size_bytes: item.size_bytes,
-            file_name: item.file_name
+            file_name: item.file_name,
+            quarantined_at: item.quarantined_at
         )
     }
 

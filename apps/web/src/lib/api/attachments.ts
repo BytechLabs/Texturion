@@ -15,6 +15,7 @@ import {
 
 import {
   hideFileFromThread,
+  holdFileInThread,
   invalidateAfterNoteUpload,
   showFileOnNote,
 } from "./attachment-invalidation";
@@ -373,6 +374,8 @@ function useHold(action: "report" | "release") {
     onSuccess: (_data, { attachmentId }) => {
       // A reset, unlike a remove, asks again for a file that is on screen.
       void queryClient.resetQueries({ queryKey: attachmentUrlsKey(companyId, attachmentId) });
+      holdFileInThread(queryClient, companyId, attachmentId, action === "report");
+      void queryClient.invalidateQueries({ queryKey: [companyId, "tasks"] });
       void queryClient.invalidateQueries({ queryKey: [companyId, "conversations", "attachments"] });
     },
   });

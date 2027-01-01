@@ -195,7 +195,7 @@ export async function loadAttachments(
   >(
     await db
       .from("message_attachments")
-      .select("id,message_id,content_type,size_bytes")
+      .select("id,message_id,content_type,size_bytes,quarantined_at")
       .eq("company_id", companyId)
       .in("message_id", messageIds)
       .order("storage_path", { ascending: true }),
@@ -207,6 +207,7 @@ export async function loadAttachments(
       id: row.id,
       content_type: row.content_type,
       size_bytes: row.size_bytes,
+      quarantined_at: row.quarantined_at,
     });
     map.set(row.message_id, list);
   }
@@ -834,7 +835,7 @@ messageRoutes.get(
       "id,conversation_id,direction,body,status,segments,encoding," +
       "sent_by_user_id,error_code,error_reason,error_detail,telnyx_message_id," +
       "done_at,done_by_user_id,pinned_at,pinned_by_user_id,task_id," +
-      "edited_at,created_at,message_attachments(id,content_type,size_bytes)";
+      "edited_at,created_at,message_attachments(id,content_type,size_bytes,quarantined_at)";
     type Row = Record<string, unknown> & {
       id: string;
       created_at: string;

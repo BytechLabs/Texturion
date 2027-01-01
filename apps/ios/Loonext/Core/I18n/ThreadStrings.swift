@@ -1208,7 +1208,7 @@ enum ThreadStrings {
             "thread.reportFile": "Signaler le fichier",
             "thread.reportFileFailed":
                 "Impossible de signaler ce fichier. Réessayez.",
-            "thread.fileOnHold": "Bloqué",
+            "thread.fileOnHold": "Fichier bloqué",
             "thread.fileOnHoldTitle": "Ce fichier est bloqué",
             "thread.fileOnHoldReason": "Quelqu'un de votre équipe l'a signalé, donc personne ne peut l'ouvrir.",
             "thread.fileOnHoldWho": "Un propriétaire ou un administrateur peut le débloquer.",

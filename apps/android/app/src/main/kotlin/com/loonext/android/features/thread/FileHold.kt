@@ -2,15 +2,21 @@ package com.loonext.android.features.thread
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.GppMaybe
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -19,15 +25,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
+import com.loonext.android.core.model.AttachmentSummary
 import com.loonext.android.core.model.Capability
 import com.loonext.android.core.model.Me
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.net.ApiErrorCode
 import com.loonext.android.core.net.ApiException
+import com.loonext.android.features.compose.NoteAmber
 import com.loonext.android.ui.common.ConfirmDialog
+import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.CancellationException
@@ -102,19 +117,66 @@ private fun FileOnHoldDialog(file: HeldFile, release: (suspend (String) -> Unit)
     )
 }
 
+/** Whether a file is on hold: reported before the list was read, or found out when it was opened. */
+@Composable
+fun rememberIsHeld(file: AttachmentSummary): MutableState<Boolean> =
+    remember(file.id, file.quarantined_at) { mutableStateOf(file.quarantined_at != null) }
+
 /** What stands in a reported photo's place. */
 @Composable
-fun FileOnHold(modifier: Modifier = Modifier) {
-    Column(
-        modifier.padding(4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+fun HeldPhoto(id: String, name: String, modifier: Modifier = Modifier, onReleased: () -> Unit) {
+    val show = LocalFileHold.current
+    val onHold = t("thread.fileOnHold")
+    Surface(
+        onClick = { show(HeldFile(id, onReleased)) },
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = modifier.semantics {
+            role = Role.Button
+            contentDescription = "$name, $onHold"
+        },
     ) {
-        Icon(Icons.Outlined.GppMaybe, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(
-            t("thread.fileOnHold"),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Column(
+            Modifier.padding(4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+        ) {
+            HoldSign()
+            Text(onHold, color = NoteAmber.ink(), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+        }
     }
+}
+
+/** What stands in the place of any other reported file. */
+@Composable
+fun HeldFileRow(id: String, name: String, modifier: Modifier = Modifier, onReleased: () -> Unit) {
+    val show = LocalFileHold.current
+    Surface(
+        onClick = { show(HeldFile(id, onReleased)) },
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = modifier.semantics { role = Role.Button },
+    ) {
+        Row(
+            Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            HoldSign()
+            Column {
+                Text(name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(t("thread.fileOnHold"), color = NoteAmber.ink(), style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+@Composable
+private fun HoldSign() {
+    Icon(
+        Icons.Outlined.GppMaybe,
+        contentDescription = null,
+        tint = NoteAmber.ink(),
+        modifier = Modifier.size(IconSize.Large),
+    )
 }

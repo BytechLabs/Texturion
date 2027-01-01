@@ -78,18 +78,73 @@ private struct FileHoldModifier: ViewModifier {
 }
 
 /// What stands in a reported photo's place.
-struct FileOnHold: View {
+struct HeldPhoto: View {
+    let id: String
+    let name: String
+    let onReleased: @MainActor () -> Void
+
+    @Environment(\.showFileHold) private var showFileHold
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
-        VStack(spacing: 4) {
-            Image(systemName: "exclamationmark.shield")
-                .font(.scaled(IconSize.standard))
-                .accessibilityHidden(true)
-            Text(AppStrings.translate(appLocale, "thread.fileOnHold"))
-                .font(.golos(12))
+        Button { showFileHold(HeldFile(id: id, onReleased: onReleased)) } label: {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(BrandColor.avatarTint)
+                .overlay {
+                    VStack(spacing: 4) {
+                        HoldSign()
+                        Text(AppStrings.translate(appLocale, "thread.fileOnHold"))
+                            .font(.golos(12))
+                            .foregroundStyle(NoteAmber.ink)
+                            .multilineTextAlignment(.center)
+                    }
+                    .padding(4)
+                }
         }
-        .foregroundStyle(BrandColor.muted600)
-        .padding(4)
+        .buttonStyle(.plain)
+        .accessibilityLabel(name + ", " + AppStrings.translate(appLocale, "thread.fileOnHold"))
+    }
+}
+
+/// What stands in the place of any other reported file.
+struct HeldFileRow: View {
+    let id: String
+    let name: String
+    let onReleased: @MainActor () -> Void
+
+    @Environment(\.showFileHold) private var showFileHold
+    @Environment(\.appLocale) private var appLocale
+
+    var body: some View {
+        Button { showFileHold(HeldFile(id: id, onReleased: onReleased)) } label: {
+            HStack(spacing: 10) {
+                HoldSign()
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(name)
+                        .font(.golos(14))
+                        .foregroundStyle(BrandColor.ink)
+                        .lineLimit(1)
+                    Text(AppStrings.translate(appLocale, "thread.fileOnHold"))
+                        .font(.golos(12))
+                        .foregroundStyle(NoteAmber.ink)
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .frame(minHeight: 48)
+            .background(BrandColor.avatarTint, in: RoundedRectangle(cornerRadius: 12))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.bottom, 4)
+    }
+}
+
+private struct HoldSign: View {
+    var body: some View {
+        Image(systemName: "exclamationmark.shield")
+            .font(.scaled(IconSize.standard))
+            .foregroundStyle(NoteAmber.ink)
+            .accessibilityHidden(true)
     }
 }

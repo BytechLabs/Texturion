@@ -37,7 +37,7 @@ export function AttachmentAudio({
   const t = useT();
   // #240: audio never has a preview, and a player needs the whole file. Said
   // explicitly so the default cannot quietly change underneath it.
-  const url = useAttachmentUrl(attachment.id, true, "original", {
+  const url = useAttachmentUrl(attachment.id, !attachment.quarantined_at, "original", {
     refreshBeforeExpiry: true,
   });
   const href = url.data?.url;
@@ -57,7 +57,7 @@ export function AttachmentAudio({
   }, [href, src]);
   const playable = src ?? href;
 
-  if (isOnHold(url.error)) return <HeldFile id={attachment.id} name={t("thread.audioMessage")} />;
+  if (isOnHold(attachment, url.error)) return <HeldFile id={attachment.id} name={t("thread.audioMessage")} />;
   if (url.isError) {
     return (
       <div className="flex items-center gap-2.5 rounded-lg border border-border bg-muted/50 px-3 py-2 text-muted-foreground">

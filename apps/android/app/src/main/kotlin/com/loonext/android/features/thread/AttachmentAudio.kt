@@ -61,15 +61,14 @@ fun AttachmentAudio(
     var url by remember(attachment.id) { mutableStateOf<String?>(null) }
     var mintKey by remember(attachment.id) { mutableIntStateOf(0) }
     var failed by remember(attachment.id) { mutableStateOf(false) }
-    var isHeld by remember(attachment.id) { mutableStateOf(false) }
-    val showHold = LocalFileHold.current
+    var isHeld by rememberIsHeld(attachment)
     var playing by remember(attachment.id) { mutableStateOf(false) }
     var progress by remember(attachment.id) { mutableFloatStateOf(0f) }
     val player = remember(attachment.id) { mutableStateOf<MediaPlayer?>(null) }
 
-    LaunchedEffect(attachment.id, mintKey) {
+    LaunchedEffect(attachment.id, attachment.quarantined_at, mintKey) {
         failed = false
-        isHeld = false
+        if (isHeld) return@LaunchedEffect
         url = try {
             mintUrl(attachment.id)
         } catch (cause: Exception) {
@@ -77,6 +76,14 @@ fun AttachmentAudio(
             failed = !isHeld
             null
         }
+    }
+
+    if (isHeld) {
+        HeldFileRow(attachment.id, t("thread.audioMessage"), modifier) {
+            isHeld = false
+            mintKey++
+        }
+        return
     }
 
     // One player per row, released with the row. Without this a scrolled-away
@@ -107,10 +114,6 @@ fun AttachmentAudio(
     ) {
         IconButton(
             onClick = {
-                if (isHeld) {
-                    showHold(HeldFile(attachment.id) { mintKey++ })
-                    return@IconButton
-                }
                 if (failed) {
                     mintKey++
                     return@IconButton
@@ -174,7 +177,7 @@ fun AttachmentAudio(
         Spacer(Modifier.width(6.dp))
         Column(Modifier.weight(1f, fill = false).width(170.dp)) {
             Text(
-                if (isHeld) t("thread.fileOnHold") else audioRowCaption(failed, LocalAppLocale.current),
+                audioRowCaption(failed, LocalAppLocale.current),
                 style = MaterialTheme.typography.labelMedium.copy(
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.SemiBold,

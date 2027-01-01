@@ -51,13 +51,14 @@ import com.loonext.android.features.thread.AttachmentFileChip
 import com.loonext.android.features.thread.AttachmentMenu
 import com.loonext.android.features.thread.AttachmentViewer
 import com.loonext.android.features.thread.DeleteFileDialog
-import com.loonext.android.features.thread.FileOnHold
 import com.loonext.android.features.thread.HeldFile
+import com.loonext.android.features.thread.HeldPhoto
 import com.loonext.android.features.thread.LocalFileHold
 import com.loonext.android.features.thread.SaveInWords
 import com.loonext.android.features.thread.attachmentFileName
 import com.loonext.android.features.thread.isFileOnHold
 import com.loonext.android.features.thread.rememberAttachmentSaver
+import com.loonext.android.features.thread.rememberIsHeld
 import com.loonext.android.ui.common.ChoiceChip
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.CancellationException
@@ -234,13 +235,12 @@ private fun PhotoCell(
     val name = listOfNotNull(t("contactsTasks.photo"), label, about).joinToString(", ")
     var url by remember(file.id) { mutableStateOf<String?>(null) }
     var failed by remember(file.id) { mutableStateOf(false) }
-    var isHeld by remember(file.id) { mutableStateOf(false) }
-    val showHold = LocalFileHold.current
+    var isHeld by rememberIsHeld(file)
     var attempt by remember(file.id) { mutableIntStateOf(0) }
     var open by remember(file.id) { mutableStateOf(false) }
-    LaunchedEffect(file.id, attempt) {
+    LaunchedEffect(file.id, file.quarantined_at, attempt) {
         failed = false
-        isHeld = false
+        if (isHeld) return@LaunchedEffect
         try {
             url = preview()
         } catch (cancelled: CancellationException) {
@@ -250,15 +250,16 @@ private fun PhotoCell(
             failed = !isHeld
         }
     }
+    if (isHeld) {
+        HeldPhoto(file.id, name, modifier) {
+            isHeld = false
+            attempt++
+        }
+        return
+    }
     Surface(
-        onClick = {
-            when {
-                isHeld -> showHold(HeldFile(file.id) { attempt++ })
-                failed -> attempt++
-                else -> open = true
-            }
-        },
-        enabled = failed || isHeld || url != null,
+        onClick = { if (failed) attempt++ else open = true },
+        enabled = failed || url != null,
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceVariant,
         modifier = modifier.semantics {
@@ -274,7 +275,6 @@ private fun PhotoCell(
                 onError = { failed = url != null },
                 modifier = Modifier.fillMaxSize(),
             )
-            if (isHeld) FileOnHold(Modifier.align(Alignment.Center))
             if (failed) {
                 Text(
                     t("thread.mediaRetry"),
@@ -330,4 +330,5 @@ private fun TaskAttachmentItem.summary() = AttachmentSummary(
     content_type = content_type ?: "application/octet-stream",
     size_bytes = size_bytes,
     file_name = file_name,
+    quarantined_at = quarantined_at,
 )

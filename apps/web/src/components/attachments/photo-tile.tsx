@@ -46,14 +46,14 @@ export function PhotoTile({
   onDelete?: () => void;
 }) {
   const t = useT();
-  const url = useAttachmentUrl(photo.id);
+  const url = useAttachmentUrl(photo.id, !photo.quarantined_at);
   const { loaded, failed, onLoad, onError, reset } = useThumbnailReveal(url.data?.url);
   const [open, setOpen] = useState(false);
   const label = phase && t(WORK_PHASE_LABELS[phase]);
   const about = `${who}, ${formatTimestamp(photo.created_at, { style: "long", t })}`;
   const frame = "relative flex aspect-square items-center justify-center overflow-hidden rounded-lg border border-border bg-muted";
 
-  if (isOnHold(url.error)) return <HeldFile id={photo.id} name={about} isPhoto className="w-full" />;
+  if (isOnHold(photo, url.error)) return <HeldFile id={photo.id} name={about} isPhoto className="w-full" />;
   if (url.isError || failed) {
     return (
       <button

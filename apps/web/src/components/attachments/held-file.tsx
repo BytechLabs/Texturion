@@ -13,11 +13,11 @@ import { useActiveCompany } from "@/lib/company/provider";
 import { cn } from "@/lib/utils";
 
 /**
- * #317: did the link fail because the file was reported? A file hidden by number access
- * answers not_found on purpose, so a 403 from that route means nothing else.
+ * #317: was it reported, before this list was read or since? A file hidden by number access
+ * answers not_found on purpose, so a 403 for its link means nothing else.
  */
-export function isOnHold(error: unknown): boolean {
-  return error instanceof ApiError && error.code === "forbidden";
+export function isOnHold(file: { quarantined_at?: string | null }, linkError: unknown): boolean {
+  return Boolean(file.quarantined_at) || (linkError instanceof ApiError && linkError.code === "forbidden");
 }
 
 /**
@@ -52,7 +52,7 @@ export function HeldFile({ id, name, isPhoto = false, className }: {
         <ShieldAlert className="size-5 shrink-0 text-app-amber" strokeWidth={1.75} aria-hidden />
         {isPhoto ? onHold : (
           <span className="min-w-0">
-            <span className="block truncate text-sm">{name}</span>
+            <span className="block truncate text-sm text-foreground">{name}</span>
             <span className="block text-xs">{onHold}</span>
           </span>
         )}
