@@ -8,8 +8,8 @@
  * atomically, and reports the decision as `notify` — so this module only runs
  * when the claim was won, and concurrent deliveries can never double-send.
  *
- * AUDIENCE: the assignee; if unassigned (or the assignee is no longer an
- * active member), all active members; plus anyone who follows the thread (#694).
+ * AUDIENCE: the assignee; if unassigned (or the assignee can't hear it, D347),
+ * everybody who sees the conversation; plus anyone who follows the thread (#694).
  * Members who muted the thread are dropped, except for an emergency. Filtered
  * per notification_prefs: a missing row reads as the §6 defaults (true/true).
  * Spam threads never reach here (the RPC reports notify=false for them).
@@ -28,12 +28,12 @@ import type { Locale } from "@loonext/shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { canTextConversation, listConversationViewers } from "../auth/conversation-audience";
-import { MAX_EMAIL_RECIPIENTS_PER_CLAIM } from "../billing/plans";
 import { getDb } from "../db";
 import { emailLayout, escapeHtml } from "../email/html";
 import { sendEmail } from "../email/send";
 import type { Env } from "../env";
 import { contactDisplayName } from "./contact-name";
+import { firstToEmail, whoHears } from "./reach";
 import {
   loadConversationPrefs,
   withFollowers,
@@ -117,6 +117,7 @@ interface ConversationView {
   assigned_user_id: string | null;
   is_spam: boolean;
   phone_number_id: string | null;
+  contact_phone_e164: string | null;
   contacts: { name: string | null; phone_e164: string };
   companies?: { locale: string | null } | null;
 }
@@ -165,7 +166,7 @@ export async function notifyInboundMessage(
     await db
       .from("conversations")
       .select(
-        "id,assigned_user_id,is_spam,phone_number_id,contacts(name,phone_e164),companies(locale)",
+        "id,assigned_user_id,is_spam,phone_number_id,contact_phone_e164,contacts(name,phone_e164),companies(locale)",
       )
       .eq("company_id", input.companyId)
       .eq("id", input.conversationId)
@@ -185,8 +186,8 @@ export async function notifyInboundMessage(
   // Audience (§8): the assignee, else everyone who can see the thread.
   //
   // #106 is applied FIRST, so "can this person be told" is settled before the
-  // assignee is singled out. An assignee who cannot be told (deactivated, or
-  // access to this number revoked after the thread was assigned) falls back to
+  // assignee is singled out. An assignee who cannot be told (deactivated, off
+  // today, no access to this number, or no alert reaches them) falls back to
   // the whole team rather than silently alerting nobody: the customer's message
   // still reaches someone who can act on it.
   const viewers = await listConversationViewers(db, {
@@ -200,12 +201,17 @@ export async function notifyInboundMessage(
   // stops a crew of ten all answering the same customer — and wrong for the
   // one message where the cost of that person being asleep is a family in a
   // cold house.
-  const addressed =
-    !input.emergency &&
-    conversation.assigned_user_id !== null &&
-    members.includes(conversation.assigned_user_id)
-      ? [conversation.assigned_user_id]
-      : input.replyUsers?.filter((id) => members.includes(id)) ?? members;
+  const hears = input.emergency
+    ? members
+    : await whoHears(db, {
+        companyId: input.companyId,
+        assigneeId: conversation.assigned_user_id,
+        viewers,
+        emailToo: input.allowEmail ?? true,
+      });
+  const addressed = hears.length === 1 && hears[0] === conversation.assigned_user_id
+    ? hears
+    : input.replyUsers?.filter((id) => members.includes(id)) ?? members;
   // #694: followers join an assigned thread's audience, and a mute removes a
   // member from it. An emergency ignores mute for the same reason it ignores
   // the assignee: the cost of one person having silenced the thread is a
@@ -237,12 +243,10 @@ export async function notifyInboundMessage(
   // #343: the daily ceiling is checked per channel BEFORE the per-user
   // preference, because it is a spending limit rather than a preference — a
   // member who wants email still does not get one past the company's cap.
-  const emailUsers = (input.allowEmail ?? true)
-    ? audience
-        .filter((userId) => prefs.get(userId)?.email_enabled ?? NOTIFICATION_SETTING_DEFAULTS.email_enabled.value)
-        // Apply the recipient cap across all languages for this claim.
-        .slice(0, MAX_EMAIL_RECIPIENTS_PER_CLAIM)
+  const wantEmail = (input.allowEmail ?? true)
+    ? audience.filter((userId) => prefs.get(userId)?.email_enabled ?? NOTIFICATION_SETTING_DEFAULTS.email_enabled.value)
     : [];
+  const emailUsers = await firstToEmail(db, input.companyId, wantEmail);
   const pushUsers = (input.allowPush ?? true)
     ? audience.filter((userId) => prefs.get(userId)?.push_enabled ?? NOTIFICATION_SETTING_DEFAULTS.push_enabled.value)
     : [];
@@ -254,7 +258,7 @@ export async function notifyInboundMessage(
   // The one form every alert names a customer in — shared rather than restated,
   // because the fallback to the bare number is what keeps a brand-new lead's
   // alert usable and a private copy of it is a copy that can lose it.
-  const contactName = contactDisplayName(conversation.contacts);
+  const contactName = contactDisplayName(conversation.contacts, conversation.contact_phone_e164);
   const writers = new Set(viewers.filter(canTextConversation).map(({ user_id }) => user_id));
   const pushTitle = (locale: Locale): string =>
     input.emergency
