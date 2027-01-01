@@ -81,8 +81,9 @@ const handsOver = async (held: object, ago = 0) => ({ ticket: await ticketOf(hel
 
 const storedForPerson = [{ registered_app: SAMPLE_PERSON_APP.id, for_person: true, redirect_uri: PERSON_BACK }];
 const storedForBot = [{ registered_app: SAMPLE_BOT.id, for_person: false, redirect_uri: BOT_BACK }];
-const stands = (over: Record<string, unknown> = {}) => [
-  { known: true, makes_a_connection: true, takes_a_place: true, connected_today: 0, at_work: 0, ...over },
+/** What the database says would stop a press: nothing, unless a word is named. */
+const stands = (by: unknown = null, over: Record<string, unknown> = {}) => [
+  { stopped: by !== null, stopped_by: by, ...over },
 ];
 const goesBack = (redirect: unknown = PERSON_BACK, state: unknown = STATE) => [
   { connection_id: "dddddddd-1111-4222-8333-444444444444", redirect_uri: redirect, state },
@@ -125,7 +126,6 @@ type Answers = Record<string, (args: Rpc) => unknown>;
 const pressed = (over: Answers = {}): Answers => ({
   app_allow_read: () => storedForPerson,
   app_allow_standing: () => stands(),
-  api_missing_proof: () => null,
   app_allow: () => goesBack(),
   ...over,
 });
@@ -137,6 +137,8 @@ interface People {
   ownerPressed?: boolean;
   /** The person signed in has no address on file. */
   pressedHasNoAddress?: boolean;
+  /** Somebody said a change in this workspace was not theirs, and nothing changes until then. */
+  changesStoppedUntil?: string;
 }
 
 function world(role: string, rpc: Answers = {}, options: People = {}) {
@@ -148,7 +150,12 @@ function world(role: string, rpc: Answers = {}, options: People = {}) {
   const pressedAddress = options.pressedHasNoAddress ? undefined : "pressed@crew.test";
   // Who an email would go to: the owner is somebody else than the person signed in.
   sb.on("GET", "/rest/v1/companies", () => [
-    { name: "Brightside  Plumbing", owner_user_id: options.ownerPressed ? auth.subject : OWNER_ID },
+    {
+      name: "Brightside  Plumbing",
+      owner_user_id: options.ownerPressed ? auth.subject : OWNER_ID,
+      changes_stopped_until: options.changesStoppedUntil ?? null,
+      timezone: "America/Toronto",
+    },
   ]);
   sb.on("GET", "/rest/v1/profiles", () => (options.reads ? { locale: options.reads } : null));
   sb.on("GET", /^\/auth\/v1\/admin\/users\//, (req) => ({
@@ -232,6 +239,7 @@ describe("what a refusal is told with", () => {
       numbers: 422,
       too_many_today: 409,
       too_many_at_once: 409,
+      too_many_changes: 429,
       wait: 429,
       off: 503,
       busy: 503,
@@ -550,12 +558,13 @@ describe("POST /v1/app-requests/:id/allow", () => {
     expect(goTo).toBe(`${PERSON_BACK}?${new URLSearchParams({ code, state: STATE, iss: env.API_ORIGIN }).toString()}`);
     await expect(readAppTokenOfKind(keyring, code, "code")).resolves.toMatchObject({ hash: await sha256(code) });
 
-    expect(reached(sb)).toEqual(["app_allow_read", "app_allow_standing", "api_missing_proof", "app_allow"]);
-    const whose = { p_request_id: REQUEST_ID, p_person_id: auth.subject };
-    expect(sentTo(sb, "app_allow_read")).toEqual([{ ...whose, p_company_id: COMPANY_ID }]);
-    expect(sentTo(sb, "app_allow_standing")).toEqual([{ ...whose, p_company_id: COMPANY_ID }]);
+    // The database is asked what would stop the press, and then the press: both for this sign-in.
+    expect(reached(sb)).toEqual(["app_allow_read", "app_allow_standing", "app_allow"]);
+    const whose = { p_request_id: REQUEST_ID, p_person_id: auth.subject, p_company_id: COMPANY_ID };
+    expect(sentTo(sb, "app_allow_read")).toEqual([whose]);
+    expect(sentTo(sb, "app_allow_standing")).toEqual([{ ...whose, p_session_id: auth.sessionId }]);
     expect(sentTo(sb, "app_allow")).toEqual([
-      { ...whose, p_company_id: COMPANY_ID, p_all_numbers: true, p_number_ids: [], p_code_hash: await sha256(code) },
+      { ...whose, p_session_id: auth.sessionId, p_all_numbers: true, p_number_ids: [], p_code_hash: await sha256(code) },
     ]);
     // The code itself goes to the browser and nowhere else.
     expect(JSON.stringify(sb.calls.map((one) => [one.path, one.body]))).not.toContain(code);
@@ -652,49 +661,87 @@ describe("POST /v1/app-requests/:id/allow", () => {
     expect(reached(sb)).toEqual(["app_allow_read"]);
   });
 
-  describe("the numbers in force, held before the proof", () => {
-    const BEFORE_THE_PROOF = ["app_allow_read", "app_allow_standing"];
+  describe("what the database says would stop the press, asked before a code is made", () => {
+    const BEFORE_THE_PRESS = ["app_allow_read", "app_allow_standing"];
+
+    it.each([["ran_out"], ["ask_an_admin"], ["too_many_today"], ["too_many_at_once"], ["too_many_changes"]] as const)(
+      "does not press when it says %s, and says the same word",
+      async (word) => {
+        const sb = world("owner", pressed({ app_allow_standing: () => stands(word) }));
+        await expect(refused(await call(sb, ALLOW, EVERY_NUMBER))).resolves.toEqual(refusal(word));
+        expect(reached(sb)).toEqual(BEFORE_THE_PRESS);
+      },
+    );
 
     it.each([
-      ["the tenth new app in a day", { connected_today: 9 }],
-      ["an app connected here already, however many today", { makes_a_connection: false, takes_a_place: false, connected_today: 50, at_work: 50 }],
-      ["the fifth app of their own at once", { at_work: 4 }],
-      ["a bot, however many of their own are at work", { takes_a_place: false, at_work: 50 }],
-      ["one that ran out and comes back, however many today", { makes_a_connection: false, connected_today: 50, at_work: 4 }],
-    ])("presses for %s", async (_what, standing) => {
-      const sb = world("owner", pressed({ app_allow_standing: () => stands(standing) }));
-      expect((await call(sb, ALLOW, EVERY_NUMBER)).status).toBe(200);
+      ["email", "confirmation_code_required"],
+      ["authenticator", "mfa_reprove_required"],
+    ])("does not press until this sign-in has given its proof for this request (%s), and says what it is for", async (missing, code) => {
+      const sb = world("owner", pressed({ app_allow_standing: () => stands(missing) }));
+      const res = await call(sb, ALLOW, EVERY_NUMBER);
+      expect(res.status).toBe(403);
+      expect((await res.json<{ error: { code: string; prove?: string } }>()).error).toMatchObject({ code, prove: "connect_app" });
+      expect(reached(sb)).toEqual(BEFORE_THE_PRESS);
+    });
+
+    it("tells a workspace that pressed too often when its next hour starts", async () => {
+      vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-02T10:59:30Z") });
+      try {
+        const sb = world("owner", pressed({ app_allow_standing: () => stands("too_many_changes") }));
+        expect((await call(sb, ALLOW, EVERY_NUMBER)).headers.get("Retry-After")).toBe("30");
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("does not press while changes are stopped, and says until when as every stopped change does", async () => {
+      const until = new Date(Date.now() + 3_600_000).toISOString();
+      const sb = world("owner", pressed({ app_allow_standing: () => stands("changes_stopped") }), {
+        changesStoppedUntil: until,
+      });
+      const res = await call(sb, ALLOW, EVERY_NUMBER);
+      expect(res.status).toBe(409);
+      expect((await res.json<{ error: { code: string; message_key?: string } }>()).error).toMatchObject({
+        code: "conflict",
+        message_key: "apiRefusals.changesStopped",
+      });
+      expect(reached(sb)).toEqual(BEFORE_THE_PRESS);
     });
 
     it.each([
-      ["an eleventh new app in a day", { connected_today: 10 }, "too_many_today"],
-      ["a new bot after ten in a day", { takes_a_place: false, connected_today: 10 }, "too_many_today"],
-      ["a sixth app of their own at once", { at_work: 5 }, "too_many_at_once"],
-      ["one that comes back to a sixth place", { makes_a_connection: false, at_work: 5 }, "too_many_at_once"],
-      ["a request the database knows no more", { known: false, makes_a_connection: false, takes_a_place: false }, "ran_out"],
-    ] as const)("does not press for %s, and asks for no code", async (_what, standing, word) => {
-      const sb = world("owner", pressed({ app_allow_standing: () => stands(standing) }));
-      await expect(refused(await call(sb, ALLOW, EVERY_NUMBER))).resolves.toEqual(refusal(word));
-      expect(reached(sb)).toEqual(BEFORE_THE_PROOF);
+      ["is over by the time it is read", new Date(Date.now() - 1000).toISOString()],
+      ["is no longer written down", undefined],
+    ])("says to try again when the stop %s", async (_when, until) => {
+      const sb = world("owner", pressed({ app_allow_standing: () => stands("changes_stopped") }), {
+        changesStoppedUntil: until,
+      });
+      await expect(refused(await call(sb, ALLOW, EVERY_NUMBER))).resolves.toEqual(refusal("busy"));
+      expect(reached(sb)).toEqual(BEFORE_THE_PRESS);
     });
 
+    const NOT_UNDERSTOOD = "app_allow_standing answered a row this server does not understand";
     it.each([
-      ["no row", () => []],
-      ["two rows", () => [...stands(), ...stands()]],
-      ["a count that is missing", () => stands({ connected_today: undefined })],
-      ["a count that is none", () => stands({ at_work: null })],
-      ["a count below nothing", () => stands({ at_work: -1 })],
-      ["a count that is text", () => stands({ connected_today: "0" })],
-      ["a count that is no whole number", () => stands({ connected_today: 0.5 })],
-      ["a count that is none where it decides nothing", () => stands({ makes_a_connection: false, connected_today: null })],
-      ["a count below nothing where it decides nothing", () => stands({ takes_a_place: false, at_work: -1 })],
-      ["a row that does not say whether it is known", () => stands({ known: null })],
-      ["a row that does not say whether it is new", () => stands({ makes_a_connection: null })],
-      ["a row that does not say whether it takes a place", () => stands({ takes_a_place: "no" })],
-    ])("fails when the database answers %s", async (_what, standing) => {
+      ["no row", () => [], "app_allow_standing did not answer one row"],
+      ["two rows", () => [...stands(), ...stands()], "app_allow_standing did not answer one row"],
+      ["a word it does not know", () => stands("too_many_apps"), NOT_UNDERSTOOD],
+      ["a word of the page's that is not the database's to say", () => stands("link"), NOT_UNDERSTOOD],
+      ["a word that is no text", () => stands(7), NOT_UNDERSTOOD],
+      ["a word in a list", () => stands(["ran_out"]), NOT_UNDERSTOOD],
+      ["a word, and that nothing stops it", () => stands("ran_out", { stopped: false }), NOT_UNDERSTOOD],
+      ["no word, and that something stops it", () => stands(null, { stopped: true }), NOT_UNDERSTOOD],
+      ["no word, and not whether anything stops it", () => stands(null, { stopped: null }), NOT_UNDERSTOOD],
+      ["a row that does not say whether anything stops it", () => [{ stopped_by: null }], NOT_UNDERSTOOD],
+      ["a row with no word at all", () => [{ stopped: false }], NOT_UNDERSTOOD],
+      [
+        "the row of before",
+        () => [{ known: true, makes_a_connection: true, takes_a_place: true, connected_today: 0, at_work: 0 }],
+        NOT_UNDERSTOOD,
+      ],
+    ])("fails when the database answers %s", async (_what, standing, why) => {
       const sb = world("owner", pressed({ app_allow_standing: standing }));
       expect((await call(sb, ALLOW, EVERY_NUMBER)).status).toBe(500);
-      expect(reached(sb)).toEqual(BEFORE_THE_PROOF);
+      expect(failure()).toEqual([why]);
+      expect(reached(sb)).toEqual(BEFORE_THE_PRESS);
     });
 
     it.each([["LXOFF", "off"], ["57014", "busy"]] as const)("says %s from the database as %s", async (code, word) => {
@@ -703,15 +750,27 @@ describe("POST /v1/app-requests/:id/allow", () => {
     });
   });
 
+  it("says that changes are stopped when the press itself says so, and sends no email", async () => {
+    const sent: Sent[] = [];
+    const sb = world("owner", pressed({ app_allow: () => fails("23514", "this workspace takes no such change for now") }), {
+      changesStoppedUntil: new Date(Date.now() + 3_600_000).toISOString(),
+    });
+    const res = await call(sb, ALLOW, EVERY_NUMBER, { sent });
+    expect(res.status).toBe(409);
+    expect((await res.json<{ error: { message_key?: string } }>()).error.message_key).toBe("apiRefusals.changesStopped");
+    expect(sent).toEqual([]);
+  });
+
   it.each([
-    ["email", "confirmation_code_required"],
-    ["authenticator", "mfa_reprove_required"],
-  ])("does not press until this sign-in has given its proof (%s), and says what it is for", async (missing, code) => {
-    const sb = world("owner", pressed({ api_missing_proof: () => missing }));
-    const res = await call(sb, ALLOW, EVERY_NUMBER);
+    ["this press takes proof by emailed code", "confirmation_code_required"],
+    ["this press takes proof by authenticator", "mfa_reprove_required"],
+  ])("asks for the proof the press itself says it takes (%j)", async (sentence, code) => {
+    const sent: Sent[] = [];
+    const sb = world("owner", pressed({ app_allow: () => fails("23514", sentence) }));
+    const res = await call(sb, ALLOW, EVERY_NUMBER, { sent });
     expect(res.status).toBe(403);
     expect((await res.json<{ error: { code: string; prove?: string } }>()).error).toMatchObject({ code, prove: "connect_app" });
-    expect(reached(sb)).not.toContain("app_allow");
+    expect(sent).toEqual([]);
   });
 
   it.each([
@@ -719,6 +778,7 @@ describe("POST /v1/app-requests/:id/allow", () => {
     ["this person may not allow that here", "ask_an_admin"],
     ["this person has connected too many apps today", "too_many_today"],
     ["this person has too many apps connected", "too_many_at_once"],
+    ["this workspace has made too many changes that take proof this hour", "too_many_changes"],
     ["a connection uses only its own workspace's numbers", "numbers"],
   ] as const)("says the database's own refusal %j as %s, with nowhere to go", async (sentence, word) => {
     const sent: Sent[] = [];
@@ -875,7 +935,15 @@ describe("POST /v1/app-requests/:id/refuse", () => {
     });
     // No proof is asked to say no.
     expect(reached(sb)).toEqual(["app_allow_read", "app_allow_refuse"]);
-    expect(sentTo(sb, "app_allow_refuse")).toEqual([{ p_request_id: REQUEST_ID, p_person_id: auth.subject }]);
+    expect(sentTo(sb, "app_allow_refuse")).toEqual([
+      { p_request_id: REQUEST_ID, p_person_id: auth.subject, p_company_id: COMPANY_ID },
+    ]);
+  });
+
+  it("is not for somebody who lets no app in: the database is asked to cancel nothing", async () => {
+    const sb = world("member", cancelled());
+    await expect(refused(await call(sb, REFUSE))).resolves.toEqual(refusal("ask_an_admin"));
+    expect(reached(sb)).toEqual(["app_allow_read"]);
   });
 
   it.each([
