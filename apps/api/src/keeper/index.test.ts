@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { FilesToBringBack } from "../auth/support-requests";
 import type { RemovedFiles } from "../storage/removal";
 import type { KeeperEnv } from "./index";
 import keeper from "./index";
@@ -37,6 +38,9 @@ function bucketOf(name: string, files: Record<string, Stored>, did: string[]) {
     all,
     get: vi.fn(async (key: string) => described(key)),
     head: vi.fn(async (key: string) => described(key)),
+    list: vi.fn(async ({ prefix }: { prefix: string }) => ({
+      objects: [...all.keys()].filter((key) => key.startsWith(prefix)).map((key) => described(key)),
+    })),
     put: vi.fn(async (key: string, _body: unknown, _options: R2PutOptions) => {
       did.push(`${name} put ${key}`);
       all.set(key, stored("copy"));
@@ -60,9 +64,11 @@ function setUp(files: Record<string, Stored>, copies: Record<string, Stored> = {
   return { FILES: bucketOf("live", files, did), DELETED_FILES: bucketOf("locked", copies, did) };
 }
 
-async function hand(env: ReturnType<typeof setUp>, keys: string[], attempts = 1) {
-  const message = { body: { keys }, timestamp: REMOVED_AT, attempts, ack: vi.fn(), retry: vi.fn() };
-  const batch = { messages: [message] } as unknown as MessageBatch<RemovedFiles>;
+const hand = (env: ReturnType<typeof setUp>, keys: string[], attempts = 1) => give(env, { keys }, attempts);
+
+async function give(env: ReturnType<typeof setUp>, body: RemovedFiles | FilesToBringBack, attempts = 1) {
+  const message = { body, timestamp: REMOVED_AT, attempts, ack: vi.fn(), retry: vi.fn() };
+  const batch = { messages: [message] } as unknown as MessageBatch<RemovedFiles | FilesToBringBack>;
   await keeper.queue(batch, env as unknown as KeeperEnv);
   return message;
 }
@@ -157,5 +163,44 @@ describe("the keeper", () => {
   it("writes no file name in the log", async () => {
     await hand(setUp({ [PHOTO]: { ...stored("v1"), size: 6 } }), [PHOTO]);
     expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain("photo.jpg");
+  });
+});
+
+describe("the files of a workspace that support brought back", () => {
+  const back = (env: ReturnType<typeof setUp>, ...files: string[]) => give(env, { company: "company", files });
+
+  it("come from the newest copy, with their checksum, and the copies stay", async () => {
+    const env = setUp({}, {
+      [`${PHOTO}@v1`]: stored("first", new Date("2026-12-01T12:00:00Z")),
+      [`${PHOTO}@v2`]: stored("second", new Date("2026-12-20T12:00:00Z")),
+    });
+    const message = await back(env, PHOTO);
+    expect(env.DELETED_FILES.get).toHaveBeenCalledExactlyOnceWith(`${PHOTO}@v2`);
+    expect(did).toEqual([`live put ${PHOTO}`]);
+    expect(env.FILES.put.mock.lastCall?.[2]).toEqual({
+      md5: new ArrayBuffer(16), httpMetadata: { contentType: "image/jpeg" }, onlyIf: { etagDoesNotMatch: "*" },
+    });
+    expect(message.ack).toHaveBeenCalledOnce();
+  });
+
+  it("leave a file that is there, and do without one that has no copy", async () => {
+    const env = setUp({ [PHOTO]: stored("v3") }, { [`${PHOTO}@v1`]: stored("copy") });
+    const message = await back(env, PHOTO, "attachments/company/gone.jpg");
+    expect(did).toEqual([]);
+    expect(message.ack).toHaveBeenCalledOnce();
+  });
+
+  it("are never another workspace's", async () => {
+    const files = ["attachments/other/photo.jpg", "attachments/company/../other/photo.jpg", "attachments/company//photo.jpg"];
+    const env = setUp({}, Object.fromEntries(files.map((file) => [`${file}@v1`, stored("copy")])));
+    await back(env, ...files);
+    expect(did).toEqual([]);
+  });
+
+  it("are asked for again when storage is down", async () => {
+    const env = setUp({}, { [`${PHOTO}@v1`]: stored("copy") });
+    env.FILES.put.mockRejectedValueOnce(new Error("down"));
+    const message = await back(env, PHOTO);
+    expect(message.retry).toHaveBeenCalledExactlyOnceWith({ delaySeconds: 60 });
   });
 });

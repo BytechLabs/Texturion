@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { SITE_URL } from "@/lib/marketing/site";
+
 // Without this zod tries `new Function` once per page, and the script policy
 // reports it (lib/observability/script-policy.ts). Every form page reads this
 // module before its first check.
@@ -24,6 +26,9 @@ const publicEnvSchema = z.object({
   // internal rewrite (blog.loonext.com/<slug> → the /blog/<slug> route), while
   // loonext.com/blog keeps working. Unset (dev/CI/previews) = no blog host.
   NEXT_PUBLIC_BLOG_ORIGIN: z.url().optional(),
+  // Optional: the origin of the sample business anybody can press around in (D340,
+  // e.g. https://try.loonext.com). Unset = no sample anywhere.
+  NEXT_PUBLIC_TRY_ORIGIN: z.url().optional(),
   // Optional: PostHog project API key (D8/D12 product analytics, D146 error
   // tracking). When set, the client instrumentation lazily loads posthog-js:
   // sanitized pageviews, company UUIDs and scrubbed exceptions only,
@@ -44,10 +49,33 @@ const publicEnvSchema = z.object({
   NEXT_PUBLIC_DEPLOY_ENV: z.enum(["local", "rig", "production"]).optional(),
 });
 
+// Where the sample shows, no crew reaches its workspace.
+const checkedEnvSchema = publicEnvSchema.refine(
+  ({ NEXT_PUBLIC_TRY_ORIGIN: sample, NEXT_PUBLIC_APP_ORIGIN: app, NEXT_PUBLIC_BLOG_ORIGIN: blog }) =>
+    !sample || hasItsOwnHost(sample, app, blog),
+  { path: ["NEXT_PUBLIC_TRY_ORIGIN"] },
+);
+
+/**
+ * The browser compares this value with its own origin and the middleware with the host, so it has to
+ * be exactly an origin. Without an app origin the whole product is on one host, which may be this one.
+ */
+function hasItsOwnHost(sample: string, app: string | undefined, blog: string | undefined): boolean {
+  const { host, hostname, origin, protocol } = new URL(sample);
+  if (sample !== origin) return false;
+  if (hostname === "localhost") return true;
+  const site = new URL(SITE_URL).host;
+  return (
+    protocol === "https:" &&
+    app !== undefined &&
+    ![new URL(app).host, site, `www.${site}`, blog && new URL(blog).host].includes(host)
+  );
+}
+
 // NEXT_PUBLIC_* variables are inlined at build time, so each one must be
 // referenced explicitly — iterating over process.env would read nothing in
 // the browser bundle.
-const parsed = publicEnvSchema.safeParse({
+const parsed = checkedEnvSchema.safeParse({
   NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
@@ -57,6 +85,7 @@ const parsed = publicEnvSchema.safeParse({
     process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || undefined,
   NEXT_PUBLIC_APP_ORIGIN: process.env.NEXT_PUBLIC_APP_ORIGIN || undefined,
   NEXT_PUBLIC_BLOG_ORIGIN: process.env.NEXT_PUBLIC_BLOG_ORIGIN || undefined,
+  NEXT_PUBLIC_TRY_ORIGIN: process.env.NEXT_PUBLIC_TRY_ORIGIN || undefined,
   NEXT_PUBLIC_POSTHOG_KEY: process.env.NEXT_PUBLIC_POSTHOG_KEY || undefined,
   NEXT_PUBLIC_GTM_ID: process.env.NEXT_PUBLIC_GTM_ID || undefined,
   NEXT_PUBLIC_DEPLOY_ENV: process.env.NEXT_PUBLIC_DEPLOY_ENV || undefined,

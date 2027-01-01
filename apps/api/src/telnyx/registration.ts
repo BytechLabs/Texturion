@@ -87,6 +87,8 @@ interface RegistrationCompany {
   aup_enforcement?: AupEnforcement | null;
   /** #277 pause. Optional: rows read before the column shipped. */
   paused_at?: string | null;
+  /** D337. Optional: rows read before the column shipped. */
+  locked_at?: string | null;
 }
 
 const ROW_COLUMNS =
@@ -96,7 +98,7 @@ const ROW_COLUMNS =
 
 const COMPANY_COLUMNS =
   "id,name,country,us_texting_enabled,subscription_status,aup_enforcement," +
-  "paused_at,registration_fee_paid_at";
+  "paused_at,locked_at,registration_fee_paid_at";
 
 async function fetchCompany(
   db: SupabaseClient,
@@ -1940,6 +1942,8 @@ export async function deactivateCampaign(
 export type AupEnforcement = "none" | "rate_limited" | "suspended";
 
 export interface SendGates {
+  /** D337: support keeps everybody out while it finds out whose workspace this is. */
+  isLocked: boolean;
   /** `companies.subscription_status === 'active'` (SPEC §1 rule 3). */
   subscriptionActive: boolean;
   /**
@@ -2032,6 +2036,7 @@ export async function getSendGates(
     // written before the column existed reads as undefined, and the safe
     // reading of "we do not know" is "not under enforcement", not "suspended".
     aupEnforcement: company.aup_enforcement ?? "none",
+    isLocked: (company.locked_at ?? null) !== null,
     usApproved,
     // #379: verified-true as of 2026-07-29 — no CA→CA registration exists to
     // gate on. The residual risk is carrier filtering, not registration.

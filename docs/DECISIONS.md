@@ -12531,8 +12531,47 @@ Somebody whose account was taken over, or closed by mistake, gets their workspac
 - **The function has no way to the internet and no password.** It signs in with tokens that last fifteen minutes, as the owner only on a copy. The portal's key can start the state machine and nothing else, and it is switched off by itself after more than ten starts in an hour.
 - **A migration that adds a table needs a line in `restore.tables`** that says whether its rows come back, and a new rule for unique values needs one in `restore.uniques`. `supabase/tests/one_company_restore.test.sql` names what was forgotten.
 
+## D337 - support can give a workspace back
+
+Somebody whose account was taken over writes to us, and gets the workspace back as it was. Support does that at ops.loonext.com, in a program of its own.
+
+- **Two proofs out of five.** The link at the address they had, the authenticator app they had, a colleague who ran the workspace with them, the card that pays, and the business number. One proof locks the workspace, and two bring the records back.
+- **Never a code by text**, and never the address they write from alone.
+- **Every address the workspace had is told at once, and everybody else when it is locked.** Each can say no, and then nothing goes on until support settled who that was. A no from somebody who ran the workspace before isn't set aside by the person who works on the request alone: it takes somebody else in support, or a third proof with one among them that the person gave themselves. The address in use for a week when the request began counts as one from before, whatever day somebody types in, and closing a request and starting another keeps the no. They are told when it was, and the time starts over.
+- **Handing it over waits a day after the lock and its emails**, because whoever it really belongs to has to be able to object. Nobody waits who proves it with what the account had a week before the trouble: the link at the old address, and the old second step or a colleague with theirs. It is three days when they want a new address, when support wrote down every proof itself, or when an email to somebody from before can't arrive. Then support asks that person another way and writes down what they said, before anything is handed over. The answer counts for the emails from before it. That holds for the person's own old address too, and then support calls a number the workspace had before. Whom we couldn't reach has a day to call back. A no on the phone can be written down at any time. Only a person settles that one, and whoever said it gets an email, in case it was somebody else. They press a link at a new address first.
+- **A locked workspace lets nobody in.** Everybody is signed out, and keys, connected apps and calendars stop. Customers' texts and calls keep arriving, and nobody is told that it is closed. Nothing in it is erased and nothing runs out meanwhile.
+- **Whoever broke in finds out as little as possible.** The apps say that we are finding out whose workspace this is, and whom to write to.
+- **Giving it back sends a link for a new password to the address from before.** Their other sign-ins end. Whoever joined since the break-in stays switched off until the owner lets them in. It can be locked again for seven days, and closing the request after that gives the sign-in back to the address from before.
+- **Files come back too**, out of the locked storage of D312, for 90 days after they were deleted.
+- **The portal decides nothing.** It signs in to the database as `support_portal`, which reads and writes no table, and every rule is kept by a function there. The restore of D334 asks for the lock, the proofs and the objections itself.
+- **Somebody in support gets in with Cloudflare Access and then always with a passkey of their own.** Each step has a reason, which somebody types wherever it takes a judgement. It goes into a log that nobody can change for two years, and the workspace sees it in its activity log. That somebody in support looked shows there when the workspace is locked, and after three days at the latest. Locking, settling a no, bringing records back and handing over ask for the passkey again after 15 minutes.
+- **The portal shows no text, note, photo or voicemail**, and nobody can use it to act as a customer.
+- **The address somebody used to sign in with is kept for 97 days instead of a week**, as long as a copy of the database goes back. That is what they prove who they are with.
+- **The 72 hours of D331 can't be ended early by support either**, unlike D331 says. They end by themselves.
+- **Only we make links for a new passkey**, beside the database and never in the portal.
+
 ## D288 - In French a quote is a soumission
 
 Crews in Quebec say "soumission", and our website already did. The apps, the texts to customers,
 the notifications and the activity log say it too, never "devis", and agree with it
 ("envoyée", "retirée").
+
+## D340 - anybody can try Loonext before they sign up
+
+Signing up asks for a card before anybody has sent a text, so people decided from pictures.
+They can press around in the real app first, in a sample business that answers them.
+
+- **It is the real app on an address of its own**, with a made-up plumbing business in it. What changes in the app changes there too, and nobody draws a demo twice.
+- **What somebody types there stays in their browser.** A small part of the page answers what the app asks. We only count pages and errors, as on the website. There is no account, no number, no text, no call and no cost, and nothing for somebody to misuse. Closing the page forgets it.
+- **The address is its own** because the browser then keeps its storage and cookies apart from a signed-in crew's. The build refuses the app's own address for it.
+- **It starts in a conversation with a customer who needs help now.** They answer a moment after the visitor does, and a task, a booking and a tag work as they do in a workspace.
+- **One line at the top says that it is a sample and that nothing is sent**, with the way to a number of one's own. What the sample doesn't have says so.
+- **It speaks English as a business in the United States and French as one in Quebec.**
+- **It is off** until `NEXT_PUBLIC_TRY_ORIGIN` is set, and nothing on the website names it before that.
+
+## D342 - nobody outside signs in to the database, PostHog included
+
+PostHog read a few views in the database as `posthog_reader` (D146, D147). That works only when
+the database takes connections from PostHog's computers. The server now sends the numbers itself,
+once an hour, as the event `ops_snapshot`: files, their bytes, open calls and stuck calls. Totals
+only, with no id, name or number. The login and its views are gone.

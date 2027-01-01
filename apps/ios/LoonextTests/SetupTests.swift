@@ -51,7 +51,9 @@ final class SetupTests: XCTestCase {
 
     func testAnAnswerWithoutClosedWorkspacesStillReads() throws {
         let answer = #"{"user_id":"u1","display_name":"Jo Painter","memberships":[]}"#
-        XCTAssertTrue(try JSONDecoder().decode(Me.self, from: Data(answer.utf8)).closed_workspaces.isEmpty)
+        let me = try JSONDecoder().decode(Me.self, from: Data(answer.utf8))
+        XCTAssertTrue(me.closed_workspaces.isEmpty)
+        XCTAssertTrue(me.locked_workspaces.isEmpty)
     }
 
     func testAUsBusinessIsMadeWithItsNumberAndUsTexting() async throws {
@@ -208,6 +210,12 @@ final class SetupTests: XCTestCase {
             email_state: nil, company: nil
         )
         try await picture("setup closed", WorkspaceSetup(me: owner), until: nil)
+        let lockedOut = Me(
+            user_id: "u1", display_name: "Jo Painter", memberships: [],
+            locked_workspaces: [LockedWorkspace(company_id: "c9", name: "Cedar Plumbing")],
+            email_state: nil, company: nil
+        )
+        try await picture("setup locked", WorkspaceSetup(me: lockedOut), until: nil)
         try await picture("setup name", WorkspaceSetup(me: me), until: nil)
         try await picture("setup plan", WorkspaceSetup(me: me, companyId: "c1"), until: "GET /v1/port-requests")
     }

@@ -305,6 +305,8 @@ interface CompanyPushSettings {
   locale: string | null;
   /** True when the read itself failed, which withholds. See below. */
   unknown: boolean;
+  /** D337: nobody is told anything while support finds out whose workspace it is. */
+  isLocked: boolean;
 }
 
 /**
@@ -327,22 +329,24 @@ async function companyPushSettings(
 ): Promise<CompanyPushSettings> {
   const read = db
     .from("companies")
-    .select("push_include_content,locale")
+    .select("push_include_content,locale,locked_at")
     .eq("id", companyId);
   const query = signal ? read.abortSignal(signal) : read;
   const { data, error } = await query.maybeSingle();
   if (error) {
     console.error(`push company settings lookup failed: ${error.message}`);
-    return { includeContent: false, locale: null, unknown: true };
+    return { includeContent: false, locale: null, unknown: true, isLocked: false };
   }
   const row = data as {
     push_include_content?: boolean;
     locale?: string | null;
+    locked_at?: string | null;
   } | null;
   return {
     includeContent: row?.push_include_content !== false,
     locale: row?.locale ?? null,
     unknown: false,
+    isLocked: (row?.locked_at ?? null) !== null,
   };
 }
 
@@ -664,6 +668,7 @@ async function fanOutPush(
    * apply, not that the alert should arrive in the wrong language.
    */
   const { company, localeFor } = await loadPushCopySettings(db, delivery.companyId, audience);
+  if (company.isLocked) return;
 
   /*
    * One serialized payload per DISTINCT LANGUAGE present in this audience, not

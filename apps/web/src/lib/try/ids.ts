@@ -1,0 +1,5 @@
+export const COMPANY = "10000000-0000-4000-8000-000000000001";
+export const NUMBER = "20000000-0000-4000-8000-000000000001";
+/** The conversation a visitor starts in. */
+export const FIRST = "40000000-0000-4000-8000-000000000001";
+export const YOU = "30000000-0000-4000-8000-000000000001";

@@ -27,7 +27,7 @@ object Telemetry {
 
     // The API's public links carry their secret in the path, so cutting at the
     // query string leaves it intact; the Worker's scrubber names the same four.
-    private val TOKEN_PATH = Regex("""(?<=/(?:photos|invite|pay|q|not-me)/)[^/?#\s]+""")
+    private val TOKEN_PATH = Regex("""(?<=/(?:photos|invite|pay|q|not-me|recovery)/)[^/?#\s]+""")
     private val URL_QUERY = Regex("""(https?://[^\s?#]*)[?#]\S*""")
 
     @Volatile

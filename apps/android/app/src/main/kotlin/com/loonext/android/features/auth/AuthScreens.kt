@@ -221,7 +221,14 @@ internal fun authError(serverMessage: String, fallbackKey: String): AuthError =
         AuthError.Server(serverMessage)
     }
 
-class AuthViewModel(private val authManager: AuthManager) : ViewModel() {
+/**
+ * [testPhone]: Google Play's test robot runs this phone. It may sign in to an account that exists,
+ * as an app reviewer does, but it makes none and has no email sent.
+ */
+class AuthViewModel(
+    private val authManager: AuthManager,
+    private val testPhone: Boolean = false,
+) : ViewModel() {
     private val _state = MutableStateFlow(AuthUiState())
     val state: StateFlow<AuthUiState> = _state
 
@@ -302,6 +309,7 @@ class AuthViewModel(private val authManager: AuthManager) : ViewModel() {
 
     fun signInWithGoogle(locale: String) {
         if (_state.value.busy) return
+        if (testPhone) return refuseTestPhone()
         _state.value = _state.value.copy(busy = true, error = null)
         viewModelScope.launch {
             try {
@@ -374,6 +382,10 @@ class AuthViewModel(private val authManager: AuthManager) : ViewModel() {
         }
     }
 
+    private fun refuseTestPhone() {
+        _state.value = _state.value.copy(error = AuthError.Ours("auth.testPhone"))
+    }
+
     /**
      * Runs a password-path call. First attempt goes without a token; the
      * structural captcha rejection parks the call in [pendingCaptcha] and
@@ -382,6 +394,9 @@ class AuthViewModel(private val authManager: AuthManager) : ViewModel() {
      */
     private fun attempt(action: PendingAuthAction, captchaToken: String?, locale: String) {
         if (_state.value.busy) return
+        if (testPhone && (action is PendingAuthAction.SignUp || action is PendingAuthAction.SendCode)) {
+            return refuseTestPhone()
+        }
         _state.value = _state.value.copy(busy = true, error = null)
         viewModelScope.launch {
             try {

@@ -1,0 +1,1116 @@
+/**
+ * A press for what Lou proposed (D267, D324). What these hold: only what the database
+ * handed over runs, as it was kept and nothing else; nothing runs once anything its card
+ * said is no longer so, or once it is no longer the person's to do; a set runs in the
+ * order proposed, is read whole before its first change, and stops at the first refusal;
+ * of what a route answers only a number and the kind of a refusal are kept; and a way
+ * back is kept only where the whole of the change can be put back.
+ */
+import { describe, expect, it } from "vitest";
+
+import type { MemberRole } from "../context";
+import type { getDb } from "../db";
+import { louProposable } from "./lou-card";
+import { louCheckRequest } from "./lou-operations";
+import { LOU_BACK_UNDER, LOU_NOT_DONE, LOU_PRESS_SET_MOST, LOU_PRESS_STATUS, LOU_SAYS_HOW_IT_WENT, louDismiss, louPressOne, louPressSet, louSentFor, louUndo } from "./lou-press";
+import type { LouPressing, LouSent, LouTook } from "./lou-press";
+import { LOU_ONE_THING } from "./lou-proposals";
+import type { LouProposal } from "./lou-proposals";
+import type { LouQuery, LouReader, LouRow } from "./lou-reader";
+import { louSee } from "./lou-seen";
+
+const showing = { timezone: "America/Toronto", locale: "en" as const, now: new Date("2027-03-10T15:00:00Z") };
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const kept = (n: number) => `bbbbbbbb-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const SET = "cccccccc-0000-4000-8000-000000000001";
+const COMPANY = id(900);
+const PERSON = id(901);
+const SAM = id(3);
+const PAT = id(4);
+const TAG = id(50);
+const REPLY = id(51);
+const TALK = id(60);
+
+interface Task {
+  number: number;
+  title: string;
+  priority: string;
+  /** Everybody on it, the first of them first. */
+  crew: string[];
+}
+
+/** A sample workspace: two tasks, two people, one label. What a press sends changes it, as the app's routes would. */
+function world() {
+  const tasks = new Map<string, Task>([
+    [id(1), { number: 7, title: "Fix the tap", priority: "normal", crew: [] }],
+    [id(2), { number: 8, title: "Check the pump", priority: "normal", crew: [PAT] }],
+  ]);
+  const people: LouRow[] = [
+    { lou_id: SAM, lou_part: null, name: "Sam Sample", role: "member", gone: false },
+    { lou_id: PAT, lou_part: null, name: "Pat Sample", role: "admin", gone: false },
+  ];
+  const tags: LouRow[] = [{ lou_id: TAG, lou_part: null, name: "Spring" }];
+  const reply = { name: "Thanks" };
+  const asked: LouQuery[] = [];
+  const reader: LouReader = {
+    read(query) {
+      asked.push(query);
+      const table = /from "([a-z_]+)" as r/u.exec(query.text)?.[1] ?? "";
+      const all = !query.text.includes(" as r where ");
+      const wanted = query.values.find((value): value is string[] => Array.isArray(value)) ?? [];
+      const held: Record<string, () => LouRow[]> = {
+        tasks: () =>
+          [...tasks].map(([lou_id, task]) => ({
+            lou_id,
+            lou_part: null,
+            name: task.title,
+            number: task.number,
+            was_title: task.title,
+            was_priority: task.priority,
+            was_assigned_user_id: task.crew[0] ?? null,
+            was_assignee_ids: [...task.crew],
+          })),
+        profiles: () => people.map((one) => ({ ...one })),
+        tags: () => tags.map((one) => ({ ...one })),
+        templates: () => [{ lou_id: REPLY, lou_part: null, name: reply.name, was_name: reply.name }],
+        conversations: () => [{ lou_id: TALK, lou_part: null, name: "Avery Stone" }],
+      };
+      const rows = Object.hasOwn(held, table) ? (held[table]?.() ?? []) : [];
+      // A read is answered with what it asked for and nothing more, as the database does.
+      const only = (row: LouRow) => Object.fromEntries(Object.entries(row).filter(([name]) => !name.startsWith("was_") || query.text.includes(`"${name}"`)));
+      return Promise.resolve(rows.filter((row) => all || wanted.includes(String(row.lou_id))).map((row) => only(row)));
+    },
+  };
+
+  const sent: LouSent[] = [];
+  /** What a route answers, by the path asked. Anything else is taken. */
+  const answers = new Map<string, LouTook | Error>();
+  const send = (request: LouSent): Promise<LouTook> => {
+    sent.push(request);
+    const answer = answers.get(request.path);
+    if (answer instanceof Error) return Promise.reject(answer);
+    if (answer !== undefined && (answer.status < 200 || answer.status > 299)) return Promise.resolve(answer);
+    const task = tasks.get(/^\/v1\/tasks\/([0-9a-f-]+)$/u.exec(request.path)?.[1] ?? "");
+    const body = (request.body ?? {}) as Record<string, unknown>;
+    if (request.method === "PATCH" && task !== undefined) {
+      if (typeof body.title === "string") task.title = body.title;
+      if (typeof body.priority === "string") task.priority = body.priority;
+      if (Object.hasOwn(body, "assigned_user_id")) task.crew = typeof body.assigned_user_id === "string" ? [body.assigned_user_id] : [];
+      if (Array.isArray(body.assignee_ids)) task.crew = body.assignee_ids as string[];
+    }
+    if (request.method === "PATCH" && request.path === `/v1/templates/${REPLY}` && typeof body.name === "string") reply.name = body.name;
+    return Promise.resolve(answer ?? { status: 200, code: null });
+  };
+  return { tasks, people, reader, asked, sent, send, answers };
+}
+
+type Kept = Record<string, unknown> & { id: string; status: string };
+
+/** A database that keeps proposals as the real one does, and hands them over by the same rules. */
+function database(rows: Kept[] = []) {
+  const calls: { name: string; args: Record<string, unknown> }[] = [];
+  /** What a function answers in place of its own answer, by name. */
+  const instead = new Map<string, unknown>();
+  const handed = (row: Kept) => {
+    const { status: _status, undo: _undo, result_status: _result, ...rest } = row;
+    return rest;
+  };
+  const mine = (args: Record<string, unknown>, row: Kept) => row.company_id === args.p_company_id && row.user_id === args.p_user_id;
+  const db = {
+    rpc(name: string, args: Record<string, unknown>) {
+      calls.push({ name, args });
+      if (instead.has(name)) return Promise.resolve(instead.get(name));
+      const one = rows.find((row) => row.id === args.p_id);
+      if (name === "api_lou_press") {
+        if (one === undefined || !mine(args, one) || one.status !== "waiting") return Promise.resolve({ data: [], error: null });
+        one.status = "pressed";
+        return Promise.resolve({ data: [handed(one)], error: null });
+      }
+      if (name === "api_lou_press_set") {
+        const waiting = rows.filter((row) => row.set_id === args.p_set_id && mine(args, row) && row.status === "waiting" && row.press === "crew_change" && (row.reaches as unknown[]).length === 0);
+        if (waiting.length === 0) return Promise.resolve({ data: [], error: null });
+        const named = args.p_ids as string[];
+        const exact = named.length === waiting.length && waiting.every((row) => named.includes(row.id)) && new Set(named).size === named.length;
+        if (!exact) return Promise.resolve({ data: waiting.toSorted((a, b) => Number(a.place) - Number(b.place)).map((row) => ({ handed: false, id: row.id })), error: null });
+        for (const row of waiting) row.status = "pressed";
+        // Handed over in no order of its own: the server puts them in theirs.
+        return Promise.resolve({ data: waiting.toReversed().map((row) => ({ handed: true, ...handed(row) })), error: null });
+      }
+      if (name === "api_lou_pressed") {
+        if (one?.status !== "pressed") return Promise.resolve({ data: false, error: null });
+        const went = typeof args.p_result_status === "number" && args.p_result_status >= 200 && args.p_result_status <= 299;
+        one.status = went ? "done" : "refused";
+        one.result_status = args.p_result_status;
+        one.undo = went && one.press === "crew_change" && (one.reaches as unknown[]).length === 0 ? (args.p_undo ?? null) : null;
+        return Promise.resolve({ data: true, error: null });
+      }
+      if (name === "api_lou_dismiss") {
+        if (one === undefined || !mine(args, one) || one.status !== "waiting") return Promise.resolve({ data: false, error: null });
+        one.status = "dismissed";
+        return Promise.resolve({ data: true, error: null });
+      }
+      if (name === "api_lou_undo") {
+        if (one === undefined || !mine(args, one) || one.status !== "done" || one.undo === null || one.undo === undefined || one.undo_taken === true) return Promise.resolve({ data: [], error: null });
+        one.undo_taken = true;
+        return Promise.resolve({ data: [{ id: one.id, undo: one.undo }], error: null });
+      }
+      if (name === "api_lou_undone") {
+        if (one?.status !== "done" || one.undo_taken !== true) return Promise.resolve({ data: false, error: null });
+        const went = typeof args.p_result_status === "number" && args.p_result_status >= 200 && args.p_result_status <= 299;
+        if (went) one.status = "undone";
+        else one.undo_taken = false;
+        one.undone_status = args.p_result_status;
+        return Promise.resolve({ data: true, error: null });
+      }
+      return Promise.resolve({ data: null, error: { message: "no such function" } });
+    },
+  } as unknown as ReturnType<typeof getDb>;
+  return { db, calls, rows, instead };
+}
+
+const change = (task: number, body: Record<string, unknown>, more: Partial<LouProposal> = {}): LouProposal => ({
+  op: "PATCH /v1/tasks/:id",
+  ids: { id: id(task) },
+  body,
+  query: null,
+  press: "crew_change",
+  reaches: [],
+  leftOut: [],
+  more: false,
+  ...more,
+});
+
+/** Everything a press is handed, over a sample workspace where these proposals wait as one answer. */
+async function pressing(proposals: LouProposal[], more: { role?: MemberRole; set?: string } = {}) {
+  const w = world();
+  const seen = await louSee(proposals, { reader: w.reader, showing, currency: "usd" });
+  const rows = proposals.map(
+    (proposal, at): Kept => ({
+      id: kept(at + 1),
+      set_id: more.set ?? SET,
+      company_id: COMPANY,
+      user_id: PERSON,
+      op: proposal.op,
+      ids: proposal.ids,
+      body: proposal.body,
+      query: proposal.query,
+      press: proposal.press,
+      reaches: proposal.reaches,
+      before: seen[at]?.before ?? null,
+      left_out: proposal.leftOut,
+      more: proposal.more,
+      saw: seen[at]?.mark ?? "",
+      place: at + 1,
+      status: "waiting",
+    }),
+  );
+  const store = database(rows);
+  const problems: string[] = [];
+  w.asked.length = 0;
+  const as: LouPressing = {
+    db: store.db,
+    companyId: COMPANY,
+    userId: PERSON,
+    role: more.role ?? "member",
+    reader: w.reader,
+    showing,
+    currency: () => Promise.resolve("usd"),
+    send: w.send,
+    onProblem: (where, kind) => problems.push(`${where} ${kind}`),
+  };
+  const status = (n: number) => store.rows.find((row) => row.id === kept(n))?.status;
+  const result = (n: number) => store.rows.find((row) => row.id === kept(n))?.result_status;
+  return { ...w, ...store, as, problems, status, result };
+}
+
+/** The same reader and the same way to send, each noting in `order` when it was used. */
+function noting(p: Awaited<ReturnType<typeof pressing>>, order: string[]): Pick<LouPressing, "reader" | "send"> {
+  return {
+    reader: {
+      read(query) {
+        order.push("read");
+        return p.reader.read(query);
+      },
+    },
+    send(request) {
+      order.push("send");
+      return p.send(request);
+    },
+  };
+}
+
+const bodyOf = (undo: unknown): unknown => (typeof undo === "object" && undo !== null ? (undo as { body?: unknown }).body : undefined);
+
+describe("a press for one proposal", () => {
+  it("sends the request the database kept, as it was kept, and says it is done", async () => {
+    const p = await pressing([change(1, { title: "Fix the sink" })]);
+    await expect(louPressOne(kept(1), p.as)).resolves.toEqual({ id: kept(1), outcome: "done", code: null, undo: true });
+    expect(p.sent).toEqual([{ method: "PATCH", path: `/v1/tasks/${id(1)}`, body: { title: "Fix the sink" }, key: kept(1), went: null }]);
+    expect(p.calls.map((call) => call.name)).toEqual(["api_lou_press", "api_lou_pressed"]);
+    expect(p.calls[0]?.args).toEqual({ p_id: kept(1), p_company_id: COMPANY, p_user_id: PERSON });
+    expect([p.status(1), p.result(1)]).toEqual(["done", 200]);
+    expect(p.tasks.get(id(1))?.title).toBe("Fix the sink");
+    expect(p.problems).toEqual([]);
+  });
+
+  it("runs nothing that does not wait for this person: pressed before, dismissed, somebody else's, or no proposal at all", async () => {
+    const p = await pressing([change(1, { title: "Fix the sink" })]);
+    await louPressOne(kept(1), p.as);
+    p.sent.length = 0;
+    p.asked.length = 0;
+    await expect(louPressOne(kept(1), p.as)).resolves.toEqual({ id: kept(1), outcome: "gone", code: null, undo: false });
+    await expect(louPressOne(kept(2), p.as)).resolves.toMatchObject({ outcome: "gone" });
+    await expect(louPressOne(kept(1), { ...p.as, userId: SAM })).resolves.toMatchObject({ outcome: "gone" });
+    await expect(louPressOne(kept(1), { ...p.as, companyId: id(999) })).resolves.toMatchObject({ outcome: "gone" });
+    expect([p.sent, p.asked]).toEqual([[], []]);
+    // An id in capitals, as some phones write one, is the same proposal.
+    const capitals = await pressing([change(1, { title: "Fix the sink" })]);
+    await expect(louPressOne(kept(1).toUpperCase(), capitals.as)).resolves.toEqual({ id: kept(1), outcome: "done", code: null, undo: true });
+    expect(capitals.calls[0]?.args.p_id).toBe(kept(1));
+    expect(capitals.sent[0]?.key).toBe(kept(1));
+    // What is no id is not asked about at all.
+    const before = p.calls.length;
+    for (const bad of ["", "1", "../tasks", `${kept(1)}/press`, "null"]) await expect(louPressOne(bad, p.as)).resolves.toMatchObject({ outcome: "gone" });
+    expect(p.calls).toHaveLength(before);
+  });
+
+  it("runs nothing once what the card said is no longer so, and closes the proposal", async () => {
+    for (const edit of [
+      (p: Awaited<ReturnType<typeof pressing>>) => void (p.tasks.get(id(1))!.title = "Fix the tap today"),
+      (p: Awaited<ReturnType<typeof pressing>>) => void (p.tasks.get(id(1))!.number = 70),
+      (p: Awaited<ReturnType<typeof pressing>>) => void p.tasks.delete(id(1)),
+    ]) {
+      const p = await pressing([change(1, { title: "Fix the sink" })]);
+      edit(p);
+      await expect(louPressOne(kept(1), p.as)).resolves.toEqual({ id: kept(1), outcome: "changed", code: null, undo: false });
+      expect(p.sent).toEqual([]);
+      expect([p.status(1), p.result(1)]).toEqual(["refused", LOU_PRESS_STATUS.changed]);
+    }
+    // Somebody the card names is called something else now, or two of the crew now read alike.
+    for (const edit of [
+      (p: Awaited<ReturnType<typeof pressing>>) => void ((p.people[0]).name = "Sam Example"),
+      (p: Awaited<ReturnType<typeof pressing>>) => void ((p.people[0]).role = "admin"),
+      (p: Awaited<ReturnType<typeof pressing>>) => void ((p.people[0]).gone = true),
+      (p: Awaited<ReturnType<typeof pressing>>) => void p.people.push({ lou_id: id(5), lou_part: null, name: "sam  sample", role: "member", gone: false }),
+    ]) {
+      const p = await pressing([change(1, { assigned_user_id: SAM })]);
+      edit(p);
+      await expect(louPressOne(kept(1), p.as)).resolves.toMatchObject({ outcome: "changed" });
+      expect(p.sent).toEqual([]);
+      expect(p.status(1)).toBe("refused");
+    }
+  });
+
+  it("reads what the card was made from again before it sends, as the person", async () => {
+    const p = await pressing([change(1, { assigned_user_id: SAM })]);
+    const order: string[] = [];
+    const { reader, send } = noting(p, order);
+    await louPressOne(kept(1), { ...p.as, reader, send });
+    expect(order.indexOf("send")).toBeGreaterThan(0);
+    // Every read of the card stands before the send. What follows it marks the way back.
+    expect(order.slice(0, order.indexOf("send")).every((one) => one === "read")).toBe(true);
+    expect(order.slice(0, order.indexOf("send")).length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("runs nothing that is no longer this person's to have Lou do", async () => {
+    for (const role of ["read_only", "bookkeeper"] as const) {
+      const p = await pressing([change(1, { title: "Fix the sink" })], { role });
+      await expect(louPressOne(kept(1), p.as)).resolves.toEqual({ id: kept(1), outcome: "not_allowed", code: null, undo: false });
+      expect(p.sent).toEqual([]);
+      expect([p.status(1), p.result(1)]).toEqual(["refused", LOU_PRESS_STATUS.notAllowed]);
+    }
+  });
+
+  it("runs nothing that no longer reads as the request its card showed", async () => {
+    const rows: Record<string, unknown>[] = [
+      // Kept as staying inside the crew, and it reaches a customer.
+      { body: { done: true } },
+      { body: { title: "Fix the sink" }, reaches: ["visit_time"] },
+      { body: { title: "Fix the sink" }, press: "careful" },
+      { body: { title: "Fix the sink" }, press: "customer_or_money" },
+      // Not what the route takes, or more than it takes.
+      { body: { priority: "soonish" } },
+      { body: { title: "Fix the sink", consent_attested: true } },
+      { body: { title: "Fix the sink", nothing_the_route_knows: 1 } },
+      // Not as the route would read it: the card showed the words without the spaces around them.
+      { body: { title: "  Fix the sink  " } },
+      { body: { title: "Fix the sink" }, query: { scope: "future" } },
+      // Not for a record this path names, or for more than it names.
+      { ids: {} },
+      { ids: { id: id(1), other: id(2) } },
+      { ids: { task: id(1) } },
+    ];
+    for (const over of rows) {
+      const p = await pressing([change(1, { title: "Fix the sink" })]);
+      Object.assign(p.rows[0], over);
+      const pressed = await louPressOne(kept(1), p.as);
+      expect(pressed.outcome, JSON.stringify(over)).toBe("changed");
+      expect(p.sent, JSON.stringify(over)).toEqual([]);
+      expect(p.status(1)).toBe("refused");
+    }
+  });
+
+  it("runs nothing of a kept row it cannot read whole, and guesses none of it", async () => {
+    const rows: Record<string, unknown>[] = [
+      { saw: null },
+      { saw: "" },
+      { saw: "Fix the tap" },
+      { saw: "A".repeat(64) },
+      { place: null },
+      { place: 0 },
+      { place: "1" },
+      { ids: { id: "not-an-id" } },
+      { ids: [id(1)] },
+      { ids: null },
+      { body: "title" },
+      { body: ["title"] },
+      { query: "scope" },
+      { press: "none" },
+      { press: null },
+      { reaches: ["everybody"] },
+      { reaches: "visit_time" },
+      { before: "Fix the tap" },
+      { op: null },
+      { op: 7 },
+    ];
+    for (const over of rows) {
+      const p = await pressing([change(1, { title: "Fix the sink" })]);
+      Object.assign(p.rows[0], over);
+      const pressed = await louPressOne(kept(1), p.as);
+      expect(pressed.outcome, JSON.stringify(over)).toBe("changed");
+      expect(p.sent, JSON.stringify(over)).toEqual([]);
+      expect(p.status(1), JSON.stringify(over)).toBe("refused");
+    }
+    // An operation the server does not know, or one that is nobody's to propose, is not this person's.
+    for (const op of ["PATCH /v1/tasks", "GET /v1/tasks/:id", "POST /v1/company/delete", "PATCH /v1/scheduled-messages/:id", "DELETE /v1/lou/proposals/:id"]) {
+      const p = await pressing([change(1, { title: "Fix the sink" })]);
+      (p.rows[0]).op = op;
+      await expect(louPressOne(kept(1), p.as), op).resolves.toMatchObject({ outcome: "not_allowed" });
+      expect(p.sent).toEqual([]);
+    }
+  });
+
+  it("says what the app did not take by the kind of refusal and nothing else", async () => {
+    const p = await pressing([change(1, { title: "Fix the sink" })]);
+    p.answers.set(`/v1/tasks/${id(1)}`, { status: 422, code: "validation_failed" });
+    await expect(louPressOne(kept(1), p.as)).resolves.toEqual({ id: kept(1), outcome: "refused", code: "validation_failed", undo: false });
+    expect([p.status(1), p.result(1)]).toEqual(["refused", 422]);
+    // A kind is a short name. Anything else a route answered is not passed on.
+    for (const code of ["Avery Stone said no", "validation failed", "Validation_failed", "x".repeat(65), "+12125550101", "", 7, { code: "x" }, null]) {
+      const q = await pressing([change(1, { title: "Fix the sink" })]);
+      q.answers.set(`/v1/tasks/${id(1)}`, { status: 409, code: code as string });
+      await expect(louPressOne(kept(1), q.as)).resolves.toEqual({ id: kept(1), outcome: "refused", code: null, undo: false });
+    }
+  });
+
+  it("calls done only a yes, refused only a no of the app's own, and cannot tell for anything else", async () => {
+    // A server's error can come after the change was made, so it is no refusal: asked again, it could happen twice.
+    for (const status of [100, 199, 300, 304, 399, 500, 502, 503, 599]) {
+      const p = await pressing([change(1, { title: "Fix the sink" })]);
+      p.answers.set(`/v1/tasks/${id(1)}`, { status, code: "conflict" });
+      await expect(louPressOne(kept(1), p.as), String(status)).resolves.toEqual({ id: kept(1), outcome: "failed", code: null, undo: false });
+      expect([p.status(1), p.result(1), p.rows[0]?.undo ?? null], String(status)).toEqual(["refused", status, null]);
+    }
+    for (const status of [400, 404, 429, 499]) {
+      const p = await pressing([change(1, { title: "Fix the sink" })]);
+      p.answers.set(`/v1/tasks/${id(1)}`, { status, code: "conflict" });
+      await expect(louPressOne(kept(1), p.as), String(status)).resolves.toEqual({ id: kept(1), outcome: "refused", code: "conflict", undo: false });
+      expect([p.status(1), p.result(1)], String(status)).toEqual(["refused", status]);
+    }
+    for (const status of [200, 201, 204, 299]) {
+      const p = await pressing([change(1, { title: "Fix the sink" })]);
+      p.as = { ...p.as, send: () => Promise.resolve({ status, code: "conflict", became: "failed", why: true }) };
+      // Nothing was asked of this route's yes, so a word in it is not read.
+      await expect(louPressOne(kept(1), p.as), String(status)).resolves.toMatchObject({ outcome: "done", code: null });
+      expect([p.status(1), p.result(1)], String(status)).toEqual(["done", status]);
+    }
+  });
+
+  it("does not call done what it could not tell was done", async () => {
+    const failing: (LouTook | Error)[] = [new Error("the connection to Avery Stone's record fell over"), { status: 0, code: null }, { status: 99, code: null }, { status: 600, code: null }, { status: 200.5, code: null }, { status: Number.NaN, code: null }];
+    for (const answer of failing) {
+      const p = await pressing([change(1, { title: "Fix the sink" })]);
+      p.answers.set(`/v1/tasks/${id(1)}`, answer);
+      if (!(answer instanceof Error)) {
+        p.as = {
+          ...p.as,
+          send(request) {
+            p.sent.push(request);
+            return Promise.resolve(answer);
+          },
+        };
+      }
+      await expect(louPressOne(kept(1), p.as)).resolves.toEqual({ id: kept(1), outcome: "failed", code: null, undo: false });
+      // Kept as not taken, with no number, and with no way back.
+      expect([p.status(1), p.result(1)]).toEqual(["refused", null]);
+      // What went wrong is told as a place and a kind. The words of a failure can hold a record's.
+      expect(p.problems.join(" ")).not.toMatch(/Avery|Stone|connection/u);
+    }
+    const p = await pressing([change(1, { title: "Fix the sink" })]);
+    p.answers.set(`/v1/tasks/${id(1)}`, new Error("the connection to Avery Stone's record fell over"));
+    await louPressOne(kept(1), p.as);
+    expect(p.problems).toEqual(["send Error"]);
+  });
+
+  it("says failed, and runs nothing, where the database does not answer as it should", async () => {
+    const answers: unknown[] = [
+      { data: null, error: { message: "Avery Stone" } },
+      { data: null, error: null },
+      { data: "pressed", error: null },
+      { data: {}, error: null },
+    ];
+    for (const answer of answers) {
+      const p = await pressing([change(1, { title: "Fix the sink" })]);
+      p.instead.set("api_lou_press", answer);
+      await expect(louPressOne(kept(1), p.as)).resolves.toEqual({ id: kept(1), outcome: "failed", code: null, undo: false });
+      expect(p.sent).toEqual([]);
+      expect(p.problems.join(" ")).not.toContain("Avery");
+    }
+    const thrown = await pressing([change(1, { title: "Fix the sink" })]);
+    const db = { rpc: () => Promise.reject(new TypeError("Avery Stone")) } as unknown as ReturnType<typeof getDb>;
+    await expect(louPressOne(kept(1), { ...thrown.as, db })).resolves.toMatchObject({ outcome: "failed" });
+    expect(thrown.problems).toEqual(["press TypeError"]);
+  });
+
+  it("runs nothing, and closes what was handed over, where the database hands over another proposal or more than one", async () => {
+    const p = await pressing([change(1, { title: "Fix the sink" }), change(2, { title: "Check the pump today" })]);
+    const [, other] = p.rows as [Kept, Kept];
+    const { status: _status, ...second } = other;
+    p.instead.set("api_lou_press", { data: [second], error: null });
+    other.status = "pressed";
+    await expect(louPressOne(kept(1), p.as)).resolves.toEqual({ id: kept(1), outcome: "failed", code: null, undo: false });
+    expect(p.sent).toEqual([]);
+    expect([p.status(2), p.result(2)]).toEqual(["refused", LOU_PRESS_STATUS.changed]);
+
+    const q = await pressing([change(1, { title: "Fix the sink" }), change(2, { title: "Check the pump today" })]);
+    const both = q.rows.map((row) => ({ ...row }));
+    for (const row of q.rows) row.status = "pressed";
+    q.instead.set("api_lou_press", { data: both, error: null });
+    await expect(louPressOne(kept(1), q.as)).resolves.toMatchObject({ outcome: "failed" });
+    expect(q.sent).toEqual([]);
+    expect([q.status(1), q.status(2)]).toEqual(["refused", "refused"]);
+  });
+
+  it("stops when it cannot read, and tells nothing of the failure's words", async () => {
+    const p = await pressing([change(1, { title: "Fix the sink" })]);
+    const reader: LouReader = { read: () => Promise.reject(new RangeError("Avery Stone +12125550101")) };
+    await expect(louPressOne(kept(1), { ...p.as, reader })).resolves.toEqual({ id: kept(1), outcome: "failed", code: null, undo: false });
+    expect(p.sent).toEqual([]);
+    expect(p.problems).toEqual(["read RangeError"]);
+    expect(p.status(1)).toBe("refused");
+  });
+});
+
+describe("the way back", () => {
+  it("is the same fields set back to what they held, marked from the record as it stands after the change", async () => {
+    const p = await pressing([change(2, { title: "Check the pump today", priority: "high" })]);
+    await expect(louPressOne(kept(1), p.as)).resolves.toMatchObject({ outcome: "done", undo: true });
+    const undo = p.rows[0]?.undo as Record<string, unknown>;
+    expect(undo).toMatchObject({ op: "PATCH /v1/tasks/:id", ids: { id: id(2) }, body: { title: "Check the pump", priority: "normal" }, query: null });
+    const [now] = await louSee([change(2, { title: "Check the pump", priority: "normal" })], { reader: p.reader, showing, currency: "usd" });
+    expect(undo.saw).toBe(now?.mark);
+    expect(Object.keys(undo).toSorted()).toEqual(["body", "ids", "op", "query", "saw"]);
+  });
+
+  it("puts everybody back on a task, under the name that holds all of them", async () => {
+    // Two on the task, and Lou gives it to one person by the name that takes one.
+    const p = await pressing([change(2, { assigned_user_id: SAM })]);
+    p.tasks.get(id(2))!.crew = [PAT, SAM];
+    const fresh = await pressing([change(2, { assigned_user_id: SAM })]);
+    fresh.tasks.get(id(2))!.crew = [PAT, SAM];
+    const [seen] = await louSee([change(2, { assigned_user_id: SAM })], { reader: fresh.reader, showing, currency: "usd" });
+    Object.assign(fresh.rows[0], { before: seen?.before, saw: seen?.mark });
+    await expect(louPressOne(kept(1), fresh.as)).resolves.toMatchObject({ outcome: "done", undo: true });
+    expect(bodyOf(fresh.rows[0]?.undo)).toEqual({ assignee_ids: [PAT, SAM] });
+    // Every thing with two names either says which name puts it back or has no way back.
+    const astray = Object.entries(LOU_BACK_UNDER).flatMap(([op, under]) =>
+      Object.entries(under)
+        .filter(([field, as]) => !(LOU_ONE_THING[op] ?? []).some((group) => group.includes(field) && group.includes(as)))
+        .map(([field]) => `${op} ${field}`),
+    );
+    expect(astray).toEqual([]);
+  });
+
+  it("is not kept where the whole change cannot be put back", async () => {
+    // A change that reached every later visit: what was read is this task alone.
+    const far = await pressing([change(1, { title: "Fix the sink", scope: "future" })]);
+    await expect(louPressOne(kept(1), far.as)).resolves.toMatchObject({ outcome: "done", undo: false });
+    expect(far.rows[0]?.undo).toBeNull();
+    // For this visit only, as the route reads it where nothing is said, there is one.
+    const near = await pressing([change(1, { title: "Fix the sink", scope: "this" })]);
+    await expect(louPressOne(kept(1), near.as)).resolves.toMatchObject({ outcome: "done", undo: true });
+    expect(bodyOf(near.rows[0]?.undo)).toEqual({ title: "Fix the tap", scope: "this" });
+    // Nothing was read of what a field held.
+    for (const before of [null, {}, { priority: "normal" }]) {
+      const p = await pressing([change(1, { title: "Fix the sink" })]);
+      (p.rows[0]).before = before;
+      await expect(louPressOne(kept(1), p.as)).resolves.toMatchObject({ outcome: "done", undo: false });
+      expect(p.rows[0]?.undo).toBeNull();
+    }
+    // Of two fields, only one was read: half a way back is none.
+    const half = await pressing([change(1, { title: "Fix the sink", priority: "high" })]);
+    half.rows[0].before = { priority: "normal" };
+    await expect(louPressOne(kept(1), half.as)).resolves.toMatchObject({ outcome: "done", undo: false });
+    expect(half.rows[0]?.undo).toBeNull();
+    // What it held is nothing the route takes.
+    const odd = await pressing([change(1, { priority: "high" })]);
+    (odd.rows[0]).before = { priority: "soonish" };
+    await expect(louPressOne(kept(1), odd.as)).resolves.toMatchObject({ outcome: "done", undo: false });
+    // A change that needs a press of its own keeps none: only what stays inside the crew goes back with one press.
+    const careful = await pressing([{ ...change(1, { name: "Thank you" }), op: "PATCH /v1/templates/:id", ids: { id: REPLY }, press: "careful" }], { role: "owner" });
+    expect(careful.rows[0]?.before).toEqual({ name: "Thanks" });
+    await expect(louPressOne(kept(1), careful.as)).resolves.toEqual({ id: kept(1), outcome: "done", code: null, undo: false });
+    expect(careful.calls.at(-1)).toMatchObject({ name: "api_lou_pressed", args: { p_result_status: 200, p_undo: null } });
+    expect(careful.sent.map((one) => one.path)).toEqual([`/v1/templates/${REPLY}`]);
+    // A change that is no PATCH sets nothing back.
+    const off = await pressing([{ ...change(1, null as unknown as Record<string, unknown>), op: "DELETE /v1/tasks/:id/tags/:tag_id", ids: { id: id(1), tag_id: TAG }, body: null }]);
+    await expect(louPressOne(kept(1), off.as)).resolves.toMatchObject({ outcome: "done", undo: false });
+    expect(off.sent).toEqual([{ method: "DELETE", path: `/v1/tasks/${id(1)}/tags/${TAG}`, body: null, key: kept(1), went: null }]);
+    expect(off.rows[0]?.undo).toBeNull();
+  });
+
+  it("is not kept where somebody else changed the record before it could be marked", async () => {
+    // The app took the new title. A colleague then gives the task a title of their own, before the way back is read.
+    const others: [(task: Task) => void, Record<string, unknown>][] = [
+      [(task) => void (task.title = "Fix the sink and the tap"), { title: "Fix the sink" }],
+      // The task is still Sam's first. Somebody else is on it too now, and going back would take them off.
+      [(task) => void (task.crew = [SAM, PAT]), { assigned_user_id: SAM }],
+      [(task) => void (task.crew = [PAT, SAM]), { assigned_user_id: SAM }],
+      [(task) => void (task.crew = [SAM]), { assigned_user_id: null }],
+      [(task) => void (task.crew = []), { assignee_ids: [SAM] }],
+      // One of two fields is enough: going back would wipe theirs.
+      [(task) => void (task.priority = "urgent"), { title: "Fix the sink", priority: "high" }],
+    ];
+    for (const [theirs, body] of others) {
+      const p = await pressing([change(2, body)]);
+      const { send } = p.as;
+      p.as = {
+        ...p.as,
+        async send(request) {
+          const took = await send(request);
+          theirs(p.tasks.get(id(2))!);
+          return took;
+        },
+      };
+      await expect(louPressOne(kept(1), p.as), JSON.stringify(body)).resolves.toEqual({ id: kept(1), outcome: "done", code: null, undo: false });
+      expect([p.status(1), p.rows[0]?.undo ?? null], JSON.stringify(body)).toEqual(["done", null]);
+    }
+    // Taken off everybody, and still nobody's: it goes back.
+    const nobody = await pressing([change(2, { assigned_user_id: null })]);
+    await expect(louPressOne(kept(1), nobody.as)).resolves.toMatchObject({ outcome: "done", undo: true });
+    expect(bodyOf(nobody.rows[0]?.undo)).toEqual({ assignee_ids: [PAT] });
+    // Their change to a field the press did not set takes nothing away.
+    const p = await pressing([change(2, { title: "Check the pump today" })]);
+    const { send } = p.as;
+    p.as = {
+      ...p.as,
+      async send(request) {
+        const took = await send(request);
+        p.tasks.get(id(2))!.priority = "urgent";
+        return took;
+      },
+    };
+    await expect(louPressOne(kept(1), p.as)).resolves.toMatchObject({ outcome: "done", undo: true });
+    expect(bodyOf(p.rows[0]?.undo)).toEqual({ title: "Check the pump" });
+  });
+
+  it("is kept only for the last of two changes in a set that set the same thing", async () => {
+    const p = await pressing([change(1, { title: "Fix the sink" }), change(1, { title: "Fix the sink today" }), change(2, { priority: "high" })]);
+    const pressed = await louPressSet(SET, [kept(1), kept(2), kept(3)], p.as);
+    // Going back from the first would wipe what the second set.
+    expect(pressed.results.map((one) => [one.outcome, one.undo])).toEqual([
+      ["done", false],
+      ["done", true],
+      ["done", true],
+    ]);
+    expect([p.rows[0]?.undo ?? null, bodyOf(p.rows[1]?.undo), bodyOf(p.rows[2]?.undo)]).toEqual([null, { title: "Fix the tap" }, { priority: "normal" }]);
+  });
+
+  it("is not kept where no card could show it once the change is made", async () => {
+    // Pat was on the task. By the time it is given to Sam, a second Pat with the same role is on the crew.
+    const p = await pressing([change(2, { assignee_ids: [SAM] })]);
+    const { send } = p.as;
+    p.as = {
+      ...p.as,
+      send(request) {
+        p.people.push({ lou_id: id(60), lou_part: null, name: "Pat Sample", role: "admin", gone: false });
+        return send(request);
+      },
+    };
+    await expect(louPressOne(kept(1), p.as)).resolves.toEqual({ id: kept(1), outcome: "done", code: null, undo: false });
+    expect(p.tasks.get(id(2))?.crew).toEqual([SAM]);
+    expect([p.status(1), p.rows[0]?.undo ?? null]).toEqual(["done", null]);
+  });
+
+  it("is not kept where the records cannot be read once the change is made, and the change is still said to be done", async () => {
+    const p = await pressing([change(1, { title: "Fix the sink" })]);
+    let made = false;
+    p.as = {
+      ...p.as,
+      reader: { read: (query) => (made ? Promise.reject(new Error("the read of Avery Stone's record fell over")) : p.reader.read(query)) },
+      send(request) {
+        made = true;
+        return p.send(request);
+      },
+    };
+    await expect(louPressOne(kept(1), p.as)).resolves.toEqual({ id: kept(1), outcome: "done", code: null, undo: false });
+    expect([p.status(1), p.result(1), p.rows[0]?.undo ?? null]).toEqual(["done", 200, null]);
+    expect(p.problems).toEqual(["back Error"]);
+  });
+
+  it("is not offered where the database did not keep how the press ended", async () => {
+    const p = await pressing([change(1, { title: "Fix the sink" })]);
+    p.instead.set("api_lou_pressed", { data: false, error: null });
+    await expect(louPressOne(kept(1), p.as)).resolves.toEqual({ id: kept(1), outcome: "done", code: null, undo: false });
+    expect(p.problems).toEqual(["finish database"]);
+  });
+
+  it("is not offered for a change the app refused or that never ran", async () => {
+    const p = await pressing([change(1, { title: "Fix the sink" })]);
+    p.answers.set(`/v1/tasks/${id(1)}`, { status: 403, code: "forbidden" });
+    await expect(louPressOne(kept(1), p.as)).resolves.toMatchObject({ outcome: "refused", undo: false });
+    expect(p.rows[0]?.undo ?? null).toBeNull();
+    expect(p.calls.at(-1)?.args.p_undo).toBeNull();
+  });
+});
+
+describe("a press for a text", () => {
+  const text = (): LouProposal => {
+    const operation = louProposable("member").find((one) => one.op === "POST /v1/messages/send");
+    const check = operation === undefined ? { ok: false as const } : louCheckRequest(operation, { conversation_id: TALK, body: "On our way." }, null);
+    if (!check.ok) throw new Error("a text is no longer Lou's to propose");
+    return { op: "POST /v1/messages/send", ids: {}, body: check.body, query: check.query, press: check.press, reaches: check.reaches, leftOut: [], more: false };
+  };
+  const answered = async (took: LouTook) => {
+    const p = await pressing([text()]);
+    p.as = {
+      ...p.as,
+      send(request) {
+        p.sent.push(request);
+        return Promise.resolve(took);
+      },
+    };
+    return p;
+  };
+
+  it("asks the route where its yes says what became of the text", async () => {
+    const p = await answered({ status: 201, code: null, became: "queued" });
+    await expect(louPressOne(kept(1), p.as)).resolves.toEqual({ id: kept(1), outcome: "done", code: null, undo: false });
+    expect(p.sent).toEqual([{ method: "POST", path: "/v1/messages/send", body: { conversation_id: TALK, body: "On our way." }, key: kept(1), went: [["status"]] }]);
+    expect([p.status(1), p.result(1)]).toEqual(["done", 201]);
+    // Each route that is known to answer so, and where.
+    expect(LOU_SAYS_HOW_IT_WENT).toEqual({
+      "POST /v1/messages/send": [["status"]],
+      "POST /v1/conversations": [
+        ["message", "status"],
+        ["scheduled_message", "status"],
+      ],
+    });
+  });
+
+  it("does not call done a text the route took and the carrier refused", async () => {
+    const p = await answered({ status: 201, code: null, became: "failed", why: true });
+    await expect(louPressOne(kept(1), p.as)).resolves.toEqual({ id: kept(1), outcome: "refused", code: LOU_NOT_DONE, undo: false });
+    // Kept as not taken, with a number that is no yes.
+    expect([p.status(1), p.result(1)]).toEqual(["refused", LOU_PRESS_STATUS.notDone]);
+    expect(LOU_PRESS_STATUS.notDone).toBeGreaterThanOrEqual(400);
+  });
+
+  it("cannot tell about a text kept as not gone with no reason: the line broke, and the carrier may have it", async () => {
+    for (const why of [false, undefined, null, "40300", 1]) {
+      const p = await answered({ status: 201, code: null, became: "failed", ...(why === undefined ? {} : { why: why as boolean }) });
+      await expect(louPressOne(kept(1), p.as)).resolves.toEqual({ id: kept(1), outcome: "failed", code: null, undo: false });
+      // Not kept as a no either: nothing says the customer did not get it.
+      expect([p.status(1), p.result(1)]).toEqual(["refused", null]);
+    }
+    // A text that left is done, with a reason beside it or none.
+    for (const why of [true, false]) {
+      const p = await answered({ status: 201, code: null, became: "queued", why });
+      await expect(louPressOne(kept(1), p.as)).resolves.toEqual({ id: kept(1), outcome: "done", code: null, undo: false });
+    }
+  });
+
+  it("cannot tell where the route's yes holds no word there", async () => {
+    const none: unknown[] = [null, undefined, 7, { status: "sent" }];
+    for (const became of none) {
+      const p = await answered({ status: 201, code: null, became: became as string, why: true });
+      await expect(louPressOne(kept(1), p.as)).resolves.toEqual({ id: kept(1), outcome: "failed", code: null, undo: false });
+      // Not kept as a yes.
+      expect([p.status(1), p.result(1)]).toEqual(["refused", null]);
+    }
+  });
+
+  it("reads a refusal and a server's error as for any other change", async () => {
+    const no = await answered({ status: 409, code: "opted_out", became: "failed", why: true });
+    await expect(louPressOne(kept(1), no.as)).resolves.toEqual({ id: kept(1), outcome: "refused", code: "opted_out", undo: false });
+    const fell = await answered({ status: 502, code: null, became: "queued" });
+    await expect(louPressOne(kept(1), fell.as)).resolves.toEqual({ id: kept(1), outcome: "failed", code: null, undo: false });
+    expect([fell.status(1), fell.result(1)]).toEqual(["refused", 502]);
+  });
+});
+
+describe("one press for a set", () => {
+  const four = () => [change(1, { title: "Fix the sink" }), change(2, { title: "Check the pump today" }), change(1, { priority: "high" }), change(2, { assigned_user_id: SAM })];
+  const all = [kept(1), kept(2), kept(3), kept(4)];
+
+  it("runs the changes in the order Lou proposed them, whatever order they are handed over or named in", async () => {
+    const p = await pressing(four());
+    const pressed = await louPressSet(SET, [kept(3), kept(1), kept(4), kept(2)], p.as);
+    expect(pressed.outcome).toBe("done");
+    expect(pressed.waiting).toEqual([]);
+    expect(pressed.results).toEqual(all.map((one) => ({ id: one, outcome: "done", code: null, undo: true })));
+    expect(p.sent.map((one) => [one.path, one.body, one.key])).toEqual([
+      [`/v1/tasks/${id(1)}`, { title: "Fix the sink" }, kept(1)],
+      [`/v1/tasks/${id(2)}`, { title: "Check the pump today" }, kept(2)],
+      [`/v1/tasks/${id(1)}`, { priority: "high" }, kept(3)],
+      [`/v1/tasks/${id(2)}`, { assigned_user_id: SAM }, kept(4)],
+    ]);
+    expect(p.calls[0]).toEqual({ name: "api_lou_press_set", args: { p_set_id: SET, p_company_id: COMPANY, p_user_id: PERSON, p_ids: [kept(3), kept(1), kept(4), kept(2)] } });
+    expect(all.map((_one, at) => p.status(at + 1))).toEqual(["done", "done", "done", "done"]);
+  });
+
+  it("reads every card of the set before its first change, so a set does not stop on its own changes", async () => {
+    // The first renames the task the third is about: read one by one, the third would no longer be as its card said.
+    const p = await pressing(four());
+    const order: string[] = [];
+    const { reader, send } = noting(p, order);
+    const pressed = await louPressSet(SET, all, { ...p.as, reader, send });
+    expect(pressed.outcome).toBe("done");
+    const first = order.indexOf("send");
+    const last = order.lastIndexOf("send");
+    // No read between the first change and the last: what follows marks the ways back.
+    expect(order.slice(first, last + 1).every((one) => one === "send")).toBe(true);
+    expect(order.slice(0, first).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("stops at the first change the app does not take, and leaves the rest unrun", async () => {
+    const p = await pressing(four());
+    p.answers.set(`/v1/tasks/${id(2)}`, { status: 409, code: "conflict" });
+    const pressed = await louPressSet(SET, all, p.as);
+    expect(pressed.outcome).toBe("stopped");
+    expect(pressed.results).toEqual([
+      { id: kept(1), outcome: "done", code: null, undo: true },
+      { id: kept(2), outcome: "refused", code: "conflict", undo: false },
+      { id: kept(3), outcome: "not_run", code: null, undo: false },
+      { id: kept(4), outcome: "not_run", code: null, undo: false },
+    ]);
+    expect(p.sent.map((one) => one.key)).toEqual([kept(1), kept(2)]);
+    expect([1, 2, 3, 4].map((n) => [p.status(n), p.result(n)])).toEqual([
+      ["done", 200],
+      ["refused", 409],
+      ["refused", LOU_PRESS_STATUS.notRun],
+      ["refused", LOU_PRESS_STATUS.notRun],
+    ]);
+    expect(p.tasks.get(id(1))?.priority).toBe("normal");
+  });
+
+  it("stops at a change it could not tell was done, and leaves the rest unrun", async () => {
+    const p = await pressing(four());
+    p.answers.set(`/v1/tasks/${id(1)}`, new Error("fell over"));
+    const pressed = await louPressSet(SET, all, p.as);
+    expect(pressed.outcome).toBe("stopped");
+    expect(pressed.results.map((one) => one.outcome)).toEqual(["failed", "not_run", "not_run", "not_run"]);
+    expect(p.sent).toHaveLength(1);
+    // A server's error is no refusal either: the change may have been made.
+    const fell = await pressing(four());
+    fell.answers.set(`/v1/tasks/${id(2)}`, { status: 503, code: "conflict" });
+    const second = await louPressSet(SET, all, fell.as);
+    expect(second.outcome).toBe("stopped");
+    expect(second.results).toEqual([
+      { id: kept(1), outcome: "done", code: null, undo: true },
+      { id: kept(2), outcome: "failed", code: null, undo: false },
+      { id: kept(3), outcome: "not_run", code: null, undo: false },
+      { id: kept(4), outcome: "not_run", code: null, undo: false },
+    ]);
+    expect([fell.status(2), fell.result(2)]).toEqual(["refused", 503]);
+  });
+
+  it("takes the set and the proposals named in capitals", async () => {
+    const p = await pressing(four());
+    const pressed = await louPressSet(
+      SET.toUpperCase(),
+      all.map((one) => one.toUpperCase()),
+      p.as,
+    );
+    expect(pressed.outcome).toBe("done");
+    expect(pressed.results.map((one) => one.id)).toEqual(all);
+    const handed = p.calls.find((call) => call.name === "api_lou_press_set")?.args;
+    expect([handed?.p_set_id, handed?.p_ids]).toEqual([SET, all]);
+  });
+
+  it("runs none of a set where one of its cards is no longer so, is not the person's, or cannot be read", async () => {
+    const spoil: [string, (p: Awaited<ReturnType<typeof pressing>>) => void, number][] = [
+      ["changed", (p) => void (p.tasks.get(id(2))!.title = "Check the pump now"), LOU_PRESS_STATUS.changed],
+      ["changed", (p) => void ((p.rows[3]).saw = "0".repeat(64)), LOU_PRESS_STATUS.changed],
+      ["changed", (p) => void ((p.rows[2]).ids = { id: "no" }), LOU_PRESS_STATUS.changed],
+      ["changed", (p) => void ((p.rows[1]).reaches = ["visit_time"]), LOU_PRESS_STATUS.changed],
+      ["not_allowed", (p) => void ((p.rows[3]).op = "POST /v1/company/delete"), LOU_PRESS_STATUS.notAllowed],
+    ];
+    for (const [outcome, edit, status] of spoil) {
+      const p = await pressing(four());
+      // The fake hands over by what the row holds, so a row is spoiled after it is handed over.
+      const press = p.db.rpc.bind(p.db);
+      (p.db as unknown as { rpc: unknown }).rpc = async (name: string, args: Record<string, unknown>) => {
+        const answer = await (press as unknown as (name: string, args: Record<string, unknown>) => Promise<{ data: Record<string, unknown>[] }>)(name, args);
+        if (name !== "api_lou_press_set") return answer;
+        edit(p);
+        return { data: answer.data.map((row) => ({ handed: true, ...Object.fromEntries(Object.entries(p.rows.find((one) => one.id === row.id) ?? {}).filter(([field]) => field !== "status")) })), error: null };
+      };
+      const pressed = await louPressSet(SET, all, p.as);
+      expect(pressed, outcome).toEqual({ outcome, results: [], waiting: [] });
+      expect(p.sent).toEqual([]);
+      expect([1, 2, 3, 4].map((n) => [p.status(n), p.result(n)])).toEqual(Array.from({ length: 4 }, () => ["refused", status]));
+    }
+  });
+
+  it("runs none where the proposals named are not exactly the ones that wait, uses none up, and says which wait", async () => {
+    const p = await pressing(four());
+    // The third was asked for again and no longer waits.
+    (p.rows[2]).status = "dismissed";
+    const pressed = await louPressSet(SET, all, p.as);
+    expect(pressed).toEqual({ outcome: "not_as_shown", results: [], waiting: [kept(1), kept(2), kept(4)] });
+    expect(p.sent).toEqual([]);
+    expect(p.asked).toEqual([]);
+    expect([1, 2, 4].map((n) => p.status(n))).toEqual(["waiting", "waiting", "waiting"]);
+    expect(p.calls.map((call) => call.name)).toEqual(["api_lou_press_set"]);
+    // Named as they wait now, they run.
+    await expect(louPressSet(SET, [kept(1), kept(2), kept(4)], p.as)).resolves.toMatchObject({ outcome: "done" });
+    expect(p.sent.map((one) => one.key)).toEqual([kept(1), kept(2), kept(4)]);
+  });
+
+  it("asks the database nothing for names that are no ids, none, or more than an answer can hold", async () => {
+    const p = await pressing(four());
+    const many = Array.from({ length: LOU_PRESS_SET_MOST + 1 }, (_none, at) => kept(at + 1));
+    for (const shown of [[], [""], ["all"], [kept(1), "x"], many]) {
+      await expect(louPressSet(SET, shown, p.as)).resolves.toEqual({ outcome: "not_as_shown", results: [], waiting: [] });
+    }
+    await expect(louPressSet("every", all, p.as)).resolves.toEqual({ outcome: "gone", results: [], waiting: [] });
+    expect(p.calls).toEqual([]);
+    expect(LOU_PRESS_SET_MOST).toBe(50);
+  });
+
+  it("says gone for a set of which nothing waits for this person", async () => {
+    const p = await pressing(four());
+    await expect(louPressSet(SET, all, { ...p.as, userId: SAM })).resolves.toEqual({ outcome: "gone", results: [], waiting: [] });
+    await expect(louPressSet(id(77), all, p.as)).resolves.toEqual({ outcome: "gone", results: [], waiting: [] });
+    expect(p.sent).toEqual([]);
+  });
+
+  it("runs nothing, and closes what was handed over, where the database answers as it should not", async () => {
+    const handedOver = (p: Awaited<ReturnType<typeof pressing>>, ids: number[]) =>
+      ids.map((n) => ({ handed: true, ...Object.fromEntries(Object.entries(p.rows[n - 1] ?? {}).filter(([field]) => field !== "status")) }));
+    const three = [kept(1), kept(2), kept(3)];
+    const cases: [string, string[], (p: Awaited<ReturnType<typeof pressing>>) => unknown][] = [
+      ["one that was not named", three, (p) => ({ data: handedOver(p, [1, 2, 3, 4]), error: null })],
+      ["another in place of one that was named", three, (p) => ({ data: handedOver(p, [1, 2, 4]), error: null })],
+      ["fewer than were named", three, (p) => ({ data: handedOver(p, [1]), error: null })],
+      ["some handed over and some not", three, (p) => ({ data: [...handedOver(p, [1, 2]), { handed: false, id: kept(3) }], error: null })],
+      ["the named ones handed over and another not", [kept(1), kept(2)], (p) => ({ data: [...handedOver(p, [1, 2]), { handed: false, id: kept(3) }], error: null })],
+      ["the same one twice", three, (p) => ({ data: handedOver(p, [1, 1, 2]), error: null })],
+    ];
+    for (const [what, named, answer] of cases) {
+      const p = await pressing(four());
+      for (const row of p.rows) row.status = "pressed";
+      p.instead.set("api_lou_press_set", answer(p));
+      const pressed = await louPressSet(SET, named, p.as);
+      expect(pressed, what).toEqual({ outcome: "failed", results: [], waiting: [] });
+      expect(p.sent, what).toEqual([]);
+    }
+    for (const answer of [{ data: null, error: { message: "x" } }, { data: "rows", error: null }, { data: [{ id: kept(1) }], error: null }, { data: [{ handed: "yes", id: kept(1) }], error: null }, { data: [{ handed: false, id: "Avery" }], error: null }]) {
+      const p = await pressing(four());
+      p.instead.set("api_lou_press_set", answer);
+      await expect(louPressSet(SET, all, p.as)).resolves.toEqual({ outcome: "failed", results: [], waiting: [] });
+      expect(p.sent).toEqual([]);
+    }
+  });
+
+  it("marks each way back once the whole set has run, so a later change of the set does not spoil an earlier one's", async () => {
+    const p = await pressing(four());
+    await louPressSet(SET, all, p.as);
+    // The first set a title and the third a priority on the same task. Each can be put back by itself.
+    await expect(louUndo(kept(1), p.as)).resolves.toEqual({ outcome: "undone", code: null });
+    expect(p.tasks.get(id(1))).toMatchObject({ title: "Fix the tap", priority: "high" });
+  });
+});
+
+describe("Undo", () => {
+  const done = async (proposals = [change(2, { assigned_user_id: SAM })]) => {
+    const p = await pressing(proposals);
+    await louPressOne(kept(1), p.as);
+    p.sent.length = 0;
+    p.calls.length = 0;
+    return p;
+  };
+
+  it("sends the way back the database kept, with no key, and says it is put back", async () => {
+    const p = await done();
+    expect(p.tasks.get(id(2))?.crew).toEqual([SAM]);
+    await expect(louUndo(kept(1), p.as)).resolves.toEqual({ outcome: "undone", code: null });
+    expect(p.sent).toEqual([{ method: "PATCH", path: `/v1/tasks/${id(2)}`, body: { assignee_ids: [PAT] }, key: null, went: null }]);
+    expect(p.calls.map((call) => [call.name, call.args.p_result_status])).toEqual([
+      ["api_lou_undo", undefined],
+      ["api_lou_undone", 200],
+    ]);
+    expect(p.status(1)).toBe("undone");
+    expect(p.tasks.get(id(2))?.crew).toEqual([PAT]);
+    // Once.
+    await expect(louUndo(kept(1), p.as)).resolves.toEqual({ outcome: "gone", code: null });
+  });
+
+  it("puts nothing back once the record is no longer as the change left it, and can be asked again", async () => {
+    const p = await done();
+    p.tasks.get(id(2))!.crew = [PAT, SAM];
+    await expect(louUndo(kept(1), p.as)).resolves.toEqual({ outcome: "changed", code: null });
+    expect(p.sent).toEqual([]);
+    expect(p.calls.at(-1)).toMatchObject({ name: "api_lou_undone", args: { p_result_status: LOU_PRESS_STATUS.changed } });
+    expect(p.status(1)).toBe("done");
+    // As it was left again, it goes back.
+    p.tasks.get(id(2))!.crew = [SAM];
+    await expect(louUndo(kept(1), p.as)).resolves.toEqual({ outcome: "undone", code: null });
+  });
+
+  it("puts nothing back for somebody who may no longer have Lou do it", async () => {
+    const p = await done();
+    await expect(louUndo(kept(1), { ...p.as, role: "read_only" })).resolves.toEqual({ outcome: "not_allowed", code: null });
+    expect(p.sent).toEqual([]);
+    expect(p.calls.at(-1)).toMatchObject({ name: "api_lou_undone", args: { p_result_status: LOU_PRESS_STATUS.notAllowed } });
+  });
+
+  it("is nobody else's, and is nothing for a proposal that was not done", async () => {
+    const p = await done();
+    await expect(louUndo(kept(1), { ...p.as, userId: SAM })).resolves.toEqual({ outcome: "gone", code: null });
+    await expect(louUndo(kept(1), { ...p.as, companyId: id(999) })).resolves.toEqual({ outcome: "gone", code: null });
+    await expect(louUndo(kept(9), p.as)).resolves.toEqual({ outcome: "gone", code: null });
+    await expect(louUndo("back", p.as)).resolves.toEqual({ outcome: "gone", code: null });
+    expect(p.sent).toEqual([]);
+  });
+
+  it("says what the app did not take, and can be asked again", async () => {
+    const p = await done();
+    p.answers.set(`/v1/tasks/${id(2)}`, { status: 422, code: "validation_failed" });
+    await expect(louUndo(kept(1), p.as)).resolves.toEqual({ outcome: "refused", code: "validation_failed" });
+    expect(p.status(1)).toBe("done");
+    p.answers.clear();
+    await expect(louUndo(kept(1), p.as)).resolves.toEqual({ outcome: "undone", code: null });
+  });
+
+  it("does not call put back what it could not tell was put back", async () => {
+    const p = await done();
+    p.answers.set(`/v1/tasks/${id(2)}`, new Error("fell over"));
+    await expect(louUndo(kept(1), p.as)).resolves.toEqual({ outcome: "failed", code: null });
+    expect(p.calls.at(-1)).toMatchObject({ name: "api_lou_undone", args: { p_result_status: null } });
+    expect(p.status(1)).toBe("done");
+    // A server's error is no refusal: it may have gone back.
+    for (const status of [500, 503, 302]) {
+      const q = await done();
+      q.answers.set(`/v1/tasks/${id(2)}`, { status, code: "conflict" });
+      await expect(louUndo(kept(1), q.as), String(status)).resolves.toEqual({ outcome: "failed", code: null });
+      expect(q.calls.at(-1), String(status)).toMatchObject({ name: "api_lou_undone", args: { p_result_status: status } });
+      expect(q.status(1)).toBe("done");
+    }
+  });
+
+  it("takes the proposal's id in capitals", async () => {
+    const p = await done();
+    await expect(louUndo(kept(1).toUpperCase(), p.as)).resolves.toEqual({ outcome: "undone", code: null });
+    expect(p.calls[0]).toMatchObject({ name: "api_lou_undo", args: { p_id: kept(1) } });
+  });
+
+  it("sends nothing of a kept way back it cannot read whole, or that is no change inside the crew", async () => {
+    const ways: unknown[] = [
+      null,
+      "PATCH /v1/tasks/:id",
+      {},
+      { op: "PATCH /v1/tasks/:id", ids: { id: id(2) }, body: { assignee_ids: [PAT] }, query: null },
+      { op: "PATCH /v1/tasks/:id", ids: { id: id(2) }, body: { assignee_ids: [PAT] }, query: null, saw: "the crew" },
+      { op: "PATCH /v1/tasks/:id", ids: { id: "two" }, body: { assignee_ids: [PAT] }, query: null, saw: "0".repeat(64) },
+      { op: "DELETE /v1/tasks/:id", ids: { id: id(2) }, body: null, query: null, saw: "0".repeat(64) },
+      { op: "POST /v1/messages/send", ids: {}, body: { body: "Hello" }, query: null, saw: "0".repeat(64) },
+    ];
+    for (const way of ways) {
+      const p = await done();
+      p.instead.set("api_lou_undo", { data: [{ id: kept(1), undo: way }], error: null });
+      (p.rows[0]).undo_taken = true;
+      await expect(louUndo(kept(1), p.as), JSON.stringify(way)).resolves.toEqual({ outcome: "changed", code: null });
+      expect(p.sent).toEqual([]);
+    }
+    // A way back that reaches a customer is no way back, whatever the row says.
+    const p = await done();
+    const [seen] = await louSee([change(2, { done: true })], { reader: p.reader, showing, currency: "usd" });
+    p.instead.set("api_lou_undo", { data: [{ id: kept(1), undo: { op: "PATCH /v1/tasks/:id", ids: { id: id(2) }, body: { done: true }, query: null, saw: seen?.mark } }], error: null });
+    (p.rows[0]).undo_taken = true;
+    await expect(louUndo(kept(1), p.as)).resolves.toEqual({ outcome: "changed", code: null });
+    expect(p.sent).toEqual([]);
+    // Another proposal's way back, or more than one, is a database this server does not know.
+    for (const data of [[{ id: kept(2), undo: p.rows[0]?.undo }], [{ id: kept(1), undo: p.rows[0]?.undo }, { id: kept(1), undo: p.rows[0]?.undo }], "undo"]) {
+      const q = await done();
+      q.instead.set("api_lou_undo", { data, error: null });
+      const undone = await louUndo(kept(1), q.as);
+      expect(["changed", "failed"]).toContain(undone.outcome);
+      expect(q.sent).toEqual([]);
+    }
+  });
+});
+
+describe("saying no", () => {
+  it("dismisses one that waits for this person, once", async () => {
+    const p = await pressing([change(1, { title: "Fix the sink" })]);
+    await expect(louDismiss(kept(1), { ...p.as, userId: SAM })).resolves.toBe(false);
+    await expect(louDismiss(kept(1), p.as)).resolves.toBe(true);
+    await expect(louDismiss(kept(1), p.as)).resolves.toBe(false);
+    await expect(louDismiss("all", p.as)).resolves.toBe(false);
+    expect(p.status(1)).toBe("dismissed");
+    const capitals = await pressing([change(1, { title: "Fix the sink" })]);
+    await expect(louDismiss(kept(1).toUpperCase(), capitals.as)).resolves.toBe(true);
+    expect(capitals.calls[0]?.args.p_id).toBe(kept(1));
+    await expect(louPressOne(kept(1), p.as)).resolves.toMatchObject({ outcome: "gone" });
+    expect(p.sent).toEqual([]);
+  });
+
+  it("says no where the database does not answer", async () => {
+    const p = await pressing([change(1, { title: "Fix the sink" })]);
+    p.instead.set("api_lou_dismiss", { data: null, error: { message: "x" } });
+    await expect(louDismiss(kept(1), p.as)).resolves.toBe(false);
+    expect(p.problems).toEqual(["dismiss database"]);
+  });
+});
+
+describe("the request as the route is sent it", () => {
+  const sent = (op: string, ids: Record<string, string>, query: unknown = null) => louSentFor({ ...change(1, { title: "x" }), op, ids, query }, kept(1));
+
+  it("fills each id the path names and no other", () => {
+    expect(sent("PATCH /v1/tasks/:id", { id: id(1) })).toEqual({ method: "PATCH", path: `/v1/tasks/${id(1)}`, body: { title: "x" }, key: kept(1), went: null });
+    expect(sent("DELETE /v1/tasks/:id/tags/:tag_id", { id: id(1), tag_id: TAG })?.path).toBe(`/v1/tasks/${id(1)}/tags/${TAG}`);
+    expect(sent("POST /v1/tasks", {})?.path).toBe("/v1/tasks");
+    expect(sent("PATCH /v1/tasks/:id", { id: id(1).toUpperCase() })?.path).toBe(`/v1/tasks/${id(1)}`);
+    for (const ids of [{}, { task: id(1) }, { id: id(1), tag_id: TAG }, { id: "../contacts" }, { id: `${id(1)}/photos` }, { id: `${id(1)}?scope=future` }, { id: "" }]) {
+      expect(sent("PATCH /v1/tasks/:id", ids as Record<string, string>), JSON.stringify(ids)).toBeNull();
+    }
+  });
+
+  it("is only ever one of the app's own routes, and never one of Lou's", () => {
+    for (const op of [
+      "PATCH /v2/tasks/:id",
+      "PATCH https://example.com/v1/tasks/:id",
+      "PATCH //example.com/v1/tasks/:id",
+      "PATCH /webhooks/telnyx",
+      "PATCH /v1/lou/proposals/:id/press",
+      "POST /v1/lou/answers",
+      "PATCH /v1/tasks/:id extra",
+      "PATCH",
+      "/v1/tasks/:id",
+      "",
+    ]) {
+      expect(sent(op, { id: id(1) }), op).toBeNull();
+    }
+  });
+
+  it("writes a query the way an address takes it, and nothing that is no plain value", () => {
+    expect(sent("PATCH /v1/tasks/:id", { id: id(1) }, { scope: "future", quiet: true, n: 2 })?.path).toBe(`/v1/tasks/${id(1)}?scope=future&quiet=true&n=2`);
+    expect(sent("PATCH /v1/tasks/:id", { id: id(1) }, { tag: ["a b", "c&d=e"] })?.path).toBe(`/v1/tasks/${id(1)}?tag=a+b&tag=c%26d%3De`);
+    expect(sent("PATCH /v1/tasks/:id", { id: id(1) }, {})?.path).toBe(`/v1/tasks/${id(1)}`);
+    for (const query of [{ a: { b: 1 } }, { a: null }, { a: [["b"]] }, { a: undefined }]) {
+      expect(sent("PATCH /v1/tasks/:id", { id: id(1) }, query), JSON.stringify(query)).toBeNull();
+    }
+  });
+});

@@ -27,6 +27,15 @@ insert into public.company_members (company_id, user_id, role) values
   ('c0ae0000-0000-4000-8000-0000000000c1', 'c0ae0000-0000-4000-8000-000000000002', 'member'),
   ('c0ae0000-0000-4000-8000-0000000000c1', 'c0ae0000-0000-4000-8000-000000000005', 'admin'),
   ('c0ae0000-0000-4000-8000-0000000000c2', 'c0ae0000-0000-4000-8000-000000000004', 'owner');
+-- These workspaces let crew connect apps of their own, and hold the highest
+-- numbers of how many one person connects, so the tests below can reach them.
+update public.companies set crew_apps_enabled = true
+ where id in ('c0ae0000-0000-4000-8000-0000000000c1', 'c0ae0000-0000-4000-8000-0000000000c2', 'c0ae0000-0000-4000-8000-0000000000c3');
+insert into public.app_limit_rows (limit_id, applies_to, company_id, value, reason)
+select l, 'company', w.id, public.app_limit_highest(l), 'sample: a workspace that counts to the highest number'
+  from unnest(array['new_connections', 'ai_connections_at_once']) l, public.companies w
+ where w.id in ('c0ae0000-0000-4000-8000-0000000000c1', 'c0ae0000-0000-4000-8000-0000000000c2', 'c0ae0000-0000-4000-8000-0000000000c3');
+
 
 create function pg_temp.refused(p_sql text) returns boolean
 language plpgsql as $$
@@ -151,6 +160,31 @@ end $$;
 create function pg_temp.hash_of(p_word text) returns text
 language sql as $$ select encode(sha256(convert_to(p_word, 'UTF8')), 'hex') $$;
 
+-- Proof for a press: an emailed code typed now, by the one sign-in these tests have.
+create function pg_temp.proves(p_person uuid) returns void
+language sql as $$
+  insert into public.sign_in_proofs as p (user_id, session_id, code_hash, expires_at, proved_at)
+  values (p_person, '5e550000-0000-4000-8000-000000000001', 'sample', now() + interval '10 minutes', clock_timestamp())
+  on conflict (user_id, session_id) do update set proved_at = excluded.proved_at
+$$;
+
+-- A workspace presses twenty times an hour, and these tests more often.
+create function pg_temp.forgets_presses() returns void
+language sql security definer as $$ delete from public.app_counts where limit_id = 'proof_changes' $$;
+
+-- The press on Allow as the server makes it, by somebody who has just given
+-- proof, in a workspace that has not pressed this hour.
+create function pg_temp.press(p_request uuid, p_person uuid, p_company uuid, p_all_numbers boolean,
+                              p_number_ids uuid[], p_code_hash text)
+returns table (connection_id uuid, redirect_uri text, state text)
+language plpgsql as $$
+begin
+  perform pg_temp.forgets_presses();
+  perform pg_temp.proves(p_person);
+  return query select * from public.app_allow(
+    p_request, p_person, p_company, '5e550000-0000-4000-8000-000000000001', p_all_numbers, p_number_ids, p_code_hash);
+end $$;
+
 -- One take from one limit: was it refused?
 create function pg_temp.take_is_refused(p_connection uuid, p_limit text, p_amount integer) returns boolean
 language sql as $$
@@ -170,7 +204,7 @@ language plpgsql as $$
 declare
   v_connection uuid;
 begin
-  perform public.app_allow(
+  perform pg_temp.press(
     public.app_allow_open(p_app, 'https://' || p_app || '.example/client.json', 'https://' || p_app || '.example/callback',
       array['contacts:read'], repeat('a', 43), 'mcp', 'sample-state', true, p_person, p_company,
       pg_temp.hash_of('ticket ' || gen_random_uuid()::text), clock_timestamp()),
@@ -186,7 +220,7 @@ language plpgsql as $$
 declare
   v_connection uuid;
 begin
-  perform public.app_allow(
+  perform pg_temp.press(
     public.app_allow_open(p_app, 'https://' || p_app || '.example/client.json', 'https://' || p_app || '.example/callback',
       array['contacts:read'], repeat('a', 43), 'public_api', 'sample-state', false, p_person, p_company,
       pg_temp.hash_of('ticket ' || gen_random_uuid()::text), clock_timestamp()),
@@ -557,7 +591,8 @@ begin
   perform pg_temp.must('CN-4 a row of the workspace''s own count never names another workspace',
     pg_temp.owner_counts(format($q$select count(*) from public.app_counts where company_id = %L and counted_for = 'person:%s'$q$, v_c2, v_owner)) = 0);
 
-  -- By the hour, for the workspace.
+  -- By the hour, for the workspace. The presses above were counted too: from none.
+  perform pg_temp.forgets_presses();
   perform public.app_count_take(v_ai, array['proof_changes'], 20);
   perform pg_temp.must('CN-4 changes that ask for proof, 20 in an hour for the workspace',
     pg_temp.take_is_refused(v_ai_two, 'proof_changes', 1)

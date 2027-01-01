@@ -138,6 +138,11 @@ const ROSTER: readonly { file: string; call: string; reason: string }[] = [
     reason: "Shows what the clock reads now in the workspace's zone while it is being chosen.",
   },
   {
+    file: "lib/try/office.ts",
+    call: "toLocaleDateString(",
+    reason: "The weekday a made-up customer names in a text of the sample business.",
+  },
+  {
     file: "app/(marketing)/compare/verification.ts",
     call: "Intl.DateTimeFormat(",
     reason: "A month-and-year dateline on a marketing page, UTC and in the route's language.",

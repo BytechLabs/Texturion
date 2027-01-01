@@ -2,6 +2,8 @@
 /**
  * Every Hyperdrive that a Worker of ours names must have query caching off and check the
  * database's certificate. With caching on, a screen shows what was there before a change.
+ * It may open only a few connections: each takes memory on the database, and questions
+ * that wait a moment for a free one are answered sooner than forty at once.
  *
  *   CLOUDFLARE_API_TOKEN=… CLOUDFLARE_ACCOUNT_ID=… node scripts/ops/verify-hyperdrive.mjs
  *
@@ -15,10 +17,13 @@ import { parseJsonc } from "../../tools/rig/src/jsonc.mjs";
 
 const WORKER = join(import.meta.dirname, "..", "..", "apps", "api", "wrangler.jsonc");
 
+const MOST_CONNECTIONS = 15;
+
 /** What is wrong with one Hyperdrive in Cloudflare's answer, or null. */
-export function hyperdriveProblem({ caching, mtls }) {
+export function hyperdriveProblem({ caching, mtls, origin_connection_limit: connections }) {
   if (caching?.disabled !== true) return "caches answers";
   if (mtls?.sslmode !== "verify-full") return "does not check the database's certificate";
+  if (!(connections <= MOST_CONNECTIONS)) return `may open more than ${MOST_CONNECTIONS} connections`;
   return null;
 }
 
@@ -37,7 +42,7 @@ async function main() {
     if (!response.ok) throw new Error(`${binding}: Cloudflare answered ${response.status}`);
     const problem = hyperdriveProblem((await response.json()).result);
     if (problem !== null) throw new Error(`${binding} ${problem}`);
-    console.log(`${binding} never caches and checks the certificate`);
+    console.log(`${binding} never caches, checks the certificate and keeps to ${MOST_CONNECTIONS} connections`);
   }
 }
 

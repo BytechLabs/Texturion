@@ -141,7 +141,8 @@ function plain(text: string | undefined, fallback: string): string {
   return cleaned.length > 0 ? cleaned : fallback;
 }
 
-function zone(timezone: string | undefined): string {
+/** A time zone the server knows, or UTC. */
+export function louZone(timezone: string | undefined): string {
   if (timezone === undefined) return "UTC";
   try {
     return new Intl.DateTimeFormat("en-CA", { timeZone: timezone }).resolvedOptions().timeZone;
@@ -293,7 +294,7 @@ function can(areas: readonly string[]): string {
  * something, they say how Lou proposes. Otherwise they say that it only answers.
  */
 export function louSystemPrompt(who: Pick<LouAsker, "role" | "name" | "workspace" | "timezone">, now: Date, proposes = false): string {
-  const timezone = zone(who.timezone);
+  const timezone = louZone(who.timezone);
   const areas = proposes ? louActionAreas(who.role) : [];
   return [
     areas.length === 0 ? RULES : RULES.replace(CANNOT, can(areas)),
@@ -354,7 +355,7 @@ export interface LouAnswerDeps {
   readonly currency?: () => Promise<string | null>;
 }
 
-function louProblem(where: string, kind: string): void {
+export function louProblem(where: string, kind: string): void {
   console.warn(`lou: stepped back at ${where}: ${kind}`);
 }
 
@@ -417,7 +418,7 @@ export async function louAnswer(
 
   const embedder = deps.embedder ?? louQuestionEmbedder(env);
   const now = (deps.now ?? (() => new Date()))();
-  const timezone = zone(who.timezone);
+  const timezone = louZone(who.timezone);
   // Every lookup is kept, so that the facts of the answer come from the lookups and not from the model.
   const ledger = new LouLedger({ timezone, locale: who.locale === "fr" ? "fr" : "en", now });
   // What Lou proposes waits here until its answer is done. Nothing in an answer runs any of it.

@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   // The Worker that deletes files, after copying each one into locked storage
-  // (src/keeper/index.ts). It has no address: only the queue starts it.
+  // (src/keeper/index.ts). It has no address: only its queues start it.
   "name": "loonext-keeper",
   "main": "src/keeper/index.ts",
   "compatibility_date": "2026-06-01",
@@ -24,7 +24,9 @@
         // Waiting longer each time, up to 12 hours: about 5 days in all. A file still
         // there after that is asked for again by src/storage/match.ts.
         "max_retries": 20
-      }
+      },
+      // Files of a workspace that support brought back (D337).
+      { "queue": "loonext-files-back", "max_batch_size": 1, "max_concurrency": 2, "max_retries": 20 }
     ]
   },
   "observability": {

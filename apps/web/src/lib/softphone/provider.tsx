@@ -43,6 +43,7 @@ import {
 import { ApiError } from "@/lib/api/error";
 import { useActiveCompany } from "@/lib/company/provider";
 import { useRealtimeCallEnded } from "@/lib/realtime/provider";
+import { isTrying } from "@/lib/try/host";
 
 import { emitRingBeacon } from "./beacons";
 import { setLiveBrowserCall } from "./live-call";
@@ -334,7 +335,8 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
   // The token route refuses members who cannot send and inactive subscriptions.
   const entitled =
     roleHasCapability(role, "conversations.send") &&
-    membership.subscription_status === "active";
+    membership.subscription_status === "active" &&
+    !isTrying();
   const entitledRef = useRef(entitled);
   entitledRef.current = entitled;
   const accessRef = useRef("");
@@ -1070,6 +1072,7 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
       phoneNumberId?: string;
       contactName: string;
     }) => {
+      if (isTrying()) throw new Error(t("try.notHere"));
       const live = stateRef.current.calls.filter((c) => c.phase !== "ended");
       if (live.length >= MAX_CONCURRENT_CALLS) {
         // THROW, don't return. A bare return resolved placeCall as SUCCESS, so

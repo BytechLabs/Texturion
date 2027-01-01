@@ -98,7 +98,7 @@ internal fun Setup(
     }
 
     val undecided = (state as? RootState.NeedsWorkspace)?.takeUnless { wantsOwnBusiness }
-    val closed = undecided?.takeIf { it.me.closed_workspaces.isNotEmpty() }
+    val closed = undecided?.takeIf { it.me.closed_workspaces.isNotEmpty() || it.me.locked_workspaces.isNotEmpty() }
     val invited = undecided?.takeIf { it.invites.isNotEmpty() }
     val movingNumber = moving
     when {

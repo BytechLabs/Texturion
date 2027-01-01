@@ -83,6 +83,7 @@ async function enqueue(
     .eq("company_id", companyId)
     .eq("active", true)
     .is("companies.deleted_at", null)
+    .is("companies.locked_at", null)
     // `contains` is PostgREST's `@>`: endpoints whose subscription list
     // includes this name. The GIN index on `events` is what keeps this from
     // reading every endpoint the workspace owns.

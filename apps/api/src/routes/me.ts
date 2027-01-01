@@ -66,6 +66,7 @@ interface MembershipRow {
     subscription_status: string;
     locale: string | null;
     deleted_at: string | null;
+    locked_at: string | null;
     purge_after: string | null;
     current_period_end: string | null;
     plan_returns_on_reopen: boolean;
@@ -393,7 +394,7 @@ meRoutes.get("/me", async (c) => {
         // know which language to draw itself in BEFORE it paints. A second
         // round trip would cost an English flash on every load for a French
         // workspace, which is the one reader this is for.
-        "company_id,role,dashboard_hidden,dashboard_layout,companies!inner(name,subscription_status,locale,deleted_at,purge_after,current_period_end,plan_returns_on_reopen)",
+        "company_id,role,dashboard_hidden,dashboard_layout,companies!inner(name,subscription_status,locale,deleted_at,locked_at,purge_after,current_period_end,plan_returns_on_reopen)",
       )
       .eq("user_id", userId)
       .is("deactivated_at", null),
@@ -420,7 +421,7 @@ meRoutes.get("/me", async (c) => {
   const now = Date.now();
   const isAhead = (date: string | null) => date !== null && Date.parse(date) > now;
   const closedWorkspaces = membershipRows
-    .filter(({ companies }) => companies.deleted_at && isAhead(companies.purge_after))
+    .filter(({ companies }) => companies.deleted_at && !companies.locked_at && isAhead(companies.purge_after))
     .map(({ company_id, role, companies }) => ({
       company_id,
       name: companies.name,
@@ -432,7 +433,7 @@ meRoutes.get("/me", async (c) => {
           ? companies.current_period_end
           : null,
     }));
-  const openRows = membershipRows.filter(({ companies }) => !companies.deleted_at);
+  const openRows = membershipRows.filter(({ companies }) => !companies.deleted_at && !companies.locked_at);
   const memberships = openRows.map((row) => ({
     company_id: row.company_id,
     name: row.companies.name,
@@ -462,6 +463,10 @@ meRoutes.get("/me", async (c) => {
     memberships,
     // Apart from `memberships`, because every installed app opens whatever is in there.
     closed_workspaces: closedWorkspaces,
+    // D337: support is finding out whose these are, and nobody can open them until then.
+    locked_workspaces: membershipRows
+      .filter(({ companies }) => companies.locked_at)
+      .map(({ company_id, companies }) => ({ company_id, name: companies.name })),
     // A failed lookup reports false, which only ever offers "Set a password" —
     // harmless, and it never claims a password the account may not have.
     has_password: hasPasswordRes.data === true,

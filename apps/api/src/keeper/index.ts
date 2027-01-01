@@ -1,3 +1,4 @@
+import type { FilesToBringBack } from "../auth/support-requests";
 import { EXPORTS_BUCKET } from "../storage/buckets";
 import type { RemovedFiles } from "../storage/removal";
 
@@ -5,7 +6,8 @@ import type { RemovedFiles } from "../storage/removal";
  * The keeper: a Worker of its own that deletes stored files, after copying each one into
  * a second bucket. Cloudflare refuses to change or delete anything there for 90 days, and
  * removes it after that. No other Worker is connected to that bucket, and this one has no
- * address: it only reads the queue.
+ * address: it only reads its two queues. The second one asks for the files of a workspace
+ * that support brought back (D337), and those are copied the other way.
  */
 export interface KeeperEnv {
   FILES: R2Bucket;
@@ -61,15 +63,37 @@ async function remove(env: KeeperEnv, key: string, removedAt: Date): Promise<voi
   if (now?.version === file.version) await env.FILES.delete(key);
 }
 
+/** The copy made last, when a name was used for more than one file. */
+async function lastCopyOf(env: KeeperEnv, key: string): Promise<R2Object | undefined> {
+  const { objects } = await env.DELETED_FILES.list({ prefix: `${key}@` });
+  return objects.toSorted((one, other) => one.uploaded.getTime() - other.uploaded.getTime()).at(-1);
+}
+
+/** Puts a file where it was, unless one is there. Only files of the workspace itself. */
+async function bringBack(env: KeeperEnv, company: string, key: string): Promise<void> {
+  const parts = key.split("/");
+  if (parts[1] !== company || parts.some((part) => part === "" || part === "." || part === "..")) return;
+  if ((await env.FILES.head(key)) !== null) return;
+  const last = await lastCopyOf(env, key);
+  const copied = last && (await env.DELETED_FILES.get(last.key));
+  if (!copied) return;
+  await env.FILES.put(key, copied.body, {
+    // Somebody may have stored a file here in the meantime. Theirs stays.
+    onlyIf: { etagDoesNotMatch: "*" },
+    ...(copied.checksums.md5 === undefined ? {} : { md5: copied.checksums.md5 }),
+    ...(copied.httpMetadata === undefined ? {} : { httpMetadata: copied.httpMetadata }),
+  });
+}
+
 /** Every file is tried, also after one failed. Those already done are skipped the next time. */
-async function removeAll(env: KeeperEnv, keys: string[], removedAt: Date): Promise<unknown[]> {
-  const left = [...keys];
+async function doAll(files: string[], work: (file: string) => Promise<void>): Promise<unknown[]> {
+  const left = [...files];
   const failures: unknown[] = [];
   const worker = async () => {
     for (let key = left.pop(); key !== undefined; key = left.pop()) {
       try {
         // oxlint-disable-next-line no-await-in-loop -- each worker takes one at a time
-        await remove(env, key, removedAt);
+        await work(key);
       } catch (error) {
         failures.push(error);
       }
@@ -79,18 +103,24 @@ async function removeAll(env: KeeperEnv, keys: string[], removedAt: Date): Promi
   return failures;
 }
 
+function handle(env: KeeperEnv, { body, timestamp }: Message<RemovedFiles | FilesToBringBack>): Promise<unknown[]> {
+  return "keys" in body
+    ? doAll(body.keys, (key) => remove(env, key, timestamp))
+    : doAll(body.files, (file) => bringBack(env, body.company, file));
+}
+
 export default {
   async queue(batch, env) {
     for (const message of batch.messages) {
-      // oxlint-disable-next-line no-await-in-loop -- one message holds a hundred files
-      const failures = await removeAll(env, message.body.keys, message.timestamp);
+      // oxlint-disable-next-line no-await-in-loop -- one message holds up to a hundred files
+      const failures = await handle(env, message);
       if (failures.length === 0) {
         message.ack();
         continue;
       }
       // Without the names, because they can say whose file it was.
-      console.error(`${failures.length} of ${message.body.keys.length} files were not removed`, String(failures[0]));
+      console.error(`${failures.length} files were not ${"keys" in message.body ? "removed" : "brought back"}`, String(failures[0]));
       message.retry({ delaySeconds: Math.min(60 * 2 ** (message.attempts - 1), LONGEST_WAIT_S) });
     }
   },
-} satisfies ExportedHandler<KeeperEnv, RemovedFiles>;
+} satisfies ExportedHandler<KeeperEnv, RemovedFiles | FilesToBringBack>;

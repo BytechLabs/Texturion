@@ -105,6 +105,7 @@ import {
   MAX_ATTACHMENTS_PER_OWNER,
 } from "@/lib/attachments/validate";
 import { MAX_MENTIONS_PER_NOTE } from "@/lib/messaging/mention-message";
+import { useFirstDrafts } from "@/lib/try/first-drafts";
 import { cn, withOccurrenceKeys } from "@/lib/utils";
 import { useActiveCompany } from "@/lib/company/provider";
 
@@ -743,6 +744,7 @@ export function Composer({
       onError: () => toast.error(t("thread.draftReplyFailed")),
     });
   }, [conversationId, lastActivityAt, suggestReplies, text, t]);
+  useFirstDrafts(conversationId, conversation.isSuccess, askForSuggestions);
 
   /**
    * #431: which of Lou's drafts (if any) was taken into the composer, kept in a ref

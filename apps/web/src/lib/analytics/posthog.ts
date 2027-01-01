@@ -29,6 +29,7 @@ import { CAMPAIGN_PARAMS } from "@/lib/analytics/campaign-params";
 import { readCompanyCookie } from "@/lib/company/cookie";
 import { scrubUnknown } from "@/lib/observability/scrub";
 import { whenTelemetryMayLoad } from "@/lib/perf/telemetry-gate";
+import { isTrying } from "@/lib/try/host";
 
 /** PostHog Cloud (US) — same instance the API Worker captures to. */
 export const POSTHOG_HOST = "https://us.i.posthog.com";
@@ -149,7 +150,7 @@ function loadPostHog(key: string): Promise<PostHog | null> {
           // identifies as the same UUID (from the persisted workspace cookie,
           // G12).
           const companyId = readCompanyCookie();
-          if (companyId) client.identify(companyId);
+          if (companyId && !isTrying()) client.identify(companyId);
           if (moved) recordLandingPageview(client, landing);
         },
       });

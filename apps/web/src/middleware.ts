@@ -11,7 +11,7 @@ import {
 } from "@/lib/auth/redirects";
 import { SWITCH_ACCOUNT_PATH } from "@/lib/auth/email-link";
 import { AUTH_LOCALE_COOKIE, AUTH_LOCALE_HEADER, authLocale } from "@/i18n/auth-locale";
-import { decideBlogRoute, decideHostRedirect } from "@/lib/hosts";
+import { decideBlogRoute, decideHostRedirect, decideTryRoute } from "@/lib/hosts";
 import { SUPABASE_COOKIE_OPTIONS } from "@/lib/supabase/cookie-options";
 
 /**
@@ -48,6 +48,17 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(blogRoute.url, 308);
   }
 
+  // The sample business (D340) has no sign-in to look at. 307: this host may serve more later.
+  const tryRoute = decideTryRoute({
+    host: request.headers.get("host"),
+    pathname: request.nextUrl.pathname,
+    search: request.nextUrl.search,
+    tryOrigin: process.env.NEXT_PUBLIC_TRY_ORIGIN || undefined,
+    appOrigin: process.env.NEXT_PUBLIC_APP_ORIGIN || undefined,
+  });
+  if (tryRoute?.kind === "redirect") return NextResponse.redirect(tryRoute.url, 307);
+  if (tryRoute) return NextResponse.next({ headers: { "X-Robots-Tag": "noindex" } });
+
   // Host split BEFORE any auth work: a cross-host hop needs no session read.
   // 308: the mapping is architectural and stable (and safe — these are GET
   // navigations; the app itself never POSTs cross-surface).
@@ -67,6 +78,7 @@ export async function middleware(request: NextRequest) {
     pathname === "/update-password" ||
     pathname === SWITCH_ACCOUNT_PATH ||
     pathname.startsWith("/invite/") ||
+    pathname.startsWith("/recovery/") ||
     pathname === "/onboarding" ||
     pathname.startsWith("/onboarding/");
   const localeHint = localizedAuth ? searchParams.get("lang") : null;

@@ -121,4 +121,15 @@ describe("middleware", () => {
     await middleware(request("/inbox", await sessionCookie(-60)));
     expect(calls).toContain("/auth/v1/token");
   });
+
+  it("opens the sample business without a session, and keeps it out of search", async () => {
+    vi.stubEnv("NEXT_PUBLIC_TRY_ORIGIN", "https://try.loonext.com");
+    const response = await middleware(new NextRequest("https://try.loonext.com/inbox", { headers: { host: "try.loonext.com" } }));
+    expect(response.headers.get("location")).toBeNull();
+    expect(response.headers.get("x-robots-tag")).toBe("noindex");
+    const app = await middleware(new NextRequest("https://app.loonext.com/inbox", { headers: { host: "app.loonext.com" } }));
+    expect(new URL(app.headers.get("location") ?? "").pathname).toBe("/login");
+    expect(calls).toEqual([]);
+    vi.unstubAllEnvs();
+  });
 });

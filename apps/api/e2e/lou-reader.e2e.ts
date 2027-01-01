@@ -9,6 +9,8 @@
  * we signed, and Postgres ends a slow query.
  */
 import { execFileSync } from "node:child_process";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { createHmac, randomBytes } from "node:crypto";
 
 import { Hono } from "hono";
@@ -33,7 +35,8 @@ import { louIndexOnce } from "../src/ai/lou-index";
 import { LOU_MAX_CALLS_PER_TURN, LOU_MAX_STEPS } from "../src/ai/lou-loop";
 import { LOU_DEFAULT_MODELS } from "../src/ai/lou-model";
 import type { LouRequest, LouTurn } from "../src/ai/lou-model";
-import { LOU_CARD_NOT_YET, louCard } from "../src/ai/lou-card";
+import { LOU_CARD_NOT_YET, louCard, louProposable } from "../src/ai/lou-card";
+import { louCheckRequest } from "../src/ai/lou-operations";
 import type { LouProposal } from "../src/ai/lou-proposals";
 import { louFollowWith } from "../src/ai/lou-propose";
 import { louSee } from "../src/ai/lou-seen";
@@ -42,6 +45,8 @@ import { LOU_FOLLOWS, LOU_QUERY_COLUMNS, LOU_READABLE, louQueryTool } from "../s
 import { LOU_SEARCH_HITS, louSearchTool } from "../src/ai/lou-search";
 import { LOU_CEILINGS, LOU_REQUEST_CENTS } from "../src/ai/lou-spend";
 import { getDb } from "../src/db";
+import { resetFlagCache } from "../src/flags/evaluate";
+import { app as worker } from "../src/index";
 import { databasePressure, markDatabaseUnreachable } from "../src/db-pressure";
 import type { Env } from "../src/env";
 import { deleteCompaniesSql } from "./company-cleanup";
@@ -2430,6 +2435,48 @@ describe("what a card is told, on the real database", () => {
     await expect(which(assign, MEMBER_ID)).resolves.toBe("Member");
   });
 
+  it("has no name for somebody of the crew that reads like another of it, and tells apart one who has left", async () => {
+    const assign = proposal("PATCH /v1/tasks/:id", { id: VALVE_TOO }, { assigned_user_id: MEMBER_ID });
+    const named = async (who: "owner" | "member" = "owner") => {
+      const [seen] = await see([assign], who);
+      return { called: seen?.names.get(MEMBER_ID), card: seen === undefined ? null : louCard(assign, seen, showing) };
+    };
+    const alone = await named();
+    expect(alone.called).toEqual({ name: "Sample Member", which: "Member", quoted: false });
+    expect(alone.card).not.toBeNull();
+    // Somebody of another crew with that name and role does not count: the person cannot see them.
+    h.sql(`update public.profiles set display_name = 'Sample Member' where user_id = '${ROOFER_ID}';`);
+    try {
+      expect((await named()).called).toEqual(alone.called);
+      // On our crew, with the name typed another way and the same role, neither can be told from the other.
+      h.sql(`
+        update public.profiles set display_name = ' sample  MEMBER' where user_id = '${ROOFER_ID}';
+        insert into public.company_members (company_id, user_id, role) values ('${OURS}', '${ROOFER_ID}', 'member');
+      `);
+      for (const who of ["owner", "member"] as const) {
+        const twin = await named(who);
+        expect(twin.called).toBeUndefined();
+        expect(twin.card).toBeNull();
+      }
+      // Another role tells them apart, and so does having left.
+      h.sql(`update public.company_members set role = 'admin' where company_id = '${OURS}' and user_id = '${ROOFER_ID}';`);
+      expect((await named()).called).toEqual(alone.called);
+      h.sql(`update public.company_members set role = 'member', deactivated_at = now() where company_id = '${OURS}' and user_id = '${ROOFER_ID}';`);
+      expect((await named()).called).toEqual(alone.called);
+      const gone = proposal("PATCH /v1/tasks/:id", { id: VALVE_TOO }, { assignee_ids: [MEMBER_ID, ROOFER_ID] });
+      const [both] = await see([gone]);
+      expect(both?.names.get(ROOFER_ID)).toEqual({ name: "sample MEMBER", which: "Member, no longer on the crew", quoted: false });
+      expect(both === undefined ? null : louCard(gone, both, showing)).not.toBeNull();
+      const [french] = await see([gone], "owner", "fr");
+      expect(french?.names.get(ROOFER_ID)?.which).toBe("Membre, ne fait plus partie de l’équipe");
+    } finally {
+      h.sql(`
+        delete from public.company_members where company_id = '${OURS}' and user_id = '${ROOFER_ID}';
+        update public.profiles set display_name = 'Sample Roofer' where user_id = '${ROOFER_ID}';
+      `);
+    }
+  });
+
   it("makes two cards that differ for two records of one name, and says which on the card and not in the name", async () => {
     const cardOf = async (made: LouProposal) => {
       const [seen] = await see([made]);
@@ -2706,9 +2753,10 @@ describe("what a card is told, on the real database", () => {
           .split("\n")
           .map((line) => line.split("\t"));
       expect(inOrder()).toEqual(written.cards.map((card, index) => [card.id, `Renamed ${index}`, "waiting"]));
-      const handed = (await getDb(env).rpc("api_lou_press_set", { p_set_id: written.cards[0]?.set, p_company_id: OURS, p_user_id: OWNER_ID })).data as { id: string; place: number }[];
-      expect(handed.toSorted((left, right) => left.place - right.place).map((row) => row.id)).toEqual(written.cards.map((card) => card.id));
-      expect(handed.map((row) => row.place).toSorted((left, right) => left - right)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+      // Named backwards, the set is still handed over in the order it was proposed.
+      const named = written.cards.map((card) => card.id).toReversed();
+      const handed = (await getDb(env).rpc("api_lou_press_set", { p_set_id: written.cards[0]?.set, p_company_id: OURS, p_user_id: OWNER_ID, p_ids: named })).data as { handed: boolean; id: string; place: number }[];
+      expect(handed.map((row) => [row.handed, row.id, row.place])).toEqual(written.cards.map((card, index) => [true, card.id, index + 1]));
 
       // Asked for again: the one that waited stops waiting, another request stays.
       clear();
@@ -2840,6 +2888,390 @@ describe("what a card is told, on the real database", () => {
       expect(JSON.parse(rows[0]?.body ?? "null")).toEqual({ assigned_user_id: OWNER_ID });
       expect(rows[0]?.saw).toBe((await see([proposal("PATCH /v1/tasks/:id", { id: VALVE_TOO }, { assigned_user_id: OWNER_ID })]))[0]?.mark);
       expect(h.sql(`copy (select assigned_user_id is null from public.tasks where id = '${VALVE_TOO}') to stdout;`).trim()).toBe("t");
+    });
+  });
+
+  describe("a press, through the app's own routes", () => {
+    const FLAGS = ["rollout:lou", "rollout:lou-acts"];
+    /** Switch Lou, and what Lou may do, on or off for our workspace. Nothing is on for anybody else. */
+    const switched = (on: boolean, keys: readonly string[] = FLAGS) => {
+      h.sql(`
+        insert into public.feature_flags (key, enabled) values ${FLAGS.map((key) => `('${key}', false)`).join(", ")} on conflict (key) do nothing;
+        delete from public.feature_flag_overrides where company_id = '${OURS}' and key in (${FLAGS.map((key) => `'${key}'`).join(", ")});
+        ${on ? `insert into public.feature_flag_overrides (key, company_id, enabled) values ${keys.map((key) => `('${key}', '${OURS}', true)`).join(", ")};` : ""}
+      `);
+      resetFlagCache();
+    };
+    const clear = () => h.sql(`delete from lou_private.proposals where company_id in ('${OURS}', '${THEIRS}');`);
+    /** The tasks these tests change, as they were before. */
+    const restore = () =>
+      h.sql(`
+        update public.tasks set title = 'Replace the valve', priority = 'normal', deleted_at = null, conversation_id = null where id in ('${VALVE}', '${VALVE_TOO}');
+        delete from public.task_assignees where task_id in ('${VALVE}', '${VALVE_TOO}');
+        update public.tasks set assigned_user_id = null where id = '${VALVE_TOO}';
+        insert into public.task_assignees (company_id, task_id, user_id) values ('${OURS}', '${VALVE}', '${MEMBER_ID}'), ('${OURS}', '${VALVE}', '${OWNER_ID}');
+        update public.company_members set role = 'member', deactivated_at = null where company_id = '${OURS}' and user_id = '${MEMBER_ID}';
+      `);
+    /** One request as a signed-in app sends it, with everything the app does after it answers finished. */
+    const through = async (path: string, who: string | null, body?: unknown, company = OURS, more: Record<string, string> = {}, using: Env = env) => {
+      const waits: Promise<unknown>[] = [];
+      const ctx = { waitUntil: (work: Promise<unknown>) => void waits.push(work), passThroughOnException() {}, props: {} } as unknown as ExecutionContext;
+      const headers: Record<string, string> = { "X-Company-Id": company, "X-Client": "web", ...more };
+      if (who !== null) headers.Authorization = `Bearer ${await h.token(who)}`;
+      if (body !== undefined) headers["Content-Type"] = "application/json";
+      const response = await worker.fetch(new Request(`https://api.loonext.com/v1/lou/${path}`, { method: "POST", headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }), using, ctx);
+      const answered = await response.text();
+      while (waits.length > 0) await Promise.allSettled(waits.splice(0));
+      return { status: response.status, json: answered === "" ? null : (JSON.parse(answered) as Record<string, unknown>) };
+    };
+    /** Write proposals down for one person, as an answer of Lou's does. */
+    const waiting = async (who: "owner" | "member", proposals: LouProposal[]) => {
+      const userId = who === "owner" ? OWNER_ID : MEMBER_ID;
+      const reader = await louReaderFor(env, getDb(env), { companyId: OURS, userId, role: who });
+      const written = await louWriteDown(proposals, { db: getDb(env), companyId: OURS, userId, reader, showing, currency: () => Promise.resolve("usd"), onProblem: () => {} });
+      expect(written.lost).toBe(false);
+      expect(written.cards).toHaveLength(proposals.length);
+      return written.cards;
+    };
+    const task = (record: string) => {
+      const [title, priority, crew, trashed] = h
+        .sql(`copy (select t.title, t.priority, coalesce((select string_agg(a.user_id::text, ',' order by a.user_id) from public.task_assignees a where a.task_id = t.id), ''), t.deleted_at is not null from public.tasks t where t.id = '${record}') to stdout;`)
+        .trim()
+        .split("\t");
+      return { title, priority, crew: crew === "" ? [] : (crew ?? "").split(","), trashed: trashed === "t" };
+    };
+    const kept = (own: string) => {
+      const [status, result, undo] = h.sql(`copy (select status, coalesce(result_status::text, ''), undo is not null from lou_private.proposals where id = '${own}') to stdout;`).trim().split("\t");
+      return { status, result, undo: undo === "t" };
+    };
+    const rename = (record: string, title: string) => proposal("PATCH /v1/tasks/:id", { id: record }, { title });
+
+    beforeAll(() => {
+      clear();
+      restore();
+      switched(true);
+    });
+    afterAll(() => {
+      clear();
+      restore();
+      switched(false);
+      h.sql(`delete from public.feature_flags where key in (${FLAGS.map((key) => `'${key}'`).join(", ")}) and not exists (select 1 from public.feature_flag_overrides o where o.key = feature_flags.key);`);
+      resetFlagCache();
+    });
+
+    it("changes the record as the person who pressed, says so once, and puts it back with Undo", async () => {
+      clear();
+      restore();
+      const [card] = await waiting("owner", [rename(VALVE_TOO, "Replace both valves")]);
+      const own = card?.id ?? "";
+      const pressed = await through(`proposals/${own}/press`, OWNER_ID);
+      expect(pressed).toEqual({ status: 200, json: { outcome: "done", code: null, undo: true } });
+      expect(task(VALVE_TOO).title).toBe("Replace both valves");
+      expect(kept(own)).toEqual({ status: "done", result: "200", undo: true });
+      // The app's own route made the change, as that person: its history says who.
+      expect(h.sql(`copy (select actor_user_id from public.task_events where task_id = '${VALVE_TOO}' order by created_at desc limit 1) to stdout;`).trim()).toBe(OWNER_ID);
+      // Nothing of the press's answer names a record.
+      expect(JSON.stringify(pressed.json)).not.toContain(VALVE_TOO);
+
+      // Pressed again, nothing waits.
+      await expect(through(`proposals/${own}/press`, OWNER_ID)).resolves.toEqual({ status: 200, json: { outcome: "gone", code: null, undo: false } });
+
+      // Undo is the person's own, once.
+      await expect(through(`proposals/${own}/undo`, MEMBER_ID)).resolves.toEqual({ status: 200, json: { outcome: "gone", code: null } });
+      await expect(through(`proposals/${own}/undo`, OWNER_ID)).resolves.toEqual({ status: 200, json: { outcome: "undone", code: null } });
+      expect(task(VALVE_TOO).title).toBe("Replace the valve");
+      expect(kept(own).status).toBe("undone");
+      await expect(through(`proposals/${own}/undo`, OWNER_ID)).resolves.toEqual({ status: 200, json: { outcome: "gone", code: null } });
+    });
+
+    it("runs a set in the order proposed with one press that names it, and puts everybody back on a task with Undo", async () => {
+      clear();
+      restore();
+      const cards = await waiting("owner", [rename(VALVE_TOO, "Replace both valves"), proposal("PATCH /v1/tasks/:id", { id: VALVE }, { assigned_user_id: OWNER_ID }), proposal("PATCH /v1/tasks/:id", { id: VALVE_TOO }, { priority: "high" })]);
+      const ids = cards.map((card) => card.id);
+      const set = cards[0]?.set ?? "";
+      const pressed = await through(`sets/${set}/press`, OWNER_ID, { proposals: [ids[2], ids[0], ids[1]] });
+      expect(pressed.status).toBe(200);
+      expect(pressed.json).toEqual({ outcome: "done", results: ids.map((own) => ({ id: own, outcome: "done", code: null, undo: true })), waiting: [] });
+      expect(task(VALVE_TOO)).toMatchObject({ title: "Replace both valves", priority: "high" });
+      expect(task(VALVE).crew).toEqual([OWNER_ID]);
+      // The changes ran in the order they were proposed.
+      const order = h.sql(`copy (select id from lou_private.proposals where set_id = '${set}' order by finished_at, place) to stdout;`).trim().split("\n");
+      expect(order).toEqual(ids);
+      // Pressed again, nothing waits.
+      await expect(through(`sets/${set}/press`, OWNER_ID, { proposals: ids })).resolves.toEqual({ status: 200, json: { outcome: "gone", results: [], waiting: [] } });
+
+      // The task had two people on it. Undo puts both back, not only the first.
+      await expect(through(`proposals/${ids[1]}/undo`, OWNER_ID)).resolves.toEqual({ status: 200, json: { outcome: "undone", code: null } });
+      expect(task(VALVE).crew).toEqual([MEMBER_ID, OWNER_ID].toSorted());
+      // The first change of the set goes back by itself, though a later one changed the same task.
+      await expect(through(`proposals/${ids[0]}/undo`, OWNER_ID)).resolves.toEqual({ status: 200, json: { outcome: "undone", code: null } });
+      expect(task(VALVE_TOO)).toMatchObject({ title: "Replace the valve", priority: "high" });
+    });
+
+    it("runs nothing of a set whose press names other proposals than the ones that wait, and says which wait", async () => {
+      clear();
+      restore();
+      const cards = await waiting("owner", [rename(VALVE_TOO, "One"), rename(VALVE, "Two"), proposal("PATCH /v1/tasks/:id", { id: VALVE_TOO }, { priority: "high" })]);
+      const ids = cards.map((card) => card.id);
+      const set = cards[0]?.set ?? "";
+      // Lou is asked for the second again: it waits anew, in another answer's set.
+      const [again] = await waiting("owner", [rename(VALVE, "Two")]);
+      const pressed = await through(`sets/${set}/press`, OWNER_ID, { proposals: ids });
+      expect(pressed).toEqual({ status: 200, json: { outcome: "not_as_shown", results: [], waiting: [ids[0], ids[2]] } });
+      expect([task(VALVE_TOO).title, task(VALVE).title, task(VALVE_TOO).priority]).toEqual(["Replace the valve", "Replace the valve", "normal"]);
+      expect([kept(ids[0] ?? "").status, kept(ids[1] ?? "").status, kept(ids[2] ?? "").status, kept(again?.id ?? "").status]).toEqual(["waiting", "dismissed", "waiting", "waiting"]);
+      // One of another answer's, or one too few, is as wrong.
+      await expect(through(`sets/${set}/press`, OWNER_ID, { proposals: [ids[0], ids[2], again?.id] })).resolves.toMatchObject({ json: { outcome: "not_as_shown" } });
+      await expect(through(`sets/${set}/press`, OWNER_ID, { proposals: [ids[0]] })).resolves.toMatchObject({ json: { outcome: "not_as_shown" } });
+      expect(task(VALVE_TOO).title).toBe("Replace the valve");
+      // Named as they wait, they run.
+      await expect(through(`sets/${set}/press`, OWNER_ID, { proposals: [ids[0], ids[2]] })).resolves.toMatchObject({ json: { outcome: "done" } });
+      expect(task(VALVE_TOO)).toMatchObject({ title: "One", priority: "high" });
+    });
+
+    it("runs nothing once the record is no longer as the card said, and closes the proposal", async () => {
+      clear();
+      restore();
+      const [card] = await waiting("owner", [rename(VALVE_TOO, "Replace both valves")]);
+      h.sql(`update public.tasks set title = 'Replace the valve today' where id = '${VALVE_TOO}';`);
+      await expect(through(`proposals/${card?.id}/press`, OWNER_ID)).resolves.toEqual({ status: 200, json: { outcome: "changed", code: null, undo: false } });
+      expect(task(VALVE_TOO).title).toBe("Replace the valve today");
+      expect(kept(card?.id ?? "")).toEqual({ status: "refused", result: "409", undo: false });
+
+      // A set with one such card runs none of its changes.
+      restore();
+      const cards = await waiting("owner", [rename(VALVE_TOO, "One"), proposal("PATCH /v1/tasks/:id", { id: VALVE }, { assigned_user_id: MEMBER_ID })]);
+      h.sql(`update public.profiles set display_name = 'Sample Member Renamed' where user_id = '${MEMBER_ID}';`);
+      try {
+        const pressed = await through(`sets/${cards[0]?.set}/press`, OWNER_ID, { proposals: cards.map((each) => each.id) });
+        expect(pressed.json).toEqual({ outcome: "changed", results: [], waiting: [] });
+        expect(task(VALVE_TOO).title).toBe("Replace the valve");
+        expect(cards.map((each) => kept(each.id).status)).toEqual(["refused", "refused"]);
+      } finally {
+        h.sql(`update public.profiles set display_name = 'Sample Member' where user_id = '${MEMBER_ID}';`);
+      }
+    });
+
+    it("is only its own person's, in their own workspace, while they are in it", async () => {
+      clear();
+      restore();
+      const [card] = await waiting("owner", [rename(VALVE_TOO, "Replace both valves")]);
+      const own = card?.id ?? "";
+      // A colleague, with their own sign-in.
+      await expect(through(`proposals/${own}/press`, MEMBER_ID)).resolves.toEqual({ status: 200, json: { outcome: "gone", code: null, undo: false } });
+      await expect(through(`sets/${card?.set}/press`, MEMBER_ID, { proposals: [own] })).resolves.toMatchObject({ json: { outcome: "gone" } });
+      await expect(through(`proposals/${own}/dismiss`, MEMBER_ID)).resolves.toEqual({ status: 200, json: { outcome: "gone", dismissed: false } });
+      // No sign-in, and a workspace the person is not in.
+      expect((await through(`proposals/${own}/press`, null)).status).toBe(401);
+      expect((await through(`proposals/${own}/press`, MEMBER_ID, undefined, THEIRS)).status).toBeGreaterThanOrEqual(400);
+      // The owner of both, pressing from the other workspace, where nothing is switched on.
+      await expect(through(`proposals/${own}/press`, OWNER_ID, undefined, THEIRS)).resolves.toEqual({ status: 200, json: { outcome: "not_set_up", code: null, undo: false } });
+      expect(task(VALVE_TOO).title).toBe("Replace the valve");
+      expect(kept(own).status).toBe("waiting");
+
+      // Somebody who has left presses nothing of what waited for them.
+      const [theirs] = await waiting("member", [rename(VALVE_TOO, "A member's name for it")]);
+      h.sql(`update public.company_members set deactivated_at = now() where company_id = '${OURS}' and user_id = '${MEMBER_ID}';`);
+      try {
+        expect((await through(`proposals/${theirs?.id}/press`, MEMBER_ID)).status).toBeGreaterThanOrEqual(400);
+        expect(task(VALVE_TOO).title).toBe("Replace the valve");
+        expect(kept(theirs?.id ?? "").status).toBe("waiting");
+      } finally {
+        h.sql(`update public.company_members set deactivated_at = null where company_id = '${OURS}' and user_id = '${MEMBER_ID}';`);
+      }
+      // Dismissed by its person, it is gone.
+      await expect(through(`proposals/${own}/dismiss`, OWNER_ID)).resolves.toEqual({ status: 200, json: { outcome: "dismissed", dismissed: true } });
+      await expect(through(`proposals/${own}/press`, OWNER_ID)).resolves.toMatchObject({ json: { outcome: "gone" } });
+      expect(task(VALVE_TOO).title).toBe("Replace the valve");
+    });
+
+    it("runs nothing for somebody whose role no longer lets Lou do it, or who may no longer see the record", async () => {
+      clear();
+      restore();
+      const [card] = await waiting("member", [rename(VALVE_TOO, "A member's name for it")]);
+      h.sql(`update public.company_members set role = 'read_only' where company_id = '${OURS}' and user_id = '${MEMBER_ID}';`);
+      await expect(through(`proposals/${card?.id}/press`, MEMBER_ID)).resolves.toEqual({ status: 200, json: { outcome: "not_allowed", code: null, undo: false } });
+      expect(kept(card?.id ?? "")).toEqual({ status: "refused", result: "403", undo: false });
+      expect(task(VALVE_TOO).title).toBe("Replace the valve");
+      restore();
+
+      // The task moves to a conversation on a line the member is kept off. Their card no longer stands.
+      const [hidden] = await waiting("member", [rename(VALVE_TOO, "A member's name for it")]);
+      h.sql(`update public.tasks set conversation_id = '${CLOSED_TALK}' where id = '${VALVE_TOO}';`);
+      await expect(through(`proposals/${hidden?.id}/press`, MEMBER_ID)).resolves.toEqual({ status: 200, json: { outcome: "changed", code: null, undo: false } });
+      expect(task(VALVE_TOO).title).toBe("Replace the valve");
+    });
+
+    it("is off, with nothing run, until the workspace is switched on for what Lou does", async () => {
+      clear();
+      restore();
+      const [card] = await waiting("owner", [rename(VALVE_TOO, "Replace both valves")]);
+      try {
+        for (const keys of [[], ["rollout:lou"], ["rollout:lou-acts"]]) {
+          switched(keys.length > 0, keys);
+          await expect(through(`proposals/${card?.id}/press`, OWNER_ID)).resolves.toEqual({ status: 200, json: { outcome: "not_set_up", code: null, undo: false } });
+          await expect(through(`sets/${card?.set}/press`, OWNER_ID, { proposals: [card?.id] })).resolves.toEqual({ status: 200, json: { outcome: "not_set_up", results: [], waiting: [] } });
+          await expect(through(`proposals/${card?.id}/dismiss`, OWNER_ID)).resolves.toEqual({ status: 200, json: { outcome: "not_set_up", dismissed: false } });
+          await expect(through(`proposals/${card?.id}/undo`, OWNER_ID)).resolves.toEqual({ status: 200, json: { outcome: "not_set_up", code: null } });
+        }
+        expect(task(VALVE_TOO).title).toBe("Replace the valve");
+        expect(kept(card?.id ?? "").status).toBe("waiting");
+      } finally {
+        switched(true);
+      }
+    });
+
+    it("moves a task to the Trash with a press of its own, and offers no Undo for it", async () => {
+      clear();
+      restore();
+      const [card] = await waiting("owner", [{ ...proposal("DELETE /v1/tasks/:id", { id: VALVE_TOO }), press: "customer_or_money", reaches: ["visit_time"] }]);
+      // One press for a set does not cover it.
+      await expect(through(`sets/${card?.set}/press`, OWNER_ID, { proposals: [card?.id] })).resolves.toMatchObject({ json: { outcome: "gone" } });
+      expect(task(VALVE_TOO).trashed).toBe(false);
+      await expect(through(`proposals/${card?.id}/press`, OWNER_ID)).resolves.toEqual({ status: 200, json: { outcome: "done", code: null, undo: false } });
+      expect(task(VALVE_TOO).trashed).toBe(true);
+      expect(kept(card?.id ?? "")).toEqual({ status: "done", result: expect.stringMatching(/^20[04]$/u), undo: false });
+      await expect(through(`proposals/${card?.id}/undo`, OWNER_ID)).resolves.toEqual({ status: 200, json: { outcome: "gone", code: null } });
+    });
+
+    it("records a change made by a press with the device and the place of the person who pressed", async () => {
+      clear();
+      restore();
+      const [card] = await waiting("owner", [{ ...proposal("DELETE /v1/tasks/:id", { id: VALVE_TOO }), press: "customer_or_money", reaches: ["visit_time"] }]);
+      const from = { "User-Agent": "Loonext/0.42.0 (sample phone)", "CF-Connecting-IP": "203.0.113.7", "CF-IPCountry": "CA" };
+      await expect(through(`proposals/${card?.id}/press`, OWNER_ID, undefined, OURS, from)).resolves.toMatchObject({ json: { outcome: "done" } });
+      // The log only grows, so the newest line about this task is this press's.
+      const recorded = h.sql(`copy (select actor_user_id, actor_ip, actor_agent from public.audit_log where company_id = '${OURS}' and target_id = '${VALVE_TOO}' and action = 'record.deleted' order by occurred_at desc limit 1) to stdout;`).trim();
+      expect(recorded.split("\t")).toEqual([OWNER_ID, "203.0.113.7", "Loonext/0.42.0 (sample phone)"]);
+    });
+
+    it("takes a proposal's id and a set's in capitals, as an iPhone writes them", async () => {
+      clear();
+      restore();
+      const [single] = await waiting("owner", [rename(VALVE_TOO, "Replace both valves")]);
+      await expect(through(`proposals/${(single?.id ?? "").toUpperCase()}/press`, OWNER_ID)).resolves.toEqual({ status: 200, json: { outcome: "done", code: null, undo: true } });
+      expect(task(VALVE_TOO).title).toBe("Replace both valves");
+      await expect(through(`proposals/${(single?.id ?? "").toUpperCase()}/undo`, OWNER_ID)).resolves.toEqual({ status: 200, json: { outcome: "undone", code: null } });
+      expect(task(VALVE_TOO).title).toBe("Replace the valve");
+      const cards = await waiting("owner", [rename(VALVE_TOO, "Replace both valves"), proposal("PATCH /v1/tasks/:id", { id: VALVE }, { priority: "high" })]);
+      const ids = cards.map((card) => card.id);
+      const pressed = await through(`sets/${(cards[0]?.set ?? "").toUpperCase()}/press`, OWNER_ID, { proposals: ids.map((own) => own.toUpperCase()) });
+      expect(pressed.json).toEqual({ outcome: "done", results: ids.map((own) => ({ id: own, outcome: "done", code: null, undo: true })), waiting: [] });
+      const [no] = await waiting("owner", [rename(VALVE, "Replace the old valve")]);
+      await expect(through(`proposals/${(no?.id ?? "").toUpperCase()}/dismiss`, OWNER_ID)).resolves.toEqual({ status: 200, json: { outcome: "dismissed", dismissed: true } });
+    });
+
+    it("offers Undo only for the last of two changes in a set that set the same thing, so nothing newer is wiped", async () => {
+      clear();
+      restore();
+      const cards = await waiting("owner", [rename(VALVE_TOO, "Replace both valves"), rename(VALVE_TOO, "Replace both valves today"), proposal("PATCH /v1/tasks/:id", { id: VALVE }, { priority: "high" })]);
+      const ids = cards.map((card) => card.id);
+      const pressed = await through(`sets/${cards[0]?.set}/press`, OWNER_ID, { proposals: ids });
+      const results = (pressed.json?.results ?? []) as { undo: boolean }[];
+      expect(results.map((each) => each.undo)).toEqual([false, true, true]);
+      expect(task(VALVE_TOO).title).toBe("Replace both valves today");
+      expect(ids.map((own) => kept(own).undo)).toEqual([false, true, true]);
+      await expect(through(`proposals/${ids[0]}/undo`, OWNER_ID)).resolves.toEqual({ status: 200, json: { outcome: "gone", code: null } });
+      expect(task(VALVE_TOO).title).toBe("Replace both valves today");
+      await expect(through(`proposals/${ids[1]}/undo`, OWNER_ID)).resolves.toEqual({ status: 200, json: { outcome: "undone", code: null } });
+      expect(task(VALVE_TOO).title).toBe("Replace the valve");
+    });
+
+    describe("a text", () => {
+      const sent = () => h.sql(`copy (select status, body from public.messages where company_id = '${OURS}' and conversation_id = '${OPEN_TALK}' and direction = 'outbound' order by created_at) to stdout;`).trim();
+      const texted = async (body: string) => {
+        const operation = louProposable("owner").find((each) => each.op === "POST /v1/messages/send");
+        const check = operation === undefined ? { ok: false as const } : louCheckRequest(operation, { conversation_id: OPEN_TALK, body }, null);
+        if (!check.ok) throw new Error("a text is no longer Lou's to propose");
+        const [card] = await waiting("owner", [{ op: "POST /v1/messages/send", ids: {}, body: check.body, query: check.query, press: check.press, reaches: [...check.reaches], leftOut: [], more: false }]);
+        return card?.id ?? "";
+      };
+      /** A carrier that takes no text. */
+      const refusing = async () => {
+        const server = createServer((_request, response) => {
+          response.writeHead(400, { "Content-Type": "application/json" });
+          response.end(JSON.stringify({ errors: [{ code: "40300", title: "Blocked", detail: "The carrier took no text." }] }));
+        });
+        await new Promise<void>((resolve) => {
+          server.listen(0, "127.0.0.1", () => resolve());
+        });
+        const { port } = server.address() as AddressInfo;
+        const close = () =>
+          new Promise<void>((resolve) => {
+            server.close(() => resolve());
+          });
+        return { origin: `http://127.0.0.1:${port}`, close };
+      };
+
+      /** A carrier that reads the whole text and then says nothing more: the line breaks. */
+      const dropping = async () => {
+        let read = 0;
+        const server = createServer((request, response) => {
+          request.on("data", () => {});
+          request.on("end", () => {
+            read += 1;
+            response.socket?.destroy();
+          });
+        });
+        await new Promise<void>((resolve) => {
+          server.listen(0, "127.0.0.1", () => resolve());
+        });
+        const { port } = server.address() as AddressInfo;
+        const close = () =>
+          new Promise<void>((resolve) => {
+            server.closeAllConnections();
+            server.close(() => resolve());
+          });
+        return { origin: `http://127.0.0.1:${port}`, close, read: () => read };
+      };
+
+      // A workspace whose carrier registration is through, so a text to a US number may leave.
+      const texting = (on: boolean) =>
+        h.sql(`
+          delete from public.messages where company_id = '${OURS}' and conversation_id = '${OPEN_TALK}' and direction = 'outbound';
+          delete from public.messaging_registrations where company_id = '${OURS}';
+          ${on ? `insert into public.messaging_registrations (company_id, kind, status, telnyx_id, approved_at) values ('${OURS}', 'brand', 'approved', 'sample-brand-${h.runId}', now()), ('${OURS}', 'campaign', 'approved', 'sample-campaign-${h.runId}', now());` : ""}
+        `);
+      beforeAll(() => texting(true));
+      afterAll(() => texting(false));
+
+      it("cannot tell where the line broke after the carrier had the text, so nobody is told to ask again", async () => {
+        clear();
+        const carrier = await dropping();
+        try {
+          const handed = await texted("We can come on Thursday.");
+          const pressed = await through(`proposals/${handed}/press`, OWNER_ID, undefined, OURS, {}, { ...env, TELNYX_API_BASE: carrier.origin });
+          // Not done, and not refused either: the customer may have it.
+          expect(pressed).toEqual({ status: 200, json: { outcome: "failed", code: null, undo: false } });
+          expect(carrier.read()).toBeGreaterThan(0);
+          expect(kept(handed)).toEqual({ status: "refused", result: "", undo: false });
+          // A second press sends nothing more.
+          await expect(through(`proposals/${handed}/press`, OWNER_ID, undefined, OURS, {}, { ...env, TELNYX_API_BASE: carrier.origin })).resolves.toMatchObject({ json: { outcome: "gone" } });
+        } finally {
+          await carrier.close();
+        }
+        expect(h.sql(`copy (select status, error_code is null, body from public.messages where company_id = '${OURS}' and conversation_id = '${OPEN_TALK}' and direction = 'outbound') to stdout;`).trim()).toBe("failed\tt\tWe can come on Thursday.");
+        h.sql(`delete from public.messages where company_id = '${OURS}' and conversation_id = '${OPEN_TALK}' and direction = 'outbound';`);
+      });
+
+      it("is done once it left, and is not called done where the carrier took none", async () => {
+        clear();
+        const went = await texted("We can come on Tuesday.");
+        await expect(through(`proposals/${went}/press`, OWNER_ID)).resolves.toEqual({ status: 200, json: { outcome: "done", code: null, undo: false } });
+        expect(kept(went)).toEqual({ status: "done", result: "201", undo: false });
+        const carrier = await refusing();
+        try {
+          const stayed = await texted("We can come on Wednesday.");
+          const pressed = await through(`proposals/${stayed}/press`, OWNER_ID, undefined, OURS, {}, { ...env, TELNYX_API_BASE: carrier.origin });
+          // The route took it and answered with a yes. The text itself did not go.
+          expect(pressed).toEqual({ status: 200, json: { outcome: "refused", code: "not_done", undo: false } });
+          expect(kept(stayed)).toEqual({ status: "refused", result: "422", undo: false });
+        } finally {
+          await carrier.close();
+        }
+        expect(sent().split("\n")).toEqual(["queued\tWe can come on Tuesday.", "failed\tWe can come on Wednesday."]);
+      });
     });
   });
 });

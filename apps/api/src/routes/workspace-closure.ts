@@ -68,6 +68,7 @@ interface ClosedMembership {
   companies: {
     name: string;
     deleted_at: string | null;
+    locked_at: string | null;
     purge_after: string | null;
     subscription_status: string;
     stripe_subscription_id: string | null;
@@ -180,7 +181,7 @@ workspaceClosureRoutes.post("/company/reopen", async (c) => {
   const { data, error } = await db
     .from("company_members")
     .select(
-      "role,companies!inner(name,deleted_at,purge_after,subscription_status,stripe_subscription_id,plan_returns_on_reopen)",
+      "role,companies!inner(name,deleted_at,locked_at,purge_after,subscription_status,stripe_subscription_id,plan_returns_on_reopen)",
     )
     .eq("company_id", companyId)
     .eq("user_id", c.get("userId"))
@@ -196,6 +197,7 @@ workspaceClosureRoutes.post("/company/reopen", async (c) => {
   const company = membership.companies;
   const stepUp = await requireStepUpForEnrolled(c, "reopening the workspace");
   if (stepUp) return stepUp;
+  if (company.locked_at) return lockedBySupport(c);
   if (company.deleted_at === null) {
     return c.json({ plan_running: company.subscription_status === "active" });
   }
@@ -216,10 +218,10 @@ workspaceClosureRoutes.post("/company/reopen", async (c) => {
     p_plan_ended_at: plan.endedAt,
   });
   const outcome = (reopened.data as { outcome?: string } | null)?.outcome;
-  if (reopened.error || outcome === "too_late") {
+  if (reopened.error || outcome === "too_late" || outcome === "locked") {
     if (plan.running) await stopPlan(env, companyId, subscriptionId);
     if (reopened.error) throw new Error(`reopen_workspace failed: ${reopened.error.message}`);
-    return tooLateToReopen(c);
+    return outcome === "locked" ? lockedBySupport(c) : tooLateToReopen(c);
   }
 
   if (plan.running) await bringNumbersBack(env, db, companyId, plan.running);
@@ -416,6 +418,15 @@ async function endEveryMembersAccess(
     }
   }
   return { sessions: ended, devices, voice };
+}
+
+function lockedBySupport(c: Context<AppEnv>): Response {
+  return errorResponse(
+    c,
+    "conflict",
+    "This workspace is locked while our support finds out whose it is. Nothing is sent from it.",
+    { key: "apiRefusals.workspaceLocked" },
+  );
 }
 
 function tooLateToReopen(c: Context) {

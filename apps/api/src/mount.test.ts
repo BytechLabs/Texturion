@@ -18,6 +18,7 @@ import {
   runMarketingContactRetentionJob,
 } from "./marketing/contact-retention";
 import { runAupSignalsJob } from "./messaging/aup-watch";
+import { sendOpsSnapshot } from "./observability/ops-snapshot";
 import { runRetentionEnforceJob } from "./workspace/retention-enforce";
 import { runRetentionNoticeJob } from "./workspace/retention-notice";
 import { startNextVisits } from "./crons/next-visits";
@@ -44,6 +45,7 @@ import { sweepUncreditedConversions } from "./billing/prepay";
 import { sweepLouProposals } from "./ai/lou-sweep";
 import { pruneAuditLog } from "./audit/retention";
 import { pruneNotMeLinks, sweepStoppedWorkspaces } from "./auth/not-me";
+import { doSupportWork } from "./auth/support-requests";
 import { deleteDueAccounts } from "./routes/account";
 import { pruneUserSessions } from "./auth/session-retention";
 import { sweepAppCounts, sweepAppTokens } from "./connected-apps/sweeps";
@@ -540,6 +542,7 @@ describe("scheduled jobs (SPEC §11: cron map ↔ wrangler.jsonc lockstep)", () 
       runBatchFlush,
       runPendingInboundNotifications,
       runScheduledSendJob,
+      doSupportWork,
     ]);
     // #411: the auto-retry runs BEFORE the fail-out, and the order is the
     // assertion — a row this declines must be failed out in the SAME tick
@@ -593,6 +596,7 @@ describe("scheduled jobs (SPEC §11: cron map ↔ wrangler.jsonc lockstep)", () 
       startNextVisits,
       sendWorkspaceMfaNotices,
       reconcileOutboundReceipts,
+      sendOpsSnapshot,
     ]);
     expect(runs("30 * * * *")).toEqual([nudgeSoleProprietorOtp]);
     expect(runs("20 * * * *")).toEqual([geocodeContactsJob]);

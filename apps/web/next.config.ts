@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 import createMDX from "@next/mdx";
@@ -45,7 +46,7 @@ if (auditWebrtc && !/^http:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?\/?$/.test(pro
 // or a homeowner meets a card form for money they already sent.
 // #287 adds "q": a quote link opens a page with a price on it, and a shared
 // machine must not keep it after the link stops opening.
-const UNCACHEABLE_TOKEN_PREFIXES = ["photos", "invite", "pay", "q", "calendar", "not-me"] as const;
+const UNCACHEABLE_TOKEN_PREFIXES = ["photos", "invite", "pay", "q", "calendar", "not-me", "recovery"] as const;
 /**
  * The alternation is wrapped, and that is load-bearing: `(?!photos|invite/)`
  * binds the slash to the LAST alternative only, so it would exclude every path
@@ -103,7 +104,14 @@ const nextConfig: NextConfig = {
    * extension and not this one.
    */
   webpack(config) {
-    config.module.rules.push({ test: /\.md$/, type: "asset/source" });
+    config.module.rules.push(
+      { test: /\.md$/, type: "asset/source" },
+      {
+        test: /\.bin$/,
+        loader: fileURLToPath(new URL("loaders/base64-source-loader.mjs", import.meta.url)),
+        type: "javascript/auto",
+      },
+    );
     return config;
   },
   /*
@@ -122,6 +130,8 @@ const nextConfig: NextConfig = {
     } : {}),
     rules: {
       "*.md": { loaders: ["./loaders/markdown-source-loader.mjs"], as: "*.js" },
+      // Pictures and fonts a share card is drawn with.
+      "*.bin": { loaders: ["./loaders/base64-source-loader.mjs"], as: "*.js" },
     },
   },
   // Keep the Next.js badge out of product captures from the local demo.

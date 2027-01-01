@@ -34,6 +34,7 @@ import { VOICEMAILS_BUCKET } from "../messaging/inbound-ring";
 import { ATTACHMENTS_BUCKET } from "../routes/core/attachments";
 import { releaseCompanyNumbers } from "../telnyx/provisioning";
 import { deactivateCampaign } from "../telnyx/registration";
+import { withoutAskedFor } from "./asked-for";
 import { removeExportObjects } from "./export";
 import { sendDeletionEmail, workspacePurgedEmail } from "./deletion-emails";
 import { captureException } from "../observability/capture";
@@ -158,11 +159,12 @@ export async function purgeClosedWorkspaces(
     // enters a partially-executed purge it would then have to be recovered
     // from.
     .is("legal_hold_at", null)
+    .is("locked_at", null)
     .order("purge_due_at", { ascending: true })
     .limit(MAX_WORKSPACES_PER_RUN);
   if (error) throw new Error(`purge sweep query failed: ${error.message}`);
 
-  for (const row of (data ?? []) as {
+  for (const row of await withoutAskedFor(db, (data ?? []) as {
     id: string;
     name: string | null;
     stripe_customer_id: string | null;
@@ -170,7 +172,7 @@ export async function purgeClosedWorkspaces(
     calendar_cleanup_unconfirmed_at: string | null;
     calendar_cleanup_unconfirmed_count: number;
     purge_failures: number;
-  }[]) {
+  }[])) {
     summary.workspaces += 1;
     try {
       // Before the work, so a run that is cut off has still given up its place:

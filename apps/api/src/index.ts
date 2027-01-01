@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import type { Context, ErrorHandler } from 'hono';
 import { cors } from "hono/cors";
 
+import { setOwnApp } from "./http/own-app";
 import { securityHeaders } from "./http/security-headers";
 import { sweepDeletedAttachments } from "./attachments/sweep";
 import { companyContext } from "./auth/company";
@@ -51,6 +52,7 @@ import { runCarrierCeilingJob } from "./billing/carrier-ceiling";
 import { runDailyCallSpendJob } from "./calls/daily-budget";
 import { retryInterruptedSends } from "./messaging/retry-interrupted";
 import { runAupSignalsJob } from "./messaging/aup-watch";
+import { sendOpsSnapshot } from "./observability/ops-snapshot";
 import { runRetentionEnforceJob } from "./workspace/retention-enforce";
 import { runRetentionNoticeJob } from "./workspace/retention-notice";
 import { notifyDueTasksJob } from "./tasks/due-notice";
@@ -134,6 +136,7 @@ import { sessionsRoutes } from "./routes/sessions";
 import { sweepLouProposals } from "./ai/lou-sweep";
 import { pruneAuditLog } from "./audit/retention";
 import { pruneNotMeLinks, sweepStoppedWorkspaces } from "./auth/not-me";
+import { doSupportWork } from "./auth/support-requests";
 import { pruneUserSessions } from "./auth/session-retention";
 import { appAuthorizeRoutes } from "./connected-apps/oauth-authorize";
 import { appOAuthRoutes } from "./connected-apps/oauth-token";
@@ -157,6 +160,7 @@ import { calendarConnectionRoutes } from "./routes/calendar-connections";
 import { calendarPublicRoutes } from "./routes/calendar-oauth";
 import { runCalendarSyncJob } from "./calendar/worker";
 import { notMeRoutes } from "./routes/not-me";
+import { publicRecoveryRoutes, recoveryRoutes } from "./routes/recovery";
 import { publicQuoteRoutes } from "./routes/quotes-public";
 import { quotesRoutes } from "./routes/quotes";
 import { tagsRoutes } from "./routes/tags";
@@ -396,6 +400,8 @@ app.route("/v1", companiesRoutes);
 app.route("/v1/billing", billingRoutes);
 app.route("/v1", usageRoutes);
 app.route("/v1", louRoutes);
+// A press for what Lou proposed goes through these same routes, as the person who pressed.
+setOwnApp((request, env, ctx) => app.fetch(request, env, ctx));
 // #245: a member manages their OWN schedule feed. The feed itself is public
 // and mounted below — these are the session-bound half.
 app.route("/v1", calendarRoutes);
@@ -458,12 +464,14 @@ app.route("/v1", customerDocumentRoutes);
 app.route("/v1", auditLogRoutes);
 app.route("/v1", settingChoicesRoutes);
 app.route("/v1", workspaceClosureRoutes);
+app.route("/v1", recoveryRoutes);
 app.route("/v1", tagsRoutes);
 app.route("/v1", quotesRoutes);
 // Outside /v1: the customer has no account and no token of ours.
 app.route("/", publicQuoteRoutes);
 // D331: whoever presses "This wasn't me" may not be able to sign in any more.
 app.route("/", notMeRoutes);
+app.route("/", publicRecoveryRoutes);
 // #245: the per-member schedule feed. Public by construction — a calendar
 // client has no session and the token IS the credential.
 app.route("/", calendarFeedRoutes);
@@ -719,6 +727,8 @@ export const CRON_JOBS: Record<CronSchedule, readonly CronEntry[]> = {
     job("job:batch-flush", runBatchFlush),
     job("job:pending-inbound-notifications", runPendingInboundNotifications),
     job("job:scheduled-send", runScheduledSendJob),
+    // D337: the emails about giving a workspace back.
+    job("job:support-work", doSupportWork),
   ],
   // Webhook sweeper: replay unprocessed webhook_events (both providers).
   // Piggybacked on the same cadence (#20): fail out outbound rows stuck
@@ -804,6 +814,7 @@ export const CRON_JOBS: Record<CronSchedule, readonly CronEntry[]> = {
     job("job:start-next-visits", startNextVisits),
     job("job:workspace-mfa-notices", sendWorkspaceMfaNotices),
     job("job:reconcile-outbound-receipts", reconcileOutboundReceipts),
+    job("job:ops-snapshot", sendOpsSnapshot),
   ],
   // Sole-prop OTP nudge (≥12h outstanding, once per submission).
   "30 * * * *": [job("job:nudge-sole-prop-otp", nudgeSoleProprietorOtp)],

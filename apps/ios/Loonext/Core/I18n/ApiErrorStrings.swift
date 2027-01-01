@@ -247,6 +247,12 @@ enum ApiErrorStrings {
             "apiRefusals.teamAlreadyMember":
                 "Already a member of this company.",
             "apiRefusals.teamInviteGone": "This invite was already used or canceled.",
+            "apiRefusals.workspaceLocked":
+                "This workspace is locked while our support finds out whose it is. Nothing is sent from it.",
+            "apiRefusals.recoveryCodeWrong":
+                "That code is wrong. Try the next one.",
+            "apiRefusals.recoveryNotYours":
+                "This link belongs to somebody else. Sign in with the address we wrote to.",
             "apiRefusals.changesStopped":
                 "Somebody who runs this workspace said a change wasn’t theirs. Nobody can delete, export, close it or change the team until {until}.",
             "apiRefusals.teamInviteNoLongerValid":
@@ -688,6 +694,12 @@ enum ApiErrorStrings {
             "apiRefusals.teamAlreadyMember":
                 "Cette personne est déjà membre de cet espace de travail.",
             "apiRefusals.teamInviteGone": "Cette invitation a déjà été utilisée ou annulée.",
+            "apiRefusals.workspaceLocked":
+                "Cet espace de travail est verrouillé pendant que notre équipe de soutien vérifie à qui il appartient. Rien n’en est envoyé.",
+            "apiRefusals.recoveryCodeWrong":
+                "Ce code n’est pas le bon. Essayez le prochain.",
+            "apiRefusals.recoveryNotYours":
+                "Ce lien est destiné à une autre personne. Connectez-vous avec l’adresse à laquelle nous avons écrit.",
             "apiRefusals.changesStopped":
                 "Quelqu’un qui gère cet espace de travail a signalé un changement qui n’était pas le sien. Personne ne peut supprimer, exporter, fermer l’espace ni modifier l’équipe avant le {until}.",
             "apiRefusals.teamInviteNoLongerValid":

@@ -2332,6 +2332,12 @@ describe("#277 getSendGates derives the pause from the company row", () => {
     expect(paused.usApproved).toBe(true);
   });
 
+  it("SG-2b: support's lock is read from the same row", async () => {
+    stubFetch(world({ locked_at: PAUSED_AT }));
+    const gates = await getSendGates(completeEnv(), COMPANY);
+    expect(gates).toMatchObject({ isLocked: true, paused: false });
+  });
+
   it("SG-3: an ABSENT column is not an accidental pause", async () => {
     // The other direction is the worse one. "We do not know" has to read as
     // "not paused" — a wrong "paused" refuses a paying crew's texts, and the
@@ -2339,6 +2345,7 @@ describe("#277 getSendGates derives the pause from the company row", () => {
     stubFetch(world({}));
     await expect(getSendGates(completeEnv(), COMPANY)).resolves.toMatchObject({
       paused: false,
+      isLocked: false,
     });
   });
 

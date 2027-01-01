@@ -327,6 +327,8 @@ scheduledMessageRoutes.patch(
 
     const existing = unwrapOptional<{
       status: string;
+      body: string;
+      send_at: string;
       media: unknown[];
       conversation_id: string;
       created_by: string;
@@ -341,7 +343,7 @@ scheduledMessageRoutes.patch(
       await db
         .from("scheduled_messages")
         .select(
-          "status,media,conversation_id,created_by,needs_yes,expires_at," +
+          "status,body,send_at,media,conversation_id,created_by,needs_yes,expires_at," +
             "conversations(phone_number_id,contact_phone_e164,contacts(timezone))",
         )
         .eq("id", id)
@@ -456,6 +458,12 @@ scheduledMessageRoutes.patch(
         if (!authorMayText) patch.created_by = userId;
       }
     }
+
+    // Words or a time somebody changed are theirs. A task's reminders are planned again after
+    // every change to the task, and that leaves one of them that says who changed it.
+    const reworded = patchBody.body !== undefined && patchBody.body !== existing.body;
+    const moved = typeof patch.send_at === "string" && Date.parse(patch.send_at) !== Date.parse(existing.send_at);
+    if (reworded || moved) patch.edited_by = userId;
 
     const updated = unwrap<Record<string, unknown>[]>(
       await db

@@ -28,7 +28,9 @@ function reading(tables: Record<string, LouRow[]>): LouReader & { asked: LouQuer
     asked,
     read(query) {
       asked.push(query);
-      const table = /from "([a-z_]+)" as r where/u.exec(query.text)?.[1] ?? "";
+      const table = /from "([a-z_]+)" as r/u.exec(query.text)?.[1] ?? "";
+      // A read with no condition is of the whole table, as the person may read it.
+      if (!query.text.includes(" as r where ")) return Promise.resolve([...(tables[table] ?? [])]);
       const wanted = query.values.find((value): value is string[] => Array.isArray(value)) ?? [];
       return Promise.resolve((tables[table] ?? []).filter((row) => wanted.includes(String(row.lou_id))));
     },
@@ -178,6 +180,66 @@ describe("what a record is called", () => {
     expect(same === undefined ? "none" : louCard(give, same, showing)).toBeNull();
     const [unknown] = await see([give], { tasks, profiles: people("toString") });
     expect(unknown?.names.get(id(3))?.which).toBeNull();
+  });
+
+  it("says that somebody is no longer on the crew, which tells them from one of their name who is", async () => {
+    const give = proposal("PATCH /v1/tasks/:id", { id: id(1) }, { assignee_ids: [id(2)] });
+    const tasks = [{ lou_id: id(1), name: "Fix the tap", number: 7, was_assignee_ids: [id(3)] }];
+    const people = [
+      { lou_id: id(2), name: "Alex Chen", role: "member", gone: false },
+      { lou_id: id(3), name: "Alex Chen", role: "member", gone: true },
+    ];
+    const [seen] = await see([give], { tasks, profiles: people });
+    expect([seen?.names.get(id(2)), seen?.names.get(id(3))]).toStrictEqual([
+      { name: "Alex Chen", which: "Member", quoted: false },
+      { name: "Alex Chen", which: "Member, no longer on the crew", quoted: false },
+    ]);
+    expect(seen === undefined ? null : louCard(give, seen, showing)).not.toBeNull();
+    const [french] = await see([give], { tasks, profiles: people }, "fr");
+    expect(french?.names.get(id(3))?.which).toBe("Membre, ne fait plus partie de l’équipe");
+  });
+
+  it("has no name for somebody of the crew that reads like another, though only one of them is on the card", async () => {
+    const give = proposal("PATCH /v1/tasks/:id", { id: id(1) }, { assigned_user_id: id(2) });
+    const tasks = [{ lou_id: id(1), name: "Fix the tap", number: 7, was_assigned_user_id: null }];
+    const alex = { lou_id: id(2), name: "Alex Chen", role: "member", gone: false };
+    const card = async (others: LouRow[]) => {
+      const reader = reading({ tasks, profiles: [alex, ...others] });
+      const [seen] = await louSee([give], { reader, showing, currency: "usd" });
+      return { named: seen?.names.get(id(2)), card: seen === undefined ? null : louCard(give, seen, showing), reader };
+    };
+    // Alone of their name, they are named and the card is made.
+    const alone = await card([{ lou_id: id(4), name: "Pat Lane", role: "member", gone: false }]);
+    expect(alone.named).toStrictEqual({ name: "Alex Chen", which: "Member", quoted: false });
+    expect(alone.card).not.toBeNull();
+    // The crew is read whole, with no id and no name in the question.
+    const whole = alone.reader.asked.filter((query) => !query.text.includes(" as r where "));
+    expect(whole).toHaveLength(1);
+    expect(whole[0]?.text).toContain('from "profiles" as r');
+    expect(whole[0]?.values).toEqual([]);
+    // Another who reads the same, however it was typed, and neither has a name.
+    for (const name of ["Alex Chen", "alex  chen", " ALEX CHEN", "Alex\u00A0Chen", "Ａlex Chen", "Al\u200Bex Chen"]) {
+      const twin = await card([{ lou_id: id(3), name, role: "member", gone: false }]);
+      expect(twin.named, name).toBeUndefined();
+      expect(twin.card, name).toBeNull();
+    }
+    // Told apart by a role, by having left, or by a letter.
+    for (const other of [
+      { lou_id: id(3), name: "Alex Chen", role: "admin", gone: false },
+      { lou_id: id(3), name: "Alex Chen", role: "member", gone: true },
+      { lou_id: id(3), name: "Alex Chan", role: "member", gone: false },
+      { lou_id: id(3), name: null, role: "member", gone: false },
+    ]) {
+      const apart = await card([other]);
+      expect(apart.named).toStrictEqual({ name: "Alex Chen", which: "Member", quoted: false });
+      expect(apart.card).not.toBeNull();
+    }
+  });
+
+  it("reads nothing of the crew for a card that names nobody of it", async () => {
+    const reader = reading({ tasks: [{ lou_id: id(1), name: "Fix the tap", number: 7, was_title: "Fix the tap" }], profiles: [{ lou_id: id(2), name: "Alex Chen", role: "member" }] });
+    await louSee([proposal("PATCH /v1/tasks/:id", { id: id(1) }, { title: "Fix the sink" })], { reader, showing, currency: "usd" });
+    expect(reader.asked.some((query) => query.text.includes('"profiles"'))).toBe(false);
   });
 
   it("makes no card for two of one kind that nothing tells apart, and one for two that something does", async () => {

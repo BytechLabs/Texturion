@@ -38,6 +38,7 @@ export interface InboxWords {
   lou: string;
   calling: string;
   more: string;
+  tryIt: string;
   threads: Exchange[];
 }
 
@@ -66,6 +67,7 @@ export const inboxExample: Record<MarketingLocale, InboxWords> = {
     lou: "Meet Lou, your AI agent",
     calling: "How calls work",
     more: "Explore the shared inbox",
+    tryIt: "Try it yourself",
     threads: [
       {
         from: "Robin Hill",
@@ -122,6 +124,7 @@ export const inboxExample: Record<MarketingLocale, InboxWords> = {
     lou: "Découvrir Lou, votre agent IA",
     calling: "Les appels en équipe",
     more: "Explorer la boîte partagée",
+    tryIt: "Essayez par vous-même",
     threads: [
       {
         from: "Robin Hill",

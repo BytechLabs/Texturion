@@ -200,9 +200,8 @@ const SUITES = [
   "our_own_sign_in",
   "stored_files_total",
   "live_updates_leave_with_the_server",
-  // D146: posthog_reader, PostHog's Postgres source login, reads ops_metrics
-  // and nothing else.
-  "posthog_reader",
+  // The hourly totals PostHog gets, and no sign-in for it.
+  "ops_snapshot",
   // #694: per-member mute and follow on one conversation.
   "conversation_member_prefs",
   // #356 / D64: a task promotes a message or an answered call.
@@ -297,6 +296,8 @@ const SUITES = [
   "nobody_is_texted_without_a_yes",
   "this_was_not_me",
   "one_company_restore",
+  "support_portal",
+  "support_portal_wrong_hands",
   "quote_options",
 ];
 

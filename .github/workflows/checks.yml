@@ -1132,6 +1132,7 @@ jobs:
         run: |
           pnpm --filter @loonext/api exec wrangler deploy --dry-run --outdir=dist
           pnpm --filter @loonext/api exec wrangler deploy --dry-run --config wrangler.keeper.jsonc
+          pnpm --filter @loonext/api exec wrangler deploy --dry-run --config wrangler.ops.jsonc
 
       - name: Install posthog-cli
         run: bash .github/scripts/install-tool.sh posthog-cli

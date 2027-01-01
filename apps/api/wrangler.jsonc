@@ -52,7 +52,13 @@
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "loonext-files" }],
   // Files to delete go to the keeper Worker, which copies them into locked storage first
   // (wrangler.keeper.jsonc). That storage is not bound here, and must never be.
-  "queues": { "producers": [{ "binding": "REMOVED_FILES", "queue": "loonext-removed-files" }] },
+  "queues": {
+    "producers": [
+      { "binding": "REMOVED_FILES", "queue": "loonext-removed-files" },
+      // Which files to bring back for a workspace that support gave back (D337).
+      { "binding": "FILES_BACK", "queue": "loonext-files-back" }
+    ]
+  },
   // Observability pinned to match the dashboard so `wrangler deploy` (local and
   // CI) never resets it — Cloudflare's "keep settings consistent across
   // deployments" prompt. Net effect: Workers Logs ON (persisted invocation logs

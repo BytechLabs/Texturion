@@ -66,7 +66,9 @@ import { blockedNumbersEn, blockedNumbersFr } from "./sections/blockedNumbers";
 import { calendarFeedEn, calendarFeedFr } from "./sections/calendarFeed";
 import { domainEn, domainFr } from "./sections/domain";
 import { trashEn, trashFr } from "./sections/trash";
+import { tryEn, tryFr } from "./sections/try";
 import { notMeEn, notMeFr } from "./sections/notMe";
+import { recoveryEn, recoveryFr } from "./sections/recovery";
 import { quotesEn, quotesFr } from "./sections/quotes";
 import { recordMenuEn, recordMenuFr } from "./sections/recordMenu";
 import { webhooksEn, webhooksFr } from "./sections/webhooks";
@@ -426,6 +428,7 @@ export const EN = {
   domain: domainEn,
   trash: trashEn,
   notMe: notMeEn,
+  recovery: recoveryEn,
   quotes: quotesEn,
   webhooks: webhooksEn,
   apiKeys: apiKeysEn,
@@ -443,6 +446,7 @@ export const EN = {
   tasks: tasksEn,
   shell: shellEn,
   misc: miscEn,
+  try: tryEn,
 } as const;
 
 /** The shape a full translation must have: every section, every key. */
@@ -461,6 +465,7 @@ export const FR_CA: Catalog = {
   domain: domainFr,
   trash: trashFr,
   notMe: notMeFr,
+  recovery: recoveryFr,
   quotes: quotesFr,
   webhooks: webhooksFr,
   apiKeys: apiKeysFr,
@@ -478,6 +483,7 @@ export const FR_CA: Catalog = {
   tasks: tasksFr,
   shell: shellFr,
   misc: miscFr,
+  try: tryFr,
 };
 
 /** Every catalogue, by locale. */

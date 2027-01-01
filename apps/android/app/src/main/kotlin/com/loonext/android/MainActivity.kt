@@ -71,6 +71,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.loonext.android.core.data.CacheKeys
+import com.loonext.android.core.diag.isTestPhone
 import com.loonext.android.core.i18n.AppAccessibilityLanguage
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.UiLocale
@@ -509,18 +510,19 @@ class MainActivity : FragmentActivity() {
 }
 
 /** ViewModel factory over the hand-rolled graph. */
-private class GraphVmFactory(private val graph: AppGraph) : ViewModelProvider.Factory {
+private class GraphVmFactory(private val graph: AppGraph, private val testPhone: Boolean) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T = when (modelClass) {
         RootViewModel::class.java -> RootViewModel(graph) as T
-        AuthViewModel::class.java -> AuthViewModel(graph.authManager) as T
+        AuthViewModel::class.java -> AuthViewModel(graph.authManager, testPhone) as T
         else -> throw IllegalArgumentException("Unknown ViewModel: $modelClass")
     }
 }
 
 @Composable
 private fun Root(graph: AppGraph, deepLinks: MutableStateFlow<DeepLink?>) {
-    val factory = remember(graph) { GraphVmFactory(graph) }
+    val context = LocalContext.current
+    val factory = remember(graph) { GraphVmFactory(graph, isTestPhone(context)) }
     val root: RootViewModel = viewModel(factory = factory)
     val state by root.state.collectAsStateWithLifecycle()
     var paidCompanyId by rememberSaveable { mutableStateOf<String?>(null) }

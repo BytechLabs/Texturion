@@ -246,6 +246,12 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.teamAlreadyMember" to
             "Already a member of this company.",
         "apiRefusals.teamInviteGone" to "This invite was already used or canceled.",
+        "apiRefusals.workspaceLocked" to
+            "This workspace is locked while our support finds out whose it is. Nothing is sent from it.",
+        "apiRefusals.recoveryCodeWrong" to
+            "That code is wrong. Try the next one.",
+        "apiRefusals.recoveryNotYours" to
+            "This link belongs to somebody else. Sign in with the address we wrote to.",
         "apiRefusals.changesStopped" to
             "Somebody who runs this workspace said a change wasn’t theirs. Nobody can delete, export, close it or change the team until {until}.",
         "apiRefusals.teamInviteNoLongerValid" to
@@ -686,6 +692,12 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.teamAlreadyMember" to
             "Cette personne est déjà membre de cet espace de travail.",
         "apiRefusals.teamInviteGone" to "Cette invitation a déjà été utilisée ou annulée.",
+        "apiRefusals.workspaceLocked" to
+            "Cet espace de travail est verrouillé pendant que notre équipe de soutien vérifie à qui il appartient. Rien n’en est envoyé.",
+        "apiRefusals.recoveryCodeWrong" to
+            "Ce code n’est pas le bon. Essayez le prochain.",
+        "apiRefusals.recoveryNotYours" to
+            "Ce lien est destiné à une autre personne. Connectez-vous avec l’adresse à laquelle nous avons écrit.",
         "apiRefusals.changesStopped" to
             "Quelqu’un qui gère cet espace de travail a signalé un changement qui n’était pas le sien. Personne ne peut supprimer, exporter, fermer l’espace ni modifier l’équipe avant le {until}.",
         "apiRefusals.teamInviteNoLongerValid" to

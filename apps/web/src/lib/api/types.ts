@@ -256,6 +256,12 @@ export interface ClosedWorkspace {
   plan_renews_on: string | null;
 }
 
+/** One that support locked until it knows whose it is (D337). Nobody can open it until then. */
+export interface LockedWorkspace {
+  company_id: string;
+  name: string;
+}
+
 /** GET /v1/me — optionally hydrated with `company` when X-Company-Id is sent. */
 export interface Me {
   user_id: string;
@@ -270,6 +276,7 @@ export interface Me {
   locale?: Locale | null;
   memberships: Membership[];
   closed_workspaces?: ClosedWorkspace[];
+  locked_workspaces?: LockedWorkspace[];
   /**
    * Whether the account has a password at all. The Supabase identities array
    * cannot answer this: setting a password on a Google account creates no

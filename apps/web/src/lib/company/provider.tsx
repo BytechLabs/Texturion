@@ -174,9 +174,11 @@ export function CompanyProvider({
   }, [activeId, chosen]);
 
   // An account with no workspace belongs in onboarding (SPEC §4.1), and one whose
-  // workspace is closed where it can be reopened.
+  // workspace is closed or locked where it says so.
   const needsOnboarding = me.isSuccess && memberships.length === 0;
-  const isClosed = needsOnboarding && (me.data.closed_workspaces ?? []).length > 0;
+  const isClosed =
+    needsOnboarding &&
+    [...(me.data.closed_workspaces ?? []), ...(me.data.locked_workspaces ?? [])].length > 0;
   useEffect(() => {
     if (needsOnboarding) router.replace(isClosed ? "/onboarding/closed" : "/onboarding");
   }, [needsOnboarding, isClosed, router]);

@@ -39,7 +39,8 @@ const REPO_ROOT = join(import.meta.dirname, "..");
  */
 export const WORKERS = [
   { file: "apps/api/wrangler.jsonc", serves: "api.loonext.com" },
-  { file: "apps/api/wrangler.keeper.jsonc", serves: "nothing: only its queue starts it" },
+  { file: "apps/api/wrangler.keeper.jsonc", serves: "nothing: only its queues start it" },
+  { file: "apps/api/wrangler.ops.jsonc", serves: "ops.loonext.com, behind Cloudflare Access" },
   { file: "apps/web/wrangler.jsonc", serves: "loonext.com and app.loonext.com" },
   {
     file: "tools/edge/wrangler.jsonc",

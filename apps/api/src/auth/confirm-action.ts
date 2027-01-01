@@ -263,18 +263,23 @@ export async function requireSignInProof(
   });
   if (error) throw new Error(`api_missing_proof failed: ${error.message}`);
   if (data === null) return null;
+  return signInProofRefusal(c, action, data === "authenticator" ? "authenticator" : "email");
+}
+
+/** The refusal that asks for one kind of proof, for a step that asked the database itself what is missing. */
+export function signInProofRefusal(
+  c: Context<AppEnv>,
+  action: ProvedAction,
+  missing: "authenticator" | "email",
+): Response {
   return errorResponse(
     c,
-    data === "authenticator" ? "mfa_reprove_required" : "confirmation_code_required",
+    missing === "authenticator" ? "mfa_reprove_required" : "confirmation_code_required",
     "This needs a code to make sure it's you. Update the app or reload the page, then try again.",
     undefined,
     action,
   );
 }
-
-/** Before an app is let in (D275): the press on Allow, whoever's app it is. */
-export const requireProofToConnectApp = (c: Context<AppEnv>) =>
-  requireSignInProof(c, "connect_app");
 
 /** Before somebody gets a role that may delete, unless they had one already. */
 export async function requireProofToGiveRole(

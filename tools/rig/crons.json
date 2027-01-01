@@ -20,8 +20,8 @@
       "config": "apps/api/wrangler.jsonc",
       "cron": "* * * * *",
       "class": "run",
-      "jobs": ["job:live-updates", "job:lead-chase", "job:escalation-sweep", "job:batch-flush", "job:pending-inbound-notifications", "job:scheduled-send"],
-      "note": "Database scans plus pushes and texts through the guard. Scheduled sends pass the outbound destination gate, which refuses a destination outside the partition with rig_destination_refused before any request leaves. S05 and S25 depend on this cron."
+      "jobs": ["job:live-updates", "job:lead-chase", "job:escalation-sweep", "job:batch-flush", "job:pending-inbound-notifications", "job:scheduled-send", "job:support-work"],
+      "note": "Database scans plus pushes and texts through the guard. Scheduled sends pass the outbound destination gate, which refuses a destination outside the partition with rig_destination_refused before any request leaves. Support work finds nothing, since no workspace here has a support request. S05 and S25 depend on this cron."
     },
     {
       "config": "apps/api/wrangler.jsonc",
@@ -123,9 +123,10 @@
         "job:expire-payment-requests",
         "job:workspace-mfa-notices",
         "job:reconcile-outbound-receipts",
-        "job:start-next-visits"
+        "job:start-next-visits",
+        "job:ops-snapshot"
       ],
-      "note": "Receipt reconciliation only runs in production. start-next-visits only writes to the database. Usage goes to Stripe's shared test mode, which S01's meter check reads. sweep-stale-calls hangs up a runaway leg through the guard's leg-command class."
+      "note": "ops-snapshot sends one event with totals, filed under the rig. Receipt reconciliation only runs in production. start-next-visits only writes to the database. Usage goes to Stripe's shared test mode, which S01's meter check reads. sweep-stale-calls hangs up a runaway leg through the guard's leg-command class."
     },
     {
       "config": "apps/api/wrangler.jsonc",

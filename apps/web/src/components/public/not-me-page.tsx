@@ -2,7 +2,7 @@
 
 import { Lock } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 import { DEFAULT_LOCALE, isLocale, SUPPORT_EMAIL } from "@loonext/shared";
 
@@ -48,7 +48,7 @@ export function NotMePage({ token, link }: { token: string; link: NotMeView | nu
   const locale = isLocale(view?.locale) ? view.locale : DEFAULT_LOCALE;
   const t = makeTranslate(locale);
   const hasChanged = state === "old" || (!isDown && view !== link);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (hasChanged) heading.current?.focus();
   }, [hasChanged]);
 
