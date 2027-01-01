@@ -53,7 +53,7 @@ export const appOAuthRoutes = new Hono<AppEnv>();
  * so by themselves they put up no document and no route. No app goes on the
  * list before every route the document names is answered.
  */
-function connecting(env: Env): AppTokenKeyring | null {
+export function connecting(env: Env): AppTokenKeyring | null {
   const keyring = appTokenKeyring(env);
   return REGISTERED_APPS.length > 0 ? keyring : null;
 }
@@ -129,7 +129,7 @@ function sent(form: ReadonlyMap<string, string>, name: string): string | undefin
 }
 
 /** What a count that is kept for an address is kept under: its network, in letters, digits and lines only. */
-function addressOf(c: Context<AppEnv>): string {
+export function addressOf(c: Context<AppEnv>): string {
   const network = networkOf(c.req.header("cf-connecting-ip") ?? "");
   return network.replaceAll(/[^\w-]/g, "_").slice(0, 100) || "unknown";
 }

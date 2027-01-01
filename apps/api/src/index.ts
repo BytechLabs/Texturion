@@ -118,6 +118,7 @@ import { savedViewsRoutes } from "./routes/saved-views";
 import { webhooksRoutes } from "./routes/webhooks";
 import { publicApiRoutes } from "./routes/public-api";
 import { apiKeysRoutes } from "./routes/api-keys";
+import { appRequestRoutes } from "./routes/app-requests";
 import { appointmentReminderRoutes } from "./routes/appointment-reminders";
 import { onCallRoutes } from "./routes/on-call";
 import { scheduledMessageRoutes } from "./routes/scheduled-messages";
@@ -132,6 +133,7 @@ import { searchRoutes } from "./routes/search";
 import { sessionsRoutes } from "./routes/sessions";
 import { pruneAuditLog } from "./audit/retention";
 import { pruneUserSessions } from "./auth/session-retention";
+import { appAuthorizeRoutes } from "./connected-apps/oauth-authorize";
 import { appOAuthRoutes } from "./connected-apps/oauth-token";
 import { sweepAppCounts, sweepAppTokens } from "./connected-apps/sweeps";
 import { prunePublicLinkAccess } from "./crons/retention-prunes";
@@ -409,6 +411,7 @@ app.route("/v1", composeRoutes); // POST /v1/conversations — before conversati
 app.route("/v1", savedViewsRoutes);
 app.route("/v1", webhooksRoutes);
 app.route("/v1", apiKeysRoutes);
+app.route("/v1", appRequestRoutes);
 // #243: the public surface. Mounted at the ROOT rather than under /v1 because
 // it carries its own version in the path and its own credential — a shared
 // prefix is how a key ends up reaching a route nobody scoped.
@@ -416,6 +419,7 @@ app.route("/", publicApiRoutes);
 // D275: where a connected app gets its tokens. Paths of its own, apart from
 // our own sign-in's under /auth/v1, and not there until the token check has keys.
 app.route("/", appOAuthRoutes);
+app.route("/", appAuthorizeRoutes);
 app.route("/v1", scheduledMessageRoutes);
 app.route("/v1", appointmentReminderRoutes); // #237 reminder rules
 app.route("/v1", onCallRoutes); // #244 rota + acknowledge

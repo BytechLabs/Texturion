@@ -809,6 +809,7 @@
     "app_allow_open": [{"args":[["p_registered_app","text",false],["p_client_id","text",false],["p_redirect_uri","text",false],["p_scopes","text[]",false],["p_code_challenge","text",false],["p_audience","text",false],["p_state","text",false],["p_for_person","boolean",false],["p_person_id","uuid",false]],"set":false,"saves":true,"returns":"value","table":null}],
     "app_allow_read": [{"args":[["p_request_id","uuid",false],["p_person_id","uuid",false]],"set":true,"saves":false,"returns":"row","table":null}],
     "app_allow_refuse": [{"args":[["p_request_id","uuid",false],["p_person_id","uuid",false]],"set":true,"saves":true,"returns":"row","table":null}],
+    "app_allow_standing": [{"args":[["p_request_id","uuid",false],["p_person_id","uuid",false],["p_company_id","uuid",false]],"set":true,"saves":true,"returns":"row","table":null}],
     "app_code_redeem": [{"args":[["p_code_hash","text",false],["p_client_id","text",false],["p_redirect_uri","text",false],["p_code_verifier","text",false],["p_audience","text",false],["p_access_hash","text",false],["p_refresh_hash","text",false]],"set":true,"saves":true,"returns":"row","table":null}],
     "app_company_established": [{"args":[["p_company_id","uuid",false]],"set":false,"saves":false,"returns":"value","table":null}],
     "app_connection_stands": [{"args":[["p_connection_id","uuid",false]],"set":false,"saves":false,"returns":"value","table":null}],
