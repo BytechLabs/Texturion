@@ -109,7 +109,7 @@ final class GettingStartedLogicTests: XCTestCase {
         let steps = ownerSteps(
             numbers: [],
             hasConversation: false,
-            usedSegments: 0,
+            hasReplied: false,
             activeMemberCount: 1
         )
         XCTAssertEqual(steps.first?.key, "signup")
@@ -121,7 +121,7 @@ final class GettingStartedLogicTests: XCTestCase {
         let provisioning = ownerSteps(
             numbers: [number("provisioning")],
             hasConversation: false,
-            usedSegments: 0,
+            hasReplied: false,
             activeMemberCount: 1
         )
         let pending = provisioning.first { $0.key == "number" }
@@ -131,7 +131,7 @@ final class GettingStartedLogicTests: XCTestCase {
         let live = ownerSteps(
             numbers: [number("active")],
             hasConversation: false,
-            usedSegments: 0,
+            hasReplied: false,
             activeMemberCount: 1
         )
         XCTAssertEqual(live.first { $0.key == "number" }?.done, true)
@@ -142,7 +142,7 @@ final class GettingStartedLogicTests: XCTestCase {
         let stalled = ownerSteps(
             numbers: [number("provision_failed")],
             hasConversation: false,
-            usedSegments: 0,
+            hasReplied: false,
             activeMemberCount: 1
         )
         XCTAssertEqual(
@@ -155,7 +155,7 @@ final class GettingStartedLogicTests: XCTestCase {
         let nothing = ownerSteps(
             numbers: [],
             hasConversation: false,
-            usedSegments: 0,
+            hasReplied: false,
             activeMemberCount: 1
         )
         XCTAssertEqual(nothing.first { $0.key == "inbound" }?.done, false)
@@ -165,7 +165,7 @@ final class GettingStartedLogicTests: XCTestCase {
         let everything = ownerSteps(
             numbers: [number("active")],
             hasConversation: true,
-            usedSegments: 3,
+            hasReplied: true,
             activeMemberCount: 2
         )
         XCTAssertEqual(everything.first { $0.key == "inbound" }?.done, true)
@@ -191,14 +191,14 @@ final class GettingStartedLogicTests: XCTestCase {
         let alone = ownerSteps(
             numbers: [],
             hasConversation: true,
-            usedSegments: 1,
+            hasReplied: true,
             activeMemberCount: 1
         )
         XCTAssertEqual(alone.first { $0.key == "teammate" }?.done, false)
         let crew = ownerSteps(
             numbers: [],
             hasConversation: true,
-            usedSegments: 1,
+            hasReplied: true,
             activeMemberCount: 2
         )
         XCTAssertEqual(crew.first { $0.key == "teammate" }?.done, true)
@@ -262,6 +262,48 @@ final class GettingStartedLogicTests: XCTestCase {
                 .padding(.horizontal, 16)
                 .background(BrandColor.canvas)
             }
+        }
+    }
+
+    @MainActor
+    func testWithOnlyInvitingLeftItIsOneLineWithACross() async throws {
+        let company = try JSONDecoder().decode(CompanyView.self, from: Data("""
+        {"id":"c1","name":"Harbour Painting","country":"CA","us_texting_enabled":false,"plan":"starter",
+        "requested_area_code":"416","timezone":"America/Toronto","subscription_status":"active",
+        "created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z",
+        "numbers":[{"id":"n1","status":"active","country":"CA","number_e164":"+14165550123","requested_area_code":"416",
+        "created_at":"2026-01-01T00:00:00Z","source":"provisioned","voice_enabled":true}]}
+        """.utf8))
+        let me = Me(
+            user_id: "u1",
+            display_name: "Jo Painter",
+            memberships: [
+                Membership(company_id: "c1", name: "Harbour Painting", role: MemberRole.owner, subscription_status: "active"),
+            ],
+            email_state: nil,
+            company: company
+        )
+        let member = #"{"id":"m1","user_id":"u1","role":"owner","deactivated_at":null,"created_at":"2026-01-01T00:00:00Z","display_name":"Jo"}"#
+        let text = """
+        {"id":"v1","company_id":"c1","contact_id":"k1","phone_number_id":"n1","status":"open","is_spam":false,
+        "last_message_at":"2026-01-02T00:00:00Z","created_at":"2026-01-02T00:00:00Z","updated_at":"2026-01-02T00:00:00Z",
+        "contact":{"id":"k1","name":"Maria Lopez","phone_e164":"+14165550110"},"tags":[],"unread":false,"assigned_user_id":"u1"}
+        """
+        try await keepPictures(
+            "inbox alone",
+            height: 520,
+            answers: [
+                "GET /v1/conversations": "{\"data\":[\(text)],\"next_cursor\":null}",
+                "GET /v1/usage": #"{"used_segments":0}"#,
+                "GET /v1/members": "{\"data\":[\(member)],\"next_cursor\":null}",
+                // Nothing is sent yet this month, and their first reply was long ago.
+                "GET /v1/me/firsts": #"{"replied":true,"noted":false,"marked_done":false}"#,
+            ],
+            until: "GET /v1/me/firsts",
+            settle: .seconds(1)
+        ) { server in
+            InboxTab(graph: AppGraph(sessionStore: signedInStore(), transport: server), companyId: "c1", me: me)
+                .background(BrandColor.canvas)
         }
     }
 

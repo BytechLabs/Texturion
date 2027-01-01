@@ -130,6 +130,8 @@ internal fun Planner(
     var booking by remember { mutableStateOf<BookingStart?>(null) }
     /** The day being moved, and whose visits when it was opened from their row. */
     var moving by remember { mutableStateOf<Pair<String, List<String>>?>(null) }
+    /** Who is running late, while that is asked. */
+    var late by remember { mutableStateOf<List<String>>(emptyList()) }
     var filling by remember { mutableStateOf(false) }
     /** Whose days off are open. */
     var offFor by remember { mutableStateOf<String?>(null) }
@@ -392,6 +394,7 @@ internal fun Planner(
                             open(BookingStart(assigneeIds = people.map { it.id }, date = date.toString()))
                         }.takeIf { canBook },
                         onMove = { people: List<PlannerPerson> -> moving = date.toString() to people.map { it.id } }.takeIf { canBook },
+                        onLate = { people: List<PlannerPerson> -> late = people.map { it.id } }.takeIf { canBook },
                         canSetOff = ::canSetOff,
                         onTimeOff = ::openTimeOff,
                         onOpen = { open(BookingStart(taskId = it.task_id, booking = it)) },
@@ -444,6 +447,20 @@ internal fun Planner(
                 },
             )
         }
+    }
+    if (late.isNotEmpty() && week != null) {
+        RunningLateSheet(
+            people = late,
+            meUserId = meUserId,
+            nameOf = { id -> week.people.firstOrNull { it.id == id }?.name },
+            busy = busy,
+            load = planner::late,
+            onDismiss = { late = emptyList() },
+            onMove = { change, message ->
+                late = emptyList()
+                graph.finish { save(change, message) }
+            },
+        )
     }
     if (filling && week != null) {
         FillWeekSheet(
@@ -573,6 +590,7 @@ private fun DayCard(
     /** Null for somebody who can look but not book. */
     onBook: ((List<PlannerPerson>) -> Unit)?,
     onMove: ((List<PlannerPerson>) -> Unit)?,
+    onLate: ((List<PlannerPerson>) -> Unit)?,
     canSetOff: (PlannerPerson) -> Boolean,
     onTimeOff: (PlannerPerson) -> Unit,
     onOpen: (PlannerBooking) -> Unit,
@@ -584,7 +602,7 @@ private fun DayCard(
         !isAlone && person.days[day]?.off == true && person.awayOn(day) == null && week.bookingsOn(person.id, day).isEmpty()
     }
     val row = @Composable { people: List<PlannerPerson>, note: String? ->
-        RowDay(week, people, date, onBook, onMove, canSetOff, onTimeOff, onOpen, note)
+        RowDay(week, people, date, onBook, onMove, onLate, canSetOff, onTimeOff, onOpen, note)
     }
     val nothing = t("contactsTasks.planNothing")
     PaperCard(Modifier.fillMaxWidth()) {
@@ -652,6 +670,7 @@ private fun RowDay(
     date: LocalDate,
     onBook: ((List<PlannerPerson>) -> Unit)?,
     onMove: ((List<PlannerPerson>) -> Unit)?,
+    onLate: ((List<PlannerPerson>) -> Unit)?,
     canSetOff: (PlannerPerson) -> Boolean,
     onTimeOff: (PlannerPerson) -> Unit,
     onOpen: (PlannerBooking) -> Unit,
@@ -664,11 +683,13 @@ private fun RowDay(
     val isFree = bookings.isEmpty() && off == null
     val canBeOff = people.filter(canSetOff)
     val canMove = onMove != null && week.movableOn(date.toString()).any { it.assignee_id == person.id }
+    val canBeLate = onLate != null && date.toString() == week.today && person.id in week.can_run_late
     RowNames(
         people,
         note = note.takeIf { isFree },
         actions = listOf(
             RecordAction(ROW_BOOK, "contactsTasks.planBookTask", ActionGroup.PRIMARY, allowed = onBook != null && off == null),
+            RecordAction(ROW_LATE, "contactsTasks.planLate", ActionGroup.PRIMARY, allowed = canBeLate),
             RecordAction(ROW_MOVE, "contactsTasks.planMoveVisits", ActionGroup.PRIMARY, allowed = canMove),
             RecordAction(
                 ROW_OFF, "contactsTasks.planTimeOff", ActionGroup.PRIMARY,
@@ -681,6 +702,7 @@ private fun RowDay(
     ) { action, whose ->
         when (action) {
             ROW_BOOK -> onBook?.invoke(people)
+            ROW_LATE -> onLate?.invoke(people)
             ROW_MOVE -> onMove?.invoke(people)
             ROW_OFF -> onTimeOff(canBeOff.firstOrNull { it.id == whose } ?: canBeOff.first())
         }
@@ -694,6 +716,7 @@ private fun RowDay(
 }
 
 private const val ROW_BOOK = "plan-book"
+private const val ROW_LATE = "plan-late"
 private const val ROW_MOVE = "plan-move"
 private const val ROW_OFF = "plan-off"
 
@@ -846,7 +869,7 @@ private fun ToBookLine(week: PlannerWeek, onBookAll: () -> Unit, onPick: (Planne
 private fun BookingCards(week: PlannerWeek, bookings: List<PlannerBooking>, isUnderOff: Boolean, onOpen: (PlannerBooking) -> Unit) {
     for (booking in bookings) {
         val task = week.task(booking.task_id) ?: continue
-        BookingCard(booking, task, isUnderOff) { onOpen(booking) }
+        BookingCard(booking, task, booking.warning ?: week.pastDue(task.id, booking.date), isUnderOff) { onOpen(booking) }
     }
 }
 
@@ -854,12 +877,13 @@ private fun BookingCards(week: PlannerWeek, bookings: List<PlannerBooking>, isUn
 private fun BookingCard(
     booking: PlannerBooking,
     task: PlannerTask,
+    warning: PlannerWarning?,
     /** Their day off is said right above, so the card has only the sign. */
     isUnderOff: Boolean,
     onOpen: () -> Unit,
 ) {
     val locale = LocalAppLocale.current
-    val isSaidAbove = isUnderOff && booking.warning?.reason == "off"
+    val isSaidAbove = isUnderOff && warning?.reason == "off"
     PlannerCard(onOpen, tint = MaterialTheme.colorScheme.primaryContainer) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(
@@ -885,7 +909,7 @@ private fun BookingCard(
             textDecoration = TextDecoration.LineThrough.takeIf { task.done },
         )
         task.placeLine?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-        if (!isSaidAbove) booking.warning?.let { WarningRow(it) }
+        if (!isSaidAbove) warning?.let { WarningRow(it) }
     }
 }
 
@@ -961,7 +985,9 @@ private fun Muted(text: String) = Text(
 )
 
 @Composable
-internal fun WarningRow(warning: PlannerWarning) = WarningLine(warningText(warning, LocalAppLocale.current))
+internal fun WarningRow(warning: PlannerWarning) {
+    warningText(warning, LocalAppLocale.current)?.let { WarningLine(it) }
+}
 
 @Composable
 internal fun WarningLine(text: String, ink: Color = Color.Unspecified) {
@@ -971,7 +997,8 @@ internal fun WarningLine(text: String, ink: Color = Color.Unspecified) {
     }
 }
 
-internal fun warningText(warning: PlannerWarning, locale: String): String = when (warning.reason) {
+/** Null for a reason this version doesn't know. */
+internal fun warningText(warning: PlannerWarning, locale: String): String? = when (warning.reason) {
     "overlap" -> AppStrings.translate(locale, "contactsTasks.planWarnOverlap", mapOf("title" to warning.title.orEmpty()))
     "off" -> AppStrings.translate(locale, "contactsTasks.planWarnOff")
     "travel" -> AppStrings.translate(
@@ -980,5 +1007,13 @@ internal fun warningText(warning: PlannerWarning, locale: String): String = when
         mapOf("minutes" to (warning.minutes ?: 0).toString()),
     )
     "window" -> AppStrings.translate(locale, "contactsTasks.planWarnWindow")
-    else -> AppStrings.translate(locale, "contactsTasks.planWarnHours")
+    "hours" -> AppStrings.translate(locale, "contactsTasks.planWarnHours")
+    "due" -> warning.due?.let {
+        AppStrings.translate(
+            locale,
+            "contactsTasks.planWarnDue",
+            mapOf("day" to TimestampFormat.weekdayDate(LocalDate.parse(it), false, locale)),
+        )
+    }
+    else -> null
 }

@@ -73,18 +73,7 @@ internal fun BookTaskSheet(
         error = null
         graph.finish {
             try {
-                val saved = planner.save(monday, change)
-                onChanged()
-                graph.askToText(companyId, locale, listOf(taskId), saved.offers, TaskNotice(saved.news(message, locale)) {
-                    try {
-                        graph.askToText(companyId, locale, listOf(taskId), planner.save(monday, saved.undo).offers)
-                        onChanged()
-                    } catch (cause: CancellationException) {
-                        throw cause
-                    } catch (cause: Exception) {
-                        graph.taskNotices.tryEmit(TaskNotice(cause.userMessage(locale)))
-                    }
-                })
+                graph.saveVisits(planner, companyId, monday, change, message, locale, onChanged)
                 if (scope.isActive) onClose()
             } catch (cause: CancellationException) {
                 throw cause

@@ -10,6 +10,8 @@ export {
   type MemberRole,
 } from "./capabilities";
 
+export { callsStillComeIn } from "./calls-come-in";
+
 export {
   canSeeSettingsSection,
   settingsSectionCapability,
@@ -1325,6 +1327,7 @@ export {
   type QuickAddResult,
   type QuickAddUnderstood,
 } from "./quick-add";
+export { taskNameFromText, textSaysMore } from "./task-name";
 
 export {
   parseReferenceTokens,

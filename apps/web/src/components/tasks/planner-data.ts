@@ -22,9 +22,11 @@ const USUAL_MINUTES = 120;
 const DAY_MINUTES = 24 * 60;
 
 export interface PlannerWarning {
-  reason: "overlap" | "off" | "hours" | "travel" | "window";
+  /** `due` is said here, the others by the server. */
+  reason: "overlap" | "off" | "hours" | "travel" | "window" | "due";
   minutes?: number;
   title?: string;
+  due?: string;
 }
 
 /** Dates and times are the workspace's own: "2026-12-24", "13:00". */
@@ -85,6 +87,8 @@ export interface PlannerWeek {
   people: PlannerPerson[];
   tasks: PlannerTask[];
   bookings: PlannerBooking[];
+  /** Whoever has a visit today they can still be late for. An older server doesn't say. */
+  can_run_late?: string[];
   more_tasks: boolean;
 }
 
@@ -98,6 +102,8 @@ export interface BookingChange {
   reminders?: { task_id: string; on: boolean }[];
   /** Tasks whose customer can be texted about the visit. The answer has the texts, for somebody to send. */
   texts?: string[];
+  /** They are told that somebody runs late, and at once. */
+  late?: boolean;
   /** Do the same to the visits after this one, for a task that repeats. */
   later?: boolean;
   /** Make the task repeat from this visit. Without a unit, only in Undo: the task stops and is due when it was before. */
@@ -126,8 +132,13 @@ export interface DayMove {
     date: string;
     start: string;
     end: string;
+    /** The time it had, when it has to change. */
+    was: { start: string; end: string } | null;
     assignee_ids: string[];
     warning: PlannerWarning | null;
+    /** When somebody runs late: no text reaches this customer. */
+    untold?: boolean;
+    customer?: string | null;
   }[];
   save: SavedBooking[];
   remove: string[];
@@ -238,6 +249,16 @@ function spanOf({ start, end }: { start: string; end: string }): { from: number;
 }
 
 /**
+ * A visit after the day its task is due, while that day can still be met. Moving one of a task that
+ * repeats breaks no promise: the repeat made its due date.
+ */
+export function pastDue(week: PlannerWeek, { task_id, date }: Pick<PlannerBooking, "task_id" | "date">): PlannerWarning | null {
+  const task = week.tasks.find(({ id }) => id === task_id);
+  if (!task?.due || task.done || task.repeats || task.due < week.today || date <= task.due) return null;
+  return { reason: "due", due: task.due };
+}
+
+/**
  * What is wrong with a booking while it is being made. The drive there and the
  * customer's own hours are only known to the server, so for a visit nobody has
  * changed yet its own warning counts.
@@ -252,7 +273,8 @@ export function clashOf(
   const isAsBooked = editing.length > 0 && editing.length === Math.max(assigneeIds.length, 1) && dates.length === 1 &&
     editing.every((visit) => visit.date === dates[0] && visit.start === start && visit.end === end &&
       (visit.assignee_id === null ? assigneeIds.length === 0 : assigneeIds.includes(visit.assignee_id)));
-  if (isAsBooked) return editing.find(({ warning }) => warning)?.warning ?? null;
+  const late = pastDue(week, { task_id: taskId, date: dates.toSorted().at(-1) ?? "" });
+  if (isAsBooked) return editing.find(({ warning }) => warning)?.warning ?? late;
   const { from, until } = spanOf({ start, end });
   const going = week.people.filter(({ id }) => assigneeIds.includes(id));
   const taskOf = (booking: PlannerBooking) => week.tasks.find(({ id }) => id === booking.task_id);
@@ -270,7 +292,7 @@ export function clashOf(
       if (open && (from < open.from || until > open.until)) return { reason: "hours" };
     }
   }
-  return null;
+  return late;
 }
 
 /** One booking per person per day. A booking already there is changed rather than doubled, and one with nobody on it is filled first. */
@@ -321,6 +343,9 @@ export function warningText(warning: PlannerWarning, t: Translate): string {
     }
     case "window": {
       return t("tasks.planWarnWindow");
+    }
+    case "due": {
+      return t("tasks.planWarnDue", { day: formatScheduleDay(warning.due ?? "", t.locale) });
     }
   }
 }
@@ -401,7 +426,7 @@ function applied(week: PlannerWeek, change: BookingChange): PlannerWeek {
   };
 }
 
-/** "Booked Sam for Thu, Jan 2.", or where the visit in `was` went: "Moved to Thu, Jan 2, 9 – 11 AM." */
+/** "Booked Sam for Thu, Jan 2.", "Booked for Thu, Jan 2." for somebody who works alone, or where the visit in `was` went: "Moved to Thu, Jan 2, 9 – 11 AM." */
 export function bookedMessage(
   t: Translate, week: PlannerWeek, { assigneeIds, dates, start, end }: Omit<BookingChoice, "taskId">, was?: PlannerBooking,
 ): string {
@@ -410,6 +435,7 @@ export function bookedMessage(
   }
   const when = dates.length === 1 ? formatScheduleDay(dates[0], t.locale) : t("tasks.planDayCount", { count: dates.length });
   if (assigneeIds.length === 0) return t("tasks.planBookedNobody", { when });
+  if (week.people.length === 1 && assigneeIds[0] === week.people[0].id) return t("tasks.planBookedAlone", { when });
   const names = assigneeIds.map((id) => week.people.find((person) => person.id === id)?.name ?? t("tasks.teammate"));
   return t("tasks.planBooked", { who: new Intl.ListFormat(t.locale, { style: "long", type: "conjunction" }).format(names), when });
 }
@@ -487,6 +513,18 @@ export function useDayMove(ask: { from: string; to?: string; person?: string; gi
     queryFn: ({ signal }) => apiFetch<DayMove>("/v1/planner/move", { companyId, searchParams: ask, signal }),
     placeholderData: keepPreviousData,
     // What it says is about to be saved, so it is always asked again.
+    staleTime: 0,
+    gcTime: 0,
+  });
+}
+
+/** Where today's visits of somebody land when they are this many minutes late. */
+export function useRunningLate(person: string, by: string) {
+  const { companyId } = useActiveCompany();
+  return useQuery({
+    queryKey: [...keys.tasks.plannerWeeks(companyId), "late", person, by],
+    queryFn: ({ signal }) => apiFetch<DayMove>("/v1/planner/late", { companyId, searchParams: { person, by }, signal }),
+    placeholderData: keepPreviousData,
     staleTime: 0,
     gcTime: 0,
   });

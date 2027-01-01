@@ -9,7 +9,7 @@
  * testable with no Telnyx and no PostgREST.
  */
 import { recordSpendingCapRefusal } from "../billing/usage-alerts";
-import { callLooksSpam, clampRingSeconds, companySettingDefault, isAfterHours, nextOpening, resolveLocale, resolveNumberIdentity, RING_SECONDS_MAX, roleHasCapability } from '@loonext/shared';
+import { callLooksSpam, callsStillComeIn, clampRingSeconds, companySettingDefault, isAfterHours, nextOpening, resolveLocale, resolveNumberIdentity, RING_SECONDS_MAX, roleHasCapability } from '@loonext/shared';
 import type { AfterHoursCalls, BusinessHours, HoursException, RingStrategy } from '@loonext/shared';
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -738,7 +738,7 @@ export function createSessionRuntime(env: Env, waitUntil?: WaitUntil): SessionRu
       // they had stopped paying for.
       const suspendedOrInactive =
         number.status === "suspended" ||
-        company.subscription_status !== "active" ||
+        !callsStillComeIn(company.subscription_status) ||
         (company.paused_at ?? null) !== null;
       const overCap = suspendedOrInactive
         ? false

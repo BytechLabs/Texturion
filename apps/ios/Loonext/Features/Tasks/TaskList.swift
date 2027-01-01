@@ -246,8 +246,11 @@ private struct TaskListRow: View {
             WrappingRows(spacing: 10, lineSpacing: 0) {
                 Group {
                     if let when {
-                        Text(when)
-                            .foregroundStyle(row.isLate ? BrandColor.overdueAmber : BrandColor.muted600)
+                        HStack(spacing: 4) {
+                            if row.when?.booked == true, !task.done { VisitSign(row: row) }
+                            Text(when)
+                                .foregroundStyle(row.isLate ? BrandColor.overdueAmber : BrandColor.muted600)
+                        }
                     }
                     if !place.isEmpty {
                         Text(place).foregroundStyle(BrandColor.muted600)
@@ -269,7 +272,7 @@ private struct TaskListRow: View {
 
     /// "Maria Alvarez, 14 Birch Lane"
     private var place: String {
-        let customer = task.contact?.name ?? task.call.map { taskCallerName($0, locale: appLocale) }
+        let customer = taskCustomerName(task.contact, call: task.call, locale: appLocale)
         return [customer, task.addr_street].compactMap { $0 }.filter { !$0.isBlank }.joined(separator: ", ")
     }
 

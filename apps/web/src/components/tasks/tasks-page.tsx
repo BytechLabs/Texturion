@@ -47,7 +47,8 @@ export function TasksPage() {
               {/* From `lg` up the sidebar has the planner. */}
               <Button asChild variant="outline" size="sm" className="lg:hidden">
                 <Link href="/tasks/planner">
-                  <CalendarClock strokeWidth={1.75} aria-hidden />
+                  {/* Beside the French word it would push the plus onto a line of its own. */}
+                  <CalendarClock className="max-[339px]:hidden" strokeWidth={1.75} aria-hidden />
                   {t("tasks.planner")}
                 </Link>
               </Button>

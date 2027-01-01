@@ -44,6 +44,7 @@ const world = vi.hoisted(() => ({
   changed: [] as unknown[],
   saved: [] as unknown[],
   asked: [] as (string | undefined)[],
+  hasTeammates: true,
 }));
 
 // #416: deliberately a plain MEMBER, not an owner. Before #416 this flip
@@ -56,6 +57,7 @@ vi.mock("@/lib/company/provider", () => ({
   // #239: the response-time panel resolves the company for its own query.
   useCompanyId: () => "co-1",
 }));
+vi.mock("@/lib/api/team", () => ({ useHasTeammates: () => world.hasTeammates }));
 vi.mock("@/lib/api/calendar", () => ({
   useCalendarAttention: () => ({ data: { attention: state.scheduleDecisions } }),
   useResolveCalendarAttention: () => ({ isPending: false, mutate: vi.fn() }),
@@ -703,6 +705,19 @@ describe("a page the member arranged (#736)", () => {
     show();
     fireEvent.click(line(/^Arrange this page$/));
     expect(howItShows("Recent calls").textContent).toBe("Open, wide");
+  });
+
+  it("has no unassigned tasks to arrange for somebody who works alone", () => {
+    seeded();
+    world.hasTeammates = false;
+    try {
+      show();
+      fireEvent.click(line(/^Arrange this page$/));
+      expect(screen.queryByRole("button", { name: "How Unassigned tasks shows" })).toBeNull();
+      expect(howItShows("My other tasks")).toBeInstanceOf(Element);
+    } finally {
+      world.hasTeammates = true;
+    }
   });
 
   it("moves one without dragging it", () => {

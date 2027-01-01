@@ -78,9 +78,7 @@ export function TaskSign({ icon: Icon, children }: { icon: LucideIcon; children:
   );
 }
 
-export function TaskConfirmation({ task, inWords = false }: { task: Pick<Task, "confirmed_at">; inWords?: boolean }) {
+export function TaskConfirmation({ task }: { task: Pick<Task, "confirmed_at"> }) {
   const t = useT();
-  if (!task.confirmed_at) return null;
-  if (inWords) return <TaskSign icon={CalendarCheck}>{t("tasks.confirmed")}</TaskSign>;
-  return <CalendarCheck className="inline size-3.5 text-success" role="img" aria-label={t("tasks.confirmed")} />;
+  return task.confirmed_at ? <TaskSign icon={CalendarCheck}>{t("tasks.confirmed")}</TaskSign> : null;
 }

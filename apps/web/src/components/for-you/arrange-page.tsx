@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useT } from "@/i18n/provider";
+import { useHasTeammates } from "@/lib/api/team";
 import { useIsXl } from "@/lib/use-is-xl";
 import { cn } from "@/lib/utils";
 
@@ -49,8 +50,11 @@ export function ArrangePage({
   const hasWidths = useIsXl();
   const list = useRef<HTMLUListElement>(null);
   const [dragged, setDragged] = useState<{ id: LayoutPanelId; to: number } | null>(null);
+  const hasTeammates = useHasTeammates();
+  // Every task of somebody who works alone is theirs.
+  const isThere = (id: LayoutPanelId) => id !== "unassigned" || hasTeammates;
   const shown = new Map(entries.map(({ id, size }) => [id, size]));
-  const ids = entries.map(({ id }) => id);
+  const ids = entries.map(({ id }) => id).filter((id) => isThere(id));
   const order = dragged
     ? ids.filter((id) => id !== dragged.id).toSpliced(dragged.to, 0, dragged.id)
     : ids;
@@ -150,7 +154,7 @@ export function ArrangePage({
               </li>
             );
           })}
-          {LAYOUT_PANEL_IDS.filter((id) => !shown.has(id)).map((id) => (
+          {LAYOUT_PANEL_IDS.filter((id) => isThere(id) && !shown.has(id)).map((id) => (
             <li key={id} className="flex min-h-14 items-center gap-1 pl-13 pr-4">
               <span className="min-w-0 flex-1 text-[14px] text-app-muted">{t(PANEL_LABEL_KEYS[id])}</span>
               {menu(id)}

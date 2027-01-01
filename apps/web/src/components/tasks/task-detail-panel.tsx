@@ -60,7 +60,7 @@ import { TaskCommentComposer, TaskNoteComposer } from "./task-composer";
 import { askToText } from "./ask-to-text";
 import { dueRequest, dueText, taskDue } from "./task-due";
 import { TaskFields } from "./task-fields";
-import { isOverdue, taskCallerName, taskThreadId } from "./task-format";
+import { isOverdue, taskCustomerName, taskThreadId } from "./task-format";
 import { TaskBlockers, TaskLinkPicker, TaskLinksSection } from "./task-links-section";
 import { TaskLog } from "./task-log";
 import { TaskNotes } from "./task-notes";
@@ -70,7 +70,7 @@ import type { TaskScope } from "./task-planning";
 import { ScopeDialog } from "./task-planning-ui";
 import { TaskSource } from "./task-source";
 import { TaskVisits } from "./task-visits";
-import { doneWhen, formatWhen, taskGroup, taskWhen } from "./task-when";
+import { doneWhen, dueBeforeVisit, formatWhen, taskGroup, taskWhen } from "./task-when";
 import { useRemoveTask } from "./use-remove-task";
 import { useSetTaskReminders, useTaskFollow } from "./use-task-mutations";
 import { useVisitCrews } from "./use-visit-crews";
@@ -292,7 +292,7 @@ function TaskDetailLoaded({
   const marks = (
     <span className="flex items-center gap-1.5">
       <TaskCalendarHold task={task} />
-      <TaskConfirmation task={task} inWords />
+      <TaskConfirmation task={task} />
     </span>
   );
   const canConfirm = canChange && (task.confirmed_at !== null || (!task.done && (due !== null || booked !== null)));
@@ -412,6 +412,7 @@ function TaskDetailLoaded({
             dueMarks={!booked && marks}
             due={due}
             overdue={isOverdue(task, clock)}
+            missesDue={dueBeforeVisit(task, clock) !== null}
             onDue={(day) => save(dueRequest(day, clock), "tasks.dueChangeFailed")}
             assigneeIds={taskAssigneeIds(task)}
             peopleAreNamed={crews.coverAll || Boolean(finisher && doneBy && sameCrew(taskAssigneeIds(task), [doneBy]))}
@@ -543,11 +544,9 @@ function OtherOne({ icon, task, children }: { icon: LucideIcon; task: { id: stri
 }
 
 function taskCustomer(task: TaskDetail, t: Translate): { name: string; href?: string } | null {
-  if (task.contact) {
-    return { name: task.contact.name?.trim() || t("shell.unknownCaller"), href: `/contacts/${task.contact.id}` };
-  }
-  const caller = taskCallerName({ call: task.source_call ?? task.call }, t);
-  return caller === null ? null : { name: caller };
+  const name = taskCustomerName({ contact: task.contact, call: task.source_call ?? task.call }, t);
+  if (name === null) return null;
+  return task.contact ? { name, href: `/contacts/${task.contact.id}` } : { name };
 }
 
 function sourceOfAddress(task: TaskDetail, t: Translate): string | null {

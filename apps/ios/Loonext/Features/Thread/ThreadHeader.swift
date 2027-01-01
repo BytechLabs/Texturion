@@ -140,7 +140,7 @@ struct ThreadHeader: View {
     }
 
     private var whose: String? {
-        guard let owner = detail.assigned_user_id else { return nil }
+        guard let owner = detail.assigned_user_id, controller.members.hasTeammates else { return nil }
         if owner == meUserId { return t("thread.assignedToYou") }
         let name = controller.members.first { $0.user_id == owner }?.display_name ?? ""
         return t("thread.assignedTo", ["name": name.isBlank ? t("thread.teammate") : name])

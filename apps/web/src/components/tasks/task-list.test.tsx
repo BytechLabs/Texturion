@@ -94,7 +94,10 @@ describe("the groups", () => {
       task("c"),
     ];
     renderList();
-    expect(within(await section("Today")).getByText("Maria Alvarez, 14 Birch Lane")).toBeDefined();
+    const today = within(await section("Today"));
+    expect(today.getByText("Maria Alvarez, 14 Birch Lane")).toBeDefined();
+    // A bare time there would be a visit, so what is only due says so.
+    expect(today.getByText("Due")).toBeDefined();
     expect(screen.getAllByRole("heading").map((heading) => heading.textContent)).toEqual(["Overdue", "Today", "No date"]);
   });
 
@@ -103,7 +106,7 @@ describe("the groups", () => {
     team.timezone = "Asia/Tokyo";
     server.open = [task("a", { due_at: "2026-12-23T23:00:00Z" })];
     renderList();
-    expect(within(await section("Tomorrow")).getByText("8 AM GMT+9")).toBeDefined();
+    expect(within(await section("Tomorrow")).getByText("Due 8 AM GMT+9")).toBeDefined();
   });
 
   it("reads every page before grouping, and shows 20 of a long group", async () => {

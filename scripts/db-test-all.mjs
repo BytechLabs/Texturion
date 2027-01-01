@@ -299,6 +299,7 @@ const SUITES = [
   "support_portal",
   "support_portal_wrong_hands",
   "quote_options",
+  "the_only_person_has_every_task",
 ];
 
 const args = process.argv.slice(2);

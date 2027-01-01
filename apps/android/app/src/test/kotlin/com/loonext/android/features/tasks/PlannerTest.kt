@@ -28,6 +28,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -133,6 +134,16 @@ class PlannerTest {
         save = listOf(booked.copy(date = days.last())),
         texts = listOf("sink"),
     )
+    private val lateAsks = CopyOnWriteArrayList<String>()
+    @Volatile private var late = DayMove(
+        to = today,
+        visits = listOf(
+            MovedVisit("sink", "Inspect sink leak", today, "13:30", "15:30", listOf("sam"), was = VisitTimes("13:00", "15:00")),
+            MovedVisit("fence", "Mend the fence", today, "16:00", "17:00", listOf("dana", "sam"), was = VisitTimes("15:30", "16:30")),
+        ),
+        save = listOf(booked.copy(start = "13:30", end = "15:30")),
+        texts = listOf("sink"),
+    )
     private val fillAsks = CopyOnWriteArrayList<String>()
     private val carryAsks = CopyOnWriteArrayList<String>()
     @Volatile private var fill = FilledWeek(
@@ -184,6 +195,10 @@ class PlannerTest {
             "GET /v1/planner/move" -> {
                 moveAsks += listOf("to", "person", "give_to").associateWith { request.url.queryParameter(it) }
                 MockResponse(body = json.encodeToString(move))
+            }
+            "GET /v1/planner/late" -> {
+                lateAsks += "${request.url.queryParameter("person")} ${request.url.queryParameter("by")}"
+                MockResponse(body = json.encodeToString(late))
             }
             "GET /v1/planner/fill" -> {
                 fillAsks += request.url.queryParameter("people").orEmpty()
@@ -535,6 +550,39 @@ class PlannerTest {
     }
 
     @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `somebody late has the rest of their day pushed back`() {
+        week = week.copy(can_run_late = listOf("sam"))
+        show()
+        name("Sam").performClick()
+        waitFor("Running late")
+        shootAll("planner-name-late")
+        compose.onNodeWithText("Running late").performClick()
+        waitFor("Was 1")
+        shootAll("running-late")
+        // Whose visits these are is said once, and who else comes along with their visit.
+        compose.onNodeWithText("Dana, Sam", substring = true).assertExists()
+        inSheet("1 hour").performClick()
+        compose.waitUntil(10_000) { "sam 60" in lateAsks }
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Push back visits") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        inSheet("Push back visits").performClick()
+        waitFor("2 visits pushed back.")
+        assertEquals(listOf("sam 30", "sam 60"), lateAsks.toList())
+        assertEquals(late.save, change(0).save)
+        assertEquals(listOf("sink"), change(0).texts)
+        assertEquals(true, change(0).late)
+    }
+
+    @Test
+    fun `nobody without a visit left today is offered to be late`() {
+        week = week.copy(can_run_late = listOf("dana"))
+        show()
+        name("Sam").performClick()
+        waitFor("Move visits")
+        compose.onNodeWithText("Running late").assertDoesNotExist()
+    }
+
+    @Test
     fun `what is still to book is listed, and the rest is found by name with the day it has`() {
         show()
         compose.onNodeWithContentDescription("Book a task").performClick()
@@ -851,6 +899,26 @@ class PlannerTest {
         name("Dana").performClick()
         compose.onNodeWithText("Book a task").assertExists()
         compose.onNodeWithText("Time off").assertDoesNotExist()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w390dp-h1100dp-xhdpi")
+    fun `a visit after the task is due says so, before and after it is booked`() {
+        val late = LocalDate.parse(today).plusDays(1).toString()
+        val warning = "After its due date"
+        week = week.copy(
+            tasks = week.tasks.map { it.copy(due = today) } + PlannerTask("fence", "Mend the fence", due = today),
+        )
+        show()
+        compose.onNodeWithText("Book all").performScrollTo().performClick()
+        waitFor(warning)
+        shoot("planner-book-all-late")
+        closeSheet()
+        move = move.copy(to = late, visits = move.visits.map { it.copy(date = late) }, save = listOf(booked.copy(date = late)))
+        compose.onNodeWithText("Move day").performScrollTo().performClick()
+        waitFor(warning)
+        shoot("planner-move-late")
     }
 
     @Test

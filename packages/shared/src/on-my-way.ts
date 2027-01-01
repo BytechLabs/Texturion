@@ -19,7 +19,8 @@
  *
  *    So: four presets, one tap plus one choice, no keyboard and no permission.
  *
- * 2. WHAT IT WRITES TO THE JOB: nothing.
+ * 2. WHAT IT WRITES TO THE JOB: no status. Only when nobody was chosen for the
+ *    visit does whoever says it go on it (D307, `takeVisit` on the server).
  *
  *    A dispatcher would like "en route" on the board, and it is tempting
  *    because the text is evidence. But it is evidence of what somebody SAID,

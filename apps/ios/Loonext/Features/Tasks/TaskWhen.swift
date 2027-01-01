@@ -40,7 +40,16 @@ struct DatedTask: Identifiable, Sendable {
         self.task = task
         when = taskWhen(task, clock: clock)
         overdue = isOverdue(task, clock: clock)
+        let due = task.done || task.`repeat` != nil ? nil : taskWhen(
+            scheduledAt: nil, dueOn: task.due_on, dueAt: task.due_at, clock: clock
+        )?.day
+        let visit = visitWhen(task.scheduled_at, clock: clock)?.day
+        dueBeforeVisit = due.flatMap { day in day >= clock.today && visit.map { $0 > day } == true ? day : nil }
     }
+
+    /// The day it is due, when its visit comes later and that day can still be met. A task that
+    /// repeats breaks no promise: the repeat made its due date.
+    let dueBeforeVisit: String?
 
     /// A visit that has passed isn't late.
     var isLate: Bool { overdue && when?.booked == false }
@@ -56,8 +65,9 @@ struct DatedTask: Identifiable, Sendable {
             return AppStrings.translate(locale, "contactsTasks.doneWhen", ["when": said])
         }
         guard let when else { return nil }
-        let said = formatWhen(when, clock: clock, underHeading: underHeading && !overdue, locale: locale)
-        if said.isEmpty { return nil }
+        let said = formatWhen(when, clock: clock, underHeading: underHeading && !isLate, locale: locale)
+        // Under its own day its word is enough: a bare time there is a visit, with somebody going.
+        if said.isEmpty { return AppStrings.translate(locale, "contactsTasks.dueOnly") }
         if when.booked { return said }
         if overdue && underHeading { return said.prefix(1).uppercased() + said.dropFirst() }
         return AppStrings.translate(

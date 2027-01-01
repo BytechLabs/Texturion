@@ -98,7 +98,8 @@ internal fun ContactPanelSheet(
     onDismiss: () -> Unit,
     /** #726: whether this member may add a lead source while picking one. */
     canAddLeadSource: Boolean = false,
-    /** With nothing open there is no line to press, and what is behind it is here. */
+    /** Opened by "Add a name", so the name is ready to type. */
+    namesFirst: Boolean = false,
 ) {
     val detail = controller.conversation ?: return
     val contact = controller.contact
@@ -151,6 +152,7 @@ internal fun ContactPanelSheet(
                                 textStyle = MaterialTheme.typography.titleMedium.copy(
                                     color = MaterialTheme.colorScheme.onSurface,
                                 ),
+                                startsFocused = namesFirst,
                             )
                         },
                         meta = {

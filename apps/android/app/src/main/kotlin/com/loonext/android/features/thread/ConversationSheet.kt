@@ -64,6 +64,7 @@ import com.loonext.android.core.model.ConversationStatus
 import com.loonext.android.core.model.MessageDirection
 import com.loonext.android.core.model.isCarrierEnforcedOptOut
 import com.loonext.android.core.model.isConversationFlaggedUrgent
+import com.loonext.android.core.model.hasTeammates
 import com.loonext.android.core.snooze.DeferralKind
 import com.loonext.android.core.snooze.isSnoozed
 import com.loonext.android.core.snooze.laterKind
@@ -138,6 +139,7 @@ internal fun ConversationSheet(
                 canOpen = false,
                 hasCatchUp = onCatchUp != null,
             ),
+            hasTeammates = controller.members.hasTeammates,
             laterChoices = laterChoices(kind, ZoneId.systemDefault(), LocalAppLocale.current) +
                 RecordSubAction(ConversationChoiceId.PICK_A_DATE, labelKey = "thread.pickADate"),
         ),

@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarPlus, UserPlus } from "lucide-react";
+import { CalendarCheck, CalendarPlus, TriangleAlert, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -8,6 +8,7 @@ import { useT } from "@/i18n/provider";
 import { sendEach } from "@/lib/api/send-each";
 import { useUpdateTask } from "@/lib/api/tasks";
 import type { Task } from "@/lib/api/types";
+import { formatScheduleDay } from "@/lib/format/time";
 import { useCanWrite } from "@/lib/hooks/use-may";
 import { cn } from "@/lib/utils";
 
@@ -19,7 +20,7 @@ import { taskAssigneeIds } from "./task-assignees";
 import type { TaskClock } from "./task-clock";
 import { dueRequest, dueWhen, taskDue } from "./task-due";
 import { isOverdue } from "./task-format";
-import { formatWhen, taskWhen, upperFirst } from "./task-when";
+import { dueBeforeVisit, formatWhen, taskWhen, upperFirst } from "./task-when";
 import { useCrewNames } from "./use-crew-names";
 
 const WHEN_CLASS =
@@ -84,11 +85,28 @@ export function InlineWhen({ task, clock, underHeading }: WhenProps) {
   const full = formatWhen(when, clock, t);
   // Only a due date carries its word, so a list of visits doesn't start every line with "Booked".
   const shown = upperFirst(formatWhen(when, clock, t, { underHeading }));
-  if (!canWrite) return <span className={READ_CLASS}>{shown}</span>;
+  const due = dueBeforeVisit(task, clock);
+  const warning = due && t("tasks.planWarnDue", { day: formatScheduleDay(due, t.locale) });
+  let news = warning;
+  let sign = null;
+  if (warning) {
+    sign = <TriangleAlert className="mr-1 inline size-3.5 shrink-0 align-[-2px] text-warning" strokeWidth={2} role="img" aria-label={warning} />;
+  } else if (task.confirmed_at) {
+    news = t("tasks.confirmed");
+    sign = <CalendarCheck className="mr-1 inline size-3.5 shrink-0 align-[-2px] text-success" strokeWidth={2} role="img" aria-label={news} />;
+  }
+  if (!canWrite) return <span className={READ_CLASS}>{sign}{shown}</span>;
   return (
     <>
-      <button type="button" className={WHEN_CLASS} aria-label={t("tasks.bookedWhen", { when: full })} aria-haspopup="dialog" onClick={() => setBooking({ visit: visitAhead(task, clock) })}>
-        {shown}
+      <button
+        type="button"
+        className={WHEN_CLASS}
+        aria-label={[t("tasks.bookedWhen", { when: full }), news].filter(Boolean).join(", ")}
+        title={news ?? undefined}
+        aria-haspopup="dialog"
+        onClick={() => setBooking({ visit: visitAhead(task, clock) })}
+      >
+        {sign}{shown}
       </button>
       {booking && <BookTaskDialog taskId={task.id} title={task.title} visit={booking.visit} onClose={() => setBooking(null)} />}
     </>
@@ -100,13 +118,22 @@ function InlineDue({ task, clock, underHeading }: WhenProps) {
   const update = useUpdateTask();
   const overdue = isOverdue(task, clock);
   const due = taskDue(task, clock);
-  const shown = due && formatWhen(dueWhen(due, clock), clock, t, { underHeading: underHeading && !overdue });
-  const label = due
-    ? t(overdue ? "thread.leadWasDue" : "tasks.dueWhen", { when: formatWhen(dueWhen(due, clock), clock, t) })
-    : t("tasks.addDueDate");
-  const words = shown && (underHeading ? upperFirst(shown) : label);
+  const when = due && formatWhen(dueWhen(due, clock), clock, t, { underHeading: underHeading && !overdue });
   const canWrite = useCanWrite();
-  if (!canWrite) return words && <span className={cn(READ_CLASS, overdue && "text-warning")}>{words}</span>;
+  let shown;
+  if (when === "") shown = t("tasks.dueOnly");
+  else if (when && overdue) shown = underHeading ? upperFirst(when) : t("thread.leadWasDue", { when });
+  // Its word stays under "Today" too: a bare time there is a visit, with somebody going.
+  else if (when) shown = t("tasks.dueWhen", { when });
+  let label = t("tasks.addDueDate");
+  if (due) {
+    const day = dueWhen(due, clock);
+    // What the heading says comes last, so the words on the button stay together.
+    label = shown && when && underHeading && !overdue
+      ? `${shown}, ${formatWhen({ ...day, at: null }, clock, t)}`
+      : t(overdue ? "thread.leadWasDue" : "tasks.dueWhen", { when: formatWhen(day, clock, t) });
+  }
+  if (!canWrite) return shown && <span className={cn(READ_CLASS, overdue && "text-warning")}>{shown}</span>;
 
   return (
     <DueField
@@ -121,10 +148,11 @@ function InlineDue({ task, clock, underHeading }: WhenProps) {
         type="button"
         aria-label={label}
         title={shown ? undefined : label}
+        data-without-date={shown ? undefined : ""}
         onClick={(event) => event.stopPropagation()}
         className={cn(WHEN_CLASS, overdue && "text-warning hover:text-warning", !shown && REVEAL_CLASS)}
       >
-        {words || <CalendarPlus className="size-4" strokeWidth={1.75} aria-hidden />}
+        {shown ?? <CalendarPlus className="size-4" strokeWidth={1.75} aria-hidden />}
       </button>
     </DueField>
   );

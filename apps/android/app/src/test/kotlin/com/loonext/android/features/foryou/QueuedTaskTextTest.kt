@@ -31,7 +31,7 @@ class QueuedTaskTextTest {
     fun `my visit is the date, however late the task is`() {
         val booked = task.copy(due_at = at(21, 9), overdue = true, scheduled_at = at(24, 9))
         assertEquals("Booked tomorrow 9 AM", said(booked))
-        assertEquals("Planifiée : demain 9 h", said(booked, "fr-CA"))
+        assertEquals("Planifiée : demain 9\u00A0h", said(booked, "fr-CA"))
         assertEquals(false, timing(booked)?.late)
     }
 

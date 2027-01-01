@@ -956,6 +956,7 @@ final class InboxController {
                     hasCatchUp: false
                 ),
                 assignChoices: assignChoices,
+                hasTeammates: members.hasTeammates,
                 laterChoices: laterChoices(laterKind(row.last_message?.direction), locale: locale),
                 allowedActions: row.allowed_actions
             )
@@ -1663,7 +1664,7 @@ private struct InboxList: View {
                     lineLabel: lines.first { $0.id == controller.lineId }?.label,
                     locale: appLocale
                 ),
-                canShare: canShareSavedViews,
+                canShare: canShareSavedViews && controller.members.hasTeammates,
                 onClose: { savedViewSheetOpen = false }
             )
         }
@@ -1861,7 +1862,7 @@ private struct ConversationListPane: View {
     }
 
     private func assigneeName(_ row: ConversationListItem) -> String? {
-        guard let userId = row.assigned_user_id else { return nil }
+        guard let userId = row.assigned_user_id, controller.members.hasTeammates else { return nil }
         if let name = controller.members.first(where: { $0.user_id == userId })?.display_name,
            !name.isBlank {
             return name
@@ -1944,7 +1945,7 @@ private struct ConversationListPane: View {
                     }
                     .tint(BrandColor.swipeDone)
                 }
-                if !selecting, let onAssign {
+                if !selecting, controller.members.hasTeammates, let onAssign {
                     Button {
                         Haptics.tap()
                         onAssign(row)
@@ -2247,7 +2248,7 @@ private func parseHexColor(_ hex: String) -> Color? {
 
 /// #711: everything that narrows the inbox beyond the status, behind the Filter button.
 @MainActor
-private struct InboxFilterSheet: View {
+struct InboxFilterSheet: View {
     let controller: InboxController
     let meUserId: String
     let lines: [(id: String, label: String)]
@@ -2293,27 +2294,29 @@ private struct InboxFilterSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section(heading: AppStrings.translate(appLocale, "inbox.filterGroupAssignee")) {
-                    option(
-                        AppStrings.translate(appLocale, "inbox.filterAnyone"),
-                        selected: !controller.assignedToMe && controller.assigneeUserId == nil && !controller.unassignedOnly
-                    ) {
-                        controller.setAssigneeFilter(nil)
-                    }
-                    option(
-                        AppStrings.translate(appLocale, "inbox.forYouSectionUnassigned"),
-                        selected: controller.unassignedOnly
-                    ) {
-                        controller.setUnassignedFilter()
-                    }
-                    ForEach(controller.members.filter { $0.deactivated_at == nil }, id: \.user_id) { member in
+                if controller.members.hasTeammates {
+                    Section(heading: AppStrings.translate(appLocale, "inbox.filterGroupAssignee")) {
                         option(
-                            memberName(member),
-                            selected: controller.assigneeUserId == member.user_id ||
-                                (controller.assignedToMe && member.user_id == meUserId),
-                            member: member
+                            AppStrings.translate(appLocale, "inbox.filterAnyone"),
+                            selected: !controller.assignedToMe && controller.assigneeUserId == nil && !controller.unassignedOnly
                         ) {
-                            controller.setAssigneeFilter(member)
+                            controller.setAssigneeFilter(nil)
+                        }
+                        option(
+                            AppStrings.translate(appLocale, "inbox.forYouSectionUnassigned"),
+                            selected: controller.unassignedOnly
+                        ) {
+                            controller.setUnassignedFilter()
+                        }
+                        ForEach(controller.members.filter { $0.deactivated_at == nil }, id: \.user_id) { member in
+                            option(
+                                memberName(member),
+                                selected: controller.assigneeUserId == member.user_id ||
+                                    (controller.assignedToMe && member.user_id == meUserId),
+                                member: member
+                            ) {
+                                controller.setAssigneeFilter(member)
+                            }
                         }
                     }
                 }
@@ -2954,7 +2957,8 @@ private struct BulkSelectionBar: View {
             RecordAction(id: "mark-read", labelKey: "inbox.bulkMarkRead", group: .state),
             RecordAction(
                 id: "assign", labelKey: "recordMenu.assign", group: .state,
-                allowed: viewer.canWrite, submenu: controller.assignChoices
+                allowed: viewer.canWrite && controller.members.hasTeammates,
+                submenu: controller.assignChoices
             ),
             RecordAction(id: "spam", labelKey: "inbox.bulkSpam", group: .danger),
             RecordAction(
@@ -3059,6 +3063,7 @@ extension InboxList {
             activeId: matching?.id,
             canSaveCurrent: controller.activeFilterCount > 0 && matching == nil,
             canShare: canShareSavedViews,
+            hasTeammates: controller.members.hasTeammates,
             onApply: { id in
                 if let view = views.first(where: { $0.id == id }) { controller.applyView(view) }
             },

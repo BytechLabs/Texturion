@@ -77,8 +77,8 @@ struct NewTaskSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     if !alreadyMade.isEmpty { alreadyMadeList }
-                    if let quote = draft.quote { TaskQuote(text: quote) }
                     titleField
+                    if let quote = draft.quote { TaskQuote(text: quote) }
                     TaskFields(values: values(task), actions: actions(task), choices: choices, isForm: true)
                 }
                 .padding(.horizontal, 18)
@@ -413,7 +413,7 @@ func customerSearch(graph: AppGraph, companyId: String) -> @MainActor (String) a
     }
 }
 
-/// Somebody's own words, set back a little.
+/// Somebody's own words. Without a box, so nobody takes them for the field above.
 struct TaskQuote: View {
     let text: String
 
@@ -423,8 +423,7 @@ struct TaskQuote: View {
             .foregroundStyle(BrandColor.muted700)
             .multilineTextAlignment(.leading)
             .lineLimit(4)
-            .padding(12)
+            .padding(.horizontal, 15)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(BrandColor.insetDeep, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }

@@ -12600,3 +12600,56 @@ A text or a missed call from a customer who belongs to one person told only that
 - **When we can't find out, everybody is told.** One alert too many is better than none.
 - **An email goes first to people no alert reaches.** One message emails three people at most.
 - A customer without a name is shown by the number they wrote or called from, written as a phone number.
+
+## D327 - a visit after the day its task is due says so (amends D273)
+
+"Book all" and "Move day" could put a visit after the day a task was due, and nothing said so. And a task booked again after its due date had passed stayed under "Overdue" with a new visit in the calendar.
+
+- **A visit that comes after a due date that can still be met has an amber triangle**: while it is booked or moved, with "After its due date, Tue, Dec 29", and afterwards in the task list and on the task's page. It is a warning. Booking it goes ahead.
+- **Once a due date has passed, the visit is the date to go by.** A task booked again isn't late, isn't under "Overdue" and isn't counted as late. Nobody gets an alert that it is overdue, and the morning summary leaves it to the day of its visit.
+- **In the task list a bare time is a visit, with somebody going.** Work that is only due says "Due", also under "Today" and "Tomorrow".
+- **Only what is out of the ordinary has a sign before the time**: the triangle, or the calendar with a tick when the customer confirmed. A sign on every row said nothing.
+
+## D332 - a short name for a task made from a text
+
+A task made from a text took the whole text as its name, so "Hi, our furnace stopped blowing warm air. Can you come look this week? We're at 22 Elm St. Rita Moreau" stood in the task list, over the conversation and on the booking.
+
+- **It is named after what is wrong or wanted**: "Furnace stopped blowing warm air". The greeting, who writes, when it suits and the way of asking are left out, in English and French. The sentence about the work is taken wherever it stands, and a long one stops at a comma or a word.
+- **It never turns what they said around.** "We have no hot water" is "No hot water", and a text that says little stays as it is.
+- **The whole text stands under the name in the form and on the task, where it says more than the name.** "No hot water" isn't there twice: the task then only leads back to the text. The name is in its field, to change before the task is made.
+- **It is made by rules on the phone or in the browser, not by Lou.** It is there at once, also without a signal, costs nothing, and the same text gives the same name on the website, Android and iPhone.
+- **Somebody without a name is their number** on a task and in the task list, and "Add a name" opens ready to type.
+
+## D336 - for somebody who works alone, nothing speaks of a crew
+
+A solo electrician read "Note, only your crew sees it", could filter the inbox by "Unassigned", was offered to assign a conversation, and had tasks standing under "Unassigned" although nobody else could do them.
+
+- **Every open task of somebody who works alone is theirs**: a new one, a repeated one, and the ones nobody had. When the last colleague leaves, the open tasks nobody has go to whoever stays. The database does it, so it holds however a task is made.
+- **Nothing offers to give work away or to share**: no "Assign to", no filter by person, no name on a row, no sharing of a saved view, no "Unassigned tasks" on For you, and no alert for the whole crew in the settings.
+- **A note is "Note to yourself"**, and its box says that the customer doesn't see it. "Only you" would stop being true the day somebody joins and reads the old notes.
+- **All of it comes back with the second person**, and nothing has to be turned on. Until the names are loaded a workspace counts as a crew, so a crew's screens never move.
+- **Where one sentence can serve everybody, there is only one.** What goes to the Trash and the emergency reply no longer name a crew for anybody.
+- What is about adding people stays as it is: the Team page, the invitation in the first steps, who is on call, and asking everyone for two-factor.
+
+## D307 - whoever says "On my way" goes on the visit (amends D245 and D296)
+
+A visit can be booked before anybody is chosen for it. Everybody may then press "On my way" (D296), and the task said two things at once: "nobody yet" in amber, and "Sam arrives about 9:20 AM" under it. The Planner said only the first, so the office could send a second person.
+
+- **Pressing it puts them on today's visit when nobody was chosen for it.** From then on the task, the Planner, For you and their calendar all say who goes. The customer hears nothing more, and a yes they gave stays.
+- **It only fills an empty place.** With somebody on the visit, with a visit of their own at this customer today, or with two that nobody is on, nothing changes.
+- **It is still no status.** "On the road" is read from the text, as before. Who goes is a fact about the plan, and somebody driving there is the best answer to it.
+- **The text comes first.** It is sent before the visit is touched, and goes out even if the visit can't be changed.
+- The server does this for every text that says it, so the conversation, the task and all three apps behave the same.
+
+## D313 - "Running late" pushes the rest of the day back
+
+A job runs over at eleven. The painter then has four more visits, each booked by hand, and a customer waiting at each. Moving them took a form for each visit, and the text about a change says only the new time. So nobody did it, and the customers called.
+
+- **Two ways in, where somebody already is.** On the visit they are driving to it stands under "On my way". The office, or whoever has a phone in hand, finds it behind a name on today in the Planner. It is offered only while that person has a visit left that they can still be late for.
+- **One question: how much later.** 30 minutes, 1 hour or 2 hours. The new times show at once, with the old ones, before anything is saved. Only visits that move are listed.
+- **Free time takes up the delay.** The next visit moves by all of it. A later one moves only as far as it has to, with half an hour left for the road, so a gap at lunch saves the afternoon.
+- **Work that has been going on for half an hour stays where it is.** So does the visit's length. Everybody on a visit moves with it.
+- **The customers are texted when somebody presses Send**, as after any other change. "Brightside Plumbing is running late, sorry. Your appointment is now at about 4:00 PM." Without Send nobody hears anything.
+- **A visit whose customer can't be texted says so**, so that somebody calls them. The question after it then doesn't name them again.
+- **Undo puts every visit back**, and a text nobody has sent yet goes with it.
+- It doesn't watch where anybody is, and no visit ever moves by itself: somebody says that they are late.

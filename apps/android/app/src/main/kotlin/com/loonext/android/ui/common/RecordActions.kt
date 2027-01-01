@@ -176,6 +176,8 @@ data class ConversationActionsInput(
     val viewer: RecordViewer,
     val surface: ConversationSurface,
     val assignChoices: List<RecordSubAction> = emptyList(),
+    /** False for somebody who works alone: there is nobody to give the conversation to. */
+    val hasTeammates: Boolean = true,
     val laterChoices: List<RecordSubAction> = emptyList(),
     /** #722: the server's status, spam and trash actions for this member; null keeps the viewer checks alone. */
     val allowedActions: List<String>? = null,
@@ -224,7 +226,7 @@ fun conversationActions(input: ConversationActionsInput): List<RecordAction> {
         ),
         RecordAction(
             ConversationActionId.ASSIGN, "recordMenu.assign", ActionGroup.STATE,
-            allowed = viewer.canWrite,
+            allowed = viewer.canWrite && input.hasTeammates,
             submenu = input.assignChoices,
         ),
         if (input.closed) {
