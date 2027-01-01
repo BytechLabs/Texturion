@@ -143,6 +143,13 @@ Resources:
                 Condition:
                   StringEqualsIgnoreCase:
                     ses:FromAddress: !Ref SenderAddress
+              # "noreply"@ with quotes is the same address, written another way.
+              - Effect: Deny
+                Action: ses:SendRawEmail
+                Resource: "*"
+                Condition:
+                  StringLike:
+                    ses:FromAddress: '*"*'
 
 Outputs:
   Region:

@@ -61,7 +61,7 @@ no second one, only a route in section A.
 
 1. Sign in to the AWS email project ([12](./12-amazon-email.md)) with `aws login`, then run
    `node scripts/amazon/gmail-key.mjs`. In that project **Systems Manager → Parameter
-   Store** then has `/loonext/gmail/username` and `/loonext/gmail/password`. **Show
+   Store** then has `/loonext/gmail-username` and `/loonext/gmail-password`. **Show
    decrypted value** shows them.
 2. Gmail → Settings → **Accounts and Import → Send mail as → Add another email address**.
 3. Name: `Loonext Support`, address `support@loonext.com`, untick "treat as alias".
