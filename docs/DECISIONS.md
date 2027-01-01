@@ -12365,3 +12365,21 @@ Moving a visit texted the customer ten minutes later. So did deleting, restoring
 - **Four kinds have their yes already**: what a person writes, now or for later, what an owner turned on in Settings, a customer's own answer to something they pressed, and what the law or a carrier requires.
 - **The database holds the rule**, in `text_has_a_yes`. A new feature that queues a text is held until it is named there, so forgetting the rule sends nothing. `nobody_is_texted_without_a_yes.test.sql` keeps the list of everything that can queue one.
 - **What was on its way without a yes when this went live** was held as well.
+
+## D321 - the same code before data leaves or money moves
+
+The proof of D308 now also guards what would do the most harm in somebody else's hands. It is the same proof, the same prompt and the same ten minutes, on all three clients.
+
+- **Data leaving:** making a copy of the workspace and downloading it, the spreadsheets of customers and tasks, and one customer's history. The list of copies shows what there is. Its links work only once somebody downloads one, for an hour.
+- **Money:** Stripe's pages for the payment method, invoices and cancelling, setting up where payouts go, and the payouts dashboard. **Somebody whose payment failed goes straight through**, because a question there could cost them their numbers.
+- **Other programs:** making an API key, adding a webhook, changing its address and replacing its secret. Its name, its events and its switch ask nothing, because they send nothing anywhere new. A connected app will ask the same way when it is allowed in.
+- **The backup owner:** naming or changing one, because that person can take the workspace over.
+- **What still asks nothing:** changing the plan, calendars, removing somebody from the team and the usage summary.
+- **Closing, handing over, giving up a number and relaxing two-factor sign-in keep a code of their own for each time.** That is stronger than ten minutes, so they don't move.
+- **Somebody who can't reach their email writes to support**, who make sure it is them first.
+
+## D322 - a released number isn't held
+
+- **A number its owner releases goes back to the phone company at once.** Holding it for somebody who may never want it back costs rent every month, and the owner of Loonext decided against that.
+- **What protects it is the question before it goes:** the number typed out, a warning that the same one can't be had again, and a code of its own.
+- The 30 days after a canceled subscription stay as they are.

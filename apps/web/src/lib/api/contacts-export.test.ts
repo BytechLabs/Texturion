@@ -1,146 +1,64 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import {
-  fetchContactsExport,
-  triggerBlobDownload,
-} from "./contacts-export";
+import { fetchContactsExport, triggerBlobDownload } from "./contacts-export";
+import { createApiClient } from "./core";
+import { fetchInputUrl } from "./test-support";
 
-const BASE = "https://api.loonext.test";
-const BOM = "﻿";
-
-function csvResponse(body: string, filename = "contacts.csv"): Response {
+function csvResponse(body: string, disposition?: string): Response {
   return new Response(body, {
-    status: 200,
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="${filename}"`,
+      ...(disposition && { "Content-Disposition": disposition }),
     },
   });
+}
+
+function server(response: Response) {
+  const fetch = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => response);
+  const request = createApiClient({
+    baseUrl: "https://api.loonext.test",
+    getAccessToken: async () => "test-token",
+    fetch,
+  });
+  return { request, sent: () => new URL(fetchInputUrl(fetch.mock.calls[0][0])) };
 }
 
 afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("fetchContactsExport (GET /v1/contacts/export, D20 §3.1)", () => {
-  it("sends the auth + company headers and honors the current search q", async () => {
-    const fetchSpy = vi.fn(async () => csvResponse(`${BOM}name,phone\nAda,+14165550100\n`));
-    const { blob, filename } = await fetchContactsExport("company-1", "  ada  ", {
-      fetch: fetchSpy,
-      getToken: async () => "test-token",
-      baseUrl: BASE,
-    });
-
-    const [url, init] = fetchSpy.mock.calls[0] as unknown as [
-      string,
-      RequestInit,
-    ];
-    const parsed = new URL(url);
-    expect(parsed.pathname).toBe("/v1/contacts/export");
-    // The live query is trimmed and passed through ("export what I'm looking at").
-    expect(parsed.searchParams.get("q")).toBe("ada");
-    const headers = init.headers as Record<string, string>;
-    expect(headers.Authorization).toBe("Bearer test-token");
-    expect(headers["X-Company-Id"]).toBe("company-1");
-
-    // Reading bytes (not text) keeps the leading UTF-8 BOM (EF BB BF) for
-    // Excel — asserting at the byte level, since TextDecoder strips a decoded
-    // U+FEFF (exactly why the download must carry raw bytes, not a string).
+describe("the contacts as a file", () => {
+  it("holds what the search shows, with the mark Excel needs", async () => {
+    const { request, sent } = server(csvResponse("\uFEFFname\nAda\n", 'attachment; filename="crew.csv"'));
+    const { blob, filename } = await fetchContactsExport(request, "company-1", { q: "  ada  " });
+    expect(sent().pathname + sent().search).toBe("/v1/contacts/export?q=ada");
     const bytes = new Uint8Array(await blob.arrayBuffer());
     expect(Array.from(bytes.slice(0, 3))).toEqual([0xEF, 0xBB, 0xBF]);
+    expect(filename).toBe("crew.csv");
+  });
+
+  it("narrows to a tag and to the picked contacts, and leaves an empty search out", async () => {
+    const { request, sent } = server(csvResponse("name"));
+    const { filename } = await fetchContactsExport(request, "company-1", {
+      q: "  ", tagId: "tag-1", ids: ["c-1", "c-2"],
+    });
+    expect(Object.fromEntries(sent().searchParams)).toEqual({ tag_id: "tag-1", ids: "c-1,c-2" });
     expect(filename).toBe("contacts.csv");
   });
 
-  it("omits q when the search is empty (exports everything)", async () => {
-    const fetchSpy = vi.fn(async () => csvResponse("name,phone\n"));
-    await fetchContactsExport("company-1", "   ", {
-      fetch: fetchSpy,
-      getToken: async () => "test-token",
-      baseUrl: BASE,
+  it.each(["Oil", ""])("narrows to a custom field answered %j", async (value) => {
+    const { request, sent } = server(csvResponse("name"));
+    await fetchContactsExport(request, "company-1", { q: "", field: { key: "system", value } });
+    expect(Object.fromEntries(sent().searchParams)).toEqual({ field: "system", value });
+  });
+
+  it("throws the server's error on a refusal", async () => {
+    const { request } = server(
+      Response.json({ error: { code: "forbidden", message: "You can't export here." } }, { status: 403 }),
+    );
+    await expect(fetchContactsExport(request, "company-1", { q: "" })).rejects.toMatchObject({
+      name: "ApiError", code: "forbidden", message: "You can't export here.",
     });
-    const url = new URL((fetchSpy.mock.calls[0] as unknown as [string])[0]);
-    expect(url.searchParams.has("q")).toBe(false);
-  });
-
-  it("narrows the export to a tag and to a selection of contacts (#695)", async () => {
-    const fetchSpy = vi.fn(async () => csvResponse("name,phone"));
-    await fetchContactsExport(
-      "company-1",
-      "",
-      {
-        fetch: fetchSpy,
-        getToken: async () => "test-token",
-        baseUrl: BASE,
-      },
-      { tagId: "tag-1", ids: ["c-1", "c-2"] },
-    );
-    const url = new URL((fetchSpy.mock.calls[0] as unknown as [string])[0]);
-    expect(url.searchParams.get("tag_id")).toBe("tag-1");
-    expect(url.searchParams.get("ids")).toBe("c-1,c-2");
-  });
-
-  it.each(["Oil", ""])("narrows the export to a custom field answered %j", async (value) => {
-    const fetchSpy = vi.fn(async () => csvResponse("name,phone"));
-    await fetchContactsExport(
-      "company-1",
-      "",
-      { fetch: fetchSpy, getToken: async () => "test-token", baseUrl: BASE },
-      { field: { key: "system", value } },
-    );
-    const url = new URL((fetchSpy.mock.calls[0] as unknown as [string])[0]);
-    expect(url.searchParams.get("field")).toBe("system");
-    expect(url.searchParams.get("value")).toBe(value);
-  });
-
-  it("throws unauthorized without a session (never fetches)", async () => {
-    const fetchSpy = vi.fn(async () => csvResponse("x"));
-    await expect(
-      fetchContactsExport("company-1", "", {
-        fetch: fetchSpy,
-        getToken: async () => null,
-        baseUrl: BASE,
-      }),
-    ).rejects.toMatchObject({ code: "unauthorized", status: 401 });
-    expect(fetchSpy).not.toHaveBeenCalled();
-  });
-
-  it("parses the SPEC §7 error envelope on a non-2xx", async () => {
-    const fetchSpy = vi.fn(async () =>
-      Response.json(
-        {
-          error: { code: "forbidden", message: "You can't export here." },
-        },
-        { status: 403, headers: { "Content-Type": "application/json" } },
-      ),
-    );
-    await expect(
-      fetchContactsExport("company-1", "", {
-        fetch: fetchSpy,
-        getToken: async () => "test-token",
-        baseUrl: BASE,
-      }),
-    ).rejects.toMatchObject({
-      name: "ApiError",
-      code: "forbidden",
-      status: 403,
-      message: "You can't export here.",
-    });
-  });
-
-  it("falls back to contacts.csv when the server omits a filename", async () => {
-    const fetchSpy = vi.fn(
-      async () =>
-        new Response("name,phone\n", {
-          status: 200,
-          headers: { "Content-Type": "text/csv" },
-        }),
-    );
-    const { filename } = await fetchContactsExport("company-1", "", {
-      fetch: fetchSpy,
-      getToken: async () => "test-token",
-      baseUrl: BASE,
-    });
-    expect(filename).toBe("contacts.csv");
   });
 });
 
@@ -162,7 +80,7 @@ describe("triggerBlobDownload (browser download side effect)", () => {
     const revokeObjectURL = vi.fn();
     vi.stubGlobal("URL", { createObjectURL, revokeObjectURL });
 
-    const blob = new Blob([`${BOM}name,phone\n`], { type: "text/csv" });
+    const blob = new Blob([`\uFEFFname,phone\n`], { type: "text/csv" });
     triggerBlobDownload(blob, "my-contacts.csv");
 
     expect(createObjectURL).toHaveBeenCalledExactlyOnceWith(blob);

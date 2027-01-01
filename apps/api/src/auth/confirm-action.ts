@@ -68,9 +68,6 @@ export type ConfirmableAction = (typeof CONFIRMABLE_ACTIONS)[number];
  */
 const REPROVE_WINDOW_SECONDS = 5 * 60;
 
-/** One proof covers a whole round of deleting, so it lasts longer than for a single act. */
-const PROOF_WINDOW_SECONDS = 10 * 60;
-
 /** Past this many in an hour or a day, moving things to the Trash asks for proof too. */
 const DELETES_AN_HOUR = 50;
 const DELETES_A_DAY = 150;
@@ -213,59 +210,51 @@ export async function requireRecentProof(c: Context<AppEnv>): Promise<Response |
   );
 }
 
-type Proof = "given" | "authenticator" | "email";
-
 /** What a proof lasts for. The names go to the apps, which say which one they ask for. */
-export const PROVED_ACTIONS = ["delete_records", "make_admin", "change_second_step"] as const;
+export const PROVED_ACTIONS = [
+  "delete_records",
+  "make_admin",
+  "change_second_step",
+  "name_backup",
+  "export_data",
+  "open_payments",
+  "connect_app",
+] as const;
 export type ProvedAction = (typeof PROVED_ACTIONS)[number];
 
-/** Whether this sign-in proved in the last ten minutes who is asking, and if not, how it can. */
-async function recentProof(c: Context<AppEnv>): Promise<Proof> {
-  // The same rule as above: an authenticator somebody already had is the only proof
-  // that counts for them, and one added during this sign-in needs the email as well.
-  const timing = (await hasVerifiedFactor(c)) ? await secondFactorTiming(c) : "none";
-  if (timing === "before" || timing === "both") {
-    if (!within(c.get("factorProvedAt"), PROOF_WINDOW_SECONDS)) return "authenticator";
-    if (timing === "before") return "given";
-  }
-  const { data, error } = await getDb(getEnv(c.env)).rpc("api_sign_in_proved", {
-    p_user_id: c.get("userId"),
-    p_session_id: c.get("sessionId") ?? null,
-  });
-  if (error) throw new Error(`api_sign_in_proved failed: ${error.message}`);
-  return data === true ? "given" : "email";
-}
-
 /**
+ * Null when this sign-in has given proof in the last ten minutes. Otherwise the refusal to
+ * send. Sign-in asks the same question of its own, so the rule is the database's
+ * (api_missing_proof).
+ *
  * The refusal names the action, which tells an app to ask for the code itself, send
  * it to POST /v1/company/ownership/confirm and repeat the same request. An app from
  * before that shows the sentence.
  */
-function askForProof(
+export async function requireSignInProof(
   c: Context<AppEnv>,
-  proof: Exclude<Proof, "given">,
   action: ProvedAction,
-): Response {
+  { isAfterAdding = false }: { /** Adding a second step took proof already. */ isAfterAdding?: boolean } = {},
+): Promise<Response | null> {
+  const { data, error } = await getDb(getEnv(c.env)).rpc("api_missing_proof", {
+    p_user_id: c.get("userId"),
+    p_session_id: c.get("sessionId") ?? null,
+    p_after_adding: isAfterAdding,
+  });
+  if (error) throw new Error(`api_missing_proof failed: ${error.message}`);
+  if (data === null) return null;
   return errorResponse(
     c,
-    proof === "authenticator" ? "mfa_reprove_required" : "confirmation_code_required",
+    data === "authenticator" ? "mfa_reprove_required" : "confirmation_code_required",
     "This needs a code to make sure it's you. Update the app or reload the page, then try again.",
     undefined,
     action,
   );
 }
 
-async function requireRecentSignInProof(
-  c: Context<AppEnv>,
-  action: ProvedAction,
-): Promise<Response | null> {
-  const proof = await recentProof(c);
-  return proof === "given" ? null : askForProof(c, proof, action);
-}
-
-/** Before something is deleted for good. Null when this sign-in has given proof. */
+/** Before something is deleted for good. */
 export const requireDeletingProof = (c: Context<AppEnv>) =>
-  requireRecentSignInProof(c, "delete_records");
+  requireSignInProof(c, "delete_records");
 
 /** Before somebody gets a role that may delete, unless they had one already. */
 export async function requireProofToGiveRole(
@@ -275,26 +264,7 @@ export async function requireProofToGiveRole(
 ): Promise<Response | null> {
   if (!roleHasCapability(role, "records.delete")) return null;
   if (before && roleHasCapability(before, "records.delete")) return null;
-  return requireRecentSignInProof(c, "make_admin");
-}
-
-/**
- * Before a second step is added, removed, or gets new recovery codes. Null when this sign-in
- * has given proof. Sign-in asks the same question of its own when the change arrives, so the
- * rule is the database's (api_missing_proof).
- */
-export async function requireProofForSecondStep(
-  c: Context<AppEnv>,
-  { isAfterAdding = false }: { /** Adding the one just set up took proof already. */ isAfterAdding?: boolean } = {},
-): Promise<Response | null> {
-  const { data, error } = await getDb(getEnv(c.env)).rpc("api_missing_proof", {
-    p_user_id: c.get("userId"),
-    p_session_id: c.get("sessionId") ?? null,
-    p_after_adding: isAfterAdding,
-  });
-  if (error) throw new Error(`api_missing_proof failed: ${error.message}`);
-  if (data === null) return null;
-  return askForProof(c, data === "authenticator" ? "authenticator" : "email", "change_second_step");
+  return requireSignInProof(c, "make_admin");
 }
 
 /** False when `count` more would go past a limit. With proof they are always counted. */

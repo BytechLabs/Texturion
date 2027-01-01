@@ -27,7 +27,7 @@ import { z } from "zod";
 
 import { recordAuditFromRequest } from "../audit/log";
 import { requireCapability } from "../auth/company";
-import { requireActionConfirmation, requireProofForSecondStep } from "../auth/confirm-action";
+import { requireActionConfirmation, requireSignInProof } from "../auth/confirm-action";
 import { requireStepUpForEnrolled } from "../auth/step-up";
 import { sendWorkspaceMfaNotices } from "../auth/workspace-mfa-notices";
 import type { AppEnv } from "../context";
@@ -140,7 +140,7 @@ mfaRoutes.get("/mfa", async (c) => {
  */
 mfaRoutes.post("/mfa/proof", async (c) => {
   const refused = (await requireStepUpForEnrolled(c, "changing two-factor authentication"))
-    ?? (await requireProofForSecondStep(c));
+    ?? (await requireSignInProof(c, "change_second_step"));
   return refused ?? c.body(null, 204);
 });
 
@@ -163,7 +163,7 @@ async function removeEveryFactor(db: ReturnType<typeof getDb>, userId: string): 
 /** Turns two-factor off. */
 mfaRoutes.delete("/mfa", async (c) => {
   const refused = (await requireStepUpForEnrolled(c, "turning two-factor authentication off"))
-    ?? (await requireProofForSecondStep(c));
+    ?? (await requireSignInProof(c, "change_second_step"));
   if (refused) return refused;
 
   const env = getEnv(c.env);
@@ -223,7 +223,7 @@ mfaRoutes.post("/mfa/recovery-codes", async (c) => {
   }
 
   // A code takes the second step away, so new ones take the proof that removing it does.
-  const refused = await requireProofForSecondStep(c, { isAfterAdding: true });
+  const refused = await requireSignInProof(c, "change_second_step", { isAfterAdding: true });
   if (refused) return refused;
 
   const codes = generateCodes();

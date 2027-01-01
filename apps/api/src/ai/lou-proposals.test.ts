@@ -17,6 +17,7 @@ import {
   LOU_PROPOSALS_AT_ONCE,
   LOU_REACH,
   louChangeSize,
+  louDropped,
   louFollowOnce,
   louIsCustomerOf,
   louJoinProposals,
@@ -145,12 +146,26 @@ describe("a record is named by the row it was looked up as", () => {
   });
 
   it("a set of tasks is a list of rows of tasks", async () => {
-    const made = await resolve({ op: "POST /v1/tasks/bulk", body: { action: "assign", ids: ["L1.1", "L1.2"], assigned_user_id: "me" } });
+    const made = await resolve({ op: "POST /v1/tasks/bulk", body: { action: "assign", ids: ["L1.1", "L1.2"], target_user_id: "me" } });
     expect(made).toMatchObject({ ok: true, proposals: [{ body: { ids: [TASK_1, TASK_2] }, press: "careful" }] });
-    await expect(resolve({ op: "POST /v1/tasks/bulk", body: { action: "assign", ids: ["L1.1", "L3.1"], assigned_user_id: "me" } })).resolves.toEqual({
+    await expect(resolve({ op: "POST /v1/tasks/bulk", body: { action: "assign", ids: ["L1.1", "L3.1"], target_user_id: "me" } })).resolves.toEqual({
       ok: false,
       why: "wrong_kind_of_row",
     });
+  });
+
+  it("refuses a request where the route would drop a field Lou wrote, and says which", async () => {
+    // The bulk route is not strict: it reads what it knows and drops the rest, so nobody would be assigned.
+    const made = await resolve({ op: "POST /v1/tasks/bulk", body: { action: "assign", ids: ["L1.1"], assigned_user_id: "me" } });
+    expect(made).toEqual({ ok: false, why: "not_valid", problems: ["body.assigned_user_id: this operation does not take it as written here"] });
+    // What it names is a field's name, never a value.
+    expect(JSON.stringify(made)).not.toContain(USER_ME);
+    // Inside an object and inside a list too, by the path to it.
+    expect(louDropped({ a: { b: 1, c: 2 }, list: [{ d: 1 }, { e: 2 }], kept: null }, { a: { b: 1 }, list: [{ d: 1 }, {}], kept: null, filled: true }, "body")).toEqual(["body.a.c", "body.list.1.e"]);
+    expect(louDropped(null, null, "query")).toEqual([]);
+    // And it never holds two names for who the tasks go to.
+    const both = await resolve({ op: "POST /v1/tasks/bulk", body: { action: "assign", ids: ["L1.1"], assignee_ids: ["L2.1"], target_user_id: "me" } });
+    expect(both).toMatchObject({ ok: false, why: "not_valid", problems: ["assignee_ids and target_user_id are two names for one thing. Give one of them"] });
   });
 
   it("two ids of a path are each of their own table", async () => {

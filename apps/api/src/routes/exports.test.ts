@@ -208,11 +208,18 @@ describe("GET /v1/exports", () => {
         files: [{
           // Finished at 00:05 UTC, which is still the day before in Halifax.
           name: "Harbour Painting 2026-07-25.zip",
-          url: expect.stringContaining(`${env.API_ORIGIN}/export-download/${EXPORT_ID}/1?until=`),
+          // Ended already: links that work come with the one export, after proof.
+          url: expect.stringContaining(`${env.API_ORIGIN}/export-download/${EXPORT_ID}/1?until=0&`),
           size_bytes: 48_000_000,
         }],
       }],
     });
+
+    const one = await apiRequest(app, env, await auth.token(), `/v1/exports/${EXPORT_ID}`, {
+      companyId: COMPANY_ID,
+    });
+    const { files } = await one.json<{ files: { url: string }[] }>();
+    expect(Number(new URL(files[0].url).searchParams.get("until"))).toBeGreaterThan(Date.now());
   });
 
   it("numbers the zips when one would be too big", async () => {

@@ -66,6 +66,12 @@ class WorkspaceExportCardTest {
         compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
     }
 
+    private fun nextOpened(): Intent {
+        val app = shadowOf(compose.activity.application)
+        compose.waitUntil(30_000) { compose.waitForIdle(); app.peekNextStartedActivity() != null }
+        return app.nextStartedActivity
+    }
+
     @Test
     fun `one tap makes the zip and one more opens it`() {
         answer()
@@ -86,21 +92,24 @@ class WorkspaceExportCardTest {
         waitFor("Made on Dec 3, 2026. We delete it on Dec 10, 2026.")
         open()
         compose.onNodeWithText("One zip file", substring = true).assertDoesNotExist()
+        server.answer("GET /v1/exports/e1", row("ready", file(7, 48_000_000)))
         compose.onNodeWithText("Download (46 MB)").performClick()
-        val opened = shadowOf(compose.activity.application).nextStartedActivity
+        val opened = nextOpened()
         assertEquals(Intent.ACTION_VIEW, opened.action)
-        assertEquals("https://files.test/1", opened.dataString)
+        assertEquals("https://files.test/7", opened.dataString)
     }
 
     @Test
     fun `a workspace too big for one zip has a button for each part`() {
-        answer(row("ready", listOf(file(1, 1_000_000_000), file(2, 400)).joinToString(",")))
+        val both = row("ready", listOf(file(1, 1_000_000_000), file(2, 400)).joinToString(","))
+        answer(both)
+        server.answer("GET /v1/exports/e1", both)
         show()
         waitFor("Made on Dec 3, 2026. We delete it on Dec 10, 2026.")
         open()
         compose.onNodeWithText("Download 1 of 2 (954 MB)").assertIsDisplayed()
         compose.onNodeWithText("Download 2 of 2 (400 B)").performClick()
-        assertEquals("https://files.test/2", shadowOf(compose.activity.application).nextStartedActivity.dataString)
+        assertEquals("https://files.test/2", nextOpened().dataString)
     }
 
     @Test

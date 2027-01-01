@@ -320,6 +320,7 @@ export class AppProbe implements AppApi {
     );
     const existing = (listed.endpoints ?? []).find((endpoint) => endpoint.url === url);
     if (!existing) {
+      await this.#proveSignIn(args.member);
       await this.#api(args.member, "POST", "/v1/webhooks", { url, events: args.events, description: "Loonext rig robot sink" });
       return;
     }
@@ -1418,6 +1419,16 @@ export class AppProbe implements AppApi {
     if (response.status !== 401 || first.source !== "stored") return response;
     this.#signIns.forget(memberKey);
     return send((await this.#signIns.token(member)).token);
+  }
+
+  /** What the member does with the emailed code, for the steps that take it (D308). It lasts ten minutes. */
+  async #proveSignIn(memberKey: string): Promise<void> {
+    const { sub, session_id: session } = claimsOf(await this.#session(memberKey));
+    const signIn = { p_user_id: sub, p_session_id: session };
+    const code = await this.#rpc<string>("api_issue_proof_code", signIn);
+    if (!(await this.#rpc<boolean>("api_prove_sign_in", { ...signIn, p_code: code }))) {
+      throw new Error(`app probe: ${memberKey}'s own code was refused`);
+    }
   }
 
   /** A request to the local API as a member of the member's tenant. */

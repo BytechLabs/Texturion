@@ -1,10 +1,9 @@
 import { useMutation } from "@tanstack/react-query";
 
-import { publicEnv } from "@/env";
 import { useLocale } from "@/i18n/provider";
 import { useCompanyId } from "@/lib/company/provider";
-import { getAccessToken } from "@/lib/supabase/browser";
 
+import { apiFetch } from "./client";
 import { triggerBlobDownload } from "./contacts-export";
 import type { TaskListFilters } from "./task-filters";
 import { fetchTasksExport } from "./tasks-export";
@@ -15,11 +14,7 @@ export function useExportTasks() {
   const { locale } = useLocale();
   return useMutation({
     mutationFn: async (filters: TaskListFilters) => {
-      const { blob, filename } = await fetchTasksExport(companyId, filters, locale, {
-        fetch,
-        getToken: getAccessToken,
-        baseUrl: publicEnv.NEXT_PUBLIC_API_URL,
-      });
+      const { blob, filename } = await fetchTasksExport(apiFetch, companyId, filters, locale);
       triggerBlobDownload(blob, filename);
       return { filename };
     },

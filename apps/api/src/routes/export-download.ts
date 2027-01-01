@@ -17,8 +17,8 @@ import { unwrapOptional } from "./core/http";
 const LINK_PURPOSE = "loonext:export-download:v1";
 
 const LINK_ENDED = {
-  en: "This download link has ended. Open Settings, then Workspace, for a new one.",
-  fr: "Ce lien de téléchargement n’est plus valide. Ouvrez Paramètres, puis Espace de travail, pour en obtenir un nouveau.",
+  en: "This download link has ended. Update the app or reload the page, then download the copy again in Settings, under Workspace.",
+  fr: "Ce lien de téléchargement n’est plus valide. Mettez l’application à jour ou actualisez la page, puis téléchargez de nouveau la copie dans Paramètres, sous Espace de travail.",
 };
 
 interface CompanyNaming {
