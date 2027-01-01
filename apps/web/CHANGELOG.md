@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.41.0](https://github.com/BytechLabs/Texturion/compare/web-v0.40.0...web-v0.41.0) (2026-12-29)
+
+
+### Features
+
+* **web:** follow a call from one number into the shared inbox ([#1618](https://github.com/BytechLabs/Texturion/issues/1618)) ([9aeee5a](https://github.com/BytechLabs/Texturion/commit/9aeee5a861603b41b5d3a9cdddc4614cf7a0b2d1))
+
 ## [0.40.0](https://github.com/BytechLabs/Texturion/compare/web-v0.39.0...web-v0.40.0) (2026-12-28)
 
 
