@@ -16,6 +16,7 @@
  * access immediately — the team deactivation path calls
  * {@link revokeMemberTelephonyCredential}.
  */
+import { callsStillComeIn } from "@loonext/shared";
 import { Hono } from "hono";
 
 import { requireCapability } from "../auth/company";
@@ -123,7 +124,8 @@ webrtcRoutes.post("/webrtc/token", requireCapability("conversations.send"), asyn
     companiesRes,
     "company lookup",
   );
-  if (companies[0]?.subscription_status !== "active") {
+  // The phone signs in to be rung. Placing a call has its own check, in calls.ts.
+  if (!callsStillComeIn(companies[0]?.subscription_status)) {
     return errorResponse(
       c,
       "subscription_inactive",

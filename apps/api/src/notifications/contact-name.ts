@@ -10,6 +10,7 @@
  * is useless in exactly the case that matters most), and one copy quietly
  * dropping it would be invisible until somebody complained about a blank push.
  */
+import { formatPhone } from "@loonext/shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 /** The contact columns every caller selects. */
@@ -19,14 +20,15 @@ export interface ContactIdentity {
 }
 
 /**
- * The display name, or the number when the contact has no name.
+ * The display name, or the number when the contact has no name: the one this conversation
+ * is with, since somebody can have several.
  *
  * A bare number IS an identification — the crew recognises it, and it is the
  * only thing there is to say about somebody who texted for the first time an
  * hour ago.
  */
-export function contactDisplayName(contact: ContactIdentity): string {
-  return contact.name?.trim() || contact.phone_e164;
+export function contactDisplayName(contact: ContactIdentity, conversationE164?: string | null): string {
+  return contact.name?.trim() || formatPhone(conversationE164 ?? contact.phone_e164);
 }
 
 /**
@@ -43,14 +45,14 @@ export async function conversationContactName(
 ): Promise<string | null> {
   const { data, error } = await db
     .from("conversations")
-    .select("contacts(name,phone_e164)")
+    .select("contact_phone_e164,contacts(name,phone_e164)")
     .eq("company_id", companyId)
     .eq("id", conversationId)
     .limit(1);
   if (error) throw new Error(`conversation contact lookup failed: ${error.message}`);
   // Through `unknown`: PostgREST types a one-to-one embed as an array, and the
   // row it actually returns is the object.
-  const rows = (data ?? []) as unknown as { contacts: ContactIdentity | null }[];
-  const contact = rows[0]?.contacts;
-  return contact ? contactDisplayName(contact) : null;
+  const rows = (data ?? []) as unknown as { contact_phone_e164: string | null; contacts: ContactIdentity | null }[];
+  const [row] = rows;
+  return row?.contacts ? contactDisplayName(row.contacts, row.contact_phone_e164) : null;
 }

@@ -193,6 +193,17 @@ describe("#277 inbound: a paused workspace's phone does not ring the crew", () =
     expect(effects.some((effect) => effect.kind === "telnyx-answer-notice")).toBe(false);
   });
 
+  it("RP-5: a payment that is late rings as usual, and one that ended does not (D97)", async () => {
+    const late = await inboundContext({ subscriptionStatus: "past_due" });
+    expect(late.ctx.suspendedOrInactive).toBe(false);
+    expect(effectsFor(late.ctx).some((effect) => effect.kind === "telnyx-dial")).toBe(true);
+
+    for (const subscriptionStatus of ["canceled", "incomplete"]) {
+      const { ctx } = await inboundContext({ subscriptionStatus });
+      expect(ctx.suspendedOrInactive, subscriptionStatus).toBe(true);
+    }
+  });
+
   it("RP-4: the runtime ASKS for paused_at, and an absent column is not a pause", async () => {
     // How this arm dies with the whole suite green: someone edits the inbound
     // companies select and drops the column. Every row then reads undefined,

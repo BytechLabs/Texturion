@@ -1951,3 +1951,5 @@ begin
     execute format('grant execute on function %s to service_role', f);
   end loop;
 end $$;
+
+drop function pg_temp.reword(regprocedure, text, text);
