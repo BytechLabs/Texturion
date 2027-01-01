@@ -50,7 +50,7 @@ function AskForPayment({ startsOpen = true, ...props }: Partial<ComponentProps<t
   return (
     <>
       <button type="button" onClick={() => setOpen(true)}>Open</button>
-      <Form conversationId="conversation-1" {...props} open={open} onOpenChange={setOpen} />
+      <Form conversationId="conversation-1" {...props} open={open} onClose={() => setOpen(false)} />
     </>
   );
 }
@@ -95,14 +95,12 @@ it.each([
 });
 
 it("keeps the quote and operator description when the customer's language updates", () => {
-  const prefill = { amountCents: 1234, description: "First visit" };
-  const { rerender } = render(
-    <AskForPayment startsOpen={false} contactLocale="fr-CA" prefill={prefill} />,
-  );
+  const agreed = { quoteId: "quote-1", amountCents: 1234, description: "First visit" };
+  const { rerender } = render(<AskForPayment contactLocale="fr-CA" agreed={agreed} />);
   expect(screen.getByLabelText("What for")).toHaveProperty("value", "First visit");
 
   fireEvent.change(screen.getByLabelText("What for"), { target: { value: "Inspection" } });
-  rerender(<AskForPayment contactLocale="en" />);
+  rerender(<AskForPayment contactLocale="en" agreed={agreed} />);
   expect(screen.getByLabelText("What for")).toHaveProperty("value", "Inspection");
 });
 
@@ -112,7 +110,7 @@ function pick(button: string, item: string) {
 }
 
 it("shortens a long quote to what a payment can say, instead of having it refused", () => {
-  render(<AskForPayment prefill={{ amountCents: 9000, description: "x".repeat(400) }} />);
+  render(<AskForPayment agreed={{ quoteId: "quote-1", amountCents: 9000, description: "x".repeat(400) }} />);
   expect(screen.getByLabelText("What for")).toHaveProperty("value", "x".repeat(200));
 });
 
@@ -121,7 +119,7 @@ it("writes down cash instead of texting the customer", () => {
   fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "450" } });
   pick("Already paid", "Cash");
   expect(fixture.record).toHaveBeenCalledExactlyOnceWith(
-    { id: expect.any(String), amountCents: 45_000, description: "Deposit", paidBy: "cash" },
+    { id: expect.any(String), conversationId: "conversation-1", amountCents: 45_000, description: "Deposit", paidBy: "cash" },
     expect.anything(),
   );
   expect(fixture.create).not.toHaveBeenCalled();
@@ -136,7 +134,15 @@ it("lets a business without cards record what was paid and what is owed", () => 
   expect(screen.queryByText("They will receive:")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Save as owed" }));
   expect(fixture.record).toHaveBeenCalledExactlyOnceWith(
-    { id: expect.any(String), amountCents: 8000, description: "Work done", paidBy: null },
+    { id: expect.any(String), conversationId: "conversation-1", amountCents: 8000, description: "Work done", paidBy: null },
     expect.anything(),
   );
+});
+
+it("says which quote it asks for", async () => {
+  render(<AskForPayment agreed={{ quoteId: "quote-1", amountCents: 45_000, description: "Water heater" }} />);
+  fireEvent.click(screen.getByRole("button", { name: "Ask for $450" }));
+  await waitFor(() => expect(fixture.create).toHaveBeenCalledExactlyOnceWith({
+    amountCents: 45_000, description: "Water heater", quoteId: "quote-1", idempotencyKey: expect.any(String),
+  }));
 });

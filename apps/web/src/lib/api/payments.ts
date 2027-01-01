@@ -13,6 +13,7 @@
  * `keys.payments` also records why only ONE of the two is company-prefixed.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { QueryClient } from "@tanstack/react-query";
 
 import { currencyForCountry, isBillingCurrency } from "@loonext/shared";
 import type { BillingCurrency, PaidBy, PaidByHand, PaymentRequestState, PayoutReadiness } from "@loonext/shared";
@@ -22,7 +23,8 @@ import type { FailedText } from "@/lib/failed-text";
 
 import { apiFetch } from "./client";
 import { useCompany } from "./companies";
-import { keys } from "./keys";
+import { keys, moneyLeftKeys } from "./keys";
+import type { Quote } from "./quotes";
 
 export interface PayoutAccount {
   connected: boolean;
@@ -92,6 +94,18 @@ export interface OwedPayment extends PaymentRequest {
   contact: { name: string | null; phone_e164: string } | null;
 }
 
+/** Finished work they agreed a price for, and how much of it nobody has asked for (D338). */
+export interface WorkToBill {
+  quote_id: string;
+  conversation_id: string;
+  amount_cents: number;
+  currency: BillingCurrency;
+  description: string;
+  done_at: string;
+  can_ask: boolean;
+  contact: OwedPayment["contact"];
+}
+
 /** GET /v1/payments/account: every read is a Stripe call, so it is trusted for ten minutes. */
 export function usePayoutAccount(
   enabled = true,
@@ -155,6 +169,17 @@ export function usePaymentRequests(conversationId: string, enabled = true) {
   });
 }
 
+/** The quote says what is left at once, or its line would ask for the same money until it is read again. */
+function takeOffQuote(queryClient: QueryClient, queryKey: readonly unknown[], id: string | undefined, cents: number) {
+  if (!id) return;
+  queryClient.setQueryData<{ data: Quote[] }>(queryKey, (old) => old && {
+    ...old,
+    data: old.data.map((quote) => (quote.id === id && quote.to_bill_cents
+      ? { ...quote, to_bill_cents: quote.to_bill_cents > cents ? quote.to_bill_cents - cents : null }
+      : quote)),
+  });
+}
+
 export function useCreatePaymentRequest(conversationId: string) {
   const companyId = useCompanyId();
   const queryClient = useQueryClient();
@@ -162,6 +187,7 @@ export function useCreatePaymentRequest(conversationId: string) {
     mutationFn: (args: {
       amountCents: number;
       description: string;
+      quoteId?: string;
       idempotencyKey: string;
     }) =>
       apiFetch<PaymentRequest>(
@@ -170,14 +196,17 @@ export function useCreatePaymentRequest(conversationId: string) {
           method: "POST",
           companyId,
           idempotencyKey: args.idempotencyKey,
-          body: { amount_cents: args.amountCents, description: args.description },
+          body: { amount_cents: args.amountCents, description: args.description, quote_id: args.quoteId },
         },
       ),
-    onSuccess: () => {
+    onSuccess: (_, { quoteId, amountCents }) => {
+      takeOffQuote(queryClient, keys.quotes.forConversation(companyId, conversationId), quoteId, amountCents);
       void queryClient.invalidateQueries({
         queryKey: keys.payments.requests(companyId, conversationId),
       });
-      void queryClient.invalidateQueries({ queryKey: keys.payments.owed(companyId) });
+      for (const queryKey of [...moneyLeftKeys(companyId), keys.tasks.details(companyId)]) {
+        void queryClient.invalidateQueries({ queryKey });
+      }
       // The request went out as an ordinary text, so the thread has a new
       // message the timeline does not know about yet.
       //
@@ -205,23 +234,29 @@ export function useMoneyOwed() {
         data: OwedPayment[];
         total: number;
         totals: { currency: BillingCurrency; amount_cents: number }[];
+        /** Absent from an older server. */
+        to_bill?: WorkToBill[];
       }>("/v1/payment-requests", { companyId }),
     staleTime: 5 * 60_000,
   });
 }
 
 /** Money taken by hand, or an amount they still owe (`paidBy` null). No text goes out. */
-export function useRecordPayment(conversationId: string) {
+export function useRecordPayment() {
   const companyId = useCompanyId();
+  const queryClient = useQueryClient();
   const refresh = useRefreshPayments();
   return useMutation({
-    mutationFn: (args: { id: string; amountCents: number; description: string; paidBy: PaidByHand | null }) =>
-      apiFetch<PaymentRequest>(`/v1/conversations/${conversationId}/payments`, {
+    mutationFn: (args: { id: string; conversationId: string; amountCents: number; description: string; quoteId?: string; paidBy: PaidByHand | null }) =>
+      apiFetch<PaymentRequest>(`/v1/conversations/${args.conversationId}/payments`, {
         method: "POST",
         companyId,
-        body: { id: args.id, amount_cents: args.amountCents, description: args.description, paid_by: args.paidBy },
+        body: { id: args.id, amount_cents: args.amountCents, description: args.description, quote_id: args.quoteId, paid_by: args.paidBy },
       }),
-    onSuccess: () => refresh(conversationId),
+    onSuccess: (_, { conversationId, quoteId, amountCents }) => {
+      takeOffQuote(queryClient, keys.quotes.forConversation(companyId, conversationId), quoteId, amountCents);
+      refresh(conversationId);
+    },
   });
 }
 
@@ -251,7 +286,8 @@ function useRefreshPayments() {
   return (conversationId: string) => {
     for (const queryKey of [
       keys.payments.requests(companyId, conversationId),
-      keys.payments.owed(companyId),
+      ...moneyLeftKeys(companyId),
+      keys.tasks.details(companyId),
       keys.conversations.events(companyId, conversationId),
       keys.thread(companyId, conversationId),
     ]) {

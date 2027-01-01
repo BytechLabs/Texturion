@@ -12817,20 +12817,18 @@ Lou's list worked the wrong way round. A new button was not Lou's until somebody
 - **What is only a person's own is theirs to ask for:** what they have read, mute and follow, a task they follow, their saved views, their For you page and their notifications.
 - **A change that sets the whole of something waits until nothing can be lost.** Where a request may leave a field out and the app would clear it, Lou does not propose it until the server fills in what is stored.
 - **A change is proposed only once its card can show it whole.** The others are the person's to do in the app until then, and that list only gets shorter. Three settings routes wait for a written list of the fields Lou may send.
+## D338 - finished work that was quoted asks for its money (amends D223, D243 and D259)
 
-## D301 - the front desk asks what the crew needs to know
+A customer said yes to $450. The work was booked, done and ticked off, and then nothing said that nobody had asked for the $450. The green line went, and the quote left the conversation a week later. For a painter at six in the evening that is the easiest money to forget.
 
-Somebody new texts at eight in the evening that their shower leaks. The away reply says when the crew is back, and in the morning somebody still has to ask where it is, what it looks like and who they are. The next business has often answered by then.
-
-- **When somebody new texts and nobody answers, they get the owner's questions, one at a time.** It starts with the address and the name, and there is room for a third: a photo, or one the owner writes. After the last answer they are thanked, and it stops.
-- **It asks only what isn't known.** A photo or a street in what they wrote already, or a name on their contact, is not asked for.
-- **A person always comes first.** A text or a call from the crew stops it at once. In opening hours it waits 10 minutes for that, and otherwise one minute after their last text, because people write in pieces. When they wrote back to a missed-call text it is one minute as well, since nobody picked up.
-- **It never answers anything.** A question back, an emergency word, "who is this" or a stop ends it, and so do gas, fire and smoke, and the crew hears of the text as always. No price, no time and no promise ever comes from it, and there is no AI in it.
-- **One text, not two.** After hours the first question is in the same text as the away reply. When it can't ask, the away reply goes out as it always did.
-- **An answer fills in an empty name or address, never one that is there.** Only a plain answer does. Anything else stays in the conversation for a person to read. The contact's history says that the customer said it.
-- **Nobody is made to look as if they answered.** The inbox says "Automatic:" where it says "You:" for a person, for every text the app sends by itself. When that text answered a customer, the inbox shows what they wrote, because the answer is the same for everybody. The history puts automatic texts down to the automation. The conversation names it at the first question. The ones after an answer say "Sent automatically", so nobody takes them for a colleague's. A contact's history keeps one line a day for their texts and one for ours, because what was said is in the conversation.
-- **New means that nobody on the crew texted or spoke with them in the last 30 days**, that they have no open task and that they weren't asked in that time either. A short code, a toll-free number and a number abroad are never asked.
-- **It can't use up the texts a crew needs.** It takes on 10 new customers in 24 hours on Starter and 25 on Pro, and stops earlier when the hour or the month is running short. The owner gets one email a day about that.
-- **It is off until an owner turns it on.** A question can't have a link or a field in it, and has to fit in one text. The page says not to ask for card or ID numbers, because answers stay in the inbox.
-- A switch of ours, `kill:front-desk`, stops it everywhere.
-- By phone it would need a price and legal wording, so this is about texts only.
+- **Once the work is done, the conversation says "Done, $450 to bill"**, with one button that asks for it. It stands above money that is already owed, because this customer doesn't know yet.
+- **On For you it is in "Money you're owed"**, as "To bill", and counts in its total. A closed list says how many there are. Somebody can ask, write down that they paid, or say that nothing is left to bill, and the quote in the conversation offers the same three.
+- **The finished task says it too**, with the same three, for somebody who ticks it off there. It goes on saying where that money stands: owed, paid, no longer owed or nothing left to bill.
+- **What is asked for, or written down as paid, counts towards the quote it is for.** A deposit takes off its own amount, and the rest still asks. A payment after their yes that names no quote counts too, because asking a customer twice is worse than not reminding the crew. So does one that somebody called off: that was theirs to let go.
+- **"Nothing left to bill" ends it**, for work billed from another program or let go. Asking for its money after all counts more, whichever came last. It has an Undo, and the quote then says "$450, nothing left to bill", so a colleague knows why nobody is asking.
+- **Taking back a payment that was only written down puts the work back to bill.** Nobody was ever asked for it, so an open request would claim something that never happened.
+- **One job has one line, and it is the last thing that happened to it.** Once its money was asked for, the quote's line goes and the request stands for the work: what they owe, and then that they paid.
+- **A sign means one thing.** A banknote is work nobody has asked the money for, an hourglass is money the customer was asked for, and a circle with a line through it is work with nothing left to bill.
+- **Nothing is sent by itself.** The form opens filled in, and somebody presses Send (D317).
+- **Work done before this starts out settled**, so nobody opens the app to a list of old work.
+- It is no invoice, and no status of its own: it is read from the quote, its task and its payments.

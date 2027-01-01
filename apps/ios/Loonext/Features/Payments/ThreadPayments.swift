@@ -53,6 +53,8 @@ struct ThreadPaymentsHost: ViewModifier {
                     canText: MemberRole.has(role, Capability.conversationsSend),
                     onChanged: {
                         await created.reloadRequests()
+                        // Money for finished work changes what its quote still asks for (D338).
+                        await money.quotes?.load()
                         onSent()
                     }
                 )
@@ -69,7 +71,7 @@ struct ThreadPaymentsHost: ViewModifier {
                 guard tick > 0 else { return }
                 Task { await money.payments?.reloadRequests() }
             }
-            .sheet(isPresented: Bindable(money).isAsking, onDismiss: { money.prefill = nil }) {
+            .sheet(isPresented: Bindable(money).isAsking, onDismiss: { money.agreed = nil }) {
                 if let model = money.payments, let account = model.account {
                     form(model, account)
                 }
@@ -80,15 +82,25 @@ struct ThreadPaymentsHost: ViewModifier {
         // Hoisted into locals with an explicit type rather than written inline. A
         // `@MainActor` function type is implicitly `@Sendable` and an `async` closure
         // literal needs its contextual type to pick that up.
+        let agreed = money.agreed
+        // Only on a real send. A refusal added no message.
+        let asked: @MainActor (Int) -> Void = { cents in
+            // At once, or its line would ask for the same money until it is read again.
+            if let agreed { money.quotes?.takeOff(cents, from: agreed.quoteId) }
+            onSent()
+        }
         let send: @MainActor (Int, String, String) async -> String? = { cents, description, key in
-            let refusal = await model.create(amountCents: cents, description: description, idempotencyKey: key)
-            // Only on a real send. A refusal added no message.
-            if refusal == nil { onSent() }
+            let refusal = await model.create(
+                amountCents: cents, description: description, idempotencyKey: key, quoteId: agreed?.quoteId
+            )
+            if refusal == nil { asked(cents) }
             return refusal
         }
         let record: @MainActor (Int, String, String, String?) async -> String? = { cents, description, id, paidBy in
-            let refusal = await model.record(amountCents: cents, description: description, id: id, paidBy: paidBy)
-            if refusal == nil { onSent() }
+            let refusal = await model.record(
+                amountCents: cents, description: description, id: id, paidBy: paidBy, quoteId: agreed?.quoteId
+            )
+            if refusal == nil { asked(cents) }
             return refusal
         }
         return AskForPaymentSheet(
@@ -96,7 +108,7 @@ struct ThreadPaymentsHost: ViewModifier {
             businessName: businessName,
             currency: moneyCurrency(account: account, country: country),
             messageLocale: messageLocale,
-            prefill: money.prefill,
+            agreed: agreed,
             onSend: send,
             onRecord: record,
             onDismiss: { money.isAsking = false }
@@ -104,9 +116,11 @@ struct ThreadPaymentsHost: ViewModifier {
     }
 }
 
-/// What an accepted quote puts in the form: the price and the work the customer
-/// agreed to. Still editable, because a deposit is often part of a quote.
+/// What an accepted quote puts in the form: the work the customer agreed to, and how much
+/// of its price is left. Still editable, because a deposit is often part of a quote.
 struct PaymentPrefill: Equatable, Sendable {
+    /// What is asked for counts towards this one (D338).
+    let quoteId: String
     let amountCents: Int
     let description: String
 }
@@ -218,7 +232,8 @@ final class ThreadPaymentsModel {
     func create(
         amountCents: Int,
         description: String,
-        idempotencyKey: String
+        idempotencyKey: String,
+        quoteId: String?
     ) async -> String? {
         do {
             let created = try await payments.createRequest(
@@ -226,7 +241,8 @@ final class ThreadPaymentsModel {
                 conversationId: conversationId,
                 amountCents: amountCents,
                 description: description,
-                idempotencyKey: idempotencyKey
+                idempotencyKey: idempotencyKey,
+                quoteId: quoteId
             )
             // Prepended rather than refetched: the row is already the server's
             // answer, and the strip must show it the instant the sheet closes.
@@ -241,7 +257,9 @@ final class ThreadPaymentsModel {
     }
 
     /// Written down, not texted. Returns the server's refusal, or nil on success.
-    func record(amountCents: Int, description: String, id: String, paidBy: String?) async -> String? {
+    func record(
+        amountCents: Int, description: String, id: String, paidBy: String?, quoteId: String?
+    ) async -> String? {
         do {
             try await payments.record(
                 companyId: companyId,
@@ -249,7 +267,8 @@ final class ThreadPaymentsModel {
                 id: id,
                 amountCents: amountCents,
                 description: description,
-                paidBy: paidBy
+                paidBy: paidBy,
+                quoteId: quoteId
             )
             await reloadRequests()
             return nil
@@ -316,7 +335,7 @@ func paymentLine(
     }
     var line = MoneyLine(
         id: request.id,
-        rank: state == .disputed || failed != nil ? 0 : (owed || state == .requested ? 2 : 6),
+        rank: state == .disputed || failed != nil ? 0 : (owed || state == .requested ? 3 : 7),
         symbol: wasReminded(request) ? "paperplane" : paymentSymbol(state),
         tone: isLate(request) ? .late : paymentTone(state),
         title: title,
@@ -364,7 +383,8 @@ func paymentLine(
 
 private func paymentSymbol(_ state: PaymentRequestState) -> String {
     switch state {
-    case .requested, .expired: return "banknote"
+    // The next step is theirs. The banknote is for work nobody has asked the money for yet.
+    case .requested, .expired: return "hourglass"
     case .paid: return "checkmark.seal"
     case .cancelled: return "nosign"
     case .refunded, .disputed: return "exclamationmark.triangle"
@@ -422,13 +442,13 @@ private func paymentNote(_ request: PaymentRequest, locale: String?) -> String? 
    business will actually receive.
  */
 @MainActor
-private struct AskForPaymentSheet: View {
+struct AskForPaymentSheet: View {
     /// Whether a card can pay it, or it can only be written down.
     let canCharge: Bool
     let businessName: String?
     let currency: BillingCurrency
     let messageLocale: String
-    let prefill: PaymentPrefill?
+    let agreed: PaymentPrefill?
     /// Returns the server's refusal, or nil on success.
     let onSend: @MainActor (Int, String, String) async -> String?
     /// The same, for money written down: the last value is how they paid, or nil when they still owe it.
@@ -587,9 +607,9 @@ private struct AskForPaymentSheet: View {
         // #228: the Smart Default, in the reader's language. Guarded on empty so
         // a re-appearance never overwrites what somebody has typed.
         .onAppear {
-            if let prefill, amountText.isEmpty {
-                amountText = typedAmount(prefill.amountCents)
-                description = prefill.description
+            if let agreed, amountText.isEmpty {
+                amountText = typedAmount(agreed.amountCents)
+                description = agreed.description
             }
             if description.isEmpty {
                 description = AppStrings.translate(

@@ -4,7 +4,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.runtime.Composable
@@ -90,7 +90,7 @@ internal fun paymentLine(
         if (row.can("remind") && failed == null) more += LineAction(t("quotes.remind")) { changer.remind(row) }
         val receipt = row.receipt_text
         if (receipt != null && onWrite != null) more += LineAction(t("payments.textReceipt")) { onWrite(receipt) }
-        if (row.can("mark_unpaid")) more += LineAction(t("payments.notPaid")) { changer.markUnpaid(row) }
+        if (row.can("mark_unpaid")) more += LineAction(t("payments.notPaid")) { changer.markUnpaid(row.id) }
         if (row.allowed_actions?.contains("cancel") ?: Payments.cancellable(state)) {
             more += LineAction(t("payments.cancelRequest"), destructive = true) { changer.cancel(row) }
         }
@@ -115,14 +115,15 @@ internal fun paymentLine(
         id = row.id,
         rank = when {
             state == PaymentState.DISPUTED || failed != null -> 0
-            owed || state == PaymentState.REQUESTED -> 2
-            else -> 6
+            owed || state == PaymentState.REQUESTED -> 3
+            else -> 7
         },
         icon = when {
             failed != null -> Icons.Outlined.ErrorOutline
             reminded -> Icons.AutoMirrored.Outlined.Send
             else -> when (state) {
-                PaymentState.REQUESTED, PaymentState.EXPIRED -> Icons.Outlined.Payments
+                // The next step is theirs. The banknote is for work nobody has asked the money for yet.
+                PaymentState.REQUESTED, PaymentState.EXPIRED -> Icons.Outlined.HourglassEmpty
                 PaymentState.PAID -> Icons.Outlined.Verified
                 PaymentState.CANCELLED -> Icons.Outlined.Block
                 PaymentState.REFUNDED, PaymentState.DISPUTED -> Icons.Outlined.WarningAmber

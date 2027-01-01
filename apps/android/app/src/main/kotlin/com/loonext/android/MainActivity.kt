@@ -693,6 +693,8 @@ private fun ReadyShell(
     var sheetOpen by remember { mutableStateOf(false) }
     var sharePicker by remember(companyId) { mutableStateOf<IncomingShare?>(null) }
     var shareForThread by remember(companyId) { mutableStateOf<Pair<String, IncomingShare>?>(null) }
+    /** The conversation that is about to open, and the quote whose money it asks for (D338). */
+    var askForThread by remember(companyId) { mutableStateOf<Pair<String, String>?>(null) }
     val offline by graph.connectionWatch.offline.collectAsStateWithLifecycle()
     val waitingToSend by remember(graph) { graph.outbox.rows.map { rows -> rows.any { !it.blocked } } }
         .collectAsStateWithLifecycle(initialValue = false)
@@ -708,6 +710,10 @@ private fun ReadyShell(
         }
     }
     fun push(route: Overlay) = routeStack.add(route)
+    fun askForPayment(conversationId: String, quoteId: String) {
+        askForThread = conversationId to quoteId
+        push(Overlay.Thread(conversationId))
+    }
     fun openTrash() { if (routeStack.lastOrNull() !is Overlay.Trash) push(Overlay.Trash) }
     fun openDialer(number: String) {
         routeStack.clear()
@@ -1038,6 +1044,7 @@ private fun ReadyShell(
                     onOpenThread = { conversationId, highlightMessageId, findQuery ->
                         push(Overlay.Thread(conversationId, highlightMessageId, findQuery))
                     },
+                    onAskForPayment = ::askForPayment,
                     onOpenTask = { push(Overlay.Task(it)) },
                     onOpenContact = { push(Overlay.Contact(it)) },
                     onOpenNotifications = { push(Overlay.Notifications) },
@@ -1179,6 +1186,8 @@ private fun ReadyShell(
                         conversationId = active.conversationId,
                         highlightMessageId = active.highlightMessageId,
                         findQuery = active.findQuery,
+                        askForQuoteId = askForThread?.takeIf { it.first == active.conversationId }?.second,
+                        onAsked = { askForThread = null },
                         incomingShare = shareForThread?.takeIf { it.first == active.conversationId }?.second,
                         onShareConsumed = { shareForThread = null },
                         onBack = { pop() },
@@ -1203,6 +1212,7 @@ private fun ReadyShell(
                         onOpenConversation = { conversationId, messageId ->
                             push(Overlay.Thread(conversationId, messageId))
                         },
+                        onAskForPayment = ::askForPayment,
                         // #690: a chip or a link in the task opens its target.
                         onOpenTask = { push(Overlay.Task(it)) },
                         onOpenContact = { push(Overlay.Contact(it)) },

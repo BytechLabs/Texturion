@@ -100,7 +100,10 @@ struct ForYouFixture {
         ]
         return try decode(
             """
-            {"data":[\(rows.joined(separator: ","))],"total":3,"totals":[{"currency":"usd","amount_cents":183500}]}
+            {"data":[\(rows.joined(separator: ","))],"total":3,"totals":[{"currency":"usd","amount_cents":183500}],
+             "to_bill":[{"quote_id":"b1","conversation_id":"c-b1","amount_cents":62000,"currency":"usd",
+              "description":"Replace the blower motor","done_at":"\(ago(60))","can_ask":true,
+              "contact":{"name":"Rita Gagnon","phone_e164":"+14155560152"}}]}
             """
         )
     }

@@ -38,9 +38,8 @@ final class TaskDetailModel {
     /// None of them could be read, so the task can't say it has none.
     private(set) var notesFailed = false
     private(set) var links: [TaskLink] = []
-    /// Times its customer was offered (D277).
-    private(set) var offer: VisitOffer?
-    private(set) var isChangingOffer = false
+    /// Whether the customer can pay by card. Nil until that is known.
+    private(set) var canCharge: Bool?
     /// Goes up when the task should be read again.
     private(set) var refreshes = 0
     /// Goes up when an edit is given up, so the fields go back to what is saved.
@@ -62,6 +61,11 @@ final class TaskDetailModel {
     /// Notes that did not save, and the saved ones each was written over.
     @ObservationIgnored private var unsavedNotes: [String: String] = [:]
     @ObservationIgnored private var checklistChanges = 0
+    /// Writes down that finished work was paid for, or that nothing is left to bill.
+    @ObservationIgnored private(set) lazy var moneyChanger = PaymentChanger(
+        payments: PaymentsApi(api: graph.api), companyId: companyId, canText: true,
+        onChanged: { [weak self] in await self?.load() }
+    )
     /// The words of the last "On my way" that isn't known to have gone out.
     @ObservationIgnored private var lastTold: (words: String, key: String)?
 
@@ -129,6 +133,14 @@ final class TaskDetailModel {
     // MARK: - Reading
 
     func refresh() { refreshes += 1 }
+
+    func loadPayoutAccount() async {
+        guard canCharge == nil, task?.to_bill != nil else { return }
+        let account = try? await PayoutAccountCache.shared.account(
+            companyId: companyId, using: PaymentsApi(api: graph.api)
+        )
+        canCharge = account?.resolvedReadiness == .ready
+    }
 
     func load() async {
         if case .loading = phase,
@@ -209,6 +221,10 @@ final class TaskDetailModel {
             case "message.status":
                 let changed = event.payload["message_id"]?.stringValue
                 if task == nil || changed == task?.message_id { refresh() }
+            case "quote.updated", "payment.updated":
+                // What is left to ask for on finished work.
+                let changed = event.payload["conversation_id"]?.stringValue
+                if let task, task.done, changed == task.conversation_id { refresh() }
             default:
                 break
             }

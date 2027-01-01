@@ -44,6 +44,7 @@ import { restoreComposerDraft } from "@/lib/messaging/composer-drafts";
 import { useDocumentTitle } from "@/lib/push/document-title";
 import {
   inboxHref,
+  THREAD_ASK_PARAM,
   THREAD_CALL_PARAM,
   THREAD_FIND_PARAM,
   THREAD_MESSAGE_PARAM,
@@ -100,6 +101,10 @@ function showPanel(view: PanelView | null, mode: "push" | "replace" = "push") {
 
 function closeThreadTask() {
   updateSearch((params) => params.delete(THREAD_TASK_PARAM));
+}
+
+function forgetAsk() {
+  updateSearch((params) => params.delete(THREAD_ASK_PARAM));
 }
 
 // Back to the plain thread: the anchor is dropped and the newest page loads.
@@ -427,6 +432,8 @@ function ThreadLoaded({
           if (!restoreComposerDraft(conversationId, text, "sms")) toast.info(t("thread.finishCurrentDraft"));
         }
       : undefined,
+    askFor: uuidOrNull(searchParams.get(THREAD_ASK_PARAM)),
+    onAskedFor: forgetAsk,
   });
   /** To a message, from the panel: on a phone the panel gives way to it. */
   const jumpTo = (id: string) => {

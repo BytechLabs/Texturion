@@ -10,7 +10,8 @@ import Foundation
 /// Commands (shell consumes, then clears):
 /// - `openConversationId` — open this thread. When set alongside
 ///   `pendingHighlightMessageId` (search hits), the thread scrolls to and
-///   flashes that message.
+///   flashes that message. `askForPayment` opens it with the form for finished
+///   work's money filled in (D338).
 /// - `openTaskId` — open this task's detail surface.
 /// - `openContactId` — open this contact's detail surface, at `openContactPlace` when that
 ///   was set first.
@@ -59,6 +60,7 @@ struct InboxDestination: Equatable, Sendable {
     @Published var openConversationId: String?   // command: open this thread (shell pushes a thread route, then clears)
     @Published var pendingHighlightMessageId: String?  // set alongside openConversationId by search hits only
     var pendingFindQuery: String?
+    var pendingAskForQuoteId: String?
     @Published var openTaskId: String?           // command: open this task's detail (shell pushes, then clears)
     @Published var openContactId: String?        // command: open this contact's detail (shell pushes, then clears)
     var openContactPlace: ContactPlace?
@@ -93,6 +95,12 @@ struct InboxDestination: Equatable, Sendable {
     @Published var notice: ThreadNotice?         // command: say this over whatever screen is up
     @Published var viewedConversationId: String?  // report: thread currently on screen (nil when none)
     @Published var contactsRevision: Int = 0      // report: a pushed contact detail popped — refetch the list
+
+    /// Opens the conversation with the form for what this quote has left to ask for (D338).
+    func askForPayment(conversationId: String, quoteId: String) {
+        pendingAskForQuoteId = quoteId
+        openConversationId = conversationId
+    }
 
     func say(_ text: String) {
         notice = ThreadNotice(id: Self.newNoticeId(), text: text)

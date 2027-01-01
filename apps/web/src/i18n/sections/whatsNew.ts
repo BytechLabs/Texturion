@@ -2,12 +2,8 @@
 import type { Translated } from "../translated";
 
 export const whatsNewEn = {
-  newCustomerQuestionsTitle: "New customers tell you what you need to know",
-  newCustomerQuestionsBody: "Somebody new texts and nobody can answer? They can be asked for the address, a photo and their name, one text at a time. Turn it on under Settings, Automatic texts. You choose the questions.",
-  customerPicksTitle: "Let your customer pick the time",
-  customerPicksBody: "Press “Let them pick” where you book a visit. Your customer gets one text with two or three free times and answers with a number. The visit is booked and they get a text that says so.",
-  startWithNoSignalTitle: "No signal? Keep working",
-  startWithNoSignalBody: "In the phone apps you can now add a task or text somebody new with no signal. It is saved on your phone and goes by itself once there is one. Until then it waits at the top of your list.",
+  workToBillTitle: "Finished work asks for its money",
+  workToBillBody: "When work a customer said yes to is done, the conversation, the task and For you say how much is left to bill. Press Ask for payment and the amount is filled in. Billed another way? Press Nothing left to bill.",
   textsToSeveralTitle: "See who else got a text",
   textsToSeveralBody: "When a customer sends you and somebody else the same text, it says who. Your reply goes to that customer only.",
   runningLateTitle: "Running late? Move the rest of your day",
@@ -26,15 +22,15 @@ export const whatsNewEn = {
   numberAnswersAtAGlanceBody: "Open a number and press How this number answers. Seven short rows show what it does, and whether that’s its own choice or the same as your workspace. The greeting row says which one callers hear.",
   thisWasNotMeTitle: "“This wasn’t me” stops big changes",
   thisWasNotMeBody: "When a workspace is closed, a number released, a lot deleted or a new owner offered, whoever runs it gets an email. One button signs everybody out and stops changes like that for 72 hours.",
+  codeBeforePasswordTitle: "A code before a new password",
+  codeBeforePasswordBody: "Changing your password or email address now asks for a code from your email or authenticator app first, so nobody can do it on a phone or computer you left open.",
+  askedBeforeTextingTitle: "You decide if a customer hears about it",
+  askedBeforeTextingBody: "Move, delete or restore a visit and nothing goes to the customer by itself. You see the text first and can change it. Then press Send or Don’t send. If you do neither, it waits in the conversation.",
 };
 
 export const whatsNewFr: Translated<typeof whatsNewEn> = {
-  newCustomerQuestionsTitle: "Vos nouveaux clients vous disent l’essentiel",
-  newCustomerQuestionsBody: "Un nouveau client texte et personne ne peut répondre? On peut lui demander l’adresse, une photo et son nom, un texto à la fois. Activez-le dans Réglages, Textos automatiques. Vous choisissez les questions.",
-  customerPicksTitle: "Laissez votre client choisir l’heure",
-  customerPicksBody: "Touchez « Laisser choisir » en planifiant une visite. Votre client reçoit deux ou trois heures libres et répond par un numéro. La visite est planifiée et un texto le lui confirme.",
-  startWithNoSignalTitle: "Pas de réseau ? Continuez",
-  startWithNoSignalBody: "Dans les applis, ajoutez une tâche ou écrivez à quelqu’un de nouveau même sans réseau. C’est enregistré sur le téléphone et envoyé dès que le réseau revient. D’ici là, vous le voyez en haut de la liste.",
+  workToBillTitle: "Le travail terminé réclame son paiement",
+  workToBillBody: "Quand le travail accepté par un client est terminé, la conversation, la tâche et Pour vous disent ce qu’il reste à facturer. Touchez Demander le paiement, et le montant est déjà inscrit.",
   textsToSeveralTitle: "Voyez qui d’autre a reçu un texto",
   textsToSeveralBody: "Quand un client vous envoie un texto à vous et à d’autres, on vous dit à qui. Votre réponse va à ce client seulement.",
   runningLateTitle: "En retard ? Repoussez le reste de la journée",
@@ -53,4 +49,8 @@ export const whatsNewFr: Translated<typeof whatsNewEn> = {
   numberAnswersAtAGlanceBody: "Ouvrez un numéro et touchez Comment ce numéro répond. Sept courtes lignes montrent ce qu’il fait, et si c’est son propre choix ou celui de l’espace de travail. L’accueil dit lequel est entendu.",
   thisWasNotMeTitle: "« Ce n’était pas moi » bloque les gros changements",
   thisWasNotMeBody: "Fermeture, numéro libéré, suppressions en masse, nouveau propriétaire : ceux qui gèrent l’espace reçoivent un courriel. Un bouton déconnecte tout le monde et bloque ces changements pendant 72 heures.",
+  codeBeforePasswordTitle: "Un code avant un nouveau mot de passe",
+  codeBeforePasswordBody: "Changer votre mot de passe ou votre adresse courriel demande maintenant un code reçu par courriel ou de votre application, pour que personne ne le fasse sur un appareil resté ouvert.",
+  askedBeforeTextingTitle: "Vous décidez si le client est averti",
+  askedBeforeTextingBody: "Déplacez, supprimez ou restaurez une visite : rien ne part tout seul. Vous voyez le texto et pouvez le modifier, puis touchez Envoyer ou Ne pas envoyer. Sans réponse, il attend dans la conversation.",
 };

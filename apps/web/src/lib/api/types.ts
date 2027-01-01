@@ -30,6 +30,8 @@ import type {
 import { pricingEn } from "@/i18n/marketing/pricing";
 import type { LinkedAccount } from "@/lib/auth/identities";
 
+import type { PaymentRequest } from "./payments";
+
 /**
  * #348: GET /v1/numbers/access/explain/:userId — what one member reaches on
  * every number, and which rule decided it. Owner/admin only.
@@ -184,10 +186,8 @@ export type ConversationEventType =
   //                                 amount_refunded_cents, currency, description }
   //   payment_disputed   payload: as refunded (actor NULL)
   //
-  // Only the middle three are BROADCAST (`PAYMENT_EVENT_TYPES` in
-  // lib/realtime/events.ts, pinned to the migration's trigger `WHEN`); all five
-  // are narrated, because narration is about what the timeline READS and the
-  // broadcast is about what arrives without a fetch.
+  // All five are broadcast (`PAYMENT_EVENT_TYPES` in lib/realtime/events.ts,
+  // pinned to the migration's trigger `WHEN`) and narrated.
   | "payment_requested"
   | "payment_paid"
   | "payment_cancelled"
@@ -1636,6 +1636,12 @@ export interface TaskDetail extends Task {
   visits?: TaskVisit[];
   /** Finished, and it comes back: the next one nobody has done. Optional for older servers. */
   next_task?: Pick<Task, "id" | "due_at" | "due_on" | "scheduled_at"> | null;
+  /** Finished, and nobody has asked for this much of what they agreed to (D338). */
+  to_bill?: { quote_id: string; conversation_id: string; amount_cents: number; currency: string; description: string } | null;
+  /** Once nothing is left to bill: the last thing that was asked for it. */
+  payment?: PaymentRequest | null;
+  /** Or that somebody said so. */
+  settled?: { amount_cents: number; currency: string } | null;
   /** Open, and done before: the last time it was. */
   last_task?: { id: string; done_at: string } | null;
   /** On the day of the visit. Null when there is nothing to say, and withheld at 'none'. */

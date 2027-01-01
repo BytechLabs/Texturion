@@ -178,9 +178,11 @@ standing and no facts — the business does.
 
 ## The moment it lands (#607)
 
-**The three post-payment events are live.** A `payment_paid`, `payment_refunded`
-or `payment_disputed` row landing in `conversation_events` publishes a broadcast,
-and the strip above the composer moves without anybody refreshing. Until #607 it
+**The five payment events are live.** A `payment_requested`, `payment_cancelled`,
+`payment_paid`, `payment_refunded` or `payment_disputed` row landing in
+`conversation_events` publishes a broadcast, and the strip above the composer moves
+without anybody refreshing. The first two joined with D338, so that what is left to
+ask for about finished work is the same on everybody's screen. Until #607 it
 did not: this document's "what this deliberately does not have" list led with
 *"any live signal that a customer paid"*, which was true when it was written and
 described somebody standing in a driveway pulling to refresh to find out whether
@@ -192,8 +194,8 @@ they could start work.
 | Topic | `company:{company_id}:number:{phone_number_id}` — the thread's line, never the workspace |
 | Payload | `{ conversation_id, payment_request_id, type }` |
 
-`type` is the `conversation_event_type` label VERBATIM — `payment_paid`,
-`payment_refunded`, `payment_disputed`. A trimmed `paid`/`refunded` would be a
+`type` is the `conversation_event_type` label VERBATIM, such as `payment_paid` or
+`payment_refunded`. A trimmed `paid`/`refunded` would be a
 third vocabulary beside the SQL enum and the API union that
 `scripts/check-conversation-events.mjs` already holds equal in both directions,
 and a list written three times is the one that drifts.

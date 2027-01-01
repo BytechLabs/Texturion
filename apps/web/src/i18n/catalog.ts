@@ -279,7 +279,7 @@ const paymentsFr: Translated<typeof paymentsEn> = {
   notPaid: "Marquer non payé",
   textReceipt: "Envoyer un reçu",
   openConversation: "Ouvrir la conversation",
-  owes: "{amount} à payer",
+  owes: "{amount} dus",
   forDay: "En retard, 1 jour",
   forDays: "En retard, {days} jours",
   lateReminded: "En retard, rappel envoyé",

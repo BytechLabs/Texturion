@@ -240,6 +240,25 @@ struct MoneyOwed: Codable, Sendable {
     let data: [PaymentRequest]
     let total: Int
     let totals: [MoneyTotal]
+    /// What nobody has asked for yet, oldest first.
+    @Default<DefaultEmptyList<WorkToBill>> var to_bill: [WorkToBill]
+}
+
+/// Finished work they agreed a price for, and how much of it nobody has asked for (D338).
+struct WorkToBill: Codable, Sendable, Identifiable {
+    let quote_id: String
+    let conversation_id: String
+    let amount_cents: Int
+    let currency: String
+    let description: String
+    @Default<DefaultFalse> var can_ask: Bool
+    var contact: PaymentContact? = nil
+
+    var id: String { quote_id }
+
+    func amountLabel(locale: String?) -> String {
+        MoneyTotal(currency: currency, amount_cents: amount_cents).label(locale: locale)
+    }
 }
 
 // MARK: - The calls
@@ -298,17 +317,21 @@ struct PaymentsApi: Sendable {
         conversationId: String,
         amountCents: Int,
         description: String,
-        idempotencyKey: String
+        idempotencyKey: String,
+        /// The accepted quote it is for (D338).
+        quoteId: String? = nil
     ) async throws -> PaymentRequest {
-        try await api.post(
+        var body: [String: JSONValue] = [
+            // Cents, as an integer, named so. A float amount in dollars is
+            // how a payment feature ships a rounding bug that only shows up
+            // on some amounts.
+            "amount_cents": .number(Double(amountCents)),
+            "description": .string(description),
+        ]
+        if let quoteId { body["quote_id"] = .string(quoteId) }
+        return try await api.post(
             "/v1/conversations/\(conversationId)/payment-requests",
-            body: JSONValue.object([
-                // Cents, as an integer, named so. A float amount in dollars is
-                // how a payment feature ships a rounding bug that only shows up
-                // on some amounts.
-                "amount_cents": .number(Double(amountCents)),
-                "description": .string(description),
-            ]),
+            body: JSONValue.object(body),
             companyId: companyId,
             idempotencyKey: idempotencyKey
         )
@@ -334,16 +357,19 @@ struct PaymentsApi: Sendable {
         id: String,
         amountCents: Int,
         description: String,
-        paidBy: String?
+        paidBy: String?,
+        quoteId: String? = nil
     ) async throws {
+        var body: [String: JSONValue] = [
+            "id": .string(id),
+            "amount_cents": .number(Double(amountCents)),
+            "description": .string(description),
+            "paid_by": paidBy.map { JSONValue.string($0) } ?? .null,
+        ]
+        if let quoteId { body["quote_id"] = .string(quoteId) }
         let _: PaymentRequest = try await api.post(
             "/v1/conversations/\(conversationId)/payments",
-            body: JSONValue.object([
-                "id": .string(id),
-                "amount_cents": .number(Double(amountCents)),
-                "description": .string(description),
-                "paid_by": paidBy.map { JSONValue.string($0) } ?? .null,
-            ]),
+            body: JSONValue.object(body),
             companyId: companyId
         )
     }

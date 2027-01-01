@@ -64,6 +64,7 @@ import { TaskFields } from "./task-fields";
 import { isOverdue, taskCustomerName, taskThreadId } from "./task-format";
 import { TaskBlockers, TaskLinkPicker, TaskLinksSection } from "./task-links-section";
 import { TaskLog } from "./task-log";
+import { TaskMoney } from "./task-money";
 import { TaskNotes } from "./task-notes";
 import { OnMyWayButton, OnMyWayLine, whoIsComing } from "./task-on-my-way";
 import { againRequest, draftFromRepeat, draftToRequest, needsScopeChoice } from "./task-planning";
@@ -405,7 +406,12 @@ function TaskDetailLoaded({
           <TaskFields
             readOnly={!canWrite}
             key={undone}
-            finished={task.done && <DoneLine task={task} by={finisher} clock={clock} />}
+            finished={task.done && (
+              <>
+                <DoneLine task={task} by={finisher} clock={clock} />
+                <TaskMoney task={task} />
+              </>
+            )}
             blockers={!noAccess && <TaskBlockers taskId={task.id} />}
             onBook={canChange && !task.done && (!booked || lastVisit) ? () => setBooking({ after: lastVisit && visitStart(lastVisit, clock) }) : undefined}
             booking={!noAccess && (

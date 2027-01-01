@@ -13,12 +13,14 @@ const INBOX_LIST_PARAMS = ["status", "assignee", "line", "tag", "unread", "spam"
  * - `callSessionId`: the same, for the call's line in the stream (a task
  *   promoted from a call anchors to the call, not to the top).
  * - `taskId`: open that task in the side panel instead of the contact panel.
+ * - `askFor`: ask for the money of that quote, whose work is done (D338).
  * - `findQuery`: prefill the thread's search when opening a result.
  */
 export interface ThreadTarget {
   messageId?: string | null;
   callSessionId?: string | null;
   taskId?: string | null;
+  askFor?: string | null;
   findQuery?: string | null;
 }
 
@@ -32,6 +34,7 @@ interface InboxHrefOptions {
 export const THREAD_MESSAGE_PARAM = "message";
 export const THREAD_CALL_PARAM = "call";
 export const THREAD_TASK_PARAM = "task";
+export const THREAD_ASK_PARAM = "ask";
 export const THREAD_FIND_PARAM = "find";
 /** What is open beside or over the conversation (D245): `work`, `history` or `details`. */
 export const THREAD_PANEL_PARAM = "panel";
@@ -59,6 +62,7 @@ export function inboxHref({ conversationId, target = {}, listQuery = "", contact
   if (target.messageId) params.set(THREAD_MESSAGE_PARAM, target.messageId);
   else if (target.callSessionId) params.set(THREAD_CALL_PARAM, target.callSessionId);
   if (target.taskId) params.set(THREAD_TASK_PARAM, target.taskId);
+  if (target.askFor) params.set(THREAD_ASK_PARAM, target.askFor);
   const findQuery = target.findQuery?.trim();
   if (findQuery) params.set(THREAD_FIND_PARAM, findQuery);
   if (contactId) params.set("contact", contactId);

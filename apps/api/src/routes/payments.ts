@@ -64,6 +64,7 @@ import {
   resolvePublicLink,
   revokePublicLink,
 } from "../public-links/tokens";
+import { requireQuoteHere } from "../tasks/work-to-bill";
 import { returnApp, returnUrl } from "./app-return";
 import { insertConversationEvents } from "./core/events";
 import { parseJsonBody, pathUuid, unwrap } from "./core/http";
@@ -391,6 +392,8 @@ export const createSchema = z.object({
    */
   amount_cents: z.number().int(),
   description: z.string().min(1).max(PAYMENT_DESCRIPTION_MAX),
+  /** The quote it asks for, so the work isn't asked for twice (D338). */
+  quote_id: z.uuid().nullish(),
 });
 
 /**
@@ -417,6 +420,7 @@ paymentRequestRoutes.post(
       phoneNumberId: view.phone_number_id ?? null,
       need: "text",
     });
+    await requireQuoteHere(db, companyId, view.id, body.quote_id);
     const fromNumber = view.phone_numbers.number_e164;
     if (!fromNumber || view.phone_numbers.status !== "active") {
       throw new ApiError(
@@ -473,6 +477,7 @@ paymentRequestRoutes.post(
           amount_cents: body.amount_cents,
           currency,
           description,
+          quote_id: body.quote_id ?? null,
           stripe_account_id: account.stripe_account_id,
           expires_at: expiresAt.toISOString(),
           created_by: c.get("userId"),
@@ -1078,6 +1083,22 @@ export async function loadRequest(
     "payment request lookup",
   ) as PaymentRequestRow[];
   return rows[0] ?? null;
+}
+
+/** The last thing asked for each of these quotes (D338). A text that never went out asked for nothing. */
+export async function lastAskedFor(db: Db, companyId: string, quoteIds: string[]): Promise<Map<string, PaymentRequestRow>> {
+  if (quoteIds.length === 0) return new Map();
+  const rows = unwrap<unknown>(
+    await db
+      .from("payment_requests")
+      .select(`${REQUEST_COLUMNS},quote_id`)
+      .eq("company_id", companyId)
+      .in("quote_id", quoteIds)
+      .or("status.neq.cancelled,cancelled_by.not.is.null")
+      .order("created_at", { ascending: true }),
+    "payments for quotes",
+  ) as (PaymentRequestRow & { quote_id: string })[];
+  return new Map(rows.map(({ quote_id, ...row }) => [quote_id, row]));
 }
 
 async function loadRequestForMessage(

@@ -155,6 +155,20 @@ struct Quote: Codable, Sendable, Identifiable {
     var contact: QuoteContact? = nil
     /// The task an accepted quote became.
     var task: QuoteTask? = nil
+    /// Its work is done, and nobody has asked for this much of its price (D338).
+    var to_bill_cents: Int? = nil
+    /// Somebody said that nothing is left to bill.
+    @Default<DefaultFalse> var settled: Bool
+
+    /// The same as a row of what customers owe, while something is left to bill.
+    var workToBill: WorkToBill? {
+        to_bill_cents.map { cents in
+            WorkToBill(
+                quote_id: id, conversation_id: conversation_id, amount_cents: cents, currency: currency,
+                description: description, can_ask: true
+            )
+        }
+    }
 
     func shownStatus(now: Date = Date()) -> String {
         Quotes.effectiveStatus(status: status, expiresAt: expires_at, now: now)
@@ -191,6 +205,7 @@ struct QuoteContact: Codable, Sendable {
 struct QuoteTask: Codable, Sendable {
     let id: String
     @Default<DefaultFalse> var booked: Bool
+    @Default<DefaultFalse> var done: Bool
 }
 
 struct QuotePage: Codable, Sendable {
@@ -307,6 +322,13 @@ struct QuotesApi: Sendable {
     func setReminders(companyId: String, quoteId: String, on: Bool) async throws {
         let _: Quote = try await api.post(
             "/v1/quotes/\(quoteId)/reminders", body: JSONValue.object(["on": .bool(on)]), companyId: companyId
+        )
+    }
+
+    /// Says nothing more has to be asked for, or takes that back (D338).
+    func settle(companyId: String, quoteId: String, settled: Bool) async throws {
+        let _: Quote = try await api.post(
+            "/v1/quotes/\(quoteId)/settled", body: JSONValue.object(["settled": .bool(settled)]), companyId: companyId
         )
     }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, CircleAlert, Eye, Send } from "lucide-react";
+import { Banknote, ChevronDown, CircleAlert, Eye, Hourglass, Send } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -92,12 +92,13 @@ export function MenuRow({
   );
 }
 
-const MENU_ROW_SIGNS = { reminded: Send, opened: Eye, failed: CircleAlert, reminderLost: CircleAlert } as const;
+const MENU_ROW_SIGNS = { unbilled: Banknote, waiting: Hourglass, reminded: Send, opened: Eye, failed: CircleAlert, reminderLost: CircleAlert } as const;
 
 /**
  * What has happened since it went out, with the same sign wherever a row says
  * it: a reminder they sent is a text on its way, and a bell is only ever theirs
  * to deal with. Something late says so and stays amber, and what never arrived is red.
+ * Money nobody asked for yet has the sign its line has in the conversation.
  */
 export function MenuRowSign({ says, isLate = false }: { says: keyof typeof MENU_ROW_SIGNS; isLate?: boolean }) {
   const t = useT();
@@ -105,7 +106,7 @@ export function MenuRowSign({ says, isLate = false }: { says: keyof typeof MENU_
   const failed = says === "failed" || says === "reminderLost";
   const words = says === "failed" ? "inbox.rowNotDelivered" : `quotes.${says}` as const;
   return (
-    <span className={cn("inline-flex items-center gap-1", isLate && "font-medium text-warning", failed && "font-medium text-app-clay")}>
+    <span className={cn("inline-flex items-center gap-1", says === "unbilled" && "font-medium text-app-ink", isLate && "font-medium text-warning", failed && "font-medium text-app-clay")}>
       <Icon className="size-3" strokeWidth={1.75} aria-hidden />
       <span className="self-baseline">{t(isLate ? "payments.lateReminded" : words)}</span>
     </span>

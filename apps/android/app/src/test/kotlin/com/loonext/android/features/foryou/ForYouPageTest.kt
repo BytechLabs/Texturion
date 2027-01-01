@@ -125,13 +125,14 @@ class ForYouPageTest {
         }
         val textAgain: suspend (String) -> Unit = { MessagingRepository(server.graph.api).retry("co_1", it) }
         val payments = PaymentChanger(
-            PaymentsRepository(server.graph.api), "co_1", saves, "en", {}, undoable, { readAgain() }, textAgain.takeIf { canText },
+            PaymentsRepository(server.graph.api), QuotesRepository(server.graph.api), "co_1", saves, "en", {}, undoable, { readAgain() }, textAgain.takeIf { canText },
         )
         val quotes = QuoteChaser(
             QuotesRepository(server.graph.api), "co_1", saves, "en", {}, undoable, { readAgain() }, textAgain.takeIf { canText },
         )
         val actions = ForYouActions(
             openConversation = { pressed += "conversation $it" },
+            askForPayment = { conversation: String, quote: String -> pressed += "ask $conversation $quote" }.takeIf { canText },
             openTask = { pressed += "task $it" },
             openTasks = { pressed += "tasks $it" },
             openCalls = { pressed += "calls" },

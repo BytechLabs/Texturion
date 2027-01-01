@@ -51,6 +51,8 @@ struct TaskFieldValues {
     /// When it was finished, and by whom. There is nothing left to plan about it then, so its due date goes.
     var finished: TaskWhen?
     var finishedBy: AssigneeFace?
+    /// Where the price they agreed to stands: to bill, owed, paid or let go (D338).
+    var money: TaskMoney?
     /// The one to do next, once this one is finished.
     var nextOne: OtherTask?
     /// The last time it was done, on the one that came after.
@@ -63,6 +65,10 @@ struct TaskFieldActions {
     var book: (@MainActor (VisitAhead?) -> Void)?
     /// Has the finished work done again, that many months from now.
     var again: (@MainActor (Int) -> Void)?
+    /// Asks for the money of finished work. Nil until it is known how.
+    var bill: NextStep?
+    /// What else can be done about that money, such as writing down that they paid.
+    var money: [LineAction] = []
     let setDue: @MainActor (TaskDue?) -> Void
     let setPeople: @MainActor ([String]) -> Void
     /// Nil when the text or call a task came from decides its customer.
@@ -206,6 +212,31 @@ struct TaskFields: View {
                     ["when": words(done), "name": name ?? ""]
                 ))
             }
+        }
+        if let money = values.money {
+            TaskRowWithActions(isLate: money.tone == .late) {
+                moneyRow(money)
+            } actions: {
+                if let bill = actions.bill { NextStepButton(step: bill, tone: .good) }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func moneyRow(_ money: TaskMoney) -> some View {
+        let isLate = money.tone == .late
+        let ink = isLate ? LeadTone.late.ink : BrandColor.ink
+        let quiet = isLate ? ink : BrandColor.muted600
+        let signs: [MoneyLine.Tone: Color] = [.failed: BrandColor.destructive, .alert: NoteAmber.ink]
+        let words = actions.money.isEmpty ? Text(money.title) : titleWithArrow(money.title, "chevron.down", color: quiet)
+        let row = TaskRow(icon: money.symbol, iconColor: signs[money.tone] ?? quiet) { words.foregroundStyle(ink) }
+        if actions.money.isEmpty {
+            row
+        } else {
+            Menu { LineActionButtons(actions: actions.money) } label: { row }
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .accessibilityLabel(money.title)
         }
     }
 

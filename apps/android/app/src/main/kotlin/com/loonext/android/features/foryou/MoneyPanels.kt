@@ -3,6 +3,8 @@ package com.loonext.android.features.foryou
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.HourglassEmpty
+import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -18,7 +20,9 @@ import com.loonext.android.features.calls.missedInk
 import com.loonext.android.features.payments.MoneyOwed
 import com.loonext.android.features.payments.PaymentChanger
 import com.loonext.android.features.payments.PaymentRequest
+import com.loonext.android.features.payments.WorkToBill
 import com.loonext.android.features.payments.paidWays
+import com.loonext.android.features.payments.waysToBill
 import com.loonext.android.features.quotes.Quote
 import com.loonext.android.features.quotes.QuoteChaser
 import com.loonext.android.features.quotes.QuoteStatus
@@ -35,32 +39,73 @@ import com.loonext.android.ui.common.formatPhone
 import java.time.Duration
 import java.time.Instant
 
-/** Who still owes money, oldest first: they paid, or they need a reminder (D259). */
+/**
+ * Who still owes money, oldest first: they paid, or they need a reminder (D259).
+ * Finished work nobody asked the money for stands above it, because the customer
+ * doesn't know yet (D338).
+ */
 @Composable
 internal fun MoneyOwedPanel(
     owed: MoneyOwed,
     changer: PaymentChanger?,
     onOpenConversation: (String) -> Unit,
+    /** Null for somebody who can't text. */
+    onAsk: ((conversationId: String, quoteId: String) -> Unit)?,
 ) {
     var showsAll by rememberSaveable { mutableStateOf(false) }
-    val all = owed.data.sortedBy { it.failed_text == null }
+    val (lost, asked) = owed.data.partition { it.failed_text != null }
+    val all: List<Any> = lost + owed.to_bill + asked
     val rows = if (showsAll) all else all.firstMenuRows()
     val locale = LocalAppLocale.current
-    val late = all.count(::isLate)
+    val late = owed.data.count(::isLate)
+    // One sum for each currency.
+    val sums = (owed.totals.map { it.currency to it.amount_cents } + owed.to_bill.map { it.currency to it.amount_cents.toLong() })
+        .groupBy({ it.first }, { it.second })
     PanelSection(
         t("payments.owedTitle"),
-        figure = owed.totals.joinToString(" + ") {
-            formatMoney(it.amount_cents.toInt(), billingCurrencyOrNull(it.currency) ?: BillingCurrency.USD, locale = locale)
+        figure = sums.entries.joinToString(" + ") { (currency, cents) ->
+            formatMoney(cents.sum().toInt(), billingCurrencyOrNull(currency) ?: BillingCurrency.USD, locale = locale)
         },
-        alert = if (late > 0) t("inbox.forYouLate", "count" to late.toString()) else null,
-        failure = lostWords(all.count { it.failed_text != null }),
+        alert = listOfNotNull(
+            if (owed.to_bill.isEmpty()) null else t("inbox.forYouToBill", "count" to owed.to_bill.size.toString()),
+            if (late > 0) t("inbox.forYouLate", "count" to late.toString()) else null,
+        ).joinToString(", ").ifEmpty { null },
+        failure = lostWords(lost.size),
     ) {
         rows.forEachIndexed { index, row ->
             if (index > 0) RowDivider()
-            MoneyOwedRow(row, changer, onOpen = { onOpenConversation(row.conversation_id) })
+            when (row) {
+                is WorkToBill -> WorkToBillRow(
+                    row,
+                    changer,
+                    onAsk = onAsk?.let { ask -> { ask(row.conversation_id, row.quote_id) } },
+                    onOpen = { onOpenConversation(row.conversation_id) },
+                )
+                is PaymentRequest -> MoneyOwedRow(row, changer, onOpen = { onOpenConversation(row.conversation_id) })
+            }
         }
         if (all.size > rows.size) ShowAllRow(all.size) { showsAll = true }
     }
+}
+
+@Composable
+private fun WorkToBillRow(row: WorkToBill, changer: PaymentChanger?, onAsk: (() -> Unit)?, onOpen: () -> Unit) {
+    MenuRow(
+        title = row.contact?.let { it.name?.ifBlank { null } ?: formatPhone(it.phone_e164) } ?: row.description,
+        detail = row.description.takeIf { row.contact != null },
+        amount = formatMoney(row.amount_cents, row.money, locale = LocalAppLocale.current),
+        note = t("quotes.unbilled"),
+        noteColor = MaterialTheme.colorScheme.onSurface,
+        // The sign its line has in the conversation.
+        sign = Icons.Outlined.Payments,
+        busy = changer?.busyId == row.quote_id,
+        onOpen = onOpen,
+        actions = buildList {
+            if (changer == null || !row.can_ask) return@buildList
+            if (onAsk != null) add(LineAction(t("quotes.askForPayment"), onSelect = onAsk))
+            addAll(changer.waysToBill(row))
+        },
+    )
 }
 
 @Composable
@@ -80,7 +125,7 @@ private fun MoneyOwedRow(row: PaymentRequest, changer: PaymentChanger?, onOpen: 
             failed != null -> t(failed.note)
             reminded -> t(if (overdue) "payments.lateReminded" else "quotes.reminded")
             overdue -> t(if (since == 1L) "payments.forDay" else "payments.forDays", "days" to since.toString())
-            else -> null
+            else -> t("quotes.waiting")
         },
         noteColor = when {
             failed != null -> missedInk()
@@ -89,8 +134,9 @@ private fun MoneyOwedRow(row: PaymentRequest, changer: PaymentChanger?, onOpen: 
         },
         sign = when {
             failed != null -> Icons.Outlined.ErrorOutline
-            reminded && !sending -> Icons.AutoMirrored.Outlined.Send
-            else -> null
+            sending || overdue && !reminded -> null
+            reminded -> Icons.AutoMirrored.Outlined.Send
+            else -> Icons.Outlined.HourglassEmpty
         },
         busy = changer?.busyId == row.id,
         onOpen = onOpen,

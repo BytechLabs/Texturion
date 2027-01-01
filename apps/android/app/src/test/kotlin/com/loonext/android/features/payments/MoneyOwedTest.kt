@@ -25,6 +25,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
@@ -36,10 +37,12 @@ import com.loonext.android.features.foryou.MoneyOwedPanel
 import com.loonext.android.features.tasks.TaskTestServer
 import com.loonext.android.features.thread.MoneyLines
 import com.loonext.android.features.thread.threadPayments
+import com.loonext.android.features.quotes.QuotesRepository
 import com.loonext.android.ui.common.Saves
 import com.loonext.android.ui.common.showUndo
 import com.loonext.android.ui.theme.LoonextTheme
 import java.io.File
+import java.time.Instant
 import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -128,25 +131,35 @@ class MoneyOwedTest {
                 onUndoable = actions.undoable,
                 onSent = {},
                 formOpen = open,
-                onFormOpen = { open = it },
+                onCloseForm = { open = false },
             )
             if (!part.formOpen) MoneyLines(part.lines)
             part.panel()
         }
     }
 
-    private fun panel(dark: Boolean = false, locale: String = "en", fontScale: Float = 1f) {
+    private val asked = mutableListOf<String>()
+
+    /** Finished work nobody asked the money for (D338). */
+    private fun finished(canAsk: Boolean = true) =
+        """{"quote_id":"q1","conversation_id":"c3","amount_cents":120000,"currency":"cad","description":"Replace the panel",
+            "can_ask":$canAsk,"contact":{"name":"Rita Long","phone_e164":"+14155550166"}}"""
+
+    private fun panel(dark: Boolean = false, locale: String = "en", fontScale: Float = 1f, toBill: String = "", canText: Boolean = true, asked: String = "") {
         val who = ""","contact":{"name":"Maria Alvarez","phone_e164":"+14155550177"}"""
         val reminded = ""","contact":{"name":null,"phone_e164":"+14155550133"},"reminded_at":"2026-07-14T12:00:00Z""""
         val owed = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromString<MoneyOwed>(
-            """{"data":[${wire(extra = who)},${wire("r2", "expired", """"mark_paid"""", reminded)}],
-               "total":2,"totals":[{"currency":"cad","amount_cents":90000}]}""",
+            """{"data":[${wire(extra = who)},${wire("r2", "expired", """"mark_paid"""", reminded)}$asked],
+               "total":2,"totals":[{"currency":"cad","amount_cents":90000}],"to_bill":[$toBill]}""",
         )
         host(dark, locale, fontScale) { actions ->
             val changer = remember {
-                PaymentChanger(PaymentsRepository(server.graph.api), "co_1", Saves(server.graph), locale, actions.notice, actions.undoable, {}, null)
+                PaymentChanger(
+                    PaymentsRepository(server.graph.api), QuotesRepository(server.graph.api), "co_1", Saves(server.graph), locale,
+                    actions.notice, actions.undoable, {}, null,
+                )
             }
-            MoneyOwedPanel(owed, changer, onOpenConversation = {})
+            MoneyOwedPanel(owed, changer, onOpenConversation = {}, onAsk = { conversation: String, quote: String -> this.asked += "$conversation $quote" }.takeIf { canText })
         }
     }
 
@@ -224,15 +237,59 @@ class MoneyOwedTest {
     }
 
     @Test
+    fun `finished work nobody asked the money for stands first, and is asked for, paid or left from its row`() {
+        panel(toBill = finished())
+        assertTrue("it counts as well", shows("$2,100"))
+        assertTrue(shows("To bill"))
+        val top = { name: String -> compose.onNodeWithText(name).fetchSemanticsNode().boundsInRoot.top }
+        assertTrue(top("Rita Long") < top("Maria Alvarez"))
+        press("Rita Long")
+        shoot("to-bill-menu")
+        press("Ask for payment")
+        assertEquals(listOf("c3 q1"), asked)
+        press("Rita Long")
+        press("Paid in cash")
+        waitUntil { server.sent.isNotEmpty() }
+        val sent = server.sent.single()
+        assertTrue(sent, sent.startsWith("POST /v1/conversations/c3/payments {"))
+        assertTrue(sent, """"amount_cents":120000,"description":"Replace the panel","quote_id":"q1","paid_by":"cash"""" in sent)
+        waitUntil { shows("Undo") }
+    }
+
+    @Test
+    fun `work billed another way is left alone, and that can be taken back`() {
+        panel(toBill = finished())
+        press("Rita Long")
+        press("Nothing left to bill")
+        waitUntil { shows("Undo") }
+        press("Undo")
+        waitUntil { server.sent.size == 2 }
+        assertEquals(
+            listOf("""POST /v1/quotes/q1/settled {"settled":true}""", """POST /v1/quotes/q1/settled {"settled":false}"""),
+            server.sent.map { it.trim() },
+        )
+    }
+
+    @Test
+    fun `somebody who can't ask only sees it`() {
+        panel(toBill = finished(canAsk = false), canText = false)
+        press("Rita Long")
+        assertFalse(shows("Ask for payment"))
+        assertFalse(shows("Nothing left to bill"))
+    }
+
+    @Test
     fun `picture of the list`() {
-        panel()
+        val today = wire("r3", extra = ""","contact":{"name":"Omar Haddad","phone_e164":"+14155550147"}""").replace("2026-07-01T12:00:00Z", "${Instant.now()}")
+        panel(toBill = finished(), asked = ",$today")
+        assertTrue(shows("Waiting"))
         shoot("owed-list")
     }
 
     @Test
     @Config(qualifiers = "w320dp-h700dp-xhdpi")
     fun `picture of the list in French, dark, small and large`() {
-        panel(dark = true, locale = "fr-CA", fontScale = 1.5f)
+        panel(toBill = finished(), dark = true, locale = "fr-CA", fontScale = 1.5f)
         shoot("owed-list-fr")
     }
 

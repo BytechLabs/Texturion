@@ -381,6 +381,24 @@ final class ConversationPicturesTests: XCTestCase {
         ) { open in self.behindTheLine(open) }
     }
 
+    func testFinishedWorkAsksForItsMoney() async throws {
+        let done = quoted.replacingOccurrences(of: "viewed", with: "accepted")
+            .replacingOccurrences(of: #"["remind","revise","accept","decline","withdraw"]"#, with: "[]")
+            .replacingOccurrences(of: #""task":null"#, with: #""task":{"id":"t9","booked":true},"to_bill_cents":185000"#)
+        let answers = customer(tasks: [], owesMoney: false, quotes: [done])
+        try await keepConversation("conversation to bill", answers)
+        try await keepConversation("conversation to bill in large text", answers, size: .accessibility3)
+        try await keepBehind("conversation to bill behind the line", answers) { open in self.behindTheLine(open) }
+        try await keepPictures("conversation to bill form", height: 700) { _ in
+            AskForPaymentSheet(
+                canCharge: true, businessName: "Lee Plumbing", currency: .usd, messageLocale: "en",
+                agreed: PaymentPrefill(quoteId: "q1", amountCents: 185_000, description: "Replace the water heater"),
+                onSend: { _, _, _ in nil }, onRecord: { _, _, _, _ in nil }, onDismiss: {}
+            )
+            .background(BrandColor.canvas)
+        }
+    }
+
     func testAQuoteThatRemindsThemByItself() async throws {
         let reminds = quoted.replacingOccurrences(
             of: #""task":null"#, with: #""task":null,"auto_remind":true,"next_reminder_at":"\#(from(hours: 48))""#

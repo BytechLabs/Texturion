@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { toast } from "sonner";
 
 import { formatMoney, parseMoneyInputToCents, PAYMENT_DESCRIPTION_MAX, paymentAmountProblem, paymentAmountProblemCopy, paymentRequestSms, resolveLocale, roleHasCapability } from '@loonext/shared';
@@ -16,6 +16,13 @@ import { ApiError } from "@/lib/api/error";
 import { useCompany } from "@/lib/api/companies";
 import { useActiveCompany } from "@/lib/company/provider";
 import { useCreatePaymentRequest, useMoneyCurrency, usePayoutAccount, useRecordPayment } from "@/lib/api/payments";
+
+/** What an agreed price fills in, and the quote it belongs to. */
+export interface PaymentPrefill {
+  quoteId: string;
+  amountCents: number;
+  description: string;
+}
 
 /**
  * #224 — "that'll be $250 for the deposit", asked in the thread.
@@ -47,15 +54,14 @@ export function AskForPayment({
   conversationId,
   contactLocale,
   open,
-  onOpenChange,
-  prefill,
-  onPrefillUsed,
+  onClose,
+  agreed = null,
 }: {
   conversationId: string;
   contactLocale?: string | null;
   /** Opened from the menu beside the message box, or from an accepted quote (D243). */
   open: boolean;
-  onOpenChange: (open: boolean) => void;
+  onClose: () => void;
   /**
    * #287 — an accepted quote, opening this form with its own numbers in it.
    *
@@ -66,32 +72,24 @@ export function AskForPayment({
    *
    * EDITABLE, not locked. A deposit is often a part of the quote rather than
    * all of it, and the crew decides which.
+   *
+   * Read once: give each quote its own `key`.
    */
-  prefill?: { amountCents: number; description: string } | null;
-  /** Cleared once consumed, so reopening the form does not re-seed it. */
-  onPrefillUsed?: () => void;
+  agreed?: PaymentPrefill | null;
 }) {
   const t = useT();
   const { locale } = useLocale();
-  const [amount, setAmount] = useState("");
-  const [descriptionDraft, setDescriptionDraft] = useState<string | null>(null);
+  const [amount, setAmount] = useState(agreed ? String(agreed.amountCents / 100) : "");
+  const [descriptionDraft, setDescriptionDraft] = useState(agreed ? agreed.description.slice(0, PAYMENT_DESCRIPTION_MAX) : null);
+  // One key for one ask: a retry keeps it, and changing what is typed is another ask.
+  const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
 
-  useEffect(() => {
-    if (!prefill) return;
-    setAmount(String(prefill.amountCents / 100));
-    setDescriptionDraft(prefill.description.slice(0, PAYMENT_DESCRIPTION_MAX));
-    onOpenChange(true);
-    onPrefillUsed?.();
-  }, [prefill, onPrefillUsed, onOpenChange]);
   // The space above the composer is short on a phone, so the form opens under its
   // heading, where the way out is, and scrolls to its buttons.
   const focusAmount = useCallback((input: HTMLInputElement | null) => {
     input?.focus({ preventScroll: true });
     input?.closest("section")?.scrollIntoView({ block: "start" });
   }, []);
-  // One key for one ask: a retry keeps it, and changing what is typed is another ask.
-  const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
-
   const { role } = useActiveCompany();
   // #315: a read-only observer sees the work and never acts as the business
   // toward a customer. Asking one for money is the sharpest possible instance
@@ -102,7 +100,7 @@ export function AskForPayment({
   const account = usePayoutAccount(canAsk);
   const company = useCompany();
   const create = useCreatePaymentRequest(conversationId);
-  const record = useRecordPayment(conversationId);
+  const record = useRecordPayment();
   const canCharge = account.data?.readiness === "ready";
 
   const currency = useMoneyCurrency(canAsk);
@@ -133,7 +131,7 @@ export function AskForPayment({
   const busy = create.isPending || record.isPending;
 
   function clear() {
-    onOpenChange(false);
+    onClose();
     setAmount("");
     setDescriptionDraft(null);
     // A new key for the next one: reusing it would let the server dedupe a
@@ -144,7 +142,7 @@ export function AskForPayment({
   function writeDown(paidBy: PaidByHand | null) {
     if (cents === null || !ready) return;
     record.mutate(
-      { id: idempotencyKey, amountCents: cents, description: description.trim(), paidBy },
+      { id: idempotencyKey, conversationId, amountCents: cents, description: description.trim(), quoteId: agreed?.quoteId, paidBy },
       {
         onSuccess: () => {
           toast.success(t("payments.recorded", { amount: formatMoney(cents, currency, currency, t.locale) }));
@@ -162,6 +160,7 @@ export function AskForPayment({
       await create.mutateAsync({
         amountCents: cents,
         description: description.trim(),
+        quoteId: agreed?.quoteId,
         idempotencyKey,
       });
       toast.success(
