@@ -29,6 +29,15 @@ insert into public.phone_numbers (id, company_id, provisioning_key, country, num
   ('c0ac0000-0000-4000-8000-0000000000b1', 'c0ac0000-0000-4000-8000-0000000000c1', 'pk-c0ac-1', 'US', '+14155550331', 'active'),
   ('c0ac0000-0000-4000-8000-0000000000b2', 'c0ac0000-0000-4000-8000-0000000000c1', 'pk-c0ac-2', 'US', '+14155550332', 'active'),
   ('c0ac0000-0000-4000-8000-0000000000b3', 'c0ac0000-0000-4000-8000-0000000000c2', 'pk-c0ac-3', 'US', '+14155550333', 'active');
+-- These workspaces let crew connect apps of their own, and hold the highest
+-- numbers of how many one person connects, so the tests below can reach them.
+update public.companies set crew_apps_enabled = true
+ where id in ('c0ac0000-0000-4000-8000-0000000000c1', 'c0ac0000-0000-4000-8000-0000000000c2');
+insert into public.app_limit_rows (limit_id, applies_to, company_id, value, reason)
+select l, 'company', w.id, public.app_limit_highest(l), 'sample: a workspace that counts to the highest number'
+  from unnest(array['new_connections', 'ai_connections_at_once']) l, public.companies w
+ where w.id in ('c0ac0000-0000-4000-8000-0000000000c1', 'c0ac0000-0000-4000-8000-0000000000c2');
+
 
 -- Does the database refuse this statement? It is run as the server runs it.
 create function pg_temp.refused(p_sql text) returns boolean
@@ -92,6 +101,31 @@ end $$;
 -- A sample hash, made from a word.
 create function pg_temp.hash_of(p_word text) returns text
 language sql as $$ select encode(sha256(convert_to(p_word, 'UTF8')), 'hex') $$;
+
+-- Proof for a press: an emailed code typed now, by the one sign-in these tests have.
+create function pg_temp.proves(p_person uuid) returns void
+language sql as $$
+  insert into public.sign_in_proofs as p (user_id, session_id, code_hash, expires_at, proved_at)
+  values (p_person, '5e550000-0000-4000-8000-000000000001', 'sample', now() + interval '10 minutes', clock_timestamp())
+  on conflict (user_id, session_id) do update set proved_at = excluded.proved_at
+$$;
+
+-- A workspace presses twenty times an hour, and these tests more often.
+create function pg_temp.forgets_presses() returns void
+language sql security definer as $$ delete from public.app_counts where limit_id = 'proof_changes' $$;
+
+-- The press on Allow as the server makes it, by somebody who has just given
+-- proof, in a workspace that has not pressed this hour.
+create function pg_temp.press(p_request uuid, p_person uuid, p_company uuid, p_all_numbers boolean,
+                              p_number_ids uuid[], p_code_hash text)
+returns table (connection_id uuid, redirect_uri text, state text)
+language plpgsql as $$
+begin
+  perform pg_temp.forgets_presses();
+  perform pg_temp.proves(p_person);
+  return query select * from public.app_allow(
+    p_request, p_person, p_company, '5e550000-0000-4000-8000-000000000001', p_all_numbers, p_number_ids, p_code_hash);
+end $$;
 
 create function pg_temp.holds(p_word text) returns boolean
 language sql as $$
@@ -308,7 +342,7 @@ begin
   update public.app_connections set paused_at = null, paused_by = null where id = v_made.connection_id;
 
   -- A bot we register may manage webhooks: the rule is for a workspace's own app only.
-  perform public.app_allow(
+  perform pg_temp.press(
     public.app_allow_open('sample_bot', 'https://sample-bot.example/client.json', 'https://sample-bot.example/callback',
       array['contacts:read', 'webhooks:manage'], repeat('a', 43), 'public_api', 'sample-state', false, v_owner, v_c1,
       pg_temp.hash_of('ticket ' || gen_random_uuid()::text), clock_timestamp()),
@@ -571,7 +605,7 @@ begin
     $q$select public.company_app_create(%L, %L, 'One too many', array['contacts:read'], true, null, null, %L, 'lnx_app_1_Sample')$q$,
     v_c1, v_admin, pg_temp.hash_of('five-more')));
   perform pg_temp.must_refuse('CO-5 nor a registered app allowed after them', format(
-    $q$select public.app_allow(
+    $q$select pg_temp.press(
          public.app_allow_open('sample_bot_two', 'https://sample-bot.example/client.json', 'https://sample-bot.example/callback',
            array['contacts:read'], repeat('a', 43), 'public_api', 'sample-state', false, %L, %L,
            pg_temp.hash_of('ticket ' || gen_random_uuid()::text), clock_timestamp()),
@@ -583,7 +617,7 @@ begin
   -- The other way round: somebody who allowed that many apps today makes none.
   for v_n in 1 .. public.app_limit_highest('new_connections')
                   - (select count(*)::int from public.app_connections c where c.connected_by = v_other) loop
-    perform public.app_allow(
+    perform pg_temp.press(
       public.app_allow_open('sample_bot_' || v_n, 'https://sample-bot.example/client.json', 'https://sample-bot.example/callback',
         array['contacts:read'], repeat('a', 43), 'public_api', 'sample-state', false, v_other, v_c2,
         pg_temp.hash_of('ticket ' || gen_random_uuid()::text), clock_timestamp()),

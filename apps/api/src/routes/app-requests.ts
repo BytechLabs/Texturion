@@ -14,23 +14,28 @@
  * so opening a link leaves nothing behind. From the stored request on, the page names it by its id and
  * the database uses what was stored, never what a page sends back.
  *
- * The press on Allow is the one place a connection is made. It asks for proof
- * that this sign-in is the person's own, for every app, and only somebody who
- * may manage settings lets one in. The database holds the bot's rule again,
- * and the highest numbers of how many apps one person connects; the lower
- * numbers in force are held here.
+ * The press on Allow is the one place a connection is made, and the database
+ * holds every rule of it: whose request it is and in which workspace, who lets
+ * an app in, how many one person connects, how many presses a workspace makes
+ * in an hour, and proof that this sign-in is the person's own, given after the
+ * request was stored and after this person's last press, so that one proof
+ * lets one app in. This server asks the database what would stop a press
+ * before it makes one, so that a person hears it before a code is made, and
+ * the press asks the same step again under its lock. Only somebody who may
+ * manage settings gets as far as the database at all.
  *
  * What these answer is for one page of our own, which says it in the person's
  * language. So a refusal here is a word from a short list and no sentence.
  */
-import { effectiveAppLimit, registeredAppOfId, roleHasCapability } from "@loonext/shared";
+import { registeredAppOfId, roleHasCapability } from "@loonext/shared";
 import type { RegisteredApp } from "@loonext/shared";
 import { Hono } from "hono";
 import type { Context } from "hono";
 import { z } from "zod";
 
 import { announceAppConnected } from "../auth/account-notices";
-import { requireProofToConnectApp } from "../auth/confirm-action";
+import { signInProofRefusal } from "../auth/confirm-action";
+import { refusedWhileStopped } from "../auth/not-me";
 import { backToTheApp, checkAllowRequest } from "../connected-apps/allow-request";
 import type { AllowRequestChecked } from "../connected-apps/allow-request";
 import { ALLOW_TICKET_LASTS_SECONDS, readAllowTicket } from "../connected-apps/allow-ticket";
@@ -60,6 +65,8 @@ export const APP_REQUEST_REFUSALS = Object.freeze({
   too_many_today: 409,
   /** This person has as many of their own apps connected as one person may. */
   too_many_at_once: 409,
+  /** This workspace pressed Allow as often as one may in an hour. */
+  too_many_changes: 429,
   /** This person opened the Allow page as often as anybody may in a minute. */
   wait: 429,
   /** We switched this app off, or every app. */
@@ -75,35 +82,83 @@ const RETRY_AFTER_SECONDS: Readonly<Partial<Record<AppRequestRefusal, number>>> 
   busy: APP_TOKENS_BUSY_RETRY_AFTER_SECONDS,
 });
 
+/** The hour a workspace's presses are counted by is the clock's, so this is when the next one starts. */
+const secondsLeftInTheHour = (): number => 3600 - (Math.floor(Date.now() / 1000) % 3600);
+
 function refuse(c: Context<AppEnv>, refusal: AppRequestRefusal): Response {
-  const wait = RETRY_AFTER_SECONDS[refusal];
+  const wait = refusal === "too_many_changes" ? secondsLeftInTheHour() : RETRY_AFTER_SECONDS[refusal];
   if (wait !== undefined) c.header("Retry-After", String(wait));
   return c.json({ refused: refusal }, APP_REQUEST_REFUSALS[refusal]);
 }
+
+/** The proof a press still takes, in the database's two words. */
+type ProofOwed = "authenticator" | "email";
+const isProofOwed = (word: unknown): word is ProofOwed => word === "authenticator" || word === "email";
+
+/**
+ * What stops a press: one of the page's words, the proof that is still owed, or
+ * that somebody said a change in this workspace was not theirs (D331).
+ */
+type Stop = AppRequestRefusal | ProofOwed | "changes_stopped";
 
 /**
  * What the database says when it refuses a press, word for word
  * (supabase/tests/connected_app_grants.test.sql holds the same sentences).
  * Anything else it says is our own fault and is never turned into an answer.
  */
-const DATABASE_REFUSALS: ReadonlyMap<string, AppRequestRefusal> = new Map([
+const DATABASE_REFUSALS: ReadonlyMap<string, Stop> = new Map<string, Stop>([
   ["this request can no longer be answered", "ran_out"],
   ["this person may not allow that here", "ask_an_admin"],
+  ["this workspace takes no such change for now", "changes_stopped"],
   ["this person has connected too many apps today", "too_many_today"],
   ["this person has too many apps connected", "too_many_at_once"],
+  ["this workspace has made too many changes that take proof this hour", "too_many_changes"],
+  ["this press takes proof by authenticator", "authenticator"],
+  ["this press takes proof by emailed code", "email"],
   ["a connection uses only its own workspace's numbers", "numbers"],
 ]);
+
+/**
+ * The words the database's own question answers with, before a press
+ * (`app_allow_stop`). Each is one of the page's words or a proof.
+ */
+const DATABASE_STOPS: ReadonlySet<Stop> = new Set<Stop>([
+  "ran_out",
+  "ask_an_admin",
+  "changes_stopped",
+  "too_many_today",
+  "too_many_at_once",
+  "too_many_changes",
+  "authenticator",
+  "email",
+]);
+
+/**
+ * The answer for what stopped a press: the page's word, the usual request for
+ * proof, or the answer every change gets while changes are stopped. That last
+ * one says until when, which is read for the answer. When it is over in the
+ * moment between, the press can be made again at once.
+ */
+async function stopped(c: Context<AppEnv>, stop: Stop): Promise<Response> {
+  if (isProofOwed(stop)) return signInProofRefusal(c, "connect_app", stop);
+  if (stop !== "changes_stopped") return refuse(c, stop);
+  return (await refusedWhileStopped(c)) ?? refuse(c, "busy");
+}
 
 const CHECK_VIOLATION = "23514";
 const SWITCHED_OFF = "LXOFF";
 const BUSY: ReadonlySet<unknown> = new Set(["55P03", "57014"]);
 
 /** The database did not take a step: as a word for the page where it refused, and a throw where it failed. */
-function refusedBy(c: Context<AppEnv>, step: string, error: { code?: unknown; message?: unknown }): Response {
+async function refusedBy(
+  c: Context<AppEnv>,
+  step: string,
+  error: { code?: unknown; message?: unknown },
+): Promise<Response> {
   if (error.code === SWITCHED_OFF) return refuse(c, "off");
   if (BUSY.has(error.code)) return refuse(c, "busy");
-  const refusal = error.code === CHECK_VIOLATION ? DATABASE_REFUSALS.get(String(error.message)) : undefined;
-  if (refusal !== undefined) return refuse(c, refusal);
+  const stop = error.code === CHECK_VIOLATION ? DATABASE_REFUSALS.get(String(error.message)) : undefined;
+  if (stop !== undefined) return stopped(c, stop);
   // The code only. The database's own sentence can quote what it was sent.
   const code = typeof error.code === "string" && /^[0-9A-Z]{5}$/.test(error.code) ? error.code : "unknown";
   throw new Error(`${step} failed (${code})`);
@@ -236,39 +291,28 @@ async function storedRequest(c: Context<AppEnv>, id: string): Promise<StoredRequ
   return { app, forPerson: row.for_person };
 }
 
-/** A count the database answered, or a throw. */
-function counted(step: string, value: unknown): number {
-  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) {
-    throw new TypeError(`${step} did not answer a count`);
-  }
-  return value;
-}
-
 /**
- * Whether this press would take this person past a number in force. The
- * database holds the highest numbers whatever is said here; these are the
- * lower ones, so that our own number is the one a person meets.
+ * What would stop this press now, asked of the database before a code is made
+ * for it: the request, who is pressing, whether changes are stopped, the
+ * numbers in force and the proof, in that order. Null for nothing. The press
+ * asks the same again for itself.
  */
-async function pastALimit(c: Context<AppEnv>, id: string): Promise<AppRequestRefusal | Response | null> {
+async function whatStops(c: Context<AppEnv>, id: string): Promise<Response | null> {
   const step = "app_allow_standing";
   const { data, error } = await getDb(getEnv(c.env)).rpc(step, {
     p_request_id: id,
     p_person_id: c.get("userId"),
     p_company_id: c.get("companyId"),
+    p_session_id: c.get("sessionId") ?? null,
   });
   if (error) return refusedBy(c, step, error);
   const row = oneRow(step, data);
-  const today = counted(step, row.connected_today);
-  const atWork = counted(step, row.at_work);
-  for (const said of [row.known, row.makes_a_connection, row.takes_a_place]) {
-    if (typeof said !== "boolean") throw new TypeError(`${step} answered a row this server does not understand`);
+  if (row.stopped === false && row.stopped_by === null) return null;
+  const stop = [...DATABASE_STOPS].find((word) => word === row.stopped_by);
+  if (row.stopped !== true || stop === undefined) {
+    throw new TypeError(`${step} answered a row this server does not understand`);
   }
-  if (row.known !== true) return "ran_out";
-  // No row raises these two, and not knowing how old a workspace is gives the lower number.
-  const inForce = (limit: string) => effectiveAppLimit(limit, undefined, { inFirst14Days: true }).value;
-  if (row.makes_a_connection !== false && today >= inForce("new_connections")) return "too_many_today";
-  if (row.takes_a_place !== false && atWork >= inForce("ai_connections_at_once")) return "too_many_at_once";
-  return null;
+  return stopped(c, stop);
 }
 
 const allowSchema = z.strictObject({
@@ -291,18 +335,15 @@ appRequestRoutes.post("/app-requests/:id/allow", async (c) => {
   // An app for one person sees what that person sees, so it has no list.
   const numberIds = [...new Set(body.number_ids)];
   if (body.all_numbers ? numberIds.length > 0 : stored.forPerson || numberIds.length === 0) return refuse(c, "numbers");
-  // Before the proof, so nobody types a code for a press that cannot be made.
-  const past = await pastALimit(c, id);
-  if (past instanceof Response) return past;
-  if (past) return refuse(c, past);
-  const unproved = await requireProofToConnectApp(c);
-  if (unproved) return unproved;
+  const stop = await whatStops(c, id);
+  if (stop) return stop;
 
   const code = await mintAppToken(keyring, "code");
   const { data, error } = await getDb(env).rpc("app_allow", {
     p_request_id: id,
     p_person_id: c.get("userId"),
     p_company_id: c.get("companyId"),
+    p_session_id: c.get("sessionId") ?? null,
     p_all_numbers: body.all_numbers,
     p_number_ids: numberIds,
     p_code_hash: code.hash,
@@ -322,10 +363,12 @@ appRequestRoutes.post("/app-requests/:id/refuse", async (c) => {
   const stored = await storedRequest(c, id);
   if (stored instanceof Response) return stored;
   if (!stored) return refuse(c, "ran_out");
+  if (!mayLetAppsIn(c)) return refuse(c, "ask_an_admin");
 
   const { data, error } = await getDb(env).rpc("app_allow_refuse", {
     p_request_id: id,
     p_person_id: c.get("userId"),
+    p_company_id: c.get("companyId"),
   });
   if (error) return refusedBy(c, "app_allow_refuse", error);
   // Answered or over between the two steps: nothing was refused just now, so nobody is sent anywhere.

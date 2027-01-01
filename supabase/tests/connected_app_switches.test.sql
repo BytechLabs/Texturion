@@ -24,6 +24,15 @@ insert into public.company_members (company_id, user_id, role) values
 
 insert into public.phone_numbers (id, company_id, provisioning_key, country, number_e164, status) values
   ('c0af0000-0000-4000-8000-0000000000b1', 'c0af0000-0000-4000-8000-0000000000c1', 'pk-c0af-1', 'US', '+14155550341', 'active');
+-- These workspaces let crew connect apps of their own, and hold the highest
+-- numbers of how many one person connects, so the tests below can reach them.
+update public.companies set crew_apps_enabled = true
+ where id in ('c0af0000-0000-4000-8000-0000000000c1', 'c0af0000-0000-4000-8000-0000000000c2');
+insert into public.app_limit_rows (limit_id, applies_to, company_id, value, reason)
+select l, 'company', w.id, public.app_limit_highest(l), 'sample: a workspace that counts to the highest number'
+  from unnest(array['new_connections', 'ai_connections_at_once']) l, public.companies w
+ where w.id in ('c0af0000-0000-4000-8000-0000000000c1', 'c0af0000-0000-4000-8000-0000000000c2');
+
 
 create function pg_temp.refused(p_sql text) returns boolean
 language plpgsql as $$
@@ -108,6 +117,31 @@ end $$;
 create function pg_temp.hash_of(p_word text) returns text
 language sql as $$ select encode(sha256(convert_to(p_word, 'UTF8')), 'hex') $$;
 
+-- Proof for a press: an emailed code typed now, by the one sign-in these tests have.
+create function pg_temp.proves(p_person uuid) returns void
+language sql as $$
+  insert into public.sign_in_proofs as p (user_id, session_id, code_hash, expires_at, proved_at)
+  values (p_person, '5e550000-0000-4000-8000-000000000001', 'sample', now() + interval '10 minutes', clock_timestamp())
+  on conflict (user_id, session_id) do update set proved_at = excluded.proved_at
+$$;
+
+-- A workspace presses twenty times an hour, and these tests more often.
+create function pg_temp.forgets_presses() returns void
+language sql security definer as $$ delete from public.app_counts where limit_id = 'proof_changes' $$;
+
+-- The press on Allow as the server makes it, by somebody who has just given
+-- proof, in a workspace that has not pressed this hour.
+create function pg_temp.press(p_request uuid, p_person uuid, p_company uuid, p_all_numbers boolean,
+                              p_number_ids uuid[], p_code_hash text)
+returns table (connection_id uuid, redirect_uri text, state text)
+language plpgsql as $$
+begin
+  perform pg_temp.forgets_presses();
+  perform pg_temp.proves(p_person);
+  return query select * from public.app_allow(
+    p_request, p_person, p_company, '5e550000-0000-4000-8000-000000000001', p_all_numbers, p_number_ids, p_code_hash);
+end $$;
+
 create function pg_temp.verifier_of(p_word text) returns text
 language sql as $$ select rpad(p_word, 43, 'x') $$;
 
@@ -140,7 +174,7 @@ declare
   v_connection uuid;
 begin
   select connection_id into v_connection
-    from public.app_allow(pg_temp.opens(p_app, p_person, p_word, p_company), p_person, p_company, true, null,
+    from pg_temp.press(pg_temp.opens(p_app, p_person, p_word, p_company), p_person, p_company, true, null,
                           pg_temp.hash_of(p_word || ' code'));
   if pg_temp.redeems(p_app, p_word) is distinct from 'issued' then
     raise exception 'connects(%): the code gave nothing', p_word;
@@ -355,9 +389,9 @@ begin
   -- One request is waiting for its press, and one is allowed with its code not yet exchanged.
   v_open := pg_temp.opens('sample_four', v_owner, 'four-waiting');
   v_wait := pg_temp.opens('sample_late', v_owner, 'four-late');
-  perform public.app_allow(v_wait, v_owner, v_c1, true, null, pg_temp.hash_of('four-late code'));
+  perform pg_temp.press(v_wait, v_owner, v_c1, true, null, pg_temp.hash_of('four-late code'));
   perform pg_temp.connects('sample_live', v_owner, v_c1, 'four-live');
-  perform public.app_allow(pg_temp.opens('sample_wrong', v_owner, 'four-wrong'), v_owner, v_c1, true, null,
+  perform pg_temp.press(pg_temp.opens('sample_wrong', v_owner, 'four-wrong'), v_owner, v_c1, true, null,
                            pg_temp.hash_of('four-wrong code'));
 
   perform public.app_switch_off('app', 'sample_four', 'sample reason');
@@ -368,11 +402,11 @@ begin
   perform pg_temp.must('SW-4 nobody starts connecting an app that is off', pg_temp.says_off(format(
     $q$select pg_temp.opens('sample_four', %L, 'four-new')$q$, v_owner)));
   perform pg_temp.must('SW-4 a press on Allow for it is not taken', pg_temp.says_off(format(
-    $q$select public.app_allow(%L, %L, %L, true, null, %L)$q$, v_open, v_owner, v_c1, pg_temp.hash_of('four-waiting code'))));
+    $q$select pg_temp.press(%L, %L, %L, true, null, %L)$q$, v_open, v_owner, v_c1, pg_temp.hash_of('four-waiting code'))));
   perform pg_temp.must('SW-4 and it made no connection',
     (select count(*) from public.app_connections where registered_app = 'sample_four') = 0);
   perform pg_temp.must('SW-4 No is still an answer',
-    (select redirect_uri from public.app_allow_refuse(v_open, v_owner)) = 'https://sample_four.example/callback');
+    (select redirect_uri from public.app_allow_refuse(v_open, v_owner, v_c1)) = 'https://sample_four.example/callback');
 
   perform pg_temp.must('SW-4 a wrong try of its code is still a try, refused as ever',
     (select status from public.app_code_redeem(
