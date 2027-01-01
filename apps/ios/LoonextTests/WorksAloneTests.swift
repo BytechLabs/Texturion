@@ -47,6 +47,46 @@ final class WorksAloneTests: XCTestCase {
         XCTAssertEqual(page(hasTeammates: true).shown.map(\.id), ["unassigned", "tasks"])
     }
 
+    /// The inbox's filter asks for nobody, and the settings have no part for the crew.
+    func testTheFilterAndTheSettingsLeaveTheCrewOut() async throws {
+        let answers = [
+            "GET /v1/members": """
+            {"data":[{"id":"m1","user_id":"u1","role":"owner","deactivated_at":null,"created_at":"2026-01-01T00:00:00Z",
+            "display_name":"Jo"}],"next_cursor":null}
+            """,
+            "GET /v1/tags": ##"{"data":[{"id":"g1","name":"Scheduled","color":"#15803D"}],"next_cursor":null}"##,
+            "GET /v1/notification-prefs": #"{"email_enabled":true,"push_enabled":true}"#,
+            "GET /v1/on-call": #"{"data":[]}"#,
+        ]
+        try await keepPictures(
+            "filter alone", height: 560, answers: answers, until: "GET /v1/tags", settle: .seconds(1)
+        ) { server in
+            let inbox = InboxController(
+                api: AppGraph(sessionStore: signedInStore(), transport: server).api, companyId: "c1", meUserId: "u1"
+            )
+            InboxFilterSheet(controller: inbox, meUserId: "u1", lines: []).onAppear { inbox.start() }
+        }
+        let company = try XCTUnwrap(A11yFixtureData.me().company)
+        try await keepPictures(
+            "notification settings alone", height: 844, answers: answers, until: "GET /v1/members", settle: .seconds(1)
+        ) { server in
+            let store = signedInStore()
+            let graph = AppGraph(sessionStore: store, transport: server)
+            let scope = SettingsScope(
+                graph: graph,
+                repo: SettingsRepository(api: graph.api, sessionStore: store),
+                companyId: "c1",
+                me: Me(user_id: "u1", display_name: "Jo Painter", memberships: [], email_state: nil, company: nil),
+                role: MemberRole.owner,
+                showMessage: { _ in }
+            )
+            ScrollView {
+                NotificationsSectionView(scope: scope, company: company, onCompanyUpdated: { _ in })
+            }
+            .background(BrandColor.canvas)
+        }
+    }
+
     func testANoteHasNoNameAndItsBoxSaysWhoDoesNotSeeIt() async throws {
         let note = try JSONDecoder().decode(Message.self, from: Data("""
         {"id":"m1","conversation_id":"c1","direction":"note","body":"Filter is behind the grey door.",

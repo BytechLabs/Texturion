@@ -138,15 +138,125 @@ final class BookingSheetTests: XCTestCase {
         }
     }
 
+    /// Due the day before its visit, in each place a visit is made or moved.
+    func testAVisitAfterItsTaskIsDueSaysSo() async throws {
+        let days = (0 ..< 14).map { PlannerClock.shift("2026-12-28", by: $0) }
+        let open = PlannerDay(off: false, start: "08:00", end: "17:00", free: "08:00")
+        let day = "2026-12-30"
+        func task(_ id: String, _ title: String, due: String?) -> PlannerTask {
+            PlannerTask(
+                id: id, title: title, due: due, done: false, booked: false, minutes: nil, assignee_ids: ["Sam"], repeats: false
+            )
+        }
+        let week = PlannerWeek(
+            today: "2026-12-28",
+            days: days,
+            people: [
+                PlannerPerson(
+                    id: "Sam", name: "Sam Rivera", hours: [:], own_hours: false,
+                    days: Dictionary(uniqueKeysWithValues: days.map { ($0, open) }), time_off: []
+                ),
+            ],
+            tasks: [task("t1", "Swap the water heater", due: "2026-12-29"), task("t2", "Mend the fence", due: nil)],
+            bookings: [
+                PlannerBooking(id: "b1", task_id: "t1", assignee_id: "Sam", date: "2026-12-29", start: "09:00", end: "12:00"),
+            ],
+            more_tasks: false
+        )
+        try await keepPictures("book a visit after the due date", height: 844) { _ in
+            BookingSheet(
+                week: week, start: BookingStart(taskId: "t1", date: day), loadWeek: { _ in week },
+                onBook: { _, _ in nil }, onRemove: { _, _ in nil }, onOpenTask: { _ in }
+            )
+        }
+        try await keepPictures("move a day after the due date", height: 844) { _ in
+            MoveDaySheet(
+                week: week, date: "2026-12-29", loadWeek: { _ in week },
+                loadMove: { _ in
+                    DayMove(
+                        to: day,
+                        visits: [
+                            MovedVisit(
+                                task_id: "t1", title: "Swap the water heater", date: day, start: "09:00", end: "12:00",
+                                assignee_ids: ["Sam"]
+                            ),
+                        ],
+                        save: [SavedBooking(id: "b1", task_id: "t1", assignee_id: "Sam", date: day, start: "09:00", end: "12:00")],
+                        remove: [], texts: []
+                    )
+                },
+                onMove: { _, _ in }
+            )
+        }
+        try await keepPictures("book everything after a due date", height: 844) { _ in
+            FillWeekSheet(
+                week: week, from: "2026-12-28",
+                load: { _, _ in
+                    FilledWeek(
+                        people: ["Sam"],
+                        visits: [("t1", "Swap the water heater", "09:00", "12:00"), ("t2", "Mend the fence", "13:00", "15:00")].map {
+                            FilledVisit(task_id: $0.0, title: $0.1, date: day, start: $0.2, end: $0.3, assignee_ids: ["Sam"])
+                        },
+                        save: [], texts: [], left: 0
+                    )
+                },
+                onBook: { _, _ in }
+            )
+        }
+        let clock = TaskClock(in: .current)
+        let tomorrow = Date(timeIntervalSinceNow: 86_400)
+        let visit = Date(timeIntervalSinceNow: 2 * 86_400)
+        let values = TaskFieldValues(
+            booked: TaskWhen(day: clock.day(of: visit), at: visit, booked: true), due: TaskDue(day: clock.day(of: tomorrow)),
+            people: [AssigneeFace(id: "Sam", name: "Sam Rivera")], customer: TaskCustomer(contactId: "c1", name: "Priya Shah")
+        )
+        try await keepPictures("a task with its visit after the due date", height: 480) { _ in taskPage(values) }
+    }
+
+    /// The task list marks the visit that comes too late, beside one that is in time.
+    func testTheListMarksAVisitAfterItsTaskIsDue() async throws {
+        let clock = TaskClock(in: .current)
+        let visit = Date(timeIntervalSinceNow: 2 * 86_400)
+        let at = encodeDueAt(visit)
+        func booked(_ title: String, due: Double) -> TaskItem {
+            TaskItem(
+                id: title, company_id: "c1", message_id: nil, conversation_id: nil, title: title, description: "",
+                assigned_user_id: nil, due_at: nil, due_on: clock.day(of: Date(timeIntervalSinceNow: due * 86_400)),
+                scheduled_at: at, created_by_user_id: "u1", created_at: at, updated_at: at, done: false, done_at: nil,
+                done_by_user_id: nil, status: "open", contact: nil, attachment_count: nil,
+                assignees: [TaskProfile(user_id: "u2", display_name: "Sam Rivera")]
+            )
+        }
+        let rows = [booked("Swap heater", due: 1), booked("Mend fence", due: 5)].map { DatedTask($0, clock: clock) }
+        XCTAssertEqual(rows.map { $0.dueBeforeVisit != nil }, [true, false])
+        try await keepPictures("a visit after the due date in the list", height: 260) { _ in
+            VStack(alignment: .leading, spacing: 0) {
+                TaskGroupSection(
+                    group: GroupedTasks(group: .later, rows: rows), clock: clock, isOnePerson: false, showsAll: true,
+                    context: TaskListContext(
+                        showsPeople: true, people: [], selection: nil, ticks: [:],
+                        onOpen: { _ in }, onTick: { _, _ in }, onAssign: { _ in }, onSelect: { _ in }
+                    ),
+                    onShowAll: {}
+                )
+            }
+            .padding(.horizontal, 16)
+            .background(BrandColor.canvas)
+        }
+    }
+
     func testTimesPickedOnAPhoneElsewhereNameTheirZone() async throws {
         // Hours from any clock a test phone is set to.
         let zone = try XCTUnwrap(TimeZone(identifier: "Asia/Tokyo"))
         let days = (0 ..< 14).map { PlannerClock.shift("2026-12-21", by: $0) }
-        let week = PlannerWeek(today: "2026-12-24", days: days, people: [], tasks: [], bookings: [], more_tasks: false)
+        let task = PlannerTask(
+            id: "t1", title: "Swap the water heater", due: nil, done: false, booked: false, minutes: nil, assignee_ids: [], repeats: false
+        )
+        let week = PlannerWeek(today: "2026-12-24", days: days, people: [], tasks: [task], bookings: [], more_tasks: false)
         try await keepPictures("book a visit elsewhere", height: 844) { _ in
             BookingSheet(
                 week: week,
-                start: BookingStart(date: "2026-12-29"),
+                start: BookingStart(taskId: "t1", date: "2026-12-29"),
                 loadWeek: { _ in week },
                 onBook: { _, _ in nil },
                 onRemove: { _, _ in nil },
@@ -418,13 +528,18 @@ final class BookingSheetTests: XCTestCase {
     /// The customer's row on the day of the visit: before the text, on the way, and when it never arrived.
     func testOnTheDayTheCustomerCanBeToldFromTheTask() async throws {
         let clock = TaskClock(in: .current)
-        let today = VisitAhead(id: "b0", when: TaskWhen(day: clock.today, at: Date(), booked: true), crew: [])
+        let nine = Calendar.current.date(bySettingHour: 9, minute: 0, second: 0, of: Date())
+        let today = VisitAhead(id: "b0", when: TaskWhen(day: clock.today, at: nine, booked: true), crew: [])
         var values = TaskFieldValues(
             booked: today.when, visits: [today], customer: TaskCustomer(contactId: "c1", name: "Priya Shah"), address: "14 Birch Lane"
         )
         let choices = [10, 20, 30, 45].map { OnMyWayChoice(minutes: $0, text: "On my way - about \($0) minutes.") }
         values.onMyWay = choices
         try await keepPictures("on my way from the task", height: 420) { _ in taskPage(values) }
+        // Whoever said it is on the visit from then on, also when the text failed (D307).
+        let sam = AssigneeFace(id: "Sam", name: "Sam Rivera")
+        values.visits = [VisitAhead(id: "b0", when: today.when, crew: [sam])]
+        values.people = [sam]
         values.told = ToldCustomer(words: "Text not delivered", hasFailed: true)
         try await keepPictures("on my way that never arrived", height: 440) { _ in taskPage(values) }
         values.onMyWay = []

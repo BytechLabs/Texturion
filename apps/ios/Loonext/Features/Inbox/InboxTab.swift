@@ -2248,7 +2248,7 @@ private func parseHexColor(_ hex: String) -> Color? {
 
 /// #711: everything that narrows the inbox beyond the status, behind the Filter button.
 @MainActor
-private struct InboxFilterSheet: View {
+struct InboxFilterSheet: View {
     let controller: InboxController
     let meUserId: String
     let lines: [(id: String, label: String)]
