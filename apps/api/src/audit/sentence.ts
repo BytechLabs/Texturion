@@ -94,6 +94,7 @@ const CODE_PURPOSES: Record<string, [string, string]> = {
   release_number: ["release a number", "libérer un numéro"],
   delete_records: ["delete records", "supprimer des éléments"],
   make_admin: ["make somebody an admin", "nommer un administrateur"],
+  change_second_step: ["change two-factor", "modifier la double authentification"],
   relax_mfa: ["stop requiring two-factor", "ne plus exiger la double authentification"],
 };
 const OTHER_PURPOSE: [string, string] = ["confirm a change", "confirmer un changement"];

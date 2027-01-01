@@ -12331,3 +12331,13 @@ Most of what somebody deletes can be put back from the Trash for 30 days. What i
 - **These are triggers**, and not a second column in 83 foreign keys. The keys keep their names, their actions and the one column the server's embeds are written with, and the largest tables get no further index. A link that is written costs 0.03 to 0.1 ms.
 - **A link is looked at only when it is written.** Marking a text as read or renaming a task asks nothing.
 - **A migration that adds a table with a `company_id`, or a column that points at a workspace's record, needs one more line**: `select public.keep_in_company('public.<table>');`. It also looks at the rows that are there. `supabase/tests/links_stay_in_their_workspace.test.sql` names the one that forgot.
+
+## D326 - "Confirm it's you" before a second sign-in step changes (extends D308)
+
+- **It asks before a second step is added, before it is turned off, and before new recovery codes are made.** Whoever controls the second step controls the account, so changing it takes the same proof as deleting for good.
+- **The first authenticator takes the code from the email, or a sign-in with such a code a moment ago.** Somebody who has an authenticator gives its code, and the email is not a way around it.
+- **One proof is for one new authenticator and the recovery codes that come with it.** The sign-in that started setting one up finishes it within the hour, or it starts again.
+- **Turning two-factor off is one request to our server,** which takes every authenticator away or none of them if the proof is missing.
+- **Sign-in refuses the change on its own.** The apps ask our server first, because their request path knows how to ask for the code, and then talk to sign-in to add one. The rule itself is one function in the database that both use.
+- **In a workspace that requires two-factor, the phones say why and wait for a press** before the email goes out. The website already did.
+- An app from before this shows the server's sentence, which says to update.

@@ -678,6 +678,7 @@
     "api_mfa_set_recovery_codes": [[{"name":"p_user_id","hasDefault":false},{"name":"p_hashes","hasDefault":false}]],
     "api_mint_calendar_feed_token": [[{"name":"p_company_id","hasDefault":false},{"name":"p_user_id","hasDefault":false},{"name":"p_token_hash","hasDefault":false}]],
     "api_mint_public_link": [[{"name":"p_token_hash","hasDefault":false},{"name":"p_company_id","hasDefault":false},{"name":"p_purpose","hasDefault":false},{"name":"p_subject_type","hasDefault":false},{"name":"p_subject_id","hasDefault":false},{"name":"p_expires_at","hasDefault":false},{"name":"p_max_uses","hasDefault":true},{"name":"p_actor","hasDefault":true}]],
+    "api_missing_proof": [[{"name":"p_user_id","hasDefault":false},{"name":"p_session_id","hasDefault":false},{"name":"p_after_adding","hasDefault":true}]],
     "api_module_movements": [[{"name":"p_days","hasDefault":true}]],
     "api_note_calendar_visit_changes": [[{"name":"p_connection_id","hasDefault":false},{"name":"p_notices","hasDefault":false}]],
     "api_notification_pause": [[{"name":"p_company_id","hasDefault":false}]],

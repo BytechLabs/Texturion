@@ -142,9 +142,9 @@ enum ShellStrings {
             "shell.mfaEnrolTitle": "This workspace needs two-factor",
             "shell.mfaSetupDeadline": "Set up two-factor authentication by {when} to keep access to this workspace.",
             "shell.mfaSetupAction": "Set up two-factor",
+            "shell.mfaEnrolWhy": "The owner turned it on, and the grace period has ended.",
             "shell.mfaEnrolBody":
-                "The owner turned it on, and the grace period has ended. Open your "
-                + "authenticator app, add the key below, then type the six digits it shows.",
+                "Open your authenticator app, add the key below, then type the six digits it shows.",
             "shell.mfaRecoveryTitle": "Use a recovery code",
             "shell.mfaRecoveryBody":
                 "One of the ten codes you saved when you set two-factor up. Using one "
@@ -610,12 +610,12 @@ enum ShellStrings {
             "shell.mfaChallengeBody":
                 "Ouvrez votre application d'authentification et tapez les six chiffres affichés.",
             "shell.mfaSetupDeadline": "Configurez l’authentification à deux facteurs avant le {when} pour garder accès à cet espace.",
-            "shell.mfaSetupAction": "Configurer l’authentification",
+            "shell.mfaSetupAction": "Configurer la double authentification",
             "shell.mfaEnrolTitle":
                 "Cet espace de travail exige l'authentification à deux facteurs",
+            "shell.mfaEnrolWhy": "Le propriétaire l'a activée et la période de grâce est terminée.",
             "shell.mfaEnrolBody":
-                "Le propriétaire l'a activée et la période de grâce est terminée. "
-                + "Ouvrez votre application d'authentification, ajoutez la clé "
+                "Ouvrez votre application d'authentification, ajoutez la clé "
                 + "ci-dessous, puis tapez les six chiffres affichés.",
             "shell.mfaRecoveryTitle": "Utiliser un code de récupération",
             "shell.mfaRecoveryBody":

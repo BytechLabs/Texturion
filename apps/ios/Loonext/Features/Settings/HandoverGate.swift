@@ -168,11 +168,14 @@ private func handoverProveThenRetry(
 /// Throws when the code is wrong, when Supabase cannot be reached, or when this account
 /// has no factor to challenge. The caller says the one thing worth saying about any of
 /// them and leaves the sheet up.
+///
+/// `only` is an authenticator that is still being set up, which isn't in anybody's list yet.
 @MainActor
 func handoverReproveFactor(
     graph: AppGraph,
     repo: SettingsRepository,
     code: String,
+    only: String? = nil,
     auth: SettingsAuthClient = SettingsAuthClient()
 ) async throws {
     let token = try await repo.freshAccessToken()
@@ -185,12 +188,14 @@ func handoverReproveFactor(
     )
     // GET /v1/mfa lists VERIFIED factors only. Somebody with several may read the code
     // from any of them.
-    for factor in try await repo.mfa().allFactors {
+    var ids = [only].compactMap(\.self)
+    if ids.isEmpty { ids = try await repo.mfa().allFactors.map(\.id) }
+    for id in ids {
         do {
-            let challengeId = try await auth.challengeFactor(accessToken: token, factorId: factor.id)
+            let challengeId = try await auth.challengeFactor(accessToken: token, factorId: id)
             let session = try await auth.verifyFactor(
                 accessToken: token,
-                factorId: factor.id,
+                factorId: id,
                 challengeId: challengeId,
                 // The field is a number pad, but a code arriving from a paste or off the
                 // notification banner brings its spacing with it.

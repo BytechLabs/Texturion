@@ -562,12 +562,16 @@ private fun Root(graph: AppGraph, deepLinks: MutableStateFlow<DeepLink?>) {
         // than over the shell — there is no shell yet, because every
         // company-scoped read behind it is being refused.
         is RootState.NeedsMfa -> PreShellHost {
-            MfaGate(
-                graph = graph,
-                enrolmentRequired = current.enrolmentRequired,
-                onSatisfied = root::retry,
-                onSignOut = root::signOut,
-            )
+            val session by graph.sessionStore.session.collectAsStateWithLifecycle(null)
+            // Setting two-factor up takes an emailed code.
+            ProofPrompt(graph, session?.userId.orEmpty()) {
+                MfaGate(
+                    graph = graph,
+                    enrolmentRequired = current.enrolmentRequired,
+                    onSatisfied = root::retry,
+                    onSignOut = root::signOut,
+                )
+            }
         }
 
         is RootState.Failed -> PreShellHost {
