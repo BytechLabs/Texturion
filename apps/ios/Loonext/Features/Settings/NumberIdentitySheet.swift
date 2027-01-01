@@ -18,7 +18,8 @@ struct NumberIdentitySheet: View {
     @State private var retryKey = 0
     /// #309: only to put NAMES on the id the identity already carries.
     @State private var recordings: [VoicemailGreeting] = []
-    @State private var openRow: NumberSetting?
+    /// The row whose setting shows under it.
+    @State var openRow: NumberSetting?
     /// Words typed and not saved, by the setting they are for.
     @State private var drafts: [NumberSetting: String] = [:]
     /// Its own greeting was chosen and no words are saved yet.
@@ -424,7 +425,7 @@ struct NumberIdentitySheet: View {
 private let ownWords = "words"
 
 /// The settings in the window, each by the name the server gives it.
-private enum NumberSetting: String {
+enum NumberSetting: String {
     case label
     case ring_strategy
     case ring_seconds
