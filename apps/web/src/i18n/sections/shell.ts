@@ -483,7 +483,7 @@ export const shellFr: Translated<typeof shellEn> = {
   roleOwner: "Propriétaire",
   roleAdmin: "Administrateur",
   roleMember: "Membre",
-  roleReadOnly: "Consultation seulement",
+  roleReadOnly: "Lecture seule",
   roleBookkeeper: "Comptable",
 
   navForYou: "Pour vous",

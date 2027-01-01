@@ -105,7 +105,8 @@ struct RoleChangeSheet: View {
             // From the shared rule, so the phone, the laptop and the server agree about what a role costs.
             message: change.givesUp
                 ? SelfDowngrade.warning(from: change.member.role, to: change.role, locale: appLocale) : nil,
-            confirmLabel: t("settingsMore.changeRole"),
+            confirmLabel: change.givesUp
+                ? t("settingsMore.changeToRole", ["role": role]) : t("settingsMore.changeRole"),
             destructive: change.givesUp,
             pending: pending,
             error: error,

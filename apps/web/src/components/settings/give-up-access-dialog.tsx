@@ -4,6 +4,7 @@ import { isDowngrade, selfDowngradeWarning } from '@loonext/shared';
 import type { AssignableRole, MemberRole } from "@loonext/shared";
 import type { ReactNode } from "react";
 
+import { roleLabels } from "@/components/settings/role-select";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useT } from "@/i18n/provider";
 
@@ -59,7 +60,7 @@ export function GiveUpAccessDialog({
       title={t("settings.giveUpAccessTitle")}
       description={warning}
       cancelLabel={t("settings.giveUpAccessKeep")}
-      confirmLabel={t("appShell.teamChangeRole")}
+      confirmLabel={t("appShell.teamChangeToRole", { role: to ? roleLabels(t)[to] : "" })}
       pendingLabel={t("settings.giveUpAccessChanging")}
       pending={pending}
       confirmDisabled={confirmDisabled}

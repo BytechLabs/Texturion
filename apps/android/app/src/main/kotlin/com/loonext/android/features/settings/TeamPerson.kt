@@ -143,7 +143,7 @@ internal fun MemberRow(scope: SettingsScope, member: Member, teammates: List<Mem
                 else t("settingsMore.changeRoleTitle", "name" to name, "role" to role),
                 // From the shared rule, so the phone, the laptop and the server agree about what a role costs.
                 body = if (own) SelfDowngrade.warning(member.role, open.role) else null,
-                confirmLabel = t("settingsMore.changeRole"),
+                confirmLabel = if (own) t("settingsMore.changeToRole", "role" to role) else t("settingsMore.changeRole"),
                 dismissLabel = if (own) t("settingsMore.keepMyAccess") else t("common.cancel"),
                 pending = busy,
                 confirmEnabled = !(asksWho && loading),

@@ -82,13 +82,13 @@ describe("GiveUpAccessDialog (#538)", () => {
   it("names the outcome on the confirm button rather than saying OK", () => {
     // Somebody skimming the buttons still reads the decision.
     open("member");
-    expect(screen.getByRole("button", { name: "Change role" })).toBeInstanceOf(Element);
+    expect(screen.getByRole("button", { name: "Change to Member" })).toBeInstanceOf(Element);
     expect(screen.getByRole("button", { name: "Keep my access" })).toBeInstanceOf(Element);
   });
 
   it("confirms and cancels through the right handlers", () => {
     const { onConfirm, onCancel } = open("member");
-    fireEvent.click(screen.getByRole("button", { name: "Change role" }));
+    fireEvent.click(screen.getByRole("button", { name: "Change to Member" }));
     expect(onConfirm).toHaveBeenCalledOnce();
     expect(onCancel).not.toHaveBeenCalled();
 

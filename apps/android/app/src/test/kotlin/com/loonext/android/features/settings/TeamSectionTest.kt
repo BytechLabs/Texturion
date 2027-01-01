@@ -183,8 +183,21 @@ class TeamSectionTest {
         press("Dana (you)")
         assertTrue(!isShown("Remove from team"))
         pickRole(from = "Admin", to = "View only")
-        waitFor("Change role")
+        waitFor("Change to View only")
         assertTrue(server.sent.isEmpty())
+    }
+
+    @Test
+    fun `a role that can't answer customers asks who takes over, and a refusal stays in the window`() {
+        server.answer("GET /v1/members/m2/holdings", """{"conversations":2,"tasks":1}""")
+        show()
+        press("Sam")
+        pickRole(from = "Member", to = "View only")
+        waitFor("Who takes over 2 conversations and 1 task?")
+        shoot("team-new-role")
+        press("Change role")
+        waitToSend()
+        waitFor("Change Sam to View only?")
     }
 
     @Test

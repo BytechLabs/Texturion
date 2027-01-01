@@ -402,7 +402,7 @@ begin
   update public.company_members set role = 'bookkeeper' where company_id = v_company and user_id = v_keeper;
   v := public.change_role_and_hand_over(v_company, v_member, 'member', 'read_only', v_keeper);
   if v->>'outcome' is distinct from 'bad_destination' then raise exception 'OF-8 FAILED: a bookkeeper got the work: %', v; end if;
-  if (select role from public.company_members where id = v_member) <> 'member' then
+  if (select role from public.company_members where id = v_member) is distinct from 'member' then
     raise exception 'OF-8 FAILED: the role changed though the work had nowhere to go';
   end if;
   update public.company_members set role = 'member' where company_id = v_company and user_id = v_keeper;

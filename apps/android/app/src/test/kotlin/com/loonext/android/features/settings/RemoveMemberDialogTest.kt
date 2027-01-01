@@ -195,7 +195,7 @@ class RemoveMemberDialogTest {
         pick("Admin", "Bookkeeper")
         waitFor("Give up your own access?")
         waitFor("Nobody yet")
-        compose.onNodeWithText("Change role").performClick()
+        compose.onNodeWithText("Change to Bookkeeper").performClick()
         assertEquals(
             """PATCH /v1/members/m-ana {"role":"bookkeeper","confirm_losing_access":true,"reassign_to":null}""",
             nextRoleChange(),

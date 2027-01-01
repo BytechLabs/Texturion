@@ -1402,6 +1402,7 @@ private let settingsMoreIosTeamEn: [String: String] = [
     "settingsMore.removeBody": "They lose access now. Their messages stay.",
     "settingsMore.changeRoleTitle": "Change {name} to {role}?",
     "settingsMore.changeRole": "Change role",
+    "settingsMore.changeToRole": "Change to {role}",
     "settingsMore.removeTitle": "Remove {name}?",
     "settingsMore.removedAgo": "Removed {ago}",
     "settingsMore.takesOver": "Who takes over {work}?",
@@ -1472,6 +1473,7 @@ private let settingsMoreIosTeamFr: [String: String] = [
     "settingsMore.removeBody": "Cette personne perd l'accès. Ses messages restent.",
     "settingsMore.changeRoleTitle": "Donner à {name} le rôle {role} ?",
     "settingsMore.changeRole": "Changer le rôle",
+    "settingsMore.changeToRole": "Changer pour {role}",
     "settingsMore.removeTitle": "Retirer {name} ?",
     "settingsMore.removedAgo": "Retiré {ago}",
     "settingsMore.takesOver": "Qui prend le relais pour {work} ?",
@@ -1516,7 +1518,7 @@ private let settingsMoreIosTeamFr: [String: String] = [
         "Lit et répond aux clients ; ni facturation, ni équipe, ni "
         + "paramètres",
     "settingsMore.roleOwner": "Propriétaire",
-    "settingsMore.roleReadOnly": "Consultation seulement",
+    "settingsMore.roleReadOnly": "Lecture seule",
     "settingsMore.roleReadOnlyBlurb":
         "Peut voir les conversations, sans répondre ni rien changer",
     "settingsMore.seatsFull": "Les {limit} places sont toutes occupées.",

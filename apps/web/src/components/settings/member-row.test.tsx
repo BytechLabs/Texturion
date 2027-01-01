@@ -60,7 +60,7 @@ describe(MemberRow, () => {
     await pick(ana, /^Bookkeeper/, { conversations: 0, tasks: 1 });
     expect(screen.getByRole("heading").textContent).toBe("Give up your own access?");
     expect(screen.getByLabelText("Who takes over 1 task?").textContent).toBe("Nobody yet");
-    press("Change role");
+    press("Change to Bookkeeper");
     expect(sent()).toMatchObject({ role: "bookkeeper", reassignTo: null, confirm_losing_access: true });
   });
 });
