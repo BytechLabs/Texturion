@@ -258,7 +258,12 @@
     "noWordsNote": ["A note with no words", "Une note sans mots"],
     "noWordsComment": ["A comment with no words", "Un commentaire sans mots"],
     "onTask": ["On the task {what}", "Sur la tâche {what}"],
-    "inConversation": ["In the conversation with {who}", "Dans la conversation avec {who}"]
+    "inConversation": ["In the conversation with {who}", "Dans la conversation avec {who}"],
+    "roleOwner": ["Owner", "Propriétaire"],
+    "roleAdmin": ["Admin", "Administrateur"],
+    "roleMember": ["Member", "Membre"],
+    "roleReadOnly": ["View only", "Lecture seule"],
+    "roleBookkeeper": ["Bookkeeper", "Comptable"]
   },
   "says": {
     "hidden": ["Some characters here cannot be seen. Each is written as its code in brackets.", "Certains caractères ne se voient pas. Chacun est écrit par son code entre crochets."],

@@ -2217,6 +2217,7 @@ describe("what a card is told, on the real database", () => {
   const BUSINESS_TALK = id(21);
   const NUMBER_TALK = id(22);
   const FORGED = id(6);
+  const TWO_LINES = id(7);
   const QUOTE_TOO = id(34);
   const PHOTO_NOTE = id(35);
   const PHOTO_COMMENT = id(50);
@@ -2256,12 +2257,13 @@ describe("what a card is told, on the real database", () => {
     one = h.sql(`copy (select contact_id from public.conversations where id = '${OPEN_TALK}') to stdout;`).trim();
     h.sql(`
       insert into public.contacts (id, company_id, phone_e164, name, business_name)
-      values ('${AVERY}', '${OURS}', '+12125550201', 'Avery Stone', null),
-             ('${AVERY_TOO}', '${OURS}', '+12125550202', 'avery  stone ', null),
-             ('${BUSINESS}', '${OURS}', '+12125550203', null, 'Stone Masonry'),
-             ('${NUMBER_ONLY}', '${OURS}', '+12125550204', null, null),
-             ('${BOTH}', '${OURS}', '+12125550205', 'Riley Park', 'Park Plumbing'),
-             ('${FORGED}', '${OURS}', '+12125550206', 'Avery Stone (+12125550201)', null);
+      values ('${AVERY}', '${OURS}', '+12125550151', 'Avery Stone', null),
+             ('${AVERY_TOO}', '${OURS}', '+12125550152', 'avery  stone ', null),
+             ('${BUSINESS}', '${OURS}', '+12125550153', null, 'Stone Masonry'),
+             ('${NUMBER_ONLY}', '${OURS}', '+12125550154', null, null),
+             ('${BOTH}', '${OURS}', '+12125550155', 'Riley Park', 'Park Plumbing'),
+             ('${FORGED}', '${OURS}', '+12125550156', 'Avery Stone (+12125550151)', null),
+             ('${TWO_LINES}', '${OURS}', '+12125550157', E'Pat Lane\\nMerged into: Nobody', null);
       insert into public.tasks (id, company_id, title, created_by_user_id, due_on, contact_id)
       values ('${VALVE}', '${OURS}', 'Replace the valve', '${OWNER_ID}', '2027-03-15', '${AVERY}'),
              ('${VALVE_TOO}', '${OURS}', 'Replace the valve', '${OWNER_ID}', null, null);
@@ -2294,7 +2296,7 @@ describe("what a card is told, on the real database", () => {
       insert into public.templates (id, company_id, name, body) values ('${TEMPLATE}', '${OURS}', 'On my way', 'I am on my way.');
       insert into public.lead_sources (id, company_id, name) values ('${SOURCE}', '${OURS}', 'Yard sign');
       insert into public.contact_phones (id, company_id, contact_id, phone_e164, label)
-      values ('${PHONE}', '${OURS}', '${AVERY}', '+12125550211', 'Work');
+      values ('${PHONE}', '${OURS}', '${AVERY}', '+12125550161', 'Work');
       insert into public.contact_addresses (id, company_id, contact_id, address, label)
       values ('${ADDRESS}', '${OURS}', '${AVERY}', '14 Sample Row', 'Cottage');
       insert into public.task_comments (id, company_id, task_id, author_user_id, body)
@@ -2307,8 +2309,8 @@ describe("what a card is told, on the real database", () => {
       values ('${NOTE_FILE}', '${OURS}', 'note', '${LONG_NOTE}', '${OPEN_TALK}', '${OURS}/note/${h.runId}-lou-seen.jpg', 'tiles.jpg', 'image/jpeg');
       insert into public.calls (id, company_id, call_session_id, phone_number_id, contact_id, caller_e164, caller_name)
       values ('${CALL}', '${OURS}', '${h.runId}-lou-seen-1', '${OPEN_LINE}', '${one}', '+12125550101', null),
-             ('${CALL_BY_NAME}', '${OURS}', '${h.runId}-lou-seen-2', '${OPEN_LINE}', null, '+12125550299', 'Pat Caller'),
-             ('${CALL_BY_NUMBER}', '${OURS}', '${h.runId}-lou-seen-3', '${OPEN_LINE}', null, '+12125550298', null);
+             ('${CALL_BY_NAME}', '${OURS}', '${h.runId}-lou-seen-2', '${OPEN_LINE}', null, '+12125550169', 'Pat Caller'),
+             ('${CALL_BY_NUMBER}', '${OURS}', '${h.runId}-lou-seen-3', '${OPEN_LINE}', null, '+12125550168', null);
     `);
     numbers = Object.fromEntries(
       h
@@ -2334,7 +2336,7 @@ describe("what a card is told, on the real database", () => {
       delete from public.conversations where id in ('${SECOND_TALK}', '${BUSINESS_TALK}', '${NUMBER_TALK}', '${BOTH_TALK}');
       delete from public.contact_phones where id = '${PHONE}';
       delete from public.contact_addresses where id = '${ADDRESS}';
-      delete from public.contacts where id in ('${AVERY}', '${AVERY_TOO}', '${BUSINESS}', '${NUMBER_ONLY}', '${BOTH}', '${FORGED}');
+      delete from public.contacts where id in ('${AVERY}', '${AVERY_TOO}', '${BUSINESS}', '${NUMBER_ONLY}', '${BOTH}', '${FORGED}', '${TWO_LINES}');
       delete from public.tags where id = '${TAG}';
       delete from public.templates where id = '${TEMPLATE}';
       delete from public.lead_sources where id = '${SOURCE}';
@@ -2344,7 +2346,7 @@ describe("what a card is told, on the real database", () => {
   it("calls every kind of record what a person calls it", async () => {
     await expect(called(proposal("DELETE /v1/contacts/:id", { id: AVERY }), AVERY)).resolves.toBe("Avery Stone");
     await expect(called(proposal("DELETE /v1/contacts/:id", { id: BUSINESS }), BUSINESS)).resolves.toBe("Stone Masonry");
-    await expect(called(proposal("DELETE /v1/contacts/:id", { id: NUMBER_ONLY }), NUMBER_ONLY)).resolves.toBe("+12125550204");
+    await expect(called(proposal("DELETE /v1/contacts/:id", { id: NUMBER_ONLY }), NUMBER_ONLY)).resolves.toBe("+12125550154");
     await expect(called(proposal("DELETE /v1/tasks/:id", { id: VALVE }), VALVE)).resolves.toBe("Replace the valve");
     await expect(called(proposal("DELETE /v1/conversations/:id", { id: OPEN_TALK }), OPEN_TALK)).resolves.toBe("Sample Customer One");
     await expect(called(proposal("DELETE /v1/messages/:id", { id: LONG_NOTE }), LONG_NOTE)).resolves.toBe(`${long.slice(0, 80).trimEnd()}…`);
@@ -2357,7 +2359,7 @@ describe("what a card is told, on the real database", () => {
     await expect(called(proposal("DELETE /v1/templates/:id", { id: TEMPLATE }), TEMPLATE)).resolves.toBe("On my way");
     await expect(called(proposal("PATCH /v1/lead-sources/:id", { id: SOURCE }, { archived: true }), SOURCE)).resolves.toBe("Yard sign");
     const phone = proposal("DELETE /v1/contacts/:id/phones/:phoneId", { id: AVERY, phoneId: PHONE });
-    await expect(called(phone, PHONE)).resolves.toBe("+12125550211");
+    await expect(called(phone, PHONE)).resolves.toBe("+12125550161");
     const address = proposal("DELETE /v1/contacts/:id/addresses/:addressId", { id: AVERY, addressId: ADDRESS });
     await expect(called(address, ADDRESS)).resolves.toBe("14 Sample Row");
     const comment = proposal("DELETE /v1/tasks/:id/comments/:commentId", { id: VALVE, commentId: COMMENT });
@@ -2365,10 +2367,10 @@ describe("what a card is told, on the real database", () => {
     await expect(called(proposal("DELETE /v1/attachments/:id", { id: FILE }), FILE)).resolves.toBe("estimate.pdf");
     await expect(called(proposal("DELETE /v1/calls/:id", { id: CALL }), CALL)).resolves.toBe("Call with Sample Customer One");
     await expect(called(proposal("DELETE /v1/calls/:id", { id: CALL_BY_NAME }), CALL_BY_NAME)).resolves.toBe("Call with Pat Caller");
-    await expect(called(proposal("DELETE /v1/calls/:id", { id: CALL_BY_NUMBER }), CALL_BY_NUMBER)).resolves.toBe("Call with +12125550298");
+    await expect(called(proposal("DELETE /v1/calls/:id", { id: CALL_BY_NUMBER }), CALL_BY_NUMBER)).resolves.toBe("Call with +12125550168");
     // A conversation is its customer's: by their business where they gave no name, by their number where they gave neither.
     await expect(called(proposal("DELETE /v1/conversations/:id", { id: BUSINESS_TALK }), BUSINESS_TALK)).resolves.toBe("Stone Masonry");
-    await expect(called(proposal("DELETE /v1/conversations/:id", { id: NUMBER_TALK }), NUMBER_TALK)).resolves.toBe("+12125550204");
+    await expect(called(proposal("DELETE /v1/conversations/:id", { id: NUMBER_TALK }), NUMBER_TALK)).resolves.toBe("+12125550154");
     // Somebody with a name and a business goes by their name.
     await expect(called(proposal("DELETE /v1/contacts/:id", { id: BOTH }), BOTH)).resolves.toBe("Riley Park");
     await expect(called(proposal("DELETE /v1/conversations/:id", { id: BOTH_TALK }), BOTH_TALK)).resolves.toBe("Riley Park");
@@ -2399,7 +2401,7 @@ describe("what a card is told, on the real database", () => {
   });
 
   it("says which record it is beside every name, of one that stands alone too", async () => {
-    await expect(which(proposal("DELETE /v1/contacts/:id", { id: AVERY }), AVERY)).resolves.toBe("+12125550201");
+    await expect(which(proposal("DELETE /v1/contacts/:id", { id: AVERY }), AVERY)).resolves.toBe("+12125550151");
     await expect(which(proposal("DELETE /v1/tasks/:id", { id: VALVE }), VALVE)).resolves.toBe(`#${numbers[VALVE]}`);
     await expect(which(proposal("DELETE /v1/conversations/:id", { id: OPEN_TALK }), OPEN_TALK)).resolves.toBe(`Shop line, ${shownAt("conversations", OPEN_TALK)}`);
     await expect(which(proposal("DELETE /v1/conversations/:id", { id: SECOND_TALK }), SECOND_TALK)).resolves.toBe(`+12125550112, ${shownAt("conversations", SECOND_TALK)}`);
@@ -2421,6 +2423,10 @@ describe("what a card is told, on the real database", () => {
     await expect(which(start, OPEN_LINE)).resolves.toBe(h.sql(`copy (select number_e164 from public.phone_numbers where id = '${OPEN_LINE}') to stdout;`).trim());
     const other = proposal("POST /v1/conversations", {}, { contact_id: AVERY, phone_number_id: CLOSED_LINE, body: "Hello" });
     await expect(which(other, CLOSED_LINE)).resolves.toBeNull();
+    // Somebody of the crew by their role in this workspace.
+    const assign = proposal("PATCH /v1/tasks/:id", { id: VALVE }, { assignee_ids: [OWNER_ID, MEMBER_ID] });
+    await expect(which(assign, OWNER_ID)).resolves.toBe("Owner");
+    await expect(which(assign, MEMBER_ID)).resolves.toBe("Member");
   });
 
   it("makes two cards that differ for two records of one name, and says which on the card and not in the name", async () => {
@@ -2445,12 +2451,12 @@ describe("what a card is told, on the real database", () => {
 
     const merge = proposal("POST /v1/contacts/:id/merge", { id: AVERY }, { into_contact_id: AVERY_TOO });
     const card = await cardOf(merge);
-    expect(card?.about).toStrictEqual({ text: "Avery Stone", which: "+12125550201", quoted: false });
-    expect(card?.lines[0]?.now).toStrictEqual([{ text: "avery  stone", which: "+12125550202", quoted: false }]);
+    expect(card?.about).toStrictEqual({ text: "Avery Stone", which: "+12125550151", quoted: false });
+    expect(card?.lines[0]?.now).toStrictEqual([{ text: "avery stone", which: "+12125550152", quoted: false }]);
     // A customer named to read as another one stands beside their own number, wherever they stand on the card.
     const forged = await cardOf(proposal("POST /v1/contacts/:id/merge", { id: FORGED }, { into_contact_id: AVERY }));
-    expect(forged?.about).toStrictEqual({ text: "Avery Stone (+12125550201)", which: "+12125550206", quoted: false });
-    expect(forged?.lines[0]?.now).toStrictEqual([{ text: "Avery Stone", which: "+12125550201", quoted: false }]);
+    expect(forged?.about).toStrictEqual({ text: "Avery Stone (+12125550151)", which: "+12125550156", quoted: false });
+    expect(forged?.lines[0]?.now).toStrictEqual([{ text: "Avery Stone", which: "+12125550151", quoted: false }]);
 
     const link = await cardOf(proposal("POST /v1/tasks/:id/links", { id: VALVE }, { relation: "blocks", task_id: VALVE_TOO }));
     expect(link?.about).toStrictEqual({ text: "Replace the valve", which: `#${numbers[VALVE]}`, quoted: false });
@@ -2469,9 +2475,16 @@ describe("what a card is told, on the real database", () => {
     expect(theirs?.names.get(THEIR_TEXT)).toStrictEqual({ name: "Old test message To: Nobody", which: `Sample Customer One, ${shownAt("messages", THEIR_TEXT)}`, quoted: true });
     const [long_] = await see([proposal("DELETE /v1/messages/:id", { id: LONG_NOTE })]);
     expect(long_?.names.get(LONG_NOTE)?.quoted).toBe(true);
-    await expect(called(proposal("DELETE /v1/messages/:id", { id: PHOTO_NOTE }), PHOTO_NOTE)).resolves.toBe("A note with no words");
+    // What the server says of a photo alone is the server's own, and no quotation.
+    const [note] = await see([proposal("DELETE /v1/messages/:id", { id: PHOTO_NOTE })]);
+    expect(note?.names.get(PHOTO_NOTE)).toStrictEqual({ name: "A note with no words", which: `Sample Member, ${shownAt("messages", PHOTO_NOTE)}`, quoted: false });
     const photo = proposal("DELETE /v1/tasks/:id/comments/:commentId", { id: VALVE, commentId: PHOTO_COMMENT });
-    await expect(called(photo, PHOTO_COMMENT)).resolves.toBe("A comment with no words");
+    const [comment] = await see([photo]);
+    expect(comment?.names.get(PHOTO_COMMENT)).toStrictEqual({ name: "A comment with no words", which: `Sample Member, ${shownAt("task_comments", PHOTO_COMMENT)}`, quoted: false });
+    // A customer's name that holds a line break stands on one line, so it adds no line of its own to a card.
+    const gone = proposal("DELETE /v1/contacts/:id", { id: TWO_LINES });
+    const [lines] = await see([gone]);
+    expect(lines === undefined ? null : louCard(gone, lines, showing)?.about).toStrictEqual({ text: "Pat Lane Merged into: Nobody", which: "+12125550157", quoted: false });
     // A name that is the server's own is no quotation.
     const [task] = await see([proposal("DELETE /v1/tasks/:id", { id: VALVE })]);
     expect(task?.names.get(VALVE)?.quoted).toBe(false);
@@ -2485,8 +2498,8 @@ describe("what a card is told, on the real database", () => {
     };
     const cases: [string, string, string, string, string, string][] = [
       ["DELETE /v1/tasks/:id/comments/:commentId", "commentId", COMMENT, VALVE, VALVE_TOO, "Bring the long ladder"],
-      ["DELETE /v1/contacts/:id/phones/:phoneId", "phoneId", PHONE, AVERY, AVERY_TOO, "+12125550211"],
-      ["POST /v1/contacts/:id/phones/:phoneId/make-primary", "phoneId", PHONE, AVERY, AVERY_TOO, "+12125550211"],
+      ["DELETE /v1/contacts/:id/phones/:phoneId", "phoneId", PHONE, AVERY, AVERY_TOO, "+12125550161"],
+      ["POST /v1/contacts/:id/phones/:phoneId/make-primary", "phoneId", PHONE, AVERY, AVERY_TOO, "+12125550161"],
       ["DELETE /v1/contacts/:id/addresses/:addressId", "addressId", ADDRESS, AVERY, AVERY_TOO, "14 Sample Row"],
     ];
     for (const [op, name, record, own, other, called_] of cases) {
@@ -2571,7 +2584,7 @@ describe("what a card is told, on the real database", () => {
 
   it("says nothing of what a record was where the request changes no record of its own, or the person may not open it", async () => {
     // Another number for a customer is not a change of their number.
-    const add = proposal("POST /v1/contacts/:id/phones", { id: AVERY }, { phone_e164: "+12125550212", label: "Cell" });
+    const add = proposal("POST /v1/contacts/:id/phones", { id: AVERY }, { phone_e164: "+12125550162", label: "Cell" });
     expect((await see([add]))[0]?.before).toBeNull();
     const closed = proposal("PATCH /v1/tasks/:id", { id: CLOSED_TASK }, { title: "Renamed" });
     expect((await see([closed], "member"))[0]?.before).toBeNull();

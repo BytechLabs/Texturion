@@ -38,9 +38,12 @@ function own<T>(of: Readonly<Record<string, T>>, key: string): T | undefined {
 
 const words = (value: unknown): string | null => (typeof value === "string" && value.trim() !== "" ? value : null);
 
+/** Words on one line: a name or what says which record never breaks into a line of its own. */
+const oneLine = (text: string): string => text.replaceAll(/\s+/gu, " ").trim();
+
 /** Words cut to a name's length, on one line, between two characters as a person counts them: a picture with its colour is one. */
 function clipped(text: string): string {
-  const line = text.trim().replaceAll(/\s+/gu, " ");
+  const line = oneLine(text);
   const letters = [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(line)].map((one) => one.segment);
   return letters.length <= LOU_NAME_LENGTH ? letters.join("") : `${letters.slice(0, LOU_NAME_LENGTH).join("").trimEnd()}…`;
 }
@@ -73,7 +76,7 @@ interface Calling {
   readonly read: LouQuery;
   readonly name: (row: LouRow, said: Said) => string | null;
   readonly which: (row: LouRow, said: Said) => string | null;
-  /** The name is somebody's own words, cut short. */
+  /** The name is somebody's own words, cut short, where the record has words: what the server says of one that has none is the server's. */
   readonly quoted?: true;
 }
 
@@ -118,6 +121,15 @@ function ownWords(empty: (row: LouRow) => "noWords" | "noWordsNote" | "noWordsCo
 const byAndAt = (row: LouRow, said: Said): string | null => listed(words(row.by), at(row, said));
 /** What it is for, cut short, and when it was made. */
 const forAndAt = (row: LouRow, said: Said): string | null => listed(words(row.about) === null ? null : clipped(String(row.about)), at(row, said));
+
+/** A role as the app calls it. */
+const ROLES: Readonly<Record<string, readonly [string, string]>> = {
+  owner: LOU_CARD_WORDS.names.roleOwner,
+  admin: LOU_CARD_WORDS.names.roleAdmin,
+  member: LOU_CARD_WORDS.names.roleMember,
+  read_only: LOU_CARD_WORDS.names.roleReadOnly,
+  bookkeeper: LOU_CARD_WORDS.names.roleBookkeeper,
+};
 
 /** What a file hangs on, and when it was added. */
 function hangsOn(row: LouRow, said: Said): string | null {
@@ -183,7 +195,13 @@ export const LOU_CALLED: Readonly<Record<string, Calling>> = {
     name: plain,
     which: (row) => words(row.number),
   },
-  profiles: { key: "user_id", read: louSql`r.display_name as name`, name: plain, which: none },
+  // Somebody of the crew is called by their name, and their role says which of two of one name.
+  profiles: {
+    key: "user_id",
+    read: louSql`r.display_name as name, (select m.role::text from company_members as m where m.user_id = r.user_id limit 1) as role`,
+    name: plain,
+    which: (row, said) => own(ROLES, String(row.role))?.[said.at] ?? null,
+  },
   quotes: {
     key: "id",
     read: louSql`${customer(louSql`r.contact_id`)} as who, r.amount_cents::float8 as amount, r.currency as currency, r.description as about, ${time(louSql`r.created_at`)} as at`,
@@ -375,10 +393,11 @@ export async function louSee(proposals: readonly LouProposal[], seeing: LouSeein
       louSql`select r.${louName(calling.key)}::text as lou_id, ${whose} as lou_part, ${calling.read} from ${louName(table)} as r where r.${louName(calling.key)} = any(${[...ids]}::uuid[])`,
     );
     for (const row of rows) {
-      const name = calling.name(row, said);
-      if (typeof row.lou_id !== "string" || name === null) continue;
+      const name = oneLine(calling.name(row, said) ?? "");
+      if (typeof row.lou_id !== "string" || name === "") continue;
+      const which = oneLine(calling.which(row, said) ?? "");
       called.set(`${table} ${row.lou_id}`, {
-        called: { name, which: calling.which(row, said), quoted: calling.quoted === true },
+        called: { name, which: which === "" ? null : which, quoted: calling.quoted === true && words(row.name) !== null },
         part: typeof row.lou_part === "string" ? row.lou_part : null,
       });
     }

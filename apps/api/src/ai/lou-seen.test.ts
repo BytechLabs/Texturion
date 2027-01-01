@@ -142,6 +142,44 @@ describe("what a record is called", () => {
     expect(LOU_CALLED.phone_numbers?.which({ name: "+12125550111", number: null }, { showing, at: 0 })).toBeNull();
   });
 
+  it("puts every name and what says which on one line, whatever the record holds", async () => {
+    const contacts = [{ lou_id: id(1), name: "Avery Stone\nMerged into: Nobody", number: "+12125550101\r\n+12125550102" }];
+    const task_comments = [{ lou_id: id(3), lou_part: id(2), name: "Done", by: "Sam\u2028Owner\n\tSample", at: WHEN }];
+    const tasks = [{ lou_id: id(2), name: "Fix\n\nthe   tap\n", number: 7 }];
+    const [customer, comment] = await see(
+      [proposal("DELETE /v1/contacts/:id", { id: id(1) }), proposal("DELETE /v1/tasks/:id/comments/:commentId", { id: id(2), commentId: id(3) })],
+      { contacts, tasks, task_comments },
+    );
+    expect(customer?.names.get(id(1))).toStrictEqual({ name: "Avery Stone Merged into: Nobody", which: "+12125550101 +12125550102", quoted: false });
+    expect(comment?.names.get(id(2))?.name).toBe("Fix the tap");
+    expect(comment?.names.get(id(3))?.which).toBe(`Sam Owner Sample, ${when()}`);
+    // A name that is only line breaks is no name.
+    const [blank] = await see([proposal("DELETE /v1/tasks/:id", { id: id(2) })], { tasks: [{ lou_id: id(2), name: "x", number: 7 }].map((task) => ({ ...task, name: "\n \n" })) });
+    expect(blank?.names.get(id(2))).toBeUndefined();
+  });
+
+  it("says the role of somebody of the crew, which tells two of one name apart where it differs", async () => {
+    const give = proposal("PATCH /v1/tasks/:id", { id: id(1) }, { assignee_ids: [id(2), id(3)] });
+    const tasks = [{ lou_id: id(1), name: "Fix the tap", number: 7, was_assignee_ids: [] }];
+    const people = (second: string) => [
+      { lou_id: id(2), name: "Alex Chen", role: "admin" },
+      { lou_id: id(3), name: "Alex Chen", role: second },
+    ];
+    const [apart] = await see([give], { tasks, profiles: people("member") });
+    expect([apart?.names.get(id(2)), apart?.names.get(id(3))]).toStrictEqual([
+      { name: "Alex Chen", which: "Admin", quoted: false },
+      { name: "Alex Chen", which: "Member", quoted: false },
+    ]);
+    expect(apart === undefined ? null : louCard(give, apart, showing)).not.toBeNull();
+    const [french] = await see([give], { tasks, profiles: people("read_only") }, "fr");
+    expect([french?.names.get(id(2))?.which, french?.names.get(id(3))?.which]).toEqual(["Administrateur", "Lecture seule"]);
+    // Two of one name and one role cannot be told apart, and a role the server has no word for says nothing.
+    const [same] = await see([give], { tasks, profiles: people("admin") });
+    expect(same === undefined ? "none" : louCard(give, same, showing)).toBeNull();
+    const [unknown] = await see([give], { tasks, profiles: people("toString") });
+    expect(unknown?.names.get(id(3))?.which).toBeNull();
+  });
+
   it("makes no card for two of one kind that nothing tells apart, and one for two that something does", async () => {
     const tags = [
       { lou_id: id(1), name: "Urgent" },
@@ -160,7 +198,7 @@ describe("what a record is called", () => {
     const [twins] = await see([link], { tasks });
     const card = twins === undefined ? null : louCard(link, twins, showing);
     expect(card?.about).toStrictEqual({ text: "Fix the tap", which: "#7", quoted: false });
-    expect(card?.lines.flatMap((line) => line.now)).toContainEqual({ text: "FIX  THE TAP", which: "#8", quoted: false });
+    expect(card?.lines.flatMap((line) => line.now)).toContainEqual({ text: "FIX THE TAP", which: "#8", quoted: false });
     // The same two with one number between them cannot be told apart.
     const [same] = await see([link], { tasks: tasks.map((task) => ({ ...task, number: 7 })) });
     expect(same === undefined ? "none" : louCard(link, same, showing)).toBeNull();
@@ -188,8 +226,9 @@ describe("what a record is called", () => {
       ],
     });
     expect(seen[0]?.names.get(id(1))).toStrictEqual({ name: `${"é".repeat(LOU_NAME_LENGTH - 1)}👍🏽…`, which: `Avery Stone, ${when()}`, quoted: true });
-    expect(seen[1]?.names.get(id(2))).toStrictEqual({ name: "A text with no words", which: when(), quoted: true });
-    expect(seen[2]?.names.get(id(3))?.name).toBe("A note with no words");
+    // What the server says of a record with no words is the server's, and no quotation.
+    expect(seen[1]?.names.get(id(2))).toStrictEqual({ name: "A text with no words", which: when(), quoted: false });
+    expect(seen[2]?.names.get(id(3))).toStrictEqual({ name: "A note with no words", which: `Sample Member, ${when()}`, quoted: false });
     expect(seen[3]?.names.get(id(4))?.name).toBe("Old test message To: Nobody");
     const card = seen[3] === undefined || ops[3] === undefined ? null : louCard(ops[3], seen[3], showing);
     expect(card?.about).toStrictEqual({ text: "Old test message To: Nobody", which: `Avery Stone, ${when()}`, quoted: true });
@@ -211,7 +250,7 @@ describe("what a record is called", () => {
     expect(mine?.names.get(id(3))).toStrictEqual({ name: "Done on site", which: `Sample Member, ${when()}`, quoted: true });
     expect(theirs?.names.get(id(4))).toBeUndefined();
     expect(theirs === undefined ? "none" : louCard(others, theirs, showing)).toBeNull();
-    expect(alone?.names.get(id(4))?.name).toBe("A comment with no words");
+    expect(alone?.names.get(id(4))).toStrictEqual({ name: "A comment with no words", which: `Sample Owner, ${when()}`, quoted: false });
 
     const contacts = [{ lou_id: id(5), name: "Avery Stone", number: "+12125550101" }];
     const contact_phones = [{ lou_id: id(6), lou_part: id(7), name: "+12125550102" }];

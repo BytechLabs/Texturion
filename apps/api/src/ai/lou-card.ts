@@ -44,7 +44,7 @@ interface CardWords {
   readonly valuesOf: Readonly<Record<string, Pairs>>;
   readonly reaches: Readonly<Record<LouReach, Pair>>;
   /** What a record is called where its name is made of others: "Text to {who}". */
-  readonly names: Readonly<Record<"textTo" | "quoteFor" | "paymentTo" | "callWith" | "noWords" | "noWordsNote" | "noWordsComment" | "onTask" | "inConversation", Pair>>;
+  readonly names: Readonly<Record<"textTo" | "quoteFor" | "paymentTo" | "callWith" | "noWords" | "noWordsNote" | "noWordsComment" | "onTask" | "inConversation" | "roleOwner" | "roleAdmin" | "roleMember" | "roleReadOnly" | "roleBookkeeper", Pair>>;
   readonly says: Readonly<Record<"yes" | "no" | "nothing" | "nobody" | "lous" | "leftOut" | "more" | "hidden", Pair>>;
 }
 
