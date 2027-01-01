@@ -12,6 +12,7 @@ import {
   useMessageWords,
 } from "@/components/settings/auto-message-field";
 import { Button } from "@/components/ui/button";
+import { CopyablePhoneNumber } from "@/components/ui/copyable-phone-number";
 import { ChoiceCards } from "@/components/ui/choice-cards";
 import type { ChoiceCard } from "@/components/ui/choice-cards";
 import {
@@ -31,7 +32,6 @@ import { useNumberIdentity, useSetNumberIdentity } from "@/lib/api/numbers";
 import { useVoicemailGreetings } from "@/lib/api/voicemail-greetings";
 import type { CompanyView, NumberIdentity, NumberIdentityPatch } from "@/lib/api/types";
 import { offeredBesideDefault } from "@/lib/default-choice";
-import { formatPhone } from "@/lib/format/phone";
 
 /**
  * #307: how one number answers, where it differs from the workspace.
@@ -59,7 +59,9 @@ export function NumberIdentityDialog({
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{t("settingsMore.numberIdentityTitle")}</DialogTitle>
-          <DialogDescription>{formatPhone(number)}</DialogDescription>
+          <DialogDescription asChild>
+            <div><CopyablePhoneNumber number={number} /></div>
+          </DialogDescription>
         </DialogHeader>
         <IdentityRows numberId={numberId} />
       </DialogContent>
