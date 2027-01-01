@@ -271,12 +271,19 @@ describe("what this server does not understand", () => {
 });
 
 describe("what is given up", () => {
-  it("is asked for by the task, and nothing is said when none was old", async () => {
+  it("is asked for by the task before it asks what is due, and nothing is said when none was old", async () => {
     const reported = reports("app-connected-notice-given-up:");
     const { env, sb } = setup([]);
     await sendAppNotices(env);
-    expect(sb.find("POST", GIVE_UP)).toHaveLength(1);
+    expect(sb.calls.map((call) => call.path).filter((path) => path === GIVE_UP || path === CLAIM)).toEqual([GIVE_UP, CLAIM]);
     expect(reported()).toBe(0);
+  });
+
+  it("is reported when it is one email", async () => {
+    const reported = reports("app-connected-notice-given-up:");
+    const { env } = setup([], { gaveUp: () => 1 });
+    await sendAppNotices(env);
+    expect(reported()).toBe(1);
   });
 
   it("is reported to us with how many, and what is due is still sent", async () => {
