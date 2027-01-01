@@ -81,8 +81,6 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -201,6 +199,7 @@ import com.loonext.android.core.model.PhoneNumberSummary
 import com.loonext.android.core.model.hasTeammates
 import com.loonext.android.features.shell.onlyLine
 import com.loonext.android.features.shell.phoneLineName
+import com.loonext.android.features.settings.LabeledSwitchRow
 import com.loonext.android.ui.common.ListPicker
 import com.loonext.android.ui.common.SelectAction
 import com.loonext.android.ui.common.asToggleButton
@@ -2726,16 +2725,9 @@ private fun FiltersSheet(
                 }
             }
 
-            Column {
-                SectionHeader(t("inbox.filterGroupTags"))
-                if (controller.allTags.isEmpty()) {
-                    Text(
-                        t("inbox.filterNoTags"),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 4.dp),
-                    )
-                } else {
+            if (controller.allTags.isNotEmpty()) {
+                Column {
+                    SectionHeader(t("inbox.filterGroupTags"))
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(7.dp),
                         verticalArrangement = Arrangement.spacedBy(7.dp),
@@ -2771,26 +2763,25 @@ private fun FiltersSheet(
                 }
             }
 
-            ToggleCard(
-                label = t("inbox.filterUnansweredOnly"),
-                checked = controller.awaitingOnly,
-                onToggle = { controller.toggleAwaiting() },
-            )
-            ToggleCard(
-                label = t("inbox.filterUnreadOnly"),
-                checked = controller.unreadOnly,
-                onToggle = { controller.toggleUnread() },
-            )
-            ToggleCard(
-                label = t("inbox.filterSpamOnly"),
-                checked = controller.spamOnly,
-                onToggle = { controller.toggleSpam() },
-            )
-            ToggleCard(
-                label = t("inbox.filterSnoozedOnly"),
-                checked = controller.snoozedOnly,
-                onToggle = { controller.toggleSnoozed() },
-            )
+            PaperCard {
+                listOf(
+                    Triple("inbox.filterUnansweredOnly", controller.awaitingOnly, controller::toggleAwaiting),
+                    Triple("inbox.filterUnreadOnly", controller.unreadOnly, controller::toggleUnread),
+                    Triple("inbox.filterSpamOnly", controller.spamOnly, controller::toggleSpam),
+                    Triple("inbox.filterSnoozedOnly", controller.snoozedOnly, controller::toggleSnoozed),
+                ).forEachIndexed { index, (label, isOn, toggle) ->
+                    if (index > 0) RowDivider(Modifier.padding(horizontal = 16.dp))
+                    LabeledSwitchRow(
+                        label = t(label),
+                        checked = isOn,
+                        onCheckedChange = {
+                            haptics.tap()
+                            toggle()
+                        },
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                }
+            }
 
             // Filters apply live; this just closes the sheet (ink pill + lime
             // arrow, spec 01).
@@ -2829,45 +2820,6 @@ private fun FiltersSheet(
                     }
                 }
             }
-        }
-    }
-}
-
-/** Paper toggle row (radius 18) with a lime-tracked switch (spec 01). */
-@Composable
-private fun ToggleCard(label: String, checked: Boolean, onToggle: () -> Unit) {
-    val haptics = rememberHaptics()
-    // One shared path so the row tap and the switch never double-fire.
-    val toggle = {
-        haptics.tap()
-        onToggle()
-    }
-    Surface(
-        onClick = toggle,
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surface,
-    ) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                label,
-                style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.5.sp),
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f),
-            )
-            Switch(
-                checked = checked,
-                onCheckedChange = { toggle() },
-                colors = SwitchDefaults.colors(
-                    checkedTrackColor = MaterialTheme.colorScheme.tertiary,
-                    checkedThumbColor = MaterialTheme.colorScheme.surface,
-                    checkedBorderColor = Color.Transparent,
-                ),
-            )
         }
     }
 }
