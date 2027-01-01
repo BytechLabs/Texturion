@@ -242,8 +242,7 @@ the collapse key carries the outcome so a refund cannot erase the payment it
 followed. What the money was for is a member's own words and is withheld under
 #430; who it was from is not.
 
-The SQL is `supabase/migrations/20260813110000_the_deposit_lands_before_anyone_refreshes.sql`,
-amended by `supabase/migrations/20260813130000_the_payment_broadcast_enforces_its_own_contract.sql`.
+The SQL is `broadcast_payment_change` in `supabase/migrations/20261231235000_baseline.sql`.
 
 ---
 

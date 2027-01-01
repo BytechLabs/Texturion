@@ -1187,6 +1187,35 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------------
+-- RS-20. A customer's last activity goes by the conversations they have
+-- ---------------------------------------------------------------------------
+savepoint activity;
+do $$
+declare
+  p people;
+  v_run uuid;
+  v_ray constant uuid := 'd3340000-0000-4000-8000-000000000042';
+  v_was timestamptz;
+begin
+  select * into p from people;
+  select c.last_activity_at into v_was from public.contacts c where c.id = v_ray;
+  if v_was is null then raise exception 'RS-20: nobody wrote to Ray, so this shows nothing'; end if;
+  -- Ray himself isn't touched, only what he wrote.
+  delete from public.tasks where id = 'd3340000-0000-4000-8000-000000000072';
+  delete from public.messages where conversation_id = 'd3340000-0000-4000-8000-000000000052';
+  delete from public.conversations where id = 'd3340000-0000-4000-8000-000000000052';
+  v_run := pg_temp.restored();
+  if (select c.last_activity_at from public.contacts c where c.id = v_ray) is distinct from v_was then
+    raise exception 'RS-20: his conversation is back, and his last activity is not';
+  end if;
+  perform pg_temp.undone(v_run);
+  if (select c.last_activity_at from public.contacts c where c.id = v_ray) is not null then
+    raise exception 'RS-20: his conversation is gone again, and he still has a last activity';
+  end if;
+end $$;
+rollback to savepoint activity;
+
+-- ---------------------------------------------------------------------------
 -- RS-8. The other company never noticed
 -- ---------------------------------------------------------------------------
 do $$

@@ -146,7 +146,7 @@ describe("the payment broadcast vocabulary", () => {
     // The `when (...)` clause of the create-trigger statement, and only that —
     // the function body above it names `conversation_event_type` values in its
     // own casts.
-    const when = /create\s+trigger[\s\S]*?\bwhen\s*\(([\s\S]*?)\)\s*execute/i.exec(
+    const when = /create\s+trigger(?:(?!create\s+trigger)[\s\S])*?\bwhen\s*\(((?:(?!create\s+trigger)[\s\S])*?)\)\s*execute\s+function\s+public\.broadcast_payment_change/i.exec(
       sql,
     );
     expect(when, `no WHEN clause in ${name}`).not.toBeNull();

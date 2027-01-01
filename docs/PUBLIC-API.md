@@ -115,7 +115,7 @@ send one event per batch of up to 200 contacts, with those contacts in
 
 `Authorization: Bearer lnx_…`. Keys are created in Settings → API keys and
 shown exactly once; we store a SHA-256 and the first twelve characters
-(`supabase/migrations/20260814070000_a_key_can_do_less_than_the_person_who_made_it.sql`).
+(`supabase/migrations/20261231235000_baseline.sql`).
 
 A key **acts as the person who created it**, narrowed by its scopes, with that
 person's membership and per-number visibility resolved live on every request.

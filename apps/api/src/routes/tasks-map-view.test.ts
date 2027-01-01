@@ -10,7 +10,7 @@ const MIGRATIONS = join(import.meta.dirname, "../../../../supabase/migrations");
 /** The output column names of the newest definition of `view` in the migrations. */
 function latestViewColumns(view: string): string[] {
   const definition = new RegExp(
-    `create (?:or replace )?view public\\.${view}\\b[\\s\\S]*?\\bselect\\b([\\s\\S]*?)\\bfrom public\\.`,
+    `create (?:or replace )?view public\\.${view}\\b[\\s\\S]*?\\bselect\\b([\\s\\S]*?)\\bfrom \\(*public\\.`,
     "gi",
   );
   let body = "";

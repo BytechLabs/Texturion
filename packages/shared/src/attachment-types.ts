@@ -3,7 +3,7 @@
  *
  * There were three lists and they disagreed. The API and the web client both
  * admitted any `image/*` subtype except SVG; the Storage bucket
- * (`supabase/migrations/20260702080000_appv2_attachments_storage.sql`) lists six
+ * (`storage.buckets`, filled by a migration) lists six
  * exact image types. So a scanned invoice saved as `image/tiff`, an `image/avif`
  * photo from a modern phone, or an `image/bmp` screenshot passed the OS picker,
  * passed client validation, passed the API type gate, passed the byte sniff —

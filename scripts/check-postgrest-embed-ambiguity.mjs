@@ -114,8 +114,9 @@ for (const file of readdirSync(MIGRATIONS).filter((f) => f.endsWith(".sql")).toS
     // `add column` and `if not exists` sit between the ALTER and the column
     // name; without consuming them the column reads as literally "add", which
     // is how this guard's first run invented a `messages.add` relationship.
+    // `add constraint x foreign key (...)` is read by the pattern after this one.
     for (const ref of statement.matchAll(
-      /^[ \t]*(?:add\s+)?(?:column\s+)?(?:if\s+not\s+exists\s+)?([a-z_]+)\s+[a-z0-9 \t\r\n_()]*?references\s+(?:public\.)?([a-z_]+)/gim,
+      /^[ \t]*(?:add\s+)?(?:column\s+)?(?:if\s+not\s+exists\s+)?(?!(?:add|constraint)\b)([a-z_]+)\s+[a-z0-9 \t\r\n_()]*?references\s+(?:public\.)?([a-z_]+)/gim,
     )) {
       note(owner, ref[2], { label: `${owner}.${ref[1]}`, file });
     }

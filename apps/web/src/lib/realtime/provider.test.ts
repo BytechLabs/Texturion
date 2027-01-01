@@ -91,8 +91,7 @@ describe(realtimeTopics, () => {
   });
 
   it("builds the per-number topic exactly as the server publishes it", () => {
-    // Character-for-character `broadcast_number_scoped`
-    // (supabase/migrations/20260730040000_number_scoped_topics.sql) and the
+    // Character-for-character the database's `broadcast_number_scoped` and the
     // shape `is_company_topic_member` authorizes. A typo here is silent: the
     // join is simply refused and that number goes quiet.
     expect(realtimeTopics(COMPANY, "n1")).toEqual([

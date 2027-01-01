@@ -102,7 +102,11 @@ class PaymentRealtimeTest {
         return defining.last()
     }
 
-    private fun triggerDefinitionThatRuns(): String = runningDefinition().second
+    /** Only this function's text: one file can define many, each with a broadcast of its own. */
+    private fun triggerDefinitionThatRuns(): String {
+        val sql = runningDefinition().second
+        return sql.substring(DEFINES_TRIGGER.find(sql)!!.range.first).substringBefore("$$;")
+    }
 
     @Test
     fun `the definition pinned against is the last one the database applies`() {
@@ -247,12 +251,9 @@ class PaymentRealtimeTest {
         /** The migration is found by the function it defines. */
         private const val TRIGGER_FUNCTION = "broadcast_payment_change"
 
-        /**
-         * A DEFINITION, not a mention. Rule 5 forbids drop-and-create, so
-         * `create or replace function` is the only shape this can take.
-         */
+        /** A DEFINITION, not a mention: `create function` or `create or replace function`. */
         private val DEFINES_TRIGGER = Regex(
-            """create\s+or\s+replace\s+function\s+(?:public\.)?$TRIGGER_FUNCTION\s*\(""",
+            """create\s+(?:or\s+replace\s+)?function\s+(?:public\.)?$TRIGGER_FUNCTION\s*\(""",
             RegexOption.IGNORE_CASE,
         )
 

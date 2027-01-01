@@ -2754,8 +2754,7 @@ export interface NotificationPrefs {
 
 // ---------------------------------------------------------------------------
 // for-you home (D23) + notifications read-model (D24)
-// Shapes read from the api_for_you / api_notifications RPCs
-// (supabase/migrations/20260702070000_appv2_for_you_notifications.sql) and the
+// Shapes read from the api_for_you / api_notifications RPCs and the
 // route handlers (apps/api/src/routes/{for-you,notifications}.ts) — never
 // guessed.
 // ---------------------------------------------------------------------------
