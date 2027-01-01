@@ -400,12 +400,17 @@ function toldAs(notice: z.infer<typeof appNoticeSchema>): AppConnectedTold {
 /**
  * Tells people that an app was let in (D275), every time. Who is told, and at
  * which address, was written down by the press itself (`app_tell_of_press`):
- * the person who pressed, the owner and whoever ran the workspace a week ago.
- * This sends what is written and says which went. What did not go stays
+ * the person who pressed, whoever runs the workspace and whoever ran it a week
+ * ago. This sends what is written and says which went. What did not go stays
  * written and is tried again, by the task that runs this every five minutes.
+ *
+ * After three days an email is given up, and we hear how many were.
  */
 export async function sendAppNotices(env: Env): Promise<void> {
+  // Whatever goes wrong with giving up, what is due is still sent.
+  const givingUp = await giveUpOldAppNotices(env).catch((error: unknown) => ({ error }));
   await sendWrittenAppNotices(env, null);
+  if (givingUp) throw givingUp.error;
 }
 
 /**
@@ -416,6 +421,20 @@ export async function sendAppNoticesOf(env: Env, connectionId: string): Promise<
   await sendWrittenAppNotices(env, connectionId);
 }
 
+async function giveUpOldAppNotices(env: Env): Promise<void> {
+  const { data, error } = await getDb(env).rpc("app_notices_give_up");
+  if (error) throw new Error(`app notices give up failed: ${error.message}`);
+  if (typeof data !== "number" || !Number.isInteger(data) || data < 0) {
+    throw new TypeError("app_notices_give_up answered a number this server does not understand");
+  }
+  if (data === 0) return;
+  void reportHandledFailure(
+    env,
+    "app-connected-notice-given-up",
+    new Error(`${data} emails about a connected app could not be sent for three days and were given up`),
+  );
+}
+
 async function sendWrittenAppNotices(env: Env, connectionId: string | null): Promise<void> {
   const db = getDb(env);
   const claim = await db.rpc("app_notices_claim", {
@@ -423,21 +442,28 @@ async function sendWrittenAppNotices(env: Env, connectionId: string | null): Pro
     p_connection_id: connectionId,
   });
   if (claim.error) throw new Error(`app notices claim failed: ${claim.error.message}`);
-  const claimed = z.array(appNoticeSchema).safeParse(claim.data);
-  if (!claimed.success) throw new TypeError("app_notices_claim answered rows this server does not understand");
+  const claimed: unknown = claim.data;
+  if (!Array.isArray(claimed)) throw new TypeError("app_notices_claim answered no list of rows");
 
   const told: string[] = [];
-  for (const notice of claimed.data) {
+  let strange = 0;
+  for (const row of claimed) {
+    const read = appNoticeSchema.safeParse(row);
+    // A row this server does not understand goes to nobody, and holds up no other.
+    if (!read.success) {
+      strange += 1;
+      continue;
+    }
+    const notice = read.data;
     const locale = resolveLocale(isLocale(notice.locale) ? notice.locale : null, null);
     // An app that left our list since is still named, by the id it had there.
     const app = registeredAppOfId(notice.registered_app)?.name ?? notice.registered_app;
-    const how = toldAs(notice);
     const workspace = notice.workspace.replaceAll(/\s+/g, " ").trim();
     try {
       await send(
         env,
         { email: notice.email, locale },
-        appConnectedNotice(locale, workspace, app, how),
+        appConnectedNotice(locale, workspace, app, toldAs(notice)),
         `app-connected:${notice.id}`,
       );
       told.push(notice.id);
@@ -445,12 +471,16 @@ async function sendWrittenAppNotices(env: Env, connectionId: string | null): Pro
       void reportHandledFailure(env, "app-connected-notice", error);
     }
   }
-  if (told.length === 0) return;
-  const gone = await db.rpc("app_notices_told", { p_ids: told });
-  // Still written means sent again next time, and the key of each keeps that from being a second email.
-  if (gone.error) throw new Error(`app notices told failed: ${gone.error.message}`);
-  if (gone.data !== told.length) {
-    throw new TypeError("app_notices_told answered a number this server does not understand");
+  if (told.length > 0) {
+    const gone = await db.rpc("app_notices_told", { p_ids: told });
+    // Still written means sent again next time, and the key of each keeps that from being a second email.
+    if (gone.error) throw new Error(`app notices told failed: ${gone.error.message}`);
+    if (gone.data !== told.length) {
+      throw new TypeError("app_notices_told answered a number this server does not understand");
+    }
+  }
+  if (strange > 0) {
+    throw new TypeError(`app_notices_claim answered ${strange} rows this server does not understand`);
   }
 }
 

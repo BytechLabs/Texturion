@@ -923,6 +923,7 @@
     "app_name_as_compared": [[{"name":"p_name","hasDefault":false}]],
     "app_name_as_kept": [[{"name":"p_name","hasDefault":false}]],
     "app_notices_claim": [[{"name":"p_limit","hasDefault":false},{"name":"p_connection_id","hasDefault":true}]],
+    "app_notices_give_up": [[]],
     "app_notices_told": [[{"name":"p_ids","hasDefault":false}]],
     "app_numbers_of_a_press": [[{"name":"p_all_numbers","hasDefault":false},{"name":"p_number_ids","hasDefault":false}]],
     "app_refresh_connection": [[{"name":"p_refresh_hash","hasDefault":false}]],

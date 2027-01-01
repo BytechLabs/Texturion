@@ -6,8 +6,8 @@
 -- in the step that makes the connection, and a task sends what is written and
 -- tries again until it has gone.
 --
--- Told are the person who pressed, the owner, and everybody who ran the
--- workspace a week ago (D331), every time.
+-- Told are the person who pressed, whoever runs the workspace now, and
+-- everybody who ran it a week ago (D331), every time.
 
 set lock_timeout = '5s';
 
@@ -52,11 +52,12 @@ insert into restore.tables (name, how, why) values
 -- ---------------------------------------------------------------------------
 -- 2. Who is told about a press, written down by the press.
 --
---    The owner and whoever ran the workspace a week ago, at the address they
---    had a week ago when it changed since, so somebody who took an account
---    over does not get its email in its place. The person who pressed, at the
---    address they have now, and at the one of a week ago too when it changed.
---    One row for an address, however many of these a person is.
+--    The person who pressed, whoever runs the workspace now, and whoever ran
+--    it a week ago, so somebody who took it over is not the only one told.
+--    Each at the address they have, and at the one of a week ago too when it
+--    changed since, so somebody who took an account over does not get its
+--    email in its place. One row for an address, however many of these a
+--    person is.
 -- ---------------------------------------------------------------------------
 
 create function public.app_tell_of_press(p_connection_id uuid, p_company_id uuid, p_person_id uuid)
@@ -66,37 +67,38 @@ security definer
 set search_path = ''
 as $$
   insert into public.app_connection_notices (company_id, connection_id, user_id, email, pressed, pressed_by)
-  select distinct on (lower(told.email))
-         p_company_id, p_connection_id, told.user_id, told.email, told.pressed, p_person_id
+  select distinct on (lower(place.email))
+         p_company_id, p_connection_id, person.user_id, place.email, person.pressed, p_person_id
     from (
-      select u.id as user_id, u.email::text as email, true as pressed
-        from auth.users u
-       where u.id = p_person_id
+      select who.user_id, bool_or(who.pressed) as pressed
+        from (
+          select p_person_id as user_id, true as pressed
+          union all
+          select m.user_id, false
+            from public.company_members m
+           where m.company_id = p_company_id
+             and m.role in ('owner', 'admin')
+             and m.deactivated_at is null
+          union all
+          select l.user_id, false
+            from public.api_workspace_leaders(p_company_id) l
+        ) who
+       group by who.user_id
+    ) person
+    join auth.users u on u.id = person.user_id
+    cross join lateral (
+      select u.email::text as email
       union all
-      select f.user_id, f.email, true
-        from (select b.user_id, b.email from public.former_sign_in_emails b
-               where b.user_id = p_person_id and b.replaced_at > now() - interval '7 days'
+      select f.email
+        from (select b.email from public.former_sign_in_emails b
+               where b.user_id = u.id and b.replaced_at > now() - interval '7 days'
                order by b.replaced_at limit 1) f
-      union all
-      select u.id,
-             coalesce(
-               (select f.email from public.former_sign_in_emails f
-                 where f.user_id = u.id and f.replaced_at > now() - interval '7 days'
-                 order by f.replaced_at limit 1),
-               u.email::text),
-             false
-        from public.companies w
-        join auth.users u on u.id = w.owner_user_id
-       where w.id = p_company_id
-      union all
-      select l.user_id, l.email, false
-        from public.api_workspace_leaders(p_company_id) l
-    ) told
+    ) place
    -- No address is no row either: nothing compares with it.
-   where told.email <> ''
-     and told.email not like '%@account.invalid'
+   where place.email <> ''
+     and place.email not like '%@account.invalid'
    -- The person who pressed is told as themselves, whatever else they are here.
-   order by lower(told.email), told.pressed desc
+   order by lower(place.email), person.pressed desc
 $$;
 revoke execute on function public.app_tell_of_press(uuid, uuid, uuid) from public, anon, authenticated, service_role;
 
@@ -144,8 +146,7 @@ $new$);
 -- 3. The emails whose turn it is, with what each one says. Named with a
 --    connection, the ones no server has tried yet for that connection: the
 --    server that answered the press asks so, right after it. Each waits twice
---    as long for the try after this one, up to four hours. After three days it
---    is old news and goes, a bite at a time.
+--    as long for the try after this one, up to four hours.
 -- ---------------------------------------------------------------------------
 
 create function public.app_notices_claim(p_limit integer, p_connection_id uuid default null)
@@ -168,13 +169,6 @@ begin
   if p_limit is null or p_limit < 1 or p_limit > 200 then
     raise exception 'a batch is 1 to 200 emails' using errcode = 'check_violation';
   end if;
-
-  with old as materialized (
-    select n.id from public.app_connection_notices n
-     where n.created_at < now() - interval '3 days'
-     limit 500
-       for update skip locked)
-  delete from public.app_connection_notices gone using old where gone.id = old.id;
 
   return query
   with batch as materialized (
@@ -219,6 +213,27 @@ as $$
 $$;
 revoke execute on function public.app_notices_told(uuid[]) from public, anon, authenticated;
 grant execute on function public.app_notices_told(uuid[]) to service_role;
+
+-- After three days an email is old news and goes, a bite at a time. Answers how
+-- many went, so the task that asks can say that people were not told.
+create function public.app_notices_give_up()
+returns integer
+language sql
+security definer
+set search_path = ''
+as $$
+  with old as materialized (
+    select n.id from public.app_connection_notices n
+     where n.created_at < now() - interval '3 days'
+     limit 500
+       for update skip locked),
+  gone as (
+    delete from public.app_connection_notices n using old where n.id = old.id
+    returning 1)
+  select count(*)::integer from gone
+$$;
+revoke execute on function public.app_notices_give_up() from public, anon, authenticated;
+grant execute on function public.app_notices_give_up() to service_role;
 
 -- ---------------------------------------------------------------------------
 -- 4. "This wasn't me" (D331) ends the apps that were let in since, also one

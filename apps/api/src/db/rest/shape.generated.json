@@ -863,6 +863,7 @@
     "app_name_as_compared": [{"args":[["p_name","text",false]],"set":false,"saves":false,"returns":"value","table":null}],
     "app_name_as_kept": [{"args":[["p_name","text",false]],"set":false,"saves":false,"returns":"value","table":null}],
     "app_notices_claim": [{"args":[["p_limit","integer",false],["p_connection_id","uuid",true]],"set":true,"saves":true,"returns":"row","table":null}],
+    "app_notices_give_up": [{"args":[],"set":false,"saves":true,"returns":"value","table":null}],
     "app_notices_told": [{"args":[["p_ids","uuid[]",false]],"set":false,"saves":true,"returns":"value","table":null}],
     "app_numbers_of_a_press": [{"args":[["p_all_numbers","boolean",false],["p_number_ids","uuid[]",false]],"set":false,"saves":false,"returns":"value","table":null}],
     "app_refresh_connection": [{"args":[["p_refresh_hash","text",false]],"set":true,"saves":false,"returns":"row","table":null}],

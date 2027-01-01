@@ -19,6 +19,7 @@ vi.mock("../../../../packages/shared/data/registered-apps.json", async () => {
 
 const CLAIM = "/rest/v1/rpc/app_notices_claim";
 const TOLD = "/rest/v1/rpc/app_notices_told";
+const GIVE_UP = "/rest/v1/rpc/app_notices_give_up";
 const ONCE = "/rest/v1/rpc/api_claim_email_send";
 const CONNECTION_ID = "dddddddd-1111-4222-8333-444444444444";
 const ids = ["eeeeeeee-1111-4222-8333-444444444441", "eeeeeeee-1111-4222-8333-444444444442", "eeeeeeee-1111-4222-8333-444444444443"];
@@ -52,6 +53,8 @@ interface Setup {
   once?: (key: string) => unknown;
   /** An address the email service refuses. */
   failsFor?: string;
+  /** What the database says when asked to give old ones up. Left out, none was old. */
+  gaveUp?: () => unknown;
 }
 
 function setup(claimed: unknown, options: Setup = {}) {
@@ -62,6 +65,7 @@ function setup(claimed: unknown, options: Setup = {}) {
     const named = (req.body as { p_ids: string[] }).p_ids;
     return options.told ? options.told(named) : named.length;
   });
+  sb.on("POST", GIVE_UP, () => (options.gaveUp ? options.gaveUp() : 0));
   sb.on("POST", ONCE, (req) => options.once?.((req.body as { p_key: string }).p_key) ?? null);
   sb.on("POST", "/rest/v1/rpc/api_finish_email_send", () => null);
   const sent: Sent[] = [];
@@ -80,9 +84,9 @@ function setup(claimed: unknown, options: Setup = {}) {
 const fails = () => Response.json({ code: "57014", message: "sample failure", details: null, hint: null }, { status: 400 });
 
 /** What was reported as gone wrong with one email, so that somebody hears of it. */
-const reports = () => {
+const reports = (as = "app-connected-notice:") => {
   const said = vi.spyOn(console, "error").mockImplementation(() => {});
-  return () => said.mock.calls.filter(([what]) => what === "app-connected-notice:").length;
+  return () => said.mock.calls.filter(([what]) => what === as).length;
 };
 
 afterEach(() => {
@@ -100,10 +104,11 @@ describe("what is asked for", () => {
     expect(told()).toEqual([]);
   });
 
-  it("is one connection's when the server that answered its press asks", async () => {
+  it("is one connection's when the server that answered its press asks, which gives none up", async () => {
     const { env, sb } = setup([]);
     await sendAppNoticesOf(env, CONNECTION_ID);
     expect(sb.find("POST", CLAIM).map((call) => call.body)).toEqual([{ p_limit: 50, p_connection_id: CONNECTION_ID }]);
+    expect(sb.find("POST", GIVE_UP)).toEqual([]);
   });
 });
 
@@ -220,20 +225,36 @@ describe("what this server does not understand", () => {
   });
 
   it.each([
-    ["no list", row()],
+    ["one row that is no list", row()],
     ["nothing", null],
-    ["a row with a field more", [row({ sample: 1 })]],
-    ["a row with no address", [row({ email: "" })]],
-    ["a row whose address is missing", [row({ email: undefined })]],
-    ["a row whose id is none", [row({ id: "sample" })]],
-    ["a row that does not say whose app it is", [row({ for_person: null })]],
-    ["a row that does not say who pressed", [row({ pressed: "true" })]],
-    ["a row with no app", [row({ registered_app: "" })]],
-    ["a row with no workspace", [row({ workspace: null })]],
-    ["a good row and a bad one", [row(), toTheOwner({ member: 7 })]],
   ])("sends nothing when the database hands over %s", async (_what, claimed) => {
     const { env, sent, told } = setup(claimed);
-    await expect(sendAppNotices(env)).rejects.toThrow("app_notices_claim answered rows this server does not understand");
+    await expect(sendAppNotices(env)).rejects.toThrow("app_notices_claim answered no list of rows");
+    expect(sent).toEqual([]);
+    expect(told()).toEqual([]);
+  });
+
+  it.each([
+    ["a field more", row({ sample: 1 })],
+    ["no address", row({ email: "" })],
+    ["an address that is missing", row({ email: undefined })],
+    ["an id that is none", row({ id: "sample" })],
+    ["nothing on whose app it is", row({ for_person: null })],
+    ["a word for who pressed", row({ pressed: "true" })],
+    ["no app", row({ registered_app: "" })],
+    ["no workspace", row({ workspace: null })],
+    ["a member that is no text", row({ member: 7 })],
+    ["no fields", "sample"],
+  ])("sends a row with %s to nobody, still sends the others, and then fails", async (_what, strange) => {
+    const { env, sent, told } = setup([strange, toTheOwner()]);
+    await expect(sendAppNotices(env)).rejects.toThrow("app_notices_claim answered 1 rows this server does not understand");
+    expect(sent.map((one) => one.to.join(","))).toEqual(["owner@crew.test"]);
+    expect(told()).toEqual([{ p_ids: [ids[1]] }]);
+  });
+
+  it("says how many rows it did not understand", async () => {
+    const { env, sent, told } = setup([row({ email: "" }), row({ id: 7 })]);
+    await expect(sendAppNotices(env)).rejects.toThrow("app_notices_claim answered 2 rows this server does not understand");
     expect(sent).toEqual([]);
     expect(told()).toEqual([]);
   });
@@ -246,5 +267,40 @@ describe("what this server does not understand", () => {
   it.each([0, 3, null, "2"])("fails when %j are said to be taken off and two went", async (answer) => {
     const { env } = setup([row(), toTheOwner()], { told: () => answer });
     await expect(sendAppNotices(env)).rejects.toThrow("app_notices_told answered a number this server does not understand");
+  });
+});
+
+describe("what is given up", () => {
+  it("is asked for by the task, and nothing is said when none was old", async () => {
+    const reported = reports("app-connected-notice-given-up:");
+    const { env, sb } = setup([]);
+    await sendAppNotices(env);
+    expect(sb.find("POST", GIVE_UP)).toHaveLength(1);
+    expect(reported()).toBe(0);
+  });
+
+  it("is reported to us with how many, and what is due is still sent", async () => {
+    const said = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { env, sent } = setup([row()], { gaveUp: () => 3 });
+    await sendAppNotices(env);
+    expect(said.mock.calls.filter(([what]) => what === "app-connected-notice-given-up:").map(([, why]) => String(why))).toEqual([
+      expect.stringContaining("3 emails about a connected app could not be sent for three days and were given up"),
+    ]);
+    expect(sent).toHaveLength(1);
+  });
+
+  it.each([
+    ["the database cannot be asked", fails, "app notices give up failed"],
+    ["it answers nothing", () => null, "app_notices_give_up answered a number this server does not understand"],
+    ["it answers a word", () => "3", "app_notices_give_up answered a number this server does not understand"],
+    ["it answers less than none", () => -1, "app_notices_give_up answered a number this server does not understand"],
+    ["it answers a part of one", () => 1.5, "app_notices_give_up answered a number this server does not understand"],
+  ])("still sends what is due when %s, and then fails", async (_what, gaveUp, why) => {
+    const reported = reports("app-connected-notice-given-up:");
+    const { env, sent, told } = setup([row()], { gaveUp });
+    await expect(sendAppNotices(env)).rejects.toThrow(why);
+    expect(sent).toHaveLength(1);
+    expect(told()).toEqual([{ p_ids: [ids[0]] }]);
+    expect(reported()).toBe(0);
   });
 });

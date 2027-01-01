@@ -888,8 +888,8 @@ describe("POST /v1/app-requests/:id/allow", () => {
 
     it.each([
       ["the emails cannot be asked for", { app_notices_claim: () => fails("57014") }, "app notices claim failed"],
-      ["the database hands over rows it does not understand", { app_notices_claim: () => [{ ...written()[0], email: "" }] }, "app_notices_claim answered rows"],
-      ["the database hands over something that is no list", { app_notices_claim: () => ({ id: NOTICE_THEIRS }) }, "app_notices_claim answered rows"],
+      ["the database hands over rows it does not understand", { app_notices_claim: () => [{ ...written()[0], email: "" }] }, "app_notices_claim answered 1 rows"],
+      ["the database hands over something that is no list", { app_notices_claim: () => ({ id: NOTICE_THEIRS }) }, "app_notices_claim answered no list"],
       ["it cannot say which went", { app_notices_told: () => fails("57014") }, "app notices told failed"],
       ["fewer are taken off than went", { app_notices_told: () => 1 }, "app_notices_told answered a number"],
     ] as [string, Answers, string][])("answers the press all the same when %s, and says so to us: the task sends what is written", async (_what, over, why) => {
