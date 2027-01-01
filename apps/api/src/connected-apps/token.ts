@@ -158,7 +158,31 @@ async function checkFor(keyValue: string, mark: string, number: string, random: 
   return base62(new Uint8Array(signature).slice(0, CHECK_BYTES), CHECK_CHARS);
 }
 
-async function hashOf(token: string): Promise<string> {
+/**
+ * What else these keys sign, besides the check of a token. Each use has its own
+ * name in the text that is signed, so nothing signed for one passes for
+ * another, or for a token.
+ */
+export type AppKeyUse = "allow-ticket";
+
+/**
+ * The whole HMAC of a text, for one use, with one numbered key. Null when the
+ * list holds no key of that number: whatever carries such a signature is not ours.
+ */
+export async function appKeySignature(
+  keyring: AppTokenKeyring,
+  use: AppKeyUse,
+  number: string,
+  text: string,
+): Promise<string | null> {
+  if (!Object.hasOwn(checked(keyring).keys, number)) return null;
+  const key = await crypto.subtle.importKey("raw", bytesOf(keyring.keys[number]), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const signed = `loonext-${use}\0v1\0${number}\0${text}`;
+  return base64url(new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(signed))));
+}
+
+/** What the database keeps of anything it must know again without holding it: the SHA-256, in hex. */
+export async function hashOf(token: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }

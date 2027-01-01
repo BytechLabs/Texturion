@@ -6,7 +6,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { SAMPLE_BOT, SAMPLE_PERSON_APP } from "../../../../packages/shared/src/registered-apps-sample";
 import { completeEnv } from "../test/support";
+import { readAllowTicket } from "./allow-ticket";
 import { appAuthorizeRoutes } from "./oauth-authorize";
+import { appTokenKeyring } from "./token";
 
 vi.mock("../../../../packages/shared/data/registered-apps.json", async () => {
   const sample = await import("../../../../packages/shared/src/registered-apps-sample");
@@ -18,6 +20,7 @@ const spelled = (bytes: Uint8Array) =>
 /** A made-up value of the right shape, built here so no file holds one. */
 const sample = (seed: number) => spelled(Uint8Array.from({ length: 32 }, (_, index) => (seed * 31 + index * 7) % 256));
 const settings = { APP_TOKEN_CHECK_KEYS: JSON.stringify({ "1": sample(1) }), APP_TOKEN_CHECK_ACTIVE_KEY: "1" };
+const keyring = appTokenKeyring(settings)!;
 
 const { APP_ORIGIN, API_ORIGIN } = completeEnv();
 const [PERSON_BACK] = SAMPLE_PERSON_APP.redirect_uris;
@@ -55,6 +58,13 @@ async function open(query: Record<string, string> | string, options: Options = {
 }
 
 const goesTo = (response: Response) => new URL(response.headers.get("Location")!);
+/** What the ticket in the page's address holds, read the way the page's own request is read. */
+async function held(page: URL) {
+  expect([...page.searchParams.keys()]).toEqual(["ticket"]);
+  const read = await readAllowTicket(keyring, page.searchParams.get("ticket"), new Date());
+  if (!read.ours || read.ranOut) throw new Error("the page was handed no ticket of ours");
+  return read;
+}
 /** Nothing keeps the address, and no page it leads to learns where the browser came from. */
 function kept(response: Response) {
   return [response.status, response.headers.get("Cache-Control"), response.headers.get("Referrer-Policy")];
@@ -74,23 +84,33 @@ describe("GET /oauth/authorize", () => {
     expect(ten.limit).not.toHaveBeenCalled();
   });
 
-  it("passes a right request on to the Allow page, as it was checked", async () => {
+  it("passes a right request on to the Allow page as a ticket, made now, that holds it as it was checked", async () => {
+    const before = Date.now();
     const response = await open(asked);
     expect(kept(response)).toEqual(KEPT_NOWHERE);
     const page = goesTo(response);
     expect(`${page.origin}${page.pathname}`).toBe(`${APP_ORIGIN}/connect`);
-    expect(Object.fromEntries(page.searchParams)).toEqual(asked);
+    const ticket = await held(page);
+    expect(ticket.asked).toEqual(asked);
+    expect(ticket.askedAt.getTime()).toBeGreaterThan(before - 1000);
+    expect(ticket.askedAt.getTime()).toBeLessThanOrEqual(Date.now());
   });
 
-  it("passes on only what the check read: nothing else an app put in the address reaches the page", async () => {
+  it("puts none of the app's values into the page's address beside the ticket", async () => {
     const page = goesTo(await open({ ...asked, problem: "wait", next: "https://elsewhere.example", resource: `${API_ORIGIN}/mcp` }));
     // Where it works was the app's own, or the browser would not be here, so that is not said again.
-    expect(Object.fromEntries(page.searchParams)).toEqual(asked);
+    expect((await held(page)).asked).toEqual(asked);
+    expect(page.search).not.toContain("elsewhere");
   });
 
-  it("passes the permissions on as they were read: each once, in one order, and none the app may not hold", async () => {
+  it("hands over the permissions as they were read: each once, in one order, and none the app may not hold", async () => {
     const page = goesTo(await open({ ...asked, scope: "tasks:read made:up conversations:read tasks:read" }));
-    expect(page.searchParams.get("scope")).toBe("conversations:read tasks:read");
+    expect((await held(page)).asked.scope).toBe("conversations:read tasks:read");
+  });
+
+  it("makes another ticket for the same request every time", async () => {
+    const tickets = await Promise.all([open(asked), open(asked)].map(async (one) => goesTo(await one).searchParams.get("ticket")));
+    expect(new Set(tickets).size).toBe(2);
   });
 
   it("is not answered to a POST", async () => {

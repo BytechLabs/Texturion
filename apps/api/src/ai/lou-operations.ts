@@ -358,6 +358,7 @@ export const LOU_NEVER: readonly string[] = [
   "DELETE /v1/api-keys/:id",
   "POST /v1/app-requests",
   "POST /v1/app-requests/:id/allow",
+  "POST /v1/app-requests/look",
   "POST /v1/app-requests/:id/refuse",
   "POST /v1/attachments/:id/report",
   "POST /v1/attachments/:id/release",
