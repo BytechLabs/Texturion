@@ -4,7 +4,8 @@
  * Finished work: what there was still to plan makes way for doing it again later.
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Toaster } from "@/components/ui/sonner";
@@ -53,7 +54,12 @@ beforeEach(() => {
   apiFetch.mockReset();
   team.size = 2;
 });
-afterEach(cleanup);
+afterEach(async () => {
+  // A notice still leaving when the file ends would throw after it.
+  await act(async () => { toast.dismiss(); });
+  await vi.waitUntil(() => document.querySelector("[data-sonner-toast]") === null);
+  cleanup();
+});
 
 describe("a finished task", () => {
   it("says when it was done and by whom, in place of when it was due", async () => {
