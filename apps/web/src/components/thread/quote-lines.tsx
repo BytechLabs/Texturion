@@ -94,6 +94,9 @@ const TITLES = {
   expired: "thread.leadExpired",
 } as const satisfies Record<QuoteStatus, string>;
 
+/** Steps that put the cursor in a form. */
+const OPENS_THE_FORM = new Set(["ask", "revise", "edit"]);
+
 const DECISION_IDS = { decline: "decline", withdraw: "withdraw", undo_acceptance: "undo-acceptance" } as const;
 
 /**
@@ -115,7 +118,7 @@ export function useQuoteLines({
   draftOpen: boolean;
   onCloseDraft: () => void;
   onAskForPayment: (prefill: PaymentPrefill) => void;
-}): { lines: MoneyLine[]; panel: ReactNode; dialog: ReactNode; onClose: (() => void) | null } {
+}): { lines: MoneyLine[]; panel: ReactNode; dialog: ReactNode; onClose: (() => void) | null; bookTask: (taskId: string) => void } {
   const t = useT();
   const [bookingTask, setBookingTask] = useState<string | null>(null);
   const { locale } = useLocale();
@@ -272,7 +275,7 @@ export function useQuoteLines({
     const status = quote.effective_status;
     const allows = (action: string) => canSend && (quote.allowed_actions?.includes(action) ?? false);
     const open = status === "sent" || status === "viewed";
-    const toBook = canSend && quote.task && !quote.task.booked ? quote.task.id : null;
+    const toBook = canSend && quote.task && !quote.task.booked && !offered.has(quote.task.id) ? quote.task.id : null;
     const toBill = quote.to_bill_cents ?? null;
     const settled = status === "accepted" && quote.settled === true && toBill === null;
     const booked = status === "accepted" && quote.task?.booked === true && !quote.task.done;
@@ -283,7 +286,7 @@ export function useQuoteLines({
     // The first of these is the next step, the rest are in the menu.
     const steps: LineAction[] = [];
     const step = (id: string, label: string, onSelect: () => void, destructive = false) =>
-      steps.push({ id, label, onSelect, destructive });
+      steps.push({ id, label, onSelect, destructive, afterClose: OPENS_THE_FORM.has(id) });
     if (toBook) step("book", t("quotes.bookWork"), () => setBookingTask(toBook));
     if (failed?.send_again && canSend) step("again", t("thread.sendAgain"), () => retry.mutate({ conversationId, messageId: failed.message_id }));
     // A text that never arrived is sent again, or can't be. Nothing else about it can go out.
@@ -342,8 +345,8 @@ export function useQuoteLines({
     // Nobody presses "Change" next: only quoting again is a step of its own.
     const hasNext = !settled && (next > 0 || (steps[0]?.id === "revise" && !open));
     // Nothing is left to do about it, so the way back stands alone: "Undo their yes" beside it is another thing.
-    const offered = settled ? steps.filter(({ id }) => id === "unsettle") : steps;
-    const [first, ...rest] = offered;
+    const allowed = settled ? steps.filter(({ id }) => id === "unsettle") : steps;
+    const [first, ...rest] = allowed;
     const since = [
       waiting && t("quotes.reminded"),
       booked && t("quotes.booked"),
@@ -362,7 +365,7 @@ export function useQuoteLines({
       prices: pricesOnOffer(quote, t),
       toBook: toBook ?? undefined,
       main: hasNext ? { label: busy ? t("quotes.sending") : first.label, busy, actions: [first] } : undefined,
-      more: hasNext ? rest : offered,
+      more: hasNext ? rest : allowed,
     };
   }
 

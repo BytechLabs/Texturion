@@ -19,12 +19,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -196,6 +199,9 @@ fun AskForPayment(
         }
     }
 
+    // A price they said yes to is filled in, and the keyboard would only cover what is left to press.
+    val amountField = remember { FocusRequester() }
+    LaunchedEffect(Unit) { if (agreed == null) amountField.requestFocus() }
     Column(
         modifier
             .fillMaxWidth()
@@ -207,7 +213,7 @@ fun AskForPayment(
                 amount = it
                 idempotencyKey = UUID.randomUUID().toString()
             },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().focusRequester(amountField),
             singleLine = true,
             // Named rather than symbolised. The account settles in ONE currency
             // and it is not always the one this workspace's plan is billed in;

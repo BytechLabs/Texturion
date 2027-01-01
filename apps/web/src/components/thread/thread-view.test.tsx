@@ -38,6 +38,7 @@ const mocks = vi.hoisted(() => ({
   role: { current: "owner" },
   wide: { current: false },
   lead: { current: null as LeadLine | null },
+  formOpen: { current: false },
   contact: { current: undefined as object | undefined },
   company: { current: undefined as object | undefined },
 }));
@@ -137,12 +138,15 @@ vi.mock("@/components/contact-panel/contact-panel", () => ({ ContactPanel: ({ na
 vi.mock("@/components/tasks/task-detail-panel", () => ({ TaskDetailPanel: () => null }));
 vi.mock("./use-money", () => ({ useMoney: () => ({ lines: [], actions: [], panel: null }) }));
 vi.mock("./use-work", () => ({ useWork: () => ({ lead: mocks.lead.current, tasks: [], notes: [] }) }));
+/** One function for every render, so the cursor is put there once. */
+const cursorHere = vi.hoisted(() => (input: HTMLInputElement | null) => input?.focus());
 vi.mock(import("./work-panel"), async (importOriginal) => ({
   ...await importOriginal(),
   WorkPanel: ({ onOpenHistory, onOpenDetails }) => (
     <div data-testid="work">
       <button type="button" onClick={() => onOpenHistory()}>What happened</button>
       <button type="button" onClick={() => onOpenDetails()}>Details</button>
+      {mocks.formOpen.current && <input aria-label="Amount" ref={cursorHere} />}
     </div>
   ),
 }));
@@ -540,6 +544,19 @@ describe("what is behind the name and the line under it (D245)", () => {
 
   afterEach(() => {
     mocks.lead.current = null;
+    mocks.formOpen.current = false;
+  });
+
+  it("leaves the cursor in a form that opened with it", async () => {
+    renderThread();
+    fireEvent.click(screen.getByTestId("thread-header"));
+    await screen.findByTestId("work");
+    expect(document.activeElement?.contains(screen.getByTestId("work"))).toBe(true);
+    cleanup();
+    mocks.formOpen.current = true;
+    at("work");
+    renderThread();
+    expect(document.activeElement).toBe(screen.getByLabelText("Amount"));
   });
 
   it("is one press away on a phone, and its lists go back to it", async () => {

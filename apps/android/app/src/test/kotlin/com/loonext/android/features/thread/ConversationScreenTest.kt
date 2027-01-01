@@ -967,7 +967,7 @@ class ConversationScreenTest {
         press("Send a quote or ask for a payment")
         press("New payment")
         waitFor("Already paid")
-        compose.onNode(hasText("Amount in USD") and hasSetTextAction()).performTextInput("200")
+        compose.onNode(hasText("Amount in USD") and hasSetTextAction()).assertIsFocused().performTextInput("200")
         waitFor("Ask for $200")
         shoot("thread-new-payment")
         compose.onNode(hasText("Send again")).assertDoesNotExist()

@@ -79,6 +79,8 @@ export interface MoneyAction {
   label: string;
   icon: LucideIcon;
   onSelect: () => void;
+  /** It opens a form with the cursor in it, so it waits until the menu is gone. */
+  afterClose: true;
 }
 
 export interface Money {
@@ -165,13 +167,14 @@ export function useMoney({
     .map((line) => (onClose ? withoutButton(line) : line))
     .toSorted((a, b) => a.rank - b.rank);
   const actions: MoneyAction[] = canSend
-    ? [{ id: "quote", label: t("quotes.newQuote"), icon: ReceiptText, onSelect: () => start("quote") }]
+    ? [{ id: "quote", label: t("quotes.newQuote"), icon: ReceiptText, afterClose: true, onSelect: () => start("quote") }]
     : [];
   if (payouts.data) {
     actions.push({
       id: "payment",
       label: t("payments.recordAction"),
       icon: Banknote,
+      afterClose: true,
       onSelect: () => start("payment"),
     });
   }
