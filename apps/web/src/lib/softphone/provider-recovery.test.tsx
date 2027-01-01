@@ -372,7 +372,7 @@ describe("softphone entitlement", () => {
   it.each([
     { role: "read_only", subscription: "active" },
     { role: "bookkeeper", subscription: "active" },
-    { role: "owner", subscription: "past_due" },
+    { role: "owner", subscription: "canceled" },
   ])("never asks for a token for a $role on a $subscription workspace", async (access) => {
     company.role = access.role;
     company.subscription = access.subscription;
@@ -389,8 +389,15 @@ describe("softphone entitlement", () => {
     expect(view.container.querySelector('[role="status"]')).toBeNull();
   });
 
-  it("registers once the workspace's subscription becomes active", async () => {
+  it("registers while a late payment is being retried, so calls still ring", async () => {
     company.subscription = "past_due";
+    render(tree());
+    await registered(1);
+    expect(api.mint).toHaveBeenCalledOnce();
+  });
+
+  it("registers once the workspace's subscription becomes active", async () => {
+    company.subscription = "canceled";
     const view = render(tree());
     await act(() => vi.advanceTimersByTimeAsync(6000));
     expect(api.mint).not.toHaveBeenCalled();

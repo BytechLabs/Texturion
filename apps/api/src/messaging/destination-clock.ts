@@ -216,6 +216,20 @@ function at(
 }
 
 /**
+ * Whose clock a text to a customer says a visit's hour on: the business's, as everywhere
+ * in the app (D271), unless a person set another one for this customer. An area code may
+ * decide when it is too late to text. It may not change the hour somebody is told (D346).
+ */
+export function visitClock(
+  contactTimezone: string | null | undefined,
+  companyTimezone: string,
+): { timezone: string; source: ClockSource } {
+  return contactTimezone
+    ? { timezone: contactTimezone, source: "contact" }
+    : { timezone: companyTimezone, source: "company" };
+}
+
+/**
  * The override for a number, if a person set one. Read by phone rather than by
  * contact id because a send knows the destination for certain and may not have
  * loaded a contact — and because two contact rows for the same number would

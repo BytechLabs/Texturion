@@ -118,8 +118,10 @@ function companyStubs(
  * number with no contact record - and it resolves to the workspace language.
  */
 function callerLocaleStub(locale: string | null = null): Stub {
-  return stubRoute(restMatch(env, "GET", "contacts"), () =>
-    locale === null ? [] : [{ locale }],
+  const contacts = restMatch(env, "GET", "contacts");
+  const otherNumbers = restMatch(env, "GET", "contact_phones");
+  return stubRoute((url, request) => contacts(url, request) || otherNumbers(url, request), () =>
+    locale === null ? [] : [{ name: null, locale }],
   );
 }
 

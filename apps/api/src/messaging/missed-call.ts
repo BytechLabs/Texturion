@@ -141,6 +141,22 @@ export interface MissedCallTextOutcome {
 
 const NO_TEXT: MissedCallTextOutcome = { alerted: false };
 
+/** The customer who called, by any of their numbers, or null for a stranger. */
+async function knownCaller(
+  db: SupabaseClient, companyId: string, callerE164: string,
+): Promise<{ name: string | null; locale: string | null } | null> {
+  const customers = () => db.from("contacts").select("name,locale")
+    .eq("company_id", companyId).is("deleted_at", null).limit(1);
+  const first = await customers().eq("phone_e164", callerE164);
+  if (first.data?.[0]) return first.data[0];
+  const other = await db.from("contact_phones").select("contact_id")
+    .eq("company_id", companyId).eq("phone_e164", callerE164).limit(1);
+  const contactId = other.data?.[0]?.contact_id;
+  if (!contactId) return null;
+  const second = await customers().eq("id", contactId);
+  return second.data?.[0] ?? null;
+}
+
 /**
  * Fire the missed-call text-back for a COMPUTED-MISSED call. Best-effort: any
  * failure is thrown to the caller (the webhook dispatch), which records it on
@@ -271,18 +287,8 @@ export async function sendMissedCallText(
   // per-contact override covers the automated texts and a text-back that
   // ignored it would make that promise false for the one message a missed
   // caller is most likely to read.
-  const contactRead = await db
-    .from("contacts")
-    .select("locale")
-    .eq("company_id", args.companyId)
-    .eq("phone_e164", args.callerE164)
-    .limit(1);
-  const copy = copyFor(
-    resolveLocale(
-      ((contactRead.data ?? [])[0] as { locale: string | null } | undefined)?.locale ?? null,
-      settings.locale,
-    ),
-  );
+  const caller = await knownCaller(db, args.companyId, args.callerE164);
+  const copy = copyFor(resolveLocale(caller?.locale, settings.locale));
 
   // #192: the toggle alone decides WHETHER a text goes out. The owner's text
   // overrides only when non-blank; otherwise the product default ships — an
@@ -306,10 +312,8 @@ export async function sendMissedCallText(
     throw error;
   }
 
-  // Merge fields into the booking-forward message — owner-authored or the
-  // product default (contact name is unknown for a brand-new caller).
   const body = applySendMergeFields(template, {
-    contactName: null,
+    contactName: caller?.name,
     businessName: identity.label.value,
   });
 

@@ -6,6 +6,7 @@ import type { MemberRole } from "../context";
 import type { Env } from "../env";
 import { ApiError } from "../http/errors";
 import { unwrap } from "../routes/core/http";
+import { visitClock } from "./destination-clock";
 import { MMS_SEGMENTS } from "./media";
 import { applySendMergeFields, resolveSendMergeFields } from "./merge";
 import {
@@ -59,7 +60,7 @@ export interface ConversationSendView {
     locale: string | null;
   };
   phone_numbers: { id: string; number_e164: string | null; status: string };
-  companies: { id: string; name: string; locale: string | null };
+  companies: { id: string; name: string; locale: string | null; timezone: string };
 }
 
 /** Conversation + contact + number + company, company-scoped (§10). */
@@ -77,7 +78,7 @@ export async function loadSendView(
           // {address} and the visit day/time cost nothing extra.
           "contacts(id,name,address,timezone,locale)," +
           "phone_numbers(id,number_e164,status)," +
-          "companies(id,name,locale)",
+          "companies(id,name,locale,timezone)",
       )
       .eq("company_id", companyId)
       .eq("id", conversationId)
@@ -179,7 +180,7 @@ export async function prepareSend(
     companyId: input.companyId,
     conversationId: view.id,
     userId: input.userId,
-    timeZone: view.contacts.timezone ?? null,
+    timeZone: visitClock(view.contacts.timezone, view.companies.timezone).timezone,
     locale: resolveLocale(view.contacts.locale, view.companies.locale),
   });
   const text = applySendMergeFields(input.body, {

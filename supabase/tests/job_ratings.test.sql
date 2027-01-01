@@ -288,6 +288,21 @@ begin
   raise notice 'JR-6 PASSED: a rating stays with whoever did the job';
 end $$;
 
+-- The question goes out hours after the work is done. Only then can it be answered.
+create or replace function pg_temp.question_goes_out(p_task uuid, p_conv uuid)
+  returns void language sql as $$
+  with ask as (
+    insert into public.messages (company_id, conversation_id, direction, body, status, segments, sent_by_user_id, automated, automation)
+    values ('5f000000-0000-4000-8000-0000000000c1', p_conv, 'outbound', 'How did it go? Reply 1 to 5', 'sent', 1, '5f000000-0000-4000-8000-00000000000a', true, 'job_rating')
+    returning id
+  )
+  insert into public.scheduled_messages
+    (company_id, conversation_id, task_id, origin, body, send_at, clock_timezone, clock_source, expires_at, created_by, status, sent_message_id)
+  select '5f000000-0000-4000-8000-0000000000c1', p_conv, p_task, 'rating', 'How did it go? Reply 1 to 5', now(),
+         'America/Toronto', 'company', now() + interval '1 day', '5f000000-0000-4000-8000-00000000000a', 'sent', ask.id
+    from ask;
+$$;
+
 -- ===========================================================================
 -- JR-7. An answer records once, and against the open question.
 -- ===========================================================================
@@ -296,6 +311,15 @@ declare
   v_first  jsonb;
   v_second jsonb;
 begin
+  v_first := public.api_record_job_rating(
+    '5f000000-0000-4000-8000-0000000000c1'::uuid,
+    '5f000000-0000-4000-8000-0000000000e1'::uuid, 2::smallint);
+  if v_first->>'outcome' is distinct from 'nothing_asked' then
+    raise exception 'JR-7 FAILED: a digit rated the work before anybody was asked (%)', v_first;
+  end if;
+  perform pg_temp.question_goes_out(
+    '5f000000-0000-4000-8000-00000000ba01', '5f000000-0000-4000-8000-0000000000e1');
+
   v_first := public.api_record_job_rating(
     '5f000000-0000-4000-8000-0000000000c1'::uuid,
     '5f000000-0000-4000-8000-0000000000e1'::uuid, 5::smallint);
@@ -419,6 +443,19 @@ begin
 
   -- ...while the OWNING company still can, so the assertion above is about
   -- the boundary rather than about the question having gone missing.
+  perform pg_temp.question_goes_out(
+    '5f000000-0000-4000-8000-00000000ba03', '5f000000-0000-4000-8000-0000000000e2');
+  insert into public.messages (company_id, conversation_id, direction, body, status, segments, sent_by_user_id, created_at)
+  values ('5f000000-0000-4000-8000-0000000000c1', '5f000000-0000-4000-8000-0000000000e2',
+    'outbound', 'How many outlets?', 'sent', 1, '5f000000-0000-4000-8000-00000000000a', now() + interval '1 minute');
+  v_res := public.api_record_job_rating(
+    '5f000000-0000-4000-8000-0000000000c1'::uuid,
+    '5f000000-0000-4000-8000-0000000000e2'::uuid, 3::smallint);
+  if v_res->>'outcome' is distinct from 'nothing_asked' then
+    raise exception 'JR-10 FAILED: three outlets became a rating of three (%).', v_res;
+  end if;
+  update public.messages set body = 'Thanks for having us!'
+   where conversation_id = '5f000000-0000-4000-8000-0000000000e2' and body = 'How many outlets?';
   v_res := public.api_record_job_rating(
     '5f000000-0000-4000-8000-0000000000c1'::uuid,
     '5f000000-0000-4000-8000-0000000000e2'::uuid, 3::smallint);
