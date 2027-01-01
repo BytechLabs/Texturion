@@ -12590,6 +12590,17 @@ PostHog read a few views in the database as `posthog_reader` (D146, D147). That 
 the database takes connections from PostHog's computers. The server now sends the numbers itself,
 once an hour, as the event `ops_snapshot`: files, their bytes, open calls and stuck calls. Totals
 only, with no id, name or number. The login and its views are gone.
+
+## D347 - a customer whose person can't hear it reaches the rest of the crew (amends #106 and #694)
+
+A text or a missed call from a customer who belongs to one person told only that person. When they were off that day, had alerts turned off or had no phone signed in, nobody heard.
+
+- **The one person is told alone only when it reaches them.** They are working today, may answer from this number, and an alert gets through: a phone or browser for a missed call, that or an email for a text. Otherwise everybody who sees the conversation is told, and after hours whoever is on call.
+- **A mute still counts.** Somebody who muted a conversation that is theirs chose that.
+- **When we can't find out, everybody is told.** One alert too many is better than none.
+- **An email goes first to people no alert reaches.** One message emails three people at most.
+- A customer without a name is shown by the number they wrote or called from, written as a phone number.
+
 ## D327 - a visit after the day its task is due says so (amends D273)
 
 "Book all" and "Move day" could put a visit after the day a task was due, and nothing said so. And a task booked again after its due date had passed stayed under "Overdue" with a new visit in the calendar.

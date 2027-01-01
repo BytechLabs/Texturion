@@ -39,6 +39,8 @@ function buildWorld(
     members?: { user_id: string; role: string }[];
     notificationPrefs?: Record<string, unknown>[];
     assignedUserId?: string | null;
+    /** Who has a phone or browser that alerts reach. */
+    reached?: string[];
     includeContent?: boolean;
     openAlertUserId?: string;
     /** #694: per-conversation mute and follow rows. */
@@ -88,7 +90,10 @@ function buildWorld(
   sb.on("GET", "/rest/v1/companies", (call) => call.url.searchParams.get("select")?.includes("push_include_content")
     ? [{ push_include_content: options.includeContent ?? true }]
     : undefined);
-  sb.on("GET", "/rest/v1/push_subscriptions", () => []);
+  sb.on("GET", "/rest/v1/push_subscriptions", ({ url }) =>
+    url.searchParams.get("select") === "user_id"
+      ? (options.reached ?? []).map((user_id) => ({ user_id }))
+      : []);
   sb.on("GET", /^\/auth\/v1\/admin\/users\//, (call) => {
     const userId = call.path.split("/").pop();
     return { id: userId, email: `${userId}@team.example` };
@@ -346,6 +351,7 @@ describe("notifyMissedCall — #106 number access", () => {
     const world = buildWorld({
       phoneNumberId: NUMBER_ID,
       assignedUserId: TRUSTED,
+      reached: [TRUSTED],
       members: [
         { user_id: OWNER, role: "owner" },
         { user_id: TRUSTED, role: "member" },
@@ -361,10 +367,23 @@ describe("notifyMissedCall — #106 number access", () => {
 
     await notifyMissedCall(env, INPUT);
 
-    const lookup = world.sb.calls.find(
-      (call) => call.path === "/rest/v1/push_subscriptions",
+    const lookup = world.sb.calls.find((call) =>
+      call.path === "/rest/v1/push_subscriptions" && call.url.searchParams.get("select") !== "user_id",
     );
     expect(lookup?.url.searchParams.get("user_id")).toBe(`in.(${TRUSTED})`);
+  });
+
+  it("tells everybody when no alert reaches the person it is assigned to (D347)", async () => {
+    const members = [{ user_id: OWNER, role: "owner" }, { user_id: TRUSTED, role: "member" }];
+    const world = buildWorld({ assignedUserId: TRUSTED, members, reached: [OWNER] });
+    stubFetch(...world.routes);
+
+    await notifyMissedCall(env, INPUT);
+
+    const delivered = world.sb.calls.find((call) =>
+      call.path === "/rest/v1/push_subscriptions" && call.url.searchParams.get("select") !== "user_id",
+    );
+    expect(delivered?.url.searchParams.get("user_id")).toBe(`in.(${OWNER},${TRUSTED})`);
   });
 
   it("sends nothing when every eligible member is denied", async () => {

@@ -1246,6 +1246,15 @@ teamRoutes.post("/invites/accept", async (c) => {
   if (!invite || (invite.email === null && !byLink)) {
     return errorResponse(c, "not_found", "No such invite.");
   }
+  if (invite.accepted_at !== null) {
+    // Joined, and the answer was lost on the way, or the link was opened again. They're in.
+    const joined = unwrap<unknown>(
+      await db.from("company_members").select(MEMBER_COLUMNS)
+        .eq("company_id", invite.company_id).eq("user_id", userId).is("deactivated_at", null).limit(1),
+      "membership of somebody who joined before",
+    ) as Record<string, unknown>[];
+    if (joined[0]) return c.json({ ...joined[0], company_id: invite.company_id }, 200);
+  }
   if (
     invite.accepted_at !== null ||
     invite.revoked_at !== null ||
