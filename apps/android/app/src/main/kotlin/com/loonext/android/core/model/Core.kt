@@ -265,12 +265,20 @@ data class ClosedWorkspace(
     val plan_renews_on: String? = null,
 )
 
+/** One that support locked until it knows whose it is (D337). Nobody can open it until then. */
+@Serializable
+data class LockedWorkspace(
+    val company_id: String,
+    val name: String,
+)
+
 @Serializable
 data class Me(
     val user_id: String,
     val display_name: String,
     val memberships: List<Membership>,
     val closed_workspaces: List<ClosedWorkspace> = emptyList(),
+    val locked_workspaces: List<LockedWorkspace> = emptyList(),
     /**
      * #228: the language THIS PERSON has said they read the app in.
      *

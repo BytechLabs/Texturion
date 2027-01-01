@@ -187,6 +187,9 @@ object ShellStrings : AppStrings.Section {
         "shell.setUpOwnBusiness" to "Set up my own business",
 
         "shell.workspaceClosed" to "Closed",
+        "shell.lockedTitle" to "{name} is locked for now",
+        "shell.lockedFor" to
+            "Our support is finding out whose it is. Texts and calls from your customers keep arriving.",
         "shell.closedTitle" to "{name} is closed",
         "shell.closedForOwner" to
             "It will be erased on {date}. Until then you can reopen it and get everything " +
@@ -473,6 +476,9 @@ object ShellStrings : AppStrings.Section {
         "shell.setUpOwnBusiness" to "Configurer ma propre entreprise",
 
         "shell.workspaceClosed" to "Fermé",
+        "shell.lockedTitle" to "{name} est verrouillé pour l’instant",
+        "shell.lockedFor" to
+            "Notre équipe de soutien vérifie à qui il appartient. Les textos et les appels de vos clients continuent d’arriver.",
         "shell.closedTitle" to "{name} est fermé",
         "shell.closedForOwner" to
             "Cet espace de travail sera effacé le {date}. D’ici là, vous pouvez le rouvrir " +

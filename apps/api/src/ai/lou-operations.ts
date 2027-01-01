@@ -507,6 +507,7 @@ export const LOU_NEVER: readonly string[] = [
   "POST /v1/webrtc/token",
   "DELETE /v1/company",
   "POST /v1/company/reopen",
+  "POST /v1/recovery/vouch",
 ];
 
 const BY_OP = new Map(LOU_OPERATIONS.map((operation) => [operation.op, operation]));

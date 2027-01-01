@@ -112,6 +112,11 @@ function stripPrivilegeStatements(sql) {
   );
 }
 
+/** A trigger on TRUNCATE refuses one or notes it. It empties nothing. */
+function stripTriggerEvents(sql) {
+  return sql.replaceAll(/\b(?:before|after)\b(?:\s+(?:insert|update|delete|truncate|or))+\s+on\b/gi, " ");
+}
+
 const files = readdirSync(DIR).filter((f) => f.endsWith(".sql")).toSorted();
 const offenders = [];
 
@@ -119,7 +124,7 @@ for (const file of files) {
   if (GRANDFATHERED.has(file)) continue; // already applied; reason recorded above
   const raw = readFileSync(join(DIR, file), "utf8");
   if (ACK.test(raw)) continue; // acknowledged, with the reason in the file
-  const sql = stripPrivilegeStatements(stripComments(raw));
+  const sql = stripTriggerEvents(stripPrivilegeStatements(stripComments(raw)));
   const hits = RULES.filter(([pattern]) => pattern.test(sql)).map(([, why]) => why);
   if (hits.length > 0) offenders.push({ file, hits });
 }

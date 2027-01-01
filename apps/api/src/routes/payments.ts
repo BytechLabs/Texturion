@@ -783,6 +783,8 @@ publicPaymentRoutes.get("/pay/:token", publicLinkGuard(), async (c) => {
       .is("conversations.deleted_at", null)
       .is("conversations.purged_at", null)
       .is("companies.deleted_at", null)
+      // D337: somebody may have changed where the money goes.
+      .is("companies.locked_at", null)
       .limit(1),
     "public payment lookup",
   ) as (PaymentRequestRow & {

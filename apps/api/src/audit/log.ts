@@ -199,6 +199,12 @@ export type AuditAction =
   | "workspace.closed"
   // Somebody pressed "This wasn't me" in an email about a big change (D331).
   | "workspace.changes_stopped"
+  | "support.looked_at"
+  | "support.locked"
+  | "support.unlocked"
+  | "support.restored"
+  | "support.taken_back"
+  | "support.given_back"
   | "workspace.reopened"
   // #294: a job's photos handed to the customer as a page. Recorded because it
   // is the moment a record of the inside of somebody's home became reachable

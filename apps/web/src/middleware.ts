@@ -67,6 +67,7 @@ export async function middleware(request: NextRequest) {
     pathname === "/update-password" ||
     pathname === SWITCH_ACCOUNT_PATH ||
     pathname.startsWith("/invite/") ||
+    pathname.startsWith("/recovery/") ||
     pathname === "/onboarding" ||
     pathname.startsWith("/onboarding/");
   const localeHint = localizedAuth ? searchParams.get("lang") : null;

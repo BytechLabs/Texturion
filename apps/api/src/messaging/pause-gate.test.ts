@@ -34,6 +34,7 @@ const env = completeEnv();
 function world(
   options: {
     paused?: boolean;
+    isLocked?: boolean;
     subscriptionActive?: boolean;
     usApproved?: boolean;
     /** The #481 off-ramp opt-in, as the companies row would carry it. */
@@ -43,6 +44,7 @@ function world(
   vi.mocked(getSendGates).mockResolvedValue({
     subscriptionActive: options.subscriptionActive ?? true,
     paused: options.paused ?? false,
+    isLocked: options.isLocked ?? false,
     aupEnforcement: "none",
     usApproved: options.usApproved ?? true,
     caAllowed: true,
@@ -103,6 +105,12 @@ describe("#277 the seasonal pause, at the send gate", () => {
   it("PG-2: a paused workspace cannot send, with its own code", async () => {
     await expect(attempt({ paused: true })).rejects.toMatchObject({
       code: "workspace_paused",
+    });
+  });
+
+  it("PG-2b: a locked workspace sends nothing, whatever else is true of it", async () => {
+    await expect(attempt({ isLocked: true, paused: true })).rejects.toMatchObject({
+      code: "sending_suspended", reference: { key: "apiRefusals.workspaceLocked" },
     });
   });
 

@@ -54,6 +54,7 @@ function world(options: { enforcement?: AupEnforcement; sentThisHour?: number } 
   vi.mocked(getSendGates).mockResolvedValue({
     subscriptionActive: true,
     paused: false,
+    isLocked: false,
     aupEnforcement: options.enforcement ?? "none",
     usApproved: true,
     caAllowed: true,

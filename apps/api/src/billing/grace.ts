@@ -12,6 +12,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { pushConsequentialNotice } from "./consequential-push";
 import type { Env } from "../env";
 import { deactivateCampaign } from "../telnyx/registration";
+import { withoutAskedFor } from "../workspace/asked-for";
 import {
   closeOutDeadProvisioningBestEffort,
   releaseCompanyNumbers,
@@ -545,10 +546,10 @@ export async function runGraceJob(
   // company appears here only while it still owns something to release.
   const stragglers = await companiesWithUnreleasedResources(db, graceCutoff);
   const seen = new Set((data ?? []).map((row) => row.id));
-  const queue = [
+  const queue = await withoutAskedFor(db, [
     ...((data ?? []) as CanceledCompany[]),
     ...stragglers.filter((row) => !seen.has(row.id)),
-  ];
+  ]);
 
   const failures: unknown[] = [];
   for (const candidate of queue) {

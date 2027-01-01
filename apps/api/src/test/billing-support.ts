@@ -60,6 +60,8 @@ export function makeHarness(endpoints: StubEndpoint[]): Harness {
       pattern: /\/rest\/v1\/notification_prefs/,
       handler: () => [],
     } as StubEndpoint,
+    // [D337] Nobody asks support for the workspace, registered last for the same reason.
+    { method: "POST", pattern: /\/rest\/v1\/rpc\/api_asked_for/, handler: () => [] } as StubEndpoint,
     // #523: checkout now counts members and numbers before composing the
     // session, the way change-plan always has. The ambient answer is a sole
     // proprietor holding the one number they bought — which is what every

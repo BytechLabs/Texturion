@@ -4,8 +4,8 @@
 `docs/DECISIONS.md`, that file wins.
 
 What to do when somebody's workspace was taken over, closed or emptied, and they want it back.
-The rules are in D334 (`docs/DECISIONS.md`). The support portal comes next, so nobody can start a
-restore yet. Files come back with the portal too.
+The rules are in D334 (`docs/DECISIONS.md`). Somebody in support starts one in the portal
+(`docs/SUPPORT-PORTAL.md`).
 
 ## The steps
 

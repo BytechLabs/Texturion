@@ -213,6 +213,13 @@ describe("CompanyProvider boot reads", () => {
     expect(nav.replace).not.toHaveBeenCalledWith("/onboarding");
   });
 
+  it("sends somebody whose only workspace is locked to where it says so", async () => {
+    api.mockResolvedValue({ ...me, memberships: [], locked_workspaces: [{ company_id: COMPANY, name: "Rivera Plumbing" }] });
+    mount();
+    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith("/onboarding/closed"));
+    expect(nav.replace).not.toHaveBeenCalledWith("/onboarding");
+  });
+
   it("ignores a refusal of the hydrated read for a stale workspace", async () => {
     api.mockImplementation(async (_path, options) => {
       if (options?.companyId) {

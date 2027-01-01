@@ -24,6 +24,7 @@ const LINK_ENDED = {
 interface CompanyNaming {
   name: string;
   timezone: string | null;
+  locked_at: string | null;
 }
 
 interface FinishedExport {
@@ -65,6 +66,7 @@ exportDownloadRoutes.get("/export-download/:id/:number", async (c) => {
   if (!row) return ended();
 
   const company = await companyNaming(db, row.company_id);
+  if (company.locked_at) return ended();
   const timeZone = company.timezone ?? companySettingDefault("timezone");
   const zip = { number: Number(number), total: row.zip_sizes?.length ?? 1 };
   const name = zipName(company.name, row.completed_at, timeZone, zip);
@@ -101,10 +103,10 @@ export async function exportZipLinks(
 
 async function companyNaming(db: SupabaseClient, companyId: string): Promise<CompanyNaming> {
   const company = unwrapOptional<CompanyNaming>(
-    await db.from("companies").select("name,timezone").eq("id", companyId).maybeSingle(),
+    await db.from("companies").select("name,timezone,locked_at").eq("id", companyId).maybeSingle(),
     "company name lookup",
   );
-  return company ?? { name: "Loonext", timezone: null };
+  return company ?? { name: "Loonext", timezone: null, locked_at: null };
 }
 
 /** "Harbour Painting 2026-12-24.zip", with a number when there is more than one. */

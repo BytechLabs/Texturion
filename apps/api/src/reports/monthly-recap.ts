@@ -177,6 +177,7 @@ export async function runResponseTimeRecapJob(
     .eq("subscription_status", "active")
     .not("plan", "is", null)
     .is("deleted_at", null)
+    .is("locked_at", null)
     // A stable order, so a run that stops at the ceiling picks up where the
     // last one left off instead of re-reading the same first workspaces.
     .order("id");

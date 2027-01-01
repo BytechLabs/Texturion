@@ -635,6 +635,9 @@ describe("#347 — nothing bypasses the company context", () => {
         "POST /v1/mfa/recovery-codes",
         "POST /v1/mfa/recover",
         "POST /v1/company/reopen",
+        // D337: a locked workspace refuses its own people, and this is how one of them
+        // says who wrote to us.
+        "POST /v1/recovery/vouch",
       ].toSorted(),
     );
   });

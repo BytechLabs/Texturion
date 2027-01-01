@@ -23,7 +23,7 @@ import com.loonext.android.features.shell.RootState
 import com.loonext.android.ui.common.InlineError
 import com.loonext.android.ui.common.SecondaryButton
 
-/** Until a closed workspace is erased, its owner can open it again here. */
+/** Until a closed workspace is erased, its owner can open it again here. A locked one only says so. */
 @Composable
 internal fun ClosedStep(
     step: RootState.NeedsWorkspace,
@@ -34,21 +34,25 @@ internal fun ClosedStep(
     onSignOut: () -> Unit,
 ) {
     val closed = step.me.closed_workspaces
+    val locked = step.me.locked_workspaces
     val hasOpenWorkspace = step.me.memberships.isNotEmpty()
     SetupPage(
-        t("shell.closedTitle", "name" to closed.first().name),
+        locked.firstOrNull()?.let { t("shell.lockedTitle", "name" to it.name) }
+            ?: t("shell.closedTitle", "name" to closed.first().name),
         onSignOut,
         onBack = onRefresh.takeIf { hasOpenWorkspace },
         onRefresh = onRefresh.takeUnless { hasOpenWorkspace },
     ) {
+        locked.forEachIndexed { index, workspace ->
+            if (index > 0) NextWorkspace(t("shell.lockedTitle", "name" to workspace.name))
+            Text(
+                t("shell.lockedFor"),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         closed.forEachIndexed { index, workspace ->
-            if (index > 0) {
-                Text(
-                    t("shell.closedTitle", "name" to workspace.name),
-                    style = MaterialTheme.typography.headlineMedium,
-                    modifier = Modifier.padding(top = 32.dp, bottom = 16.dp).semantics { heading() },
-                )
-            }
+            if (locked.size + index > 0) NextWorkspace(t("shell.closedTitle", "name" to workspace.name))
             ClosedWorkspaceDetails(workspace)
             if (workspace.role == MemberRole.OWNER) {
                 val label = if (step.opening == workspace.company_id) {
@@ -83,11 +87,22 @@ internal fun ClosedStep(
                     )
                 }
             }
-            SecondaryButton(onStartNew, Modifier.fillMaxWidth(), enabled = step.opening == null) {
-                Text(t("shell.startNewWorkspace"))
+            if (locked.isEmpty()) {
+                SecondaryButton(onStartNew, Modifier.fillMaxWidth(), enabled = step.opening == null) {
+                    Text(t("shell.startNewWorkspace"))
+                }
             }
         }
     }
+}
+
+@Composable
+private fun NextWorkspace(title: String) {
+    Text(
+        title,
+        style = MaterialTheme.typography.headlineMedium,
+        modifier = Modifier.padding(top = 32.dp, bottom = 16.dp).semantics { heading() },
+    )
 }
 
 @Composable

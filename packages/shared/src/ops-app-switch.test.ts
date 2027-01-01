@@ -81,7 +81,7 @@ describe("what app-switch is asked for", () => {
   });
 
   it("asks only for back on as the database's owner", () => {
-    expect([...OWNERS]).toEqual(["app_switch_on"]);
+    expect([...OWNERS]).toEqual(["app_switch_on", "support_staff_link", "support_staff_leaves", "support_portal_password"]);
   });
 });
 

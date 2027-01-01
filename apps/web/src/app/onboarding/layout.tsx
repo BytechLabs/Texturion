@@ -50,7 +50,7 @@ export default async function OnboardingLayout({
         <div className="flex min-h-svh flex-col">
           <GateHeader />
           <div className="mx-auto flex w-full max-w-xl flex-1 flex-col px-4 pb-16 pt-8 sm:pt-12">
-            <main className="flex-1">
+            <main className="flex-1 has-[[data-help-follows]]:flex-none">
               {/* #257: a dead session must never present as "still loading". */}
               <OnboardingSessionGate>{children}</OnboardingSessionGate>
             </main>

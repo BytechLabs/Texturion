@@ -141,6 +141,7 @@ export const COMPANY_COLUMNS_NOT_SETTINGS = {
   calendar_cleanup_unconfirmed_count: "a record of when something happened",
   created_at: "a record of when something happened",
   updated_at: "a record of when something happened",
+  locked_at: "our support's lock",
   deleted_at: "workspace closure",
   purge_after: "workspace closure",
   purge_due_at: "workspace closure",
