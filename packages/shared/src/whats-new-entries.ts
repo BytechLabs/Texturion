@@ -21,6 +21,12 @@ export const WHATS_NEW_ENTRIES: WhatsNewEntry[] = [
     href: "/settings/numbers",
   },
   {
+    date: "2027-01-01",
+    title: "whatsNew.thisWasNotMeTitle",
+    body: "whatsNew.thisWasNotMeBody",
+    href: "/settings/account",
+  },
+  {
     date: "2026-12-28",
     title: "whatsNew.askedBeforeTextingTitle",
     body: "whatsNew.askedBeforeTextingBody",
@@ -67,11 +73,5 @@ export const WHATS_NEW_ENTRIES: WhatsNewEntry[] = [
     title: "whatsNew.bookFromTheTaskTitle",
     body: "whatsNew.bookFromTheTaskBody",
     href: "/tasks",
-  },
-  {
-    date: "2026-12-28",
-    title: "whatsNew.crewsShareARowTitle",
-    body: "whatsNew.crewsShareARowBody",
-    href: "/tasks/planner",
   },
 ];

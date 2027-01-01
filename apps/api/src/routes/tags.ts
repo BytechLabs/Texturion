@@ -9,6 +9,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 
 import { requireCapability } from "../auth/company";
+import { refusedWhileStopped } from "../auth/not-me";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { getEnv } from "../env";
@@ -117,6 +118,8 @@ tagsRoutes.patch("/tags/:id", requireCapability("conversations.note"), async (c)
  * anybody with curl would all be exempt from it.
  */
 tagsRoutes.delete("/tags/:id", requireCapability("settings.manage"), async (c) => {
+  const stopped = await refusedWhileStopped(c);
+  if (stopped) return stopped;
   const id = pathUuid(c, "id");
   const db = getDb(getEnv(c.env));
 
@@ -191,6 +194,8 @@ tagsRoutes.get("/tags/usage", requireCapability("conversations.read"), async (c)
  * back. `settings.manage` rather than a rank, per #315.
  */
 tagsRoutes.post("/tags/:id/merge", requireCapability("settings.manage"), async (c) => {
+  const stopped = await refusedWhileStopped(c);
+  if (stopped) return stopped;
   const from = pathUuid(c, "id");
   const body = await parseJsonBody(c, mergeSchema);
   const db = getDb(getEnv(c.env));

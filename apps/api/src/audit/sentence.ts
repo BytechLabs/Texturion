@@ -1099,6 +1099,11 @@ const AUDIT_LINES: Record<AuditAction, AuditLine> = {
     en: ({ who }) => `${who} reopened the workspace`,
     fr: ({ who }) => `${who} a rouvert l'espace de travail`,
   },
+  "workspace.changes_stopped": {
+    kind: "team",
+    en: ({ who }) => `${who} said a change wasn't theirs, so deleting, exporting and team changes stopped for 72 hours`,
+    fr: ({ who }) => `${who} a signalé un changement qui n'était pas le sien, et les suppressions, les exportations et les changements d'équipe sont bloqués pendant 72 heures`,
+  },
   "aup.rate_limited": {
     kind: "billing",
     en: () => `${COMPANY_NAME} limited how fast this workspace can text`,

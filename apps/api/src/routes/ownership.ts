@@ -47,6 +47,7 @@ import {
   requireActionConfirmation,
   requireSignInProof,
 } from "../auth/confirm-action";
+import { tellLeaders } from "../auth/not-me";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { sendEmail } from "../email/send";
@@ -54,6 +55,7 @@ import { renderEmailHtml } from "../email/html";
 import { getEnv } from '../env';
 import type { Env } from '../env';
 import { reportHandledFailure } from "../observability/capture";
+import { finishAnyway } from "../http/after-response";
 import { errorResponse } from "../http/errors";
 import { parseJsonBody, unwrap } from "./core/http";
 
@@ -393,7 +395,7 @@ ownershipRoutes.post(
 ownershipRoutes.post(
   "/company/ownership/offer",
   requireCapability("workspace.own"),
-  async (c) => {
+  finishAnyway(async (c) => {
     // #537 — PROVE IT IS YOU BEFORE ARMING A TRANSFER OF THE BUSINESS.
     //
     // The company gate already demands a second factor from anybody holding one,
@@ -455,6 +457,11 @@ ownershipRoutes.post(
       after: { to_member_id: body.member_id },
     });
 
+    const told = await tellLeaders(getEnv(c.env), {
+      companyId,
+      actorId: c.get("userId"),
+      change: { event: "ownership_offered" },
+    });
     await announce(c, companyId, async (env, name) => ({
       subject: `${name}: ownership has been offered to a teammate`,
       body:
@@ -463,16 +470,16 @@ ownershipRoutes.post(
         `accept, and the owner can cancel until then.\n\n` +
         `If this is not something you expected, tell the owner now.\n\n${ 
         handoverLink(env)}`,
-    }));
+    }), told);
 
     return c.json(viewFor(await loadState(db, companyId), c.get("userId")));
-  },
+  }),
 );
 
 ownershipRoutes.post(
   "/company/ownership/claim",
   requireCapability("workspace.access"),
-  async (c) => {
+  finishAnyway(async (c) => {
     // #537: the same reasoning as the offer. A claim starts the transfer of a
     // whole business to the person making it, so it is asked of them at the
     // moment they make it.
@@ -527,6 +534,11 @@ ownershipRoutes.post(
 
     // The loudest message in this file, and the one the whole design rests
     // on: the owner has a week, and one click, to stop this.
+    const told = await tellLeaders(getEnv(c.env), {
+      companyId,
+      actorId: c.get("userId"),
+      change: { event: "ownership_claimed" },
+    });
     await announce(c, companyId, async (env, name) => ({
       subject: `Action needed: someone is asking to take over ${name}`,
       body:
@@ -537,16 +549,16 @@ ownershipRoutes.post(
         `and cancel it. That takes effect immediately.\n\n` +
         `If nobody cancels, the handover completes in 7 days.\n\n${ 
         handoverLink(env)}`,
-    }));
+    }), told);
 
     return c.json(viewFor(await loadState(db, companyId), c.get("userId")));
-  },
+  }),
 );
 
 ownershipRoutes.post(
   "/company/ownership/accept",
   requireCapability("workspace.access"),
-  async (c) => {
+  finishAnyway(async (c) => {
     // #537: the moment the business actually moves. Whoever is about to own it
     // proves they are themselves first — the offer told the crew this was coming,
     // and this is the step that cannot be undone.
@@ -616,6 +628,11 @@ ownershipRoutes.post(
       },
     });
 
+    const told = await tellLeaders(getEnv(c.env), {
+      companyId,
+      actorId: c.get("userId"),
+      change: { event: "ownership_taken" },
+    });
     await announce(c, companyId, async (env, name) => ({
       subject: `${name} has a new owner`,
       body:
@@ -625,10 +642,10 @@ ownershipRoutes.post(
         `If this is not what you understood to be happening, say so now. ` +
         `This is on the workspace's history and can be traced.\n\n${ 
         handoverLink(env)}`,
-    }));
+    }), told);
 
     return c.json(viewFor(await loadState(db, companyId), c.get("userId")));
-  },
+  }),
 );
 
 ownershipRoutes.post(
@@ -694,10 +711,13 @@ async function announce(
   c: Context<AppEnv>,
   companyId: string,
   compose: (env: Env, name: string) => Promise<{ subject: string; body: string }>,
+  /** Who got an email of their own about it. */
+  told: readonly string[] = [],
 ): Promise<void> {
   await notify(c, async (env, db) => {
     const name = await companyName(db, companyId);
-    const emails = await workspaceEmails(db, companyId);
+    const everybody = await workspaceEmails(db, companyId);
+    const emails = everybody.filter((email) => !told.includes(email.toLowerCase()));
     if (emails.length === 0) return;
     const { subject, body } = await compose(env, name);
     await mail(env, emails, subject, body);

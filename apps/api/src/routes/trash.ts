@@ -28,7 +28,7 @@ import { z } from "zod";
 import { assertEgressWithinAllowance, assertMintRateWithinLimit } from "../attachments/egress";
 import { recordAuditFromRequest } from "../audit/log";
 import { requireCapability, roleRefused } from "../auth/company";
-import { countAlsoDeleted, requireDeletingProof, requireProofForMany } from "../auth/confirm-action";
+import { countAlsoDeleted, requireProofForMany, requireProofToErase } from "../auth/confirm-action";
 import { resolveNumberAccess } from "../auth/number-access";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
@@ -460,7 +460,7 @@ trashRoutes.delete(
   async (c) => {
     const kind = parseWith(kindSchema, c.req.param("kind"));
     const id = pathUuid(c, "id");
-    const refused = await requireDeletingProof(c);
+    const refused = await requireProofToErase(c);
     if (refused) return refused;
     const who = await whoIs(c);
 

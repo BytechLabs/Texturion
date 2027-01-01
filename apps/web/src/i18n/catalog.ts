@@ -66,6 +66,7 @@ import { blockedNumbersEn, blockedNumbersFr } from "./sections/blockedNumbers";
 import { calendarFeedEn, calendarFeedFr } from "./sections/calendarFeed";
 import { domainEn, domainFr } from "./sections/domain";
 import { trashEn, trashFr } from "./sections/trash";
+import { notMeEn, notMeFr } from "./sections/notMe";
 import { quotesEn, quotesFr } from "./sections/quotes";
 import { recordMenuEn, recordMenuFr } from "./sections/recordMenu";
 import { webhooksEn, webhooksFr } from "./sections/webhooks";
@@ -422,6 +423,7 @@ export const EN = {
   whatsNew: whatsNewEn,
   domain: domainEn,
   trash: trashEn,
+  notMe: notMeEn,
   quotes: quotesEn,
   webhooks: webhooksEn,
   apiKeys: apiKeysEn,
@@ -456,6 +458,7 @@ export const FR_CA: Catalog = {
   whatsNew: whatsNewFr,
   domain: domainFr,
   trash: trashFr,
+  notMe: notMeFr,
   quotes: quotesFr,
   webhooks: webhooksFr,
   apiKeys: apiKeysFr,

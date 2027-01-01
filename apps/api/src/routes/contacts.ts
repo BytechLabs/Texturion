@@ -50,7 +50,7 @@ import { alarmOnBulkContactAccess } from "../audit/bulk-contact-alarm";
 import { resolveDestinationClock } from "../messaging/destination-clock";
 import { assertMintRateWithinLimit } from "../attachments/egress";
 import { requireCapability } from "../auth/company";
-import { requireDeletingProof, requireProofForMany, requireSignInProof } from "../auth/confirm-action";
+import { requireProofForMany, requireProofToErase, requireSignInProof } from "../auth/confirm-action";
 import { NOTE_ONLY_MESSAGE, resolveNumberAccess } from "../auth/number-access";
 import type { AppEnv } from "../context";
 import { answerersByCall } from "../calls/answerers";
@@ -2597,7 +2597,7 @@ async function customerErasure(c: Context<AppEnv>, start: boolean) {
   const userId = c.get("userId");
   if (start) {
     await parseJsonBody(c, customerErasureConfirmation);
-    const refused = await requireDeletingProof(c);
+    const refused = await requireProofToErase(c);
     if (refused) return refused;
   }
   const { hiddenNumberIds } = await resolveNumberAccess(db, { companyId, userId, role: c.get("role") });

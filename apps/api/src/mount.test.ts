@@ -43,6 +43,8 @@ import { sweepDeletedAttachments } from "./attachments/sweep";
 import { sweepUncreditedConversions } from "./billing/prepay";
 import { sweepLouProposals } from "./ai/lou-sweep";
 import { pruneAuditLog } from "./audit/retention";
+import { pruneNotMeLinks, sweepStoppedWorkspaces } from "./auth/not-me";
+import { deleteDueAccounts } from "./routes/account";
 import { pruneUserSessions } from "./auth/session-retention";
 import { sweepAppCounts, sweepAppTokens } from "./connected-apps/sweeps";
 import { prunePublicLinkAccess } from "./crons/retention-prunes";
@@ -576,7 +578,9 @@ describe("scheduled jobs (SPEC §11: cron map ↔ wrangler.jsonc lockstep)", () 
       reconcileVoiceEnablement,
     ]);
     expect(runs("25 * * * *")).toContain(settleStoredFilesTotal);
-    expect(runs("25 * * * *")).toContain(sweepAppTokens);
+    expect(runs("25 * * * *")).toEqual(
+      expect.arrayContaining([sweepAppTokens, sweepStoppedWorkspaces, deleteDueAccounts]),
+    );
     expect(runs("0 * * * *")).toEqual([
       sweepStaleCalls,
       reportUnreportedUsage,
@@ -621,6 +625,7 @@ describe("scheduled jobs (SPEC §11: cron map ↔ wrangler.jsonc lockstep)", () 
       pruneWebhookDeliveries,
       pruneAuditLog,
       pruneUserSessions, // #236: dead and revoked device rows past 90 days
+      pruneNotMeLinks,
       // #581: this existed, was granted and was documented, and was called by
       // nothing at all, while PERSONAL-DATA-INVENTORY.md published a 30-day
       // window for it. Registered here is what makes the published window true.

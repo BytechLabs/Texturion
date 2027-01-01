@@ -295,6 +295,7 @@ const SUITES = [
   "deleted_tasks_come_back",
   "a_batch_keeps_to_its_size",
   "nobody_is_texted_without_a_yes",
+  "this_was_not_me",
 ];
 
 const args = process.argv.slice(2);

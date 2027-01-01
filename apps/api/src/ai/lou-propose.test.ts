@@ -218,10 +218,11 @@ describe("nothing waits that no card could be made of", () => {
     expect(proposing.proposals).toEqual([]);
   });
 
-  it("sending a waiting text now is kept, as a choice with a name", async () => {
+  it("a change to a text that waits is not kept yet: it can carry files, and no card names them", async () => {
     const { proposing, run } = setUp();
-    await run({ changes: [{ op: "PATCH /v1/scheduled-messages/:id", ids: { id: "L6.1" }, body: { send_now: true } }] });
-    expect(proposing.proposals).toMatchObject([{ op: "PATCH /v1/scheduled-messages/:id", body: { send_now: true }, press: "customer_or_money" }]);
+    await expect(run({ changes: [{ op: "PATCH /v1/scheduled-messages/:id", ids: { id: "L6.1" }, body: { send_now: true } }] })).rejects.toThrow(WHOLE);
+    await expect(run({ changes: [{ op: "PATCH /v1/scheduled-messages/:id", ids: { id: "L6.1" }, body: { send_at: "2026-03-13T14:00:00Z" } }] })).rejects.toThrow(WHOLE);
+    expect(proposing.proposals).toEqual([]);
   });
 });
 

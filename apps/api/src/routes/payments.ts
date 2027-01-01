@@ -35,6 +35,7 @@ import { z } from "zod";
 import { recordAuditFromRequest } from "../audit/log";
 import { requireAnyCapability, requireCapability } from "../auth/company";
 import { requireSignInProof } from "../auth/confirm-action";
+import { notWhileStopped } from "../auth/not-me";
 import { assertNumberLevel } from "../auth/number-access";
 import { assertCanCharge, connectCountryFor, createConnectAccount, createDashboardLink, createOnboardingLink, isConnectPlatformNotReady, loadConnectAccount, readinessOf, refreshConnectAccount } from '../billing/connect';
 import type { ConnectAccountRow } from '../billing/connect';
@@ -295,6 +296,7 @@ paymentAccountRoutes.post(
   // which is the class capabilities.ts keeps with `workspace.own` — not because
   // an admin is untrusted, but because it is not theirs to answer for.
   requireCapability("workspace.own"),
+  notWhileStopped,
   async (c) => {
     const unproved = await requireSignInProof(c, "open_payments");
     if (unproved) return unproved;
@@ -362,6 +364,7 @@ paymentAccountRoutes.post(
 paymentAccountRoutes.get(
   "/payments/account/dashboard",
   requireCapability("billing.manage"),
+  notWhileStopped,
   async (c) => {
     const unproved = await requireSignInProof(c, "open_payments");
     if (unproved) return unproved;

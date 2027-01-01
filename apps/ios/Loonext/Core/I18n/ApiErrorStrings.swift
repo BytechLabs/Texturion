@@ -247,6 +247,8 @@ enum ApiErrorStrings {
             "apiRefusals.teamAlreadyMember":
                 "Already a member of this company.",
             "apiRefusals.teamInviteGone": "This invite was already used or canceled.",
+            "apiRefusals.changesStopped":
+                "Somebody who runs this workspace said a change wasn’t theirs. Nobody can delete, export, close it or change the team until {until}.",
             "apiRefusals.teamInviteNoLongerValid":
                 "This invite has expired or was already used. Ask your team for a new one.",
             "apiRefusals.personHasEveryNumber": "Owners and admins can use every number.",
@@ -685,6 +687,8 @@ enum ApiErrorStrings {
             "apiRefusals.teamAlreadyMember":
                 "Cette personne est déjà membre de cet espace de travail.",
             "apiRefusals.teamInviteGone": "Cette invitation a déjà été utilisée ou annulée.",
+            "apiRefusals.changesStopped":
+                "Quelqu’un qui gère cet espace de travail a signalé un changement qui n’était pas le sien. Personne ne peut supprimer, exporter, fermer l’espace ni modifier l’équipe avant le {until}.",
             "apiRefusals.teamInviteNoLongerValid":
                 "Cette invitation a expiré ou a déjà été utilisée. Demandez-en une nouvelle à votre équipe.",
             "apiRefusals.personHasEveryNumber": "Les propriétaires et les administrateurs peuvent utiliser tous les numéros.",

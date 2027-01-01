@@ -1,0 +1,46 @@
+import type { Translated } from "../translated";
+
+/** The page behind "This wasn't me" in an email about a big change (D331). */
+export const notMeEn = {
+  pageTitle: "Stop changes",
+  title: "Stop changes to {business}?",
+  detail: "Everybody will be signed out, you too. For 72 hours nobody can delete, export, close the workspace or change the team.",
+  endsNewWaysIn: "Open invites will be canceled, and anything connected in the last 7 days, like apps and calendars, switched off.",
+  customersReachYou: "Texts and calls from your customers keep arriving.",
+  staysClosed: "The workspace stays closed until the owner reopens it.",
+  stop: "Stop changes",
+  stopping: "Stopping…",
+  failed: "That didn't finish. Try again.",
+  stoppedTitle: "Changes are stopped until {until}",
+  stoppedDetail: "Everybody is signed out. Choose a new password, so nobody else can sign in as you.",
+  checkTeam: "Then look at the team in Settings. You can still remove somebody you don't know who joined this week.",
+  newPassword: "Choose a new password",
+  missing: "If something is missing, write to {email}.",
+  downTitle: "This page didn't load",
+  downDetail: "Nothing was changed, and your link wasn't used.",
+  tryAgain: "Try again",
+  oldTitle: "This link doesn't work any more",
+  oldDetail: "Links in these emails work once, for up to 30 days. If something looks wrong, write to {email}.",
+};
+
+export const notMeFr: Translated<typeof notMeEn> = {
+  pageTitle: "Bloquer les changements",
+  title: "Bloquer les changements à {business} ?",
+  detail: "Tout le monde sera déconnecté, vous aussi. Pendant 72 heures, personne ne pourra supprimer, exporter, fermer l’espace de travail ni modifier l’équipe.",
+  endsNewWaysIn: "Les invitations en attente seront annulées. Ce qui a été connecté ces 7 derniers jours, comme les applications et les agendas, sera désactivé.",
+  customersReachYou: "Les textos et les appels de vos clients continuent d’arriver.",
+  staysClosed: "L’espace de travail reste fermé jusqu’à ce que le propriétaire le rouvre.",
+  stop: "Bloquer les changements",
+  stopping: "Blocage…",
+  failed: "L’opération n’a pas abouti. Réessayez.",
+  stoppedTitle: "Les changements sont bloqués jusqu’au {until}",
+  stoppedDetail: "Tout le monde est déconnecté. Choisissez un nouveau mot de passe, pour que personne d’autre ne se connecte à votre place.",
+  checkTeam: "Vérifiez ensuite l’équipe dans les paramètres. Vous pouvez encore en retirer une personne inconnue qui l’a rejointe cette semaine.",
+  newPassword: "Choisir un nouveau mot de passe",
+  missing: "S’il manque quelque chose, écrivez à {email}.",
+  downTitle: "Cette page n’a pas pu se charger",
+  downDetail: "Rien n’a changé. Votre lien n’a pas été utilisé.",
+  tryAgain: "Réessayer",
+  oldTitle: "Ce lien ne fonctionne plus",
+  oldDetail: "Les liens de ces courriels fonctionnent une fois, pendant 30 jours au plus. Si quelque chose vous semble anormal, écrivez à {email}.",
+};

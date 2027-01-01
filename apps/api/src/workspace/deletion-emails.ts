@@ -23,6 +23,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { notMeEnding } from "../auth/not-me";
 import { emailLayout, escapeHtml } from "../email/html";
 import { sendEmail } from "../email/send";
 import type { Env } from "../env";
@@ -69,11 +70,13 @@ function build(
   opening: string[],
   bullets: readonly string[],
   closing: string[],
+  ending: { text: string; html: string } | null = null,
 ): DeletionEmail {
   const text = [
     ...opening,
     ...bullets.map((line) => `- ${line}`),
     ...closing,
+    ...(ending ? [ending.text] : []),
   ].join("\n\n");
   const paragraph = (line: string) => `<p>${escapeHtml(line)}</p>`;
   const html = emailLayout(
@@ -91,7 +94,7 @@ function build(
           (line) =>
             `<p style="font-size:14px;color:#6E7163;">${escapeHtml(line)}</p>`,
         )
-        .join("")}`,
+        .join("")}${ending?.html ?? ""}`,
   );
   return { subject, text, html };
 }
@@ -106,6 +109,8 @@ export function workspaceClosedEmail(args: {
   purgeAfter: string | null;
   numbersHeld: number;
   signInUrl: string;
+  /** Where "This wasn't me" goes, for somebody who may press it (D331). */
+  notMeUrl: string | null;
 }): DeletionEmail {
   const when = args.purgeAfter ? readableDate(args.purgeAfter) : null;
   return build(
@@ -139,6 +144,7 @@ export function workspaceClosedEmail(args: {
         : `Changed your mind? Sign in within 30 days to reopen it: ${args.signInUrl}`,
       "We will email you once more, on the day the erasure finishes.",
     ],
+    args.notMeUrl ? notMeEnding("en", args.notMeUrl, true) : null,
   );
 }
 
@@ -205,6 +211,22 @@ export function workspacePurgedEmail(args: {
       "This is the last email you will get from us about this account. " +
         "There is nothing left to sign in to.",
       "If you have a question about it, replying to this email still reaches us.",
+    ],
+  );
+}
+
+/** The account of somebody who just closed a workspace or handed one over (D331). */
+export function accountDeletionPlannedEmail(args: { dueAt: string; signInUrl: string }): DeletionEmail {
+  const when = readableDate(args.dueAt);
+  return build(
+    `Your Loonext account will be deleted on ${when}`,
+    [
+      `You asked us to delete your Loonext account. You are signed out everywhere, and the account is deleted on ${when}.`,
+    ],
+    [],
+    [
+      "We wait because a workspace of yours was just closed, handed over or had its changes stopped. If somebody else did that, your account is still there to get it back with.",
+      `To keep your account, sign in before then: ${args.signInUrl}`,
     ],
   );
 }

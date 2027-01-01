@@ -28,6 +28,7 @@ import type { Context, MiddlewareHandler, Next } from "hono";
 
 import type { AppEnv } from "../context";
 import { getEnv } from "../env";
+import { errorResponse } from "../http/errors";
 import { networkOf } from "../http/network";
 
 /**
@@ -71,7 +72,9 @@ export function callerCountry(c: Context<AppEnv>): string | null {
  * limit. A rate-limited response that was indexable would be its own leak of
  * which URLs exist.
  */
-export function publicLinkGuard(): MiddlewareHandler<AppEnv> {
+export function publicLinkGuard(
+  { saysTooMany = false }: { /** For a page whose reader must not take a full limit for an old link. */ saysTooMany?: boolean } = {},
+): MiddlewareHandler<AppEnv> {
   return async (c: Context<AppEnv>, next: Next) => {
     for (const [name, value] of Object.entries(PUBLIC_PAGE_HEADERS)) {
       c.header(name, value);
@@ -81,6 +84,9 @@ export function publicLinkGuard(): MiddlewareHandler<AppEnv> {
     const limiter = env.PUBLIC_LINK_RATE_LIMITER;
     if (limiter) {
       const { success } = await limiter.limit({ key: `public-link:${callerNetwork(c)}` });
+      if (!success && saysTooMany) {
+        return errorResponse(c, "rate_limited", "Too many requests. Wait a minute and try again.");
+      }
       if (!success) {
         // Deliberately the same body as a bad token. A distinct "slow down"
         // tells a script it is on the right track; this tells it nothing.

@@ -133,6 +133,7 @@ import { searchRoutes } from "./routes/search";
 import { sessionsRoutes } from "./routes/sessions";
 import { sweepLouProposals } from "./ai/lou-sweep";
 import { pruneAuditLog } from "./audit/retention";
+import { pruneNotMeLinks, sweepStoppedWorkspaces } from "./auth/not-me";
 import { pruneUserSessions } from "./auth/session-retention";
 import { appAuthorizeRoutes } from "./connected-apps/oauth-authorize";
 import { appOAuthRoutes } from "./connected-apps/oauth-token";
@@ -140,7 +141,7 @@ import { sweepAppCounts, sweepAppTokens } from "./connected-apps/sweeps";
 import { prunePublicLinkAccess } from "./crons/retention-prunes";
 import { buildDataExports, pruneExpiredExports } from "./workspace/export";
 import { purgeClosedWorkspaces } from "./workspace/purge";
-import { accountRoutes } from "./routes/account";
+import { accountRoutes, deleteDueAccounts } from "./routes/account";
 import { appReleaseRoutes } from "./routes/app-release";
 import { appReturnRoutes } from "./routes/app-return";
 import { customerDocumentPageRoutes, customerDocumentRoutes } from "./routes/customer-document";
@@ -155,6 +156,7 @@ import { calendarRoutes } from "./routes/calendar";
 import { calendarConnectionRoutes } from "./routes/calendar-connections";
 import { calendarPublicRoutes } from "./routes/calendar-oauth";
 import { runCalendarSyncJob } from "./calendar/worker";
+import { notMeRoutes } from "./routes/not-me";
 import { publicQuoteRoutes } from "./routes/quotes-public";
 import { quotesRoutes } from "./routes/quotes";
 import { tagsRoutes } from "./routes/tags";
@@ -460,6 +462,8 @@ app.route("/v1", tagsRoutes);
 app.route("/v1", quotesRoutes);
 // Outside /v1: the customer has no account and no token of ours.
 app.route("/", publicQuoteRoutes);
+// D331: whoever presses "This wasn't me" may not be able to sign in any more.
+app.route("/", notMeRoutes);
 // #245: the per-member schedule feed. Public by construction — a calendar
 // client has no session and the token IS the credential.
 app.route("/", calendarFeedRoutes);
@@ -851,6 +855,10 @@ export const CRON_JOBS: Record<CronSchedule, readonly CronEntry[]> = {
     job("job:stored-files-total", settleStoredFilesTotal),
     // D275: ended tokens of connected apps. Hourly, because a token lasts an hour.
     job("job:sweep-app-tokens", sweepAppTokens),
+    // D331: what was being made just as somebody pressed "This wasn't me", and the accounts
+    // that had to stay for 72 hours.
+    job("job:sweep-stopped-workspaces", sweepStoppedWorkspaces),
+    job("job:delete-due-accounts", deleteDueAccounts),
   ],
   "30 15 * * *": [
     job("job:prune-webhook-events", pruneWebhookEvents),
@@ -867,6 +875,7 @@ export const CRON_JOBS: Record<CronSchedule, readonly CronEntry[]> = {
     // #236: dead and revoked device rows past the 90-day window. Live
     // sessions are never touched, at any age.
     job("job:prune-user-sessions", pruneUserSessions),
+    job("job:prune-not-me-links", pruneNotMeLinks),
     // #581: the two prunes whose SQL shipped without a caller. Here beside the
     // other bounded-by-age sweeps rather than at the end of the list, because
     // the tail of this trigger is the notice→enforce pair whose order is

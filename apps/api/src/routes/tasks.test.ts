@@ -2480,7 +2480,8 @@ describe("POST /v1/tasks/bulk (#478)", () => {
 
   it("an admin can bulk delete (#691)", async () => {
     const rpc = rpcStub({ ...ok, action: "delete" });
-    stubFetch(jwksRoute(auth), membersRoute("admin"), numberAccessRoute(), rpc.route);
+    const company = stubRoute(restMatch(env, "GET", "companies"), () => [{ changes_stopped_until: null }]);
+    stubFetch(jwksRoute(auth), membersRoute("admin"), numberAccessRoute(), company.route, rpc.route);
     const response = await request("POST", "/v1/tasks/bulk", {
       action: "delete",
       ids: ["11111111-1111-4111-8111-111111111111"],
@@ -2493,7 +2494,8 @@ describe("POST /v1/tasks/bulk (#478)", () => {
     const ids = [1, 2].map((n) => `${String(n).repeat(8)}-1111-4111-8111-111111111111`);
     const offers = ids.map((task_id) => textOffer({ task_id }));
     const rpc = rpcStub({ ...ok, action: "delete", applied: ids.map((id) => ({ id, previous: {} })), offers });
-    stubFetch(jwksRoute(auth), membersRoute("admin"), numberAccessRoute(), rpc.route);
+    const company = stubRoute(restMatch(env, "GET", "companies"), () => [{ changes_stopped_until: null }]);
+    stubFetch(jwksRoute(auth), membersRoute("admin"), numberAccessRoute(), company.route, rpc.route);
     const response = await request("POST", "/v1/tasks/bulk", { action: "delete", ids });
     await expect(response.json()).resolves.toMatchObject({
       offers: ids.map((task_id) => ({ task_id, recipient: "Ana", body: offers[0].body })),
