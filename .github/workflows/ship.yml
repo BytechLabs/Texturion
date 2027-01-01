@@ -155,6 +155,9 @@ jobs:
       # here directly rather than via a secret. blog.loonext.com must also be
       # attached as a custom domain on the web Worker for the host to resolve.
       NEXT_PUBLIC_BLOG_ORIGIN: https://blog.loonext.com
+      # D340: the sample business that anybody can press around in. Blank turns it off.
+      # try.loonext.com is a custom domain on the web Worker too.
+      NEXT_PUBLIC_TRY_ORIGIN: https://try.loonext.com
       # Optional client telemetry (blank = off; env.ts coerces "" to undefined).
       # PostHog (D8, D12, D146) carries analytics and error tracking, browser and
       # server. NEXT_PUBLIC_* are inlined by `next build`, so they must be
